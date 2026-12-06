@@ -1,0 +1,37 @@
+# ADR-005: SillyTavern Reference and Compatibility Boundary
+
+## Status
+
+Accepted
+
+## Decision
+
+Use SillyTavern as a reference implementation and compatibility target for character cards, lorebooks, prompt/context concepts, presets, and message-history behavior. Do not use SillyTavern as an application dependency or copy its implementation into AzeRPG.
+
+AzeRPG remains a purpose-built FastAPI campaign engine with a Flutter client.
+
+## Compatibility targets
+
+Prioritize compatibility with:
+
+- Character-card JSON conventions.
+- Embedded PNG character-card metadata.
+- Markdown character-card content where practical.
+- Lorebook-like contextual entries.
+- Model and generation preset concepts.
+- Relevant conversation and message metadata.
+
+Imported content must pass through AzeRPG normalization, validation, and repair rather than being trusted as native engine state.
+
+## Licensing and implementation boundary
+
+SillyTavern is an AGPL-3.0 JavaScript/Node.js project. AzeRPG will not copy source code or create a runtime dependency on it. Any future code reuse requires an explicit license review before adoption.
+
+Format compatibility and behavioral inspiration do not by themselves require copying implementation.
+
+## Consequences
+
+- The importer must tolerate multiple card formats and preserve unknown fields.
+- AzeRPG may intentionally diverge from SillyTavern where campaign structure, rules, privacy, or UX require it.
+- Compatibility tests should use sanitized fixtures and document the source format they represent.
+- SX-5 content remains separately versioned and loaded by AzeRPG's context engine.
