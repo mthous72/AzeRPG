@@ -9,12 +9,13 @@ from app.domain.schemas import (
     BeatStatus,
     Campaign,
     Character,
+    CharacterCard,
     CharacterRole,
     MechanicalState,
     Provenance,
     RepairStatus,
-    SourceFormat,
     Snapshot,
+    SourceFormat,
 )
 
 
