@@ -59,13 +59,16 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
   Future<void> _test() async {
     final connected = await widget.controller.testConnection();
     _showMessage(
-      connected ? 'OpenRouter connection succeeded' : 'OpenRouter connection failed',
+      connected
+          ? 'OpenRouter connection succeeded'
+          : 'OpenRouter connection failed',
     );
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -120,9 +123,8 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
                 : const Text('Test connection'),
           ),
           TextButton(
-            onPressed: !isConfigured || isTesting
-    ? null
-    : widget.controller.deleteKey,
+            onPressed:
+                !isConfigured || isTesting ? null : widget.controller.deleteKey,
             child: const Text('Delete key'),
           ),
           if (widget.controller.errorMessage != null)
