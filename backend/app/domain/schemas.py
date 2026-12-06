@@ -49,11 +49,18 @@ class PromptLayer(DomainModel):
     version: int = Field(default=1, ge=1)
 
 
+class ModelSettings(DomainModel):
+    model: str = Field(default="openai/gpt-4o-mini", min_length=1, max_length=200)
+    temperature: float = Field(default=0.7, ge=0, le=2)
+    max_output_tokens: int = Field(default=2048, ge=128, le=32768)
+
+
 class CampaignPromptSettings(DomainModel):
     story_tone: str = ""
     world_rules: str = ""
     custom_instructions: str = ""
     content_boundaries: str = ""
+    model_settings: ModelSettings = Field(default_factory=ModelSettings)
     prompt_version: int = Field(default=1, ge=1)
 
 
