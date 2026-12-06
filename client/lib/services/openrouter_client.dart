@@ -61,7 +61,8 @@ class OpenRouterClient {
     final message = firstChoice?['message'] as Map<String, dynamic>?;
     final content = message?['content'] as String?;
     if (content == null || content.isEmpty) {
-      throw const OpenRouterException('OpenRouter returned no generated content');
+      throw const OpenRouterException(
+          'OpenRouter returned no generated content');
     }
     return content;
   }
