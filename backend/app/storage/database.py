@@ -12,7 +12,7 @@ class Base(DeclarativeBase):
 class Database:
     def __init__(self, url: str = "sqlite:///./azerpg.db") -> None:
         connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-        engine_options = {"connect_args": connect_args}
+        engine_options: dict[str, object] = {"connect_args": connect_args}
         if url == "sqlite://":
             engine_options["poolclass"] = StaticPool
         self.engine = create_engine(url, **engine_options)
