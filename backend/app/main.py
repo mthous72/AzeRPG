@@ -7,7 +7,33 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .domain.schemas import Campaign, CampaignPromptSettings
+from .domain.schemas import Campaign, CampaignPromptSettings, Character, CharacterRole
+from .engine.context import ContextAssembler
+
+
+class PromptPreviewRequest(BaseModel):
+    user_character_name: str = "Player"
+    primary_npc_name: str = "Primary NPC"
+    engine_instructions: str = ""
+    sx5_instructions: str = ""
+    rules_instructions: str = ""
+    safety_instructions: str = ""
+    scene_context: str = ""
+
+
+class PromptLayerPreview(BaseModel):
+    name: str
+    content: str
+    protected: bool
+    visible_to_player: bool
+
+
+class PromptPreviewResponse(BaseModel):
+    prompt_version: int
+    model_settings: dict[str, object]
+    estimated_tokens: int
+    layers: list[PromptLayerPreview]
+    text: str
 from .storage.database import Database
 from .storage.repositories import CampaignRepository
 
@@ -76,7 +102,65 @@ def create_app(database_url: str | None = None) -> FastAPI:
         session: Annotated[Session, Depends(get_session)],
     ) -> Campaign:
         campaign = find_campaign(campaign_id, session)
-        updated = campaign.model_copy(update={"prompt_settings": settings_update})
+        next_settings = settings_update.model_copy(
+            update={"prompt_version": campaign.prompt_settings.prompt_version + 1}
+        )
+        updated = campaign.model_copy(update={"prompt_settings": next_settings})
+        CampaignRepository(session).save(updated)
+        return updated
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/prompt-preview",
+        response_model=PromptPreviewResponse,
+    )
+    async def preview_prompt(
+        campaign_id: UUID,
+        request: PromptPreviewRequest,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> PromptPreviewResponse:
+        campaign = find_campaign(campaign_id, session)
+        user = Character(name=request.user_character_name, role=CharacterRole.USER)
+        npc = Character(name=request.primary_npc_name, role=CharacterRole.NPC)
+        assembly = ContextAssembler().assemble(
+            campaign,
+            user,
+            npc,
+            engine_instructions=request.engine_instructions,
+            sx5_instructions=request.sx5_instructions,
+            rules_instructions=request.rules_instructions,
+            safety_instructions=request.safety_instructions,
+            scene_context=request.scene_context,
+        )
+        layers = [
+            PromptLayerPreview(
+                name=layer.name.value,
+                content=layer.content,
+                protected=layer.protected,
+                visible_to_player=layer.visible_to_player,
+            )
+            for layer in assembly.layers
+        ]
+        return PromptPreviewResponse(
+            prompt_version=campaign.prompt_settings.prompt_version,
+            model_settings=campaign.prompt_settings.model_settings.model_dump(),
+            estimated_tokens=max(1, len(assembly.text) // 4),
+            layers=layers,
+            text=assembly.text,
+        )
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/prompt-settings/reset",
+        response_model=Campaign,
+    )
+    async def reset_prompt_settings(
+        campaign_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> Campaign:
+        campaign = find_campaign(campaign_id, session)
+        reset = CampaignPromptSettings(
+            prompt_version=campaign.prompt_settings.prompt_version + 1,
+        )
+        updated = campaign.model_copy(update={"prompt_settings": reset})
         CampaignRepository(session).save(updated)
         return updated
 
