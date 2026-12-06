@@ -29,7 +29,9 @@ class OpenRouterConnectionController extends ChangeNotifier {
 
   Future<void> load() async {
     final key = await _keyStore.readOpenRouterKey();
-    _status = key == null ? OpenRouterKeyStatus.unconfigured : OpenRouterKeyStatus.configured;
+    _status = key == null
+        ? OpenRouterKeyStatus.unconfigured
+        : OpenRouterKeyStatus.configured;
     _errorMessage = null;
     notifyListeners();
   }
