@@ -93,13 +93,13 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
             enableSuggestions: false,
             decoration: InputDecoration(
               labelText: isConfigured
-    ? 'Replace OpenRouter key'
-    : 'OpenRouter API key',
+                  ? 'Replace OpenRouter key'
+                  : 'OpenRouter API key',
               suffixIcon: IconButton(
                 tooltip: _obscureKey ? 'Reveal key' : 'Hide key',
                 icon: Icon(
-  _obscureKey ? Icons.visibility : Icons.visibility_off,
-),
+                  _obscureKey ? Icons.visibility : Icons.visibility_off,
+                ),
                 onPressed: () => setState(() => _obscureKey = !_obscureKey),
               ),
             ),
