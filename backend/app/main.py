@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .domain.schemas import Campaign
+from .domain.schemas import Campaign, CampaignPromptSettings
 from .storage.database import Database
 from .storage.repositories import CampaignRepository
 
@@ -37,6 +37,12 @@ def create_app(database_url: str | None = None) -> FastAPI:
         finally:
             session.close()
 
+    def find_campaign(campaign_id: UUID, session: Session) -> Campaign:
+        campaign = CampaignRepository(session).get(campaign_id)
+        if campaign is None:
+            raise HTTPException(status_code=404, detail="campaign not found")
+        return campaign
+
     @app.get("/api/v1/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
         return HealthResponse(status="ok", environment=settings.environment)
@@ -60,10 +66,18 @@ def create_app(database_url: str | None = None) -> FastAPI:
         campaign_id: UUID,
         session: Session = Depends(get_session),
     ) -> Campaign:
-        campaign = CampaignRepository(session).get(campaign_id)
-        if campaign is None:
-            raise HTTPException(status_code=404, detail="campaign not found")
-        return campaign
+        return find_campaign(campaign_id, session)
+
+    @app.patch("/api/v1/campaigns/{campaign_id}/prompt-settings", response_model=Campaign)
+    async def update_prompt_settings(
+        campaign_id: UUID,
+        settings_update: CampaignPromptSettings,
+        session: Session = Depends(get_session),
+    ) -> Campaign:
+        campaign = find_campaign(campaign_id, session)
+        updated = campaign.model_copy(update={"prompt_settings": settings_update})
+        CampaignRepository(session).save(updated)
+        return updated
 
     return app
 
