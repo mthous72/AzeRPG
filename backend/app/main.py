@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -50,7 +51,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     @app.post("/api/v1/campaigns", response_model=Campaign, status_code=201)
     async def create_campaign(
         request: CreateCampaignRequest,
-        session: Session = Depends(get_session),
+        session: Annotated[Session, Depends(get_session)],
     ) -> Campaign:
         campaign = Campaign(
             title=request.title,
@@ -64,7 +65,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     @app.get("/api/v1/campaigns/{campaign_id}", response_model=Campaign)
     async def get_campaign(
         campaign_id: UUID,
-        session: Session = Depends(get_session),
+        session: Annotated[Session, Depends(get_session)],
     ) -> Campaign:
         return find_campaign(campaign_id, session)
 
@@ -72,7 +73,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def update_prompt_settings(
         campaign_id: UUID,
         settings_update: CampaignPromptSettings,
-        session: Session = Depends(get_session),
+        session: Annotated[Session, Depends(get_session)],
     ) -> Campaign:
         campaign = find_campaign(campaign_id, session)
         updated = campaign.model_copy(update={"prompt_settings": settings_update})
