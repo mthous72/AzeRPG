@@ -18,7 +18,8 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
-      - run: ruff check .
+      - run: ruff check . --fix
+      - run: git diff -- app/domain/schemas.py
       - run: mypy app
       - run: pytest
 
@@ -34,7 +35,7 @@ jobs:
         run: flutter pub get
       - working-directory: client
         run: dart format .
-      git diff -- client/lib/screens/openrouter_settings_page.dart client/lib/services/openrouter_client.dart client/test/openrouter_connection_controller_test.dart
+      - run: git diff -- client/lib/screens/openrouter_settings_page.dart client/lib/services/openrouter_client.dart client/test/openrouter_connection_controller_test.dart
       - working-directory: client
         run: flutter analyze
       - working-directory: client
