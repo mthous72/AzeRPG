@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 
 class Base(DeclarativeBase):
@@ -11,7 +12,10 @@ class Base(DeclarativeBase):
 class Database:
     def __init__(self, url: str = "sqlite:///./azerpg.db") -> None:
         connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-        self.engine = create_engine(url, connect_args=connect_args)
+        engine_options = {"connect_args": connect_args}
+        if url == "sqlite://":
+            engine_options["poolclass"] = StaticPool
+        self.engine = create_engine(url, **engine_options)
         self.session_factory = sessionmaker(
             bind=self.engine,
             autoflush=False,
