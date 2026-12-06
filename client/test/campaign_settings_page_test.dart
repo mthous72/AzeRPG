@@ -16,7 +16,9 @@ void main() {
       find.byType(TextField).at(2),
       'Favor meaningful NPC reactions.',
     );
-    await tester.tap(find.text('Save settings'));
+    final saveButton = find.text('Save settings');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
     await tester.pump();
 
     expect(saved?.customInstructions, 'Favor meaningful NPC reactions.');
