@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'screens/campaign_settings_page.dart';
+
 void main() {
   runApp(const AzeRpgApp());
 }
@@ -26,8 +28,14 @@ class CampaignsPage extends StatelessWidget {
       appBar: AppBar(title: const Text('AzeRPG')),
       body: Center(
         child: FilledButton(
-          onPressed: () {},
-          child: const Text('Create campaign'),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CampaignSettingsPage(),
+              ),
+            );
+          },
+          child: const Text('Campaign settings'),
         ),
       ),
     );
