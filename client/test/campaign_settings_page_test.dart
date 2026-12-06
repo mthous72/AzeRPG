@@ -16,7 +16,7 @@ void main() {
       find.byType(TextField).at(2),
       'Favor meaningful NPC reactions.',
     );
-    await tester.scroll(find.byType(ListView), const Offset(0, -500));
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pump();
 
     final saveButton = find.text('Save settings');
