@@ -3,7 +3,6 @@ from collections.abc import Generator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from . import models  # noqa: F401
 
 
 class Base(DeclarativeBase):
@@ -21,6 +20,8 @@ class Database:
         )
 
     def create_schema(self) -> None:
+        from .models import CampaignRecord  # noqa: F401
+
         Base.metadata.create_all(self.engine)
 
     def sessions(self) -> Generator[Session, None, None]:
