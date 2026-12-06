@@ -33,8 +33,7 @@ jobs:
       - working-directory: client
         run: flutter pub get
       - working-directory: client
-        run: dart format .
-      - run: git diff -- client/lib/screens/campaign_settings_page.dart
+        run: dart format --output=none --set-exit-if-changed .
       - working-directory: client
         run: flutter analyze
       - working-directory: client
