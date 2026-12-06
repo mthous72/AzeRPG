@@ -22,7 +22,8 @@ void main() {
 
   test('reports provider failure without exposing response details', () async {
     final controller = OpenRouterConnectionController(
-      keyStore: InMemorySecureKeyStore()..writeOpenRouterKey('sk-or-v1-test'),
+      keyStore: InMemorySecureKeyStore()
+        ..writeOpenRouterKey('sk-or-v1-test'),
       client: _FakeClient(shouldFail: true),
     );
 
