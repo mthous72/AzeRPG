@@ -32,6 +32,32 @@ class Visibility(StrEnum):
     DIRECTOR = "director"
 
 
+class PromptLayerName(StrEnum):
+    ENGINE = "engine"
+    SX5 = "sx5"
+    CAMPAIGN = "campaign"
+    CHARACTER = "character"
+    SCENE = "scene"
+    RULES = "rules"
+    SAFETY = "safety"
+
+
+class PromptLayer(DomainModel):
+    name: PromptLayerName
+    content: str = ""
+    visible_to_player: bool = False
+    protected: bool = False
+    version: int = Field(default=1, ge=1)
+
+
+class CampaignPromptSettings(DomainModel):
+    story_tone: str = ""
+    world_rules: str = ""
+    custom_instructions: str = ""
+    content_boundaries: str = ""
+    prompt_version: int = Field(default=1, ge=1)
+
+
 class AbilityScores(DomainModel):
     strength: int = Field(ge=1, le=30)
     dexterity: int = Field(ge=1, le=30)
@@ -118,6 +144,7 @@ class Campaign(DomainModel):
     premise: str = ""
     user_character_id: UUID
     primary_npc_id: UUID
+    prompt_settings: CampaignPromptSettings = Field(default_factory=CampaignPromptSettings)
     act_ids: list[UUID] = Field(default_factory=list)
     active_act_id: UUID | None = None
     active_scene_id: UUID | None = None
