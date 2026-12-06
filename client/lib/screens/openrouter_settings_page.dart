@@ -58,7 +58,9 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
 
   Future<void> _test() async {
     final connected = await widget.controller.testConnection();
-    _showMessage(connected ? 'OpenRouter connection succeeded' : 'OpenRouter connection failed');
+    _showMessage(
+      connected ? 'OpenRouter connection succeeded' : 'OpenRouter connection failed',
+    );
   }
 
   void _showMessage(String message) {
