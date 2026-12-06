@@ -73,11 +73,44 @@ class AbilityScores(DomainModel):
     charisma: int = Field(ge=1, le=30)
 
 
+class SourceFormat(StrEnum):
+    MARKDOWN = "markdown"
+    JSON = "json"
+    PNG = "png"
+    GENERATED = "generated"
+
+
+class RepairStatus(StrEnum):
+    ORIGINAL = "original"
+    INFERRED = "inferred"
+    REPAIRED = "repaired"
+    NEEDS_REVIEW = "needs_review"
+
+
+class Provenance(DomainModel):
+    source_format: SourceFormat = SourceFormat.GENERATED
+    source_document_id: UUID | None = None
+    source_name: str | None = Field(default=None, max_length=300)
+    imported_at: datetime | None = None
+    repair_status: RepairStatus = RepairStatus.ORIGINAL
+    confidence: float | None = Field(default=None, ge=0, le=1)
+
+
 class MechanicalState(DomainModel):
     ability_scores: AbilityScores | None = None
     armor_class: int | None = Field(default=None, ge=0)
     hit_points_current: int | None = Field(default=None, ge=0)
     hit_points_maximum: int | None = Field(default=None, ge=0)
+    level: int | None = Field(default=None, ge=1, le=20)
+    proficiency_bonus: int | None = Field(default=None, ge=2, le=6)
+    hit_dice: str | None = Field(default=None, max_length=50)
+    speed: int | None = Field(default=None, ge=0)
+    saving_throws: dict[str, int] = Field(default_factory=dict)
+    skills: dict[str, int] = Field(default_factory=dict)
+    languages: list[str] = Field(default_factory=list)
+    proficiencies: list[str] = Field(default_factory=list)
+    inventory: list[str] = Field(default_factory=list)
+    resources: dict[str, int] = Field(default_factory=dict)
     conditions: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -97,11 +130,20 @@ class Character(DomainModel):
     name: str = Field(min_length=1, max_length=200)
     role: CharacterRole
     description: str = ""
+    aliases: list[str] = Field(default_factory=list)
     goals: list[str] = Field(default_factory=list)
     personality: list[str] = Field(default_factory=list)
     mechanical: MechanicalState | None = None
+    provenance: Provenance = Field(default_factory=Provenance)
     source_document_id: UUID | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
+
+
+class CharacterCard(DomainModel):
+    character: Character
+    raw_content: str = ""
+    diagnostics: list[str] = Field(default_factory=list)
+    source_format: SourceFormat = SourceFormat.GENERATED
 
 
 class NPCState(DomainModel):
