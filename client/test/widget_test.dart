@@ -6,6 +6,6 @@ void main() {
     await tester.pumpWidget(const AzeRpgApp());
 
     expect(find.text('AzeRPG'), findsOneWidget);
-    expect(find.text('Create campaign'), findsOneWidget);
+    expect(find.text('Campaign settings'), findsOneWidget);
   });
 }
