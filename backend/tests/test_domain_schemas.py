@@ -11,6 +11,9 @@ from app.domain.schemas import (
     Character,
     CharacterRole,
     MechanicalState,
+    Provenance,
+    RepairStatus,
+    SourceFormat,
     Snapshot,
 )
 
@@ -59,3 +62,60 @@ def test_extra_domain_fields_are_rejected() -> None:
 def test_snapshot_requires_non_negative_sequence() -> None:
     with pytest.raises(ValidationError):
         Snapshot(campaign_id=uuid4(), sequence=-1, state={})
+
+
+def test_character_supports_import_provenance_and_optional_dnd_mechanics() -> None:
+    character = Character(
+        name="Mara",
+        role=CharacterRole.NPC,
+        aliases=["The Lantern"],
+        provenance=Provenance(
+            source_format=SourceFormat.MARKDOWN,
+            source_name="mara.md",
+            repair_status=RepairStatus.INFERRED,
+            confidence=0.8,
+        ),
+        mechanical=MechanicalState(
+            ability_scores=AbilityScores(
+                strength=10,
+                dexterity=14,
+                constitution=12,
+                intelligence=13,
+                wisdom=11,
+                charisma=16,
+            ),
+            level=3,
+            proficiency_bonus=2,
+            speed=30,
+            skills={"persuasion": 5},
+        ),
+    )
+
+    assert character.provenance.source_format is SourceFormat.MARKDOWN
+    assert character.mechanical is not None
+    assert character.mechanical.level == 3
+    assert character.aliases == ["The Lantern"]
+
+
+def test_character_card_preserves_raw_source_and_diagnostics() -> None:
+    card = CharacterCard(
+        character=Character(name="Ari", role=CharacterRole.USER),
+        raw_content="# Ari",
+        diagnostics=["Missing class"],
+        source_format=SourceFormat.JSON,
+    )
+
+    assert card.raw_content == "# Ari"
+    assert card.diagnostics == ["Missing class"]
+
+
+def test_mechanical_state_rejects_invalid_level_and_confidence() -> None:
+    with pytest.raises(ValidationError):
+        MechanicalState(level=21)
+
+    with pytest.raises(ValidationError):
+        Character(
+            name="Ari",
+            role=CharacterRole.USER,
+            provenance=Provenance(confidence=1.1),
+        )
