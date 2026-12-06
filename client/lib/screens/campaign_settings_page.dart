@@ -188,7 +188,8 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           TextField(
             controller: _maxTokensController,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Maximum output tokens'),
+            decoration:
+                const InputDecoration(labelText: 'Maximum output tokens'),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
