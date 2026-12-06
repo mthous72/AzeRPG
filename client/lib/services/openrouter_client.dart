@@ -44,7 +44,10 @@ class OpenRouterClient {
     final response = await _send(
       () => _httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
-        headers: {..._headers(), 'Content-Type': 'application/json'},
+        headers: {
+          ..._headers(),
+          'Content-Type': 'application/json',
+        },
         body: jsonEncode({
           'model': model,
           'messages': [
