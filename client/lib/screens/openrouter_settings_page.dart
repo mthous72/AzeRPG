@@ -92,10 +92,14 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
             autocorrect: false,
             enableSuggestions: false,
             decoration: InputDecoration(
-              labelText: isConfigured ? 'Replace OpenRouter key' : 'OpenRouter API key',
+              labelText: isConfigured
+    ? 'Replace OpenRouter key'
+    : 'OpenRouter API key',
               suffixIcon: IconButton(
                 tooltip: _obscureKey ? 'Reveal key' : 'Hide key',
-                icon: Icon(_obscureKey ? Icons.visibility : Icons.visibility_off),
+                icon: Icon(
+  _obscureKey ? Icons.visibility : Icons.visibility_off,
+),
                 onPressed: () => setState(() => _obscureKey = !_obscureKey),
               ),
             ),
@@ -116,7 +120,9 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
                 : const Text('Test connection'),
           ),
           TextButton(
-            onPressed: !isConfigured || isTesting ? null : widget.controller.deleteKey,
+            onPressed: !isConfigured || isTesting
+    ? null
+    : widget.controller.deleteKey,
             child: const Text('Delete key'),
           ),
           if (widget.controller.errorMessage != null)
