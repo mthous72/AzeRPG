@@ -51,6 +51,8 @@ class ContextAssembler:
                 content="\n".join(
                     part
                     for part in (
+                        campaign.title,
+                        campaign.premise,
                         settings.story_tone,
                         settings.world_rules,
                         settings.custom_instructions,
