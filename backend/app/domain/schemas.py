@@ -1,0 +1,144 @@
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+SCHEMA_VERSION = 1
+
+
+class DomainModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class CharacterRole(StrEnum):
+    USER = "user"
+    NPC = "npc"
+
+
+class BeatStatus(StrEnum):
+    PLANNED = "planned"
+    ACTIVE = "active"
+    COMPLETED = "completed"
+    SKIPPED = "skipped"
+    INVALIDATED = "invalidated"
+    REPLACED = "replaced"
+
+
+class Visibility(StrEnum):
+    PLAYER = "player"
+    DIRECTOR = "director"
+
+
+class AbilityScores(DomainModel):
+    strength: int = Field(ge=1, le=30)
+    dexterity: int = Field(ge=1, le=30)
+    constitution: int = Field(ge=1, le=30)
+    intelligence: int = Field(ge=1, le=30)
+    wisdom: int = Field(ge=1, le=30)
+    charisma: int = Field(ge=1, le=30)
+
+
+class MechanicalState(DomainModel):
+    ability_scores: AbilityScores | None = None
+    armor_class: int | None = Field(default=None, ge=0)
+    hit_points_current: int | None = Field(default=None, ge=0)
+    hit_points_maximum: int | None = Field(default=None, ge=0)
+    conditions: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_hit_points(self) -> "MechanicalState":
+        if (
+            self.hit_points_current is not None
+            and self.hit_points_maximum is not None
+            and self.hit_points_current > self.hit_points_maximum
+        ):
+            raise ValueError("current hit points cannot exceed maximum hit points")
+        return self
+
+
+class Character(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    name: str = Field(min_length=1, max_length=200)
+    role: CharacterRole
+    description: str = ""
+    goals: list[str] = Field(default_factory=list)
+    personality: list[str] = Field(default_factory=list)
+    mechanical: MechanicalState | None = None
+    source_document_id: UUID | None = None
+    extensions: dict[str, Any] = Field(default_factory=dict)
+
+
+class NPCState(DomainModel):
+    character_id: UUID
+    emotions: dict[str, float] = Field(default_factory=dict)
+    goals: list[str] = Field(default_factory=list)
+    knowledge: list[str] = Field(default_factory=list)
+    relationships: dict[str, float] = Field(default_factory=dict)
+    private_notes: list[str] = Field(default_factory=list)
+
+
+class Beat(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    title: str = Field(min_length=1, max_length=200)
+    objective: str = Field(min_length=1)
+    status: BeatStatus = BeatStatus.PLANNED
+    player_summary: str = ""
+    director_notes: str = ""
+    revision_reason: str | None = None
+
+
+class Scene(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    title: str = Field(min_length=1, max_length=200)
+    location_id: UUID | None = None
+    objective: str = ""
+    beat_ids: list[UUID] = Field(default_factory=list)
+    active_beat_id: UUID | None = None
+    director_notes: str = ""
+
+
+class Act(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    title: str = Field(min_length=1, max_length=200)
+    purpose: str = ""
+    scene_ids: list[UUID] = Field(default_factory=list)
+
+
+class Campaign(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    title: str = Field(min_length=1, max_length=200)
+    premise: str = ""
+    user_character_id: UUID
+    primary_npc_id: UUID
+    act_ids: list[UUID] = Field(default_factory=list)
+    active_act_id: UUID | None = None
+    active_scene_id: UUID | None = None
+
+
+class Turn(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    campaign_id: UUID
+    player_input: str = Field(min_length=1)
+    narration: str = ""
+    rules_results: list[dict[str, Any]] = Field(default_factory=list)
+    proposed_updates: list[dict[str, Any]] = Field(default_factory=list)
+    applied_update_ids: list[UUID] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class Snapshot(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    campaign_id: UUID
+    sequence: int = Field(ge=0)
+    state: dict[str, Any]
+    created_at: datetime = Field(default_factory=datetime.utcnow)
