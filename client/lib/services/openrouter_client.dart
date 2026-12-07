@@ -28,10 +28,11 @@ class OpenRouterClient {
   final String model;
 
   Future<bool> testConnection() async {
+    final key = await _readKey();
     final response = await _send(
       () => _httpClient.get(
         Uri.parse('$baseUrl/models'),
-        headers: _headers(),
+        headers: _headers(key),
       ),
     );
     return response.statusCode == 200;
@@ -41,10 +42,11 @@ class OpenRouterClient {
     required String systemPrompt,
     required String userMessage,
   }) async {
+    final key = await _readKey();
     final response = await _send(
       () => _httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
-        headers: {..._headers(), 'Content-Type': 'application/json'},
+        headers: {..._headers(key), 'Content-Type': 'application/json'},
         body: jsonEncode({
           'model': model,
           'messages': [
@@ -67,11 +69,7 @@ class OpenRouterClient {
     return content;
   }
 
-  Map<String, String> _headers() {
-    final key = _cachedKey;
-    if (key == null) {
-      throw const OpenRouterException('OpenRouter key is not configured');
-    }
+  Map<String, String> _headers(String key) {
     return {
       'Authorization': 'Bearer $key',
       'Content-Type': 'application/json',
@@ -79,10 +77,15 @@ class OpenRouterClient {
     };
   }
 
-  String? _cachedKey;
+  Future<String> _readKey() async {
+    final key = await _keyStore.readOpenRouterKey();
+    if (key == null || key.isEmpty) {
+      throw const OpenRouterException('OpenRouter key is not configured');
+    }
+    return key;
+  }
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
-    _cachedKey = await _keyStore.readOpenRouterKey();
     try {
       final response = await request();
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -93,8 +96,6 @@ class OpenRouterClient {
       rethrow;
     } catch (_) {
       throw const OpenRouterException('Unable to reach OpenRouter');
-    } finally {
-      _cachedKey = null;
     }
   }
 }
