@@ -1,5 +1,5 @@
 import json
-from collections.abc import Generator
+from collections.abc import AsyncIterator, Generator
 from typing import Annotated
 from uuid import UUID
 
@@ -319,7 +319,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             lambda turn: TurnRepository(session).save(turn),
         )
 
-        async def events():
+        async def events() -> AsyncIterator[str]:
             try:
                 async for chunk in generator.stream(campaign, request.player_input):
                     yield f"data: {json.dumps({'text': chunk})}\n\n"
