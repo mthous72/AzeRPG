@@ -2,8 +2,8 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.main import create_app
 from app.domain.schemas import Character, CharacterRole
+from app.main import create_app
 from app.storage.characters import CharacterRepository
 
 
@@ -50,7 +50,6 @@ def test_update_campaign_prompt_settings() -> None:
 def test_update_prompt_settings_requires_existing_campaign() -> None:
     app = create_app("sqlite://")
     client = TestClient(app)
-    user, npc = _campaign_characters(app)
 
     response = client.patch(
         f"/api/v1/campaigns/{uuid4()}/prompt-settings",
@@ -61,7 +60,9 @@ def test_update_prompt_settings_requires_existing_campaign() -> None:
 
 
 def test_prompt_settings_version_preview_and_reset() -> None:
-    client = TestClient(create_app("sqlite://"))
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    user, npc = _campaign_characters(app)
     response = client.post(
         "/api/v1/campaigns",
         json={
