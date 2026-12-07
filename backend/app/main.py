@@ -15,9 +15,12 @@ from .domain.schemas import (
     OutlineDraft,
     OutlineMode,
     OutlineRequest,
+    NarrativeCheckRequest,
+    RuleCheckResult,
 )
 from .engine.context import ContextAssembler
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
+from .engine.rules import NarrativeCheckEngine
 
 
 class OutlineGenerationRequest(BaseModel):
@@ -165,6 +168,12 @@ def create_app(database_url: str | None = None) -> FastAPI:
             layers=layers,
             text=assembly.text,
         )
+
+    @app.post("/api/v1/rules/check", response_model=RuleCheckResult)
+    async def resolve_narrative_check(
+        request: NarrativeCheckRequest,
+    ) -> RuleCheckResult:
+        return NarrativeCheckEngine().resolve(request)
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/outline",
