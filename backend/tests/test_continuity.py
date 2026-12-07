@@ -6,8 +6,6 @@ from app.domain.schemas import (
     Beat,
     BeatStatus,
     Campaign,
-    Character,
-    CharacterRole,
     NPCMemory,
     NPCState,
     Turn,
