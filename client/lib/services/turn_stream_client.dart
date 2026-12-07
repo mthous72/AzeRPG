@@ -9,6 +9,18 @@ class TurnStreamException implements Exception {
   String toString() => 'TurnStreamException: $message';
 }
 
+class TurnStreamUpdate {
+  const TurnStreamUpdate({
+    this.text,
+    this.appliedUpdateIds = const [],
+    this.ruleResults = const [],
+  });
+
+  final String? text;
+  final List<String> appliedUpdateIds;
+  final List<Map<String, dynamic>> ruleResults;
+}
+
 class TurnStreamClient {
   TurnStreamClient({required this.baseUrl, http.Client? httpClient})
       : _httpClient = httpClient ?? http.Client();
@@ -16,7 +28,7 @@ class TurnStreamClient {
   final String baseUrl;
   final http.Client _httpClient;
 
-  Stream<String> streamTurn({
+  Stream<TurnStreamUpdate> streamTurn({
     required String campaignId,
     required String playerInput,
   }) async* {
@@ -56,8 +68,21 @@ class TurnStreamClient {
             payload['error'] as String? ?? 'Turn generation failed',
           );
         }
-        final text = payload['text'] as String?;
-        if (text != null && text.isNotEmpty) yield text;
+        if (event == 'state') {
+          yield TurnStreamUpdate(
+            appliedUpdateIds: (payload['applied_update_ids'] as List<dynamic>? ?? [])
+                .map((item) => item.toString())
+                .toList(),
+            ruleResults: (payload['rules_results'] as List<dynamic>? ?? [])
+                .whereType<Map<String, dynamic>>()
+                .toList(),
+          );
+        } else {
+          final text = payload['text'] as String?;
+          if (text != null && text.isNotEmpty) {
+            yield TurnStreamUpdate(text: text);
+          }
+        }
         event = null;
       }
     } on TurnStreamException {
