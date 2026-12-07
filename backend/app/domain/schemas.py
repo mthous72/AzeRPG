@@ -405,6 +405,12 @@ class TurnProposal(DomainModel):
     source: str = Field(default="llm", min_length=1, max_length=100)
     reason: str = Field(default="", max_length=1000)
 
+    def __getitem__(self, key: str) -> Any:
+        """Keep legacy read access working while exposing a typed proposal."""
+        if key == "updates":
+            return self.payload
+        return getattr(self, key)
+
     @model_validator(mode="before")
     @classmethod
     def normalize_legacy_proposal(cls, value: Any) -> Any:
