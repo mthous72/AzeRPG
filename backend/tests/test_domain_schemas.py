@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from app.domain.schemas import (
     AbilityScores,
+    CardDiagnostic,
     Beat,
     BeatStatus,
     Campaign,
@@ -102,12 +103,12 @@ def test_character_card_preserves_raw_source_and_diagnostics() -> None:
     card = CharacterCard(
         character=Character(name="Ari", role=CharacterRole.USER),
         raw_content="# Ari",
-        diagnostics=["Missing class"],
+        diagnostics=[CardDiagnostic(code="missing_required_field", severity="warning", message="Missing class")],
         source_format=SourceFormat.JSON,
     )
 
     assert card.raw_content == "# Ari"
-    assert card.diagnostics == ["Missing class"]
+    assert card.diagnostic_messages == ["Missing class"]
 
 
 def test_mechanical_state_rejects_invalid_level_and_confidence() -> None:
