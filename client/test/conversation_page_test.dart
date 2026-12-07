@@ -15,6 +15,23 @@ class FakeTurnStreamClient extends TurnStreamClient {
   }
 }
 
+class RetryingTurnStreamClient extends TurnStreamClient {
+  RetryingTurnStreamClient() : super(baseUrl: 'http://test');
+  var calls = 0;
+
+  @override
+  Stream<String> streamTurn({
+    required String campaignId,
+    required String playerInput,
+  }) async* {
+    calls += 1;
+    if (calls == 1) {
+      throw const TurnStreamException('temporary failure');
+    }
+    yield 'Recovered narration.';
+  }
+}
+
 class FailingTurnStreamClient extends TurnStreamClient {
   FailingTurnStreamClient() : super(baseUrl: 'http://test');
   @override
@@ -58,3 +75,19 @@ void main() {
     expect(find.text('The turn stream disconnected'), findsNothing);
   });
 }
+
+
+testWidgets('retry replaces the failed attempt instead of duplicating it', (tester) async {
+  final client = RetryingTurnStreamClient();
+  await tester.pumpWidget(MaterialApp(
+    home: ConversationPage(campaignId: 'campaign', streamClient: client),
+  ));
+  await tester.enterText(find.byType(TextField), 'try again');
+  await tester.tap(find.byTooltip('Send'));
+  await tester.pumpAndSettle();
+  expect(find.text('try again'), findsOneWidget);
+  await tester.tap(find.text('Retry'));
+  await tester.pumpAndSettle();
+  expect(find.text('try again'), findsOneWidget);
+  expect(find.text('Recovered narration.'), findsOneWidget);
+});
