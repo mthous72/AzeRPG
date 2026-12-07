@@ -23,37 +23,44 @@ OutlineAct sampleAct() => OutlineAct(
     );
 
 void main() {
-  testWidgets('shows outline and hides director details by default', (tester) async {
-    var approved = false;
-    await tester.pumpWidget(MaterialApp(
-      home: OutlineReviewPage(
-        acts: [sampleAct()],
-        onApprove: () => approved = true,
-      ),
-    ));
+  testWidgets(
+    'shows outline and hides director details by default',
+    (tester) async {
+      var approved = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OutlineReviewPage(
+            acts: [sampleAct()],
+            onApprove: () => approved = true,
+          ),
+        ),
+      );
 
-    expect(find.text('Act One'), findsOneWidget);
-    expect(find.text('A suspicious ledger'), findsNothing);
-    expect(find.text('The route is bait.'), findsNothing);
+      expect(find.text('Act One'), findsOneWidget);
+      expect(find.text('A suspicious ledger'), findsNothing);
+      expect(find.text('The route is bait.'), findsNothing);
 
-    await tester.tap(find.text('Act One'));
-    expect(find.text('A suspicious ledger'), findsOneWidget);
-    expect(find.text('The route is bait.'), findsNothing);
+      await tester.tap(find.text('Act One'));
+      expect(find.text('A suspicious ledger'), findsOneWidget);
+      expect(find.text('The route is bait.'), findsNothing);
 
-    await tester.tap(find.text('Show director details'));
-    expect(find.text('The route is bait.'), findsOneWidget);
+      await tester.tap(find.text('Show director details'));
+      expect(find.text('The route is bait.'), findsOneWidget);
 
-    await tester.tap(find.text('Approve and start first scene'));
-    expect(approved, isTrue);
-  });
+      await tester.tap(find.text('Approve and start first scene'));
+      expect(approved, isTrue);
+    },
+  );
 
   testWidgets('edits a beat before approval', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: OutlineReviewPage(
-        acts: [sampleAct()],
-        onApprove: () {},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OutlineReviewPage(
+          acts: [sampleAct()],
+          onApprove: () {},
+        ),
       ),
-    ));
+    );
     await tester.tap(find.text('Act One'));
     await tester.tap(find.text('A suspicious ledger'));
     await tester.tap(find.byTooltip('Edit beat'));

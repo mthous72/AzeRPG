@@ -20,7 +20,10 @@ class AzeRpgApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AzeRPG',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+      theme: ThemeData(
+        colorSchemeSeed: Colors.indigo,
+        useMaterial3: true,
+      ),
       home: const CampaignsPage(),
     );
   }

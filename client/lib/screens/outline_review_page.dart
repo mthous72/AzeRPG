@@ -95,7 +95,10 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               setState(() {
@@ -139,7 +142,12 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
             onChanged: (value) => setState(() => _showDirectorDetails = value),
           ),
           const SizedBox(height: 8),
-          for (final act in _acts) _ActCard(act: act, showDirectorDetails: _showDirectorDetails, onEditBeat: _editBeat),
+          for (final act in _acts)
+            _ActCard(
+              act: act,
+              showDirectorDetails: _showDirectorDetails,
+              onEditBeat: _editBeat,
+            ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: widget.onApprove,
@@ -188,7 +196,11 @@ class _ActCard extends StatelessWidget {
                     for (final beat in scene.beats)
                       ListTile(
                         title: Text(beat.title),
-                        subtitle: Text(beat.playerSummary.isEmpty ? beat.objective : beat.playerSummary),
+                        subtitle: Text(
+                          beat.playerSummary.isEmpty
+                              ? beat.objective
+                              : beat.playerSummary,
+                        ),
                         trailing: IconButton(
                           onPressed: () => onEditBeat(beat),
                           tooltip: 'Edit beat',
