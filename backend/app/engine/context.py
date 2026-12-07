@@ -80,7 +80,9 @@ class ContextAssembler:
                         f"NPC public goals: {', '.join(npc_state.goals)}\n"
                         f"NPC public knowledge: {', '.join(npc_state.knowledge)}\n"
                         f"NPC emotions: {npc_state.emotions}\n"
-                        f"NPC memories: {chr(10).join(memory.content for memory in npc_state.memories if memory.visibility.value == 'player')}"
+                        f"NPC memories: {chr(10).join(memory.content for memory in npc_state.memories if memory.visibility.value == 'player')}\n"
+                        f"Public relationships: {chr(10).join(f'{item.label}: {item.value}' for item in npc_state.relationship_records if item.visibility.value == 'player')}\n"
+                        f"Public world facts: {chr(10).join(fact.statement for fact in npc_state.world_facts if fact.visibility.value == 'player')}"
                     )
                 ),
             ),

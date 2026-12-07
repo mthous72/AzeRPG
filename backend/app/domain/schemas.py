@@ -31,6 +31,12 @@ class Visibility(StrEnum):
     DIRECTOR = "director"
 
 
+class FactStatus(StrEnum):
+    KNOWN = "known"
+    UNKNOWN = "unknown"
+    PRIVATE = "private"
+
+
 class PromptLayerName(StrEnum):
     ENGINE = "engine"
     SX5 = "sx5"
@@ -222,10 +228,37 @@ class NPCProposalStatus(StrEnum):
     REJECTED = "rejected"
 
 
-class NPCMemory(DomainModel):
+class Memory(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
     content: str = Field(min_length=1, max_length=2000)
     visibility: Visibility = Visibility.DIRECTOR
     importance: float = Field(default=0.5, ge=0, le=1)
+    confidence: float = Field(default=1.0, ge=0, le=1)
+    source_turn_id: UUID | None = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class NPCMemory(Memory):
+    """Compatibility name for memories owned by an NPC."""
+
+
+class Relationship(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    subject_id: UUID
+    object_id: UUID
+    value: float = Field(default=0, ge=-1, le=1)
+    label: str = Field(default="", max_length=100)
+    visibility: Visibility = Visibility.DIRECTOR
+    source_turn_id: UUID | None = None
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class WorldFact(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    statement: str = Field(min_length=1, max_length=2000)
+    status: FactStatus = FactStatus.KNOWN
+    visibility: Visibility = Visibility.DIRECTOR
+    confidence: float = Field(default=1.0, ge=0, le=1)
     source_turn_id: UUID | None = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -245,6 +278,8 @@ class NPCState(DomainModel):
     goals: list[str] = Field(default_factory=list)
     knowledge: list[str] = Field(default_factory=list)
     relationships: dict[str, float] = Field(default_factory=dict)
+    relationship_records: list[Relationship] = Field(default_factory=list)
+    world_facts: list[WorldFact] = Field(default_factory=list)
     private_notes: list[str] = Field(default_factory=list)
     memories: list[NPCMemory] = Field(default_factory=list)
     update_history: list[NPCStateUpdateProposal] = Field(default_factory=list)
