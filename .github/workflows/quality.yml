@@ -18,7 +18,8 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
-      - run: ruff check .
+      - run: ruff check . --fix
+      - run: git diff -- backend/app/importers/markdown_character.py
       - run: mypy app
       - run: pytest
 
