@@ -42,6 +42,7 @@ from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
 from .engine.snapshots import state_digest
 from .engine.turns import TurnGenerationError, TurnGenerator
+from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
 from .storage.characters import CharacterRepository
