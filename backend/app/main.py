@@ -343,6 +343,17 @@ def create_app(database_url: str | None = None) -> FastAPI:
             npc_state=campaign.primary_npc_state,
         )
 
+    @app.get(
+        "/api/v1/campaigns/{campaign_id}/rule-outcomes",
+        response_model=list[RuleCheckResult],
+    )
+    async def list_rule_outcomes(
+        campaign_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> list[RuleCheckResult]:
+        find_campaign(campaign_id, session)
+        return TurnRepository(session).list_rule_outcomes(campaign_id)
+
     @app.post(
         "/api/v1/campaigns/{campaign_id}/primary-npc/state",
         response_model=Campaign,

@@ -1,11 +1,11 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.schemas import Turn
+from app.domain.schemas import RuleCheckResult, Turn
 
-from .models import TurnRecord
+from .models import RuleOutcomeRecord, TurnRecord
 
 
 class TurnRepository:
@@ -27,6 +27,16 @@ class TurnRepository:
             payload=turn.model_dump(mode="json"),
         )
         self.session.merge(record)
+        for result in turn.rules_results:
+            self.session.add(
+                RuleOutcomeRecord(
+                    id=str(uuid4()),
+                    campaign_id=str(turn.campaign_id),
+                    turn_id=str(turn.id),
+                    payload=result.model_dump(mode="json"),
+                    created_at=turn.created_at,
+                )
+            )
         self.session.commit()
         return turn
 
@@ -37,3 +47,11 @@ class TurnRepository:
             .order_by(TurnRecord.created_at)
         ).all()
         return [Turn.model_validate(record.payload) for record in records]
+
+    def list_rule_outcomes(self, campaign_id: UUID) -> list[RuleCheckResult]:
+        records = self.session.scalars(
+            select(RuleOutcomeRecord)
+            .where(RuleOutcomeRecord.campaign_id == str(campaign_id))
+            .order_by(RuleOutcomeRecord.created_at)
+        ).all()
+        return [RuleCheckResult.model_validate(record.payload) for record in records]
