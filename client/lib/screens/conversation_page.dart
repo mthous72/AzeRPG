@@ -65,7 +65,7 @@ class _ConversationPageState extends State<ConversationPage> {
       _messages.add(const ConversationMessage(text: '', isPlayer: false));
     });
     try {
-      await for (final update in widget.streamClient.streamTurn(
+      await for (final chunk in widget.streamClient.streamTurn(
         campaignId: widget.campaignId,
         playerInput: input,
       )) {
