@@ -96,7 +96,9 @@ class OpenRouterClient {
               'POST',
               Uri.parse('$baseUrl/chat/completions'),
             )
-              ..headers.addAll({..._headers(key), 'Content-Type': 'application/json'})
+              ..headers.addAll(
+                {..._headers(key), 'Content-Type': 'application/json'},
+              )
               ..body = jsonEncode({
                 'model': model,
                 'messages': [
@@ -135,7 +137,9 @@ class OpenRouterClient {
               'OpenRouter returned malformed streaming data');
         }
         if (decoded['error'] != null) {
-          throw const OpenRouterException('OpenRouter returned a provider error');
+          throw const OpenRouterException(
+            'OpenRouter returned a provider error',
+          );
         }
         final choices = decoded['choices'];
         if (choices is! List || choices.isEmpty) {

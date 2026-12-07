@@ -84,7 +84,9 @@ void main() {
     );
 
     expect(
-      () => client.streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.').toList(),
+      () => client
+          .streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.')
+          .toList(),
       throwsA(
         predicate(
           (error) =>
