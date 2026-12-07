@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .domain.schemas import (
+    Beat,
     Campaign,
     CampaignPromptSettings,
     Character,
@@ -21,12 +22,20 @@ from .domain.schemas import (
     OutlineMode,
     OutlineRequest,
     RuleCheckResult,
+    SessionRecap,
+    Turn,
 )
 from .engine.context import ContextAssembler
+from .engine.continuity import ContinuityGenerator
 from .engine.mechanics import MechanicalStateEngine
 from .engine.npc_state import NPCStateEngine
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.rules import NarrativeCheckEngine
+
+
+class RecapRequest(BaseModel):
+    turns: list[Turn] = Field(default_factory=list, max_length=50)
+    active_beat: Beat | None = None
 
 
 class MechanicalChangeRequest(BaseModel):
@@ -182,6 +191,23 @@ def create_app(database_url: str | None = None) -> FastAPI:
             estimated_tokens=max(1, len(assembly.text) // 4),
             layers=layers,
             text=assembly.text,
+        )
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/recap",
+        response_model=SessionRecap,
+    )
+    async def generate_recap(
+        campaign_id: UUID,
+        request: RecapRequest,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> SessionRecap:
+        campaign = find_campaign(campaign_id, session)
+        return ContinuityGenerator().generate(
+            campaign,
+            request.turns,
+            active_beat=request.active_beat,
+            npc_state=campaign.primary_npc_state,
         )
 
     @app.post(
