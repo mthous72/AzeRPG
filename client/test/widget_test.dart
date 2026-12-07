@@ -23,6 +23,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Journal'));
     await tester.pumpAndSettle();
-    expect(find.text('Journal is ready for the next implementation sprint.'), findsOneWidget);
+    expect(
+      find.text('Journal is ready for the next implementation sprint.'),
+      findsOneWidget,
+    );
   });
 }
