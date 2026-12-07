@@ -4,7 +4,7 @@ from uuid import UUID
 import pytest
 
 from app.domain.schemas import Campaign
-from app.engine.turns import TurnGenerationError, TurnGenerator
+from app.engine.turns import TurnGenerationError, TurnGenerator, parse_provider_response
 
 
 class Provider:
@@ -58,3 +58,17 @@ def test_error_event_is_client_readable() -> None:
     event = TurnGenerator.error_event("turn generation failed")
     assert event.startswith("event: error")
     assert json.loads(event.split("data: ", 1)[1].strip())["error"]
+
+
+def test_structured_provider_response_extracts_proposals() -> None:
+    narration, proposals = parse_provider_response(
+        '{"narration":"The envoy bows.","proposals":[{"type":"npc_state",'
+        '"updates":{"emotions":{"trust":0.5}},"source":"scene",'
+        '"reason":"The envoy accepts the parley."}]}'
+    )
+    assert narration == "The envoy bows."
+    assert proposals[0]["type"] == "npc_state"
+
+
+def test_plain_provider_response_remains_supported() -> None:
+    assert parse_provider_response("The gate opens.") == ("The gate opens.", [])
