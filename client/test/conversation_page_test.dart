@@ -111,20 +111,21 @@ void main() {
       expect(find.text('Recovered narration.'), findsOneWidget);
     },
   );
+  testWidgets(
+    'renders structured state outcomes separately',
+    (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          streamClient: StateTurnStreamClient(),
+        ),
+      ));
+      await tester.enterText(find.byType(TextField), 'open the gate');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Narration.'), findsOneWidget);
+      expect(find.text('State outcomes'), findsOneWidget);
+      expect(find.text('Applied state updates: 1'), findsOneWidget);
+    },
+  );
 }
-
-
-testWidgets('renders structured state outcomes separately', (tester) async {
-  await tester.pumpWidget(MaterialApp(
-    home: ConversationPage(
-      campaignId: 'campaign',
-      streamClient: StateTurnStreamClient(),
-    ),
-  ));
-  await tester.enterText(find.byType(TextField), 'open the gate');
-  await tester.tap(find.byTooltip('Send'));
-  await tester.pumpAndSettle();
-  expect(find.text('Narration.'), findsOneWidget);
-  expect(find.text('State outcomes'), findsOneWidget);
-  expect(find.text('Applied state updates: 1'), findsOneWidget);
-});
