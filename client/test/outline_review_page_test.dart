@@ -40,7 +40,7 @@ void main() {
       expect(find.text('A suspicious ledger'), findsNothing);
       expect(find.text('The route is bait.'), findsNothing);
 
-      await tester.tap(find.text('Act One'));
+      await tester.tap(find.byType(ExpansionTile).first);
       await tester.pumpAndSettle();
       expect(find.text('A suspicious ledger'), findsOneWidget);
       expect(find.text('The route is bait.'), findsNothing);
@@ -62,9 +62,10 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Act One'));
+    await tester.tap(find.byType(ExpansionTile).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('A suspicious ledger'));
+    await tester.tap(find.byType(ExpansionTile).at(1));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit beat'));
     await tester.pumpAndSettle();
     final textFields = find.byType(TextField);
