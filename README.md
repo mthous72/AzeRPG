@@ -21,6 +21,7 @@ The backend foundation is implemented and covered by automated tests and GitHub 
 - Persistent primary-NPC state, memories, proposal validation, and relationship values from -1.0 to 1.0
 - Session recaps and journal entries with privacy filtering
 - Strict backend and client quality checks in GitHub Actions
+- No-key deterministic mock provider for offline streaming and failure tests
 
 ## API highlights
 
