@@ -7,13 +7,11 @@ class FakeTurnStreamClient extends TurnStreamClient {
   FakeTurnStreamClient(this._chunks) : super(baseUrl: 'http://test');
   final List<String> _chunks;
   @override
-  Stream<TurnStreamUpdate> streamTurn({
+  Stream<String> streamTurn({
     required String campaignId,
     required String playerInput,
   }) async* {
-    yield* Stream.fromIterable(
-      _chunks.map((chunk) => TurnStreamUpdate(text: chunk)),
-    );
+    yield* Stream.fromIterable(_chunks);
   }
 }
 
@@ -30,7 +28,7 @@ class RetryingTurnStreamClient extends TurnStreamClient {
     if (calls == 1) {
       throw const TurnStreamException('temporary failure');
     }
-    yield const TurnStreamUpdate(text: 'Recovered narration.');
+    yield 'Recovered narration.';
   }
 }
 
@@ -39,12 +37,12 @@ class RetryingTurnStreamClient extends TurnStreamClient {
 class StateTurnStreamClient extends TurnStreamClient {
   StateTurnStreamClient() : super(baseUrl: 'http://test');
   @override
-  Stream<TurnStreamUpdate> streamTurn({
+  Stream<String> streamTurn({
     required String campaignId,
     required String playerInput,
   }) async* {
-    yield const TurnStreamUpdate(text: 'Narration.');
-    yield const TurnStreamUpdate(appliedUpdateIds: ['update']);
+    yield 'Narration.';
+    yield '__AZERPG_STATE__:Applied state updates: 1';
   }
 }
 
