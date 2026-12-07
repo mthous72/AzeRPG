@@ -210,17 +210,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
     ) -> Snapshot:
         campaign = find_campaign(campaign_id, session)
         turns = TurnRepository(session).list_for_campaign(campaign_id)
+        state = {
+            "campaign": campaign.model_dump(mode="json"),
+            "turns": [turn.model_dump(mode="json") for turn in turns],
+        }
         snapshot = Snapshot(
             campaign_id=campaign_id,
             sequence=len(turns),
-            state={
-                "campaign": campaign.model_dump(mode="json"),
-                "turns": [turn.model_dump(mode="json") for turn in turns],
-            },
-            integrity_sha256="",
-        )
-        snapshot = snapshot.model_copy(
-            update={"integrity_sha256": state_digest(snapshot.state)}
+            state=state,
+            integrity_sha256=state_digest(state),
         )
         return SnapshotRepository(session).save(snapshot)
 
