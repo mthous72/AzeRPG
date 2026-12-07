@@ -24,6 +24,15 @@ class CampaignRecord(Base):
         return UUID(self.id)
 
 
+class CharacterRecord(Base):
+    __tablename__ = "characters"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class TurnRecord(Base):
     __tablename__ = "turns"
 

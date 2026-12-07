@@ -29,6 +29,7 @@ from .domain.schemas import (
     SessionRecap,
     Turn,
 )
+from .engine.campaign_context import CampaignContextLoader
 from .engine.context import ContextAssembler
 from .engine.continuity import ContinuityGenerator
 from .engine.mechanics import MechanicalStateEngine
@@ -39,6 +40,10 @@ from .engine.rules import NarrativeCheckEngine
 from .engine.turns import TurnGenerationError, TurnGenerator
 from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
+from .storage.characters import CharacterRepository
+from .storage.database import Database
+from .storage.repositories import CampaignRepository
+from .storage.turns import TurnRepository
 
 
 class RecapRequest(BaseModel):
@@ -62,6 +67,8 @@ class PacingSuggestionRequest(BaseModel):
 
 class TurnRequest(BaseModel):
     player_input: str = Field(min_length=1, max_length=10000)
+    scene: Scene | None = None
+    beat: Beat | None = None
 
 
 class OutlineGenerationRequest(BaseModel):
@@ -96,9 +103,6 @@ class PromptPreviewResponse(BaseModel):
     estimated_tokens: int
     layers: list[PromptLayerPreview]
     text: str
-from .storage.database import Database
-from .storage.repositories import CampaignRepository
-from .storage.turns import TurnRepository
 
 
 class HealthResponse(BaseModel):
@@ -325,6 +329,12 @@ def create_app(database_url: str | None = None) -> FastAPI:
         generator = TurnGenerator(
             provider,
             lambda turn: TurnRepository(session).save(turn),
+            prompt_builder=lambda campaign, player_input: (
+                CampaignContextLoader(CharacterRepository(session))
+                .load(campaign, request.scene, request.beat)
+                .prompt
+                + f"\nPlayer action: {player_input}\nContinue the scene without deciding the player's actions."
+            ),
         )
 
         async def events() -> AsyncIterator[str]:
