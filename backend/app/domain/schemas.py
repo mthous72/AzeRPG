@@ -250,6 +250,7 @@ class PossibleOutcome(DomainModel):
 
 
 class OutlineRequest(DomainModel):
+    campaign_id: UUID | None = None
     mode: OutlineMode
     brief: str = Field(min_length=1, max_length=10000)
     act_count: int = Field(default=1, ge=1, le=6)
