@@ -51,7 +51,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('The route is bait.'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Approve and start first scene'));
+      await tester.scrollUntilVisible(
+        find.text('Approve and start first scene'),
+        200,
+      );
       await tester.tap(find.text('Approve and start first scene'));
       expect(approved, isTrue);
     },
