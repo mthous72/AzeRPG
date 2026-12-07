@@ -1,0 +1,155 @@
+import re
+from datetime import datetime
+from typing import Any
+
+from app.domain.schemas import (
+    AbilityScores,
+    Character,
+    CharacterCard,
+    CharacterRole,
+    MechanicalState,
+    Provenance,
+    RepairStatus,
+    SourceFormat,
+)
+
+
+_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$")
+_FIELD = re.compile(r"^\s*(?:[-*]\s*)?([^:]+):\s*(.*?)\s*$")
+
+
+class MarkdownCharacterParser:
+    """Parse common character-card Markdown without discarding source content."""
+
+    def parse(self, markdown: str, *, source_name: str | None = None) -> CharacterCard:
+        sections = self._sections(markdown)
+        diagnostics: list[str] = []
+        values: dict[str, str] = {}
+        lists: dict[str, list[str]] = {}
+        unknown: dict[str, str] = {}
+
+        for heading, body in sections:
+            key = self._normalize(heading)
+            if key in {"name", "character name", "full name"}:
+                values["name"] = self._first_line(body)
+            elif key in {"role", "type"}:
+                values["role"] = self._first_line(body).lower()
+            elif key in {"description", "appearance", "backstory"}:
+                values["description"] = body.strip()
+            elif key in {"personality", "traits", "goals", "aliases", "inventory", "languages"}:
+                lists[key] = self._items(body)
+            elif key in {"stats", "abilities", "ability scores", "mechanics"}:
+                values.update(self._stat_fields(body))
+            else:
+                unknown[heading.strip()] = body.strip()
+
+        name = values.get("name", "").strip()
+        if not name:
+            diagnostics.append("Missing character name")
+            name = "Unnamed character"
+
+        role_value = values.get("role", "")
+        if role_value in {"user", "player", "protagonist"}:
+            role = CharacterRole.USER
+        elif role_value in {"npc", "non-player character", "non player character"}:
+            role = CharacterRole.NPC
+        else:
+            role = CharacterRole.NPC
+            diagnostics.append("Role is missing or ambiguous; defaulted to npc")
+
+        mechanical = self._mechanical(values, diagnostics)
+        character = Character(
+            name=name,
+            role=role,
+            description=values.get("description", ""),
+            aliases=lists.get("aliases", []),
+            goals=lists.get("goals", []),
+            personality=lists.get("personality", []),
+            mechanical=mechanical,
+            provenance=Provenance(
+                source_format=SourceFormat.MARKDOWN,
+                source_name=source_name,
+                imported_at=datetime.utcnow(),
+                repair_status=(
+                    RepairStatus.NEEDS_REVIEW if diagnostics else RepairStatus.ORIGINAL
+                ),
+            ),
+            extensions={"markdown_sections": unknown} if unknown else {},
+        )
+        return CharacterCard(
+            character=character,
+            raw_content=markdown,
+            diagnostics=diagnostics,
+            source_format=SourceFormat.MARKDOWN,
+        )
+
+    def _sections(self, markdown: str) -> list[tuple[str, str]]:
+        sections: list[tuple[str, str]] = []
+        heading: str | None = None
+        body: list[str] = []
+        for line in markdown.splitlines():
+            match = _HEADING.match(line)
+            if match:
+                if heading is not None:
+                    sections.append((heading, "\n".join(body).strip()))
+                heading = match.group(1)
+                body = []
+            elif heading is not None:
+                body.append(line)
+        if heading is not None:
+            sections.append((heading, "\n".join(body).strip()))
+        return sections
+
+    def _normalize(self, value: str) -> str:
+        return re.sub(r"[^a-z0-9 ]", "", value.lower()).strip()
+
+    def _first_line(self, value: str) -> str:
+        return next((line.strip() for line in value.splitlines() if line.strip()), "")
+
+    def _items(self, value: str) -> list[str]:
+        items: list[str] = []
+        for line in value.splitlines():
+            line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", line).strip()
+            if line:
+                items.append(line)
+        return items
+
+    def _stat_fields(self, value: str) -> dict[str, str]:
+        fields: dict[str, str] = {}
+        for line in value.splitlines():
+            match = _FIELD.match(line)
+            if match:
+                fields[self._normalize(match.group(1))] = match.group(2)
+        return fields
+
+    def _mechanical(self, values: dict[str, str], diagnostics: list[str]) -> MechanicalState | None:
+        aliases = {
+            "hp": "hit_points_current",
+            "hit points": "hit_points_current",
+            "max hp": "hit_points_maximum",
+            "maximum hit points": "hit_points_maximum",
+            "ac": "armor_class",
+            "armor class": "armor_class",
+            "level": "level",
+            "speed": "speed",
+        }
+        parsed: dict[str, Any] = {}
+        for source, target in aliases.items():
+            if source in values:
+                try:
+                    parsed[target] = int(re.search(r"-?\d+", values[source]).group())
+                except (AttributeError, ValueError):
+                    diagnostics.append(f"Invalid numeric stat: {source}")
+        abilities = {}
+        for name in ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"):
+            if name in values:
+                try:
+                    abilities[name] = int(re.search(r"\d+", values[name]).group())
+                except (AttributeError, ValueError):
+                    diagnostics.append(f"Invalid ability score: {name}")
+        if abilities:
+            try:
+                parsed["ability_scores"] = AbilityScores(**abilities)
+            except ValueError:
+                diagnostics.append("Ability scores are outside the supported range")
+        return MechanicalState(**parsed) if parsed else None
