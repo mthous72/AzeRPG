@@ -320,6 +320,14 @@ class Scene(DomainModel):
     director_notes: str = ""
     possible_outcomes: list["PossibleOutcome"] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def validate_scene_references(self) -> "Scene":
+        if len(self.beat_ids) != len(set(self.beat_ids)):
+            raise ValueError("scene beat_ids must be unique")
+        if self.active_beat_id is not None and self.active_beat_id not in self.beat_ids:
+            raise ValueError("active_beat_id must reference a scene beat")
+        return self
+
 
 class Act(DomainModel):
     id: UUID = Field(default_factory=uuid4)
@@ -327,6 +335,12 @@ class Act(DomainModel):
     title: str = Field(min_length=1, max_length=200)
     purpose: str = ""
     scene_ids: list[UUID] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_act_references(self) -> "Act":
+        if len(self.scene_ids) != len(set(self.scene_ids)):
+            raise ValueError("act scene_ids must be unique")
+        return self
 
 
 class OutlineMode(StrEnum):
@@ -360,6 +374,7 @@ class OutlineRequest(DomainModel):
 
 
 class OutlineDraft(DomainModel):
+    schema_version: int = SCHEMA_VERSION
     campaign_id: UUID
     version: int = Field(default=1, ge=1)
     previous_version: int | None = Field(default=None, ge=1)
@@ -369,6 +384,31 @@ class OutlineDraft(DomainModel):
     scenes: list[Scene] = Field(min_length=1)
     beats: list[Beat] = Field(min_length=1)
     generation_notes: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_hierarchy_and_version(self) -> "OutlineDraft":
+        if self.version == 1 and self.previous_version is not None:
+            raise ValueError("version 1 cannot have a previous_version")
+        if self.version > 1 and self.previous_version != self.version - 1:
+            raise ValueError("outline versions must link to the immediately previous version")
+
+        acts = {act.id: act for act in self.acts}
+        scenes = {scene.id: scene for scene in self.scenes}
+        beats = {beat.id: beat for beat in self.beats}
+        if len(acts) != len(self.acts) or len(scenes) != len(self.scenes) or len(beats) != len(self.beats):
+            raise ValueError("outline IDs must be unique")
+        for act in self.acts:
+            if any(scene_id not in scenes for scene_id in act.scene_ids):
+                raise ValueError("act references a missing scene")
+        for scene in self.scenes:
+            if any(beat_id not in beats for beat_id in scene.beat_ids):
+                raise ValueError("scene references a missing beat")
+        for beat in self.beats:
+            if beat.parent_beat_id is not None and beat.parent_beat_id not in beats:
+                raise ValueError("beat parent_beat_id must reference a beat in the outline")
+            if beat.parent_beat_id == beat.id:
+                raise ValueError("beat cannot be its own parent")
+        return self
 
 
 class Campaign(DomainModel):
@@ -383,6 +423,14 @@ class Campaign(DomainModel):
     act_ids: list[UUID] = Field(default_factory=list)
     active_act_id: UUID | None = None
     active_scene_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_campaign_references(self) -> "Campaign":
+        if len(self.act_ids) != len(set(self.act_ids)):
+            raise ValueError("campaign act_ids must be unique")
+        if self.active_act_id is not None and self.active_act_id not in self.act_ids:
+            raise ValueError("active_act_id must reference a campaign act")
+        return self
 
 
 class CheckKind(StrEnum):
