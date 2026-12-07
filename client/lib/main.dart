@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'screens/campaign_settings_page.dart';
 import 'screens/conversation_page.dart';
 import 'screens/openrouter_settings_page.dart';
+import 'screens/outline_review_page.dart';
 import 'services/openrouter_client.dart';
 import 'services/openrouter_connection_controller.dart';
 import 'services/secure_key_store.dart';
@@ -70,6 +71,38 @@ class CampaignsPage extends StatelessWidget {
                 );
               },
               child: const Text('Play'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => OutlineReviewPage(
+                      acts: [
+                        OutlineAct(
+                          title: 'Example Act',
+                          purpose: 'Review a generated campaign outline.',
+                          scenes: [
+                            OutlineScene(
+                              title: 'First scene',
+                              objective: 'Establish the opening situation.',
+                              beats: [
+                                OutlineBeat(
+                                  title: 'The first choice',
+                                  objective: 'Make a meaningful decision.',
+                                  playerSummary: 'A meaningful decision awaits.',
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                      onApprove: () {},
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Review outline'),
             ),
             OutlinedButton(
               onPressed: () {
