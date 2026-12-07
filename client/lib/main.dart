@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'screens/campaign_settings_page.dart';
+import 'screens/conversation_page.dart';
 import 'screens/openrouter_settings_page.dart';
 import 'services/openrouter_client.dart';
 import 'services/openrouter_connection_controller.dart';
 import 'services/secure_key_store.dart';
+import 'services/turn_stream_client.dart';
 
 void main() {
   runApp(const AzeRpgApp());
@@ -54,6 +56,21 @@ class CampaignsPage extends StatelessWidget {
               child: const Text('Campaign settings'),
             ),
             const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ConversationPage(
+                      campaignId: 'demo',
+                      streamClient: TurnStreamClient(
+                        baseUrl: 'http://localhost:8000',
+                      ),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Play'),
+            ),
             OutlinedButton(
               onPressed: () {
                 Navigator.of(context).push(
