@@ -35,7 +35,7 @@ class ContinuityProvider:
                 '{"narration":"The envoy remembers your mercy.",'
                 '"proposals":[{"type":"npc_state","updates":'
                 '{"memory":{"content":"The player showed mercy.",'
-                '"visibility":"player"}],"relationships":{"player":0.7}},'
+                '"visibility":"player"},"relationships":{"player":0.7}},'
                 '"source":"scene","reason":"A durable relationship event occurred."}]}'
             )
         else:
