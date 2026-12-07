@@ -65,7 +65,8 @@ void main() {
     await tester.tap(find.text('A suspicious ledger'));
     await tester.tap(find.byTooltip('Edit beat'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byLabelText('Title'), 'A changed ledger');
+    final textFields = find.byType(TextField);
+    await tester.enterText(textFields.at(0), 'A changed ledger');
     await tester.tap(find.text('Save'));
     expect(find.text('A changed ledger'), findsOneWidget);
   });
