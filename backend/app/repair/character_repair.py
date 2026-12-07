@@ -94,5 +94,5 @@ class CharacterRepairService:
                 raise TypeError(f"unsupported repair field path: character.{path}")
             target = target[part]
         if not isinstance(target, dict):
-            raise ValueError(f"unsupported repair field path: character.{path}")
+            raise TypeError(f"unsupported repair field path: character.{path}")
         target[parts[-1]] = value
