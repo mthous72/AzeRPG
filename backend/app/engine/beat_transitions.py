@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Final
 
 from app.domain.schemas import Beat, BeatStatus, BeatTransition
@@ -50,7 +50,7 @@ class BeatTransitionEngine:
             to_status=target_status,
             source=source,
             reason=reason,
-            created_at=datetime.utcnow(),
+            created_at=datetime.now(timezone.utc),
             related_beat_id=related_beat_id,
         )
         return beat.model_copy(
