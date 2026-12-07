@@ -15,13 +15,14 @@ class PacingSuggestionEngine:
             return None
         if beat.status == BeatStatus.ACTIVE:
             message = (
-                f"Keep the scene moving: respond to the active beat "
-                f'"{beat.title}" by pursuing its objective: {beat.objective}'
+                f'In scene "{scene.title}", keep the scene moving: respond to '
+                f'the active beat "{beat.title}" by pursuing its objective: '
+                f"{beat.objective}"
             )
         else:
             message = (
-                f"When ready, advance the scene through the planned beat "
-                f'"{beat.title}" and its objective: {beat.objective}'
+                f'In scene "{scene.title}", when ready, advance through the '
+                f'planned beat "{beat.title}" and its objective: {beat.objective}'
             )
         return PacingSuggestion(
             message=message,
