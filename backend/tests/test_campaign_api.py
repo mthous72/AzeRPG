@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 from app.domain.schemas import Character, CharacterRole, Turn
 from app.main import create_app
 from app.storage.characters import CharacterRepository
-from app.storage.turns import TurnRepository
 from app.storage.models import SnapshotRecord
+from app.storage.turns import TurnRepository
 
 
 def test_create_and_get_campaign() -> None:
