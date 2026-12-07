@@ -293,13 +293,59 @@ class Campaign(DomainModel):
     active_scene_id: UUID | None = None
 
 
+class CheckKind(StrEnum):
+    ABILITY = "ability"
+    SKILL = "skill"
+    SAVING_THROW = "saving_throw"
+
+
+class AdvantageState(StrEnum):
+    NORMAL = "normal"
+    ADVANTAGE = "advantage"
+    DISADVANTAGE = "disadvantage"
+
+
+class RollBreakdown(DomainModel):
+    rolls: list[int] = Field(min_length=1)
+    selected_roll: int = Field(ge=1, le=20)
+    ability_modifier: int
+    proficiency_bonus: int = 0
+    other_modifier: int = 0
+    total: int
+    dc: int = Field(ge=0, le=100)
+    success: bool
+    natural_one: bool = False
+    natural_twenty: bool = False
+
+
+class NarrativeCheckRequest(DomainModel):
+    check_kind: CheckKind
+    ability: str = Field(min_length=1, max_length=50)
+    skill_or_save: str | None = Field(default=None, max_length=100)
+    ability_score: int = Field(ge=1, le=30)
+    dc: int = Field(ge=0, le=100)
+    proficiency_bonus: int = Field(default=0, ge=0, le=20)
+    proficient: bool = False
+    other_modifier: int = Field(default=0, ge=-100, le=100)
+    advantage: AdvantageState = AdvantageState.NORMAL
+    seed: int | None = None
+
+
+class RuleCheckResult(DomainModel):
+    check_kind: CheckKind
+    ability: str
+    skill_or_save: str | None = None
+    breakdown: RollBreakdown
+    explanation: str
+
+
 class Turn(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     schema_version: int = SCHEMA_VERSION
     campaign_id: UUID
     player_input: str = Field(min_length=1)
     narration: str = ""
-    rules_results: list[dict[str, Any]] = Field(default_factory=list)
+    rules_results: list[RuleCheckResult] = Field(default_factory=list)
     proposed_updates: list[dict[str, Any]] = Field(default_factory=list)
     applied_update_ids: list[UUID] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.utcnow)
