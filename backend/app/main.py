@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from .config import get_settings
 from .domain.schemas import (
     Beat,
+    BeatStatus,
     Campaign,
     CampaignPromptSettings,
     Character,
