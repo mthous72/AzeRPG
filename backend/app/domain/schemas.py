@@ -384,6 +384,28 @@ class RuleCheckResult(DomainModel):
     explanation: str
 
 
+class JournalEntry(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    campaign_id: UUID
+    turn_id: UUID
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field(min_length=1, max_length=2000)
+    event_type: str = Field(min_length=1, max_length=100)
+    act_id: UUID | None = None
+    scene_id: UUID | None = None
+    beat_id: UUID | None = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class SessionRecap(DomainModel):
+    campaign_id: UUID
+    turn_ids: list[UUID] = Field(default_factory=list)
+    summary: str = ""
+    current_objective: str = ""
+    unresolved_tensions: list[str] = Field(default_factory=list)
+    journal_entries: list[JournalEntry] = Field(default_factory=list)
+
+
 class Turn(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     schema_version: int = SCHEMA_VERSION
