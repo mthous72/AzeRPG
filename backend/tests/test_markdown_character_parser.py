@@ -100,3 +100,21 @@ def test_structured_diagnostics_include_severity_and_field_location() -> None:
     assert missing.requires_review is True
     assert unsupported.severity.value == "warning"
     assert unsupported.source_section == "Unknown"
+
+
+def test_markdown_parser_reports_conflicting_duplicate_sections() -> None:
+    card = MarkdownCharacterParser().parse(
+        """# Name
+Ari
+
+## Name
+Aria
+"""
+    )
+
+    assert card.character.name == "Ari"
+    assert any(
+        diagnostic.code.value == "conflicting_field"
+        and diagnostic.field_path == "character.name"
+        for diagnostic in card.diagnostics
+    )
