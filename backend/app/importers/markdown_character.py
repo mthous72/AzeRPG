@@ -4,9 +4,12 @@ from typing import Any
 
 from app.domain.schemas import (
     AbilityScores,
+    CardDiagnostic,
     Character,
     CharacterCard,
     CharacterRole,
+    DiagnosticCode,
+    DiagnosticSeverity,
     MechanicalState,
     Provenance,
     RepairStatus,
@@ -22,7 +25,7 @@ class MarkdownCharacterParser:
 
     def parse(self, markdown: str, *, source_name: str | None = None) -> CharacterCard:
         sections = self._sections(markdown)
-        diagnostics: list[str] = []
+        diagnostics: list[CardDiagnostic] = []
         values: dict[str, str] = {}
         lists: dict[str, list[str]] = {}
         unknown: dict[str, str] = {}
@@ -41,10 +44,23 @@ class MarkdownCharacterParser:
                 values.update(self._stat_fields(body))
             else:
                 unknown[heading.strip()] = body.strip()
+                diagnostics.append(CardDiagnostic(
+                    code=DiagnosticCode.UNSUPPORTED_FIELD,
+                    severity=DiagnosticSeverity.WARNING,
+                    message=f"Unsupported section: {heading.strip()}",
+                    source_section=heading.strip(),
+                    requires_review=False,
+                ))
 
         name = values.get("name", "").strip()
         if not name:
-            diagnostics.append("Missing character name")
+            diagnostics.append(CardDiagnostic(
+                code=DiagnosticCode.MISSING_REQUIRED_FIELD,
+                severity=DiagnosticSeverity.ERROR,
+                message="Missing character name",
+                field_path="character.name",
+                requires_review=True,
+            ))
             name = "Unnamed character"
 
         role_value = values.get("role", "")
@@ -54,7 +70,20 @@ class MarkdownCharacterParser:
             role = CharacterRole.NPC
         else:
             role = CharacterRole.NPC
-            diagnostics.append("Role is missing or ambiguous; defaulted to npc")
+            diagnostics.append(CardDiagnostic(
+                code=DiagnosticCode.AMBIGUOUS_ROLE,
+                severity=DiagnosticSeverity.WARNING,
+                message="Role is missing or ambiguous; defaulted to npc",
+                field_path="character.role",
+                requires_review=True,
+            ))
+            diagnostics.append(CardDiagnostic(
+                code=DiagnosticCode.INFERRED_VALUE,
+                severity=DiagnosticSeverity.INFO,
+                message="Inferred role as npc",
+                field_path="character.role",
+                requires_review=True,
+            ))
 
         mechanical = self._mechanical(values, diagnostics)
         character = Character(
@@ -121,7 +150,7 @@ class MarkdownCharacterParser:
                 fields[self._normalize(match.group(1))] = match.group(2)
         return fields
 
-    def _mechanical(self, values: dict[str, str], diagnostics: list[str]) -> MechanicalState | None:
+    def _mechanical(self, values: dict[str, str], diagnostics: list[CardDiagnostic]) -> MechanicalState | None:
         aliases = {
             "hp": "hit_points_current",
             "hit points": "hit_points_current",
@@ -137,7 +166,7 @@ class MarkdownCharacterParser:
             if source in values:
                 match = re.search(r"-?\d+", values[source])
                 if match is None:
-                    diagnostics.append(f"Invalid numeric stat: {source}")
+                    diagnostics.append(CardDiagnostic(code=DiagnosticCode.INVALID_NUMERIC_VALUE, severity=DiagnosticSeverity.ERROR, message=f"Invalid numeric stat: {source}", field_path=f"character.mechanical.{target}", requires_review=True))
                 else:
                     parsed[target] = int(match.group())
         abilities = {}
@@ -145,15 +174,15 @@ class MarkdownCharacterParser:
             if name in values:
                 match = re.search(r"\d+", values[name])
                 if match is None:
-                    diagnostics.append(f"Invalid ability score: {name}")
+                    diagnostics.append(CardDiagnostic(code=DiagnosticCode.INVALID_NUMERIC_VALUE, severity=DiagnosticSeverity.ERROR, message=f"Invalid ability score: {name}", field_path=f"character.mechanical.ability_scores.{name}", requires_review=True))
                 else:
                     abilities[name] = int(match.group())
         if abilities:
             if len(abilities) < 6:
-                diagnostics.append("Incomplete ability scores")
+                diagnostics.append(CardDiagnostic(code=DiagnosticCode.INCOMPLETE_ABILITY_SCORES, severity=DiagnosticSeverity.WARNING, message="Incomplete ability scores", field_path="character.mechanical.ability_scores", requires_review=True))
             else:
                 try:
                     parsed["ability_scores"] = AbilityScores(**abilities)
                 except ValueError:
-                    diagnostics.append("Ability scores are outside the supported range")
+                    diagnostics.append(CardDiagnostic(code=DiagnosticCode.OUT_OF_RANGE_ABILITY_SCORE, severity=DiagnosticSeverity.ERROR, message="Ability scores are outside the supported range", field_path="character.mechanical.ability_scores", requires_review=True))
         return MechanicalState(**parsed) if parsed else None
