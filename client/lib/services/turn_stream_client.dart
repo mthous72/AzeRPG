@@ -69,15 +69,17 @@ class TurnStreamClient {
           );
         }
         if (event == 'state') {
+          final appliedIds =
+              (payload['applied_update_ids'] as List<dynamic>? ?? [])
+                  .map((item) => item.toString())
+                  .toList();
+          final rules =
+              (payload['rules_results'] as List<dynamic>? ?? [])
+                  .whereType<Map<String, dynamic>>()
+                  .toList();
           yield TurnStreamUpdate(
-            appliedUpdateIds:
-                (payload['applied_update_ids'] as List<dynamic>? ?? [])
-                    .map((item) => item.toString())
-                    .toList(),
-            ruleResults:
-                (payload['rules_results'] as List<dynamic>? ?? [])
-                    .whereType<Map<String, dynamic>>()
-                    .toList(),
+            appliedUpdateIds: appliedIds,
+            ruleResults: rules,
           );
         } else {
           final text = payload['text'] as String?;
