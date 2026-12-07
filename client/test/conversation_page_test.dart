@@ -74,10 +74,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('The turn stream disconnected'), findsNothing);
   });
-}
 
-
-testWidgets('retry replaces the failed attempt instead of duplicating it', (tester) async {
+  testWidgets('retry replaces the failed attempt instead of duplicating it', (tester) async {
   final client = RetryingTurnStreamClient();
   await tester.pumpWidget(MaterialApp(
     home: ConversationPage(campaignId: 'campaign', streamClient: client),
@@ -90,4 +88,5 @@ testWidgets('retry replaces the failed attempt instead of duplicating it', (test
   await tester.pumpAndSettle();
   expect(find.text('try again'), findsOneWidget);
   expect(find.text('Recovered narration.'), findsOneWidget);
-});
+  });
+}
