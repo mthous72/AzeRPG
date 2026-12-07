@@ -31,16 +31,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Turn 3'), findsOneWidget);
-    await tester.tap(find.text('Restore'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore').first);
     await tester.pumpAndSettle();
     expect(find.text('Restore snapshot?'), findsOneWidget);
     expect(restoreCalls, 0);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(restoreCalls, 0);
-    await tester.tap(find.text('Restore'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Restore'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore').last);
     await tester.pumpAndSettle();
     expect(restoreCalls, 1);
     expect(find.text('Snapshot restored successfully.'), findsOneWidget);
