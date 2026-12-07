@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from app.resources.sx5 import load_sx5
+
 from app.domain.schemas import (
     Campaign,
     Character,
@@ -31,12 +33,13 @@ class ContextAssembler:
         npc_state: NPCState | None = None,
         *,
         engine_instructions: str,
-        sx5_instructions: str,
+        sx5_instructions: str | None = None,
         rules_instructions: str,
         safety_instructions: str,
         scene_context: str = "",
     ) -> ContextAssembly:
         settings = campaign.prompt_settings
+        sx5_instructions = sx5_instructions or load_sx5().instructions
         layers = (
             PromptLayer(
                 name=PromptLayerName.ENGINE,
