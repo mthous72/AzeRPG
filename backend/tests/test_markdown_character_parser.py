@@ -37,7 +37,8 @@ Keep this private.
     assert card.character.personality == ["Curious", "Resolute"]
     assert card.character.mechanical is not None
     assert card.character.mechanical.armor_class == 15
-    assert card.character.mechanical.ability_scores is not None
+    assert card.character.mechanical.ability_scores is None
+    assert "Incomplete ability scores" in card.diagnostics
     assert card.character.provenance.source_format is SourceFormat.MARKDOWN
     assert card.character.provenance.source_name == "ari.md"
     assert card.character.extensions["markdown_sections"]["Notes"] == "Keep this private."
