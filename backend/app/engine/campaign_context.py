@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from app.config import get_settings
 from app.domain.schemas import Beat, Campaign, Character, CharacterRole, Scene
 from app.engine.context import ContextAssembler
 from app.resources.sx5 import SX5Framework, load_sx5
@@ -27,7 +28,8 @@ class CampaignContextLoader:
             raise ValueError("campaign user character is missing")
         if npc is None or npc.role != CharacterRole.NPC:
             raise ValueError("campaign primary NPC is missing")
-        sx5 = load_sx5()
+        settings = get_settings()
+        sx5 = load_sx5(settings.sx5_source_url, settings.sx5_sha256)
         scene_context = "\n".join(
             part
             for part in (
