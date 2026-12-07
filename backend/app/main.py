@@ -70,6 +70,7 @@ class TurnRequest(BaseModel):
     player_input: str = Field(min_length=1, max_length=10000)
     scene: Scene | None = None
     beat: Beat | None = None
+    rule_checks: list[NarrativeCheckRequest] = Field(default_factory=list, max_length=10)
 
 
 class OutlineGenerationRequest(BaseModel):
@@ -358,7 +359,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 )
                 next_state = NPCStateEngine().apply(next_state, proposal)
                 applied_update_ids.append(proposal.id)
-            finalized_turn = turn.model_copy(update={"applied_update_ids": applied_update_ids})
+            finalized_turn = turn.model_copy(
+                update={
+                    "applied_update_ids": applied_update_ids,
+                    "rules_results": [
+                        NarrativeCheckEngine().resolve(check)
+                        for check in request.rule_checks
+                    ],
+                }
+            )
             CampaignRepository(session).save(
                 current_campaign.model_copy(update={"primary_npc_state": next_state})
             )
