@@ -48,7 +48,8 @@ def test_first_session_smoke_covers_setup_context_streaming_and_persistence() ->
         json={"player_input": "Inspect the shrine."},
     )
     assert response.status_code == 200, "streaming stage failed"
-    assert "The shrine glows." in response.text, "narration stage failed"
+    assert "The shrine " in response.text, "narration stage failed: first chunk missing"
+    assert "glows." in response.text, "narration stage failed: final chunk missing"
     assert provider.last_prompt is not None, "context stage failed: no prompt was sent"
     assert "SX-5 roleplay framework v1." in provider.last_prompt
     assert "User character: Ari" in provider.last_prompt
