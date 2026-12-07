@@ -39,6 +39,7 @@ from .engine.npc_state import NPCStateEngine
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
+from .engine.snapshots import state_digest
 from .engine.turns import TurnGenerationError, TurnGenerator
 from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
@@ -216,6 +217,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 "campaign": campaign.model_dump(mode="json"),
                 "turns": [turn.model_dump(mode="json") for turn in turns],
             },
+            integrity_sha256="",
+        )
+        snapshot = snapshot.model_copy(
+            update={"integrity_sha256": state_digest(snapshot.state)}
         )
         return SnapshotRepository(session).save(snapshot)
 

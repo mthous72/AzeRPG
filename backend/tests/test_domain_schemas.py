@@ -63,7 +63,7 @@ def test_extra_domain_fields_are_rejected() -> None:
 
 def test_snapshot_requires_non_negative_sequence() -> None:
     with pytest.raises(ValidationError):
-        Snapshot(campaign_id=uuid4(), sequence=-1, state={})
+        Snapshot(campaign_id=uuid4(), sequence=-1, state={}, integrity_sha256="0" * 64)
 
 
 def test_character_supports_import_provenance_and_optional_dnd_mechanics() -> None:

@@ -436,4 +436,5 @@ class Snapshot(DomainModel):
     campaign_id: UUID
     sequence: int = Field(ge=0)
     state: dict[str, Any]
+    integrity_sha256: str = Field(min_length=64, max_length=64)
     created_at: datetime = Field(default_factory=datetime.utcnow)
