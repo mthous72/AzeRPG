@@ -259,9 +259,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
         session: Annotated[Session, Depends(get_session)],
     ) -> SessionRecap:
         campaign = find_campaign(campaign_id, session)
+        authoritative_turns = TurnRepository(session).list_for_campaign(campaign_id)
         return ContinuityGenerator().generate(
             campaign,
-            request.turns,
+            authoritative_turns,
             active_beat=request.active_beat,
             npc_state=campaign.primary_npc_state,
         )
