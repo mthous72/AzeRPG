@@ -2,9 +2,10 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.domain.schemas import Character, CharacterRole
+from app.domain.schemas import Character, CharacterRole, Turn
 from app.main import create_app
 from app.storage.characters import CharacterRepository
+from app.storage.turns import TurnRepository
 
 
 def test_create_and_get_campaign() -> None:
@@ -138,3 +139,55 @@ def test_campaign_creation_rejects_invalid_uuid() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_snapshot_lists_position_and_restores_campaign_and_turns() -> None:
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    user = Character(name="Ari", role=CharacterRole.USER)
+    npc = Character(name="Mara", role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        characters = CharacterRepository(session)
+        characters.save(user)
+        characters.save(npc)
+    campaign = client.post(
+        "/api/v1/campaigns",
+        json={
+            "title": "Ash Coast",
+            "premise": "A storm is coming.",
+            "user_character_id": str(user.id),
+            "primary_npc_id": str(npc.id),
+        },
+    ).json()
+    turn = Turn(
+        campaign_id=campaign["id"],
+        player_input="Open the old gate.",
+        narration="The gate groans open.",
+    )
+    with app.state.database.session_factory() as session:
+        TurnRepository(session).save(turn)
+
+    snapshot_response = client.post(f"/api/v1/campaigns/{campaign['id']}/snapshots")
+    assert snapshot_response.status_code == 201
+    snapshot = snapshot_response.json()
+    assert snapshot["sequence"] == 1
+    assert len(client.get(f"/api/v1/campaigns/{campaign['id']}/snapshots").json()) == 1
+
+    client.patch(
+        f"/api/v1/campaigns/{campaign['id']}/prompt-settings",
+        json={"story_tone": "grim"},
+    )
+    restored = client.post(
+        f"/api/v1/campaigns/{campaign['id']}/snapshots/{snapshot['id']}/restore"
+    )
+    assert restored.status_code == 200
+    assert restored.json()["prompt_settings"]["story_tone"] == ""
+    with app.state.database.session_factory() as session:
+        assert len(TurnRepository(session).list_for_campaign(campaign["id"])) == 1
+
+
+def test_snapshot_restore_rejects_wrong_campaign_without_mutation() -> None:
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    response = client.post(f"/api/v1/campaigns/{uuid4()}/snapshots/{uuid4()}/restore")
+    assert response.status_code == 404
