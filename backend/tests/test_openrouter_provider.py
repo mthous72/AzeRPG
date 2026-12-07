@@ -80,3 +80,40 @@ async def test_openrouter_fails_after_retry_budget() -> None:
                     "test-key", retries=2, client=client
                 ).stream("prompt")
             ]
+
+
+@pytest.mark.asyncio
+async def test_openrouter_redacts_upstream_error_body() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, text="provider secret details")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(OpenRouterProviderError) as error:
+            _ = [
+                chunk
+                async for chunk in OpenRouterLLMProvider("test-key", client=client).stream("prompt")
+            ]
+
+    assert "provider secret details" not in str(error.value)
+
+
+@pytest.mark.asyncio
+async def test_openrouter_rejects_empty_successful_stream() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"data: [DONE]\n\n")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(OpenRouterProviderError, match="empty stream"):
+            _ = [
+                chunk
+                async for chunk in OpenRouterLLMProvider("test-key", client=client).stream("prompt")
+            ]
+
+
+def test_openrouter_rejects_invalid_configuration() -> None:
+    with pytest.raises(ValueError, match="temperature"):
+        OpenRouterLLMProvider("test-key", temperature=3)
+    with pytest.raises(ValueError, match="max_output_tokens"):
+        OpenRouterLLMProvider("test-key", max_output_tokens=0)
+    with pytest.raises(ValueError, match="timeout"):
+        OpenRouterLLMProvider("test-key", timeout=0)
