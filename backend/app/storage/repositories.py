@@ -98,7 +98,7 @@ class SnapshotRepository:
         campaign_data = snapshot.state.get("campaign")
         turns_data = snapshot.state.get("turns")
         if not isinstance(campaign_data, dict) or not isinstance(turns_data, list):
-            raise ValueError("snapshot state is invalid")
+            raise TypeError("snapshot state is invalid")
         campaign = Campaign.model_validate(campaign_data)
         turns = [Turn.model_validate(item) for item in turns_data]
         if campaign.id != snapshot.campaign_id or any(

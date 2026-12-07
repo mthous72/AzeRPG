@@ -58,9 +58,13 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
         campaignId: widget.campaignId,
         snapshotId: snapshot.id,
       );
-      if (mounted) setState(() => _message = 'Snapshot restored successfully.');
+      if (mounted) {
+        setState(() => _message = 'Snapshot restored successfully.');
+      }
     } on CampaignApiException catch (error) {
-      if (mounted) setState(() => _message = 'Restore failed: ${error.message}');
+      if (mounted) {
+        setState(() => _message = 'Restore failed: ${error.message}');
+      }
     } finally {
       if (mounted) setState(() => _isRestoring = false);
     }
@@ -77,11 +81,15 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Unable to load snapshots: ${snapshot.error}'));
+            return Center(
+              child: Text('Unable to load snapshots: ${snapshot.error}'),
+            );
           }
           final snapshots = snapshot.data ?? const <CampaignSnapshot>[];
           if (snapshots.isEmpty) {
-            return const Center(child: Text('No snapshots have been created yet.'));
+            return const Center(
+              child: Text('No snapshots have been created yet.'),
+            );
           }
           return ListView.builder(
             padding: const EdgeInsets.all(16),
