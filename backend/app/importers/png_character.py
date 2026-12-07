@@ -5,6 +5,7 @@ import zlib
 from app.domain.schemas import (
     CardDiagnostic,
     Character,
+    CharacterRole,
     CharacterCard,
     DiagnosticCode,
     DiagnosticSeverity,
@@ -33,8 +34,8 @@ class PNGCharacterParser:
                     raise ValueError("truncated PNG chunk")
                 data = content[data_start:data_end]
                 if chunk_type == b"tEXt":
-                    _, _, value = data.partition(b"\x00")
-                    metadata.append(value.decode("latin-1"))
+                    _, _, text = data.partition(b"\x00")
+                    metadata.append(text.decode("latin-1"))
                 elif chunk_type == b"iTXt":
                     parts = data.split(b"\x00", 5)
                     if len(parts) == 6:
@@ -64,7 +65,7 @@ class PNGCharacterParser:
 
     def _invalid(self, content: bytes, source_name: str | None, message: str, code: DiagnosticCode = DiagnosticCode.UNSUPPORTED_FIELD) -> CharacterCard:
         return CharacterCard(
-            character=Character(name="Unnamed character", role="npc"),
+            character=Character(name="Unnamed character", role=CharacterRole.NPC),
             raw_content=content.decode("latin-1"),
             source_format=SourceFormat.PNG,
             diagnostics=[CardDiagnostic(code=code, severity=DiagnosticSeverity.ERROR, message=message, requires_review=True)],
