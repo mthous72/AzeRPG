@@ -71,22 +71,14 @@ class _ConversationPageState extends State<ConversationPage> {
       )) {
         if (!mounted) return;
         setState(() {
-          if (update.text != null && update.text!.isNotEmpty) {
+          if (chunk.startsWith('__AZERPG_STATE__:')) {
+            _stateOutcomes.add(chunk.substring('__AZERPG_STATE__:'.length));
+          } else {
             final last = _messages.removeLast();
             _messages.add(ConversationMessage(
-              text: last.text + update.text!,
+              text: last.text + chunk,
               isPlayer: false,
             ));
-          }
-          if (update.appliedUpdateIds.isNotEmpty) {
-            _stateOutcomes.add(
-              'Applied state updates: ${update.appliedUpdateIds.length}',
-            );
-          }
-          if (update.ruleResults.isNotEmpty) {
-            _stateOutcomes.add(
-              'Resolved deterministic rules: ${update.ruleResults.length}',
-            );
           }
         });
       }
