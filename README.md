@@ -64,6 +64,14 @@ Production startup validates its boundary: backend mode requires `AZERPG_OPENROU
 all production modes require `AZERPG_SX5_SOURCE_URL` plus its pinned `AZERPG_SX5_SHA256`.
 Never commit `backend/.env` or place user BYOK keys in deployment configuration for direct mode.
 
+### Diagnostics
+
+Backend logs are JSON lines with level, logger, message, and request ID. Set `AZERPG_LOG_LEVEL=DEBUG`
+for local troubleshooting; `INFO` is the safe default. Authorization values, OpenRouter keys,
+prompts, and game state are not logged by the request middleware. The client diagnostic logger uses
+the same levels and redacts provider credentials. Include the `X-Request-ID` value when reporting a
+failure so backend and client diagnostics can be correlated.
+
 Backend:
 
 ```bash

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from .config import get_settings
+from .observability import RequestLoggingMiddleware, configure_logging
 from .domain.schemas import (
     Beat,
     Campaign,
@@ -130,9 +131,11 @@ class CreateCampaignRequest(BaseModel):
 
 def create_app(database_url: str | None = None) -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.log_level)
     database = Database(database_url or "sqlite:///./azerpg.db")
     database.create_schema()
     app = FastAPI(title=settings.app_name, version="0.1.0")
+    app.add_middleware(RequestLoggingMiddleware)
     app.state.database = database
     app.state.llm_provider = (
         OpenRouterLLMProvider(
