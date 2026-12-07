@@ -39,6 +39,7 @@ from .engine.npc_state import NPCStateEngine
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
+from .engine.snapshots import state_digest
 from .engine.turns import TurnGenerationError, TurnGenerator
 from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
@@ -209,13 +210,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
     ) -> Snapshot:
         campaign = find_campaign(campaign_id, session)
         turns = TurnRepository(session).list_for_campaign(campaign_id)
+        state = {
+            "campaign": campaign.model_dump(mode="json"),
+            "turns": [turn.model_dump(mode="json") for turn in turns],
+        }
         snapshot = Snapshot(
             campaign_id=campaign_id,
             sequence=len(turns),
-            state={
-                "campaign": campaign.model_dump(mode="json"),
-                "turns": [turn.model_dump(mode="json") for turn in turns],
-            },
+            state=state,
+            integrity_sha256=state_digest(state),
         )
         return SnapshotRepository(session).save(snapshot)
 
@@ -401,23 +404,30 @@ def create_app(database_url: str | None = None) -> FastAPI:
             )
             next_state = current_state
             applied_update_ids: list[UUID] = []
-            for raw_proposal in turn.proposed_updates:
-                if raw_proposal.get("type") != "npc_state":
+            for turn_proposal in turn.proposed_updates:
+                if turn_proposal.type != "npc_state":
                     continue
-                proposal = NPCStateUpdateProposal(
-                    updates=raw_proposal.get("updates", {}),
-                    source=str(raw_proposal.get("source", "llm")),
-                    reason=str(raw_proposal.get("reason", "accepted turn outcome")),
+                npc_proposal = NPCStateUpdateProposal(
+                    updates=turn_proposal.payload,
+                    source=turn_proposal.source,
+                    reason=turn_proposal.reason or "accepted turn outcome",
                     status=NPCProposalStatus.APPROVED,
                 )
-                next_state = NPCStateEngine().apply(next_state, proposal)
-                applied_update_ids.append(proposal.id)
+                next_state = NPCStateEngine().apply(next_state, npc_proposal)
+                applied_update_ids.append(npc_proposal.id)
+            rule_results = [
+                NarrativeCheckEngine().resolve(check) for check in request.rule_checks
+            ]
             finalized_turn = turn.model_copy(
                 update={
                     "applied_update_ids": applied_update_ids,
-                    "rules_results": [
-                        NarrativeCheckEngine().resolve(check)
-                        for check in request.rule_checks
+                    "rules_results": rule_results,
+                    "outcomes": [
+                        {
+                            "kind": "rule_check",
+                            "payload": result.model_dump(mode="json"),
+                        }
+                        for result in rule_results
                     ],
                 }
             )

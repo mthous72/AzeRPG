@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.schemas import Campaign, OutlineDraft, Snapshot, Turn
+from app.engine.snapshots import state_digest
 
 from .models import CampaignRecord, OutlineRecord, SnapshotRecord, TurnRecord
 
@@ -105,6 +106,8 @@ class SnapshotRepository:
             turn.campaign_id != snapshot.campaign_id for turn in turns
         ):
             raise ValueError("snapshot belongs to a different campaign")
+        if state_digest(snapshot.state) != snapshot.integrity_sha256:
+            raise ValueError("snapshot integrity check failed")
         self.session.merge(
             CampaignRecord(
                 id=str(campaign.id),

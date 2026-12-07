@@ -396,6 +396,44 @@ class RuleCheckResult(DomainModel):
     explanation: str
 
 
+class TurnProposal(DomainModel):
+    """An LLM suggestion that has not become authoritative state."""
+
+    id: UUID = Field(default_factory=uuid4)
+    type: str = Field(min_length=1, max_length=100)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    source: str = Field(default="llm", min_length=1, max_length=100)
+    reason: str = Field(default="", max_length=1000)
+
+    def __getitem__(self, key: str) -> Any:
+        """Keep legacy read access working while exposing a typed proposal."""
+        if key == "updates":
+            return self.payload
+        return getattr(self, key)
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_legacy_proposal(cls, value: Any) -> Any:
+        if isinstance(value, dict) and "payload" not in value:
+            result = dict(value)
+            proposal_type = result.pop("type", "unknown")
+            payload = result.pop("updates", result.pop("data", {}))
+            if not isinstance(payload, dict):
+                payload = {"value": payload}
+            result.update({"type": proposal_type, "payload": payload})
+            return result
+        return value
+
+
+class TurnOutcome(DomainModel):
+    """A deterministic result produced while resolving a turn."""
+
+    id: UUID = Field(default_factory=uuid4)
+    kind: str = Field(min_length=1, max_length=100)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    authoritative: bool = True
+
+
 class JournalEntry(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     campaign_id: UUID
@@ -425,7 +463,8 @@ class Turn(DomainModel):
     player_input: str = Field(min_length=1)
     narration: str = ""
     rules_results: list[RuleCheckResult] = Field(default_factory=list)
-    proposed_updates: list[dict[str, Any]] = Field(default_factory=list)
+    proposed_updates: list[TurnProposal] = Field(default_factory=list)
+    outcomes: list[TurnOutcome] = Field(default_factory=list)
     applied_update_ids: list[UUID] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -436,4 +475,5 @@ class Snapshot(DomainModel):
     campaign_id: UUID
     sequence: int = Field(ge=0)
     state: dict[str, Any]
+    integrity_sha256: str = Field(min_length=64, max_length=64)
     created_at: datetime = Field(default_factory=datetime.utcnow)

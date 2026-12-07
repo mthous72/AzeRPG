@@ -1,3 +1,4 @@
+from copy import deepcopy
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -5,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.domain.schemas import Character, CharacterRole, Turn
 from app.main import create_app
 from app.storage.characters import CharacterRepository
+from app.storage.models import SnapshotRecord
 from app.storage.turns import TurnRepository
 
 
@@ -171,6 +173,7 @@ def test_snapshot_lists_position_and_restores_campaign_and_turns() -> None:
     assert snapshot_response.status_code == 201
     snapshot = snapshot_response.json()
     assert snapshot["sequence"] == 1
+    assert len(snapshot["integrity_sha256"]) == 64
     assert len(client.get(f"/api/v1/campaigns/{campaign['id']}/snapshots").json()) == 1
 
     client.patch(
@@ -191,3 +194,35 @@ def test_snapshot_restore_rejects_wrong_campaign_without_mutation() -> None:
     client = TestClient(app)
     response = client.post(f"/api/v1/campaigns/{uuid4()}/snapshots/{uuid4()}/restore")
     assert response.status_code == 404
+
+
+def test_snapshot_integrity_failure_leaves_campaign_unchanged() -> None:
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    user = Character(name="Ari", role=CharacterRole.USER)
+    npc = Character(name="Mara", role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        characters = CharacterRepository(session)
+        characters.save(user)
+        characters.save(npc)
+    campaign = client.post(
+        "/api/v1/campaigns",
+        json={
+            "title": "Stable",
+            "user_character_id": str(user.id),
+            "primary_npc_id": str(npc.id),
+        },
+    ).json()
+    snapshot = client.post(f"/api/v1/campaigns/{campaign['id']}/snapshots").json()
+    with app.state.database.session_factory() as session:
+        record = session.get(SnapshotRecord, snapshot["id"])
+        assert record is not None
+        payload = deepcopy(record.payload)
+        payload["state"]["campaign"]["title"] = "Tampered"
+        record.payload = payload
+        session.commit()
+    response = client.post(
+        f"/api/v1/campaigns/{campaign['id']}/snapshots/{snapshot['id']}/restore"
+    )
+    assert response.status_code == 422
+    assert client.get(f"/api/v1/campaigns/{campaign['id']}").json()["title"] == "Stable"
