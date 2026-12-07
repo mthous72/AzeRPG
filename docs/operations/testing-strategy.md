@@ -19,7 +19,8 @@
 `app.providers.mock.MockLLMProvider` requires no API key or network access. Its default word
 chunking is repeatable; tests can use `chunk_size` for fixed chunks, `fail_after_chunks` for a
 mid-stream provider failure, `timeout=True` for timeout behavior, and `delay_seconds` for pacing.
-Use it by assigning an instance to `app.state.llm_provider` in API tests.
+Use it by assigning an instance to `app.state.llm_provider` in API tests. This keeps provider
+behavior reproducible in local, web, and CI test runs.
 
 ## Definition of done
 
