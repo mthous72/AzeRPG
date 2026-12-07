@@ -22,12 +22,9 @@ class TurnGenerator:
     @staticmethod
     def build_prompt(campaign: Campaign, player_input: str) -> str:
         return (
-            f"Campaign: {campaign.title}
-"
-            f"Premise: {campaign.premise}
-"
-            f"Player action: {player_input}
-"
+            f"Campaign: {campaign.title}\\n"
+            f"Premise: {campaign.premise}\\n"
+            f"Player action: {player_input}\\n"
             "Continue the scene as the director. Do not decide the player's actions."
         )
 
@@ -54,4 +51,4 @@ class TurnGenerator:
 
     @staticmethod
     def error_event(message: str) -> str:
-        return f"event: error\ndata: {json.dumps({'error': message})}\n\n"
+        return f"event: error\\ndata: {json.dumps({'error': message})}\\n\\n"
