@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app.domain.schemas import Character, CharacterRole
+from app.domain.schemas import Character, CharacterRole, CheckKind
 from app.main import create_app
 from app.storage.characters import CharacterRepository
 from app.storage.turns import TurnRepository
@@ -185,3 +185,49 @@ def test_npc_state_survives_multiple_turns_and_fresh_sessions() -> None:
     assert state["relationships"] == {"player": 0.7}
     assert state["memories"][0]["content"] == "The player showed mercy."
     assert len(state["update_history"]) == 1
+
+
+
+def test_turn_persists_rule_results_separately_from_narration() -> None:
+    app = create_app("sqlite://")
+    app.state.llm_provider = Provider()
+    client = TestClient(app)
+    user_character = Character(name="Mara", role=CharacterRole.USER)
+    primary_npc = Character(name="Edrin", role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        characters = CharacterRepository(session)
+        characters.save(user_character)
+        characters.save(primary_npc)
+    campaign_id = client.post(
+        "/api/v1/campaigns",
+        json={
+            "title": "Ash Coast",
+            "user_character_id": str(user_character.id),
+            "primary_npc_id": str(primary_npc.id),
+        },
+    ).json()["id"]
+
+    response = client.post(
+        f"/api/v1/campaigns/{campaign_id}/turns/stream",
+        json={
+            "player_input": "sneak past the guard.",
+            "rule_checks": [{
+                "check_kind": CheckKind.SKILL.value,
+                "ability": "dexterity",
+                "skill_or_save": "stealth",
+                "ability_score": 16,
+                "dc": 15,
+                "proficiency_bonus": 3,
+                "proficient": True,
+                "seed": 7,
+            }],
+        },
+    )
+
+    assert response.status_code == 200
+    from uuid import UUID
+
+    with app.state.database.session_factory() as session:
+        turn = TurnRepository(session).list_for_campaign(UUID(campaign_id))[0]
+        assert turn.narration == "The shrine glows. A door opens."
+        assert turn.rules_results[0].breakdown.total == 17
