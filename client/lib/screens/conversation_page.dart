@@ -27,6 +27,7 @@ class _ConversationPageState extends State<ConversationPage> {
   final _messages = <ConversationMessage>[];
   bool _isLoading = false;
   String? _errorMessage;
+  String? _lastInput;
 
   @override
   void dispose() {
@@ -37,6 +38,7 @@ class _ConversationPageState extends State<ConversationPage> {
   Future<void> _submit() async {
     final input = _inputController.text.trim();
     if (input.isEmpty || _isLoading) return;
+    _lastInput = input;
     _inputController.clear();
     setState(() {
       _errorMessage = null;
@@ -104,6 +106,15 @@ class _ConversationPageState extends State<ConversationPage> {
             MaterialBanner(
               content: Text(_errorMessage!),
               actions: [
+                TextButton(
+                  onPressed: _lastInput == null
+                      ? null
+                      : () {
+                          _inputController.text = _lastInput!;
+                          _submit();
+                        },
+                  child: const Text('Retry'),
+                ),
                 TextButton(
                   onPressed: () => setState(() => _errorMessage = null),
                   child: const Text('Dismiss'),
