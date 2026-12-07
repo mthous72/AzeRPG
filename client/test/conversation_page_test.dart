@@ -34,18 +34,6 @@ class RetryingTurnStreamClient extends TurnStreamClient {
 
 
 
-class StateTurnStreamClient extends TurnStreamClient {
-  StateTurnStreamClient() : super(baseUrl: 'http://test');
-  @override
-  Stream<String> streamTurn({
-    required String campaignId,
-    required String playerInput,
-  }) async* {
-    yield 'Narration.';
-    yield '__AZERPG_STATE__:Applied state updates: 1';
-  }
-}
-
 class FailingTurnStreamClient extends TurnStreamClient {
   FailingTurnStreamClient() : super(baseUrl: 'http://test');
   @override
@@ -62,7 +50,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
-        streamClient: FakeTurnStreamClient(['The door', ' opens.']),
+        streamClient: FakeTurnStreamClient(['The door', ' opens.', '__AZERPG_STATE__:Applied state updates: 1']),
       ),
     ));
     await tester.enterText(find.byType(TextField), 'open the door');
@@ -70,6 +58,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('open the door'), findsOneWidget);
     expect(find.text('The door opens.'), findsOneWidget);
+    expect(find.text('State outcomes'), findsOneWidget);
+    expect(find.text('Applied state updates: 1'), findsOneWidget);
   });
 
   testWidgets('shows disconnected state and allows dismissal', (tester) async {
@@ -109,18 +99,5 @@ void main() {
       expect(find.text('Recovered narration.'), findsOneWidget);
     },
   );
-  testWidgets('renders state outcomes', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: ConversationPage(
-        campaignId: 'campaign',
-        streamClient: StateTurnStreamClient(),
-      ),
-    ));
-    await tester.enterText(find.byType(TextField), 'open the gate');
-    await tester.tap(find.byTooltip('Send'));
-    await tester.pumpAndSettle();
-    expect(find.text('Narration.'), findsOneWidget);
-    expect(find.text('State outcomes'), findsOneWidget);
-    expect(find.text('Applied state updates: 1'), findsOneWidget);
-  });
+
 }
