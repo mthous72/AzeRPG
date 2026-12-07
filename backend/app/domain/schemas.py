@@ -215,6 +215,29 @@ class CharacterCard(DomainModel):
         return [diagnostic.message for diagnostic in self.diagnostics]
 
 
+class NPCProposalStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class NPCMemory(DomainModel):
+    content: str = Field(min_length=1, max_length=2000)
+    visibility: Visibility = Visibility.DIRECTOR
+    importance: float = Field(default=0.5, ge=0, le=1)
+    source_turn_id: UUID | None = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class NPCStateUpdateProposal(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    updates: dict[str, Any] = Field(default_factory=dict)
+    source: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=2000)
+    status: NPCProposalStatus = NPCProposalStatus.PENDING
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class NPCState(DomainModel):
     character_id: UUID
     emotions: dict[str, float] = Field(default_factory=dict)
@@ -222,6 +245,8 @@ class NPCState(DomainModel):
     knowledge: list[str] = Field(default_factory=list)
     relationships: dict[str, float] = Field(default_factory=dict)
     private_notes: list[str] = Field(default_factory=list)
+    memories: list[NPCMemory] = Field(default_factory=list)
+    update_history: list[NPCStateUpdateProposal] = Field(default_factory=list)
 
 
 class BeatTransition(DomainModel):
@@ -306,6 +331,7 @@ class Campaign(DomainModel):
     premise: str = ""
     user_character_id: UUID
     primary_npc_id: UUID
+    primary_npc_state: NPCState | None = None
     prompt_settings: CampaignPromptSettings = Field(default_factory=CampaignPromptSettings)
     act_ids: list[UUID] = Field(default_factory=list)
     active_act_id: UUID | None = None
