@@ -392,17 +392,17 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 turns = TurnRepository(session).list_for_campaign(campaign_id)
                 if turns:
                     turn = turns[-1]
-                    state_payload = {
-                        "rules_results": [
-                            result.model_dump(mode="json")
-                            for result in turn.rules_results
-                        ],
-                        "applied_update_ids": [
-                            str(update_id) for update_id in turn.applied_update_ids
-                        ],
-                        "proposed_updates": turn.proposed_updates,
-                    }
-                    yield f"event: state\\ndata: {json.dumps(state_payload)}\\n\\n"
+                    outcomes: list[str] = []
+                    if turn.applied_update_ids:
+                        outcomes.append(
+                            f"Applied state updates: {len(turn.applied_update_ids)}"
+                        )
+                    if turn.rules_results:
+                        outcomes.append(
+                            f"Resolved deterministic rules: {len(turn.rules_results)}"
+                        )
+                    if outcomes:
+                        yield f"data: {json.dumps({'text': '__AZERPG_STATE__:' + '; '.join(outcomes)})}\\n\\n"
             except TurnGenerationError as exc:
                 yield generator.error_event(str(exc))
 
