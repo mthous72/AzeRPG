@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from typing import Final
+from uuid import UUID
 
 from app.domain.schemas import Beat, BeatStatus, BeatTransition
 
@@ -35,7 +36,7 @@ class BeatTransitionEngine:
         *,
         source: str,
         reason: str,
-        related_beat_id=None,
+        related_beat_id: UUID | None = None,
     ) -> Beat:
         if not source.strip():
             raise ValueError("transition source is required")
