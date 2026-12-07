@@ -13,7 +13,6 @@ from app.domain.schemas import (
     SourceFormat,
 )
 
-
 _HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$")
 _FIELD = re.compile(r"^\s*(?:[-*]\s*)?([^:]+):\s*(.*?)\s*$")
 
@@ -136,17 +135,19 @@ class MarkdownCharacterParser:
         parsed: dict[str, Any] = {}
         for source, target in aliases.items():
             if source in values:
-                try:
-                    parsed[target] = int(re.search(r"-?\d+", values[source]).group())
-                except (AttributeError, ValueError):
+                match = re.search(r"-?\d+", values[source])
+                if match is None:
                     diagnostics.append(f"Invalid numeric stat: {source}")
+                else:
+                    parsed[target] = int(match.group())
         abilities = {}
         for name in ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"):
             if name in values:
-                try:
-                    abilities[name] = int(re.search(r"\d+", values[name]).group())
-                except (AttributeError, ValueError):
+                match = re.search(r"\d+", values[name])
+                if match is None:
                     diagnostics.append(f"Invalid ability score: {name}")
+                else:
+                    abilities[name] = int(match.group())
         if abilities:
             try:
                 parsed["ability_scores"] = AbilityScores(**abilities)
