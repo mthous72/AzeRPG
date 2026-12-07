@@ -59,12 +59,15 @@ class OutlineReviewPage extends StatefulWidget {
     required this.acts,
     required this.onApprove,
     this.onRegenerate,
+    this.onSkipReview,
     super.key,
   });
 
   final List<OutlineAct> acts;
   final VoidCallback onApprove;
   final VoidCallback? onRegenerate;
+  /// Called when the player starts without reviewing the generated draft.
+  final VoidCallback? onSkipReview;
 
   @override
   State<OutlineReviewPage> createState() => _OutlineReviewPageState();
@@ -154,6 +157,19 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
             icon: const Icon(Icons.play_arrow),
             label: const Text('Approve and start first scene'),
           ),
+          if (widget.onSkipReview != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: widget.onSkipReview,
+              icon: const Icon(Icons.fast_forward),
+              label: const Text('Continue without review'),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'The outline will be accepted as generated and you can review it later.',
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ),
     );

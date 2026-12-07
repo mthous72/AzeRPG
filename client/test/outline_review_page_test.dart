@@ -80,4 +80,21 @@ void main() {
     await tester.tap(find.text('Save'));
     expect(find.text('A changed ledger'), findsOneWidget);
   });
+
+  testWidgets('allows starting without reviewing the outline', (tester) async {
+    var skipped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OutlineReviewPage(
+          acts: [sampleAct()],
+          onApprove: () {},
+          onSkipReview: () => skipped = true,
+        ),
+      ),
+    );
+
+    expect(find.text('Continue without review'), findsOneWidget);
+    await tester.tap(find.text('Continue without review'));
+    expect(skipped, isTrue);
+  });
 }
