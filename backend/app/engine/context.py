@@ -1,7 +1,5 @@
 from dataclasses import dataclass
 
-from app.resources.sx5 import load_sx5
-
 from app.domain.schemas import (
     Campaign,
     Character,
@@ -9,6 +7,7 @@ from app.domain.schemas import (
     PromptLayer,
     PromptLayerName,
 )
+from app.resources.sx5 import load_sx5
 
 
 @dataclass(frozen=True)
