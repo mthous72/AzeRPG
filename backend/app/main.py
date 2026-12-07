@@ -23,6 +23,7 @@ from .domain.schemas import (
     OutlineMode,
     OutlineRequest,
     RuleCheckResult,
+    Scene,
     SessionRecap,
     Turn,
 )
