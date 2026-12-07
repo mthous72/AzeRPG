@@ -22,6 +22,11 @@ mid-stream provider failure, `timeout=True` for timeout behavior, and `delay_sec
 Use it by assigning an instance to `app.state.llm_provider` in API tests. This keeps provider
 behavior reproducible in local, web, and CI test runs.
 
+Shared pytest fixtures live in `backend/tests/conftest.py`. They provide a campaign, user/NPC
+characters, NPC continuity state, a versioned outline, an authoritative turn, an integrity-checked
+snapshot, a mock provider, and an isolated FastAPI client. Prefer these fixtures for integration
+tests so IDs, visibility, and authority relationships stay consistent across test cases.
+
 ## Definition of done
 
 A change requires relevant tests, documented API or schema changes, error handling, and acceptance-criteria evidence in its pull request.

@@ -1,0 +1,138 @@
+from collections.abc import Iterator
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.domain.schemas import (
+    Act,
+    Beat,
+    BeatStatus,
+    Campaign,
+    Character,
+    CharacterRole,
+    NPCMemory,
+    NPCState,
+    OutlineDraft,
+    OutlineMode,
+    Relationship,
+    Scene,
+    Snapshot,
+    Turn,
+    TurnOutcome,
+    TurnProposal,
+    Visibility,
+    WorldFact,
+)
+from app.engine.snapshots import state_digest
+from app.main import create_app
+from app.providers.mock import MockLLMProvider
+
+
+@pytest.fixture
+def characters() -> tuple[Character, Character]:
+    return (
+        Character(name="Ari", role=CharacterRole.USER),
+        Character(name="Mara", role=CharacterRole.NPC),
+    )
+
+
+@pytest.fixture
+def campaign(characters: tuple[Character, Character]) -> Campaign:
+    user, npc = characters
+    return Campaign(
+        title="Ash Coast",
+        premise="A storm is coming.",
+        user_character_id=user.id,
+        primary_npc_id=npc.id,
+    )
+
+
+@pytest.fixture
+def npc_state(characters: tuple[Character, Character]) -> NPCState:
+    _, npc = characters
+    return NPCState(
+        character_id=npc.id,
+        goals=["Protect the harbor"],
+        memories=[NPCMemory(content="The player kept a promise", visibility=Visibility.PLAYER)],
+        relationship_records=[
+            Relationship(
+                subject_id=npc.id,
+                object_id=characters[0].id,
+                value=0.5,
+                label="trust",
+                visibility=Visibility.PLAYER,
+            )
+        ],
+        world_facts=[
+            WorldFact(statement="The eastern bridge is unsafe", visibility=Visibility.DIRECTOR)
+        ],
+    )
+
+
+@pytest.fixture
+def outline(campaign: Campaign) -> OutlineDraft:
+    beat = Beat(
+        title="The first choice",
+        objective="Choose whether to cross the harbor",
+        status=BeatStatus.PLANNED,
+    )
+    scene = Scene(title="The docks", objective="Find the harbor master", beat_ids=[beat.id])
+    act = Act(title="The storm", purpose="Establish the threat", scene_ids=[scene.id])
+    return OutlineDraft(
+        campaign_id=campaign.id,
+        mode=OutlineMode.GUIDED,
+        brief="Reach the harbor.",
+        acts=[act],
+        scenes=[scene],
+        beats=[beat],
+    )
+
+
+@pytest.fixture
+def turn(campaign: Campaign) -> Turn:
+    return Turn(
+        campaign_id=campaign.id,
+        player_input="Open the harbor gate",
+        narration="The gate groans open.",
+        proposed_updates=[
+            TurnProposal(
+                type="npc_state",
+                payload={"emotions": {"alert": 0.5}},
+                source="llm",
+                reason="The gate opening draws attention.",
+            )
+        ],
+        outcomes=[TurnOutcome(kind="narration", payload={"complete": True})],
+    )
+
+
+@pytest.fixture
+def snapshot(campaign: Campaign, turn: Turn) -> Snapshot:
+    state = {
+        "campaign": campaign.model_dump(mode="json"),
+        "turns": [turn.model_dump(mode="json")],
+    }
+    return Snapshot(
+        campaign_id=campaign.id,
+        sequence=1,
+        state=state,
+        integrity_sha256=state_digest(state),
+    )
+
+
+@pytest.fixture
+def mock_provider() -> MockLLMProvider:
+    return MockLLMProvider('{"narration":"A bell rings.","proposals":[]}')
+
+
+@pytest.fixture
+def app(tmp_path) -> FastAPI:
+    return create_app(f"sqlite:///{tmp_path / 'fixture.db'}")
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
