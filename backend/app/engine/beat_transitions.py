@@ -36,6 +36,7 @@ class BeatTransitionEngine:
         *,
         source: str,
         reason: str,
+        outline_version: int = 1,
         related_beat_id: UUID | None = None,
     ) -> Beat:
         if not source.strip():
@@ -51,6 +52,7 @@ class BeatTransitionEngine:
             to_status=target_status,
             source=source,
             reason=reason,
+            outline_version=outline_version,
             created_at=datetime.now(UTC),
             related_beat_id=related_beat_id,
         )
@@ -70,6 +72,7 @@ class BeatTransitionEngine:
         objective: str,
         source: str,
         reason: str,
+        outline_version: int = 1,
     ) -> Beat:
         if not source.strip():
             raise ValueError("transition source is required")
@@ -80,6 +83,7 @@ class BeatTransitionEngine:
             to_status=BeatStatus.PLANNED,
             source=source,
             reason=reason,
+            outline_version=outline_version,
             related_beat_id=parent.id,
         )
         return Beat(
