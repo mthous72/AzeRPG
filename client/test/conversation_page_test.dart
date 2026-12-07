@@ -32,8 +32,6 @@ class RetryingTurnStreamClient extends TurnStreamClient {
   }
 }
 
-
-
 class FailingTurnStreamClient extends TurnStreamClient {
   FailingTurnStreamClient() : super(baseUrl: 'http://test');
   @override
@@ -50,7 +48,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
-        streamClient: FakeTurnStreamClient(['The door', ' opens.', '__AZERPG_STATE__:Applied state updates: 1']),
+        streamClient: FakeTurnStreamClient([
+          'The door',
+          ' opens.',
+          '__AZERPG_STATE__:Applied state updates: 1',
+        ]),
       ),
     ));
     await tester.enterText(find.byType(TextField), 'open the door');
@@ -99,5 +101,4 @@ void main() {
       expect(find.text('Recovered narration.'), findsOneWidget);
     },
   );
-
 }
