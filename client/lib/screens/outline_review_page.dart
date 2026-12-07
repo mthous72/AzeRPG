@@ -194,19 +194,29 @@ class _ActCard extends StatelessWidget {
                         subtitle: Text(scene.directorNotes),
                       ),
                     for (final beat in scene.beats)
-                      ListTile(
-                        title: Text(beat.title),
-                        subtitle: Text(
-                          beat.playerSummary.isEmpty
-                              ? beat.objective
-                              : beat.playerSummary,
-                        ),
-                        trailing: IconButton(
-                          onPressed: () => onEditBeat(beat),
-                          tooltip: 'Edit beat',
-                          icon: const Icon(Icons.edit),
-                        ),
-                        isThreeLine: true,
+                      Column(
+                        children: [
+                          ListTile(
+                            title: Text(beat.title),
+                            subtitle: Text(
+                              beat.playerSummary.isEmpty
+                                  ? beat.objective
+                                  : beat.playerSummary,
+                            ),
+                            trailing: IconButton(
+                              onPressed: () => onEditBeat(beat),
+                              tooltip: 'Edit beat',
+                              icon: const Icon(Icons.edit),
+                            ),
+                            isThreeLine: true,
+                          ),
+                          if (showDirectorDetails && beat.directorNotes.isNotEmpty)
+                            ListTile(
+                              leading: const Icon(Icons.visibility_off),
+                              title: const Text('Beat director notes'),
+                              subtitle: Text(beat.directorNotes),
+                            ),
+                        ],
                       ),
                   ],
                 ),
