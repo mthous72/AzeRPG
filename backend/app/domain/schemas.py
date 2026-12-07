@@ -139,11 +139,42 @@ class Character(DomainModel):
     extensions: dict[str, Any] = Field(default_factory=dict)
 
 
+class DiagnosticSeverity(StrEnum):
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+class DiagnosticCode(StrEnum):
+    MISSING_REQUIRED_FIELD = "missing_required_field"
+    AMBIGUOUS_ROLE = "ambiguous_role"
+    INVALID_NUMERIC_VALUE = "invalid_numeric_value"
+    INCOMPLETE_ABILITY_SCORES = "incomplete_ability_scores"
+    OUT_OF_RANGE_ABILITY_SCORE = "out_of_range_ability_score"
+    CONFLICTING_FIELD = "conflicting_field"
+    UNSUPPORTED_FIELD = "unsupported_field"
+    INFERRED_VALUE = "inferred_value"
+
+
+class CardDiagnostic(DomainModel):
+    code: DiagnosticCode
+    severity: DiagnosticSeverity
+    message: str
+    field_path: str | None = None
+    source_section: str | None = None
+    source_line: int | None = Field(default=None, ge=1)
+    requires_review: bool = False
+
+
 class CharacterCard(DomainModel):
     character: Character
     raw_content: str = ""
-    diagnostics: list[str] = Field(default_factory=list)
+    diagnostics: list[CardDiagnostic] = Field(default_factory=list)
     source_format: SourceFormat = SourceFormat.GENERATED
+
+    @property
+    def diagnostic_messages(self) -> list[str]:
+        return [diagnostic.message for diagnostic in self.diagnostics]
 
 
 class NPCState(DomainModel):
