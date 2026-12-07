@@ -96,6 +96,24 @@ class Provenance(DomainModel):
     confidence: float | None = Field(default=None, ge=0, le=1)
 
 
+class MechanicalChangeType(StrEnum):
+    DAMAGE = "damage"
+    HEALING = "healing"
+    CONDITION_ADDED = "condition_added"
+    CONDITION_REMOVED = "condition_removed"
+
+
+class MechanicalChangeRecord(DomainModel):
+    change_type: MechanicalChangeType
+    amount: int = Field(default=0, ge=0)
+    condition: str | None = None
+    previous_value: int | None = None
+    resulting_value: int | None = None
+    source: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=2000)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class MechanicalState(DomainModel):
     ability_scores: AbilityScores | None = None
     armor_class: int | None = Field(default=None, ge=0)
@@ -112,6 +130,7 @@ class MechanicalState(DomainModel):
     inventory: list[str] = Field(default_factory=list)
     resources: dict[str, int] = Field(default_factory=dict)
     conditions: list[str] = Field(default_factory=list)
+    audit_history: list[MechanicalChangeRecord] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_hit_points(self) -> "MechanicalState":
