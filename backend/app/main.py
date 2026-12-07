@@ -1,8 +1,10 @@
 from collections.abc import Generator
+import json
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -34,6 +36,9 @@ from .engine.npc_state import NPCStateEngine
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
+from .engine.turns import TurnGenerationError, TurnGenerator
+from .providers.openrouter import OpenRouterLLMProvider
+from .providers.protocol import LLMProvider
 
 
 class RecapRequest(BaseModel):
@@ -53,6 +58,10 @@ class MechanicalChangeRequest(BaseModel):
 class PacingSuggestionRequest(BaseModel):
     scene: Scene | None = None
     beat: Beat | None = None
+
+
+class TurnRequest(BaseModel):
+    player_input: str = Field(min_length=1, max_length=10000)
 
 
 class OutlineGenerationRequest(BaseModel):
@@ -89,6 +98,7 @@ class PromptPreviewResponse(BaseModel):
     text: str
 from .storage.database import Database
 from .storage.repositories import CampaignRepository
+from .storage.turns import TurnRepository
 
 
 class HealthResponse(BaseModel):
@@ -109,6 +119,19 @@ def create_app(database_url: str | None = None) -> FastAPI:
     database.create_schema()
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.state.database = database
+    app.state.llm_provider = (
+        OpenRouterLLMProvider(
+            settings.openrouter_api_key,
+            base_url=settings.openrouter_base_url,
+            model=settings.openrouter_model,
+            temperature=settings.openrouter_temperature,
+            max_output_tokens=settings.openrouter_max_output_tokens,
+            timeout=settings.openrouter_timeout,
+            retries=settings.openrouter_retries,
+        )
+        if settings.openrouter_api_key
+        else None
+    )
 
     def get_session() -> Generator[Session, None, None]:
         session = database.session_factory()
@@ -279,6 +302,35 @@ def create_app(database_url: str | None = None) -> FastAPI:
         request: NarrativeCheckRequest,
     ) -> RuleCheckResult:
         return NarrativeCheckEngine().resolve(request)
+
+    @app.post("/api/v1/campaigns/{campaign_id}/turns/stream")
+    async def stream_turn(
+        campaign_id: UUID,
+        request: TurnRequest,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> StreamingResponse:
+        campaign = find_campaign(campaign_id, session)
+        provider: LLMProvider | None = app.state.llm_provider
+        if provider is None:
+            raise HTTPException(status_code=503, detail="OpenRouter is not configured")
+
+        generator = TurnGenerator(
+            provider,
+            lambda turn: TurnRepository(session).save(turn),
+        )
+
+        async def events():
+            try:
+                async for chunk in generator.stream(campaign, request.player_input):
+                    yield f"data: {json.dumps({'text': chunk})}\n\n"
+            except TurnGenerationError as exc:
+                yield generator.error_event(str(exc))
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/pacing-suggestion",
