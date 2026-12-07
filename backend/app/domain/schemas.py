@@ -304,6 +304,14 @@ class PossibleOutcome(DomainModel):
     director_notes: str = ""
 
 
+class PacingSuggestion(DomainModel):
+    message: str = Field(min_length=1, max_length=1000)
+    scene_id: UUID | None = None
+    beat_id: UUID | None = None
+    dismissible: bool = True
+    generated: bool = True
+
+
 class OutlineRequest(DomainModel):
     campaign_id: UUID | None = None
     mode: OutlineMode
