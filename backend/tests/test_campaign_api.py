@@ -2,8 +2,8 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.main import create_app
 from app.domain.schemas import Character, CharacterRole
+from app.main import create_app
 from app.storage.characters import CharacterRepository
 
 
