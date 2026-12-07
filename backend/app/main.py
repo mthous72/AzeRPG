@@ -404,17 +404,17 @@ def create_app(database_url: str | None = None) -> FastAPI:
             )
             next_state = current_state
             applied_update_ids: list[UUID] = []
-            for proposal in turn.proposed_updates:
-                if proposal.type != "npc_state":
+            for turn_proposal in turn.proposed_updates:
+                if turn_proposal.type != "npc_state":
                     continue
-                proposal = NPCStateUpdateProposal(
-                    updates=proposal.payload,
-                    source=proposal.source,
-                    reason=proposal.reason or "accepted turn outcome",
+                npc_proposal = NPCStateUpdateProposal(
+                    updates=turn_proposal.payload,
+                    source=turn_proposal.source,
+                    reason=turn_proposal.reason or "accepted turn outcome",
                     status=NPCProposalStatus.APPROVED,
                 )
-                next_state = NPCStateEngine().apply(next_state, proposal)
-                applied_update_ids.append(proposal.id)
+                next_state = NPCStateEngine().apply(next_state, npc_proposal)
+                applied_update_ids.append(npc_proposal.id)
             rule_results = [
                 NarrativeCheckEngine().resolve(check) for check in request.rule_checks
             ]

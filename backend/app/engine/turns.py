@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import uuid4
 
-from app.domain.schemas import Campaign, Turn
+from app.domain.schemas import Campaign, Turn, TurnProposal
 from app.providers.protocol import LLMProvider
 
 
@@ -72,7 +72,7 @@ class TurnGenerator:
                 campaign_id=campaign.id,
                 player_input=player_input,
                 narration=narration,
-                proposed_updates=proposals,
+                proposed_updates=[TurnProposal.model_validate(proposal) for proposal in proposals],
             )
         )
 
