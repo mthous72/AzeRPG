@@ -37,7 +37,8 @@ def test_json_parser_reports_invalid_mechanics_without_silent_mutation() -> None
         '{"strength":40}}}'
     )
 
-    assert card.character.mechanical is None
+    assert card.character.mechanical is not None
+    assert card.character.mechanical.ability_scores is None
     assert any(
         diagnostic.code is DiagnosticCode.INCOMPLETE_ABILITY_SCORES
         for diagnostic in card.diagnostics
