@@ -7,11 +7,13 @@ class FakeTurnStreamClient extends TurnStreamClient {
   FakeTurnStreamClient(this._chunks) : super(baseUrl: 'http://test');
   final List<String> _chunks;
   @override
-  Stream<String> streamTurn({
+  Stream<TurnStreamUpdate> streamTurn({
     required String campaignId,
     required String playerInput,
   }) async* {
-    yield* Stream.fromIterable(_chunks);
+    yield* Stream.fromIterable(
+      _chunks.map((chunk) => TurnStreamUpdate(text: chunk)),
+    );
   }
 }
 
@@ -28,7 +30,21 @@ class RetryingTurnStreamClient extends TurnStreamClient {
     if (calls == 1) {
       throw const TurnStreamException('temporary failure');
     }
-    yield 'Recovered narration.';
+    yield const TurnStreamUpdate(text: 'Recovered narration.');
+  }
+}
+
+
+
+class StateTurnStreamClient extends TurnStreamClient {
+  StateTurnStreamClient() : super(baseUrl: 'http://test');
+  @override
+  Stream<TurnStreamUpdate> streamTurn({
+    required String campaignId,
+    required String playerInput,
+  }) async* {
+    yield const TurnStreamUpdate(text: 'Narration.');
+    yield const TurnStreamUpdate(appliedUpdateIds: ['update']);
   }
 }
 
@@ -96,3 +112,19 @@ void main() {
     },
   );
 }
+
+
+testWidgets('renders structured state outcomes separately', (tester) async {
+  await tester.pumpWidget(MaterialApp(
+    home: ConversationPage(
+      campaignId: 'campaign',
+      streamClient: StateTurnStreamClient(),
+    ),
+  ));
+  await tester.enterText(find.byType(TextField), 'open the gate');
+  await tester.tap(find.byTooltip('Send'));
+  await tester.pumpAndSettle();
+  expect(find.text('Narration.'), findsOneWidget);
+  expect(find.text('State outcomes'), findsOneWidget);
+  expect(find.text('Applied state updates: 1'), findsOneWidget);
+});
