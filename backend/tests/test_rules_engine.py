@@ -61,8 +61,8 @@ def test_ability_modifier_boundaries(score: int, modifier: int) -> None:
 
 
 def test_natural_one_and_twenty_are_recorded() -> None:
-    one = NarrativeCheckEngine().resolve(request(seed=5))
-    twenty = NarrativeCheckEngine().resolve(request(seed=20))
+    one = NarrativeCheckEngine().resolve(request(seed=20))
+    twenty = NarrativeCheckEngine().resolve(request(seed=5))
 
     assert one.breakdown.natural_one is True
     assert one.breakdown.selected_roll == 1
