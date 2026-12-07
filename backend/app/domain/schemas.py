@@ -165,6 +165,7 @@ class DiagnosticSeverity(StrEnum):
 
 
 class DiagnosticCode(StrEnum):
+    INVALID_JSON = "invalid_json"
     MISSING_REQUIRED_FIELD = "missing_required_field"
     AMBIGUOUS_ROLE = "ambiguous_role"
     INVALID_NUMERIC_VALUE = "invalid_numeric_value"
