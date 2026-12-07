@@ -12,6 +12,7 @@ def test_valid_transitions_record_source_reason_and_history() -> None:
         BeatStatus.ACTIVE,
         source="player_action",
         reason="The player approaches openly.",
+        outline_version=3,
     )
     completed = engine.transition(
         active,
@@ -23,6 +24,7 @@ def test_valid_transitions_record_source_reason_and_history() -> None:
     assert completed.status == BeatStatus.COMPLETED
     assert len(completed.transition_history) == 2
     assert completed.transition_history[0].source == "player_action"
+    assert completed.transition_history[0].outline_version == 3
     assert completed.transition_history[1].reason == "The confrontation resolves."
 
 
@@ -76,6 +78,7 @@ def test_unexpected_action_creates_linked_consequence_beat() -> None:
         objective="Respond to the alarm.",
         source="player_action",
         reason="The player takes an unexpected route.",
+        outline_version=4,
     )
 
     assert consequence.status == BeatStatus.PLANNED
@@ -84,6 +87,7 @@ def test_unexpected_action_creates_linked_consequence_beat() -> None:
     assert consequence.transition_history[0].reason == (
         "The player takes an unexpected route."
     )
+    assert consequence.transition_history[0].outline_version == 4
 
 
 def test_transition_does_not_mutate_original_beat() -> None:

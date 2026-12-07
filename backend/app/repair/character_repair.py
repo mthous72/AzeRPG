@@ -54,6 +54,14 @@ class CharacterRepairService:
             if status in {RepairProposalStatus.REJECTED, RepairProposalStatus.PENDING}:
                 continue
             self._validate_path(proposal.field_path)
+            current_value = self._get_path(
+                data, proposal.field_path.removeprefix("character.")
+            )
+            if current_value != proposal.original_value:
+                raise ValueError(
+                    f"stale repair proposal for {proposal.field_path}: "
+                    "the original value has changed"
+                )
             self._set_path(data, proposal.field_path.removeprefix("character."), value)
             applied.append(proposal.model_copy(update={
                 "status": status,
@@ -96,3 +104,11 @@ class CharacterRepairService:
         if not isinstance(target, dict):
             raise TypeError(f"unsupported repair field path: character.{path}")
         target[parts[-1]] = value
+
+    def _get_path(self, data: dict[str, Any], path: str) -> Any:
+        target: Any = data
+        for part in path.split("."):
+            if not isinstance(target, dict) or part not in target:
+                raise TypeError(f"unsupported repair field path: character.{path}")
+            target = target[part]
+        return target

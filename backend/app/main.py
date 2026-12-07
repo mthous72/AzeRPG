@@ -43,7 +43,7 @@ from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
 from .storage.characters import CharacterRepository
 from .storage.database import Database
-from .storage.repositories import CampaignRepository
+from .storage.repositories import CampaignRepository, OutlineRepository
 from .storage.turns import TurnRepository
 
 
@@ -70,6 +70,7 @@ class TurnRequest(BaseModel):
     player_input: str = Field(min_length=1, max_length=10000)
     scene: Scene | None = None
     beat: Beat | None = None
+    rule_checks: list[NarrativeCheckRequest] = Field(default_factory=list, max_length=10)
 
 
 class OutlineGenerationRequest(BaseModel):
@@ -259,9 +260,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
         session: Annotated[Session, Depends(get_session)],
     ) -> SessionRecap:
         campaign = find_campaign(campaign_id, session)
+        authoritative_turns = TurnRepository(session).list_for_campaign(campaign_id)
         return ContinuityGenerator().generate(
             campaign,
-            request.turns,
+            authoritative_turns,
             active_beat=request.active_beat,
             npc_state=campaign.primary_npc_state,
         )
@@ -357,7 +359,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 )
                 next_state = NPCStateEngine().apply(next_state, proposal)
                 applied_update_ids.append(proposal.id)
-            finalized_turn = turn.model_copy(update={"applied_update_ids": applied_update_ids})
+            finalized_turn = turn.model_copy(
+                update={
+                    "applied_update_ids": applied_update_ids,
+                    "rules_results": [
+                        NarrativeCheckEngine().resolve(check)
+                        for check in request.rule_checks
+                    ],
+                }
+            )
             CampaignRepository(session).save(
                 current_campaign.model_copy(update={"primary_npc_state": next_state})
             )
@@ -379,6 +389,20 @@ def create_app(database_url: str | None = None) -> FastAPI:
             try:
                 async for chunk in generator.stream(campaign, request.player_input):
                     yield f"data: {json.dumps({'text': chunk})}\n\n"
+                turns = TurnRepository(session).list_for_campaign(campaign_id)
+                if turns:
+                    turn = turns[-1]
+                    outcomes: list[str] = []
+                    if turn.applied_update_ids:
+                        outcomes.append(
+                            f"Applied state updates: {len(turn.applied_update_ids)}"
+                        )
+                    if turn.rules_results:
+                        outcomes.append(
+                            f"Resolved deterministic rules: {len(turn.rules_results)}"
+                        )
+                    if outcomes:
+                        yield f"data: {json.dumps({'text': '__AZERPG_STATE__:' + '; '.join(outcomes)})}\\n\\n"
             except TurnGenerationError as exc:
                 yield generator.error_event(str(exc))
 
@@ -419,9 +443,45 @@ def create_app(database_url: str | None = None) -> FastAPI:
             beats_per_scene=request.beats_per_scene,
             constraints=request.constraints,
         )
-        return await OutlineGenerator(DeterministicOutlineProvider()).generate(
+        repository = OutlineRepository(session)
+        previous = repository.list_for_campaign(campaign_id)
+        previous_version = previous[-1].version if previous else None
+        generated = await OutlineGenerator(DeterministicOutlineProvider()).generate(
             campaign, outline_request
         )
+        draft = generated.model_copy(
+            update={
+                "version": (previous_version or 0) + 1,
+                "previous_version": previous_version,
+            }
+        )
+        return repository.save(draft)
+
+    @app.get(
+        "/api/v1/campaigns/{campaign_id}/outlines",
+        response_model=list[OutlineDraft],
+    )
+    async def list_outlines(
+        campaign_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> list[OutlineDraft]:
+        find_campaign(campaign_id, session)
+        return OutlineRepository(session).list_for_campaign(campaign_id)
+
+    @app.get(
+        "/api/v1/campaigns/{campaign_id}/outlines/{version}",
+        response_model=OutlineDraft,
+    )
+    async def get_outline(
+        campaign_id: UUID,
+        version: int,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> OutlineDraft:
+        find_campaign(campaign_id, session)
+        draft = OutlineRepository(session).get(campaign_id, version)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="outline version not found")
+        return draft
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/prompt-settings/reset",

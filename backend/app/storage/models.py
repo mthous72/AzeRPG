@@ -46,3 +46,17 @@ class TurnRecord(Base):
         default=datetime.utcnow,
         nullable=False,
     )
+
+
+class OutlineRecord(Base):
+    __tablename__ = "outline_drafts"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    campaign_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.utcnow,
+        nullable=False,
+    )

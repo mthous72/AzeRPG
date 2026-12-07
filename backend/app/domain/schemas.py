@@ -254,6 +254,7 @@ class BeatTransition(DomainModel):
     to_status: BeatStatus
     source: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=2000)
+    outline_version: int = Field(default=1, ge=1)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     related_beat_id: UUID | None = None
 
@@ -324,6 +325,8 @@ class OutlineRequest(DomainModel):
 
 class OutlineDraft(DomainModel):
     campaign_id: UUID
+    version: int = Field(default=1, ge=1)
+    previous_version: int | None = Field(default=None, ge=1)
     mode: OutlineMode
     brief: str
     acts: list[Act] = Field(min_length=1)

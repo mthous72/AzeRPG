@@ -21,6 +21,7 @@ async def test_outline_generation_supports_all_modes() -> None:
         ).generate(campaign, request)
         assert draft.mode == mode
         assert draft.campaign_id == campaign.id
+        assert draft.version == 1
         assert len(draft.acts) == 1
         assert len(draft.scenes) == 2
         assert len(draft.beats) == 6

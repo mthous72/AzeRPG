@@ -94,6 +94,7 @@ class DeterministicOutlineProvider:
                 scene.active_beat_id = scene.beat_ids[0]
         return OutlineDraft(
             campaign_id=request.campaign_id,
+            version=1,
             mode=request.mode,
             brief=request.brief,
             acts=acts,

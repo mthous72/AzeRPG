@@ -25,6 +25,7 @@ class ConversationPage extends StatefulWidget {
 class _ConversationPageState extends State<ConversationPage> {
   final _inputController = TextEditingController();
   final _messages = <ConversationMessage>[];
+  final _stateOutcomes = <String>[];
   bool _isLoading = false;
   String? _errorMessage;
   String? _lastInput;
@@ -33,6 +34,23 @@ class _ConversationPageState extends State<ConversationPage> {
   void dispose() {
     _inputController.dispose();
     super.dispose();
+  }
+
+  void _retryLast() {
+    final input = _lastInput;
+    if (input == null || _isLoading) return;
+    setState(() {
+      while (_messages.isNotEmpty && !_messages.last.isPlayer) {
+        _messages.removeLast();
+      }
+      if (_messages.isNotEmpty &&
+          _messages.last.isPlayer &&
+          _messages.last.text == input) {
+        _messages.removeLast();
+      }
+      _inputController.text = input;
+    });
+    _submit();
   }
 
   Future<void> _submit() async {
@@ -53,15 +71,28 @@ class _ConversationPageState extends State<ConversationPage> {
       )) {
         if (!mounted) return;
         setState(() {
-          final last = _messages.removeLast();
-          _messages.add(ConversationMessage(
-            text: last.text + chunk,
-            isPlayer: false,
-          ));
+          if (chunk.startsWith('__AZERPG_STATE__:')) {
+            _stateOutcomes.add(chunk.substring('__AZERPG_STATE__:'.length));
+          } else {
+            final last = _messages.removeLast();
+            _messages.add(ConversationMessage(
+              text: last.text + chunk,
+              isPlayer: false,
+            ));
+          }
         });
       }
     } on TurnStreamException catch (error) {
-      if (mounted) setState(() => _errorMessage = error.message);
+      if (mounted) {
+        setState(() {
+          if (_messages.isNotEmpty &&
+              !_messages.last.isPlayer &&
+              _messages.last.text.isEmpty) {
+            _messages.removeLast();
+          }
+          _errorMessage = error.message;
+        });
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -102,17 +133,29 @@ class _ConversationPageState extends State<ConversationPage> {
                     },
                   ),
           ),
+          if (_stateOutcomes.isNotEmpty)
+            Card(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'State outcomes',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    for (final outcome in _stateOutcomes) Text(outcome),
+                  ],
+                ),
+              ),
+            ),
           if (_errorMessage != null)
             MaterialBanner(
               content: Text(_errorMessage!),
               actions: [
                 TextButton(
-                  onPressed: _lastInput == null
-                      ? null
-                      : () {
-                          _inputController.text = _lastInput!;
-                          _submit();
-                        },
+                  onPressed: _lastInput == null ? null : _retryLast,
                   child: const Text('Retry'),
                 ),
                 TextButton(
