@@ -36,8 +36,11 @@ def test_streamed_turn_persists_after_success() -> None:
     assert "The shrine glows." in response.text
     assert "A door opens." in response.text
     with app.state.database.session_factory() as session:
-        turns = TurnRepository(session).list_for_campaign(uuid4())
-        assert turns == []
+        from uuid import UUID
+
+        turns = TurnRepository(session).list_for_campaign(UUID(campaign_id))
+        assert len(turns) == 1
+        assert turns[0].narration == "The shrine glows. A door opens."
 
 
 def test_streamed_turn_requires_configured_provider() -> None:
