@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .observability import RequestLoggingMiddleware, configure_logging
 from .domain.schemas import (
     Beat,
     Campaign,
@@ -42,6 +41,7 @@ from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
 from .engine.snapshots import state_digest
 from .engine.turns import TurnGenerationError, TurnGenerator
+from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
 from .storage.characters import CharacterRepository

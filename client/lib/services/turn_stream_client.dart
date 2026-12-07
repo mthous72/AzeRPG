@@ -43,7 +43,9 @@ class TurnStreamClient {
     }
     if (response.statusCode != 200) {
       await response.stream.drain();
-      throw TurnStreamException('Campaign server returned HTTP ${response.statusCode}');
+      throw TurnStreamException(
+        'Campaign server returned HTTP ${response.statusCode}',
+      );
     }
     String? event;
     try {

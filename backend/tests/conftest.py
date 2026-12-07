@@ -1,5 +1,4 @@
 from collections.abc import Iterator
-from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
