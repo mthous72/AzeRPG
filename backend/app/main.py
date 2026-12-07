@@ -19,6 +19,7 @@ from .domain.schemas import (
     NPCState,
     NPCStateUpdateProposal,
     OutlineDraft,
+    PacingSuggestion,
     OutlineMode,
     OutlineRequest,
     RuleCheckResult,
@@ -30,6 +31,7 @@ from .engine.continuity import ContinuityGenerator
 from .engine.mechanics import MechanicalStateEngine
 from .engine.npc_state import NPCStateEngine
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
+from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
 
 
@@ -45,6 +47,11 @@ class MechanicalChangeRequest(BaseModel):
     condition: str | None = None
     source: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=2000)
+
+
+class PacingSuggestionRequest(BaseModel):
+    scene: Scene | None = None
+    beat: Beat | None = None
 
 
 class OutlineGenerationRequest(BaseModel):
@@ -271,6 +278,18 @@ def create_app(database_url: str | None = None) -> FastAPI:
         request: NarrativeCheckRequest,
     ) -> RuleCheckResult:
         return NarrativeCheckEngine().resolve(request)
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/pacing-suggestion",
+        response_model=PacingSuggestion | None,
+    )
+    async def pacing_suggestion(
+        campaign_id: UUID,
+        request: PacingSuggestionRequest,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> PacingSuggestion | None:
+        find_campaign(campaign_id, session)
+        return PacingSuggestionEngine().suggest(request.scene, request.beat)
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/outline",
