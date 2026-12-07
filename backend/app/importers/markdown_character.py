@@ -149,8 +149,11 @@ class MarkdownCharacterParser:
                 else:
                     abilities[name] = int(match.group())
         if abilities:
-            try:
-                parsed["ability_scores"] = AbilityScores(**abilities)
-            except ValueError:
-                diagnostics.append("Ability scores are outside the supported range")
+            if len(abilities) < 6:
+                diagnostics.append("Incomplete ability scores")
+            else:
+                try:
+                    parsed["ability_scores"] = AbilityScores(**abilities)
+                except ValueError:
+                    diagnostics.append("Ability scores are outside the supported range")
         return MechanicalState(**parsed) if parsed else None
