@@ -48,6 +48,20 @@ class TurnRecord(Base):
     )
 
 
+class RuleOutcomeRecord(Base):
+    __tablename__ = "rule_outcomes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    campaign_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    turn_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.utcnow,
+        nullable=False,
+    )
+
+
 class OutlineRecord(Base):
     __tablename__ = "outline_drafts"
 
