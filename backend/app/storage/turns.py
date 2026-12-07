@@ -13,6 +13,12 @@ class TurnRepository:
         self.session = session
 
     def save(self, turn: Turn) -> Turn:
+        existing = self.session.get(TurnRecord, str(turn.id))
+        if existing is not None:
+            stored = Turn.model_validate(existing.payload)
+            if stored.model_dump(mode="json") != turn.model_dump(mode="json"):
+                raise ValueError("persisted turns are immutable")
+            return stored
         record = TurnRecord(
             id=str(turn.id),
             campaign_id=str(turn.campaign_id),
