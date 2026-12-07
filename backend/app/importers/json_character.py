@@ -44,6 +44,18 @@ class JSONCharacterParser:
         if isinstance(payload.get("data"), dict):
             source = payload["data"]
         diagnostics: list[CardDiagnostic] = []
+        self._report_conflicts(
+            source,
+            ("name", "character_name", "char_name"),
+            "character.name",
+            diagnostics,
+        )
+        self._report_conflicts(
+            source,
+            ("role", "type", "character_type"),
+            "character.role",
+            diagnostics,
+        )
         name = self._string(source, "name", "character_name", "char_name")
         if not name:
             diagnostics.append(self._missing("character.name"))
@@ -212,6 +224,29 @@ class JSONCharacterParser:
             if isinstance(value, str) and value.strip():
                 return value.strip()
         return ""
+
+    def _report_conflicts(
+        self,
+        source: dict[str, Any],
+        keys: tuple[str, ...],
+        field_path: str,
+        diagnostics: list[CardDiagnostic],
+    ) -> None:
+        values = [
+            source[key].strip()
+            for key in keys
+            if isinstance(source.get(key), str) and source[key].strip()
+        ]
+        if len(set(values)) > 1:
+            diagnostics.append(
+                CardDiagnostic(
+                    code=DiagnosticCode.CONFLICTING_FIELD,
+                    severity=DiagnosticSeverity.ERROR,
+                    message=f"Conflicting values provided for {field_path}",
+                    field_path=field_path,
+                    requires_review=True,
+                )
+            )
 
     def _strings(self, value: Any) -> list[str]:
         if isinstance(value, str):

@@ -33,15 +33,16 @@ class MarkdownCharacterParser:
         for heading, body in sections:
             key = self._normalize(heading)
             if key in {"name", "character name", "full name"}:
-                values["name"] = self._first_line(body)
+                self._assign_value(values, "name", self._first_line(body), heading, diagnostics)
             elif key in {"role", "type"}:
-                values["role"] = self._first_line(body).lower()
+                self._assign_value(values, "role", self._first_line(body).lower(), heading, diagnostics)
             elif key in {"description", "appearance", "backstory"}:
-                values["description"] = body.strip()
+                self._assign_value(values, "description", body.strip(), heading, diagnostics)
             elif key in {"personality", "traits", "goals", "aliases", "inventory", "languages"}:
                 lists[key] = self._items(body)
             elif key in {"stats", "abilities", "ability scores", "mechanics"}:
-                values.update(self._stat_fields(body))
+                for field, value in self._stat_fields(body).items():
+                    self._assign_value(values, field, value, heading, diagnostics)
             else:
                 unknown[heading.strip()] = body.strip()
                 diagnostics.append(CardDiagnostic(
@@ -110,6 +111,28 @@ class MarkdownCharacterParser:
             diagnostics=diagnostics,
             source_format=SourceFormat.MARKDOWN,
         )
+
+    def _assign_value(
+        self,
+        values: dict[str, str],
+        field: str,
+        value: str,
+        heading: str,
+        diagnostics: list[CardDiagnostic],
+    ) -> None:
+        if field in values and values[field] != value:
+            diagnostics.append(
+                CardDiagnostic(
+                    code=DiagnosticCode.CONFLICTING_FIELD,
+                    severity=DiagnosticSeverity.ERROR,
+                    message=f"Conflicting values provided for character.{field}",
+                    field_path=f"character.{field}",
+                    source_section=heading.strip(),
+                    requires_review=True,
+                )
+            )
+            return
+        values[field] = value
 
     def _sections(self, markdown: str) -> list[tuple[str, str]]:
         sections: list[tuple[str, str]] = []

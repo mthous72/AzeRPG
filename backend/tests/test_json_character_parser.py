@@ -43,3 +43,15 @@ def test_json_parser_reports_invalid_mechanics_without_silent_mutation() -> None
         diagnostic.code is DiagnosticCode.INCOMPLETE_ABILITY_SCORES
         for diagnostic in card.diagnostics
     )
+
+
+def test_json_parser_reports_conflicting_aliases() -> None:
+    card = JSONCharacterParser().parse(
+        '{"name":"Ari","character_name":"Aria","role":"user"}'
+    )
+
+    assert any(
+        diagnostic.code is DiagnosticCode.CONFLICTING_FIELD
+        and diagnostic.field_path == "character.name"
+        for diagnostic in card.diagnostics
+    )
