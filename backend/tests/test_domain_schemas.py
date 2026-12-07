@@ -5,9 +5,9 @@ from pydantic import ValidationError
 
 from app.domain.schemas import (
     AbilityScores,
-    CardDiagnostic,
     Beat,
     BeatStatus,
+    CardDiagnostic,
     Campaign,
     Character,
     CharacterCard,
