@@ -3,16 +3,30 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.domain.schemas import Character, CharacterRole
+from app.storage.characters import CharacterRepository
+
+
+def _campaign_characters(app):
+    user = Character(name="Ari", role=CharacterRole.USER)
+    npc = Character(name="Mara", role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        characters = CharacterRepository(session)
+        characters.save(user)
+        characters.save(npc)
+    return user, npc
 
 
 def test_update_campaign_prompt_settings() -> None:
-    client = TestClient(create_app("sqlite://"))
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    user, npc = _campaign_characters(app)
     response = client.post(
         "/api/v1/campaigns",
         json={
             "title": "Ash Coast",
-            "user_character_id": str(uuid4()),
-            "primary_npc_id": str(uuid4()),
+            "user_character_id": str(user.id),
+            "primary_npc_id": str(npc.id),
         },
     )
     campaign_id = response.json()["id"]
@@ -34,7 +48,9 @@ def test_update_campaign_prompt_settings() -> None:
 
 
 def test_update_prompt_settings_requires_existing_campaign() -> None:
-    client = TestClient(create_app("sqlite://"))
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    user, npc = _campaign_characters(app)
 
     response = client.patch(
         f"/api/v1/campaigns/{uuid4()}/prompt-settings",
@@ -50,8 +66,8 @@ def test_prompt_settings_version_preview_and_reset() -> None:
         "/api/v1/campaigns",
         json={
             "title": "Ash Coast",
-            "user_character_id": str(uuid4()),
-            "primary_npc_id": str(uuid4()),
+            "user_character_id": str(user.id),
+            "primary_npc_id": str(npc.id),
         },
     )
     campaign_id = response.json()["id"]
