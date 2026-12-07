@@ -3,7 +3,6 @@ from typing import Any, Protocol
 from app.domain.schemas import (
     CardDiagnostic,
     CharacterCard,
-    DiagnosticCode,
     RepairProposal,
     RepairProposalStatus,
     RepairStatus,
@@ -92,7 +91,7 @@ class CharacterRepairService:
         target: Any = data
         for part in parts[:-1]:
             if not isinstance(target, dict) or part not in target:
-                raise ValueError(f"unsupported repair field path: character.{path}")
+                raise TypeError(f"unsupported repair field path: character.{path}")
             target = target[part]
         if not isinstance(target, dict):
             raise ValueError(f"unsupported repair field path: character.{path}")
