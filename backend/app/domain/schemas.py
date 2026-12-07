@@ -205,6 +205,15 @@ class NPCState(DomainModel):
     private_notes: list[str] = Field(default_factory=list)
 
 
+class BeatTransition(DomainModel):
+    from_status: BeatStatus
+    to_status: BeatStatus
+    source: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=2000)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    related_beat_id: UUID | None = None
+
+
 class Beat(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     schema_version: int = SCHEMA_VERSION
@@ -214,6 +223,8 @@ class Beat(DomainModel):
     player_summary: str = ""
     director_notes: str = ""
     possible_outcomes: list["PossibleOutcome"] = Field(default_factory=list)
+    parent_beat_id: UUID | None = None
+    transition_history: list[BeatTransition] = Field(default_factory=list)
     revision_reason: str | None = None
 
 
