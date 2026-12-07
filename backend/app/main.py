@@ -21,8 +21,8 @@ from .domain.schemas import (
     RuleCheckResult,
 )
 from .engine.context import ContextAssembler
-from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.mechanics import MechanicalStateEngine
+from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.rules import NarrativeCheckEngine
 
 
