@@ -43,7 +43,7 @@ from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
 from .storage.characters import CharacterRepository
 from .storage.database import Database
-from .storage.repositories import CampaignRepository
+from .storage.repositories import CampaignRepository, OutlineRepository
 from .storage.turns import TurnRepository
 
 
@@ -429,9 +429,45 @@ def create_app(database_url: str | None = None) -> FastAPI:
             beats_per_scene=request.beats_per_scene,
             constraints=request.constraints,
         )
-        return await OutlineGenerator(DeterministicOutlineProvider()).generate(
+        repository = OutlineRepository(session)
+        previous = repository.list_for_campaign(campaign_id)
+        previous_version = previous[-1].version if previous else None
+        generated = await OutlineGenerator(DeterministicOutlineProvider()).generate(
             campaign, outline_request
         )
+        draft = generated.model_copy(
+            update={
+                "version": (previous_version or 0) + 1,
+                "previous_version": previous_version,
+            }
+        )
+        return repository.save(draft)
+
+    @app.get(
+        "/api/v1/campaigns/{campaign_id}/outlines",
+        response_model=list[OutlineDraft],
+    )
+    async def list_outlines(
+        campaign_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> list[OutlineDraft]:
+        find_campaign(campaign_id, session)
+        return OutlineRepository(session).list_for_campaign(campaign_id)
+
+    @app.get(
+        "/api/v1/campaigns/{campaign_id}/outlines/{version}",
+        response_model=OutlineDraft,
+    )
+    async def get_outline(
+        campaign_id: UUID,
+        version: int,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> OutlineDraft:
+        find_campaign(campaign_id, session)
+        draft = OutlineRepository(session).get(campaign_id, version)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="outline version not found")
+        return draft
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/prompt-settings/reset",
