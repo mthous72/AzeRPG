@@ -25,6 +25,7 @@ class ConversationPage extends StatefulWidget {
 class _ConversationPageState extends State<ConversationPage> {
   final _inputController = TextEditingController();
   final _messages = <ConversationMessage>[];
+  final _stateOutcomes = <String>[];
   bool _isLoading = false;
   String? _errorMessage;
   String? _lastInput;
@@ -64,17 +65,29 @@ class _ConversationPageState extends State<ConversationPage> {
       _messages.add(const ConversationMessage(text: '', isPlayer: false));
     });
     try {
-      await for (final chunk in widget.streamClient.streamTurn(
+      await for (final update in widget.streamClient.streamTurn(
         campaignId: widget.campaignId,
         playerInput: input,
       )) {
         if (!mounted) return;
         setState(() {
-          final last = _messages.removeLast();
-          _messages.add(ConversationMessage(
-            text: last.text + chunk,
-            isPlayer: false,
-          ));
+          if (update.text != null && update.text!.isNotEmpty) {
+            final last = _messages.removeLast();
+            _messages.add(ConversationMessage(
+              text: last.text + update.text!,
+              isPlayer: false,
+            ));
+          }
+          if (update.appliedUpdateIds.isNotEmpty) {
+            _stateOutcomes.add(
+              'Applied state updates: ${update.appliedUpdateIds.length}',
+            );
+          }
+          if (update.ruleResults.isNotEmpty) {
+            _stateOutcomes.add(
+              'Resolved deterministic rules: ${update.ruleResults.length}',
+            );
+          }
         });
       }
     } on TurnStreamException catch (error) {
@@ -128,6 +141,23 @@ class _ConversationPageState extends State<ConversationPage> {
                     },
                   ),
           ),
+          if (_stateOutcomes.isNotEmpty)
+            Card(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'State outcomes',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    for (final outcome in _stateOutcomes) Text(outcome),
+                  ],
+                ),
+              ),
+            ),
           if (_errorMessage != null)
             MaterialBanner(
               content: Text(_errorMessage!),
