@@ -166,10 +166,29 @@ class CardDiagnostic(DomainModel):
     requires_review: bool = False
 
 
+class RepairProposalStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EDITED = "edited"
+
+
+class RepairProposal(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    field_path: str = Field(min_length=1)
+    original_value: Any = None
+    proposed_value: Any = None
+    reason: str = Field(min_length=1)
+    confidence: float = Field(ge=0, le=1)
+    diagnostic_code: DiagnosticCode | None = None
+    status: RepairProposalStatus = RepairProposalStatus.PENDING
+
+
 class CharacterCard(DomainModel):
     character: Character
     raw_content: str = ""
     diagnostics: list[CardDiagnostic] = Field(default_factory=list)
+    repair_proposals: list[RepairProposal] = Field(default_factory=list)
     source_format: SourceFormat = SourceFormat.GENERATED
 
     @property
