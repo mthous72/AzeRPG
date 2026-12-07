@@ -213,6 +213,7 @@ class Beat(DomainModel):
     status: BeatStatus = BeatStatus.PLANNED
     player_summary: str = ""
     director_notes: str = ""
+    possible_outcomes: list["PossibleOutcome"] = Field(default_factory=list)
     revision_reason: str | None = None
 
 
@@ -225,6 +226,7 @@ class Scene(DomainModel):
     beat_ids: list[UUID] = Field(default_factory=list)
     active_beat_id: UUID | None = None
     director_notes: str = ""
+    possible_outcomes: list["PossibleOutcome"] = Field(default_factory=list)
 
 
 class Act(DomainModel):
@@ -233,6 +235,37 @@ class Act(DomainModel):
     title: str = Field(min_length=1, max_length=200)
     purpose: str = ""
     scene_ids: list[UUID] = Field(default_factory=list)
+
+
+class OutlineMode(StrEnum):
+    GUIDED = "guided"
+    FREEFORM = "freeform"
+    SURPRISE_ME = "surprise_me"
+
+
+class PossibleOutcome(DomainModel):
+    label: str = Field(min_length=1, max_length=200)
+    player_summary: str = ""
+    director_notes: str = ""
+
+
+class OutlineRequest(DomainModel):
+    mode: OutlineMode
+    brief: str = Field(min_length=1, max_length=10000)
+    act_count: int = Field(default=1, ge=1, le=6)
+    scenes_per_act: int = Field(default=2, ge=1, le=8)
+    beats_per_scene: int = Field(default=3, ge=1, le=12)
+    constraints: list[str] = Field(default_factory=list)
+
+
+class OutlineDraft(DomainModel):
+    campaign_id: UUID
+    mode: OutlineMode
+    brief: str
+    acts: list[Act] = Field(min_length=1)
+    scenes: list[Scene] = Field(min_length=1)
+    beats: list[Beat] = Field(min_length=1)
+    generation_notes: list[str] = Field(default_factory=list)
 
 
 class Campaign(DomainModel):
