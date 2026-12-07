@@ -44,7 +44,7 @@ def load_sx5(
     if source_url.startswith("file://"):
         content = Path(source_url.removeprefix("file://")).read_bytes()
     else:
-        with urlopen(source_url, timeout=10) as response:  # noqa: S310
+        with urlopen(source_url, timeout=10) as response:
             content = response.read()
     content_hash = sha256(content).hexdigest()
     if expected_sha256 and content_hash != expected_sha256:
