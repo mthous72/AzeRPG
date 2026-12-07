@@ -66,6 +66,7 @@ class OutlineReviewPage extends StatefulWidget {
   final List<OutlineAct> acts;
   final VoidCallback onApprove;
   final VoidCallback? onRegenerate;
+
   /// Called when the player starts without reviewing the generated draft.
   final VoidCallback? onSkipReview;
 
