@@ -78,10 +78,16 @@ Client:
 ```bash
 cd client
 flutter pub get
+flutter run -d chrome
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 ```
+
+The Chrome target is the first testable client milestone and does not require an Android build
+or a running backend to launch the shell. Campaign creation and play connect to the local backend
+only when those flows are opened; the campaign, play, characters, journal, and settings routes are
+available as offline-safe placeholders while their feature work is completed.
 
 ## Security
 

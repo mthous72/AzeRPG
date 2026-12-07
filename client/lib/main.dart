@@ -3,13 +3,9 @@ import 'package:flutter/material.dart';
 import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
-import 'screens/openrouter_settings_page.dart';
 import 'screens/outline_review_page.dart';
 import 'screens/snapshot_restore_page.dart';
-import 'services/openrouter_client.dart';
 import 'services/campaign_api_client.dart';
-import 'services/openrouter_connection_controller.dart';
-import 'services/secure_key_store.dart';
 import 'services/turn_stream_client.dart';
 
 void main() {
@@ -25,6 +21,13 @@ class AzeRpgApp extends StatelessWidget {
       title: 'AzeRPG',
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
       home: const CampaignsPage(),
+      routes: {
+        '/campaigns': (_) => const CampaignsPage(),
+        '/play': (_) => const ShellPlaceholderPage(title: 'Play'),
+        '/characters': (_) => const ShellPlaceholderPage(title: 'Characters'),
+        '/journal': (_) => const ShellPlaceholderPage(title: 'Journal'),
+        '/settings': (_) => const ShellPlaceholderPage(title: 'Settings'),
+      },
     );
   }
 }
@@ -34,13 +37,6 @@ class CampaignsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keyStore = FlutterSecureKeyStore();
-    final openRouter = OpenRouterClient(keyStore: keyStore);
-    final connectionController = OpenRouterConnectionController(
-      keyStore: keyStore,
-      client: openRouter,
-    );
-
     return Scaffold(
       appBar: AppBar(title: const Text('AzeRPG')),
       body: Center(
@@ -90,18 +86,17 @@ class CampaignsPage extends StatelessWidget {
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ConversationPage(
-                      campaignId: 'demo',
-                      streamClient: TurnStreamClient(
-                        baseUrl: 'http://localhost:8000',
-                      ),
-                    ),
-                  ),
-                );
+                Navigator.of(context).pushNamed('/play');
               },
               child: const Text('Play'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pushNamed('/characters'),
+              child: const Text('Characters'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pushNamed('/journal'),
+              child: const Text('Journal'),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
@@ -153,18 +148,28 @@ class CampaignsPage extends StatelessWidget {
             ),
             OutlinedButton(
               onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => OpenRouterSettingsPage(
-                      controller: connectionController,
-                    ),
-                  ),
-                );
+                Navigator.of(context).pushNamed('/settings');
               },
               child: const Text('OpenRouter settings'),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class ShellPlaceholderPage extends StatelessWidget {
+  const ShellPlaceholderPage({required this.title, super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Text('$title is ready for the next implementation sprint.'),
       ),
     );
   }
