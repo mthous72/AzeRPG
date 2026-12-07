@@ -74,3 +74,25 @@ async def test_malformed_provider_proposal_is_rejected() -> None:
 
     with pytest.raises((ValueError, TypeError), match="unsupported repair field path"):
         await service.propose(original)
+
+
+@pytest.mark.asyncio
+async def test_stale_repair_approval_is_rejected() -> None:
+    original = CharacterCard(
+        character=Character(name="Ari", role=CharacterRole.USER),
+    )
+    proposal = RepairProposal(
+        field_path="character.name",
+        original_value="Ari",
+        proposed_value="Aria",
+        reason="Normalize the name.",
+        confidence=0.8,
+    )
+    service = CharacterRepairService(MockRepairProvider([proposal]))
+    proposed = await service.propose(original)
+    changed = proposed.model_copy(
+        update={"character": proposed.character.model_copy(update={"name": "Ariadne"})}
+    )
+
+    with pytest.raises(ValueError, match="stale repair proposal"):
+        service.apply(changed, {str(proposal.id): RepairProposalStatus.APPROVED})
