@@ -1,9 +1,15 @@
 import json
 import struct
 import zlib
-from typing import Any
 
-from app.domain.schemas import CardDiagnostic, Character, CharacterCard, DiagnosticCode, DiagnosticSeverity, SourceFormat
+from app.domain.schemas import (
+    CardDiagnostic,
+    Character,
+    CharacterCard,
+    DiagnosticCode,
+    DiagnosticSeverity,
+    SourceFormat,
+)
 from app.importers.json_character import JSONCharacterParser
 
 
