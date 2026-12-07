@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -19,6 +20,9 @@ class OpenRouterClient {
     http.Client? httpClient,
     this.baseUrl = 'https://openrouter.ai/api/v1',
     this.model = 'openai/gpt-4o-mini',
+    this.temperature = 0.7,
+    this.maxOutputTokens = 2048,
+    this.timeout = const Duration(seconds: 30),
   })  : _keyStore = keyStore,
         _httpClient = httpClient ?? http.Client();
 
@@ -26,6 +30,9 @@ class OpenRouterClient {
   final http.Client _httpClient;
   final String baseUrl;
   final String model;
+  final double temperature;
+  final int maxOutputTokens;
+  final Duration timeout;
 
   Future<bool> testConnection() async {
     final key = await _readKey();
@@ -53,6 +60,8 @@ class OpenRouterClient {
             {'role': 'system', 'content': systemPrompt},
             {'role': 'user', 'content': userMessage},
           ],
+          'temperature': temperature,
+          'max_tokens': maxOutputTokens,
         }),
       ),
     );
@@ -67,6 +76,91 @@ class OpenRouterClient {
           'OpenRouter returned no generated content');
     }
     return content;
+  }
+
+  /// Streams assistant delta content directly from OpenRouter.
+  ///
+  /// The key is loaded when the stream is created and is never included in
+  /// the returned events. Cancelling the subscription cancels consumption of
+  /// the underlying HTTP stream.
+  Stream<String> streamGenerate({
+    required String systemPrompt,
+    required String userMessage,
+  }) async* {
+    final key = await _readKey();
+    late http.StreamedResponse response;
+    try {
+      response = await _httpClient
+          .send(
+            http.Request(
+              'POST',
+              Uri.parse('$baseUrl/chat/completions'),
+            )
+              ..headers.addAll({..._headers(key), 'Content-Type': 'application/json'})
+              ..body = jsonEncode({
+                'model': model,
+                'messages': [
+                  {'role': 'system', 'content': systemPrompt},
+                  {'role': 'user', 'content': userMessage},
+                ],
+                'temperature': temperature,
+                'max_tokens': maxOutputTokens,
+                'stream': true,
+              }),
+          )
+          .timeout(timeout);
+    } on OpenRouterException {
+      rethrow;
+    } on TimeoutException {
+      throw const OpenRouterException('OpenRouter request timed out');
+    } catch (_) {
+      throw const OpenRouterException('Unable to reach OpenRouter');
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      await response.stream.drain();
+      throw const OpenRouterException('OpenRouter request failed');
+    }
+
+    try {
+      await for (final line in response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())) {
+        if (!line.startsWith('data: ')) continue;
+        final payload = line.substring(6).trim();
+        if (payload == '[DONE]') return;
+        final decoded = jsonDecode(payload);
+        if (decoded is! Map<String, dynamic>) {
+          throw const OpenRouterException(
+              'OpenRouter returned malformed streaming data');
+        }
+        if (decoded['error'] != null) {
+          throw const OpenRouterException('OpenRouter returned a provider error');
+        }
+        final choices = decoded['choices'];
+        if (choices is! List || choices.isEmpty) {
+          throw const OpenRouterException(
+              'OpenRouter returned malformed streaming data');
+        }
+        final firstChoice = choices.first;
+        final delta = firstChoice is Map<String, dynamic>
+            ? firstChoice['delta']
+            : null;
+        final content = delta is Map<String, dynamic> ? delta['content'] : null;
+        if (content != null && content is! String) {
+          throw const OpenRouterException(
+              'OpenRouter returned malformed streaming data');
+        }
+        if (content is String && content.isNotEmpty) yield content;
+      }
+    } on OpenRouterException {
+      rethrow;
+    } on FormatException {
+      throw const OpenRouterException(
+          'OpenRouter returned malformed streaming data');
+    } catch (_) {
+      throw const OpenRouterException('OpenRouter stream disconnected');
+    }
   }
 
   Map<String, String> _headers(String key) {
