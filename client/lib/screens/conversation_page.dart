@@ -61,7 +61,16 @@ class _ConversationPageState extends State<ConversationPage> {
         });
       }
     } on TurnStreamException catch (error) {
-      if (mounted) setState(() => _errorMessage = error.message);
+      if (mounted) {
+        setState(() {
+          if (_messages.isNotEmpty &&
+              !_messages.last.isPlayer &&
+              _messages.last.text.isEmpty) {
+            _messages.removeLast();
+          }
+          _errorMessage = error.message;
+        });
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
