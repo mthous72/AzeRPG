@@ -349,6 +349,19 @@ class OutlineMode(StrEnum):
     SURPRISE_ME = "surprise_me"
 
 
+class OutlineReviewStatus(StrEnum):
+    DRAFT = "draft"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
+class OutlineChange(DomainModel):
+    source: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=2000)
+    version: int = Field(ge=1)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class PossibleOutcome(DomainModel):
     label: str = Field(min_length=1, max_length=200)
     player_summary: str = ""
@@ -384,6 +397,8 @@ class OutlineDraft(DomainModel):
     scenes: list[Scene] = Field(min_length=1)
     beats: list[Beat] = Field(min_length=1)
     generation_notes: list[str] = Field(default_factory=list)
+    review_status: OutlineReviewStatus = OutlineReviewStatus.DRAFT
+    change_history: list[OutlineChange] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_hierarchy_and_version(self) -> "OutlineDraft":

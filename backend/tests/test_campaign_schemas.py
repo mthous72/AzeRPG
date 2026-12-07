@@ -3,7 +3,16 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.domain.schemas import Act, Beat, Campaign, OutlineDraft, OutlineMode, Scene
+from app.domain.schemas import (
+    Act,
+    Beat,
+    Campaign,
+    OutlineChange,
+    OutlineDraft,
+    OutlineMode,
+    OutlineReviewStatus,
+    Scene,
+)
 
 
 def _draft(*, version: int = 1, previous_version: int | None = None) -> OutlineDraft:
@@ -26,6 +35,10 @@ def test_outline_validates_references_and_version_lineage() -> None:
     draft = _draft()
     assert draft.schema_version == 1
     assert _draft(version=2, previous_version=1).previous_version == 1
+
+    draft = _draft()
+    assert draft.review_status is OutlineReviewStatus.DRAFT
+    assert OutlineChange(source="test", reason="Initial draft.", version=1)
 
     with pytest.raises(ValidationError, match="immediately previous"):
         _draft(version=3, previous_version=1)

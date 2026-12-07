@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.domain.schemas import Character, CharacterRole, Turn
+from app.domain.schemas import BeatStatus, Character, CharacterRole, Turn
 from app.main import create_app
 from app.storage.characters import CharacterRepository
 from app.storage.models import SnapshotRecord
@@ -141,6 +141,60 @@ def test_campaign_creation_rejects_invalid_uuid() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_outline_review_and_beat_transition_are_persisted() -> None:
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    user = Character(name="Ari", role=CharacterRole.USER)
+    npc = Character(name="Mara", role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        characters = CharacterRepository(session)
+        characters.save(user)
+        characters.save(npc)
+    campaign = client.post(
+        "/api/v1/campaigns",
+        json={
+            "title": "Ash Coast",
+            "user_character_id": str(user.id),
+            "primary_npc_id": str(npc.id),
+        },
+    ).json()
+
+    generated = client.post(
+        f"/api/v1/campaigns/{campaign['id']}/outline",
+        json={
+            "mode": "guided",
+            "brief": "Find the hidden road.",
+            "source": "campaign_setup",
+            "reason": "Player requested a guided opening.",
+        },
+    )
+    assert generated.status_code == 200
+    draft = generated.json()
+    assert draft["review_status"] == "draft"
+    assert draft["change_history"][0]["source"] == "campaign_setup"
+
+    reviewed = client.post(
+        f"/api/v1/campaigns/{campaign['id']}/outlines/1/review",
+        json={"status": "accepted", "reason": "Ready to begin play."},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "accepted"
+
+    beat = draft["beats"][0]
+    transitioned = client.post(
+        f"/api/v1/campaigns/{campaign['id']}/outlines/1/beats/{beat['id']}/transition",
+        json={
+            "target_status": BeatStatus.ACTIVE.value,
+            "source": "player_action",
+            "reason": "The player approaches the scene.",
+        },
+    )
+    assert transitioned.status_code == 200
+    active = next(item for item in transitioned.json()["beats"] if item["id"] == beat["id"])
+    assert active["status"] == BeatStatus.ACTIVE.value
+    assert transitioned.json()["change_history"][-1]["source"] == "player_action"
 
 
 def test_snapshot_lists_position_and_restores_campaign_and_turns() -> None:

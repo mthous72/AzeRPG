@@ -22,6 +22,7 @@ from .domain.schemas import (
     NPCState,
     NPCStateUpdateProposal,
     OutlineDraft,
+    OutlineReviewStatus,
     OutlineMode,
     OutlineRequest,
     PacingSuggestion,
@@ -31,6 +32,7 @@ from .domain.schemas import (
     Snapshot,
     Turn,
 )
+from .engine.beat_transitions import BeatTransitionEngine
 from .engine.campaign_context import CampaignContextLoader
 from .engine.context import ContextAssembler
 from .engine.continuity import ContinuityGenerator
@@ -83,6 +85,19 @@ class OutlineGenerationRequest(BaseModel):
     scenes_per_act: int = Field(default=2, ge=1, le=8)
     beats_per_scene: int = Field(default=3, ge=1, le=12)
     constraints: list[str] = []
+    source: str = Field(default="user", min_length=1, max_length=100)
+    reason: str = Field(default="Generated from campaign setup.", min_length=1, max_length=2000)
+
+
+class OutlineReviewRequest(BaseModel):
+    status: OutlineReviewStatus
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class BeatTransitionRequest(BaseModel):
+    target_status: BeatStatus
+    source: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=2000)
 
 
 class PromptPreviewRequest(BaseModel):
@@ -519,6 +534,13 @@ def create_app(database_url: str | None = None) -> FastAPI:
             update={
                 "version": (previous_version or 0) + 1,
                 "previous_version": previous_version,
+                "change_history": [
+                    {
+                        "source": request.source,
+                        "reason": request.reason,
+                        "version": (previous_version or 0) + 1,
+                    }
+                ],
             }
         )
         return repository.save(draft)
@@ -548,6 +570,75 @@ def create_app(database_url: str | None = None) -> FastAPI:
         if draft is None:
             raise HTTPException(status_code=404, detail="outline version not found")
         return draft
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/outlines/{version}/review",
+        response_model=OutlineDraft,
+    )
+    async def review_outline(
+        campaign_id: UUID,
+        version: int,
+        request: OutlineReviewRequest,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> OutlineDraft:
+        find_campaign(campaign_id, session)
+        repository = OutlineRepository(session)
+        draft = repository.get(campaign_id, version)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="outline version not found")
+        if request.status not in {OutlineReviewStatus.ACCEPTED, OutlineReviewStatus.REJECTED}:
+            raise HTTPException(status_code=422, detail="review must accept or reject a draft")
+        reviewed = draft.model_copy(
+            update={
+                "review_status": request.status,
+                "change_history": [
+                    *draft.change_history,
+                    {
+                        "source": "review",
+                        "reason": request.reason,
+                        "version": draft.version,
+                    },
+                ],
+            }
+        )
+        return repository.save(reviewed)
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/outlines/{version}/beats/{beat_id}/transition",
+        response_model=OutlineDraft,
+    )
+    async def transition_outline_beat(
+        campaign_id: UUID,
+        version: int,
+        beat_id: UUID,
+        request: BeatTransitionRequest,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> OutlineDraft:
+        find_campaign(campaign_id, session)
+        repository = OutlineRepository(session)
+        draft = repository.get(campaign_id, version)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="outline version not found")
+        beat = next((item for item in draft.beats if item.id == beat_id), None)
+        if beat is None:
+            raise HTTPException(status_code=404, detail="beat not found")
+        updated_beat = BeatTransitionEngine().transition(
+            beat,
+            request.target_status,
+            source=request.source,
+            reason=request.reason,
+            outline_version=draft.version,
+        )
+        updated = draft.model_copy(
+            update={
+                "beats": [updated_beat if item.id == beat_id else item for item in draft.beats],
+                "change_history": [
+                    *draft.change_history,
+                    {"source": request.source, "reason": request.reason, "version": draft.version},
+                ],
+            }
+        )
+        return repository.save(updated)
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/prompt-settings/reset",
