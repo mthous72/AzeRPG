@@ -8,6 +8,11 @@ class Settings(BaseSettings):
     environment: str = "development"
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_model: str = "openai/gpt-4o-mini"
+    openrouter_temperature: float = 0.7
+    openrouter_max_output_tokens: int = 2048
+    openrouter_timeout: float = 30.0
+    openrouter_retries: int = 2
 
     model_config = SettingsConfigDict(
         env_file=".env",
