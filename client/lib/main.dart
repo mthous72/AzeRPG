@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'screens/campaign_settings_page.dart';
+import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
 import 'screens/openrouter_settings_page.dart';
 import 'screens/outline_review_page.dart';
 import 'services/openrouter_client.dart';
+import 'services/campaign_api_client.dart';
 import 'services/openrouter_connection_controller.dart';
 import 'services/secure_key_store.dart';
 import 'services/turn_stream_client.dart';
@@ -55,6 +57,30 @@ class CampaignsPage extends StatelessWidget {
                 );
               },
               child: const Text('Campaign settings'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CampaignCreationPage(
+                      apiClient: CampaignApiClient(baseUrl: 'http://localhost:8000'),
+                      onCreated: (campaign) {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ConversationPage(
+                              campaignId: campaign.id,
+                              streamClient: TurnStreamClient(baseUrl: 'http://localhost:8000'),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
+              child: const Text('New campaign'),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
