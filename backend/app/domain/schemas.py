@@ -325,6 +325,8 @@ class OutlineRequest(DomainModel):
 
 class OutlineDraft(DomainModel):
     campaign_id: UUID
+    version: int = Field(default=1, ge=1)
+    previous_version: int | None = Field(default=None, ge=1)
     mode: OutlineMode
     brief: str
     acts: list[Act] = Field(min_length=1)
