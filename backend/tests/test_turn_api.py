@@ -210,7 +210,7 @@ def test_turn_persists_rule_results_separately_from_narration() -> None:
     response = client.post(
         f"/api/v1/campaigns/{campaign_id}/turns/stream",
         json={
-            "player_input": "sneak past the guard.",
+            "player_input": "inspect the shrine.",
             "rule_checks": [{
                 "check_kind": CheckKind.SKILL.value,
                 "ability": "dexterity",
