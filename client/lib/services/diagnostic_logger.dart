@@ -22,7 +22,11 @@ class DiagnosticLogger {
     developer.log(
       '${requestId == null ? '' : '[request_id=$requestId] '}$safe',
       name: 'azerpg.$level',
-      level: level == 'error' ? 1000 : level == 'warning' ? 900 : 500,
+      level: level == 'error'
+          ? 1000
+          : level == 'warning'
+              ? 900
+              : 500,
     );
   }
 
