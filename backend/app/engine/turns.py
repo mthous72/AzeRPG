@@ -15,9 +15,11 @@ class TurnGenerator:
         self,
         provider: LLMProvider,
         save_turn: Callable[[Turn], Turn],
+        prompt_builder: Callable[[Campaign, str], str] | None = None,
     ) -> None:
         self.provider = provider
         self.save_turn = save_turn
+        self.prompt_builder = prompt_builder or self.build_prompt
 
     @staticmethod
     def build_prompt(campaign: Campaign, player_input: str) -> str:
@@ -31,9 +33,7 @@ class TurnGenerator:
     async def stream(self, campaign: Campaign, player_input: str) -> AsyncIterator[str]:
         chunks: list[str] = []
         try:
-            async for chunk in self.provider.stream(
-                self.build_prompt(campaign, player_input)
-            ):
+            async for chunk in self.provider.stream(self.prompt_builder(campaign, player_input)):
                 chunks.append(chunk)
                 yield chunk
         except Exception as exc:
