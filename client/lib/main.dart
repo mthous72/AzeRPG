@@ -90,7 +90,8 @@ class CampaignsPage extends StatelessWidget {
                                 OutlineBeat(
                                   title: 'The first choice',
                                   objective: 'Make a meaningful decision.',
-                                  playerSummary: 'A meaningful decision awaits.',
+                                  playerSummary:
+                                      'A meaningful decision awaits.',
                                 ),
                               ],
                             ),
