@@ -5,8 +5,8 @@ import zlib
 from app.domain.schemas import (
     CardDiagnostic,
     Character,
-    CharacterRole,
     CharacterCard,
+    CharacterRole,
     DiagnosticCode,
     DiagnosticSeverity,
     SourceFormat,
