@@ -84,7 +84,7 @@ class CharacterRepairService:
             "character.provenance",
         }
         if path not in allowed and not path.startswith("character.mechanical."):
-            raise ValueError(f"unsupported repair field path: {path}")
+            raise TypeError(f"unsupported repair field path: {path}")
 
     def _set_path(self, data: dict[str, Any], path: str, value: Any) -> None:
         parts = path.split(".")
