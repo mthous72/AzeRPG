@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import uuid4
 
 from app.domain.schemas import Campaign, Character, CharacterRole, NPCMemory, NPCState, Visibility
@@ -64,3 +65,25 @@ def test_context_excludes_director_private_npc_memories() -> None:
 
     assert "The NPC remembers the greeting." in assembly.text
     assert "The NPC remembers the secret." not in assembly.text
+
+
+def test_sx5_source_is_loaded_and_hash_verified(tmp_path: Path) -> None:
+    source = tmp_path / "sx5.txt"
+    source.write_text("SX-5 fixture from source", encoding="utf-8")
+    loaded = load_sx5(source.as_uri())
+
+    assert loaded.source_url == source.as_uri()
+    assert loaded.content_sha256
+    assert loaded.instructions == "SX-5 fixture from source"
+
+
+def test_sx5_rejects_hash_mismatch(tmp_path: Path) -> None:
+    source = tmp_path / "sx5.txt"
+    source.write_text("SX-5 fixture from source", encoding="utf-8")
+
+    try:
+        load_sx5(source.as_uri(), "0" * 64)
+    except ValueError as error:
+        assert str(error) == "SX-5 content hash does not match configured hash"
+    else:
+        raise AssertionError("expected SX-5 hash validation to fail")

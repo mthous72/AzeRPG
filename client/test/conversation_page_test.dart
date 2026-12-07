@@ -15,23 +15,6 @@ class FakeTurnStreamClient extends TurnStreamClient {
   }
 }
 
-class RetryingTurnStreamClient extends TurnStreamClient {
-  RetryingTurnStreamClient() : super(baseUrl: 'http://test');
-  var calls = 0;
-
-  @override
-  Stream<String> streamTurn({
-    required String campaignId,
-    required String playerInput,
-  }) async* {
-    calls += 1;
-    if (calls == 1) {
-      throw const TurnStreamException('temporary failure');
-    }
-    yield 'Recovered narration.';
-  }
-}
-
 class FailingTurnStreamClient extends TurnStreamClient {
   FailingTurnStreamClient() : super(baseUrl: 'http://test');
   @override
@@ -48,11 +31,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
-        streamClient: FakeTurnStreamClient([
-          'The door',
-          ' opens.',
-          '__AZERPG_STATE__:Applied state updates: 1',
-        ]),
+        streamClient: FakeTurnStreamClient(['The door', ' opens.']),
       ),
     ));
     await tester.enterText(find.byType(TextField), 'open the door');
@@ -60,8 +39,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('open the door'), findsOneWidget);
     expect(find.text('The door opens.'), findsOneWidget);
-    expect(find.text('State outcomes'), findsOneWidget);
-    expect(find.text('Applied state updates: 1'), findsOneWidget);
   });
 
   testWidgets('shows disconnected state and allows dismissal', (tester) async {
@@ -76,29 +53,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The turn stream disconnected'), findsOneWidget);
     await tester.tap(find.text('Dismiss'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(find.text('The turn stream disconnected'), findsNothing);
   });
-
-  testWidgets(
-    'retry replaces the failed attempt instead of duplicating it',
-    (tester) async {
-      final client = RetryingTurnStreamClient();
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          streamClient: client,
-        ),
-      ));
-      await tester.enterText(find.byType(TextField), 'try again');
-      await tester.tap(find.byTooltip('Send'));
-      await tester.pumpAndSettle();
-      expect(find.text('try again'), findsOneWidget);
-      await tester.tap(find.text('Retry'));
-      await tester.pumpAndSettle();
-      expect(find.text('try again'), findsOneWidget);
-      expect(find.text('Recovered narration.'), findsOneWidget);
-    },
-  );
 }

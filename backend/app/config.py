@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     openrouter_max_output_tokens: int = 2048
     openrouter_timeout: float = 30.0
     openrouter_retries: int = 2
+    sx5_source_url: str | None = None
+    sx5_sha256: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
