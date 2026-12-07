@@ -12,6 +12,8 @@ from .domain.schemas import (
     CampaignPromptSettings,
     Character,
     CharacterRole,
+    MechanicalChangeType,
+    MechanicalState,
     NarrativeCheckRequest,
     OutlineDraft,
     OutlineMode,
@@ -20,7 +22,17 @@ from .domain.schemas import (
 )
 from .engine.context import ContextAssembler
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
+from .engine.mechanics import MechanicalStateEngine
 from .engine.rules import NarrativeCheckEngine
+
+
+class MechanicalChangeRequest(BaseModel):
+    state: MechanicalState
+    change_type: MechanicalChangeType
+    amount: int = Field(default=0, ge=0)
+    condition: str | None = None
+    source: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=2000)
 
 
 class OutlineGenerationRequest(BaseModel):
@@ -167,6 +179,44 @@ def create_app(database_url: str | None = None) -> FastAPI:
             estimated_tokens=max(1, len(assembly.text) // 4),
             layers=layers,
             text=assembly.text,
+        )
+
+    @app.post("/api/v1/rules/mechanical-change", response_model=MechanicalState)
+    async def apply_mechanical_change(
+        request: MechanicalChangeRequest,
+    ) -> MechanicalState:
+        engine = MechanicalStateEngine()
+        if request.change_type == MechanicalChangeType.DAMAGE:
+            return engine.damage(
+                request.state,
+                request.amount,
+                source=request.source,
+                reason=request.reason,
+            )
+        if request.change_type == MechanicalChangeType.HEALING:
+            return engine.heal(
+                request.state,
+                request.amount,
+                source=request.source,
+                reason=request.reason,
+            )
+        if request.condition is None:
+            raise HTTPException(
+                status_code=422,
+                detail="condition is required for condition changes",
+            )
+        if request.change_type == MechanicalChangeType.CONDITION_ADDED:
+            return engine.add_condition(
+                request.state,
+                request.condition,
+                source=request.source,
+                reason=request.reason,
+            )
+        return engine.remove_condition(
+            request.state,
+            request.condition,
+            source=request.source,
+            reason=request.reason,
         )
 
     @app.post("/api/v1/rules/check", response_model=RuleCheckResult)
