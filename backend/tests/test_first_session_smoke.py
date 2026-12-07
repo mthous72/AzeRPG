@@ -4,18 +4,24 @@ from fastapi.testclient import TestClient
 
 from app.domain.schemas import Character, CharacterRole
 from app.main import create_app
-from app.providers.mock import MockLLMProvider
 from app.storage.characters import CharacterRepository
 from app.storage.turns import TurnRepository
+
+
+class SmokeProvider:
+    def __init__(self) -> None:
+        self.last_prompt: str | None = None
+
+    async def stream(self, prompt: str):
+        self.last_prompt = prompt
+        yield "The shrine "
+        yield "glows."
 
 
 def test_first_session_smoke_covers_setup_context_streaming_and_persistence() -> None:
     """The no-credential release smoke path for the first playable session."""
     app = create_app("sqlite://")
-    provider = MockLLMProvider(
-        '{"narration":"The shrine glows.","proposals":[]}',
-        chunk_size=7,
-    )
+    provider = SmokeProvider()
     app.state.llm_provider = provider
     client = TestClient(app)
 
