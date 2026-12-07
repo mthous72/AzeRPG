@@ -64,14 +64,18 @@ class CampaignsPage extends StatelessWidget {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => CampaignCreationPage(
-                      apiClient: CampaignApiClient(baseUrl: 'http://localhost:8000'),
+                      apiClient: CampaignApiClient(
+                        baseUrl: 'http://localhost:8000',
+                      ),
                       onCreated: (campaign) {
                         Navigator.of(context).pop();
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => ConversationPage(
                               campaignId: campaign.id,
-                              streamClient: TurnStreamClient(baseUrl: 'http://localhost:8000'),
+                              streamClient: TurnStreamClient(
+                                baseUrl: 'http://localhost:8000',
+                              ),
                             ),
                           ),
                         );

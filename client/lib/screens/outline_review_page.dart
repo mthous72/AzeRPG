@@ -142,7 +142,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
             title: const Text('Show director details'),
             subtitle: const Text('Private planning information'),
             value: _showDirectorDetails,
-            onChanged: (value) => setState(() => _showDirectorDetails = value),
+            onChanged: (value) =>
+                setState(() => _showDirectorDetails = value),
           ),
           const SizedBox(height: 8),
           for (final act in _acts)
@@ -166,7 +167,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'The outline will be accepted as generated and you can review it later.',
+              'The outline will be accepted as generated and '
+              'you can review it later.',
               textAlign: TextAlign.center,
             ),
           ],

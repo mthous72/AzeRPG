@@ -57,7 +57,8 @@ class CampaignApiClient {
     if (response.body.isEmpty) return 'Campaign server returned an error';
     try {
       final payload = jsonDecode(response.body) as Map<String, dynamic>;
-      return payload['detail'] as String? ?? 'Campaign server returned an error';
+      return payload['detail'] as String? ??
+          'Campaign server returned an error';
     } catch (_) {
       return 'Campaign server returned HTTP ${response.statusCode}';
     }
