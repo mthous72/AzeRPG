@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .domain.schemas import Campaign, CampaignPromptSettings, Character, CharacterRole, OutlineDraft, OutlineRequest
+from .domain.schemas import (\n    Campaign,\n    CampaignPromptSettings,\n    Character,\n    CharacterRole,\n    OutlineDraft,\n    OutlineRequest,\n)
 from .engine.context import ContextAssembler
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 
