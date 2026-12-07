@@ -28,6 +28,7 @@ from .domain.schemas import (
     RuleCheckResult,
     Scene,
     SessionRecap,
+    Snapshot,
     Turn,
 )
 from .engine.campaign_context import CampaignContextLoader
@@ -43,7 +44,7 @@ from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
 from .storage.characters import CharacterRepository
 from .storage.database import Database
-from .storage.repositories import CampaignRepository, OutlineRepository
+from .storage.repositories import CampaignRepository, OutlineRepository, SnapshotRepository
 from .storage.turns import TurnRepository
 
 
@@ -196,6 +197,58 @@ def create_app(database_url: str | None = None) -> FastAPI:
         session: Annotated[Session, Depends(get_session)],
     ) -> Campaign:
         return find_campaign(campaign_id, session)
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/snapshots",
+        response_model=Snapshot,
+        status_code=201,
+    )
+    async def create_snapshot(
+        campaign_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> Snapshot:
+        campaign = find_campaign(campaign_id, session)
+        turns = TurnRepository(session).list_for_campaign(campaign_id)
+        snapshot = Snapshot(
+            campaign_id=campaign_id,
+            sequence=len(turns),
+            state={
+                "campaign": campaign.model_dump(mode="json"),
+                "turns": [turn.model_dump(mode="json") for turn in turns],
+            },
+        )
+        return SnapshotRepository(session).save(snapshot)
+
+    @app.get(
+        "/api/v1/campaigns/{campaign_id}/snapshots",
+        response_model=list[Snapshot],
+    )
+    async def list_snapshots(
+        campaign_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> list[Snapshot]:
+        find_campaign(campaign_id, session)
+        return SnapshotRepository(session).list_for_campaign(campaign_id)
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/snapshots/{snapshot_id}/restore",
+        response_model=Campaign,
+    )
+    async def restore_snapshot(
+        campaign_id: UUID,
+        snapshot_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> Campaign:
+        find_campaign(campaign_id, session)
+        snapshot = SnapshotRepository(session).get(snapshot_id)
+        if snapshot is None or snapshot.campaign_id != campaign_id:
+            raise HTTPException(status_code=404, detail="snapshot not found")
+        try:
+            campaign, _ = SnapshotRepository(session).restore(snapshot)
+        except ValueError as error:
+            session.rollback()
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return campaign
 
     @app.patch("/api/v1/campaigns/{campaign_id}/prompt-settings", response_model=Campaign)
     async def update_prompt_settings(

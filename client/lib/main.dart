@@ -5,6 +5,7 @@ import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
 import 'screens/openrouter_settings_page.dart';
 import 'screens/outline_review_page.dart';
+import 'screens/snapshot_restore_page.dart';
 import 'services/openrouter_client.dart';
 import 'services/campaign_api_client.dart';
 import 'services/openrouter_connection_controller.dart';
@@ -134,6 +135,21 @@ class CampaignsPage extends StatelessWidget {
                 );
               },
               child: const Text('Review outline'),
+            ),
+            OutlinedButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SnapshotRestorePage(
+                      campaignId: 'demo',
+                      apiClient: CampaignApiClient(
+                        baseUrl: 'http://localhost:8000',
+                      ),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Restore snapshot'),
             ),
             OutlinedButton(
               onPressed: () {

@@ -22,6 +22,26 @@ class CampaignSummary {
   }
 }
 
+class CampaignSnapshot {
+  const CampaignSnapshot({
+    required this.id,
+    required this.sequence,
+    required this.createdAt,
+  });
+
+  final String id;
+  final int sequence;
+  final DateTime createdAt;
+
+  factory CampaignSnapshot.fromJson(Map<String, dynamic> json) {
+    return CampaignSnapshot(
+      id: json['id'] as String,
+      sequence: json['sequence'] as int,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
+}
+
 class CampaignApiClient {
   CampaignApiClient({required this.baseUrl, http.Client? httpClient})
       : _httpClient = httpClient ?? http.Client();
@@ -51,6 +71,29 @@ class CampaignApiClient {
     return CampaignSummary.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
+  }
+
+  Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
+    final response = await _httpClient.get(
+      Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/snapshots'),
+    );
+    if (response.statusCode != 200) throw CampaignApiException(_message(response));
+    final payload = jsonDecode(response.body) as List<dynamic>;
+    return payload
+        .map((item) => CampaignSnapshot.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> restoreSnapshot({
+    required String campaignId,
+    required String snapshotId,
+  }) async {
+    final response = await _httpClient.post(
+      Uri.parse(
+        '$baseUrl/api/v1/campaigns/$campaignId/snapshots/$snapshotId/restore',
+      ),
+    );
+    if (response.statusCode != 200) throw CampaignApiException(_message(response));
   }
 
   String _message(http.Response response) {
