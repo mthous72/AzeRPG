@@ -69,29 +69,20 @@ class ContextAssembler:
                     f"{user_character.description}\n"
                     f"Primary NPC: {primary_npc.name}\n"
                     f"{primary_npc.description}"
+                    if npc_state is None
+                    else (
+                        f"User character: {user_character.name}\n"
+                        f"{user_character.description}\n"
+                        f"Primary NPC: {primary_npc.name}\n"
+                        f"{primary_npc.description}\n"
+                        f"NPC public goals: {', '.join(npc_state.goals)}\n"
+                        f"NPC public knowledge: {', '.join(npc_state.knowledge)}\n"
+                        f"NPC emotions: {npc_state.emotions}\n"
+                        f"NPC memories: {chr(10).join(memory.content for memory in npc_state.memories if memory.visibility.value == 'player')}"
+                    )
                 ),
             ),
             PromptLayer(name=PromptLayerName.SCENE, content=scene_context),
-            PromptLayer(
-                name=PromptLayerName.CHARACTER,
-                content=(
-                    ""
-                    if npc_state is None
-                    else "NPC public goals: "
-                    + ", ".join(npc_state.goals)
-                    + "\nNPC public knowledge: "
-                    + ", ".join(npc_state.knowledge)
-                    + "\nNPC emotions: "
-                    + str(npc_state.emotions)
-                    + "\nNPC memories: "
-                    + "\n".join(
-                        memory.content
-                        for memory in npc_state.memories
-                        if memory.visibility.value == "player"
-                    )
-                ),
-                visible_to_player=True,
-            ),
             PromptLayer(
                 name=PromptLayerName.RULES,
                 content=rules_instructions,
