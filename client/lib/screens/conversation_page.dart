@@ -35,6 +35,23 @@ class _ConversationPageState extends State<ConversationPage> {
     super.dispose();
   }
 
+  void _retryLast() {
+    final input = _lastInput;
+    if (input == null || _isLoading) return;
+    setState(() {
+      while (_messages.isNotEmpty && !_messages.last.isPlayer) {
+        _messages.removeLast();
+      }
+      if (_messages.isNotEmpty &&
+          _messages.last.isPlayer &&
+          _messages.last.text == input) {
+        _messages.removeLast();
+      }
+      _inputController.text = input;
+    });
+    _submit();
+  }
+
   Future<void> _submit() async {
     final input = _inputController.text.trim();
     if (input.isEmpty || _isLoading) return;
@@ -116,12 +133,7 @@ class _ConversationPageState extends State<ConversationPage> {
               content: Text(_errorMessage!),
               actions: [
                 TextButton(
-                  onPressed: _lastInput == null
-                      ? null
-                      : () {
-                          _inputController.text = _lastInput!;
-                          _submit();
-                        },
+                  onPressed: _lastInput == null ? null : _retryLast,
                   child: const Text('Retry'),
                 ),
                 TextButton(
