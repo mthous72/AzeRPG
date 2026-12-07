@@ -167,6 +167,18 @@ def create_app(database_url: str | None = None) -> FastAPI:
         request: CreateCampaignRequest,
         session: Annotated[Session, Depends(get_session)],
     ) -> Campaign:
+        characters = CharacterRepository(session)
+        user_character = characters.get(request.user_character_id)
+        primary_npc = characters.get(request.primary_npc_id)
+        if user_character is None or primary_npc is None:
+            raise HTTPException(
+                status_code=404,
+                detail="campaign characters must be created or imported first",
+            )
+        if user_character.role is not CharacterRole.USER:
+            raise HTTPException(status_code=422, detail="user character must have user role")
+        if primary_npc.role is not CharacterRole.NPC:
+            raise HTTPException(status_code=422, detail="primary NPC must have NPC role")
         campaign = Campaign(
             title=request.title,
             premise=request.premise,
