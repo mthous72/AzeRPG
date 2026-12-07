@@ -18,6 +18,7 @@ from .domain.schemas import (
     MechanicalChangeType,
     MechanicalState,
     NarrativeCheckRequest,
+    NPCProposalStatus,
     NPCState,
     NPCStateUpdateProposal,
     OutlineDraft,
@@ -166,6 +167,18 @@ def create_app(database_url: str | None = None) -> FastAPI:
         request: CreateCampaignRequest,
         session: Annotated[Session, Depends(get_session)],
     ) -> Campaign:
+        characters = CharacterRepository(session)
+        user_character = characters.get(request.user_character_id)
+        primary_npc = characters.get(request.primary_npc_id)
+        if user_character is None or primary_npc is None:
+            raise HTTPException(
+                status_code=404,
+                detail="campaign characters must be created or imported first",
+            )
+        if user_character.role is not CharacterRole.USER:
+            raise HTTPException(status_code=422, detail="user character must have user role")
+        if primary_npc.role is not CharacterRole.NPC:
+            raise HTTPException(status_code=422, detail="primary NPC must have NPC role")
         campaign = Campaign(
             title=request.title,
             premise=request.premise,
@@ -326,9 +339,34 @@ def create_app(database_url: str | None = None) -> FastAPI:
         if provider is None:
             raise HTTPException(status_code=503, detail="OpenRouter is not configured")
 
+        def apply_turn(turn: Turn) -> Turn:
+            current_campaign = find_campaign(campaign_id, session)
+            current_state = current_campaign.primary_npc_state or NPCState(
+                character_id=current_campaign.primary_npc_id
+            )
+            next_state = current_state
+            applied_update_ids: list[UUID] = []
+            for raw_proposal in turn.proposed_updates:
+                if raw_proposal.get("type") != "npc_state":
+                    continue
+                proposal = NPCStateUpdateProposal(
+                    updates=raw_proposal.get("updates", {}),
+                    source=str(raw_proposal.get("source", "llm")),
+                    reason=str(raw_proposal.get("reason", "accepted turn outcome")),
+                    status=NPCProposalStatus.APPROVED,
+                )
+                next_state = NPCStateEngine().apply(next_state, proposal)
+                applied_update_ids.append(proposal.id)
+            finalized_turn = turn.model_copy(update={"applied_update_ids": applied_update_ids})
+            CampaignRepository(session).save(
+                current_campaign.model_copy(update={"primary_npc_state": next_state})
+            )
+            return TurnRepository(session).save(finalized_turn)
+
         generator = TurnGenerator(
             provider,
             lambda turn: TurnRepository(session).save(turn),
+            apply_turn=apply_turn,
             prompt_builder=lambda campaign, player_input: (
                 CampaignContextLoader(CharacterRepository(session))
                 .load(campaign, request.scene, request.beat)
