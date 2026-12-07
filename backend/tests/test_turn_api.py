@@ -1,0 +1,61 @@
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.storage.turns import TurnRepository
+
+
+class Provider:
+    async def stream(self, prompt: str):
+        assert "Player action: inspect the shrine." in prompt
+        yield "The shrine glows."
+        yield " A door opens."
+
+
+def test_streamed_turn_persists_after_success() -> None:
+    app = create_app("sqlite://")
+    app.state.llm_provider = Provider()
+    client = TestClient(app)
+    campaign_response = client.post(
+        "/api/v1/campaigns",
+        json={
+            "title": "Ash Coast",
+            "user_character_id": str(uuid4()),
+            "primary_npc_id": str(uuid4()),
+        },
+    )
+    campaign_id = campaign_response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/campaigns/{campaign_id}/turns/stream",
+        json={"player_input": "inspect the shrine."},
+    )
+
+    assert response.status_code == 200
+    assert "The shrine glows." in response.text
+    assert "A door opens." in response.text
+    with app.state.database.session_factory() as session:
+        turns = TurnRepository(session).list_for_campaign(uuid4())
+        assert turns == []
+
+
+def test_streamed_turn_requires_configured_provider() -> None:
+    app = create_app("sqlite://")
+    client = TestClient(app)
+    campaign_response = client.post(
+        "/api/v1/campaigns",
+        json={
+            "title": "Ash Coast",
+            "user_character_id": str(uuid4()),
+            "primary_npc_id": str(uuid4()),
+        },
+    )
+    campaign_id = campaign_response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/campaigns/{campaign_id}/turns/stream",
+        json={"player_input": "wait."},
+    )
+
+    assert response.status_code == 503
