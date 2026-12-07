@@ -13,6 +13,7 @@ from .domain.schemas import (
     Character,
     CharacterRole,
     OutlineDraft,
+    OutlineMode,
     OutlineRequest,
 )
 from .engine.context import ContextAssembler
@@ -177,7 +178,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         campaign = find_campaign(campaign_id, session)
         outline_request = OutlineRequest(
             campaign_id=campaign_id,
-            mode=request.mode,
+            mode=OutlineMode(request.mode),
             brief=request.brief,
             act_count=request.act_count,
             scenes_per_act=request.scenes_per_act,
