@@ -7,8 +7,18 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .domain.schemas import Campaign, CampaignPromptSettings, Character, CharacterRole
+from .domain.schemas import Campaign, CampaignPromptSettings, Character, CharacterRole, OutlineDraft, OutlineRequest
 from .engine.context import ContextAssembler
+from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
+
+
+class OutlineGenerationRequest(BaseModel):
+    mode: str
+    brief: str = Field(min_length=1, max_length=10000)
+    act_count: int = Field(default=1, ge=1, le=6)
+    scenes_per_act: int = Field(default=2, ge=1, le=8)
+    beats_per_scene: int = Field(default=3, ge=1, le=12)
+    constraints: list[str] = []
 
 
 class PromptPreviewRequest(BaseModel):
@@ -146,6 +156,29 @@ def create_app(database_url: str | None = None) -> FastAPI:
             estimated_tokens=max(1, len(assembly.text) // 4),
             layers=layers,
             text=assembly.text,
+        )
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/outline",
+        response_model=OutlineDraft,
+    )
+    async def generate_outline(
+        campaign_id: UUID,
+        request: OutlineGenerationRequest,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> OutlineDraft:
+        campaign = find_campaign(campaign_id, session)
+        outline_request = OutlineRequest(
+            campaign_id=campaign_id,
+            mode=request.mode,
+            brief=request.brief,
+            act_count=request.act_count,
+            scenes_per_act=request.scenes_per_act,
+            beats_per_scene=request.beats_per_scene,
+            constraints=request.constraints,
+        )
+        return await OutlineGenerator(DeterministicOutlineProvider()).generate(
+            campaign, outline_request
         )
 
     @app.post(
