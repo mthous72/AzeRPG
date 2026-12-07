@@ -40,6 +40,8 @@ void main() {
     expect(restoreCalls, 0);
     await tester.tap(find.text('Restore'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
     expect(restoreCalls, 1);
     expect(find.text('Snapshot restored successfully.'), findsOneWidget);
   });
