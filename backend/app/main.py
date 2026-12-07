@@ -14,6 +14,8 @@ from .domain.schemas import (
     CharacterRole,
     MechanicalChangeType,
     MechanicalState,
+    NPCState,
+    NPCStateUpdateProposal,
     NarrativeCheckRequest,
     OutlineDraft,
     OutlineMode,
@@ -22,6 +24,7 @@ from .domain.schemas import (
 )
 from .engine.context import ContextAssembler
 from .engine.mechanics import MechanicalStateEngine
+from .engine.npc_state import NPCStateEngine
 from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.rules import NarrativeCheckEngine
 
@@ -180,6 +183,24 @@ def create_app(database_url: str | None = None) -> FastAPI:
             layers=layers,
             text=assembly.text,
         )
+
+    @app.post(
+        "/api/v1/campaigns/{campaign_id}/primary-npc/state",
+        response_model=Campaign,
+    )
+    async def update_primary_npc_state(
+        campaign_id: UUID,
+        proposal: NPCStateUpdateProposal,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> Campaign:
+        campaign = find_campaign(campaign_id, session)
+        current = campaign.primary_npc_state or NPCState(
+            character_id=campaign.primary_npc_id
+        )
+        updated_state = NPCStateEngine().apply(current, proposal)
+        updated = campaign.model_copy(update={"primary_npc_state": updated_state})
+        CampaignRepository(session).save(updated)
+        return updated
 
     @app.post("/api/v1/rules/mechanical-change", response_model=MechanicalState)
     async def apply_mechanical_change(
