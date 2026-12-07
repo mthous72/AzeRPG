@@ -110,12 +110,12 @@ void main() {
     },
   );
   testWidgets('renders state outcomes', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          streamClient: StateTurnStreamClient(),
-        ),
-      ));
+    await tester.pumpWidget(MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        streamClient: StateTurnStreamClient(),
+      ),
+    ));
     await tester.enterText(find.byType(TextField), 'open the gate');
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
