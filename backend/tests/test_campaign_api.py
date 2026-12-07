@@ -97,7 +97,11 @@ def test_campaign_creation_rejects_missing_characters() -> None:
     client = TestClient(create_app("sqlite://"))
     response = client.post(
         "/api/v1/campaigns",
-        json={"title": "Missing", "user_character_id": str(uuid4()), "primary_npc_id": str(uuid4())},
+        json={
+            "title": "Missing",
+            "user_character_id": str(uuid4()),
+            "primary_npc_id": str(uuid4()),
+        },
     )
     assert response.status_code == 404
 
@@ -113,7 +117,11 @@ def test_campaign_creation_rejects_mismatched_character_roles() -> None:
         characters.save(second)
     response = client.post(
         "/api/v1/campaigns",
-        json={"title": "Wrong roles", "user_character_id": str(first.id), "primary_npc_id": str(second.id)},
+        json={
+            "title": "Wrong roles",
+            "user_character_id": str(first.id),
+            "primary_npc_id": str(second.id),
+        },
     )
     assert response.status_code == 422
 
