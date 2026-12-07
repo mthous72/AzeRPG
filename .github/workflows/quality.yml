@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -38,3 +39,5 @@ jobs:
         run: flutter analyze
       - working-directory: client
         run: flutter test
+      - working-directory: client
+        run: flutter build web --release
