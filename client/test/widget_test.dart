@@ -14,7 +14,10 @@ void main() {
 
     await tester.tap(find.text('Characters'));
     await tester.pumpAndSettle();
-    expect(find.text('Characters is ready for the next implementation sprint.'), findsOneWidget);
+    expect(
+      find.text('Characters is ready for the next implementation sprint.'),
+      findsOneWidget,
+    );
 
     await tester.pageBack();
     await tester.pumpAndSettle();
