@@ -114,6 +114,6 @@ def test_openrouter_rejects_invalid_configuration() -> None:
     with pytest.raises(ValueError, match="temperature"):
         OpenRouterLLMProvider("test-key", temperature=3)
     with pytest.raises(ValueError, match="max_output_tokens"):
-        OpenRouterLLMProvider("test-key", max_output_tokens=64)
+        OpenRouterLLMProvider("test-key", max_output_tokens=0)
     with pytest.raises(ValueError, match="timeout"):
         OpenRouterLLMProvider("test-key", timeout=0)

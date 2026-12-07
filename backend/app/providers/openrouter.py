@@ -31,8 +31,8 @@ class OpenRouterLLMProvider:
             raise ValueError("OpenRouter model is required")
         if not 0 <= temperature <= 2:
             raise ValueError("temperature must be between 0 and 2")
-        if max_output_tokens < 128:
-            raise ValueError("max_output_tokens must be at least 128")
+        if max_output_tokens <= 0:
+            raise ValueError("max_output_tokens must be positive")
         if timeout <= 0:
             raise ValueError("timeout must be positive")
         if retries < 0:
