@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .observability import RequestLoggingMiddleware, configure_logging
 from .domain.schemas import (
     Beat,
     Campaign,

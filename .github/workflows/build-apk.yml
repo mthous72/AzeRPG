@@ -44,6 +44,9 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android .
 
+      - name: Align Kotlin plugin with dependencies
+        run: sed -i 's/1\.7\.10/1.9.24/g' android/settings.gradle
+
       - name: Install dependencies
         run: flutter pub get
 
