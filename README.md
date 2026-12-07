@@ -1,40 +1,76 @@
 # AzeRPG
 
-AzeRPG is an AI-directed, adaptive roleplaying campaign application. It combines a streamlined Android-first Flutter client with a FastAPI backend, OpenRouter generation, SX-5 roleplay context, persistent NPC continuity, and structured campaign planning.
+AzeRPG is an Android-first, AI-directed tabletop roleplaying application. It pairs a Flutter client with a FastAPI campaign engine, OpenRouter model access, SX-5 roleplay context, adaptive campaign planning, D&D-style narrative mechanics, and persistent NPC continuity.
 
-## MVP
+## Current status
 
-- One user character and one primary NPC
-- Additional NPC creation and card import
-- Markdown, JSON, and embedded PNG character-card import
-- LLM-assisted card repair and completion
-- SX-5 framework loading
-- Campaign Acts, scenes, and beats
-- Adaptive outline progression
-- Narrative D&D-style checks
-- Persistent sessions, recaps, continuity, and snapshots
-- Android-first Flutter interface with read-only offline access
+The backend foundation is implemented and covered by automated tests and GitHub Actions. The Flutter client shell and production OpenRouter turn execution are next in the rollout.
 
-Advanced tactical combat, multiplayer, rich media, and public campaign sharing are post-MVP.
+## Implemented foundation
 
-## Project status
+- Typed campaign, character, NPC, Act, Scene, Beat, Turn, and Snapshot models
+- One player character and a primary NPC, with a path toward multiple NPCs
+- Markdown character-card import with structured diagnostics
+- Repair and completion proposals for incomplete cards, requiring approval
+- Campaign outline generation in guided, freeform, and “surprise me” modes
+- Beat transitions, parent/consequence beats, and validated status changes
+- Deterministic D&D-style narrative checks with advantage/disadvantage
+- Bounded HP, damage, healing, conditions, and mechanical audit history
+- Persistent primary-NPC state, memories, proposal validation, and relationship values from -1.0 to 1.0
+- Session recaps and journal entries with privacy filtering
+- Strict backend and client quality checks in GitHub Actions
 
-Planning and foundation phase. The repository currently contains the product and architecture baseline; implementation begins with Sprint 0.
+## API highlights
 
-## Documentation
+- `POST /api/v1/rules/check`
+- `POST /api/v1/rules/mechanical-change`
+- `POST /api/v1/campaigns/{campaign_id}/outline`
+- `POST /api/v1/campaigns/{campaign_id}/primary-npc/state`
+- `POST /api/v1/campaigns/{campaign_id}/recap`
+- Campaign, prompt-settings, prompt-preview, and health endpoints
 
-- [Product vision](docs/product/vision.md)
-- [MVP scope](docs/product/mvp-scope.md)
-- [User journeys](docs/product/user-journeys.md)
-- [Campaign engine](docs/product/campaign-engine.md)
-- [System architecture](docs/architecture/system-overview.md)
-- [Data model](docs/architecture/data-model.md)
-- [LLM orchestration](docs/architecture/llm-orchestration.md)
-- [UX principles](docs/design/ux-principles.md)
-- [Roadmap](docs/roadmap.md)
-- [Testing strategy](docs/operations/testing-strategy.md)
-- [Rollout plan](docs/operations/rollout-plan.md)
+## Architecture
 
-## Development
+- `backend/app/domain` — typed domain schemas
+- `backend/app/engine` — outlines, beat transitions, rules, mechanics, NPC state, and continuity
+- `backend/app/importers` — character-card import
+- `backend/app/repair` — approval-based card repair
+- `backend/app/validation` — diagnostics and validation
+- `backend/app/storage` — persistence boundary
+- `client/` — Flutter client shell
+- `.github/workflows/quality.yml` — backend and client CI
 
-Implementation tooling and local setup will be added in Sprint 0. Never commit API keys, private campaign data, or unlicensed content.
+## Development and testing
+
+Backend:
+
+```bash
+cd backend
+pip install -e ".[dev]"
+ruff check .
+mypy app
+pytest
+```
+
+Client:
+
+```bash
+cd client
+flutter pub get
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+```
+
+## Security
+
+Users supply their own OpenRouter API key. Production clients must store the key in encrypted platform secure storage and must never commit keys, private campaign data, or unlicensed content.
+
+## Roadmap
+
+- Production OpenRouter adapter and streaming turn execution
+- Flutter play screen and streamlined campaign workflow
+- Multi-NPC tracking and additional card formats, including JSON and embedded PNG
+- Campaign maps, avatar-based character interaction, and richer scene presentation
+- Snapshot restore UI and broader offline support
+- Advanced tactical combat, multiplayer, and public campaign sharing
