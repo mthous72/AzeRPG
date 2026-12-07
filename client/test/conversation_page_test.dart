@@ -53,6 +53,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The turn stream disconnected'), findsOneWidget);
     await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('The turn stream disconnected'), findsNothing);
   });
 }
