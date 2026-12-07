@@ -6,7 +6,7 @@ AzeRPG is an Android-first, AI-directed tabletop roleplaying application. It pai
 
 ## Current status
 
-The backend foundation is implemented and covered by automated tests and GitHub Actions. The Flutter client shell and production OpenRouter turn execution are next in the rollout.
+The backend foundation and Flutter client shell are implemented and covered by automated tests and GitHub Actions. CI validates the web client before the Android packaging job, so the first client milestone can be tested without building Android locally.
 
 ## Implemented foundation
 
@@ -21,6 +21,7 @@ The backend foundation is implemented and covered by automated tests and GitHub 
 - Persistent primary-NPC state, memories, proposal validation, and relationship values from -1.0 to 1.0
 - Session recaps and journal entries with privacy filtering
 - Strict backend and client quality checks in GitHub Actions
+- Flutter web release build in the quality gate, plus a reproducible Android APK artifact
 - No-key deterministic mock provider for offline streaming and failure tests
 
 ## API highlights
@@ -91,6 +92,7 @@ flutter run -d chrome
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
+flutter build web --release
 ```
 
 The Chrome target is the first testable client milestone and does not require an Android build

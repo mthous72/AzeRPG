@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -31,6 +32,8 @@ jobs:
           flutter-version: "3.24.0"
           channel: stable
       - working-directory: client
+        run: flutter create --platforms=web .
+      - working-directory: client
         run: flutter pub get
       - working-directory: client
         run: dart format --output=none --set-exit-if-changed .
@@ -38,3 +41,5 @@ jobs:
         run: flutter analyze
       - working-directory: client
         run: flutter test
+      - working-directory: client
+        run: flutter build web --release
