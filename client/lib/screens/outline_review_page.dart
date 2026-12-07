@@ -142,8 +142,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
             title: const Text('Show director details'),
             subtitle: const Text('Private planning information'),
             value: _showDirectorDetails,
-            onChanged: (value) =>
-                setState(() => _showDirectorDetails = value),
+            onChanged: (value) => setState(() => _showDirectorDetails = value),
           ),
           const SizedBox(height: 8),
           for (final act in _acts)
