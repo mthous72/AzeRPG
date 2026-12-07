@@ -47,7 +47,8 @@ void main() {
       expect(find.text('A suspicious ledger'), findsOneWidget);
       expect(find.text('The route is bait.'), findsNothing);
 
-      await tester.tap(find.text('Show director details'));
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
       expect(find.text('The route is bait.'), findsOneWidget);
 
       await tester.tap(find.text('Approve and start first scene'));
