@@ -23,6 +23,25 @@ class StructuredProvider:
         )
 
 
+class ContinuityProvider:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def stream(self, prompt: str):
+        del prompt
+        self.calls += 1
+        if self.calls == 1:
+            yield (
+                '{"narration":"The envoy remembers your mercy.",'
+                '"proposals":[{"type":"npc_state","updates":'
+                '{"memory":{"content":"The player showed mercy.",'
+                '"visibility":"player"}],"relationships":{"player":0.7}},'
+                '"source":"scene","reason":"A durable relationship event occurred."}]}'
+            )
+        else:
+            yield '{"narration":"The envoy acts on the remembered mercy."}'
+
+
 def test_streamed_turn_persists_after_success() -> None:
     app = create_app("sqlite://")
     app.state.llm_provider = Provider()
@@ -123,3 +142,46 @@ def test_structured_turn_applies_and_persists_npc_proposal() -> None:
         assert campaign["primary_npc_state"]["emotions"] == {"trust": 0.5}
         assert len(turns[0].applied_update_ids) == 1
         assert turns[0].proposed_updates[0]["type"] == "npc_state"
+
+
+def test_npc_state_survives_multiple_turns_and_fresh_sessions() -> None:
+    app = create_app("sqlite://")
+    provider = ContinuityProvider()
+    app.state.llm_provider = provider
+    client = TestClient(app)
+    user_character = Character(name="Mara", role=CharacterRole.USER)
+    primary_npc = Character(name="Edrin", role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        characters = CharacterRepository(session)
+        characters.save(user_character)
+        characters.save(primary_npc)
+
+    campaign_id = client.post(
+        "/api/v1/campaigns",
+        json={
+            "title": "Ash Coast",
+            "user_character_id": str(user_character.id),
+            "primary_npc_id": str(primary_npc.id),
+        },
+    ).json()["id"]
+
+    first = client.post(
+        f"/api/v1/campaigns/{campaign_id}/turns/stream",
+        json={"player_input": "spare the guard."},
+    )
+    assert first.status_code == 200
+
+    # A second request loads the campaign from storage rather than relying on
+    # the in-memory object from the first request.
+    second = client.post(
+        f"/api/v1/campaigns/{campaign_id}/turns/stream",
+        json={"player_input": "ask what the envoy remembers."},
+    )
+    assert second.status_code == 200
+    assert "remembered mercy" in second.text
+
+    campaign = client.get(f"/api/v1/campaigns/{campaign_id}").json()
+    state = campaign["primary_npc_state"]
+    assert state["relationships"] == {"player": 0.7}
+    assert state["memories"][0]["content"] == "The player showed mercy."
+    assert len(state["update_history"]) == 1
