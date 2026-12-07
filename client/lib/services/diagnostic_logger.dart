@@ -27,7 +27,7 @@ class DiagnosticLogger {
   }
 
   static String _redact(String value) => value.replaceAllMapped(
-        RegExp(r'(?i)(bearer\s+|sk-or-v1-)[^\s,;]+'),
+        RegExp(r'(bearer\s+|sk-or-v1-)[^\s,;]+', caseSensitive: false),
         (match) => '${match.group(1)}[REDACTED]',
       );
 }
