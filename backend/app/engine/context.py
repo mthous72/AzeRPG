@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from app.domain.schemas import (
     Campaign,
     Character,
+    NPCState,
     PromptLayer,
     PromptLayerName,
 )
@@ -27,6 +28,7 @@ class ContextAssembler:
         campaign: Campaign,
         user_character: Character,
         primary_npc: Character,
+        npc_state: NPCState | None = None,
         *,
         engine_instructions: str,
         sx5_instructions: str,
@@ -70,6 +72,26 @@ class ContextAssembler:
                 ),
             ),
             PromptLayer(name=PromptLayerName.SCENE, content=scene_context),
+            PromptLayer(
+                name=PromptLayerName.CHARACTER,
+                content=(
+                    ""
+                    if npc_state is None
+                    else "NPC public goals: "
+                    + ", ".join(npc_state.goals)
+                    + "\nNPC public knowledge: "
+                    + ", ".join(npc_state.knowledge)
+                    + "\nNPC emotions: "
+                    + str(npc_state.emotions)
+                    + "\nNPC memories: "
+                    + "\n".join(
+                        memory.content
+                        for memory in npc_state.memories
+                        if memory.visibility.value == "player"
+                    )
+                ),
+                visible_to_player=True,
+            ),
             PromptLayer(
                 name=PromptLayerName.RULES,
                 content=rules_instructions,
