@@ -1,5 +1,6 @@
 import json
 from collections.abc import AsyncIterator, Callable
+from typing import Any
 from uuid import uuid4
 
 from app.domain.schemas import Campaign, Turn
@@ -10,15 +11,39 @@ class TurnGenerationError(RuntimeError):
     """Raised when a turn cannot be completed."""
 
 
+def parse_provider_response(raw: str) -> tuple[str, list[dict[str, Any]]]:
+    """Extract narration and structured proposals from a provider response.
+
+    Plain text remains a valid provider response for compatibility with existing
+    providers. Structured responses use an object with a required ``narration``
+    string and an optional ``proposals`` list.
+    """
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        return raw, []
+    if not isinstance(payload, dict):
+        raise TurnGenerationError("structured provider response must be an object")
+    narration = payload.get("narration")
+    proposals = payload.get("proposals", [])
+    if not isinstance(narration, str) or not narration.strip():
+        raise TurnGenerationError("structured provider response needs narration")
+    if not isinstance(proposals, list) or not all(isinstance(item, dict) for item in proposals):
+        raise TurnGenerationError("structured provider proposals must be objects")
+    return narration, proposals
+
+
 class TurnGenerator:
     def __init__(
         self,
         provider: LLMProvider,
         save_turn: Callable[[Turn], Turn],
+        apply_turn: Callable[[Turn], Turn] | None = None,
         prompt_builder: Callable[[Campaign, str], str] | None = None,
     ) -> None:
         self.provider = provider
         self.save_turn = save_turn
+        self.apply_turn = apply_turn or save_turn
         self.prompt_builder = prompt_builder or self.build_prompt
 
     @staticmethod
@@ -40,12 +65,14 @@ class TurnGenerator:
             raise TurnGenerationError("turn generation failed") from exc
         if not chunks:
             raise TurnGenerationError("turn generation returned no narration")
-        self.save_turn(
+        narration, proposals = parse_provider_response("".join(chunks))
+        self.apply_turn(
             Turn(
                 id=uuid4(),
                 campaign_id=campaign.id,
                 player_input=player_input,
-                narration="".join(chunks),
+                narration=narration,
+                proposed_updates=proposals,
             )
         )
 
