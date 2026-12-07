@@ -42,6 +42,8 @@ void main() {
 
       await tester.tap(find.byType(ExpansionTile).first);
       await tester.pumpAndSettle();
+      await tester.tap(find.byType(ExpansionTile).at(1));
+      await tester.pumpAndSettle();
       expect(find.text('A suspicious ledger'), findsOneWidget);
       expect(find.text('The route is bait.'), findsNothing);
 
