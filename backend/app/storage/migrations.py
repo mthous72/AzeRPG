@@ -12,7 +12,6 @@ from sqlalchemy.engine import Engine
 
 from .database import Base
 
-
 MIGRATION_TABLE = "schema_migrations"
 
 
