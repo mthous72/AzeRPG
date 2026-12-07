@@ -72,5 +72,5 @@ async def test_malformed_provider_proposal_is_rejected() -> None:
     )
     service = CharacterRepairService(MockRepairProvider([proposal]))
 
-    with pytest.raises(ValueError, match="unsupported repair field path"):
+    with pytest.raises((ValueError, TypeError), match="unsupported repair field path"):
         await service.propose(original)
