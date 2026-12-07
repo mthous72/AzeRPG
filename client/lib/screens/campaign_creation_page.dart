@@ -37,7 +37,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     if (_titleController.text.trim().isEmpty ||
         _userIdController.text.trim().isEmpty ||
         _npcIdController.text.trim().isEmpty) {
-      setState(() => _errorMessage = 'Title and both character IDs are required');
+      setState(
+        () => _errorMessage = 'Title and both character IDs are required',
+      );
       return;
     }
     setState(() {
@@ -66,18 +68,36 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Attach characters that have already been created or imported.'),
+          const Text(
+            'Attach characters that have already been created or imported.',
+          ),
           const SizedBox(height: 16),
-          TextField(controller: _titleController, decoration: const InputDecoration(labelText: 'Campaign title')),
+          TextField(
+            controller: _titleController,
+            decoration: const InputDecoration(labelText: 'Campaign title'),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _premiseController, maxLines: 4, decoration: const InputDecoration(labelText: 'Premise')),
+          TextField(
+            controller: _premiseController,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: 'Premise'),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _userIdController, decoration: const InputDecoration(labelText: 'User character ID')),
+          TextField(
+            controller: _userIdController,
+            decoration: const InputDecoration(labelText: 'User character ID'),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _npcIdController, decoration: const InputDecoration(labelText: 'Primary NPC ID')),
+          TextField(
+            controller: _npcIdController,
+            decoration: const InputDecoration(labelText: 'Primary NPC ID'),
+          ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 12),
-            Text(_errorMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _errorMessage!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ],
           const SizedBox(height: 24),
           FilledButton(
