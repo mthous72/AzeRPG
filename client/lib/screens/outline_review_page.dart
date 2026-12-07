@@ -210,7 +210,8 @@ class _ActCard extends StatelessWidget {
                             ),
                             isThreeLine: true,
                           ),
-                          if (showDirectorDetails && beat.directorNotes.isNotEmpty)
+                          if (showDirectorDetails &&
+                              beat.directorNotes.isNotEmpty)
                             ListTile(
                               leading: const Icon(Icons.visibility_off),
                               title: const Text('Beat director notes'),
