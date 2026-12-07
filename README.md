@@ -44,6 +44,25 @@ The backend foundation is implemented and covered by automated tests and GitHub 
 
 ## Development and testing
 
+### Configuration
+
+The backend reads configuration from environment variables prefixed with `AZERPG_`.
+Copy `backend/.env.example` to `backend/.env` for local development; `.env` is ignored by Git.
+Development defaults are safe and do not require an OpenRouter key. The default provider mode is
+`direct`, where the Flutter client supplies the user's BYOK key. `backend` mode is intended for a
+deployment that receives a key only for the active request and never persists it.
+
+For a local backend run:
+
+```bash
+cd backend
+uvicorn app.main:app --reload
+```
+
+Production startup validates its boundary: backend mode requires `AZERPG_OPENROUTER_API_KEY`, and
+all production modes require `AZERPG_SX5_SOURCE_URL` plus its pinned `AZERPG_SX5_SHA256`.
+Never commit `backend/.env` or place user BYOK keys in deployment configuration for direct mode.
+
 Backend:
 
 ```bash
