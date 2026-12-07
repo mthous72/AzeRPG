@@ -1,11 +1,13 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     app_name: str = "AzeRPG API"
     environment: str = "development"
+    provider_mode: str = "direct"
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_model: str = "openai/gpt-4o-mini"
@@ -21,6 +23,21 @@ class Settings(BaseSettings):
         env_prefix="AZERPG_",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_runtime_configuration(self) -> "Settings":
+        if self.provider_mode not in {"direct", "backend"}:
+            raise ValueError("AZERPG_PROVIDER_MODE must be 'direct' or 'backend'")
+        if self.environment in {"production", "prod"}:
+            if self.provider_mode == "backend" and not self.openrouter_api_key:
+                raise ValueError(
+                    "AZERPG_OPENROUTER_API_KEY is required in production backend mode"
+                )
+            if not self.sx5_source_url or not self.sx5_sha256:
+                raise ValueError(
+                    "AZERPG_SX5_SOURCE_URL and AZERPG_SX5_SHA256 are required in production"
+                )
+        return self
 
 
 @lru_cache
