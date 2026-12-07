@@ -3,8 +3,8 @@ import random
 from app.domain.schemas import (
     AdvantageState,
     NarrativeCheckRequest,
-    RuleCheckResult,
     RollBreakdown,
+    RuleCheckResult,
 )
 
 
