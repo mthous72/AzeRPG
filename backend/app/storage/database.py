@@ -23,9 +23,10 @@ class Database:
         )
 
     def create_schema(self) -> None:
-        from .models import CampaignRecord  # noqa: F401
+        from . import models  # noqa: F401
+        from .migrations import apply_migrations
 
-        Base.metadata.create_all(self.engine)
+        apply_migrations(self.engine)
 
     def sessions(self) -> Generator[Session, None, None]:
         session = self.session_factory()

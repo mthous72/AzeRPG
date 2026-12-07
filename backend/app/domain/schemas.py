@@ -102,6 +102,28 @@ class Provenance(DomainModel):
     confidence: float | None = Field(default=None, ge=0, le=1)
 
 
+class CharacterSourceDocument(DomainModel):
+    """The immutable input from which a normalized character was created."""
+
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    format: SourceFormat
+    name: str | None = Field(default=None, max_length=300)
+    content: str = ""
+    content_sha256: str = Field(min_length=64, max_length=64)
+    imported_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class CampaignBoundaryProfile(DomainModel):
+    """Campaign-level safety and content boundaries kept separate from story text."""
+
+    schema_version: int = SCHEMA_VERSION
+    allowed_topics: list[str] = Field(default_factory=list)
+    excluded_topics: list[str] = Field(default_factory=list)
+    rating: str = Field(default="teen", min_length=1, max_length=50)
+    custom_instructions: str = Field(default="", max_length=10000)
+
+
 class MechanicalChangeType(StrEnum):
     DAMAGE = "damage"
     HEALING = "healing"
@@ -162,6 +184,15 @@ class Character(DomainModel):
     provenance: Provenance = Field(default_factory=Provenance)
     source_document_id: UUID | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
+
+
+class Location(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    name: str = Field(min_length=1, max_length=200)
+    description: str = ""
+    parent_location_id: UUID | None = None
+    director_notes: str = ""
 
 
 class DiagnosticSeverity(StrEnum):
@@ -435,7 +466,9 @@ class Campaign(DomainModel):
     primary_npc_id: UUID
     primary_npc_state: NPCState | None = None
     prompt_settings: CampaignPromptSettings = Field(default_factory=CampaignPromptSettings)
+    boundaries: CampaignBoundaryProfile = Field(default_factory=CampaignBoundaryProfile)
     act_ids: list[UUID] = Field(default_factory=list)
+    location_ids: list[UUID] = Field(default_factory=list)
     active_act_id: UUID | None = None
     active_scene_id: UUID | None = None
 
@@ -445,7 +478,28 @@ class Campaign(DomainModel):
             raise ValueError("campaign act_ids must be unique")
         if self.active_act_id is not None and self.active_act_id not in self.act_ids:
             raise ValueError("active_act_id must reference a campaign act")
+        if len(self.location_ids) != len(set(self.location_ids)):
+            raise ValueError("campaign location_ids must be unique")
         return self
+
+
+class GenerationRequest(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    campaign_id: UUID
+    provider: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=200)
+    prompt_version: int = Field(default=1, ge=1)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class GenerationResult(DomainModel):
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
+    request_id: UUID
+    output: str = ""
+    structured_payload: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
 class CheckKind(StrEnum):

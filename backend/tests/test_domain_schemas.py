@@ -8,10 +8,12 @@ from app.domain.schemas import (
     Beat,
     BeatStatus,
     Campaign,
+    CampaignBoundaryProfile,
     CardDiagnostic,
     Character,
     CharacterCard,
     CharacterRole,
+    CharacterSourceDocument,
     MechanicalState,
     Provenance,
     RepairStatus,
@@ -97,6 +99,18 @@ def test_character_supports_import_provenance_and_optional_dnd_mechanics() -> No
     assert character.mechanical is not None
     assert character.mechanical.level == 3
     assert character.aliases == ["The Lantern"]
+
+
+def test_source_document_and_boundaries_are_versioned() -> None:
+    source = CharacterSourceDocument(
+        format=SourceFormat.JSON,
+        content='{"name":"Ari"}',
+        content_sha256="a" * 64,
+    )
+    boundaries = CampaignBoundaryProfile(excluded_topics=["gore"], rating="teen")
+
+    assert source.schema_version == 1
+    assert boundaries.schema_version == 1
 
 
 def test_character_card_preserves_raw_source_and_diagnostics() -> None:
