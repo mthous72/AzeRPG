@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from .config import get_settings
@@ -111,6 +111,13 @@ class CreateCampaignRequest(BaseModel):
     premise: str = ""
     user_character_id: UUID
     primary_npc_id: UUID
+    prompt_settings: CampaignPromptSettings = Field(default_factory=CampaignPromptSettings)
+
+    @model_validator(mode="after")
+    def validate_distinct_roles(self) -> "CreateCampaignRequest":
+        if self.user_character_id == self.primary_npc_id:
+            raise ValueError("user character and primary NPC must be different")
+        return self
 
 
 def create_app(database_url: str | None = None) -> FastAPI:
@@ -160,6 +167,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             premise=request.premise,
             user_character_id=request.user_character_id,
             primary_npc_id=request.primary_npc_id,
+            prompt_settings=request.prompt_settings,
         )
         CampaignRepository(session).save(campaign)
         return campaign
