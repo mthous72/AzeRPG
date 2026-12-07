@@ -40,7 +40,9 @@ class JSONCharacterParser:
                 DiagnosticCode.UNSUPPORTED_FIELD,
             )
 
-        source = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+        source: dict[str, Any] = payload
+        if isinstance(payload.get("data"), dict):
+            source = payload["data"]
         diagnostics: list[CardDiagnostic] = []
         name = self._string(source, "name", "character_name", "char_name")
         if not name:
