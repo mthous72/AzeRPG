@@ -1,5 +1,3 @@
-from uuid import uuid4
-
 from fastapi.testclient import TestClient
 
 from app.domain.schemas import Character, CharacterRole
@@ -66,12 +64,18 @@ def test_streamed_turn_persists_after_success() -> None:
 def test_streamed_turn_requires_configured_provider() -> None:
     app = create_app("sqlite://")
     client = TestClient(app)
+    user_character = Character(name="Mara", role=CharacterRole.USER)
+    primary_npc = Character(name="Edrin", role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        characters = CharacterRepository(session)
+        characters.save(user_character)
+        characters.save(primary_npc)
     campaign_response = client.post(
         "/api/v1/campaigns",
         json={
             "title": "Ash Coast",
-            "user_character_id": str(uuid4()),
-            "primary_npc_id": str(uuid4()),
+            "user_character_id": str(user_character.id),
+            "primary_npc_id": str(primary_npc.id),
         },
     )
     campaign_id = campaign_response.json()["id"]
