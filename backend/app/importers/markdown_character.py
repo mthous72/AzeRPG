@@ -1,5 +1,5 @@
+from datetime import UTC, datetime
 import re
-from datetime import datetime, timezone
 from typing import Any
 
 from app.domain.schemas import (
@@ -69,7 +69,7 @@ class MarkdownCharacterParser:
             provenance=Provenance(
                 source_format=SourceFormat.MARKDOWN,
                 source_name=source_name,
-                imported_at=datetime.now(timezone.utc),
+                imported_at=datetime.now(UTC),
                 repair_status=(
                     RepairStatus.NEEDS_REVIEW if diagnostics else RepairStatus.ORIGINAL
                 ),
