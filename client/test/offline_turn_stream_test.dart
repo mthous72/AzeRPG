@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/services/local_database.dart';
-import '../lib/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/turn_stream_client.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
