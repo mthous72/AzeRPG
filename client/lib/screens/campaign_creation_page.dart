@@ -113,6 +113,9 @@ class CharacterSetupPage extends StatefulWidget {
 }
 
 class _CharacterSetupPageState extends State<CharacterSetupPage> {
+  /// Matches the default `PngCardReader.maxFileBytes`; checked before the
+  /// file is decoded.
+  static const _maxCardFileBytes = 20 * 1024 * 1024;
   final _name = TextEditingController();
   final _description = TextEditingController();
   Map<String, dynamic>? _card;
@@ -196,6 +199,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         file = result?.files.single;
       }
       if (file == null) return;
+      if (file.size > _maxCardFileBytes) {
+        setState(() => _error =
+            'This file is too large to be a character card (limit 20 MB).');
+        return;
+      }
       final bytes = file.bytes;
       if (bytes == null) throw const FormatException('Unable to read file');
       final extension = file.extension?.toLowerCase();

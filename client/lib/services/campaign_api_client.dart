@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'card_import/local_card_parser.dart';
 import 'local_database.dart';
 
 class CampaignApiException implements Exception {
@@ -64,6 +65,7 @@ class CampaignApiClient {
 
   final String baseUrl;
   final http.Client _httpClient;
+  final _cardParser = LocalCardParser();
   final LocalDatabase? _localDatabase;
   final CampaignRepository? _campaignRepository;
   final CharacterRepository? _characterRepository;
@@ -126,12 +128,14 @@ class CampaignApiClient {
     required String sourceName,
   }) async {
     if (_characterRepository != null) {
-      if (format == 'json') return _previewLocalJson(content, sourceName);
-      if (format == 'markdown') {
-        return _previewLocalMarkdown(content, sourceName);
-      }
-      throw const CampaignApiException(
-          'PNG import requires the online parser in this build');
+      // [content] is Base64 for PNG and text for JSON/Markdown, matching the
+      // backend preview contract.
+      return switch (format) {
+        'png' =>
+          _cardParser.parsePng(base64Decode(content), sourceName: sourceName),
+        'json' => _cardParser.parseJson(content, sourceName: sourceName),
+        _ => _cardParser.parseMarkdown(content, sourceName: sourceName),
+      };
     }
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/v1/characters/preview'),
@@ -160,7 +164,16 @@ class CampaignApiClient {
       updated['description'] = description.trim();
       final result = Map<String, dynamic>.from(card);
       result['character'] = updated;
-      result['diagnostics'] = <dynamic>[];
+      // A reviewed name resolves only the missing-name diagnostic. Errors in
+      // the source card (invalid JSON, damaged PNG) must still block saving.
+      result['diagnostics'] = [
+        for (final d in (card['diagnostics'] as List<dynamic>? ?? const []))
+          if (!(name.trim().isNotEmpty &&
+              d is Map &&
+              d['code'] == 'missing_required_field' &&
+              d['field_path'] == 'character.name'))
+            d,
+      ];
       return result;
     }
     final response = await _httpClient.post(
@@ -253,86 +266,5 @@ class CampaignApiClient {
     } catch (_) {
       return 'Campaign server returned HTTP ${response.statusCode}';
     }
-  }
-
-  Map<String, dynamic> _previewLocalJson(String content, String sourceName) {
-    final payload = jsonDecode(content);
-    if (payload is! Map<String, dynamic>) {
-      throw const CampaignApiException(
-          'JSON character card must contain an object');
-    }
-    final source = payload['data'] is Map<String, dynamic>
-        ? payload['data'] as Map<String, dynamic>
-        : payload;
-    final name =
-        (source['name'] ?? source['character_name'] ?? source['char_name'])
-            ?.toString()
-            .trim();
-    final role = (source['role'] ?? source['type'] ?? source['character_type'])
-        ?.toString()
-        .toLowerCase();
-    final normalizedRole =
-        role == 'user' || role == 'player' || role == 'pc' ? 'user' : 'npc';
-    final description =
-        (source['description'] ?? source['bio'] ?? source['backstory'] ?? '')
-            .toString();
-    return {
-      'character': {
-        'id': DateTime.now().microsecondsSinceEpoch.toString(),
-        'name': name?.isNotEmpty == true ? name : 'Unnamed character',
-        'role': normalizedRole,
-        'description': description,
-        'aliases': <String>[],
-        'goals': <String>[],
-        'personality':
-            source['personality'] is List ? source['personality'] : <String>[],
-        'extensions': payload['extensions'] ?? <String, dynamic>{},
-        'provenance': {'source_format': 'json', 'source_name': sourceName},
-      },
-      'diagnostics': role == null
-          ? [
-              {
-                'code': 'ambiguous_role',
-                'severity': 'warning',
-                'message': 'Role is missing; confirm the selected role.'
-              }
-            ]
-          : <dynamic>[],
-    };
-  }
-
-  Map<String, dynamic> _previewLocalMarkdown(
-      String content, String sourceName) {
-    final fields = <String, String>{};
-    for (final line in content.split('\n')) {
-      final match = RegExp(r'^\s*#?\s*([^:]+):\s*(.*)$').firstMatch(line);
-      if (match != null) {
-        fields[match.group(1)!.trim().toLowerCase()] = match.group(2)!.trim();
-      }
-    }
-    final name = fields['name'] ?? fields['character'] ?? 'Unnamed character';
-    final role = (fields['role'] ?? '').toLowerCase();
-    return {
-      'character': {
-        'id': DateTime.now().microsecondsSinceEpoch.toString(),
-        'name': name,
-        'role': role == 'user' || role == 'player' ? 'user' : 'npc',
-        'description': content,
-        'aliases': <String>[],
-        'goals': <String>[],
-        'personality': <String>[],
-        'extensions': <String, dynamic>{},
-        'provenance': {'source_format': 'markdown', 'source_name': sourceName},
-      },
-      'diagnostics': role.isEmpty
-          ? [
-              {
-                'code': 'ambiguous_role',
-                'severity': 'warning',
-                'message': 'Role is missing; confirm the selected role.'
-              }
-            ]
-          : <dynamic>[],
-    };
   }
 }
