@@ -26,7 +26,7 @@ class AzeRpgApp extends StatelessWidget {
     return MaterialApp(
       title: 'AzeRPG',
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      home: const CampaignsPage(),
+      home: CampaignsPage(localDatabase: localDatabase),
       routes: {
         '/campaigns': (_) => const CampaignsPage(),
         '/play': (_) => const ShellPlaceholderPage(title: 'Play'),
@@ -39,7 +39,9 @@ class AzeRpgApp extends StatelessWidget {
 }
 
 class CampaignsPage extends StatelessWidget {
-  const CampaignsPage({super.key});
+  const CampaignsPage({this.localDatabase, super.key});
+
+  final LocalDatabase? localDatabase;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +74,7 @@ class CampaignsPage extends StatelessWidget {
                           baseUrl: const String.fromEnvironment(
                               'AZERPG_API_URL',
                               defaultValue: 'http://localhost:8000'),
+                          localDatabase: localDatabase,
                         ),
                         onCreated: (campaign) {
                           rememberCampaign(campaign);
@@ -102,7 +105,8 @@ class CampaignsPage extends StatelessWidget {
                       defaultValue: 'http://localhost:8000');
                   Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => ResumeCampaignPage(
-                      apiClient: CampaignApiClient(baseUrl: baseUrl),
+                      apiClient: CampaignApiClient(
+                          baseUrl: baseUrl, localDatabase: localDatabase),
                       streamClient: TurnStreamClient(baseUrl: baseUrl),
                     ),
                   ));
@@ -166,6 +170,7 @@ class CampaignsPage extends StatelessWidget {
                           baseUrl: const String.fromEnvironment(
                               'AZERPG_API_URL',
                               defaultValue: 'http://localhost:8000'),
+                          localDatabase: localDatabase,
                         ),
                       ),
                     ),

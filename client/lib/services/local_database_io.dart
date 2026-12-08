@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -20,17 +20,44 @@ class LocalDatabase {
     }
     final directory = await getApplicationDocumentsDirectory();
     final file = path.join(directory.path, 'azerpg.sqlite3');
-    final database =
-        await openDatabase(file, version: 1, onCreate: (db, _) async {
-      await db.execute(
-          'CREATE TABLE characters (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
-      await db.execute(
-          'CREATE TABLE campaigns (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
-      await db.execute(
-          'CREATE TABLE turns (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
-      await db.execute(
-          'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)');
-    });
+    Future<Database> openStore() =>
+        openDatabase(file, version: 2, onCreate: (db, _) async {
+          await db.execute(
+              'CREATE TABLE characters (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+          await db.execute(
+              'CREATE TABLE campaigns (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+          await db.execute(
+              'CREATE TABLE turns (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+          await db.execute(
+              'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)');
+          await db.execute(
+              'CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+        }, onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+                'CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+            await db.execute(
+                'CREATE INDEX IF NOT EXISTS turns_campaign_id ON turns(campaign_id)');
+          }
+        }, onOpen: (db) async {
+          final result = await db.rawQuery('PRAGMA integrity_check');
+          if (result.isEmpty || result.first.values.first != 'ok') {
+            throw const FormatException(
+                'Local database integrity check failed');
+          }
+        });
+    Database database;
+    try {
+      database = await openStore();
+    } catch (_) {
+      final corrupt = '$file.corrupt-${DateTime.now().millisecondsSinceEpoch}';
+      try {
+        await File(file).rename(corrupt);
+      } catch (_) {
+        rethrow;
+      }
+      database = await openStore();
+    }
     final local = LocalDatabase._(database);
     current = local;
     return local;

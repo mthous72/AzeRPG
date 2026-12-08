@@ -48,17 +48,29 @@ class CampaignApiClient {
   CampaignApiClient(
       {required this.baseUrl,
       http.Client? httpClient,
-      LocalDatabase? localDatabase})
+      LocalDatabase? localDatabase,
+      CampaignRepository? campaignRepository,
+      CharacterRepository? characterRepository})
       : _httpClient = httpClient ?? http.Client(),
-        _localDatabase = localDatabase ?? LocalDatabase.current;
+        _localDatabase = localDatabase ?? LocalDatabase.current,
+        _campaignRepository = campaignRepository ??
+            (localDatabase == null
+                ? null
+                : LocalCampaignRepository(localDatabase)),
+        _characterRepository = characterRepository ??
+            (localDatabase == null
+                ? null
+                : LocalCharacterRepository(localDatabase));
 
   final String baseUrl;
   final http.Client _httpClient;
   final LocalDatabase? _localDatabase;
+  final CampaignRepository? _campaignRepository;
+  final CharacterRepository? _characterRepository;
 
   Future<List<CampaignSummary>> listCampaigns() async {
-    if (_localDatabase != null) {
-      final rows = await _localDatabase.list('campaigns');
+    if (_campaignRepository != null) {
+      final rows = await _campaignRepository.list();
       return rows.map(CampaignSummary.fromJson).toList();
     }
     final response = await _httpClient
@@ -78,7 +90,7 @@ class CampaignApiClient {
     required String userCharacterId,
     required String primaryNpcId,
   }) async {
-    if (_localDatabase != null) {
+    if (_campaignRepository != null) {
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final payload = {
         'id': id,
@@ -87,7 +99,7 @@ class CampaignApiClient {
         'user_character_id': userCharacterId,
         'primary_npc_id': primaryNpcId,
       };
-      await _localDatabase.put('campaigns', id, payload);
+      await _campaignRepository.save(payload);
       return CampaignSummary.fromJson(payload);
     }
     final response = await _httpClient.post(
@@ -113,7 +125,7 @@ class CampaignApiClient {
     required String content,
     required String sourceName,
   }) async {
-    if (_localDatabase != null) {
+    if (_characterRepository != null) {
       if (format == 'json') return _previewLocalJson(content, sourceName);
       if (format == 'markdown') {
         return _previewLocalMarkdown(content, sourceName);
@@ -171,7 +183,7 @@ class CampaignApiClient {
       final id = character['id'] as String? ??
           DateTime.now().microsecondsSinceEpoch.toString();
       final saved = Map<String, dynamic>.from(character)..['id'] = id;
-      await _localDatabase.put('characters', id, saved);
+      await _characterRepository!.save(saved);
       return saved;
     }
     final response = await _httpClient.post(
