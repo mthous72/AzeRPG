@@ -23,8 +23,8 @@ class OpenRouterClient {
     this.temperature = 0.7,
     this.maxOutputTokens = 2048,
     this.timeout = const Duration(seconds: 30),
-  }) : _keyStore = keyStore,
-       _httpClient = httpClient ?? http.Client();
+  })  : _keyStore = keyStore,
+        _httpClient = httpClient ?? http.Client();
 
   final SecureKeyStore _keyStore;
   final http.Client _httpClient;
@@ -37,8 +37,10 @@ class OpenRouterClient {
   Future<bool> testConnection() async {
     final key = await _readKey();
     final response = await _send(
-      () =>
-          _httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
+      () => _httpClient.get(
+        Uri.parse('$baseUrl/models'),
+        headers: _headers(key),
+      ),
     );
     return response.statusCode == 200;
   }
@@ -71,8 +73,7 @@ class OpenRouterClient {
     final content = message?['content'] as String?;
     if (content == null || content.isEmpty) {
       throw const OpenRouterException(
-        'OpenRouter returned no generated content',
-      );
+          'OpenRouter returned no generated content');
     }
     return content;
   }
@@ -122,10 +123,9 @@ class OpenRouterClient {
     }
 
     try {
-      await for (final line
-          in response.stream
-              .transform(utf8.decoder)
-              .transform(const LineSplitter())) {
+      await for (final line in response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())) {
         if (!line.startsWith('data: ')) continue;
         final payload = line.substring(6).trim();
         if (payload == '[DONE]') return;
@@ -137,8 +137,7 @@ class OpenRouterClient {
         }
         if (decoded['error'] != null) {
           throw const OpenRouterException(
-            'OpenRouter returned a provider error',
-          );
+              'OpenRouter returned a provider error');
         }
         final choices = decoded['choices'];
         if (choices is! List || choices.isEmpty) {
@@ -147,9 +146,8 @@ class OpenRouterClient {
           );
         }
         final firstChoice = choices.first;
-        final delta = firstChoice is Map<String, dynamic>
-            ? firstChoice['delta']
-            : null;
+        final delta =
+            firstChoice is Map<String, dynamic> ? firstChoice['delta'] : null;
         final content = delta is Map<String, dynamic> ? delta['content'] : null;
         if (content != null && content is! String) {
           throw const OpenRouterException(

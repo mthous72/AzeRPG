@@ -37,7 +37,10 @@ void main() {
       httpClient: MockClient((_) async => http.Response('{}', 200)),
     );
 
-    expect(() => client.testConnection(), throwsA(isA<OpenRouterException>()));
+    expect(
+      () => client.testConnection(),
+      throwsA(isA<OpenRouterException>()),
+    );
   });
 
   test('streams SSE deltas with campaign generation settings', () async {
@@ -74,30 +77,28 @@ void main() {
     expect(body['stream'], isTrue);
   });
 
-  test(
-    'normalizes malformed SSE data without leaking provider details',
-    () async {
-      final client = OpenRouterClient(
-        keyStore: _FakeKeyStore('sk-or-v1-test'),
-        httpClient: MockClient(
-          (_) async => http.Response('data: nope\n\n', 200),
-        ),
-      );
+  test('normalizes malformed SSE data without leaking provider details',
+      () async {
+    final client = OpenRouterClient(
+      keyStore: _FakeKeyStore('sk-or-v1-test'),
+      httpClient: MockClient(
+        (_) async => http.Response('data: nope\n\n', 200),
+      ),
+    );
 
-      expect(
-        () => client
-            .streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.')
-            .toList(),
-        throwsA(
-          predicate(
-            (error) =>
-                error is OpenRouterException &&
-                error.message == 'OpenRouter returned malformed streaming data',
-          ),
+    expect(
+      () => client
+          .streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.')
+          .toList(),
+      throwsA(
+        predicate(
+          (error) =>
+              error is OpenRouterException &&
+              error.message == 'OpenRouter returned malformed streaming data',
         ),
-      );
-    },
-  );
+      ),
+    );
+  });
 
   test('redacts provider failures from user-facing errors', () async {
     final client = OpenRouterClient(
