@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../services/campaign_api_client.dart';
+import '../services/local_randomizer.dart';
 
 class CampaignCreationPage extends StatefulWidget {
   const CampaignCreationPage(
@@ -116,6 +117,22 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   bool _busy = false;
   bool _roleConfirmed = false;
   String? _error;
+  final _randomizer = LocalCharacterRandomizer();
+
+  void _randomize() {
+    final draft = _randomizer.generate(
+      seed: DateTime.now().millisecondsSinceEpoch,
+      role: widget.role,
+      concept: _description.text,
+    );
+    setState(() {
+      _card = {'character': draft, 'diagnostics': <dynamic>[]};
+      _name.text = draft['name'] as String;
+      _description.text = draft['description'] as String;
+      _roleConfirmed = true;
+      _error = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -267,6 +284,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         OutlinedButton(
             onPressed: _busy ? null : _import,
             child: const Text('Import character card')),
+        OutlinedButton(
+            onPressed: _busy ? null : _randomize,
+            child: const Text('Randomize character draft')),
         TextField(
             controller: _name,
             decoration: const InputDecoration(labelText: 'Name')),
