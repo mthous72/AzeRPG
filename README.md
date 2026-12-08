@@ -97,6 +97,8 @@ flutter build web --release
 
 The New campaign screen supports creating or importing a player character and primary NPC from JSON, Markdown, or PNG cards. Review imported diagnostics before attaching a card. Apply reviewed name or description edits explicitly, or attach a valid card without changes. The backend must be running for character setup and campaign creation. Set `AZERPG_API_URL` to the backend origin when using a different port. Development mode allows local browser origins.
 
+The play screen saves recovery information locally before starting a turn. If a stream is interrupted, retry uses the same turn ID and checks the persisted result before generating another turn. Use **Resume campaign** to reopen a campaign and load its turns and recap. Previously loaded campaigns and history are available read-only while offline when secure local storage is available. The backend requires a configured provider to generate new turns.
+
 The Chrome target is the first testable client milestone and does not require an Android build
 or a running backend to launch the shell. Campaign creation and play connect to the local backend
 only when those flows are opened; the campaign, play, characters, journal, and settings routes are

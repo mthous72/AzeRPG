@@ -613,6 +613,7 @@ class Turn(DomainModel):
     schema_version: int = SCHEMA_VERSION
     campaign_id: UUID
     player_input: str = Field(min_length=1)
+    request_fingerprint: str | None = None
     narration: str = ""
     rules_results: list[RuleCheckResult] = Field(default_factory=list)
     proposed_updates: list[TurnProposal] = Field(default_factory=list)

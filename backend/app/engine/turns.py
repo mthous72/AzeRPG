@@ -1,7 +1,7 @@
 import json
 from collections.abc import AsyncIterator, Callable
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.domain.schemas import Campaign, Turn, TurnProposal
 from app.providers.protocol import LLMProvider
@@ -55,7 +55,9 @@ class TurnGenerator:
             "Continue the scene as the director. Do not decide the player's actions."
         )
 
-    async def stream(self, campaign: Campaign, player_input: str) -> AsyncIterator[str]:
+    async def stream(
+        self, campaign: Campaign, player_input: str, turn_id: UUID | None = None
+    ) -> AsyncIterator[str]:
         chunks: list[str] = []
         try:
             async for chunk in self.provider.stream(self.prompt_builder(campaign, player_input)):
@@ -68,7 +70,7 @@ class TurnGenerator:
         narration, proposals = parse_provider_response("".join(chunks))
         self.apply_turn(
             Turn(
-                id=uuid4(),
+                id=turn_id or uuid4(),
                 campaign_id=campaign.id,
                 player_input=player_input,
                 narration=narration,
