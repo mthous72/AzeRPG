@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
@@ -22,6 +23,7 @@ class TurnStreamClient {
     this.providerMode = 'direct',
     SecureKeyStore? keyStore,
     LocalDatabase? localDatabase,
+    this.offlineSeed,
   })  : _httpClient = httpClient ?? http.Client(),
         _logger = logger ?? const DiagnosticLogger(),
         _keyStore = keyStore,
@@ -33,6 +35,7 @@ class TurnStreamClient {
   final String providerMode;
   final SecureKeyStore? _keyStore;
   final LocalDatabase? _localDatabase;
+  final int? offlineSeed;
   String? lastRequestId;
 
   Stream<String> streamTurn({
@@ -176,8 +179,14 @@ class TurnStreamClient {
     }
     final existing = await database.listCampaignItems('turns', campaignId);
     final id = turnId ?? _requestId();
+    final random = Random((offlineSeed ?? 0) + existing.length);
+    final responses = [
+      'the world responds with a cautious silence',
+      'a new path opens beyond the familiar road',
+      'an unexpected ally answers from the shadows',
+    ];
     final narration =
-        'Offline turn ${existing.length + 1}: the world responds to "$playerInput".';
+        'Offline turn ${existing.length + 1}: ${responses[random.nextInt(responses.length)]} to "$playerInput".';
     await database.put('turns', id, {
       'id': id,
       'campaign_id': campaignId,
@@ -186,6 +195,12 @@ class TurnStreamClient {
       'narration': narration,
       'recap':
           'Offline recap: ${existing.length + 1} turn${existing.isEmpty ? '' : 's'} recorded.',
+    });
+    await database.put('snapshots', 'snapshot-$id', {
+      'id': 'snapshot-$id',
+      'campaign_id': campaignId,
+      'sequence': existing.length + 1,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
     });
     lastRequestId = id;
     for (final chunk in [

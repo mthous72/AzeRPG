@@ -220,6 +220,16 @@ class CampaignApiClient {
     required String snapshotId,
   }) async {
     if (_localDatabase != null) {
+      final snapshots =
+          await _localDatabase.listCampaignItems('snapshots', campaignId);
+      final snapshot = snapshots.firstWhere((item) => item['id'] == snapshotId,
+          orElse: () => <String, dynamic>{});
+      final sequence = snapshot['sequence'];
+      if (sequence is! int) {
+        throw const CampaignApiException('Snapshot is not available locally');
+      }
+      await _localDatabase.deleteCampaignItemsAfter(
+          'turns', campaignId, sequence);
       await _localDatabase.putSetting(
           'restored_snapshot_$campaignId', snapshotId);
       return;

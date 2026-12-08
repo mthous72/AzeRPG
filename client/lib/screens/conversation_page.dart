@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/turn_stream_client.dart';
+import '../services/local_database.dart';
 
 class ConversationMessage {
   const ConversationMessage({required this.text, required this.isPlayer});
@@ -28,10 +29,12 @@ class ConversationPage extends StatefulWidget {
   const ConversationPage(
       {required this.campaignId,
       required this.streamClient,
+      this.localDatabase,
       this.storage,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
+  final LocalDatabase? localDatabase;
   final FlutterSecureStorage? storage;
   @override
   State<ConversationPage> createState() => _ConversationPageState();
@@ -59,6 +62,21 @@ class _ConversationPageState extends State<ConversationPage> {
   String get _cacheKey => 'campaign_history_${widget.campaignId}';
   String get _pendingKey => 'campaign_pending_${widget.campaignId}';
 
+  Future<String?> _readState(String key) async {
+    if (widget.localDatabase != null) {
+      return widget.localDatabase!.getSetting<String>(key);
+    }
+    return _storage.read(key: key);
+  }
+
+  Future<void> _writeState(String key, String value) async {
+    if (widget.localDatabase != null) {
+      await widget.localDatabase!.putSetting(key, value);
+      return;
+    }
+    await _storage.write(key: key, value: value);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -75,9 +93,9 @@ class _ConversationPageState extends State<ConversationPage> {
 
   Future<bool> _cache() async {
     try {
-      await _storage.write(
-          key: _cacheKey,
-          value: jsonEncode({
+      await _writeState(
+          _cacheKey,
+          jsonEncode({
             'messages': _messages
                 .map((m) => {'text': m.text, 'player': m.isPlayer})
                 .toList(),
@@ -93,9 +111,9 @@ class _ConversationPageState extends State<ConversationPage> {
 
   Future<bool> _savePending() async {
     try {
-      await _storage.write(
-          key: _pendingKey,
-          value: jsonEncode({
+      await _writeState(
+          _pendingKey,
+          jsonEncode({
             'turnId': _turnId,
             'input': _lastInput,
           }));
@@ -112,7 +130,7 @@ class _ConversationPageState extends State<ConversationPage> {
       _loadingHistory = true;
     });
     try {
-      final raw = await _storage.read(key: _pendingKey);
+      final raw = await _readState(_pendingKey);
       if (raw != null && _turnId == null) {
         final pending = jsonDecode(raw) as Map<String, dynamic>;
         _turnId = pending['turnId'] as String?;
@@ -149,7 +167,7 @@ class _ConversationPageState extends State<ConversationPage> {
       if (mounted) setState(() => _loadingHistory = false);
     } catch (_) {
       try {
-        final raw = await _storage.read(key: _cacheKey);
+        final raw = await _readState(_cacheKey);
         if (raw != null) {
           final cached = jsonDecode(raw) as Map<String, dynamic>;
           _messages.clear();

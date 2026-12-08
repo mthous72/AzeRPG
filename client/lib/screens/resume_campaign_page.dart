@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/campaign_api_client.dart';
 import '../services/turn_stream_client.dart';
+import '../services/local_database.dart';
 import 'conversation_page.dart';
 
 Future<void> rememberCampaign(CampaignSummary campaign) async {
@@ -22,10 +23,12 @@ class ResumeCampaignPage extends StatefulWidget {
   const ResumeCampaignPage(
       {required this.apiClient,
       required this.streamClient,
+      this.localDatabase,
       this.storage,
       super.key});
   final CampaignApiClient apiClient;
   final TurnStreamClient streamClient;
+  final LocalDatabase? localDatabase;
   final FlutterSecureStorage? storage;
 
   @override
@@ -104,6 +107,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                                           builder: (_) => ConversationPage(
                                               campaignId: campaign.id,
                                               streamClient: widget.streamClient,
+                                              localDatabase:
+                                                  widget.localDatabase,
                                               storage: widget.storage))));
                             },
                           )),
