@@ -118,6 +118,41 @@ class SavedHistoryClient extends RecoveryClient {
   Future<String> loadRecap(String campaignId) async => 'Saved recap';
 }
 
+class RestartRecoveryClient extends TurnStreamClient {
+  RestartRecoveryClient() : super(baseUrl: 'http://test');
+  bool persisted = false;
+  String? turnId;
+
+  @override
+  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
+    if (!persisted) return [];
+    return [
+      {
+        'id': turnId,
+        'player_input': 'look',
+        'narration': 'Recovered after restart',
+      }
+    ];
+  }
+
+  @override
+  Future<String> loadRecap(String campaignId) async =>
+      persisted ? 'Recovered recap' : '';
+
+  @override
+  Stream<String> streamTurn({
+    required String campaignId,
+    required String playerInput,
+    String? turnId,
+  }) async* {
+    this.turnId = turnId;
+    persisted = true;
+    yield 'partial';
+    throw const TurnStreamException('The turn stream disconnected',
+        requestId: 'restart-1');
+  }
+}
+
 void main() {
   testWidgets('submits actions and renders streamed narration', (tester) async {
     final client = FakeTurnStreamClient();
@@ -266,5 +301,39 @@ void main() {
     expect(find.text('Recap: Saved recap'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, true);
     expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('recovers a persisted interrupted turn after widget restart',
+      (tester) async {
+    final storage = MemoryStorage();
+    final client = RestartRecoveryClient();
+    await tester.pumpWidget(MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        storage: storage,
+        streamClient: client,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'look');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('disconnected'), findsOneWidget);
+
+    // Simulate the process being torn down and the app being started again.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        storage: storage,
+        streamClient: client,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recovered after restart'), findsOneWidget);
+    expect(find.text('Recap: Recovered recap'), findsOneWidget);
+    expect(find.textContaining('interrupted'), findsNothing);
   });
 }
