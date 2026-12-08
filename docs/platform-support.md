@@ -25,6 +25,7 @@ Run this checklist against a release build with no backend or provider configure
 6. Confirm the turn, recap, snapshots, and restore flow are available.
 7. Interrupt a turn, relaunch, and confirm retry/recovery uses the saved turn ID.
 
-On Android, verify the file picker can read a selected card and that app data remains
-available after force-stop/relaunch. The app stores its SQLite database in the platform
-application-support directory and does not require broad external-storage permissions.
+On Android, run the device procedure in `docs/android-device-smoke.md` to verify the file
+picker can read a selected card and that app data remains available after force-stop/relaunch.
+The app stores its SQLite database in the platform application-support directory and does not
+require broad external-storage permissions.
