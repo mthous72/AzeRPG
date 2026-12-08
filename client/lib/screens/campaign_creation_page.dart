@@ -151,9 +151,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         _roleConfirmed = true;
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

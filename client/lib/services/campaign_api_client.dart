@@ -115,8 +115,9 @@ class CampaignApiClient {
   }) async {
     if (_localDatabase != null) {
       if (format == 'json') return _previewLocalJson(content, sourceName);
-      if (format == 'markdown')
+      if (format == 'markdown') {
         return _previewLocalMarkdown(content, sourceName);
+      }
       throw const CampaignApiException(
           'PNG import requires the online parser in this build');
     }
@@ -273,8 +274,9 @@ class CampaignApiClient {
     final fields = <String, String>{};
     for (final line in content.split('\n')) {
       final match = RegExp(r'^\s*#?\s*([^:]+):\s*(.*)$').firstMatch(line);
-      if (match != null)
+      if (match != null) {
         fields[match.group(1)!.trim().toLowerCase()] = match.group(2)!.trim();
+      }
     }
     final name = fields['name'] ?? fields['character'] ?? 'Unnamed character';
     final role = (fields['role'] ?? '').toLowerCase();
