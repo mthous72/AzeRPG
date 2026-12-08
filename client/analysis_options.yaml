@@ -1,0 +1,6 @@
+# Committed so local `flutter analyze` matches CI. Without this file, CI's
+# `flutter create` step generates one with these lints while local runs had none.
+analyzer:
+  exclude:
+    - build/**
+include: package:flutter_lints/flutter.yaml

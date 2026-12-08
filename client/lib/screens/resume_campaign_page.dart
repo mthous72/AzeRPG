@@ -7,6 +7,7 @@ import '../services/campaign_api_client.dart';
 import '../services/turn_stream_client.dart';
 import '../services/local_database.dart';
 import 'conversation_page.dart';
+import 'snapshot_restore_page.dart';
 
 Future<void> rememberCampaign(CampaignSummary campaign) async {
   const storage = FlutterSecureStorage();
@@ -102,6 +103,16 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                               final campaign = _campaigns[index];
                               return ListTile(
                                   title: Text(campaign.title),
+                                  trailing: IconButton(
+                                      tooltip: 'Restore snapshot',
+                                      icon: const Icon(Icons.history),
+                                      onPressed: () => Navigator.of(context)
+                                          .push(MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  SnapshotRestorePage(
+                                                      campaignId: campaign.id,
+                                                      apiClient:
+                                                          widget.apiClient)))),
                                   onTap: () => Navigator.of(context).push(
                                       MaterialPageRoute<void>(
                                           builder: (_) => ConversationPage(
