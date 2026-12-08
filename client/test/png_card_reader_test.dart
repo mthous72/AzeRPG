@@ -1,0 +1,170 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:azerpg_client/services/card_import/png_card_reader.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/png_fixtures.dart';
+
+void main() {
+  const reader = PngCardReader();
+
+  Matcher failsWith(PngCardError error) =>
+      throwsA(isA<PngCardException>().having((e) => e.error, 'error', error));
+
+  Map<String, dynamic> decoded(PngCardPayload payload) =>
+      jsonDecode(payload.json) as Map<String, dynamic>;
+
+  group('valid payloads', () {
+    test('reads Base64 chara from tEXt', () {
+      final png = (PngBuilder()
+            ..image()
+            ..tEXt('chara', charaPayload(charaCardV2())))
+          .build();
+      final payload = reader.read(png);
+      expect(payload.keyword, 'chara');
+      expect(decoded(payload)['data']['name'], 'Mara');
+    });
+
+    test('reads compressed zTXt and iTXt chunks', () {
+      for (final builder in [
+        PngBuilder()..zTXt('chara', charaPayload(charaCardV2(name: 'Zed'))),
+        PngBuilder()
+          ..iTXt('chara', charaPayload(charaCardV2(name: 'Zed')),
+              compressed: true),
+        PngBuilder()..iTXt('chara', charaPayload(charaCardV2(name: 'Zed'))),
+      ]) {
+        builder.image();
+        expect(decoded(reader.read(builder.build()))['data']['name'], 'Zed');
+      }
+    });
+
+    test('prefers ccv3 over chara and matches keywords case-insensitively', () {
+      final png = (PngBuilder()
+            ..tEXt('Chara', charaPayload(charaCardV2(name: 'Old')))
+            ..tEXt('CCV3', charaPayload(charaCardV2(name: 'New'))))
+          .build();
+      final payload = reader.read(png);
+      expect(payload.keyword, 'ccv3');
+      expect(decoded(payload)['data']['name'], 'New');
+    });
+
+    test('accepts raw JSON text for backend compatibility', () {
+      final png = (PngBuilder()..tEXt('chara', '{"name":"Raw"}')).build();
+      expect(decoded(reader.read(png))['name'], 'Raw');
+    });
+
+    test('ignores unrelated text chunks and trailing bytes after IEND', () {
+      final png = (PngBuilder()
+            ..tEXt('Software', 'Paint')
+            ..tEXt('chara', charaPayload(charaCardV2())))
+          .build();
+      final withTrailer = Uint8List.fromList([...png, 1, 2, 3]);
+      expect(decoded(reader.read(withTrailer))['data']['name'], 'Mara');
+    });
+  });
+
+  group('rejects', () {
+    test('files that are not PNGs', () {
+      expect(() => reader.read(Uint8List.fromList(utf8.encode('{"a":1}'))),
+          failsWith(PngCardError.notPng));
+      expect(() => reader.read(Uint8List(0)), failsWith(PngCardError.notPng));
+    });
+
+    test('PNGs without card metadata', () {
+      final png = (PngBuilder()
+            ..image()
+            ..tEXt('Comment', 'hello'))
+          .build();
+      expect(() => reader.read(png), failsWith(PngCardError.missingMetadata));
+    });
+
+    test('truncated files and chunks', () {
+      final png =
+          (PngBuilder()..tEXt('chara', charaPayload(charaCardV2()))).build();
+      expect(() => reader.read(png.sublist(0, png.length - 20)),
+          failsWith(PngCardError.malformed));
+      final noEnd = (PngBuilder()..tEXt('chara', charaPayload(charaCardV2())))
+          .build(end: false);
+      expect(() => reader.read(noEnd), failsWith(PngCardError.malformed));
+    });
+
+    test('a declared chunk length larger than the file', () {
+      final png = (PngBuilder()..tEXt('chara', 'x')).build();
+      final view = ByteData.sublistView(png);
+      view.setUint32(8, 0xFFFFFFF0);
+      expect(() => reader.read(png), failsWith(PngCardError.malformed));
+    });
+
+    test('text chunks with a bad CRC', () {
+      final png = (PngBuilder()..tEXt('chara', charaPayload(charaCardV2())))
+          .build(corruptCrcOf: 'tEXt');
+      expect(() => reader.read(png), failsWith(PngCardError.malformed));
+    });
+
+    test('malformed text chunk structure', () {
+      for (final data in [
+        utf8.encode('no-separator'), // tEXt keyword never terminated
+        [0, ...utf8.encode('empty keyword')],
+      ]) {
+        final png = (PngBuilder()..chunk('tEXt', data)).build();
+        expect(() => reader.read(png), failsWith(PngCardError.malformed));
+      }
+      final badZ = (PngBuilder()
+            ..chunk('zTXt', [...latin1.encode('chara'), 0, 0, 1, 2, 3]))
+          .build();
+      expect(() => reader.read(badZ), failsWith(PngCardError.malformed));
+      final badMethod = (PngBuilder()
+            ..chunk('zTXt', [...latin1.encode('chara'), 0, 7, 1, 2, 3]))
+          .build();
+      expect(() => reader.read(badMethod), failsWith(PngCardError.malformed));
+    });
+
+    test('invalid Base64 and non-object JSON payloads', () {
+      for (final text in [
+        'not base64 !!!',
+        base64Encode(utf8.encode('not json')),
+        base64Encode(utf8.encode('[1, 2]')),
+      ]) {
+        final png = (PngBuilder()..tEXt('chara', text)).build();
+        expect(() => reader.read(png), failsWith(PngCardError.invalidPayload));
+      }
+    });
+
+    test('oversized files and text chunks', () {
+      const small = PngCardReader(maxFileBytes: 64, maxTextBytes: 1024);
+      final big = (PngBuilder()..tEXt('chara', 'x' * 200)).build();
+      expect(() => small.read(big), failsWith(PngCardError.tooLarge));
+
+      const tight = PngCardReader(maxTextBytes: 16);
+      expect(() => tight.read(big), failsWith(PngCardError.tooLarge));
+    });
+
+    test('compressed text that expands past the limit', () {
+      // ~1 MB of zeros compresses to about 1 KB.
+      final bomb =
+          (PngBuilder()..zTXt('chara', '\u0000' * (1024 * 1024))).build();
+      expect(bomb.length, lessThan(16 * 1024));
+      const reader = PngCardReader(maxTextBytes: 64 * 1024);
+      expect(() => reader.read(bomb), failsWith(PngCardError.tooLarge));
+    });
+
+    test('too many text chunks', () {
+      final builder = PngBuilder();
+      for (var i = 0; i < 5; i++) {
+        builder.tEXt('note$i', 'x');
+      }
+      const reader = PngCardReader(maxTextChunks: 4);
+      expect(
+          () => reader.read(builder.build()), failsWith(PngCardError.tooLarge));
+    });
+
+    test('error messages never echo payload content', () {
+      final png = (PngBuilder()..tEXt('chara', 'SECRET-PAYLOAD-!!!')).build();
+      expect(
+          () => reader.read(png),
+          throwsA(isA<PngCardException>()
+              .having((e) => e.message, 'message', isNot(contains('SECRET')))));
+    });
+  });
+}

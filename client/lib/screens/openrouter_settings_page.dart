@@ -108,9 +108,12 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _keyController.text.trim().isEmpty ? null : _save,
-            child: const Text('Save key'),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _keyController,
+            builder: (context, value, _) => FilledButton(
+              onPressed: value.text.trim().isEmpty ? null : _save,
+              child: const Text('Save key'),
+            ),
           ),
           OutlinedButton(
             onPressed: !isConfigured || isTesting ? null : _test,
