@@ -84,8 +84,9 @@ class CampaignApiClient {
       body: jsonEncode(
           {'format': format, 'content': content, 'source_name': sourceName}),
     );
-    if (response.statusCode != 200)
+    if (response.statusCode != 200) {
       throw CampaignApiException(_message(response));
+    }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
@@ -100,8 +101,9 @@ class CampaignApiClient {
       body:
           jsonEncode({'card': card, 'name': name, 'description': description}),
     );
-    if (response.statusCode != 200)
+    if (response.statusCode != 200) {
       throw CampaignApiException(_message(response));
+    }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
@@ -114,8 +116,9 @@ class CampaignApiClient {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'character': character, 'expected_role': expectedRole}),
     );
-    if (response.statusCode != 201)
+    if (response.statusCode != 201) {
       throw CampaignApiException(_message(response));
+    }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 

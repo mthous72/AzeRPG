@@ -36,8 +36,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           builder: (_) =>
               CharacterSetupPage(api: widget.apiClient, role: role)),
     );
-    if (character != null && mounted)
+    if (character != null && mounted) {
       setState(() => _characters[role] = character);
+    }
   }
 
   Future<void> _create() async {
@@ -58,9 +59,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       );
       if (mounted) widget.onCreated(campaign);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             'Unable to create the campaign. Check your connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -161,9 +163,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         _description.text = character['description'] as String;
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             'Could not import this file. Check the file and try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -183,9 +186,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       );
       if (mounted) setState(() => _card = updated);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             'Could not apply the reviewed changes. Check the name and try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -239,9 +243,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           .saveCharacter(character: character, expectedRole: widget.role);
       if (mounted) Navigator.of(context).pop(saved);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             'Could not save this character. Check your connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
