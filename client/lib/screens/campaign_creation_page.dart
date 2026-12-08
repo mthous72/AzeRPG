@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../services/campaign_api_client.dart';
 import '../services/local_randomizer.dart';
+import '../services/openrouter_client.dart';
+import '../services/secure_key_store.dart';
 
 class CampaignCreationPage extends StatefulWidget {
   const CampaignCreationPage(
@@ -118,6 +120,44 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   bool _roleConfirmed = false;
   String? _error;
   final _randomizer = LocalCharacterRandomizer();
+
+  Future<void> _generateWithLlm() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final client = OpenRouterClient(keyStore: FlutterSecureKeyStore());
+      final raw = await client.generate(
+        systemPrompt:
+            'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
+        userMessage:
+            'Create a ${widget.role} character from this concept: ${_description.text.trim()}',
+      );
+      final normalized = raw
+          .replaceFirst(RegExp(r'^```(?:json)?\s*'), '')
+          .replaceFirst(RegExp(r'\s*```$'), '')
+          .trim();
+      final generated = jsonDecode(normalized) as Map<String, dynamic>;
+      generated['role'] = widget.role;
+      generated['provenance'] = {
+        'source_format': 'generated',
+        'generator': 'openrouter_direct',
+      };
+      setState(() {
+        _card = {'character': generated, 'diagnostics': <dynamic>[]};
+        _name.text = (generated['name'] ?? 'Generated character').toString();
+        _description.text = (generated['description'] ?? '').toString();
+        _roleConfirmed = true;
+      });
+    } catch (_) {
+      if (mounted)
+        setState(() => _error =
+            'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   void _randomize() {
     final draft = _randomizer.generate(
@@ -284,9 +324,19 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         OutlinedButton(
             onPressed: _busy ? null : _import,
             child: const Text('Import character card')),
-        OutlinedButton(
-            onPressed: _busy ? null : _randomize,
-            child: const Text('Randomize character draft')),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+                onPressed: _busy ? null : _randomize,
+                child: const Text('Randomize')),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton(
+                onPressed: _busy ? null : _generateWithLlm,
+                child: const Text('Generate with LLM')),
+          ),
+        ]),
         TextField(
             controller: _name,
             decoration: const InputDecoration(labelText: 'Name')),
