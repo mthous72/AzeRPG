@@ -47,11 +47,26 @@ class _FakeClient implements OpenRouterClient {
   String get model => 'test/model';
 
   @override
+  double get temperature => 0.7;
+
+  @override
+  int get maxOutputTokens => 2048;
+
+  @override
+  Duration get timeout => const Duration(seconds: 30);
+
+  @override
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
   }) async =>
       '';
+
+  @override
+  Stream<String> streamGenerate({
+    required String systemPrompt,
+    required String userMessage,
+  }) async* {}
 
   @override
   Future<bool> testConnection() async {

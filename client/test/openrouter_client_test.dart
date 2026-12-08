@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +40,63 @@ void main() {
     expect(
       () => client.testConnection(),
       throwsA(isA<OpenRouterException>()),
+    );
+  });
+
+  test('streams SSE deltas with campaign generation settings', () async {
+    late http.BaseRequest sentRequest;
+    late String requestBody;
+    final client = OpenRouterClient(
+      keyStore: _FakeKeyStore('sk-or-v1-test'),
+      model: 'test/model',
+      temperature: 0.3,
+      maxOutputTokens: 512,
+      baseUrl: 'https://example.test/api/v1',
+      httpClient: MockClient((request) async {
+        sentRequest = request;
+        requestBody = request.body;
+        return http.Response(
+          'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\n'
+          'data: {"choices":[{"delta":{"content":" world"}}]}\n\n'
+          'data: [DONE]\n\n',
+          200,
+        );
+      }),
+    );
+
+    final chunks = await client
+        .streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.')
+        .toList();
+    final body = jsonDecode(requestBody) as Map<String, dynamic>;
+
+    expect(chunks, ['Hello', ' world']);
+    expect(sentRequest.headers['authorization'], 'Bearer sk-or-v1-test');
+    expect(body['model'], 'test/model');
+    expect(body['temperature'], 0.3);
+    expect(body['max_tokens'], 512);
+    expect(body['stream'], isTrue);
+  });
+
+  test('normalizes malformed SSE data without leaking provider details',
+      () async {
+    final client = OpenRouterClient(
+      keyStore: _FakeKeyStore('sk-or-v1-test'),
+      httpClient: MockClient(
+        (_) async => http.Response('data: nope\n\n', 200),
+      ),
+    );
+
+    expect(
+      () => client
+          .streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.')
+          .toList(),
+      throwsA(
+        predicate(
+          (error) =>
+              error is OpenRouterException &&
+              error.message == 'OpenRouter returned malformed streaming data',
+        ),
+      ),
     );
   });
 
