@@ -5,8 +5,8 @@ with the release APK from the `azerpg-release-apk` CI artifact.
 
 ```bash
 adb install -r app-release.apk
-adb shell pm clear com.example.azerpg
-adb shell am start -n com.example.azerpg/.MainActivity
+adb shell pm clear com.example.azerpg_client
+adb shell am start -n com.example.azerpg_client/.MainActivity
 ```
 
 Verify, with networking disabled or no backend configured:
