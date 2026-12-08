@@ -74,6 +74,8 @@ class LocalDatabase {
         table,
         {
           'id': id,
+          if (payload['campaign_id'] is String)
+            'campaign_id': payload['campaign_id'],
           'payload': jsonEncode(payload),
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         },
