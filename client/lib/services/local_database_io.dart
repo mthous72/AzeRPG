@@ -56,5 +56,29 @@ class LocalDatabase {
         .toList();
   }
 
+  Future<List<Map<String, dynamic>>> listCampaignItems(
+      String table, String campaignId) async {
+    final rows = await database.query(table,
+        where: 'campaign_id = ?', whereArgs: [campaignId], orderBy: 'updated_at ASC');
+    return rows
+        .map((row) => jsonDecode(row['payload']! as String) as Map<String, dynamic>)
+        .toList();
+  }
+
+  Future<void> putSetting(String key, Object value) async {
+    await database.insert('settings', {
+      'key': key,
+      'value': jsonEncode(value),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<T?> getSetting<T>(String key) async {
+    final rows = await database.query('settings',
+        columns: ['value'], where: 'key = ?', whereArgs: [key], limit: 1);
+    if (rows.isEmpty) return null;
+    return jsonDecode(rows.single['value']! as String) as T?;
+  }
+
   Future<void> close() => database.close();
 }
