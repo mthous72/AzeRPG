@@ -9,6 +9,7 @@ import 'screens/snapshot_restore_page.dart';
 import 'services/campaign_api_client.dart';
 import 'services/turn_stream_client.dart';
 import 'services/local_database.dart';
+import 'services/secure_key_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,6 +88,10 @@ class CampaignsPage extends StatelessWidget {
                                   baseUrl: const String.fromEnvironment(
                                       'AZERPG_API_URL',
                                       defaultValue: 'http://localhost:8000'),
+                                  providerMode: const String.fromEnvironment(
+                                      'AZERPG_PROVIDER_MODE',
+                                      defaultValue: 'direct'),
+                                  keyStore: FlutterSecureKeyStore(),
                                 ),
                               ),
                             ),
@@ -107,7 +112,12 @@ class CampaignsPage extends StatelessWidget {
                     builder: (_) => ResumeCampaignPage(
                       apiClient: CampaignApiClient(
                           baseUrl: baseUrl, localDatabase: localDatabase),
-                      streamClient: TurnStreamClient(baseUrl: baseUrl),
+                      streamClient: TurnStreamClient(
+                        baseUrl: baseUrl,
+                        providerMode: const String.fromEnvironment(
+                            'AZERPG_PROVIDER_MODE', defaultValue: 'direct'),
+                        keyStore: FlutterSecureKeyStore(),
+                      ),
                     ),
                   ));
                 },
