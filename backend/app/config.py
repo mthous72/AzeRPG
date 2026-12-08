@@ -27,8 +27,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
-        if self.provider_mode not in {"direct", "backend"}:
-            raise ValueError("AZERPG_PROVIDER_MODE must be 'direct' or 'backend'")
+        if self.provider_mode not in {"direct", "backend", "mock"}:
+            raise ValueError("AZERPG_PROVIDER_MODE must be 'direct', 'backend', or 'mock'")
         if self.environment in {"production", "prod"}:
             if self.provider_mode == "backend" and not self.openrouter_api_key:
                 raise ValueError(
