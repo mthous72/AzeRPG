@@ -16,8 +16,9 @@ from app.domain.schemas import (
     SourceFormat,
 )
 
-_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$")
-_FIELD = re.compile(r"^\s*(?:[-*]\s*)?([^:]+):\s*(.*?)\s*$")
+# Untrusted input: avoid regexes with overlapping quantifiers, which backtrack
+# quadratically on long lines. Match only the heading marker; trim with str.strip.
+_HEADING = re.compile(r"#{1,6}\s")
 
 
 class MarkdownCharacterParser:
@@ -139,17 +140,33 @@ class MarkdownCharacterParser:
         heading: str | None = None
         body: list[str] = []
         for line in markdown.splitlines():
-            match = _HEADING.match(line)
-            if match:
+            title = self._heading(line)
+            if title is not None:
                 if heading is not None:
                     sections.append((heading, "\n".join(body).strip()))
-                heading = match.group(1)
+                heading = title
                 body = []
             elif heading is not None:
                 body.append(line)
         if heading is not None:
             sections.append((heading, "\n".join(body).strip()))
         return sections
+
+    def _heading(self, line: str) -> str | None:
+        match = _HEADING.match(line)
+        if match is None:
+            return None
+        title = line[match.end():].strip()
+        return title or None
+
+    def _field(self, line: str) -> tuple[str, str] | None:
+        text = line.strip()
+        if text[:1] in ("-", "*"):
+            text = text[1:].lstrip()
+        key, separator, value = text.partition(":")
+        if not separator or not key:
+            return None
+        return key, value.strip()
 
     def _normalize(self, value: str) -> str:
         return re.sub(r"[^a-z0-9 ]", "", value.lower()).strip()
@@ -168,9 +185,9 @@ class MarkdownCharacterParser:
     def _stat_fields(self, value: str) -> dict[str, str]:
         fields: dict[str, str] = {}
         for line in value.splitlines():
-            match = _FIELD.match(line)
-            if match:
-                fields[self._normalize(match.group(1))] = match.group(2)
+            field = self._field(line)
+            if field is not None:
+                fields[self._normalize(field[0])] = field[1]
         return fields
 
     def _mechanical(self, values: dict[str, str], diagnostics: list[CardDiagnostic]) -> MechanicalState | None:

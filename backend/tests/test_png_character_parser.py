@@ -5,8 +5,13 @@ from app.domain.schemas import SourceFormat
 from app.importers.png_character import PNGCharacterParser
 
 
+def _chunk(chunk_type: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(chunk_type + data)
+    return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
+
+
 def _png(chunk_type: bytes, data: bytes) -> bytes:
-    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(data)) + chunk_type + data + b"\x00\x00\x00\x00" + struct.pack(">I", 0) + b"IEND" + b"\x00\x00\x00\x00"
+    return b"\x89PNG\r\n\x1a\n" + _chunk(chunk_type, data) + _chunk(b"IEND", b"")
 
 
 def test_png_parser_extracts_json_text_and_preserves_source() -> None:
