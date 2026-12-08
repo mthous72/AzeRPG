@@ -63,6 +63,12 @@ class _FakeClient implements OpenRouterClient {
       '';
 
   @override
+  Stream<String> streamGenerate({
+    required String systemPrompt,
+    required String userMessage,
+  }) async* {}
+
+  @override
   Future<bool> testConnection() async {
     if (shouldFail) {
       throw const OpenRouterException('OpenRouter request failed');
