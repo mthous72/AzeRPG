@@ -185,7 +185,7 @@ class TurnStreamClient {
       'player_input': playerInput,
       'narration': narration,
       'recap':
-          'Offline recap: ${existing.length + 1} turn${existing.length == 0 ? '' : 's'} recorded.',
+          'Offline recap: ${existing.length + 1} turn${existing.isEmpty ? '' : 's'} recorded.',
     });
     lastRequestId = id;
     for (final chunk in [
