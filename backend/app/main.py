@@ -1,12 +1,15 @@
+import hashlib
 import json
 from collections.abc import AsyncIterator, Generator
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .api.characters import character_router
@@ -51,6 +54,7 @@ from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
 from .storage.characters import CharacterRepository
 from .storage.database import Database
+from .storage.models import CampaignRecord, TurnRecord
 from .storage.repositories import CampaignRepository, OutlineRepository, SnapshotRepository
 from .storage.turns import TurnRepository
 
@@ -75,6 +79,7 @@ class PacingSuggestionRequest(BaseModel):
 
 
 class TurnRequest(BaseModel):
+    turn_id: UUID | None = None
     player_input: str = Field(min_length=1, max_length=10000)
     scene: Scene | None = None
     beat: Beat | None = None
@@ -133,6 +138,17 @@ class HealthResponse(BaseModel):
     environment: str
 
 
+class CampaignSummaryResponse(BaseModel):
+    id: UUID
+    title: str
+
+
+class TurnHistoryResponse(BaseModel):
+    id: UUID
+    player_input: str
+    narration: str
+
+
 class CreateCampaignRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     premise: str = ""
@@ -160,6 +176,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
             allow_methods=["*"],
             allow_headers=["*"],
+            expose_headers=["X-Request-ID"],
         )
     app.state.database = database
     app.state.llm_provider = (
@@ -221,6 +238,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
         )
         CampaignRepository(session).save(campaign)
         return campaign
+
+    @app.get("/api/v1/campaigns", response_model=list[CampaignSummaryResponse])
+    async def list_campaigns(
+        session: Annotated[Session, Depends(get_session)],
+    ) -> list[CampaignSummaryResponse]:
+        return [
+            CampaignSummaryResponse(id=campaign.id, title=campaign.title)
+            for campaign in CampaignRepository(session).list_all()
+        ]
 
     @app.get("/api/v1/campaigns/{campaign_id}", response_model=Campaign)
     async def get_campaign(
@@ -336,6 +362,17 @@ def create_app(database_url: str | None = None) -> FastAPI:
             text=assembly.text,
         )
 
+    @app.get("/api/v1/campaigns/{campaign_id}/turns", response_model=list[TurnHistoryResponse])
+    async def list_turns(
+        campaign_id: UUID,
+        session: Annotated[Session, Depends(get_session)],
+    ) -> list[TurnHistoryResponse]:
+        find_campaign(campaign_id, session)
+        return [
+            TurnHistoryResponse(id=turn.id, player_input=turn.player_input, narration=turn.narration)
+            for turn in TurnRepository(session).list_for_campaign(campaign_id)
+        ]
+
     @app.post(
         "/api/v1/campaigns/{campaign_id}/recap",
         response_model=SessionRecap,
@@ -431,14 +468,55 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def stream_turn(
         campaign_id: UUID,
         request: TurnRequest,
+        http_request: Request,
         session: Annotated[Session, Depends(get_session)],
     ) -> StreamingResponse:
         campaign = find_campaign(campaign_id, session)
+        request_body = await http_request.json()
+        request_body.pop("turn_id", None)
+        request_fingerprint = hashlib.sha256(
+            json.dumps(request_body, sort_keys=True).encode()
+        ).hexdigest()
+        if request.turn_id is not None:
+            existing = session.get(TurnRecord, str(request.turn_id))
+            if existing is not None:
+                stored = Turn.model_validate(existing.payload)
+                if (
+                    stored.campaign_id != campaign_id
+                    or (stored.request_fingerprint is not None
+                        and stored.request_fingerprint != request_fingerprint)
+                    or (stored.request_fingerprint is None
+                        and stored.player_input != request.player_input.strip())
+                ):
+                    raise HTTPException(status_code=409, detail="Turn ID was already used for a different action")
+
+                async def replay() -> AsyncIterator[str]:
+                    yield f"data: {json.dumps({'text': stored.narration})}\n\n"
+                    yield f"event: complete\ndata: {json.dumps({'turn_id': str(stored.id)})}\n\n"
+
+                return StreamingResponse(replay(), media_type="text/event-stream")
         provider: LLMProvider | None = app.state.llm_provider
         if provider is None:
             raise HTTPException(status_code=503, detail="OpenRouter is not configured")
 
         def apply_turn(turn: Turn) -> Turn:
+            # Acquire a write lock before reading state, so concurrent turns
+            # apply to the latest campaign and commit together with their turn.
+            session.execute(
+                update(CampaignRecord)
+                .where(CampaignRecord.id == str(campaign_id))
+                .values(id=CampaignRecord.id)
+            )
+            session.expire_all()
+            existing_turn = session.get(TurnRecord, str(turn.id))
+            if existing_turn is not None:
+                stored = Turn.model_validate(existing_turn.payload)
+                if (stored.campaign_id != campaign_id
+                        or stored.request_fingerprint != request_fingerprint):
+                    session.rollback()
+                    raise TurnGenerationError("Turn ID was already used for a different action")
+                session.rollback()
+                return stored
             current_campaign = find_campaign(campaign_id, session)
             current_state = current_campaign.primary_npc_state or NPCState(
                 character_id=current_campaign.primary_npc_id
@@ -462,6 +540,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             finalized_turn = turn.model_copy(
                 update={
                     "applied_update_ids": applied_update_ids,
+                    "request_fingerprint": request_fingerprint,
                     "rules_results": rule_results,
                     "outcomes": [
                         {
@@ -472,10 +551,19 @@ def create_app(database_url: str | None = None) -> FastAPI:
                     ],
                 }
             )
-            CampaignRepository(session).save(
-                current_campaign.model_copy(update={"primary_npc_state": next_state})
-            )
-            return TurnRepository(session).save(finalized_turn)
+            try:
+                # Insert first so a duplicate id cannot commit campaign changes.
+                TurnRepository(session).save(finalized_turn, commit=False)
+                session.flush()
+                CampaignRepository(session).save(
+                    current_campaign.model_copy(update={"primary_npc_state": next_state}),
+                    commit=False,
+                )
+                session.commit()
+            except (IntegrityError, ValueError) as exc:
+                session.rollback()
+                raise TurnGenerationError("This turn is already being processed; reload to recover") from exc
+            return finalized_turn
 
         generator = TurnGenerator(
             provider,
@@ -491,11 +579,14 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
         async def events() -> AsyncIterator[str]:
             try:
-                async for chunk in generator.stream(campaign, request.player_input):
+                async for chunk in generator.stream(campaign, request.player_input, request.turn_id):
                     yield f"data: {json.dumps({'text': chunk})}\n\n"
                 turns = TurnRepository(session).list_for_campaign(campaign_id)
                 if turns:
-                    turn = turns[-1]
+                    turn = next(
+                        (item for item in turns if item.id == request.turn_id),
+                        turns[-1],
+                    )
                     outcomes: list[str] = []
                     if turn.applied_update_ids:
                         outcomes.append(
@@ -506,7 +597,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
                             f"Resolved deterministic rules: {len(turn.rules_results)}"
                         )
                     if outcomes:
-                        yield f"data: {json.dumps({'text': '__AZERPG_STATE__:' + '; '.join(outcomes)})}\\n\\n"
+                        yield f"data: {json.dumps({'text': '__AZERPG_STATE__:' + '; '.join(outcomes)})}\n\n"
+                yield f"event: complete\ndata: {json.dumps({'turn_id': str(request.turn_id) if request.turn_id else None})}\n\n"
             except TurnGenerationError as exc:
                 yield generator.error_event(str(exc))
 

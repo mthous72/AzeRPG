@@ -49,6 +49,18 @@ class CampaignApiClient {
   final String baseUrl;
   final http.Client _httpClient;
 
+  Future<List<CampaignSummary>> listCampaigns() async {
+    final response = await _httpClient
+        .get(Uri.parse('$baseUrl/api/v1/campaigns'))
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw CampaignApiException(_message(response));
+    }
+    return (jsonDecode(response.body) as List<dynamic>)
+        .map((item) => CampaignSummary.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,

@@ -4,6 +4,7 @@ import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
 import 'screens/outline_review_page.dart';
+import 'screens/resume_campaign_page.dart';
 import 'screens/snapshot_restore_page.dart';
 import 'services/campaign_api_client.dart';
 import 'services/turn_stream_client.dart';
@@ -39,124 +40,142 @@ class CampaignsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('AzeRPG')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilledButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CampaignSettingsPage(
-                      onSave: (_) {},
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Campaign settings'),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CampaignCreationPage(
-                      apiClient: CampaignApiClient(
-                        baseUrl: const String.fromEnvironment('AZERPG_API_URL',
-                            defaultValue: 'http://localhost:8000'),
+      body: SingleChildScrollView(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CampaignSettingsPage(
+                        onSave: (_) {},
                       ),
-                      onCreated: (campaign) {
-                        Navigator.of(context).pop();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ConversationPage(
-                              campaignId: campaign.id,
-                              streamClient: TurnStreamClient(
-                                baseUrl: const String.fromEnvironment(
-                                    'AZERPG_API_URL',
-                                    defaultValue: 'http://localhost:8000'),
+                    ),
+                  );
+                },
+                child: const Text('Campaign settings'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CampaignCreationPage(
+                        apiClient: CampaignApiClient(
+                          baseUrl: const String.fromEnvironment(
+                              'AZERPG_API_URL',
+                              defaultValue: 'http://localhost:8000'),
+                        ),
+                        onCreated: (campaign) {
+                          rememberCampaign(campaign);
+                          Navigator.of(context).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ConversationPage(
+                                campaignId: campaign.id,
+                                streamClient: TurnStreamClient(
+                                  baseUrl: const String.fromEnvironment(
+                                      'AZERPG_API_URL',
+                                      defaultValue: 'http://localhost:8000'),
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                );
-              },
-              child: const Text('New campaign'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).pushNamed('/play');
-              },
-              child: const Text('Play'),
-            ),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pushNamed('/characters'),
-              child: const Text('Characters'),
-            ),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pushNamed('/journal'),
-              child: const Text('Journal'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => OutlineReviewPage(
-                      acts: [
-                        OutlineAct(
-                          title: 'Example Act',
-                          purpose: 'Review a generated campaign outline.',
-                          scenes: [
-                            OutlineScene(
-                              title: 'First scene',
-                              objective: 'Establish the opening situation.',
-                              beats: [
-                                OutlineBeat(
-                                  title: 'The first choice',
-                                  objective: 'Make a meaningful decision.',
-                                  playerSummary:
-                                      'A meaningful decision awaits.',
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
-                      onApprove: () {},
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Review outline'),
-            ),
-            OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SnapshotRestorePage(
-                      campaignId: 'demo',
-                      apiClient: CampaignApiClient(
-                        baseUrl: const String.fromEnvironment('AZERPG_API_URL',
-                            defaultValue: 'http://localhost:8000'),
+                          );
+                        },
                       ),
                     ),
-                  ),
-                );
-              },
-              child: const Text('Restore snapshot'),
-            ),
-            OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).pushNamed('/settings');
-              },
-              child: const Text('OpenRouter settings'),
-            ),
-          ],
+                  );
+                },
+                child: const Text('New campaign'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () {
+                  const baseUrl = String.fromEnvironment('AZERPG_API_URL',
+                      defaultValue: 'http://localhost:8000');
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => ResumeCampaignPage(
+                      apiClient: CampaignApiClient(baseUrl: baseUrl),
+                      streamClient: TurnStreamClient(baseUrl: baseUrl),
+                    ),
+                  ));
+                },
+                child: const Text('Resume campaign'),
+              ),
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).pushNamed('/play');
+                },
+                child: const Text('Play'),
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).pushNamed('/characters'),
+                child: const Text('Characters'),
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).pushNamed('/journal'),
+                child: const Text('Journal'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => OutlineReviewPage(
+                        acts: [
+                          OutlineAct(
+                            title: 'Example Act',
+                            purpose: 'Review a generated campaign outline.',
+                            scenes: [
+                              OutlineScene(
+                                title: 'First scene',
+                                objective: 'Establish the opening situation.',
+                                beats: [
+                                  OutlineBeat(
+                                    title: 'The first choice',
+                                    objective: 'Make a meaningful decision.',
+                                    playerSummary:
+                                        'A meaningful decision awaits.',
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                        onApprove: () {},
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Review outline'),
+              ),
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SnapshotRestorePage(
+                        campaignId: 'demo',
+                        apiClient: CampaignApiClient(
+                          baseUrl: const String.fromEnvironment(
+                              'AZERPG_API_URL',
+                              defaultValue: 'http://localhost:8000'),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Restore snapshot'),
+              ),
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).pushNamed('/settings');
+                },
+                child: const Text('OpenRouter settings'),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -12,7 +12,7 @@ class TurnRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def save(self, turn: Turn) -> Turn:
+    def save(self, turn: Turn, *, commit: bool = True) -> Turn:
         existing = self.session.get(TurnRecord, str(turn.id))
         if existing is not None:
             stored = Turn.model_validate(existing.payload)
@@ -26,7 +26,7 @@ class TurnRepository:
             narration=turn.narration,
             payload=turn.model_dump(mode="json"),
         )
-        self.session.merge(record)
+        self.session.add(record)
         for result in turn.rules_results:
             self.session.add(
                 RuleOutcomeRecord(
@@ -37,7 +37,8 @@ class TurnRepository:
                     created_at=turn.created_at,
                 )
             )
-        self.session.commit()
+        if commit:
+            self.session.commit()
         return turn
 
     def list_for_campaign(self, campaign_id: UUID) -> list[Turn]:

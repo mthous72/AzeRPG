@@ -13,7 +13,7 @@ class CampaignRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def save(self, campaign: Campaign) -> Campaign:
+    def save(self, campaign: Campaign, *, commit: bool = True) -> Campaign:
         record = CampaignRecord(
             id=str(campaign.id),
             schema_version=campaign.schema_version,
@@ -21,8 +21,15 @@ class CampaignRepository:
             payload=campaign.model_dump(mode="json"),
         )
         self.session.merge(record)
-        self.session.commit()
+        if commit:
+            self.session.commit()
         return campaign
+
+    def list_all(self) -> list[Campaign]:
+        records = self.session.scalars(
+            select(CampaignRecord).order_by(CampaignRecord.created_at.desc())
+        ).all()
+        return [Campaign.model_validate(record.payload) for record in records]
 
     def get(self, campaign_id: UUID) -> Campaign | None:
         record = self.session.scalar(
