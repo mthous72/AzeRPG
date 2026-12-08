@@ -5,7 +5,7 @@
 | Target | Status | Release validation |
 | --- | --- | --- |
 | Android  arm64/armv7 | Supported | GitHub Actions `build-apk` produces a release APK |
-| Linux desktop | Planned validation | Generate with `flutter create --platforms=linux .`, then `flutter build linux --release` |
+| Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
 | Windows desktop | Planned validation | Generate with `flutter create --platforms=windows .`, then `flutter build windows --release` |
 | macOS desktop | Planned validation | Generate with `flutter create --platforms=macos .`, then `flutter build macos --release` |
 
