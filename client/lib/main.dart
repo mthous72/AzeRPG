@@ -90,7 +90,7 @@ class CampaignsPage extends StatelessWidget {
                                       defaultValue: 'http://localhost:8000'),
                                   providerMode: const String.fromEnvironment(
                                       'AZERPG_PROVIDER_MODE',
-                                      defaultValue: 'direct'),
+                                      defaultValue: 'offline'),
                                   keyStore: FlutterSecureKeyStore(),
                                 ),
                               ),
@@ -116,7 +116,7 @@ class CampaignsPage extends StatelessWidget {
                         baseUrl: baseUrl,
                         providerMode: const String.fromEnvironment(
                             'AZERPG_PROVIDER_MODE',
-                            defaultValue: 'direct'),
+                            defaultValue: 'offline'),
                         keyStore: FlutterSecureKeyStore(),
                       ),
                     ),

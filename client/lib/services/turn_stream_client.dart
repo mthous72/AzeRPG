@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'diagnostic_logger.dart';
+import 'local_database.dart';
 import 'secure_key_store.dart';
 
 class TurnStreamException implements Exception {
@@ -20,15 +21,18 @@ class TurnStreamClient {
     DiagnosticLogger? logger,
     this.providerMode = 'direct',
     SecureKeyStore? keyStore,
+    LocalDatabase? localDatabase,
   })  : _httpClient = httpClient ?? http.Client(),
         _logger = logger ?? const DiagnosticLogger(),
-        _keyStore = keyStore;
+        _keyStore = keyStore,
+        _localDatabase = localDatabase ?? LocalDatabase.current;
 
   final String baseUrl;
   final http.Client _httpClient;
   final DiagnosticLogger _logger;
   final String providerMode;
   final SecureKeyStore? _keyStore;
+  final LocalDatabase? _localDatabase;
   String? lastRequestId;
 
   Stream<String> streamTurn({
@@ -36,6 +40,11 @@ class TurnStreamClient {
     required String playerInput,
     String? turnId,
   }) async* {
+    if (providerMode == 'offline') {
+      yield* _streamOfflineTurn(
+          campaignId: campaignId, playerInput: playerInput, turnId: turnId);
+      return;
+    }
     late http.StreamedResponse response;
     try {
       final requestId = _requestId();
@@ -121,6 +130,12 @@ class TurnStreamClient {
   }
 
   Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
+    if (providerMode == 'offline') {
+      final rows =
+          await (_localDatabase?.listCampaignItems('turns', campaignId) ??
+              Future.value(const <Map<String, dynamic>>[]));
+      return rows;
+    }
     final response = await _httpClient
         .get(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/turns'))
         .timeout(const Duration(seconds: 15));
@@ -132,6 +147,11 @@ class TurnStreamClient {
   }
 
   Future<String> loadRecap(String campaignId) async {
+    if (providerMode == 'offline') {
+      final turns = await loadTurns(campaignId);
+      if (turns.isEmpty) return 'No turns have been played yet.';
+      return 'Offline recap: ${turns.length} turn${turns.length == 1 ? '' : 's'} recorded.';
+    }
     final response = await _httpClient
         .post(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/recap'),
             headers: {'Content-Type': 'application/json'}, body: '{}')
@@ -144,4 +164,35 @@ class TurnStreamClient {
   }
 
   String _requestId() => DateTime.now().microsecondsSinceEpoch.toString();
+
+  Stream<String> _streamOfflineTurn({
+    required String campaignId,
+    required String playerInput,
+    String? turnId,
+  }) async* {
+    final database = _localDatabase;
+    if (database == null) {
+      throw const TurnStreamException('Offline storage is not available');
+    }
+    final existing = await database.listCampaignItems('turns', campaignId);
+    final id = turnId ?? _requestId();
+    final narration =
+        'Offline turn ${existing.length + 1}: the world responds to "$playerInput".';
+    await database.put('turns', id, {
+      'id': id,
+      'campaign_id': campaignId,
+      'sequence': existing.length + 1,
+      'player_input': playerInput,
+      'narration': narration,
+      'recap':
+          'Offline recap: ${existing.length + 1} turn${existing.length == 0 ? '' : 's'} recorded.',
+    });
+    lastRequestId = id;
+    for (final chunk in [
+      narration.substring(0, narration.length ~/ 2),
+      narration.substring(narration.length ~/ 2)
+    ]) {
+      yield chunk;
+    }
+  }
 }
