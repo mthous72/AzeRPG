@@ -84,6 +84,7 @@ class CampaignsPage extends StatelessWidget {
                             MaterialPageRoute<void>(
                               builder: (_) => ConversationPage(
                                 campaignId: campaign.id,
+                                localDatabase: localDatabase,
                                 streamClient: TurnStreamClient(
                                   baseUrl: const String.fromEnvironment(
                                       'AZERPG_API_URL',
@@ -112,6 +113,7 @@ class CampaignsPage extends StatelessWidget {
                     builder: (_) => ResumeCampaignPage(
                       apiClient: CampaignApiClient(
                           baseUrl: baseUrl, localDatabase: localDatabase),
+                      localDatabase: localDatabase,
                       streamClient: TurnStreamClient(
                         baseUrl: baseUrl,
                         providerMode: const String.fromEnvironment(
