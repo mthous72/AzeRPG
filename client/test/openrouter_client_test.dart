@@ -54,7 +54,7 @@ void main() {
       baseUrl: 'https://example.test/api/v1',
       httpClient: MockClient((request) async {
         sentRequest = request;
-        requestBody = (request as http.Request).body;
+        requestBody = request.body;
         return http.Response(
           'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\n'
           'data: {"choices":[{"delta":{"content":" world"}}]}\n\n'
