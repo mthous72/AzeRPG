@@ -1,14 +1,18 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
+import 'screens/openrouter_settings_page.dart';
 import 'screens/outline_review_page.dart';
 import 'screens/resume_campaign_page.dart';
-import 'screens/snapshot_restore_page.dart';
 import 'services/campaign_api_client.dart';
 import 'services/turn_stream_client.dart';
 import 'services/local_database.dart';
+import 'services/openrouter_client.dart';
+import 'services/openrouter_connection_controller.dart';
 import 'services/secure_key_store.dart';
 
 Future<void> main() async {
@@ -29,11 +33,11 @@ class AzeRpgApp extends StatelessWidget {
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
       home: CampaignsPage(localDatabase: localDatabase),
       routes: {
-        '/campaigns': (_) => const CampaignsPage(),
+        '/campaigns': (_) => CampaignsPage(localDatabase: localDatabase),
         '/play': (_) => const ShellPlaceholderPage(title: 'Play'),
         '/characters': (_) => const ShellPlaceholderPage(title: 'Characters'),
         '/journal': (_) => const ShellPlaceholderPage(title: 'Journal'),
-        '/settings': (_) => const ShellPlaceholderPage(title: 'Settings'),
+        '/settings': (_) => const _OpenRouterSettingsRoute(),
       },
     );
   }
@@ -78,7 +82,7 @@ class CampaignsPage extends StatelessWidget {
                           localDatabase: localDatabase,
                         ),
                         onCreated: (campaign) {
-                          rememberCampaign(campaign);
+                          unawaited(rememberCampaign(campaign));
                           Navigator.of(context).pop();
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
@@ -175,24 +179,6 @@ class CampaignsPage extends StatelessWidget {
               ),
               OutlinedButton(
                 onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => SnapshotRestorePage(
-                        campaignId: 'demo',
-                        apiClient: CampaignApiClient(
-                          baseUrl: const String.fromEnvironment(
-                              'AZERPG_API_URL',
-                              defaultValue: 'http://localhost:8000'),
-                          localDatabase: localDatabase,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('Restore snapshot'),
-              ),
-              OutlinedButton(
-                onPressed: () {
                   Navigator.of(context).pushNamed('/settings');
                 },
                 child: const Text('OpenRouter settings'),
@@ -219,4 +205,37 @@ class ShellPlaceholderPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Owns the connection controller so it is disposed with the route.
+class _OpenRouterSettingsRoute extends StatefulWidget {
+  const _OpenRouterSettingsRoute();
+
+  @override
+  State<_OpenRouterSettingsRoute> createState() =>
+      _OpenRouterSettingsRouteState();
+}
+
+class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
+  late final OpenRouterConnectionController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final keyStore = FlutterSecureKeyStore();
+    _controller = OpenRouterConnectionController(
+      keyStore: keyStore,
+      client: OpenRouterClient(keyStore: keyStore),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      OpenRouterSettingsPage(controller: _controller);
 }

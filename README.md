@@ -2,8 +2,6 @@
 
 AzeRPG is an Android-first, AI-directed tabletop roleplaying application. It pairs a Flutter client with a FastAPI campaign engine, OpenRouter model access, SX-5 roleplay context, adaptive campaign planning, D&D-style narrative mechanics, and persistent NPC continuity.
 
-<!-- CI trigger: harmless documentation change used to verify GitHub Actions. -->
-
 ## Current status
 
 The backend foundation and Flutter client shell are implemented and covered by automated tests and GitHub Actions. CI validates the web client before the Android packaging job, so the first client milestone can be tested without building Android locally.
