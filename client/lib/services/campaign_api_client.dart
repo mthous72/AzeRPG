@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'local_database.dart';
+
 class CampaignApiException implements Exception {
   const CampaignApiException(this.message);
 
@@ -43,13 +45,22 @@ class CampaignSnapshot {
 }
 
 class CampaignApiClient {
-  CampaignApiClient({required this.baseUrl, http.Client? httpClient})
-      : _httpClient = httpClient ?? http.Client();
+  CampaignApiClient(
+      {required this.baseUrl,
+      http.Client? httpClient,
+      LocalDatabase? localDatabase})
+      : _httpClient = httpClient ?? http.Client(),
+        _localDatabase = localDatabase ?? LocalDatabase.current;
 
   final String baseUrl;
   final http.Client _httpClient;
+  final LocalDatabase? _localDatabase;
 
   Future<List<CampaignSummary>> listCampaigns() async {
+    if (_localDatabase != null) {
+      final rows = await _localDatabase.list('campaigns');
+      return rows.map(CampaignSummary.fromJson).toList();
+    }
     final response = await _httpClient
         .get(Uri.parse('$baseUrl/api/v1/campaigns'))
         .timeout(const Duration(seconds: 15));
@@ -67,6 +78,18 @@ class CampaignApiClient {
     required String userCharacterId,
     required String primaryNpcId,
   }) async {
+    if (_localDatabase != null) {
+      final id = DateTime.now().microsecondsSinceEpoch.toString();
+      final payload = {
+        'id': id,
+        'title': title,
+        'premise': premise,
+        'user_character_id': userCharacterId,
+        'primary_npc_id': primaryNpcId,
+      };
+      await _localDatabase.put('campaigns', id, payload);
+      return CampaignSummary.fromJson(payload);
+    }
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/v1/campaigns'),
       headers: {'Content-Type': 'application/json'},
@@ -90,6 +113,9 @@ class CampaignApiClient {
     required String content,
     required String sourceName,
   }) async {
+    if (_localDatabase != null && format == 'json') {
+      return _previewLocalJson(content, sourceName);
+    }
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/v1/characters/preview'),
       headers: {'Content-Type': 'application/json'},
@@ -107,6 +133,15 @@ class CampaignApiClient {
     required String name,
     required String description,
   }) async {
+    if (_localDatabase != null) {
+      final updated = Map<String, dynamic>.from(card);
+      updated['name'] = name.trim();
+      updated['description'] = description.trim();
+      final result = Map<String, dynamic>.from(card);
+      result['character'] = updated;
+      result['diagnostics'] = <dynamic>[];
+      return result;
+    }
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/v1/characters/repair'),
       headers: {'Content-Type': 'application/json'},
@@ -123,6 +158,13 @@ class CampaignApiClient {
     required Map<String, dynamic> character,
     required String expectedRole,
   }) async {
+    if (_localDatabase != null) {
+      final id = character['id'] as String? ??
+          DateTime.now().microsecondsSinceEpoch.toString();
+      final saved = Map<String, dynamic>.from(character)..['id'] = id;
+      await _localDatabase.put('characters', id, saved);
+      return saved;
+    }
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/v1/characters'),
       headers: {'Content-Type': 'application/json'},
@@ -170,5 +212,51 @@ class CampaignApiClient {
     } catch (_) {
       return 'Campaign server returned HTTP ${response.statusCode}';
     }
+  }
+
+  Map<String, dynamic> _previewLocalJson(String content, String sourceName) {
+    final payload = jsonDecode(content);
+    if (payload is! Map<String, dynamic>) {
+      throw const CampaignApiException(
+          'JSON character card must contain an object');
+    }
+    final source = payload['data'] is Map<String, dynamic>
+        ? payload['data'] as Map<String, dynamic>
+        : payload;
+    final name =
+        (source['name'] ?? source['character_name'] ?? source['char_name'])
+            ?.toString()
+            .trim();
+    final role = (source['role'] ?? source['type'] ?? source['character_type'])
+        ?.toString()
+        .toLowerCase();
+    final normalizedRole =
+        role == 'user' || role == 'player' || role == 'pc' ? 'user' : 'npc';
+    final description =
+        (source['description'] ?? source['bio'] ?? source['backstory'] ?? '')
+            .toString();
+    return {
+      'character': {
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'name': name?.isNotEmpty == true ? name : 'Unnamed character',
+        'role': normalizedRole,
+        'description': description,
+        'aliases': <String>[],
+        'goals': <String>[],
+        'personality':
+            source['personality'] is List ? source['personality'] : <String>[],
+        'extensions': payload['extensions'] ?? <String, dynamic>{},
+        'provenance': {'source_format': 'json', 'source_name': sourceName},
+      },
+      'diagnostics': role == null
+          ? [
+              {
+                'code': 'ambiguous_role',
+                'severity': 'warning',
+                'message': 'Role is missing; confirm the selected role.'
+              }
+            ]
+          : <dynamic>[],
+    };
   }
 }

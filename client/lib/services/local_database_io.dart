@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:path/path.dart' as path;
@@ -7,6 +8,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// The versioned local persistence boundary used by standalone builds.
 class LocalDatabase {
   LocalDatabase._(this.database);
+
+  static LocalDatabase? current;
 
   final Database database;
 
@@ -28,7 +31,29 @@ class LocalDatabase {
       await db.execute(
           'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)');
     });
-    return LocalDatabase._(database);
+    final local = LocalDatabase._(database);
+    current = local;
+    return local;
+  }
+
+  Future<void> put(
+      String table, String id, Map<String, dynamic> payload) async {
+    await database.insert(
+        table,
+        {
+          'id': id,
+          'payload': jsonEncode(payload),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<Map<String, dynamic>>> list(String table) async {
+    final rows = await database.query(table, orderBy: 'updated_at DESC');
+    return rows
+        .map((row) =>
+            jsonDecode(row['payload']! as String) as Map<String, dynamic>)
+        .toList();
   }
 
   Future<void> close() => database.close();
