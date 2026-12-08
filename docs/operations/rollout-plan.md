@@ -6,6 +6,14 @@ Local → CI → Development → Staging → Android internal testing → Beta �
 
 Use separate configuration and data stores for each environment. AzeRPG does not own or deploy an OpenRouter credential; every user supplies their own key. Apply versioned migrations before application rollout and verify backups before production changes.
 
+## First-session release gate
+
+Before milestone exit, run `./scripts/first_session_smoke.sh` and confirm the `first-session-smoke`
+CI artifact. The deterministic mock path verifies character setup, campaign creation, one streamed
+turn, persistence, and reloadable history. For a local browser demo, run `./scripts/run_demo.sh`;
+Chrome is the supported pre-Android target. This gate uses no production credentials and does not
+require an Android build.
+
 Native clients use OS-backed secure storage. Android uses Android Keystore-backed storage. Desktop uses the platform credential vault where available. Web storage is explicitly labeled lower security and must not claim hardware-backed protection.
 
 Monitor generation latency, token usage, provider failures, state-validation failures, reconnects, crashes, key-validation failures, and snapshot restore failures. Redact authorization headers and key-like values from all logs and telemetry. Production releases require a rollback procedure and a tested recovery path.

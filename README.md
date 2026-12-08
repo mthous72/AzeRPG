@@ -46,6 +46,24 @@ The backend foundation and Flutter client shell are implemented and covered by a
 
 ## Development and testing
 
+### First-session demo gate
+
+Start a credential-free mock backend and Flutter web client with:
+
+```bash
+./scripts/run_demo.sh
+```
+
+Run the release smoke gate for character setup, campaign creation, streamed narration, persistence,
+and reloadable history with:
+
+```bash
+./scripts/first_session_smoke.sh
+```
+
+CI publishes the output as the `first-session-smoke` artifact. Chrome is the supported pre-Android
+target; no production credential or Android build is required.
+
 ### Configuration
 
 The backend reads configuration from environment variables prefixed with `AZERPG_`.

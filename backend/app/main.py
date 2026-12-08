@@ -50,6 +50,7 @@ from .engine.rules import NarrativeCheckEngine
 from .engine.snapshots import state_digest
 from .engine.turns import TurnGenerationError, TurnGenerator
 from .observability import RequestLoggingMiddleware, configure_logging
+from .providers.mock import MockLLMProvider
 from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
 from .storage.characters import CharacterRepository
@@ -180,7 +181,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
         )
     app.state.database = database
     app.state.llm_provider = (
-        OpenRouterLLMProvider(
+        MockLLMProvider("The shrine glows.", chunk_size=12)
+        if settings.provider_mode == "mock"
+        else OpenRouterLLMProvider(
             settings.openrouter_api_key,
             base_url=settings.openrouter_base_url,
             model=settings.openrouter_model,

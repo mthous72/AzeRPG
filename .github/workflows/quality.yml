@@ -22,6 +22,18 @@ jobs:
       - run: ruff check .
       - run: mypy app
       - run: pytest
+      - name: Run first-session smoke gate
+        run: ./scripts/first_session_smoke.sh
+        working-directory: .
+      - name: Save smoke output
+        if: always()
+        run: pytest tests/test_first_session_smoke.py -q | tee first-session-smoke.txt
+      - name: Upload smoke output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-session-smoke
+          path: backend/first-session-smoke.txt
 
   client:
     runs-on: ubuntu-latest
