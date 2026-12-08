@@ -8,21 +8,26 @@ import 'screens/resume_campaign_page.dart';
 import 'screens/snapshot_restore_page.dart';
 import 'services/campaign_api_client.dart';
 import 'services/turn_stream_client.dart';
+import 'services/local_database.dart';
 import 'services/secure_key_store.dart';
 
-void main() {
-  runApp(const AzeRpgApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final localDatabase = await LocalDatabase.open();
+  runApp(AzeRpgApp(localDatabase: localDatabase));
 }
 
 class AzeRpgApp extends StatelessWidget {
-  const AzeRpgApp({super.key});
+  const AzeRpgApp({this.localDatabase, super.key});
+
+  final LocalDatabase? localDatabase;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AzeRPG',
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      home: const CampaignsPage(),
+      home: CampaignsPage(localDatabase: localDatabase),
       routes: {
         '/campaigns': (_) => const CampaignsPage(),
         '/play': (_) => const ShellPlaceholderPage(title: 'Play'),
@@ -35,7 +40,9 @@ class AzeRpgApp extends StatelessWidget {
 }
 
 class CampaignsPage extends StatelessWidget {
-  const CampaignsPage({super.key});
+  const CampaignsPage({this.localDatabase, super.key});
+
+  final LocalDatabase? localDatabase;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +75,7 @@ class CampaignsPage extends StatelessWidget {
                           baseUrl: const String.fromEnvironment(
                               'AZERPG_API_URL',
                               defaultValue: 'http://localhost:8000'),
+                          localDatabase: localDatabase,
                         ),
                         onCreated: (campaign) {
                           rememberCampaign(campaign);
@@ -102,7 +110,8 @@ class CampaignsPage extends StatelessWidget {
                       defaultValue: 'http://localhost:8000');
                   Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => ResumeCampaignPage(
-                      apiClient: CampaignApiClient(baseUrl: baseUrl),
+                      apiClient: CampaignApiClient(
+                          baseUrl: baseUrl, localDatabase: localDatabase),
                       streamClient: TurnStreamClient(
                         baseUrl: baseUrl,
                         providerMode: const String.fromEnvironment(
@@ -172,6 +181,7 @@ class CampaignsPage extends StatelessWidget {
                           baseUrl: const String.fromEnvironment(
                               'AZERPG_API_URL',
                               defaultValue: 'http://localhost:8000'),
+                          localDatabase: localDatabase,
                         ),
                       ),
                     ),
