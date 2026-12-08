@@ -113,8 +113,12 @@ class CampaignApiClient {
     required String content,
     required String sourceName,
   }) async {
-    if (_localDatabase != null && format == 'json') {
-      return _previewLocalJson(content, sourceName);
+    if (_localDatabase != null) {
+      if (format == 'json') return _previewLocalJson(content, sourceName);
+      if (format == 'markdown')
+        return _previewLocalMarkdown(content, sourceName);
+      throw const CampaignApiException(
+          'PNG import requires the online parser in this build');
     }
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/v1/characters/preview'),
@@ -134,7 +138,11 @@ class CampaignApiClient {
     required String description,
   }) async {
     if (_localDatabase != null) {
-      final updated = Map<String, dynamic>.from(card);
+      final updated = Map<String, dynamic>.from(
+        card['character'] is Map<String, dynamic>
+            ? card['character'] as Map<String, dynamic>
+            : card,
+      );
       updated['name'] = name.trim();
       updated['description'] = description.trim();
       final result = Map<String, dynamic>.from(card);
@@ -249,6 +257,40 @@ class CampaignApiClient {
         'provenance': {'source_format': 'json', 'source_name': sourceName},
       },
       'diagnostics': role == null
+          ? [
+              {
+                'code': 'ambiguous_role',
+                'severity': 'warning',
+                'message': 'Role is missing; confirm the selected role.'
+              }
+            ]
+          : <dynamic>[],
+    };
+  }
+
+  Map<String, dynamic> _previewLocalMarkdown(
+      String content, String sourceName) {
+    final fields = <String, String>{};
+    for (final line in content.split('\n')) {
+      final match = RegExp(r'^\s*#?\s*([^:]+):\s*(.*)$').firstMatch(line);
+      if (match != null)
+        fields[match.group(1)!.trim().toLowerCase()] = match.group(2)!.trim();
+    }
+    final name = fields['name'] ?? fields['character'] ?? 'Unnamed character';
+    final role = (fields['role'] ?? '').toLowerCase();
+    return {
+      'character': {
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'name': name,
+        'role': role == 'user' || role == 'player' ? 'user' : 'npc',
+        'description': content,
+        'aliases': <String>[],
+        'goals': <String>[],
+        'personality': <String>[],
+        'extensions': <String, dynamic>{},
+        'provenance': {'source_format': 'markdown', 'source_name': sourceName},
+      },
+      'diagnostics': role.isEmpty
           ? [
               {
                 'code': 'ambiguous_role',
