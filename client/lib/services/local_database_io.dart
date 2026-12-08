@@ -29,6 +29,8 @@ class LocalDatabase {
           await db.execute(
               'CREATE TABLE turns (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
           await db.execute(
+              'CREATE TABLE snapshots (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+          await db.execute(
               'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)');
           await db.execute(
               'CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
@@ -36,6 +38,8 @@ class LocalDatabase {
           if (oldVersion < 2) {
             await db.execute(
                 'CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+            await db.execute(
+                'CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
             await db.execute(
                 'CREATE INDEX IF NOT EXISTS turns_campaign_id ON turns(campaign_id)');
           }
@@ -50,6 +54,7 @@ class LocalDatabase {
     try {
       database = await openStore();
     } catch (_) {
+      if (!await File(file).exists()) rethrow;
       final corrupt = '$file.corrupt-${DateTime.now().millisecondsSinceEpoch}';
       try {
         await File(file).rename(corrupt);
