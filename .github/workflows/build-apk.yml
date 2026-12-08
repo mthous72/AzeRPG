@@ -83,4 +83,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Build Linux release
+        env:
+          CXXFLAGS: -Wno-deprecated-literal-operator
         run: flutter build linux --release
