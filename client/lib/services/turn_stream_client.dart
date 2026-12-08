@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'diagnostic_logger.dart';
+import 'secure_key_store.dart';
 
 class TurnStreamException implements Exception {
   const TurnStreamException(this.message, {this.requestId});
@@ -17,12 +18,17 @@ class TurnStreamClient {
     required this.baseUrl,
     http.Client? httpClient,
     DiagnosticLogger? logger,
+    this.providerMode = 'direct',
+    SecureKeyStore? keyStore,
   })  : _httpClient = httpClient ?? http.Client(),
-        _logger = logger ?? const DiagnosticLogger();
+        _logger = logger ?? const DiagnosticLogger(),
+        _keyStore = keyStore;
 
   final String baseUrl;
   final http.Client _httpClient;
   final DiagnosticLogger _logger;
+  final String providerMode;
+  final SecureKeyStore? _keyStore;
   String? lastRequestId;
 
   Stream<String> streamTurn({
@@ -44,7 +50,20 @@ class TurnStreamClient {
           'player_input': playerInput,
           if (turnId != null) 'turn_id': turnId
         });
+      if (providerMode == 'backend') {
+        final uri = Uri.parse(baseUrl);
+        if (uri.scheme != 'https') {
+          throw const TurnStreamException('Backend provider mode requires HTTPS');
+        }
+        final key = await (_keyStore ?? FlutterSecureKeyStore()).readOpenRouterKey();
+        if (key == null || key.trim().isEmpty) {
+          throw const TurnStreamException('OpenRouter key is not configured');
+        }
+        request.headers['X-OpenRouter-Key'] = key.trim();
+      }
       response = await _httpClient.send(request);
+    } on TurnStreamException {
+      rethrow;
     } catch (error) {
       _logger.error('campaign stream request failed: $error');
       throw TurnStreamException('Unable to reach the campaign server',

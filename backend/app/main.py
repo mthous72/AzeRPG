@@ -499,6 +499,21 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
                 return StreamingResponse(replay(), media_type="text/event-stream")
         provider: LLMProvider | None = app.state.llm_provider
+        if settings.provider_mode == "backend":
+            if settings.environment in {"production", "prod"} and http_request.url.scheme != "https":
+                raise HTTPException(status_code=400, detail="Backend provider mode requires TLS")
+            user_key = http_request.headers.get("X-OpenRouter-Key", "").strip()
+            if not user_key:
+                raise HTTPException(status_code=401, detail="OpenRouter key is required")
+            provider = OpenRouterLLMProvider(
+                user_key,
+                base_url=settings.openrouter_base_url,
+                model=settings.openrouter_model,
+                temperature=settings.openrouter_temperature,
+                max_output_tokens=settings.openrouter_max_output_tokens,
+                timeout=settings.openrouter_timeout,
+                retries=settings.openrouter_retries,
+            )
         if provider is None:
             raise HTTPException(status_code=503, detail="OpenRouter is not configured")
 
