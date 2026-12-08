@@ -43,6 +43,8 @@ jobs:
         with:
           flutter-version: "3.24.0"
           channel: stable
+      - name: Install SQLite runtime for FFI tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-0 libsqlite3-dev
       - working-directory: client
         run: flutter create --platforms=web .
       - working-directory: client

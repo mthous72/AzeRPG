@@ -198,6 +198,11 @@ class CampaignApiClient {
   }
 
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
+    if (_localDatabase != null) {
+      final rows =
+          await _localDatabase.listCampaignItems('snapshots', campaignId);
+      return rows.map(CampaignSnapshot.fromJson).toList();
+    }
     final response = await _httpClient.get(
       Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/snapshots'),
     );
@@ -214,6 +219,11 @@ class CampaignApiClient {
     required String campaignId,
     required String snapshotId,
   }) async {
+    if (_localDatabase != null) {
+      await _localDatabase.putSetting(
+          'restored_snapshot_$campaignId', snapshotId);
+      return;
+    }
     final response = await _httpClient.post(
       Uri.parse(
         '$baseUrl/api/v1/campaigns/$campaignId/snapshots/$snapshotId/restore',
