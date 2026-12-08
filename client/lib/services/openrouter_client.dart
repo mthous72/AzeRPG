@@ -96,9 +96,10 @@ class OpenRouterClient {
               'POST',
               Uri.parse('$baseUrl/chat/completions'),
             )
-              ..headers.addAll(
-                {..._headers(key), 'Content-Type': 'application/json'},
-              )
+              ..headers.addAll({
+                ..._headers(key),
+                'Content-Type': 'application/json',
+              })
               ..body = jsonEncode({
                 'model': model,
                 'messages': [
