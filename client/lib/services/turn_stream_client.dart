@@ -53,9 +53,11 @@ class TurnStreamClient {
       if (providerMode == 'backend') {
         final uri = Uri.parse(baseUrl);
         if (uri.scheme != 'https') {
-          throw const TurnStreamException('Backend provider mode requires HTTPS');
+          throw const TurnStreamException(
+              'Backend provider mode requires HTTPS');
         }
-        final key = await (_keyStore ?? FlutterSecureKeyStore()).readOpenRouterKey();
+        final key =
+            await (_keyStore ?? FlutterSecureKeyStore()).readOpenRouterKey();
         if (key == null || key.trim().isEmpty) {
           throw const TurnStreamException('OpenRouter key is not configured');
         }
