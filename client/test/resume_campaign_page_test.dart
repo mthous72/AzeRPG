@@ -1,6 +1,6 @@
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'conversation_page_test.dart' show MemoryStorage, RecoveryClient;
