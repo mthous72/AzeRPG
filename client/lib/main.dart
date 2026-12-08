@@ -8,6 +8,7 @@ import 'screens/resume_campaign_page.dart';
 import 'screens/snapshot_restore_page.dart';
 import 'services/campaign_api_client.dart';
 import 'services/turn_stream_client.dart';
+import 'services/secure_key_store.dart';
 
 void main() {
   runApp(const AzeRpgApp());
@@ -79,6 +80,10 @@ class CampaignsPage extends StatelessWidget {
                                   baseUrl: const String.fromEnvironment(
                                       'AZERPG_API_URL',
                                       defaultValue: 'http://localhost:8000'),
+                                  providerMode: const String.fromEnvironment(
+                                      'AZERPG_PROVIDER_MODE',
+                                      defaultValue: 'direct'),
+                                  keyStore: FlutterSecureKeyStore(),
                                 ),
                               ),
                             ),
@@ -98,7 +103,13 @@ class CampaignsPage extends StatelessWidget {
                   Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => ResumeCampaignPage(
                       apiClient: CampaignApiClient(baseUrl: baseUrl),
-                      streamClient: TurnStreamClient(baseUrl: baseUrl),
+                      streamClient: TurnStreamClient(
+                        baseUrl: baseUrl,
+                        providerMode: const String.fromEnvironment(
+                            'AZERPG_PROVIDER_MODE',
+                            defaultValue: 'direct'),
+                        keyStore: FlutterSecureKeyStore(),
+                      ),
                     ),
                   ));
                 },

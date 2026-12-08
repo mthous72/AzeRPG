@@ -17,16 +17,18 @@ def test_invalid_provider_mode_is_rejected() -> None:
         Settings(_env_file=None, provider_mode="unknown")
 
 
-def test_production_backend_requires_key_and_pinned_sx5() -> None:
-    with pytest.raises(ValidationError, match="AZERPG_OPENROUTER_API_KEY"):
-        Settings(_env_file=None, environment="production", provider_mode="backend")
-
+def test_production_backend_requires_pinned_sx5_but_not_a_server_key() -> None:
     with pytest.raises(ValidationError, match="AZERPG_SX5_SOURCE_URL"):
         Settings(
             _env_file=None,
-            environment="production",
-            provider_mode="direct",
+            environment="production", provider_mode="backend",
         )
+    settings = Settings(
+        _env_file=None,
+        environment="production", provider_mode="backend",
+        sx5_source_url="https://example.test/sx5.txt", sx5_sha256="a" * 64,
+    )
+    assert settings.openrouter_api_key is None
 
 
 def test_production_direct_mode_accepts_user_supplied_keyless_backend() -> None:
