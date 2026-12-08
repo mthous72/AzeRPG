@@ -115,7 +115,8 @@ class CampaignsPage extends StatelessWidget {
                       streamClient: TurnStreamClient(
                         baseUrl: baseUrl,
                         providerMode: const String.fromEnvironment(
-                            'AZERPG_PROVIDER_MODE', defaultValue: 'direct'),
+                            'AZERPG_PROVIDER_MODE',
+                            defaultValue: 'direct'),
                         keyStore: FlutterSecureKeyStore(),
                       ),
                     ),
