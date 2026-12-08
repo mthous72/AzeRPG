@@ -34,7 +34,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.24.0"
+          flutter-version: "3.50.2"
           channel: stable
           cache: true
 
@@ -43,9 +43,6 @@ jobs:
       # APK build remains reproducible without committing tool-generated files.
       - name: Generate Android project
         run: flutter create --platforms=android .
-
-      - name: Align Kotlin plugin with dependencies
-        run: sed -i 's/1\.7\.10/1.9.24/g' android/settings.gradle
 
       - name: Install dependencies
         run: flutter pub get
@@ -75,7 +72,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.24.0"
+          flutter-version: "3.50.2"
           channel: stable
           cache: true
       - name: Generate Linux project

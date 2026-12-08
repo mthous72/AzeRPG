@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/turn_stream_client.dart';
@@ -206,7 +206,9 @@ class _ConversationPageState extends State<ConversationPage> {
     if (input == null ||
         input.isEmpty ||
         _busy ||
-        _status == TurnStatus.offline) return;
+        _status == TurnStatus.offline) {
+      return;
+    }
     if (!retry && _turnId != null) return;
     if (!retry) {
       _turnId = _newTurnId();
