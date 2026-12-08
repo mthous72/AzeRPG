@@ -1,124 +1,26 @@
+---
+name: azerpg-development
+description: Develop an AzeRPG issue from code review through implementation, verification, and a draft pull request.
+---
+
 # AzeRPG Development Workflow
 
 Use this workflow when reviewing, planning, or implementing a ticket in AzeRPG.
 
 ## Purpose
 
-Ensure every implementation is grounded in the existing code, explicit about assumptions, and approved by the user before mutation.
+Carry a requested issue through review, implementation, verification, and a review-ready pull request. Continue between steps without asking the user to restate the task. Treat an instruction to implement an issue as authorization to edit, test, create a branch, commit, push, and open a draft pull request for that issue. Respect any narrower direction from the user.
 
-## Required phases
+## Workflow
 
-### Phase 1: Review existing code
+1. Inspect the issue, repository instructions, relevant code, tests, and Git status. Identify existing changes and preserve work outside the issue.
+2. Work out the outcome, interfaces, data flow, error handling, security and compatibility implications, and tests. Share material assumptions briefly and proceed with reasonable defaults. Ask only when an essential decision cannot be inferred, or before an action that requires separate authorization.
+3. Implement the smallest coherent change that satisfies the issue, including appropriate tests and documentation. Reuse existing behavior and preserve unrelated changes.
+4. Run the relevant unit, integration, UI, formatting, lint, type, migration, and security checks as applicable. Investigate failures, fix task-related problems, and rerun affected checks. Report checks that cannot run and why.
+5. Review the finished diff and acceptance criteria. Check the current base branch and existing pull requests. Create or use an appropriate issue branch without discarding user work. Commit only the intended files, push the branch, and open a draft pull request linked to the issue. Describe the outcome, validation, and any remaining limitations for reviewers. If a prerequisite or permission blocks a step, complete the remaining independent work and report the specific blocker.
+6. Report the pull request, what changed, evidence from checks, and any outstanding work. Do not merge, close issues manually, or start another issue unless the user authorizes that action.
 
-Before proposing implementation:
-
-1. Identify the repository, branch, and ticket.
-2. Inspect relevant source files, tests, schemas, documentation, and recent history.
-3. Identify current behavior and existing extension points.
-4. Check for uncommitted or unrelated changes.
-5. Report facts separately from interpretations.
-
-Do not modify files during this phase.
-
-### Phase 2: Plan the ticket
-
-Produce a ticket-specific implementation plan containing:
-
-- User-visible outcome.
-- Existing code that will be changed.
-- New files or modules required.
-- Public API, schema, or persistence changes.
-- Data flow.
-- Error and retry behavior.
-- Security and privacy implications.
-- Unit, integration, and UI tests.
-- Migration or compatibility concerns.
-- Explicit assumptions and unresolved questions.
-
-Keep the plan limited to the ticket. Identify out-of-scope follow-up work separately.
-
-### Phase 3: Approval gate
-
-Stop before editing files.
-
-Present assumptions in a compact approval checklist. The user must approve, reject, or revise them. Do not infer approval from silence.
-
-If an assumption has a safe default, state the default but still request approval when it materially affects:
-
-- Public interfaces.
-- Persistence or migrations.
-- Security.
-- User experience.
-- Provider behavior.
-- Data ownership.
-- Compatibility.
-- Scope or rollout.
-
-### Phase 4: Implement
-
-Only after approval:
-
-1. Apply the smallest coherent change.
-2. Preserve unrelated work.
-3. Add tests with the implementation.
-4. Update documentation and ADRs when behavior or architecture changes.
-5. Avoid committing secrets or private user data.
-6. Keep commits focused and descriptive.
-
-### Phase 5: Verify and report
-
-Run or inspect:
-
-- Unit tests.
-- Integration tests.
-- UI tests.
-- Formatting and linting.
-- Type checks.
-- Migration checks.
-- Security checks where relevant.
-
-If the environment cannot run a check, say so explicitly and provide the exact command that should be run.
-
-Report:
-
-- Files changed.
-- Behavior implemented.
-- Tests run and results.
-- Checks not run and why.
-- Follow-up issues.
-- Any remaining risk.
-
-## Planning format
-
-Use this structure before approval:
-
-### Outcome
-
-One sentence describing the user or system result.
-
-### Current implementation
-
-Facts from the repository, with file references.
-
-### Proposed changes
-
-Grouped by subsystem, not an arbitrary file list.
-
-### Interfaces and data
-
-Describe endpoint, type, schema, storage, or provider changes.
-
-### Tests
-
-List success, failure, edge, and regression scenarios.
-
-### Assumptions requiring approval
-
-Use a numbered checklist. Do not implement until approved.
-
-### Out of scope
-
-List work intentionally deferred.
+When the user requests only a review, plan, or another narrower outcome, stop at that requested outcome. If a change needs explicit authorization due to applicable policy or a genuinely irreversible action, prepare the work for review before asking.
 
 ## Safety rules
 

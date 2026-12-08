@@ -62,7 +62,8 @@ class CampaignsPage extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => CampaignCreationPage(
                       apiClient: CampaignApiClient(
-                        baseUrl: 'http://localhost:8000',
+                        baseUrl: const String.fromEnvironment('AZERPG_API_URL',
+                            defaultValue: 'http://localhost:8000'),
                       ),
                       onCreated: (campaign) {
                         Navigator.of(context).pop();
@@ -71,7 +72,9 @@ class CampaignsPage extends StatelessWidget {
                             builder: (_) => ConversationPage(
                               campaignId: campaign.id,
                               streamClient: TurnStreamClient(
-                                baseUrl: 'http://localhost:8000',
+                                baseUrl: const String.fromEnvironment(
+                                    'AZERPG_API_URL',
+                                    defaultValue: 'http://localhost:8000'),
                               ),
                             ),
                           ),
@@ -138,7 +141,8 @@ class CampaignsPage extends StatelessWidget {
                     builder: (_) => SnapshotRestorePage(
                       campaignId: 'demo',
                       apiClient: CampaignApiClient(
-                        baseUrl: 'http://localhost:8000',
+                        baseUrl: const String.fromEnvironment('AZERPG_API_URL',
+                            defaultValue: 'http://localhost:8000'),
                       ),
                     ),
                   ),

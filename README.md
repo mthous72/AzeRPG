@@ -88,12 +88,14 @@ Client:
 ```bash
 cd client
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --dart-define=AZERPG_API_URL=http://localhost:8000
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 flutter build web --release
 ```
+
+The New campaign screen supports creating or importing a player character and primary NPC from JSON, Markdown, or PNG cards. Review imported diagnostics before attaching a card. Apply reviewed name or description edits explicitly, or attach a valid card without changes. The backend must be running for character setup and campaign creation. Set `AZERPG_API_URL` to the backend origin when using a different port. Development mode allows local browser origins.
 
 The Chrome target is the first testable client milestone and does not require an Android build
 or a running backend to launch the shell. Campaign creation and play connect to the local backend

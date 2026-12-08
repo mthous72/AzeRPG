@@ -4,10 +4,12 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
+from .api.characters import character_router
 from .config import get_settings
 from .domain.schemas import (
     Beat,
@@ -152,6 +154,13 @@ def create_app(database_url: str | None = None) -> FastAPI:
     database.create_schema()
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.add_middleware(RequestLoggingMiddleware)
+    if settings.environment == "development":
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
     app.state.database = database
     app.state.llm_provider = (
         OpenRouterLLMProvider(
@@ -173,6 +182,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
             yield session
         finally:
             session.close()
+
+    app.include_router(character_router(get_session))
 
     def find_campaign(campaign_id: UUID, session: Session) -> Campaign:
         campaign = CampaignRepository(session).get(campaign_id)
