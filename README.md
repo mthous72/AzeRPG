@@ -22,6 +22,7 @@ The backend foundation and Flutter client shell are implemented and covered by a
 - Session recaps and journal entries with privacy filtering
 - Strict backend and client quality checks in GitHub Actions
 - Flutter web release build in the quality gate, plus a reproducible Android APK artifact
+- Standalone platform support matrix and offline release smoke checklist in `docs/platform-support.md`
 - No-key deterministic mock provider for offline streaming and failure tests
 
 ## API highlights
