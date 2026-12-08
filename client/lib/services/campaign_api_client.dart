@@ -73,6 +73,55 @@ class CampaignApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> previewCharacter({
+    required String format,
+    required String content,
+    required String sourceName,
+  }) async {
+    final response = await _httpClient.post(
+      Uri.parse('$baseUrl/api/v1/characters/preview'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(
+          {'format': format, 'content': content, 'source_name': sourceName}),
+    );
+    if (response.statusCode != 200) {
+      throw CampaignApiException(_message(response));
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> repairCharacter({
+    required Map<String, dynamic> card,
+    required String name,
+    required String description,
+  }) async {
+    final response = await _httpClient.post(
+      Uri.parse('$baseUrl/api/v1/characters/repair'),
+      headers: {'Content-Type': 'application/json'},
+      body:
+          jsonEncode({'card': card, 'name': name, 'description': description}),
+    );
+    if (response.statusCode != 200) {
+      throw CampaignApiException(_message(response));
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> saveCharacter({
+    required Map<String, dynamic> character,
+    required String expectedRole,
+  }) async {
+    final response = await _httpClient.post(
+      Uri.parse('$baseUrl/api/v1/characters'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'character': character, 'expected_role': expectedRole}),
+    );
+    if (response.statusCode != 201) {
+      throw CampaignApiException(_message(response));
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
     final response = await _httpClient.get(
       Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/snapshots'),
