@@ -8,7 +8,7 @@ Use short-lived branches and pull requests against protected `main`. Link every 
 
 - Run formatting, linting, type checks, and relevant tests.
 - Update documentation for public behavior or architectural decisions.
-- Add or update migrations for schema changes.
+- Add or update migrations for schema changes: change the model in `backend/app/storage/models.py` and add a numbered step to `MIGRATIONS` in `backend/app/storage/migrations.py` that makes the same change to an existing database. `tests/test_migrations.py` checks that an upgraded database matches a new one.
 - Include acceptance-criteria evidence in the pull request.
 - Do not include secrets, private campaign data, or unsanitized user uploads.
 
