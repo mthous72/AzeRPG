@@ -7,7 +7,9 @@ import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/local_randomizer.dart';
+import '../services/user_messages.dart';
 import 'character_card_editor_view.dart';
+import 'widgets/messages.dart';
 
 /// Creates, imports or generates the character for one campaign slot, lets
 /// the player edit it, and returns the saved character when it is attached.
@@ -76,17 +78,20 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     return (replace ?? false) && mounted;
   }
 
-  /// Runs [action] with the page busy, showing [failure] if it throws.
-  Future<void> _busyWhile(
-      Future<void> Function() action, String failure) async {
+  /// Runs [action] with the page busy. If it throws, says that [failure]
+  /// happened, with the reason or [hint]; see [describeFailure].
+  Future<void> _busyWhile(Future<void> Function() action, String failure,
+      {String hint = 'Try again.'}) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await action();
-    } catch (_) {
-      if (mounted) setState(() => _error = failure);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = describeFailure(failure, error, hint: hint));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -100,7 +105,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             await generator.generate(role: widget.role.wire, concept: _concept);
         if (mounted) setState(() => _showDraft(generated));
       },
-      'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.',
+      'Could not generate a character',
+      hint: 'Configure an OpenRouter key or use the offline randomizer.',
     );
   }
 
@@ -162,7 +168,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           content: upload.content,
           sourceName: sourceName));
       if (mounted) _editor.replace(card);
-    }, failure);
+    }, 'Could not import this file', hint: 'Check the file and try again.');
   }
 
   /// Saves any edits, then attaches the character to the slot.
@@ -181,7 +187,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           final saved = await widget.api.saveCharacter(
               character: character, expectedRole: widget.role.wire);
           if (mounted) Navigator.of(context).pop(saved);
-        }, 'Could not save this character. Check your connection and try again.');
+        }, 'Could not save this character');
     }
   }
 
@@ -243,12 +249,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(error,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error)),
-                        ),
+                        child: ErrorText(error),
                       ),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       FilledButton(

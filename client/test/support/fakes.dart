@@ -175,7 +175,8 @@ class FakeOpenRouterClient implements OpenRouterClient {
 /// whose retry recovers. [ids] records the turn ID each attempt used; set
 /// [offline] to make loading turns fail.
 class RecoveryClient extends TurnStreamClient {
-  RecoveryClient({this.offline = false}) : super(baseUrl: 'http://test');
+  RecoveryClient({this.offline = false, super.mode})
+      : super(baseUrl: 'http://test');
   bool offline;
   final ids = <String?>[];
   @override

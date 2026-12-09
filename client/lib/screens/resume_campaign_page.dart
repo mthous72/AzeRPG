@@ -12,6 +12,7 @@ import '../services/turn_stream_client.dart';
 import '../services/local_database.dart';
 import 'conversation_page.dart';
 import 'snapshot_restore_page.dart';
+import 'widgets/messages.dart';
 
 /// Saves [bytes] as a file the player chooses, suggesting [fileName].
 /// Returns false when the player cancels.
@@ -81,16 +82,22 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         });
       }
     } catch (_) {
-      _campaigns = await _campaignList.load();
-      if (mounted) setState(() => _offline = true);
+      var saved = const <CampaignSummary>[];
+      try {
+        saved = await _campaignList.load();
+      } catch (_) {/* Nothing saved to show. */}
+      if (mounted) {
+        setState(() {
+          _campaigns = saved;
+          _offline = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _show(String message) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  void _show(String message) => context.showMessage(message);
 
   Future<T> _whileWorking<T>(Future<T> Function() action) async {
     setState(() => _working = true);
@@ -241,7 +248,11 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Column(children: [
-              if (_offline) const Text('Offline — showing saved campaigns'),
+              if (_offline)
+                Text(widget.streamClient.mode.storesLocally
+                    ? 'Could not load campaigns from this device — showing '
+                        'the last saved list'
+                    : 'Offline — showing saved campaigns'),
               Expanded(
                   child: _campaigns.isEmpty
                       ? Center(

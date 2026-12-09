@@ -1,6 +1,7 @@
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,26 @@ void main() {
     expect(find.text('Saved narration'), findsOneWidget);
     expect(find.text('Recap: Earlier'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
+  });
+
+  testWidgets('a local-mode load failure is not called offline',
+      (tester) async {
+    final storage = MemoryStorage();
+    storage.values['campaign_list'] =
+        '[{"id":"campaign","title":"Saved campaign"}]';
+    await tester.pumpWidget(MaterialApp(
+        home: ResumeCampaignPage(
+      apiClient: OfflineCampaignApi(),
+      streamClient: RecoveryClient(offline: true, mode: ProviderMode.offline),
+      storage: storage,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Offline'), findsNothing);
+    expect(
+        find.text('Could not load campaigns from this device — showing '
+            'the last saved list'),
+        findsOneWidget);
+    expect(find.text('Saved campaign'), findsOneWidget);
   });
 
   testWidgets('opens snapshot restore for the selected campaign',
