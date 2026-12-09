@@ -44,6 +44,16 @@ Run this checklist against a release build with no backend or provider configure
 
 On Android, run the device procedure in `docs/android-device-smoke.md` to verify the file
 picker can read a selected card and that app data remains available after force-stop/relaunch.
-The app stores its SQLite database (`azerpg.sqlite3`) in the directory returned by
-`getApplicationDocumentsDirectory()`. On Android this is app-private storage, so no broad
-external-storage permission is required. On desktop it is the user's Documents folder.
+The app stores its SQLite database (`azerpg.sqlite3`) in a directory chosen by platform:
+
+- **Android and iOS:** `getApplicationDocumentsDirectory()`. On Android this is app-private
+  storage, so no broad external-storage permission is required.
+- **Desktop (Windows, macOS, Linux):** `getApplicationSupportDirectory()`, the per-app data
+  folder (for example `%APPDATA%\<company>\<app>` on Windows, or
+  `~/Library/Application Support/<bundle id>` on macOS), not the user's Documents folder.
+
+Earlier desktop builds kept the database in Documents. On first start, a newer build moves
+that database and its `-wal`, `-shm` and `-journal` files to the app-support folder. It never
+overwrites a database already there, and if the move stops part way, the next start finishes
+it. Copies set aside after a corruption check (`azerpg.sqlite3.corrupt-*`) stay where they
+are.
