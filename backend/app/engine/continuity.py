@@ -1,4 +1,6 @@
 from app.domain.schemas import (
+    JOURNAL_SUMMARY_MAX_LENGTH,
+    JOURNAL_TITLE_MAX_LENGTH,
     Beat,
     BeatStatus,
     Campaign,
@@ -62,8 +64,8 @@ class ContinuityGenerator:
         return JournalEntry(
             campaign_id=campaign.id,
             turn_id=turn.id,
-            title=f"Turn: {turn.player_input[:160]}",
-            summary=narration[:2000],
+            title=f"Turn: {turn.player_input}"[:JOURNAL_TITLE_MAX_LENGTH],
+            summary=narration[:JOURNAL_SUMMARY_MAX_LENGTH],
             event_type=event_type,
             beat_id=active_beat.id if active_beat is not None else None,
             created_at=turn.created_at,

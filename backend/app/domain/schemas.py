@@ -26,6 +26,11 @@ UtcDateTime = Annotated[datetime, AfterValidator(_as_utc)]
 Source = Annotated[str, Field(min_length=1, max_length=100)]
 Reason = Annotated[str, Field(min_length=1, max_length=2000)]
 
+# The longest player action a turn or prompt preview accepts.
+PLAYER_INPUT_MAX_LENGTH = 10_000
+JOURNAL_TITLE_MAX_LENGTH = 200
+JOURNAL_SUMMARY_MAX_LENGTH = 2000
+
 
 class DomainModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -570,8 +575,8 @@ class JournalEntry(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     campaign_id: UUID
     turn_id: UUID
-    title: str = Field(min_length=1, max_length=200)
-    summary: str = Field(min_length=1, max_length=2000)
+    title: str = Field(min_length=1, max_length=JOURNAL_TITLE_MAX_LENGTH)
+    summary: str = Field(min_length=1, max_length=JOURNAL_SUMMARY_MAX_LENGTH)
     event_type: str = Field(min_length=1, max_length=100)
     act_id: UUID | None = None
     scene_id: UUID | None = None

@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
+from app.config import Environment, ProviderMode, Settings
 
 
 @pytest.fixture(autouse=True)
@@ -48,3 +48,26 @@ def test_production_direct_mode_accepts_user_supplied_keyless_backend() -> None:
     )
 
     assert settings.openrouter_api_key is None
+
+
+def test_prod_is_read_as_production() -> None:
+    settings = Settings(
+        _env_file=None,
+        environment="prod",
+        sx5_source_url="https://example.test/sx5.txt",
+        sx5_sha256="a" * 64,
+    )
+
+    assert settings.environment is Environment.PRODUCTION
+    assert settings.is_production
+
+
+def test_unknown_environment_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="AZERPG_ENVIRONMENT"):
+        Settings(_env_file=None, environment="producton")
+
+
+def test_provider_mode_is_read_as_an_enum() -> None:
+    settings = Settings(_env_file=None, provider_mode="backend")
+
+    assert settings.provider_mode is ProviderMode.BACKEND

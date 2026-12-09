@@ -31,9 +31,14 @@ class UserRepairProvider:
         return self.proposals
 
 
+# The longest card text a preview accepts. A PNG arrives base64-encoded, so this
+# allows an image of about 6 MB.
+PREVIEW_CONTENT_MAX_LENGTH = 8_000_000
+
+
 class PreviewRequest(BaseModel):
     format: Literal['json', 'markdown', 'png']
-    content: str = Field(max_length=8_000_000)
+    content: str = Field(max_length=PREVIEW_CONTENT_MAX_LENGTH)
     source_name: str | None = Field(default=None, max_length=300)
 
 

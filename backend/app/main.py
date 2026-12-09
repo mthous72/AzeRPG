@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .api import campaigns, health, outlines, rules, turns
 from .api.characters import character_router
 from .api.deps import get_session
-from .config import get_settings
+from .config import Environment, ProviderMode, get_settings
 from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.mock import MockLLMProvider
 from .providers.openrouter import OpenRouterLLMProvider
@@ -32,7 +32,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestLoggingMiddleware)
-    if settings.environment == "development":
+    if settings.environment is Environment.DEVELOPMENT:
         app.add_middleware(
             CORSMiddleware,
             allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
@@ -44,7 +44,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.llm_provider = (
         MockLLMProvider("The shrine glows.", chunk_size=12)
-        if settings.provider_mode == "mock"
+        if settings.provider_mode is ProviderMode.MOCK
         else OpenRouterLLMProvider.from_settings(settings, settings.openrouter_api_key)
         if settings.openrouter_api_key
         else None

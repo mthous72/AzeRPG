@@ -14,6 +14,7 @@ from app.api.deps import (
 )
 from app.api.turns import PlayerAction
 from app.domain.schemas import (
+    PLAYER_INPUT_MAX_LENGTH,
     Campaign,
     CampaignPromptSettings,
     CharacterRole,
@@ -57,7 +58,9 @@ class CampaignSummaryResponse(BaseModel):
 class PromptPreviewRequest(PlayerAction):
     """The same inputs as a turn: the preview is built exactly like a real prompt."""
 
-    player_input: str = Field(default="(player action)", min_length=1, max_length=10000)
+    player_input: str = Field(
+        default="(player action)", min_length=1, max_length=PLAYER_INPUT_MAX_LENGTH
+    )
 
 
 class PromptMessagePreview(BaseModel):
