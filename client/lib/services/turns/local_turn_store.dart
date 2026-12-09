@@ -1,4 +1,5 @@
 import '../diagnostic_logger.dart';
+import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../local_recap.dart';
 import 'turn_provider.dart';
@@ -56,12 +57,18 @@ class LocalTurnStore {
   /// Saves a played turn after [existing], its snapshot, and the campaign's
   /// updated recap, in one transaction: a turn is never saved without its
   /// restore point.
+  ///
+  /// [engineRows] are the engine state the turn changed (rows of
+  /// [EngineTables], built by [EngineStateStore]). They are saved in the
+  /// same transaction, and the snapshot keeps the campaign's engine state
+  /// as it is after them.
   Future<void> saveTurn({
     required String campaignId,
     required List<Map<String, dynamic>> existing,
     required String id,
     required String playerInput,
     required String narration,
+    List<LocalRow> engineRows = const [],
   }) async {
     final sequence = existing.length + 1;
     final turn = <String, dynamic>{
@@ -73,7 +80,10 @@ class LocalTurnStore {
     };
     final recap = LocalRecap.build([...existing, turn],
         label: recapLabel, seed: recapSeed);
+    final state = await EngineStateStore(_database)
+        .snapshotState(campaignId, pending: engineRows);
     await _database.applyChanges(LocalChanges(rows: [
+      ...engineRows,
       (table: 'turns', id: id, payload: {...turn, 'recap': recap}),
       (
         table: 'snapshots',
@@ -83,6 +93,7 @@ class LocalTurnStore {
           'campaign_id': campaignId,
           'sequence': sequence,
           'created_at': DateTime.now().toUtc().toIso8601String(),
+          'state': state.toJson(),
         },
       ),
       (

@@ -158,7 +158,7 @@ void main() {
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
       expect(document['format_version'], 1);
-      expect(document['database_schema'], 3);
+      expect(document['database_schema'], 4);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
           document['checksum'], CampaignBundle.checksumOf(document['content']));

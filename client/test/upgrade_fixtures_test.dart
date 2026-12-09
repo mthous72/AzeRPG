@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_database_io.dart' as native;
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
@@ -44,6 +45,21 @@ List<Map<String, dynamic>> _turnSummaries(List<TurnRecord> turns) => [
       for (final turn in turns)
         {'id': turn.id, 'player_input': turn.playerInput}
     ];
+
+/// The parts of a campaign's engine state that a manifest records.
+Future<Map<String, dynamic>> _engineState(EngineStateStore engine,
+        String campaignId, Map<String, dynamic> manifest) async =>
+    {
+      'npc_goals': (await engine.npcState(
+              campaignId, manifest['npc_character_id'] as String))
+          ?.goals,
+      'hit_points_current': (await engine.mechanicalState(
+              campaignId, manifest['mechanical_character_id'] as String))
+          ?.hitPointsCurrent,
+      'journal_titles': [
+        for (final entry in await engine.journal(campaignId)) entry.title
+      ],
+    };
 
 void main() {
   final storage = useIsolatedAppStorage(perTest: true);
@@ -93,6 +109,28 @@ void main() {
         expect(_turnSummaries(turns), manifest['turns']);
       });
 
+      test('engine state still loads', () async {
+        final engine = EngineStateStore(database);
+        final expected = manifest['engine_state'] as Map<String, dynamic>?;
+        if (expected == null) {
+          // Written before schema v4: the new tables are there, and empty.
+          for (final table in EngineTables.all) {
+            expect(await database.listCampaignItems(table, campaignId), isEmpty,
+                reason: table);
+          }
+          return;
+        }
+        expect(await _engineState(engine, campaignId, expected), {
+          'npc_goals': expected['npc_goals'],
+          'hit_points_current': expected['hit_points_current'],
+          'journal_titles': expected['journal_titles'],
+        });
+        expect([
+          for (final outline in await engine.outlines(campaignId))
+            outline.version
+        ], expected['outline_versions']);
+      });
+
       test('an earlier snapshot restores', () async {
         final store = LocalCampaignStore.fromDatabase(database);
         final snapshots = await store.listSnapshots(campaignId);
@@ -107,6 +145,18 @@ void main() {
         final turns = await _offline(database).loadTurns(campaignId);
         expect(_turnSummaries(turns),
             (manifest['turns'] as List).take(first.sequence).toList());
+
+        final engine = EngineStateStore(database);
+        final expected = manifest['engine_state'] as Map<String, dynamic>?;
+        if (expected == null) {
+          expect(await engine.outlines(campaignId), isEmpty);
+          return;
+        }
+        final kept = (expected['at_snapshot'] as List)
+            .cast<Map<String, dynamic>>()
+            .singleWhere((step) => step['sequence'] == first.sequence);
+        expect(await _engineState(engine, campaignId, expected),
+            {...kept}..remove('sequence'));
       });
 
       test('play continues', () async {

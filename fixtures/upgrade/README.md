@@ -10,7 +10,7 @@ These fixtures hold data saved by earlier builds of AzeRPG. Tests upgrade it wit
 
 The name is the commit that wrote the fixture and the schema or format version it was written at.
 
-Each fixture has a `.json` manifest beside it. The manifest records what the campaign held: its ID, title and characters, its turns, its snapshots and, on the backend, its outline versions. The tests compare the upgraded data with it.
+Each fixture has a `.json` manifest beside it. The manifest records what the campaign held: its ID, title and characters, its turns, its snapshots and, on the backend, its outline versions. From client schema v4 it also records the engine state (`engine_state`): the outline versions, an NPC's goals, a character's hit points and the journal, both at the end and as each snapshot kept them. The tests compare the upgraded data with it.
 
 Device databases are kept as SQLite files, not SQL. The client's schema version is stored in the file's `user_version`, which a SQL dump would lose.
 
@@ -20,7 +20,8 @@ For each database, after the current build has opened and migrated it:
 
 - the schema is at the current version;
 - the campaign, its characters, turns and outlines load;
-- an earlier snapshot restores;
+- on the device, the engine state loads, or is empty for a database from before schema v4;
+- an earlier snapshot restores, with the engine state it kept;
 - a new turn can be played.
 
 For each export, the tests check that it imports with its turns and snapshots.
@@ -51,6 +52,7 @@ Both writers build a short campaign with the mock or offline provider and use no
 | `backend/b66c506-schema-v3` | The backend at #237. |
 | `client/944a6f7-schema-v2` | The client before recaps were stored (#101). |
 | `client/b66c506-schema-v3` | The client at #237. |
+| `client/1302d5b-schema-v4` | The client at #263, the first with engine state. The state changes after each turn, so each snapshot keeps something different. |
 | `bundles/6901e86-format-v1` | The first build with campaign export (#85). It exports the `944a6f7` campaign after upgrading it. |
 | `bundles/b66c506-format-v1` | The client at #237. |
 

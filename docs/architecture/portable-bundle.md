@@ -28,7 +28,7 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
     ],
     "settings": { "default_campaign_prompt_settings_v2": { } }
   },
-  "database_schema": 3,
+  "database_schema": 4,
   "exported_at": "2026-12-09T12:00:00.000Z",
   "format": "azerpg-campaign-bundle",
   "format_version": 1

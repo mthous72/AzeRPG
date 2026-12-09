@@ -127,8 +127,8 @@ class LocalCampaignStore implements CampaignStore {
     if (sequence is! int) {
       throw const CampaignApiException('Snapshot is not available locally');
     }
-    // Offline, a campaign's state is its turns, so removing later turns
-    // (and the snapshots taken after them) restores it.
+    // Removes later turns and the snapshots taken after them, and puts back
+    // the engine state the snapshot kept.
     await _snapshotStore.restoreTo(campaignId, sequence);
   }
 }

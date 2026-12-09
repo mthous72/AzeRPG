@@ -37,6 +37,7 @@ class LocalDatabase implements LocalDatabaseApi {
           await db
               .execute('CREATE INDEX turns_campaign_id ON turns(campaign_id)');
           await db.execute(_createRecaps);
+          await _createEngineTables(db);
         }, onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
             await db.execute(
@@ -50,6 +51,11 @@ class LocalDatabase implements LocalDatabaseApi {
             // Version 3 stores each campaign's latest recap. Existing rows are
             // untouched; recaps are built from the turns when first asked for.
             await db.execute(_createRecaps);
+          }
+          if (oldVersion < 4) {
+            // Version 4 adds the engine's tables, empty. A campaign from an
+            // earlier version has no engine state until it is next played.
+            await _createEngineTables(db);
           }
         }, onOpen: (db) async {
           final result = await db.rawQuery('PRAGMA integrity_check');
@@ -71,8 +77,26 @@ class LocalDatabase implements LocalDatabaseApi {
     return LocalDatabase._(database);
   }
 
-  /// The schema version. 2 added snapshots; 3 added recaps.
-  static const schemaVersion = 3;
+  /// The schema version. 2 added snapshots; 3 added recaps; 4 added the
+  /// engine's state: outlines, NPC state, mechanical state and the journal.
+  static const schemaVersion = 4;
+
+  /// The tables a campaign's rows are deleted from when it is replaced.
+  static const _campaignTables = [
+    'turns',
+    'snapshots',
+    'recaps',
+    ...EngineTables.all
+  ];
+
+  static Future<void> _createEngineTables(Database db) async {
+    for (final table in EngineTables.all) {
+      await db.execute(
+          'CREATE TABLE IF NOT EXISTS $table (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS ${table}_campaign_id ON $table(campaign_id)');
+    }
+  }
 
   /// One recap per campaign; `id` is the campaign id.
   static const _createRecaps =
@@ -223,20 +247,51 @@ class LocalDatabase implements LocalDatabaseApi {
     return jsonDecode(rows.single['value']! as String) as T?;
   }
 
-  /// Returns a campaign to the point after turn [sequence]: deletes later
-  /// turns, the snapshots taken after them and the campaign's recap, which
-  /// described the removed turns, in one transaction.
   @override
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {
     await database.transaction((txn) async {
+      final kept = await txn.query('snapshots',
+          columns: ['payload'],
+          where: "campaign_id = ? AND json_extract(payload, '\$.sequence') = ?",
+          whereArgs: [campaignId, sequence],
+          limit: 1);
+      final state = SnapshotState.of(kept.isEmpty
+          ? null
+          : jsonDecode(kept.single['payload']! as String)
+              as Map<String, dynamic>);
       for (final table in ['turns', 'snapshots']) {
         await txn.delete(table,
             where:
                 "campaign_id = ? AND json_extract(payload, '\$.sequence') > ?",
             whereArgs: [campaignId, sequence]);
       }
+      // The recap described the removed turns.
       await txn
           .delete('recaps', where: 'campaign_id = ?', whereArgs: [campaignId]);
+      await txn.delete(EngineTables.journalEntries,
+          where: "campaign_id = ? AND json_extract(payload, '\$.turn_id') "
+              'NOT IN (SELECT id FROM turns WHERE campaign_id = ?)',
+          whereArgs: [campaignId, campaignId]);
+      await txn.delete(EngineTables.outlines,
+          where: "campaign_id = ? AND json_extract(payload, '\$.version') > ?",
+          whereArgs: [campaignId, state.outlineVersion]);
+      for (final table in [
+        EngineTables.npcStates,
+        EngineTables.mechanicalStates
+      ]) {
+        await txn
+            .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
+      }
+      for (final (table, rows) in [
+        (EngineTables.outlines, [if (state.outline != null) state.outline!]),
+        (EngineTables.npcStates, state.npcStates),
+        (EngineTables.mechanicalStates, state.mechanicalStates),
+      ]) {
+        for (final row in rows) {
+          await txn.insert(table, _row(row['id'] as String, row),
+              conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
     });
   }
 
@@ -245,7 +300,7 @@ class LocalDatabase implements LocalDatabaseApi {
     if (changes.isEmpty) return;
     await database.transaction((txn) async {
       for (final campaignId in changes.clearedCampaigns) {
-        for (final table in const ['turns', 'snapshots', 'recaps']) {
+        for (final table in _campaignTables) {
           await txn
               .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
         }
