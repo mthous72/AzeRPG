@@ -1,5 +1,4 @@
 // Turn providers per mode, and the typed events they send (#153).
-import 'dart:convert';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
@@ -8,24 +7,25 @@ import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/sse.dart';
 import 'support/turn_stream.dart';
 
-TurnStreamClient _backend(String body) => TurnStreamClient(
+TurnStreamClient _backend(List<String> events) => TurnStreamClient(
       baseUrl: 'http://test',
-      httpClient: MockClient.streaming((_, __) async =>
-          http.StreamedResponse(Stream.value(utf8.encode(body)), 200)),
+      httpClient: MockClient.streaming((_, __) async => sseResponse(events)),
     );
 
-const _withState = 'data: {"text":"The gate opens."}\n\n'
-    'data: {"text":"__AZERPG_STATE__:Mara is wounded; Gate opened"}\n\n'
-    'event: complete\ndata: {"turn_id":"t1"}\n\n';
+final _withState = [
+  turnText('The gate opens.'),
+  turnText('__AZERPG_STATE__:Mara is wounded; Gate opened'),
+  turnComplete('t1'),
+];
 
 /// Plays scripted events and saves the turn under [savedId].
 class _ScriptedProvider implements TurnProvider {

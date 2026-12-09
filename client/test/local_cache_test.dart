@@ -71,7 +71,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: _ListedCampaigns(),
-      streamClient: RecoveryClient(),
+      streamClient: RecoveryProvider().client,
       cache: DatabaseCacheStore(database),
     )));
     await tester.runAsync(

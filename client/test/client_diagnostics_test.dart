@@ -11,9 +11,9 @@ import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
+import 'support/sse.dart';
 import 'support/turn_stream.dart';
 import 'support/fakes.dart';
 
@@ -49,8 +49,11 @@ http.StreamedResponse _response(String body,
     http.StreamedResponse(Stream.value(utf8.encode(body)), status,
         headers: {if (requestId != null) 'x-request-id': requestId});
 
-String _text(String text) => 'data: ${jsonEncode({'text': text})}\n\n';
-const _complete = 'event: complete\ndata: {"turn_id": "t-1"}\n\n';
+/// A turn stream of [events], with the backend's request ID.
+http.StreamedResponse _events(List<String> events,
+        {String? requestId = 'server-req-1'}) =>
+    sseResponse(events,
+        headers: {if (requestId != null) 'x-request-id': requestId});
 
 TurnStreamClient _backend(_Records logs, http.Client httpClient,
         {Duration idleTimeout = const Duration(seconds: 40)}) =>
@@ -75,9 +78,11 @@ void main() {
       String? sentId;
       final client = _backend(logs, MockClient.streaming((request, _) async {
         sentId = request.headers['X-Request-ID'];
-        return _response(
-            _text('The $_narration ') + _text('is calm.') + _complete,
-            requestId: sentId);
+        return _events([
+          turnText('The $_narration '),
+          turnText('is calm.'),
+          turnComplete('t-1'),
+        ], requestId: sentId);
       }));
 
       final narration = await _turn(client).join();
@@ -105,11 +110,12 @@ void main() {
       final logs = _Records();
       final client = _backend(
           logs,
-          MockClient.streaming(
-              (_, __) async => _response('event: error\ndata: ${jsonEncode({
-                        'error': 'OpenRouter returned HTTP 429',
-                        'code': 'provider_rate_limited',
-                      })}\n\n')));
+          MockClient.streaming((_, __) async => _events([
+                'event: error\ndata: ${jsonEncode({
+                      'error': 'OpenRouter returned HTTP 429',
+                      'code': 'provider_rate_limited',
+                    })}'
+              ])));
 
       await expectLater(
         _turn(client).drain<void>(),
@@ -129,11 +135,12 @@ void main() {
       final logs = _Records();
       final client = _backend(
           logs,
-          MockClient.streaming(
-              (_, __) async => _response('event: error\ndata: ${jsonEncode({
-                        'error': 'Failed',
-                        'code': 'Bad Code $_key',
-                      })}\n\n')));
+          MockClient.streaming((_, __) async => _events([
+                'event: error\ndata: ${jsonEncode({
+                      'error': 'Failed',
+                      'code': 'Bad Code $_key',
+                    })}'
+              ])));
 
       await expectLater(
           _turn(client).drain<void>(), throwsA(isA<TurnStreamException>()));
@@ -200,7 +207,7 @@ void main() {
     test('a stream that ends early is a disconnection', () async {
       final logs = _Records();
       final client = _backend(logs,
-          MockClient.streaming((_, __) async => _response(_text('Half'))));
+          MockClient.streaming((_, __) async => _events([turnText('Half')])));
 
       await expectLater(
           _turn(client).drain<void>(), throwsA(isA<TurnStreamException>()));
@@ -231,7 +238,7 @@ void main() {
         calls++;
         return calls == 1
             ? _response('', status: 503)
-            : _response(_text('Done.') + _complete);
+            : _events([turnText('Done.'), turnComplete('t-1')]);
       }));
 
       await expectLater(_turn(client, turnId: 't-1').drain<void>(),
@@ -255,7 +262,7 @@ void main() {
       final subscription = _turn(client).listen((_) {
         if (!firstChunk.isCompleted) firstChunk.complete();
       });
-      body.add(utf8.encode(_text('Partial')));
+      body.add(utf8.encode(sseBody([turnText('Partial')])));
       await firstChunk.future;
 
       await subscription.cancel();
@@ -273,23 +280,7 @@ void main() {
     setUp(() async => database = await LocalDatabase.open());
     tearDown(() => database.close());
 
-    Future<String> campaign() async {
-      final api = LocalCampaignStore.fromDatabase(database);
-      final stamp = DateTime.now().microsecondsSinceEpoch;
-      final user = await api.saveCharacter(
-          character: {'id': 'u-$stamp', 'name': 'Ari', 'role': 'user'},
-          expectedRole: 'user');
-      final npc = await api.saveCharacter(
-          character: {'id': 'n-$stamp', 'name': 'Edrin', 'role': 'npc'},
-          expectedRole: 'npc');
-      return (await api.createCampaign(
-        title: 'Ash Coast',
-        premise: 'A storm.',
-        userCharacterId: user.id,
-        primaryNpcId: npc.id,
-      ))
-          .id;
-    }
+    Future<String> campaign() => seedLocalCampaign(database);
 
     TurnStreamClient direct(_Records logs, int status) => TurnStreamClient(
           baseUrl: '',

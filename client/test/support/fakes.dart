@@ -7,10 +7,13 @@ library;
 import 'dart:convert';
 
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
-import 'package:azerpg_client/services/local_repositories.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -172,40 +175,104 @@ class FakeOpenRouterClient implements OpenRouterClient {
   }
 }
 
-/// A turn client whose first stream disconnects after a partial reply and
-/// whose retry recovers. [ids] records the turn ID each attempt used; set
-/// [offline] to make loading turns fail.
-class RecoveryClient extends TurnStreamClient {
-  RecoveryClient({this.offline = false, super.mode})
-      : super(baseUrl: 'http://test');
+/// A turn provider for tests. It loads [turns] and [recap] and plays turns
+/// with [play]; subclasses override what they need. Pages and controllers
+/// get [client], the real [TurnStreamClient] playing through it.
+class FakeTurnProvider implements TurnProvider {
+  FakeTurnProvider({
+    List<TurnRecord>? turns,
+    this.recap = '',
+    this.mode = ProviderMode.backend,
+  }) : turns = turns ?? [];
+
+  List<TurnRecord> turns;
+  String recap;
+  final ProviderMode mode;
+
+  /// The turn ID each turn was played with, in order.
+  final turnIds = <String?>[];
+
+  late final TurnStreamClient client =
+      TurnStreamClient.withProvider(this, mode: mode);
+
+  @override
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => turns;
+
+  @override
+  Future<String> loadRecap(String campaignId) async => recap;
+
+  @override
+  Stream<TurnEvent> stream(
+    TurnTrace trace, {
+    required String campaignId,
+    required String playerInput,
+    String? turnId,
+  }) {
+    turnIds.add(turnId);
+    return play(playerInput, turnId);
+  }
+
+  /// The events of one turn. Plays nothing by default.
+  Stream<TurnEvent> play(String playerInput, String? turnId) =>
+      const Stream.empty();
+}
+
+/// A turn provider whose first turn disconnects after a partial reply and
+/// whose retry recovers. Set [offline] to make loading turns fail.
+class RecoveryProvider extends FakeTurnProvider {
+  RecoveryProvider({this.offline = false, super.mode});
+
   bool offline;
-  final ids = <String?>[];
+
   @override
   Future<List<TurnRecord>> loadTurns(String campaignId) async {
     if (offline) throw const TurnStreamException('offline');
-    if (ids.length > 1) {
+    if (turnIds.length > 1) {
       return [
-        TurnRecord.fromJson(
-            {'id': ids.last, 'player_input': 'look', 'narration': 'Recovered'})
+        TurnRecord(
+            id: turnIds.last!, playerInput: 'look', narration: 'Recovered')
       ];
     }
     return [];
   }
 
   @override
-  Future<String> loadRecap(String campaignId) async => '';
-  @override
-  Stream<TurnEvent> streamTurnEvents(
-      {required String campaignId,
-      required String playerInput,
-      String? turnId}) async* {
-    ids.add(turnId);
-    if (ids.length == 1) {
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    if (turnIds.length == 1) {
       yield const TurnEvent.narration('partial');
       throw const TurnStreamException('Disconnected', requestId: 'req-1');
     }
     yield const TurnEvent.narration('Recovered');
   }
+}
+
+var _seeded = 0;
+
+/// Saves a player character, Ari, and a primary NPC, Edrin, in [database],
+/// then the campaign "Ash Coast" with them. Returns the campaign's ID.
+Future<String> seedLocalCampaign(LocalDatabase database) async {
+  final store = LocalCampaignStore.fromDatabase(database);
+  final stamp = '${DateTime.now().microsecondsSinceEpoch}-${_seeded++}';
+  final user = await store.saveCharacter(
+    character: {'id': 'user-$stamp', 'name': 'Ari', 'role': 'user'},
+    expectedRole: 'user',
+  );
+  final npc = await store.saveCharacter(
+    character: {
+      'id': 'npc-$stamp',
+      'name': 'Edrin',
+      'role': 'npc',
+      'description': 'The harbor master.',
+    },
+    expectedRole: 'npc',
+  );
+  final campaign = await store.createCampaign(
+    title: 'Ash Coast',
+    premise: 'A storm is coming.',
+    userCharacterId: user.id,
+    primaryNpcId: npc.id,
+  );
+  return campaign.id;
 }
 
 /// A key store kept in memory.
@@ -270,3 +337,36 @@ class FakeCampaignStore implements CampaignStore {
   }) =>
       throw UnimplementedError();
 }
+
+/// A campaign store for the character pages. Each card preview answers with
+/// [preview], or else with [card]. Each saved character is kept in [saved],
+/// copied as JSON would carry it, and returned with an ID.
+class FakeCharacterStore extends FakeCampaignStore {
+  FakeCharacterStore({this.card, this.preview});
+
+  Map<String, dynamic>? card;
+  Future<CharacterCard> Function()? preview;
+  final saved = <Map<String, dynamic>>[];
+
+  @override
+  Future<CharacterCard> previewCharacter({
+    required String format,
+    required String content,
+    required String sourceName,
+  }) async =>
+      preview != null ? preview!() : CharacterCard.fromJson(_jsonCopy(card!));
+
+  @override
+  Future<SavedCharacter> saveCharacter({
+    required Map<String, dynamic> character,
+    required String expectedRole,
+  }) async {
+    final copy = _jsonCopy(character);
+    saved.add(copy);
+    return SavedCharacter(
+        {...copy, 'id': copy['id'] ?? 'character-${saved.length}'});
+  }
+}
+
+Map<String, dynamic> _jsonCopy(Map<String, dynamic> json) =>
+    jsonDecode(jsonEncode(json)) as Map<String, dynamic>;

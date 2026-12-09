@@ -7,10 +7,10 @@ import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+
+import 'support/fakes.dart';
 
 const _ambiguousRole = {
   'code': 'ambiguous_role',
@@ -226,25 +226,15 @@ void main() {
     Future<void> pumpPage(WidgetTester tester,
         {required CharacterRole slot,
         Map<String, dynamic>? card,
-        Future<http.Response> Function()? preview,
+        Future<CharacterCard> Function()? preview,
         Size size = const Size(800, 3200)}) async {
       tester.view
         ..physicalSize = size
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      saved = [];
-      final api = HttpCampaignStore(
-        baseUrl: 'http://example.test',
-        httpClient: MockClient((request) async {
-          final body = jsonDecode(request.body) as Map<String, dynamic>;
-          if (request.url.path.endsWith('/preview')) {
-            return preview?.call() ??
-                http.Response(jsonEncode(card ?? _cardJson()), 200);
-          }
-          saved.add(body['character'] as Map<String, dynamic>);
-          return http.Response(jsonEncode(body['character']), 201);
-        }),
-      );
+      final api =
+          FakeCharacterStore(card: card ?? _cardJson(), preview: preview);
+      saved = api.saved;
       await tester.pumpWidget(MaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
@@ -478,7 +468,7 @@ void main() {
     });
 
     testWidgets('shows loading and error states', (tester) async {
-      final reply = Completer<http.Response>();
+      final reply = Completer<CharacterCard>();
       await pumpPage(tester,
           slot: CharacterRole.npc, preview: () => reply.future);
       await tester.tap(find.text('Import character card'));
@@ -486,7 +476,7 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.text('Working…'), findsOneWidget);
 
-      reply.complete(http.Response('{"detail": "bad"}', 422));
+      reply.completeError(const CampaignApiException('bad'));
       await tester.pumpAndSettle();
       expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(find.text('Could not import this file: bad'), findsOneWidget);

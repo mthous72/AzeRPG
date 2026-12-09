@@ -56,9 +56,12 @@ lock another file's SQLite database. Pass `perTest: true` for a fresh folder per
 `pointPathProviderAt` when a test needs separate documents and app-support folders.
 
 Test doubles that more than one client test file needs live in `client/test/support/fakes.dart`
-(memory repositories and storage, `FakeKeyStore`, `FakeOpenRouterClient`, `RecoveryClient`), and
-SSE bodies are built with `client/test/support/sse.dart`. Test files import from `support/`, never
-from another test file.
+(memory repositories and storage, `FakeKeyStore`, `FakeOpenRouterClient`, `FakeCampaignStore`, `FakeCharacterStore`,
+`FakeTurnProvider`, `RecoveryProvider`), with `seedLocalCampaign` for a campaign saved on the
+device. A test fakes turns with a `FakeTurnProvider` (or a subclass) and hands the page its
+`client`: a real `TurnStreamClient` built with `withProvider`, so no test subclasses the client.
+SSE bodies are built with `client/test/support/sse.dart`; only the SSE parser's own tests keep raw
+strings. Test files import from `support/`, never from another test file.
 
 ## Credential and transport boundaries
 
