@@ -3,6 +3,7 @@ import binascii
 import json
 import struct
 import zlib
+from datetime import UTC, datetime
 
 from app.domain.schemas import (
     CardDiagnostic,
@@ -11,6 +12,8 @@ from app.domain.schemas import (
     CharacterRole,
     DiagnosticCode,
     DiagnosticSeverity,
+    Provenance,
+    RepairStatus,
     SourceFormat,
 )
 from app.importers.json_character import JSONCharacterParser
@@ -98,10 +101,21 @@ class PNGCharacterParser:
         if chunk_type == b"tEXt":
             raw = rest
         elif chunk_type == b"iTXt":
-            parts = data.split(b"\x00", 5)
-            if len(parts) != 6:
+            # keyword \0 flag method language \0 translated keyword \0 text.
+            # The flag and method are single bytes that are often 0, so the
+            # header cannot be read by splitting on NUL.
+            if len(rest) < 2:
                 return None
-            raw = parts[5]
+            flag, method = rest[0], rest[1]
+            if flag > 1 or (flag == 1 and method != 0):
+                return None
+            _language, sep, after = rest[2:].partition(b"\x00")
+            if not sep:
+                return None
+            _translated, sep, body = after.partition(b"\x00")
+            if not sep:
+                return None
+            raw = self._inflate(body, budget) if flag == 1 else body
         else:
             if not rest.startswith(b"\x00"):
                 return None
@@ -122,7 +136,16 @@ class PNGCharacterParser:
 
     def _invalid(self, content: bytes, source_name: str | None, message: str, code: DiagnosticCode = DiagnosticCode.UNSUPPORTED_FIELD) -> CharacterCard:
         return CharacterCard(
-            character=Character(name="Unnamed character", role=CharacterRole.NPC),
+            character=Character(
+                name="Unnamed character",
+                role=CharacterRole.NPC,
+                provenance=Provenance(
+                    source_format=SourceFormat.PNG,
+                    source_name=source_name,
+                    imported_at=datetime.now(UTC),
+                    repair_status=RepairStatus.NEEDS_REVIEW,
+                ),
+            ),
             raw_content=content.decode("latin-1"),
             source_format=SourceFormat.PNG,
             diagnostics=[CardDiagnostic(code=code, severity=DiagnosticSeverity.ERROR, message=message, requires_review=True)],
