@@ -90,7 +90,10 @@ Never commit `backend/.env` or place user BYOK keys in deployment configuration 
 
 Backend logs are JSON lines with level, logger, message, and request ID. Set `AZERPG_LOG_LEVEL=DEBUG`
 for local troubleshooting; `INFO` is the safe default. Authorization values, OpenRouter keys,
-prompts, and game state are not logged by the request middleware. The client diagnostic logger uses
+prompts, player input, generated text and game state are never logged. Each provider call and
+turn logs one event with a stable error code; see
+[docs/operations/observability.md](docs/operations/observability.md) for the fields, codes and an
+operator review checklist. The client diagnostic logger uses
 the same levels and redacts provider credentials. Include the `X-Request-ID` value when reporting a
 failure so backend and client diagnostics can be correlated.
 

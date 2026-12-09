@@ -1,11 +1,16 @@
 import asyncio
 import json
+import logging
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
 
+from app.observability import log_event
 from app.providers.protocol import ProviderError, TurnPrompt
+
+logger = logging.getLogger("azerpg.provider")
 
 
 class OpenRouterProviderError(ProviderError):
@@ -24,6 +29,7 @@ class OpenRouterLLMProvider:
         timeout: float = 30.0,
         retries: int = 2,
         client: httpx.AsyncClient | None = None,
+        mode: str = "direct",
     ) -> None:
         if not api_key.strip():
             raise ValueError("OpenRouter API key is required")
@@ -47,6 +53,9 @@ class OpenRouterLLMProvider:
         self.timeout = timeout
         self.retries = retries
         self._client = client
+        # How the key reached the server, for logs: "direct" (server key) or
+        # "backend" (the player's key, sent with the request).
+        self.mode = mode
 
     def request_body(self, prompt: str | TurnPrompt) -> dict[str, Any]:
         """Build the chat-completions body: role-separated messages and model settings."""
@@ -68,8 +77,19 @@ class OpenRouterLLMProvider:
         }
 
     async def stream(self, prompt: str | TurnPrompt) -> AsyncIterator[str]:
-        """Stream assistant text from OpenRouter's chat-completions endpoint."""
+        """Stream assistant text from OpenRouter's chat-completions endpoint.
+
+        Logs one ``provider_request`` event when the request ends, whatever the
+        outcome. The event holds numbers and fixed codes only: no prompt, no
+        reply and no key.
+        """
         body = self.request_body(prompt)
+        started = time.perf_counter()
+        attempt = 0
+        http_status: int | None = None
+        chunk_count = 0
+        outcome = "cancelled"
+        error_code: str | None = None
         owns_client = self._client is None
         client = self._client or httpx.AsyncClient(timeout=self.timeout)
         # Once text has been yielded the caller has shown it to the player, so
@@ -87,13 +107,16 @@ class OpenRouterLLMProvider:
                         },
                         json=body,
                     ) as response:
+                        http_status = response.status_code
                         if response.status_code >= 400:
                             await response.aread()
                             if self._retryable_status(response.status_code) and attempt < self.retries:
                                 await self._backoff(attempt)
                                 continue
                             raise OpenRouterProviderError(
-                                f"OpenRouter returned HTTP {response.status_code}"
+                                f"OpenRouter returned HTTP {response.status_code}",
+                                code=self._status_code(response.status_code),
+                                http_status=response.status_code,
                             )
                         finish_reason: str | None = None
                         async for line in response.aiter_lines():
@@ -105,31 +128,83 @@ class OpenRouterLLMProvider:
                                 finish_reason = reason
                             if content:
                                 sent_any = True
+                                chunk_count += 1
                                 yield content
                         if not sent_any:
-                            raise OpenRouterProviderError("OpenRouter returned an empty stream")
+                            raise OpenRouterProviderError(
+                                "OpenRouter returned an empty stream",
+                                code="provider_empty_stream",
+                            )
                         if finish_reason == "length":
                             raise OpenRouterProviderError(
-                                "The reply was cut off at the output token limit"
+                                "The reply was cut off at the output token limit",
+                                code="provider_truncated",
                             )
                         if finish_reason == "error":
                             raise OpenRouterProviderError(
-                                "OpenRouter reported an error during the stream"
+                                "OpenRouter reported an error during the stream",
+                                code="provider_stream_error",
                             )
+                        outcome = "ok"
                         return
                 except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError) as exc:
                     if sent_any:
                         raise OpenRouterProviderError(
-                            "The connection to OpenRouter was lost mid-reply"
+                            "The connection to OpenRouter was lost mid-reply",
+                            code="provider_disconnected",
                         ) from exc
                     if attempt >= self.retries:
+                        timed_out = isinstance(exc, httpx.TimeoutException)
                         raise OpenRouterProviderError(
-                            "OpenRouter request failed after retries"
+                            "OpenRouter timed out after retries"
+                            if timed_out
+                            else "OpenRouter request failed after retries",
+                            code="provider_timeout" if timed_out else "provider_network",
                         ) from exc
                     await self._backoff(attempt)
+        except ProviderError as exc:
+            outcome = "error"
+            error_code = exc.code
+            raise
+        except Exception as exc:
+            outcome = "error"
+            error_code = "provider_unexpected"
+            raise OpenRouterProviderError(
+                "OpenRouter request failed", code="provider_unexpected"
+            ) from exc
         finally:
             if owns_client:
                 await client.aclose()
+            log_event(
+                logger,
+                "provider_request",
+                level=logging.INFO if outcome == "ok" else logging.WARNING,
+                operation="chat_stream",
+                provider="openrouter",
+                provider_mode=self.mode,
+                model=str(body.get("model", "")),
+                outcome=outcome,
+                error_code=error_code,
+                http_status=http_status,
+                retry_count=attempt,
+                chunks=chunk_count,
+                duration_ms=round((time.perf_counter() - started) * 1000, 1),
+            )
+
+    @staticmethod
+    def _status_code(status_code: int) -> str:
+        """The stable error code for an HTTP error status."""
+        if status_code in {401, 403}:
+            return "provider_auth"
+        if status_code == 402:
+            return "provider_payment_required"
+        if status_code == 408:
+            return "provider_timeout"
+        if status_code == 429:
+            return "provider_rate_limited"
+        if status_code >= 500:
+            return "provider_unavailable"
+        return "provider_rejected"
 
     @staticmethod
     def _retryable_status(status_code: int) -> bool:
@@ -151,7 +226,10 @@ class OpenRouterLLMProvider:
             data: dict[str, Any] = json.loads(payload)
             if "error" in data:
                 # Upstream error text is not echoed: it can quote the request.
-                raise OpenRouterProviderError("OpenRouter reported an error during the stream")
+                raise OpenRouterProviderError(
+                    "OpenRouter reported an error during the stream",
+                    code="provider_stream_error",
+                )
             choices = data.get("choices", [])
             if not choices:
                 return None
@@ -164,4 +242,6 @@ class OpenRouterLLMProvider:
                 reason if isinstance(reason, str) else None,
             )
         except (json.JSONDecodeError, AttributeError, IndexError, TypeError) as exc:
-            raise OpenRouterProviderError("OpenRouter returned invalid stream data") from exc
+            raise OpenRouterProviderError(
+                "OpenRouter returned invalid stream data", code="provider_malformed_stream"
+            ) from exc

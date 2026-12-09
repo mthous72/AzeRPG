@@ -7,7 +7,21 @@ class ProviderError(RuntimeError):
     """A provider failure whose message is safe to show the player.
 
     Messages must be fixed text written by us, never upstream response bodies.
+    ``code`` is a stable identifier for logs and dashboards (see
+    docs/operations/observability.md); ``http_status`` is the upstream status,
+    when there was one.
     """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "provider_error",
+        http_status: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.http_status = http_status
 
 
 @dataclass(frozen=True)

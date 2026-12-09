@@ -1,0 +1,131 @@
+# Backend observability
+
+The backend writes one JSON object per log line to standard error. This page lists the events you can rely on, what each field means, what is never logged, and what to review.
+
+Set the level with `AZERPG_LOG_LEVEL` (default `INFO`). Provider and turn failures are logged at `warning`, successes at `info`.
+
+## Correlation
+
+Every request gets a request ID. The ID comes from the caller's `X-Request-ID` header if it is 1–64 letters, digits, `.`, `_` or `-`; otherwise the server makes a new UUID. The ID is:
+
+- returned in the `X-Request-ID` response header, so the client can show or report it;
+- added as `request_id` to every line logged while that request runs, including the provider and turn events below.
+
+To follow one player's failed turn, search for its `request_id`.
+
+## Events
+
+Each event has `level`, `logger`, `message` (the same as `event`), `event` and `request_id`, plus the fields below.
+
+### `request_completed` (logger `azerpg.request`)
+
+One per HTTP request.
+
+| Field | Meaning |
+|---|---|
+| `method` | HTTP method. |
+| `route` | The route template, such as `/api/v1/campaigns/{campaign_id}/turns/stream`. Never the actual URL, which holds IDs. |
+| `status` | Response status code. For a streamed turn this is `200` even if the turn later fails; see `turn_generation`. |
+| `duration_ms` | Time until the response started. For streams, the time to the first byte. |
+
+An exception that escapes a handler is logged as `request_failed` with the same fields, `status` 500 and `error_type`.
+
+### `provider_request` (logger `azerpg.provider`)
+
+One per call to OpenRouter, logged when the call ends for any reason.
+
+| Field | Meaning |
+|---|---|
+| `operation` | `chat_stream`. |
+| `provider` | `openrouter`. |
+| `provider_mode` | `backend` (the player's key came with the request) or `direct` (the server's own key). |
+| `model` | The model ID requested. |
+| `outcome` | `ok`, `error`, or `cancelled` (the client went away before the reply finished). |
+| `error_code` | See [Error codes](#error-codes). Empty when `outcome` is `ok`. |
+| `http_status` | Upstream HTTP status of the last attempt, or empty if no response arrived. |
+| `retry_count` | Attempts after the first. Retries happen only before any text reaches the player. |
+| `chunks` | Number of text chunks received. |
+| `duration_ms` | Total time including retries. |
+
+### `turn_generation` (logger `azerpg.turns`)
+
+One per turn, logged when the turn ends.
+
+| Field | Meaning |
+|---|---|
+| `operation` | `turn`. |
+| `provider` | Provider class, such as `OpenRouterLLMProvider` or `MockLLMProvider`. |
+| `outcome` | `ok`, `error` or `cancelled`. |
+| `error_code` | See below. Empty when `outcome` is `ok`. |
+| `duration_ms` | Time from the start of generation until the turn was saved or failed. |
+
+The same `error_code` is sent to the client in the stream's `error` event, as `{"error": "<message>", "code": "<error_code>"}`.
+
+## Error codes
+
+These codes are stable: dashboards and the client may depend on them.
+
+| Code | Meaning | Usual cause |
+|---|---|---|
+| `provider_auth` | OpenRouter returned 401 or 403. | Missing, wrong or revoked key. |
+| `provider_payment_required` | 402. | No credit left on the key's account. |
+| `provider_rate_limited` | 429 after retries. | Too many requests for the key or model. |
+| `provider_unavailable` | 5xx after retries. | OpenRouter or the model's host is down. |
+| `provider_rejected` | Another 4xx. | Unknown model, or a request OpenRouter refused. |
+| `provider_timeout` | No response in time after retries, or 408. | Slow model or network. |
+| `provider_network` | Connection failed after retries. | DNS, TLS or connectivity. |
+| `provider_disconnected` | The connection dropped after text had been shown. | Network drop mid-reply. Not retried, so text isn't repeated. |
+| `provider_malformed_stream` | The stream was not valid server-sent events JSON. | Proxy or upstream fault. |
+| `provider_empty_stream` | The stream ended with no text. | Upstream fault. |
+| `provider_truncated` | The reply hit the output token limit. | Increase the campaign's max output tokens. |
+| `provider_stream_error` | OpenRouter reported an error inside the stream. | Upstream fault mid-reply. |
+| `provider_unexpected` | An unclassified error inside the OpenRouter provider. | A bug; check `error_type`. |
+| `provider_failed` | A non-OpenRouter provider raised an unclassified error. | A bug, or a test provider. |
+| `model_empty_reply` | The provider returned no text at all. | Upstream fault. |
+| `model_invalid_output` | The reply looked like JSON but was not a valid turn. | The model ignored the output contract. |
+| `model_invalid_update` | A proposed state update failed validation. | The model proposed an invalid NPC change. |
+| `turn_id_conflict` | A turn ID was reused for a different action. | Client bug. |
+| `turn_in_progress` | The same turn was being saved twice at once. | A retry raced the original request. |
+| `turn_unexpected` | Any other failure while finishing a turn. | A bug; check `error_type`. |
+| `turn_failed` | A turn error raised without a more specific code. | A bug: every raise site should set a code. |
+
+## What is never logged
+
+- OpenRouter keys, `Authorization` headers and any other credentials.
+- Prompts, player input and generated text.
+- Campaign, character and outline content, and campaign and turn IDs in URLs.
+- Exception messages and tracebacks, which can quote any of the above. Only the exception type is logged, as `error_type`.
+
+The provider and turn events are built only from fixed field names, numbers and the codes above. As a second safeguard, every message and string field passes through `redact` in `backend/app/observability.py`, which replaces:
+
+- `Authorization`, `Bearer`, `X-OpenRouter-Key`, `api_key`, `access_token`, `refresh_token`, `secret` and `password` values;
+- `sk-…` keys;
+- any run of 32 or more letters and digits.
+
+String fields are cut to 300 characters. `backend/tests/test_provider_observability.py` checks that none of these values reach the output.
+
+When adding a log line, log a fixed event name and numbers or codes. Never pass text that came from the player, the model or a request.
+
+## Retention
+
+The backend does not store logs itself; whatever collects standard error decides retention. Recommended:
+
+- Keep `info` and `warning` events for 30 days. That covers a release cycle and pilot feedback.
+- Keep aggregate counts by `error_code` and `provider_mode` for as long as they are useful. They contain no player data.
+- Do not ship backend logs to a third party without reviewing this page first.
+
+## Operator review checklist
+
+There are no hosted dashboards yet. Until there are, review the logs weekly and after every release:
+
+1. **Failure rate.** Count `turn_generation` events by `outcome`. More than 5% `error` over a day needs a look.
+2. **Error mix.** Group `error_code`:
+   - A rise in `provider_auth` or `provider_payment_required` means keys or credit, usually a player-side fix.
+   - `provider_unavailable`, `provider_timeout` and `provider_network` point to OpenRouter or the network. Check OpenRouter's status before changing anything.
+   - `provider_rate_limited` above a few per day: consider fewer retries or a cheaper model.
+   - `model_invalid_output` or `model_invalid_update`: check which `model` the matching `provider_request` events used. Some models follow the output contract poorly.
+   - Any `provider_unexpected`, `turn_unexpected` or `request_failed`: a bug. Open an issue with the `request_id` and `error_type`.
+3. **Latency.** Look at `provider_request.duration_ms` by `model`. A sustained rise in the 95th percentile is worth raising.
+4. **Retries.** If many successful `provider_request` events have `retry_count` above 0, upstream is flaky, even though players aren't seeing failures yet.
+5. **Cancelled turns.** Many `cancelled` outcomes mean players are leaving mid-reply, which often follows slow responses.
+6. **Redaction spot check.** Search a day of logs for `sk-`, `Bearer ` followed by anything other than `[REDACTED]`, and a known test campaign's title. Any hit is a security bug.
