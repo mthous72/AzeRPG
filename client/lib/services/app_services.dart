@@ -1,0 +1,97 @@
+import 'package:http/http.dart' as http;
+
+import 'campaign_api_client.dart';
+import 'character_generator.dart';
+import 'local_database.dart';
+import 'openrouter_client.dart';
+import 'provider_mode.dart';
+import 'secure_key_store.dart';
+import 'turn_stream_client.dart';
+
+/// The services the app's pages share, built once at startup.
+///
+/// Every page gets its clients from here instead of building its own, so they
+/// share one HTTP client and one key store, and the provider mode is decided
+/// in one place.
+class AppServices {
+  AppServices({
+    required this.mode,
+    this.localDatabase,
+    this.baseUrl = configuredApiUrl,
+    SecureKeyStore? keyStore,
+    http.Client? httpClient,
+  })  : keyStore = keyStore ?? FlutterSecureKeyStore(),
+        _ownsHttpClient = httpClient == null,
+        httpClient = httpClient ?? http.Client();
+
+  /// The services for the mode and server this build was configured with.
+  factory AppServices.configured({LocalDatabase? localDatabase}) => AppServices(
+        mode: ProviderMode.parse(configuredProviderMode),
+        localDatabase: localDatabase,
+      );
+
+  final ProviderMode mode;
+
+  /// The app's database, or null when the build has none (the web build).
+  final LocalDatabase? localDatabase;
+
+  /// The AzeRPG backend, used in backend mode.
+  final String baseUrl;
+
+  /// Where the OpenRouter key is kept.
+  final SecureKeyStore keyStore;
+
+  /// The one HTTP client every service sends through.
+  final http.Client httpClient;
+  final bool _ownsHttpClient;
+
+  /// The database campaigns, characters and turns are stored in, or null when
+  /// they live on the backend.
+  LocalDatabase? get campaignStorage =>
+      mode.storesLocally ? localDatabase : null;
+
+  /// Offline and direct modes need local storage, which the web build lacks.
+  bool get storageUnavailable => mode.storesLocally && localDatabase == null;
+
+  /// Default campaign settings stay on the device in every mode, so backend
+  /// campaigns get them too. Null when the build has no local storage.
+  late final SettingsRepository? settingsRepository = switch (localDatabase) {
+    final database? => LocalSettingsRepository(database),
+    null => null,
+  };
+
+  /// OpenRouter with the stored key, for direct turns, the connection test
+  /// and character generation.
+  late final OpenRouterClient openRouterClient = OpenRouterClient(
+    keyStore: keyStore,
+    httpClient: httpClient,
+  );
+
+  late final CampaignApiClient campaignApi = CampaignApiClient(
+    baseUrl: baseUrl,
+    httpClient: httpClient,
+    localDatabase: campaignStorage,
+    settingsRepository: settingsRepository,
+  );
+
+  late final TurnStreamClient turnStream = TurnStreamClient(
+    baseUrl: baseUrl,
+    httpClient: httpClient,
+    providerMode: mode.name,
+    keyStore: keyStore,
+    localDatabase: campaignStorage,
+    openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,
+  );
+
+  /// Character generation with a language model. Null in offline mode, which
+  /// makes no network requests; the offline randomizer is used instead.
+  late final CharacterGenerator? characterGenerator =
+      mode == ProviderMode.offline
+          ? null
+          : OpenRouterCharacterGenerator(openRouterClient);
+
+  /// Closes the HTTP client when these services created it.
+  void close() {
+    if (_ownsHttpClient) httpClient.close();
+  }
+}

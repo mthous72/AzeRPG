@@ -4,16 +4,21 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_api_client.dart';
+import '../services/character_generator.dart';
 import '../services/local_randomizer.dart';
-import '../services/openrouter_client.dart';
-import '../services/secure_key_store.dart';
 
 class CampaignCreationPage extends StatefulWidget {
   const CampaignCreationPage(
-      {required this.apiClient, required this.onCreated, super.key});
+      {required this.apiClient,
+      required this.onCreated,
+      this.characterGenerator,
+      super.key});
 
   final CampaignApiClient apiClient;
   final ValueChanged<CampaignSummary> onCreated;
+
+  /// Passed to each [CharacterSetupPage]; null hides "Generate with LLM".
+  final CharacterGenerator? characterGenerator;
 
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
@@ -36,8 +41,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   Future<void> _setup(String role) async {
     final character = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
-          builder: (_) =>
-              CharacterSetupPage(api: widget.apiClient, role: role)),
+          builder: (_) => CharacterSetupPage(
+              api: widget.apiClient,
+              role: role,
+              generator: widget.characterGenerator)),
     );
     if (character != null && mounted) {
       setState(() => _characters[role] = character);
@@ -104,10 +111,18 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage(
-      {required this.api, required this.role, this.pickFile, super.key});
+      {required this.api,
+      required this.role,
+      this.pickFile,
+      this.generator,
+      super.key});
   final CampaignApiClient api;
   final String role;
   final Future<PlatformFile?> Function()? pickFile;
+
+  /// Writes a character from the description with a language model. Null
+  /// hides "Generate with LLM", as in offline mode.
+  final CharacterGenerator? generator;
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }
@@ -124,29 +139,14 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   String? _error;
   final _randomizer = LocalCharacterRandomizer();
 
-  Future<void> _generateWithLlm() async {
+  Future<void> _generateWithLlm(CharacterGenerator generator) async {
     setState(() {
       _busy = true;
       _error = null;
     });
-    final client = OpenRouterClient(keyStore: FlutterSecureKeyStore());
     try {
-      final raw = await client.generate(
-        systemPrompt:
-            'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
-        userMessage:
-            'Create a ${widget.role} character from this concept: ${_description.text.trim()}',
-      );
-      final normalized = raw
-          .replaceFirst(RegExp(r'^```(?:json)?\s*'), '')
-          .replaceFirst(RegExp(r'\s*```$'), '')
-          .trim();
-      final generated = jsonDecode(normalized) as Map<String, dynamic>;
-      generated['role'] = widget.role;
-      generated['provenance'] = {
-        'source_format': 'generated',
-        'generator': 'openrouter_direct',
-      };
+      final generated = await generator.generate(
+          role: widget.role, concept: _description.text);
       if (!mounted) return;
       setState(() {
         _card = {'character': generated, 'diagnostics': <dynamic>[]};
@@ -160,7 +160,6 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.');
       }
     } finally {
-      client.close();
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -341,12 +340,14 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                 onPressed: _busy ? null : _randomize,
                 child: const Text('Randomize')),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton(
-                onPressed: _busy ? null : _generateWithLlm,
-                child: const Text('Generate with LLM')),
-          ),
+          if (widget.generator case final generator?) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                  onPressed: _busy ? null : () => _generateWithLlm(generator),
+                  child: const Text('Generate with LLM')),
+            ),
+          ],
         ]),
         TextField(
             controller: _name,

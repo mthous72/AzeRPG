@@ -46,7 +46,7 @@ class TurnStreamClient {
         _logger = logger ?? const DiagnosticLogger(),
         _keyStore = keyStore,
         _openRouterClient = openRouterClient,
-        _localDatabase = localDatabase ?? LocalDatabase.current {
+        _localDatabase = localDatabase {
     final database = _localDatabase;
     if (database != null) {
       _turns = LocalTurnRepository(database);

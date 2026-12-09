@@ -290,7 +290,7 @@ void main() {
   group('campaign page', () {
     testWidgets('local modes without storage (web) are marked unsupported',
         (tester) async {
-      await tester.pumpWidget(const MaterialApp(
+      await tester.pumpWidget(MaterialApp(
         home: CampaignsPage(mode: ProviderMode.offline),
       ));
 
@@ -301,7 +301,7 @@ void main() {
     });
 
     testWidgets('backend mode needs no local storage', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
+      await tester.pumpWidget(MaterialApp(
         home: CampaignsPage(mode: ProviderMode.backend),
       ));
 

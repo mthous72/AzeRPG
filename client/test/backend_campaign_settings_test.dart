@@ -2,8 +2,8 @@
 // store them says so instead of reporting a save (#140).
 import 'dart:convert';
 
-import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
+import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,18 +32,18 @@ void main() {
           headers: {'content-type': 'application/json'});
     });
 
-    final page = CampaignsPage(
+    final services = AppServices(
       mode: ProviderMode.backend,
       localDatabase: database,
       baseUrl: 'http://backend.test',
+      httpClient: httpClient,
     );
-    final campaign =
-        await page.campaignApiClient(httpClient: httpClient).createCampaign(
-              title: 'Ash Coast',
-              premise: '',
-              userCharacterId: 'user',
-              primaryNpcId: 'npc',
-            );
+    final campaign = await services.campaignApi.createCampaign(
+      title: 'Ash Coast',
+      premise: '',
+      userCharacterId: 'user',
+      primaryNpcId: 'npc',
+    );
 
     expect(campaign.id, 'c1');
     final settings = posted!['prompt_settings'] as Map<String, dynamic>;
