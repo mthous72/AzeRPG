@@ -54,12 +54,40 @@ class MemoryDatabase implements LocalDatabaseApi {
 
   @override
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {
+    bool inCampaign(Map<String, dynamic> row) =>
+        row['campaign_id'] == campaignId;
+    final kept = (tables['snapshots'] ?? const {})
+        .values
+        .where((row) => inCampaign(row) && row['sequence'] == sequence);
+    final state = SnapshotState.of(kept.isEmpty ? null : _copy(kept.first));
     for (final table in ['turns', 'snapshots']) {
-      tables[table]?.removeWhere((_, row) =>
-          row['campaign_id'] == campaignId &&
-          (row['sequence'] as int) > sequence);
+      tables[table]?.removeWhere(
+          (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence);
     }
     tables['recaps']?.remove(campaignId);
+    final turnIds = {
+      for (final row in (tables['turns'] ?? const {}).values)
+        if (inCampaign(row)) row['id'],
+    };
+    tables[EngineTables.journalEntries]?.removeWhere(
+        (_, row) => inCampaign(row) && !turnIds.contains(row['turn_id']));
+    tables[EngineTables.outlines]?.removeWhere((_, row) =>
+        inCampaign(row) && (row['version'] as int) > state.outlineVersion);
+    for (final table in [
+      EngineTables.npcStates,
+      EngineTables.mechanicalStates
+    ]) {
+      tables[table]?.removeWhere((_, row) => inCampaign(row));
+    }
+    for (final (table, rows) in [
+      (EngineTables.outlines, [if (state.outline != null) state.outline!]),
+      (EngineTables.npcStates, state.npcStates),
+      (EngineTables.mechanicalStates, state.mechanicalStates),
+    ]) {
+      for (final row in rows) {
+        await put(table, row['id'] as String, row);
+      }
+    }
   }
 
   @override
@@ -69,7 +97,12 @@ class MemoryDatabase implements LocalDatabaseApi {
       throw StateError('disk full');
     }
     for (final campaignId in changes.clearedCampaigns) {
-      for (final table in ['turns', 'snapshots', 'recaps']) {
+      for (final table in [
+        'turns',
+        'snapshots',
+        'recaps',
+        ...EngineTables.all
+      ]) {
         tables[table]
             ?.removeWhere((_, row) => row['campaign_id'] == campaignId);
       }

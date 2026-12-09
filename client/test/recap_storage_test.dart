@@ -49,10 +49,10 @@ void main() {
       client.streamTurn(campaignId: campaignId, playerInput: input).toList();
 
   group('schema', () {
-    test('a fresh database is at version 3 with a recaps table', () async {
+    test('a fresh database is at version 4 with a recaps table', () async {
       final database = await LocalDatabase.open();
 
-      expect(await userVersion(), 3);
+      expect(await userVersion(), 4);
       await LocalRecapRepository(database)
           .save('c', const StoredRecap(summary: 'S', throughSequence: 1));
       expect((await LocalRecapRepository(database).read('c'))?.summary, 'S');
@@ -90,7 +90,7 @@ void main() {
 
       final database = await LocalDatabase.open();
 
-      expect(await userVersion(), 3);
+      expect(await userVersion(), 4);
       final turns = await LocalTurnRepository(database).listForCampaign('c');
       expect(turns.single['narration'], 'A quiet road.');
       // The first request builds the recap from the old turns and stores it.

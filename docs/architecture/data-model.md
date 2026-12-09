@@ -24,4 +24,31 @@ build. The device database keeps acts, scenes, beats, NPC state, mechanical stat
 entries beside turns and snapshots, and the portable bundle carries them, so a campaign moves
 between devices with its engine state. Users exist only on the backend.
 
+## The device database
+
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 4. Every
+table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
+`updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
+
+| Table | One row per | Since |
+|---|---|---|
+| `characters`, `campaigns`, `turns`, `settings` | character, campaign, turn, setting | v1 |
+| `snapshots` | restore point, one per turn | v2 |
+| `recaps` | campaign: its latest recap | v3 |
+| `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |
+| `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
+| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}` | v4 |
+| `journal_entries` | journal entry, which names its turn | v4 |
+
+The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `MechanicalState`,
+`JournalEntry`). `EngineStateStore` (`client/lib/services/engine_state_store.dart`) writes them and
+validates what it reads. An outline holds its acts, scenes and beats, and each version is a row,
+so the outline's history is kept.
+
+A snapshot keeps the engine state as its turn left it, in `state`: the latest outline and every
+NPC and mechanical state row. Restoring a snapshot removes the later turns, their snapshots and
+journal entries, and the outline versions made since, and puts the kept rows back. A snapshot
+taken before v4 has no `state`: the campaign had no engine state then, so restoring it clears
+the engine state. Migrating from v3 adds the tables and changes no existing row.
+
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.

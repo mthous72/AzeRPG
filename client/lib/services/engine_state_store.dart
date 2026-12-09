@@ -1,0 +1,148 @@
+import '../engine/engine.dart';
+import 'local_database.dart';
+
+/// A campaign's engine state in the local database: its outlines, each
+/// NPC's state, each character's mechanical state and the journal
+/// (schema v4, [EngineTables]).
+///
+/// What is read is validated, as the backend validates what it loads, so a
+/// number stored as `0` is read as `0.0` and a stored row that no longer
+/// fits its model fails with a [ValidationError] instead of being used.
+class EngineStateStore {
+  EngineStateStore(this._database);
+
+  final LocalDatabaseApi _database;
+
+  /// The row of one outline version. Its `campaign_id` and `version` are
+  /// the outline's own.
+  static LocalRow outlineRow(OutlineDraft outline) {
+    final campaignId = outline.campaignId;
+    final id = '$campaignId:${outline.version}';
+    return (
+      table: EngineTables.outlines,
+      id: id,
+      payload: {
+        'id': id,
+        'campaign_id': campaignId,
+        'version': outline.version,
+        'outline': outline.json,
+      },
+    );
+  }
+
+  /// The row of an NPC's state in a campaign.
+  static LocalRow npcStateRow(String campaignId, NpcState state) => _stateRow(
+      EngineTables.npcStates, campaignId, state.characterId, state.json);
+
+  /// The row of a character's mechanical state in a campaign.
+  static LocalRow mechanicalStateRow(
+          String campaignId, String characterId, MechanicalState state) =>
+      _stateRow(
+          EngineTables.mechanicalStates, campaignId, characterId, state.json);
+
+  /// The row of a journal entry: the entry itself.
+  static LocalRow journalEntryRow(JournalEntry entry) => (
+        table: EngineTables.journalEntries,
+        id: entry.id,
+        payload: entry.json,
+      );
+
+  static LocalRow _stateRow(String table, String campaignId, String characterId,
+      Map<String, dynamic> state) {
+    final id = '$campaignId:$characterId';
+    return (
+      table: table,
+      id: id,
+      payload: {
+        'id': id,
+        'campaign_id': campaignId,
+        'character_id': characterId,
+        'state': state,
+      },
+    );
+  }
+
+  Future<void> _put(LocalRow row) =>
+      _database.put(row.table, row.id, row.payload);
+
+  /// Saves [outline] as its version of its campaign's outline.
+  Future<void> saveOutline(OutlineDraft outline) => _put(outlineRow(outline));
+
+  /// Every version of a campaign's outline, oldest first.
+  Future<List<OutlineDraft>> outlines(String campaignId) async {
+    final rows =
+        await _database.listCampaignItems(EngineTables.outlines, campaignId);
+    return [
+      for (final row in rows) OutlineDraft.validate(row['outline']),
+    ]..sort((a, b) => a.version.compareTo(b.version));
+  }
+
+  /// The latest version of a campaign's outline, or null when it has none.
+  Future<OutlineDraft?> latestOutline(String campaignId) async {
+    final versions = await outlines(campaignId);
+    return versions.isEmpty ? null : versions.last;
+  }
+
+  Future<void> saveNpcState(String campaignId, NpcState state) =>
+      _put(npcStateRow(campaignId, state));
+
+  /// The state of NPC [characterId] in a campaign, or null when it has
+  /// none yet.
+  Future<NpcState?> npcState(String campaignId, String characterId) async {
+    final row =
+        await _database.get(EngineTables.npcStates, '$campaignId:$characterId');
+    return row == null ? null : NpcState.validate(row['state']);
+  }
+
+  Future<void> saveMechanicalState(
+          String campaignId, String characterId, MechanicalState state) =>
+      _put(mechanicalStateRow(campaignId, characterId, state));
+
+  /// The mechanical state of [characterId] in a campaign, or null when it
+  /// has none yet.
+  Future<MechanicalState?> mechanicalState(
+      String campaignId, String characterId) async {
+    final row = await _database.get(
+        EngineTables.mechanicalStates, '$campaignId:$characterId');
+    return row == null ? null : MechanicalState.validate(row['state']);
+  }
+
+  Future<void> saveJournalEntry(JournalEntry entry) =>
+      _put(journalEntryRow(entry));
+
+  /// A campaign's journal, oldest entry first.
+  Future<List<JournalEntry>> journal(String campaignId) async {
+    final rows = await _database.listCampaignItems(
+        EngineTables.journalEntries, campaignId);
+    return [for (final row in rows) JournalEntry.validate(row)]..sort((a, b) {
+        final byTime = a.createdAt.compareTo(b.createdAt);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
+  }
+
+  /// The engine state to keep in a snapshot taken now. [pending] are rows
+  /// about to be written with the snapshot; each replaces the stored row
+  /// with its ID.
+  Future<SnapshotState> snapshotState(String campaignId,
+      {List<LocalRow> pending = const []}) async {
+    Future<List<Map<String, dynamic>>> rows(String table) async {
+      final byId = {
+        for (final row in await _database.listCampaignItems(table, campaignId))
+          row['id'] as String: row,
+        for (final row in pending)
+          if (row.table == table && row.payload['campaign_id'] == campaignId)
+            row.id: row.payload,
+      };
+      return [for (final id in byId.keys.toList()..sort()) byId[id]!];
+    }
+
+    final outlines = await rows(EngineTables.outlines);
+    outlines
+        .sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
+    return SnapshotState(
+      outline: outlines.isEmpty ? null : outlines.last,
+      npcStates: await rows(EngineTables.npcStates),
+      mechanicalStates: await rows(EngineTables.mechanicalStates),
+    );
+  }
+}

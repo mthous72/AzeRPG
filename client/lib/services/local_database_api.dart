@@ -17,6 +17,11 @@ abstract interface class LocalDatabaseApi {
 
   Future<T?> getSetting<T>(String key);
 
+  /// Returns a campaign to the point after turn [sequence], in one
+  /// transaction. It removes later turns, the snapshots taken after them,
+  /// the journal entries of the removed turns and the stored recap, and
+  /// puts back the engine state kept by the snapshot of turn [sequence]
+  /// (see [SnapshotState]).
   Future<void> restoreCampaignTo(String campaignId, int sequence);
 
   /// Applies [changes] in one transaction: all of them, or none.
@@ -34,7 +39,8 @@ class LocalChanges {
     this.settings = const {},
   });
 
-  /// Campaigns whose turns, snapshots and recap are deleted first.
+  /// Campaigns whose turns, snapshots, recap and engine state are deleted
+  /// first.
   final Set<String> clearedCampaigns;
 
   /// Rows to insert or replace, after the deletions.
@@ -45,4 +51,78 @@ class LocalChanges {
 
   bool get isEmpty =>
       clearedCampaigns.isEmpty && rows.isEmpty && settings.isEmpty;
+}
+
+/// The tables that hold a campaign's engine state (schema v4). Each has the
+/// `id`, `campaign_id`, `payload` and `updated_at` columns of `turns`.
+abstract final class EngineTables {
+  /// One row per outline version: `{id, campaign_id, version, outline}`.
+  static const outlines = 'outlines';
+
+  /// One row per NPC: `{id, campaign_id, character_id, state}`.
+  static const npcStates = 'npc_states';
+
+  /// One row per character: `{id, campaign_id, character_id, state}`.
+  static const mechanicalStates = 'mechanical_states';
+
+  /// One row per journal entry: the entry itself, which names its turn.
+  static const journalEntries = 'journal_entries';
+
+  static const all = [outlines, npcStates, mechanicalStates, journalEntries];
+}
+
+/// The engine state a snapshot keeps, so that a restore can put it back:
+/// the latest outline, and every NPC's and character's state. Journal
+/// entries are not copied; a restore removes those of the turns it removes.
+///
+/// Earlier outline versions are not copied either. They are history and do
+/// not change, so a restore only removes the versions made afterwards.
+class SnapshotState {
+  const SnapshotState({
+    this.outline,
+    this.npcStates = const [],
+    this.mechanicalStates = const [],
+  });
+
+  /// The state in [snapshot]'s `state`. A snapshot with none, as every
+  /// snapshot taken before schema v4 is, holds no engine state: there was
+  /// none when it was taken.
+  factory SnapshotState.of(Map<String, dynamic>? snapshot) {
+    final state = snapshot?['state'];
+    if (state is! Map) return const SnapshotState();
+    List<Map<String, dynamic>> rows(Object? value) => [
+          if (value is List)
+            for (final row in value)
+              if (row is Map && row['id'] is String)
+                Map<String, dynamic>.from(row),
+        ];
+    final outline = state['outline'];
+    return SnapshotState(
+      outline:
+          outline is Map && outline['id'] is String && outline['version'] is int
+              ? Map<String, dynamic>.from(outline)
+              : null,
+      npcStates: rows(state['npc_states']),
+      mechanicalStates: rows(state['mechanical_states']),
+    );
+  }
+
+  /// The row of the latest outline, or null when there is no outline.
+  final Map<String, dynamic>? outline;
+
+  /// The rows of `npc_states`.
+  final List<Map<String, dynamic>> npcStates;
+
+  /// The rows of `mechanical_states`.
+  final List<Map<String, dynamic>> mechanicalStates;
+
+  /// The version of [outline], or 0 when there is none.
+  int get outlineVersion => outline?['version'] as int? ?? 0;
+
+  /// The value of a snapshot's `state`.
+  Map<String, dynamic> toJson() => {
+        'outline': outline,
+        'npc_states': npcStates,
+        'mechanical_states': mechanicalStates,
+      };
 }

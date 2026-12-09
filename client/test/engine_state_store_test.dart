@@ -1,0 +1,360 @@
+// A campaign's engine state is stored on the device, kept by each snapshot
+// and put back by a restore (#263). Every test runs against the device
+// database and against the test double, so the two cannot drift apart.
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/app_storage.dart';
+import 'support/memory_database.dart';
+
+const campaignId = '1765274400000001';
+const otherCampaign = '1765274400000009';
+const userId = '1765274400000002';
+const npcId = '1765274400000003';
+
+OutlineDraft outline({int version = 1, String brief = 'Reach the harbour.'}) {
+  final draft =
+      const DeterministicOutlineProvider().build(OutlineRequest.validate({
+    'mode': 'guided',
+    'brief': brief,
+    'campaign_id': campaignId,
+    'act_count': 1,
+  }));
+  return version == 1
+      ? draft
+      : draft.copyWith({'version': version, 'previous_version': version - 1});
+}
+
+NpcState npc(List<String> goals, {String id = npcId}) =>
+    NpcState.validate({'character_id': id, 'goals': goals});
+
+MechanicalState hitPoints(int current) => MechanicalState.validate(
+    {'hit_points_current': current, 'hit_points_maximum': 10});
+
+JournalEntry entry(String turnId, String title) => JournalEntry.validate({
+      'campaign_id': campaignId,
+      'turn_id': turnId,
+      'title': title,
+      'summary': 'What happened.',
+      'event_type': 'turn',
+    });
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  useIsolatedAppStorage(perTest: true, prefix: 'azerpg-engine-state');
+
+  final databases = <String, Future<LocalDatabaseApi> Function()>{
+    'device database': LocalDatabase.open,
+    'test double': () async => MemoryDatabase(),
+  };
+
+  for (final MapEntry(key: name, value: open) in databases.entries) {
+    group(name, () {
+      late LocalDatabaseApi database;
+      late EngineStateStore state;
+      late LocalTurnStore turns;
+
+      setUp(() async {
+        database = await open();
+        state = EngineStateStore(database);
+        turns = LocalTurnStore(database, recapLabel: 'Recap');
+      });
+      tearDown(() => database.close());
+
+      /// Plays turn [number], saving [engineRows] with it.
+      Future<void> play(int number,
+          {List<LocalRow> engineRows = const []}) async {
+        await turns.saveTurn(
+          campaignId: campaignId,
+          existing: await turns.listTurns(campaignId),
+          id: 't$number',
+          playerInput: 'Action $number',
+          narration: 'Result $number.',
+          engineRows: engineRows,
+        );
+      }
+
+      Future<void> restoreTo(int sequence) =>
+          database.restoreCampaignTo(campaignId, sequence);
+
+      test('a campaign starts with no engine state', () async {
+        expect(await state.outlines(campaignId), isEmpty);
+        expect(await state.latestOutline(campaignId), isNull);
+        expect(await state.npcState(campaignId, npcId), isNull);
+        expect(await state.mechanicalState(campaignId, userId), isNull);
+        expect(await state.journal(campaignId), isEmpty);
+      });
+
+      test('outline versions are kept, and the latest is the highest',
+          () async {
+        final first = outline();
+        final second = outline(version: 2, brief: 'Find the ship.');
+        await state.saveOutline(second);
+        await state.saveOutline(first);
+
+        final versions = await state.outlines(campaignId);
+        expect([for (final draft in versions) draft.version], [1, 2]);
+        expect(versions.first.json, first.json);
+        expect(
+            (await state.latestOutline(campaignId))?.brief, 'Find the ship.');
+        expect(await state.outlines(otherCampaign), isEmpty);
+      });
+
+      test('saving a version again replaces it', () async {
+        await state.saveOutline(outline());
+        await state.saveOutline(outline(brief: 'Changed.'));
+
+        final versions = await state.outlines(campaignId);
+        expect(versions.single.brief, 'Changed.');
+      });
+
+      test('NPC state is kept per campaign and character', () async {
+        await state.saveNpcState(campaignId, npc(['Stay hidden']));
+        await state.saveNpcState(otherCampaign, npc(['Leave town']));
+        await state.saveNpcState(campaignId, npc(['Watch'], id: 'other-npc'));
+
+        expect(
+            (await state.npcState(campaignId, npcId))?.goals, ['Stay hidden']);
+        expect((await state.npcState(otherCampaign, npcId))?.goals,
+            ['Leave town']);
+        expect(await state.npcState(campaignId, 'nobody'), isNull);
+      });
+
+      test('mechanical state is kept per campaign and character', () async {
+        await state.saveMechanicalState(campaignId, userId, hitPoints(7));
+        await state.saveMechanicalState(campaignId, npcId, hitPoints(3));
+
+        expect(
+            (await state.mechanicalState(campaignId, userId))?.hitPointsCurrent,
+            7);
+        expect(
+            (await state.mechanicalState(campaignId, npcId))?.hitPointsCurrent,
+            3);
+        expect(await state.mechanicalState(otherCampaign, userId), isNull);
+      });
+
+      test('what is read is validated', () async {
+        // A whole number where the model holds a decimal one.
+        await database.put(EngineTables.npcStates, '$campaignId:$npcId', {
+          'id': '$campaignId:$npcId',
+          'campaign_id': campaignId,
+          'character_id': npcId,
+          'state': {
+            'character_id': npcId,
+            'emotions': {'fear': 1},
+          },
+        });
+        final read = await state.npcState(campaignId, npcId);
+        expect(read!.json['emotions']['fear'], isA<double>());
+
+        await database.put(EngineTables.npcStates, '$campaignId:$npcId', {
+          'id': '$campaignId:$npcId',
+          'campaign_id': campaignId,
+          'character_id': npcId,
+          'state': {'character_id': npcId, 'goals': 'not a list'},
+        });
+        expect(
+            state.npcState(campaignId, npcId), throwsA(isA<ValidationError>()));
+      });
+
+      test('the journal is read oldest first', () async {
+        final env = _Clock();
+        JournalEntry at(String turnId, String title) => JournalEntry.validate({
+              'campaign_id': campaignId,
+              'turn_id': turnId,
+              'title': title,
+              'summary': 'S',
+              'event_type': 'turn',
+            }, env);
+        final first = at('t1', 'First');
+        final second = at('t2', 'Second');
+        await state.saveJournalEntry(second);
+        await state.saveJournalEntry(first);
+
+        expect([for (final item in await state.journal(campaignId)) item.title],
+            ['First', 'Second']);
+      });
+
+      test('a snapshot keeps the engine state as the turn left it', () async {
+        await state.saveOutline(outline());
+        await state.saveNpcState(campaignId, npc(['Before']));
+        await play(1, engineRows: [
+          EngineStateStore.npcStateRow(campaignId, npc(['After'])),
+          EngineStateStore.mechanicalStateRow(campaignId, userId, hitPoints(6)),
+          EngineStateStore.journalEntryRow(entry('t1', 'Turn one')),
+        ]);
+
+        // The rows were saved with the turn.
+        expect((await state.npcState(campaignId, npcId))?.goals, ['After']);
+        expect((await state.journal(campaignId)).single.title, 'Turn one');
+
+        final snapshot =
+            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final kept = SnapshotState.of(snapshot);
+        expect(kept.outlineVersion, 1);
+        expect(kept.outline!['outline'],
+            (await state.latestOutline(campaignId))!.json);
+        expect(kept.npcStates.single['state']['goals'], ['After']);
+        expect(kept.mechanicalStates.single['state']['hit_points_current'], 6);
+      });
+
+      test('a snapshot does not keep another campaign\'s state', () async {
+        await state.saveNpcState(otherCampaign, npc(['Elsewhere']));
+        await play(1);
+
+        final snapshot =
+            (await database.listCampaignItems('snapshots', campaignId)).single;
+        expect(SnapshotState.of(snapshot).npcStates, isEmpty);
+      });
+
+      test('a restore puts the engine state back', () async {
+        final first = outline();
+        await state.saveOutline(first);
+        await play(1, engineRows: [
+          EngineStateStore.npcStateRow(campaignId, npc(['One'])),
+          EngineStateStore.mechanicalStateRow(campaignId, userId, hitPoints(9)),
+          EngineStateStore.journalEntryRow(entry('t1', 'Turn one')),
+        ]);
+        await play(2, engineRows: [
+          EngineStateStore.outlineRow(outline(version: 2, brief: 'New plan.')),
+          EngineStateStore.npcStateRow(campaignId, npc(['Two'])),
+          EngineStateStore.npcStateRow(campaignId, npc(['New'], id: 'npc-2')),
+          EngineStateStore.mechanicalStateRow(campaignId, userId, hitPoints(2)),
+          EngineStateStore.journalEntryRow(entry('t2', 'Turn two')),
+        ]);
+        // A change to the first version after its snapshot was taken.
+        await state.saveOutline(first.copyWith({'brief': 'Edited later.'}));
+        await state.saveNpcState(otherCampaign, npc(['Untouched']));
+
+        await restoreTo(1);
+
+        expect(
+            [for (final turn in await turns.listTurns(campaignId)) turn['id']],
+            ['t1']);
+        final versions = await state.outlines(campaignId);
+        expect(versions.single.json, first.json);
+        expect((await state.npcState(campaignId, npcId))?.goals, ['One']);
+        expect(await state.npcState(campaignId, 'npc-2'), isNull);
+        expect(
+            (await state.mechanicalState(campaignId, userId))?.hitPointsCurrent,
+            9);
+        expect([for (final item in await state.journal(campaignId)) item.title],
+            ['Turn one']);
+        expect(
+            (await state.npcState(otherCampaign, npcId))?.goals, ['Untouched']);
+      });
+
+      test('a restore keeps earlier outline versions', () async {
+        await state.saveOutline(outline());
+        await state.saveOutline(outline(version: 2));
+        await play(1);
+        await play(2,
+            engineRows: [EngineStateStore.outlineRow(outline(version: 3))]);
+
+        await restoreTo(1);
+
+        expect([
+          for (final draft in await state.outlines(campaignId)) draft.version
+        ], [
+          1,
+          2
+        ]);
+      });
+
+      test('restoring to a snapshot from before engine state clears it',
+          () async {
+        // As schema v3 wrote it: a snapshot with no state.
+        await database.applyChanges(const LocalChanges(rows: [
+          (
+            table: 'turns',
+            id: 't1',
+            payload: {
+              'id': 't1',
+              'campaign_id': campaignId,
+              'sequence': 1,
+              'player_input': 'look',
+              'narration': 'ok',
+            },
+          ),
+          (
+            table: 'snapshots',
+            id: 'snapshot-t1',
+            payload: {
+              'id': 'snapshot-t1',
+              'campaign_id': campaignId,
+              'sequence': 1,
+              'created_at': '2026-01-01T00:00:00.000Z',
+            },
+          ),
+        ]));
+        await play(2, engineRows: [
+          EngineStateStore.outlineRow(outline()),
+          EngineStateStore.npcStateRow(campaignId, npc(['Later'])),
+          EngineStateStore.journalEntryRow(entry('t2', 'Turn two')),
+        ]);
+
+        await restoreTo(1);
+
+        expect(await state.outlines(campaignId), isEmpty);
+        expect(await state.npcState(campaignId, npcId), isNull);
+        expect(await state.journal(campaignId), isEmpty);
+        expect(await turns.listTurns(campaignId), hasLength(1));
+      });
+
+      test('replacing a campaign deletes its engine state', () async {
+        await state.saveOutline(outline());
+        await state.saveNpcState(campaignId, npc(['Gone']));
+        await state.saveMechanicalState(campaignId, userId, hitPoints(5));
+        await state.saveJournalEntry(entry('t1', 'Gone'));
+        await state.saveNpcState(otherCampaign, npc(['Kept']));
+
+        await database
+            .applyChanges(const LocalChanges(clearedCampaigns: {campaignId}));
+
+        for (final table in EngineTables.all) {
+          expect(await database.listCampaignItems(table, campaignId), isEmpty,
+              reason: table);
+        }
+        expect((await state.npcState(otherCampaign, npcId))?.goals, ['Kept']);
+      });
+    });
+  }
+
+  test('a snapshot with a damaged state is read as having none', () {
+    for (final state in [
+      null,
+      'text',
+      <String, dynamic>{},
+      {'outline': 'x', 'npc_states': 5, 'mechanical_states': null},
+      {
+        'outline': {'id': 'c:1'},
+        'npc_states': [
+          'x',
+          {'no': 'id'}
+        ],
+      },
+    ]) {
+      final read = SnapshotState.of({'state': state});
+      expect(read.outline, isNull);
+      expect(read.outlineVersion, 0);
+      expect(read.npcStates, isEmpty);
+      expect(read.mechanicalStates, isEmpty);
+    }
+    expect(SnapshotState.of(null).toJson(), {
+      'outline': null,
+      'npc_states': <Object>[],
+      'mechanical_states': <Object>[],
+    });
+  });
+}
+
+/// A clock that moves on a second each time it is read.
+class _Clock extends EngineEnv {
+  var _second = 0;
+
+  @override
+  String now() => formatTimestamp(DateTime.utc(2026, 1, 1, 0, 0, _second++));
+}

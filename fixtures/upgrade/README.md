@@ -10,7 +10,7 @@ These fixtures hold data saved by earlier builds of AzeRPG. Tests upgrade it wit
 
 The name is the commit that wrote the fixture and the schema or format version it was written at.
 
-Each fixture has a `.json` manifest beside it. The manifest records what the campaign held: its ID, title and characters, its turns, its snapshots and, on the backend, its outline versions. The tests compare the upgraded data with it.
+Each fixture has a `.json` manifest beside it. The manifest records what the campaign held: its ID, title and characters, its turns, its snapshots and, on the backend, its outline versions. From client schema v4 it also records the engine state (`engine_state`): the outline versions, an NPC's goals, a character's hit points and the journal, both at the end and as each snapshot kept them. The tests compare the upgraded data with it.
 
 Device databases are kept as SQLite files, not SQL. The client's schema version is stored in the file's `user_version`, which a SQL dump would lose.
 
@@ -20,7 +20,8 @@ For each database, after the current build has opened and migrated it:
 
 - the schema is at the current version;
 - the campaign, its characters, turns and outlines load;
-- an earlier snapshot restores;
+- on the device, the engine state loads, or is empty for a database from before schema v4;
+- an earlier snapshot restores, with the engine state it kept;
 - a new turn can be played.
 
 For each export, the tests check that it imports with its turns and snapshots.
