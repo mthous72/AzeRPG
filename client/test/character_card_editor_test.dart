@@ -434,6 +434,49 @@ void main() {
       expect(find.byType(CharacterSetupPage), findsNothing);
     });
 
+    testWidgets('randomize keeps the description and generates the name',
+        (tester) async {
+      final description =
+          List.filled(6, 'A lighthouse keeper who counts every ship.')
+              .join(' ');
+      await pumpPage(tester, slot: CharacterRole.user);
+      await tester.enterText(field('Description'), description);
+      await tester.pump();
+
+      await tapText(tester, 'Randomize');
+      expect(find.text('Replace this character?'), findsNothing);
+      final name = tester.widget<TextField>(field('Name')).controller!.text;
+      expect(name, matches(RegExp(r'^\w+ the \w+$')));
+      expect(find.widgetWithText(TextField, description), findsOneWidget);
+
+      await tapText(tester, 'Attach character');
+      expect(saved.single['name'], name);
+      expect(saved.single['description'], description);
+    });
+
+    testWidgets('randomize asks before replacing edited fields',
+        (tester) async {
+      await pumpPage(tester, slot: CharacterRole.npc);
+      await tester.enterText(field('Name'), 'Ilse');
+      await tester.enterText(field('Description'), 'Keeps the old mill.');
+      await tester.pump();
+
+      await tapText(tester, 'Randomize');
+      expect(find.text('Replace this character?'), findsOneWidget);
+      await tapText(tester, 'Keep editing');
+      expect(find.widgetWithText(TextField, 'Ilse'), findsOneWidget);
+
+      await tapText(tester, 'Randomize');
+      await tapText(tester, 'Replace');
+      expect(find.widgetWithText(TextField, 'Ilse'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Keeps the old mill.'),
+          findsOneWidget);
+
+      // A randomized card has no edits of the player's to lose.
+      await tapText(tester, 'Randomize');
+      expect(find.text('Replace this character?'), findsNothing);
+    });
+
     testWidgets('shows loading and error states', (tester) async {
       final reply = Completer<http.Response>();
       await pumpPage(tester,

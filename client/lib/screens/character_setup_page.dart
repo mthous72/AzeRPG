@@ -49,6 +49,33 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// What the player has described so far, for the generators.
   String get _concept => _editor.text(CardField.description);
 
+  /// The description the last Randomize generated, so pressing it again
+  /// gives a new one instead of keeping it as if the player wrote it.
+  String? _randomDescription;
+
+  /// Asks before a new character replaces fields the player has edited.
+  /// The description is kept or used by both generators, so it is not lost.
+  Future<bool> _confirmReplace() async {
+    if (!_editor.hasEditsExcept({CardField.description})) return true;
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Replace this character?'),
+        content: const Text(
+            'A new character replaces the fields you have edited. Your description is kept.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep editing')),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Replace')),
+        ],
+      ),
+    );
+    return (replace ?? false) && mounted;
+  }
+
   /// Runs [action] with the page busy, showing [failure] if it throws.
   Future<void> _busyWhile(
       Future<void> Function() action, String failure) async {
@@ -65,22 +92,32 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
   }
 
-  Future<void> _generateWithLlm(CharacterGenerator generator) => _busyWhile(
-        () async {
-          final generated = await generator.generate(
-              role: widget.role.wire, concept: _concept);
-          if (mounted) setState(() => _showDraft(generated));
-        },
-        'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.',
-      );
+  Future<void> _generateWithLlm(CharacterGenerator generator) async {
+    if (!await _confirmReplace()) return;
+    await _busyWhile(
+      () async {
+        final generated =
+            await generator.generate(role: widget.role.wire, concept: _concept);
+        if (mounted) setState(() => _showDraft(generated));
+      },
+      'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.',
+    );
+  }
 
-  void _randomize() {
+  /// Fills the card at random, keeping the description the player wrote.
+  Future<void> _randomize() async {
+    if (!await _confirmReplace()) return;
+    final written = _concept == _randomDescription ? '' : _concept;
     final draft = _randomizer.generate(
       seed: DateTime.now().millisecondsSinceEpoch,
       role: widget.role.wire,
-      concept: _concept,
+      description: written,
     );
-    setState(() => _showDraft(draft));
+    setState(() {
+      _showDraft(draft);
+      _randomDescription =
+          written.trim().isEmpty ? draft['description'] as String : null;
+    });
   }
 
   @override
