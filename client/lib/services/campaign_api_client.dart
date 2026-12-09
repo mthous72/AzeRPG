@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -56,7 +57,8 @@ class CampaignApiClient {
       LocalDatabase? localDatabase,
       CampaignRepository? campaignRepository,
       CharacterRepository? characterRepository,
-      SettingsRepository? settingsRepository})
+      SettingsRepository? settingsRepository,
+      this.timeout = const Duration(seconds: 15)})
       : _httpClient = httpClient ?? http.Client(),
         // No fallback to LocalDatabase.current: in backend mode the app passes
         // no database, and every call must then go to the backend.
@@ -75,6 +77,9 @@ class CampaignApiClient {
                 : LocalSettingsRepository(localDatabase));
 
   final String baseUrl;
+
+  /// How long to wait for any one campaign server response.
+  final Duration timeout;
   final http.Client _httpClient;
   final _cardParser = LocalCardParser();
   final LocalDatabase? _localDatabase;
@@ -99,9 +104,8 @@ class CampaignApiClient {
       final rows = await _campaignRepository.list();
       return rows.map(CampaignSummary.fromJson).toList();
     }
-    final response = await _httpClient
-        .get(Uri.parse('$baseUrl/api/v1/campaigns'))
-        .timeout(const Duration(seconds: 15));
+    final response = await _send(
+        () => _httpClient.get(Uri.parse('$baseUrl/api/v1/campaigns')));
     if (response.statusCode != 200) {
       throw CampaignApiException(_message(response));
     }
@@ -130,17 +134,17 @@ class CampaignApiClient {
       await _campaignRepository.save(payload);
       return CampaignSummary.fromJson(payload);
     }
-    final response = await _httpClient.post(
-      Uri.parse('$baseUrl/api/v1/campaigns'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'title': title,
-        'premise': premise,
-        'user_character_id': userCharacterId,
-        'primary_npc_id': primaryNpcId,
-        if (promptSettings != null) 'prompt_settings': promptSettings,
-      }),
-    );
+    final response = await _send(() => _httpClient.post(
+          Uri.parse('$baseUrl/api/v1/campaigns'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'title': title,
+            'premise': premise,
+            'user_character_id': userCharacterId,
+            'primary_npc_id': primaryNpcId,
+            if (promptSettings != null) 'prompt_settings': promptSettings,
+          }),
+        ));
     if (response.statusCode != 201) {
       throw CampaignApiException(_message(response));
     }
@@ -164,12 +168,15 @@ class CampaignApiClient {
         _ => _cardParser.parseMarkdown(content, sourceName: sourceName),
       };
     }
-    final response = await _httpClient.post(
-      Uri.parse('$baseUrl/api/v1/characters/preview'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(
-          {'format': format, 'content': content, 'source_name': sourceName}),
-    );
+    final response = await _send(() => _httpClient.post(
+          Uri.parse('$baseUrl/api/v1/characters/preview'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'format': format,
+            'content': content,
+            'source_name': sourceName
+          }),
+        ));
     if (response.statusCode != 200) {
       throw CampaignApiException(_message(response));
     }
@@ -203,12 +210,12 @@ class CampaignApiClient {
       ];
       return result;
     }
-    final response = await _httpClient.post(
-      Uri.parse('$baseUrl/api/v1/characters/repair'),
-      headers: {'Content-Type': 'application/json'},
-      body:
-          jsonEncode({'card': card, 'name': name, 'description': description}),
-    );
+    final response = await _send(() => _httpClient.post(
+          Uri.parse('$baseUrl/api/v1/characters/repair'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(
+              {'card': card, 'name': name, 'description': description}),
+        ));
     if (response.statusCode != 200) {
       throw CampaignApiException(_message(response));
     }
@@ -226,11 +233,12 @@ class CampaignApiClient {
       await _characterRepository!.save(saved);
       return saved;
     }
-    final response = await _httpClient.post(
-      Uri.parse('$baseUrl/api/v1/characters'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'character': character, 'expected_role': expectedRole}),
-    );
+    final response = await _send(() => _httpClient.post(
+          Uri.parse('$baseUrl/api/v1/characters'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(
+              {'character': character, 'expected_role': expectedRole}),
+        ));
     if (response.statusCode != 201) {
       throw CampaignApiException(_message(response));
     }
@@ -243,9 +251,9 @@ class CampaignApiClient {
           await _localDatabase.listCampaignItems('snapshots', campaignId);
       return rows.map(CampaignSnapshot.fromJson).toList();
     }
-    final response = await _httpClient.get(
-      Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/snapshots'),
-    );
+    final response = await _send(() => _httpClient.get(
+          Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/snapshots'),
+        ));
     if (response.statusCode != 200) {
       throw CampaignApiException(_message(response));
     }
@@ -273,13 +281,26 @@ class CampaignApiClient {
       await _localDatabase.restoreCampaignTo(campaignId, sequence);
       return;
     }
-    final response = await _httpClient.post(
-      Uri.parse(
-        '$baseUrl/api/v1/campaigns/$campaignId/snapshots/$snapshotId/restore',
-      ),
-    );
+    final response = await _send(() => _httpClient.post(
+          Uri.parse(
+            '$baseUrl/api/v1/campaigns/$campaignId/snapshots/$snapshotId/restore',
+          ),
+        ));
     if (response.statusCode != 200) {
       throw CampaignApiException(_message(response));
+    }
+  }
+
+  /// Sends one request with [timeout], turning a timeout or a network
+  /// failure into a [CampaignApiException] the screens can show.
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
+    try {
+      return await request().timeout(timeout);
+    } on TimeoutException {
+      throw const CampaignApiException(
+          'The campaign server did not respond in time');
+    } on http.ClientException {
+      throw const CampaignApiException('Unable to reach the campaign server');
     }
   }
 

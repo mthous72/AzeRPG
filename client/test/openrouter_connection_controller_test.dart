@@ -133,6 +133,9 @@ class FakeOpenRouterClient implements OpenRouterClient {
   final Duration delay;
 
   @override
+  void close() {}
+
+  @override
   String get baseUrl => 'https://example.test/api/v1';
 
   @override

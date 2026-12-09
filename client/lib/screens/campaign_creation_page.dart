@@ -129,8 +129,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       _busy = true;
       _error = null;
     });
+    final client = OpenRouterClient(keyStore: FlutterSecureKeyStore());
     try {
-      final client = OpenRouterClient(keyStore: FlutterSecureKeyStore());
       final raw = await client.generate(
         systemPrompt:
             'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
@@ -147,6 +147,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         'source_format': 'generated',
         'generator': 'openrouter_direct',
       };
+      if (!mounted) return;
       setState(() {
         _card = {'character': generated, 'diagnostics': <dynamic>[]};
         _name.text = (generated['name'] ?? 'Generated character').toString();
@@ -159,6 +160,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.');
       }
     } finally {
+      client.close();
       if (mounted) setState(() => _busy = false);
     }
   }
