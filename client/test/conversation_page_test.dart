@@ -4,6 +4,7 @@ import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/fakes.dart';
 
@@ -103,7 +104,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
-        storage: MemoryStorage(),
+        cache: SecureStorageCacheStore(MemoryStorage()),
         streamClient: client,
       ),
     ));
@@ -127,7 +128,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
-        storage: MemoryStorage(),
+        cache: SecureStorageCacheStore(MemoryStorage()),
         streamClient: FailingTurnStreamClient(),
       ),
     ));
@@ -147,7 +148,7 @@ void main() {
         home: ConversationPage(
       campaignId: 'campaign',
       streamClient: client,
-      storage: MemoryStorage(),
+      cache: SecureStorageCacheStore(MemoryStorage()),
     )));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'look');
@@ -178,7 +179,7 @@ void main() {
         home: ConversationPage(
       campaignId: 'campaign',
       streamClient: client,
-      storage: storage,
+      cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
     expect(find.text('Saved turn'), findsOneWidget);
@@ -195,7 +196,7 @@ void main() {
         home: ConversationPage(
       campaignId: 'campaign',
       streamClient: client,
-      storage: MemoryStorage(),
+      cache: SecureStorageCacheStore(MemoryStorage()),
     )));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'look');
@@ -216,7 +217,7 @@ void main() {
         home: ConversationPage(
       campaignId: 'campaign',
       streamClient: client,
-      storage: MemoryStorage(),
+      cache: SecureStorageCacheStore(MemoryStorage()),
     )));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'look');
@@ -238,7 +239,7 @@ void main() {
         home: ConversationPage(
       campaignId: 'campaign',
       streamClient: SavedHistoryClient(),
-      storage: storage,
+      cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
     expect(find.text('Saved narration'), findsOneWidget);
@@ -254,7 +255,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
-        storage: storage,
+        cache: SecureStorageCacheStore(storage),
         streamClient: client,
       ),
     ));
@@ -270,7 +271,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
-        storage: storage,
+        cache: SecureStorageCacheStore(storage),
         streamClient: client,
       ),
     ));

@@ -2,20 +2,23 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/direct_turn_prompt.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
-import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
+import 'package:azerpg_client/services/app_services.dart';
 
 import 'support/app_storage.dart';
 import 'support/sse.dart';
+import 'support/turn_stream.dart';
+import 'support/fakes.dart';
 
 String _uid(String prefix) =>
     '$prefix-${DateTime.now().microsecondsSinceEpoch}';
@@ -55,7 +58,7 @@ void main() {
           'event: complete\ndata: {"turn_id":"t1"}',
         ]);
       });
-      final api = CampaignApiClient(
+      final api = HttpCampaignStore(
           baseUrl: 'http://localhost:8000', httpClient: httpClient);
       final campaign = await api.createCampaign(
         title: 'Ash Coast',
@@ -142,7 +145,7 @@ void main() {
     tearDown(() => database.close());
 
     Future<String> createLocalCampaign() async {
-      final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+      final api = LocalCampaignStore.fromDatabase(database);
       final user = await api.saveCharacter(
         character: {'id': _uid('user'), 'name': 'Ari', 'role': 'user'},
         expectedRole: 'user',
@@ -291,7 +294,7 @@ void main() {
     testWidgets('local modes without storage (web) are marked unsupported',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
-        home: CampaignsPage(mode: ProviderMode.offline),
+        home: CampaignsPage(services: AppServices(mode: ProviderMode.offline)),
       ));
 
       expect(find.byKey(const Key('unsupported-mode-banner')), findsOneWidget);
@@ -302,7 +305,7 @@ void main() {
 
     testWidgets('backend mode needs no local storage', (tester) async {
       await tester.pumpWidget(MaterialApp(
-        home: CampaignsPage(mode: ProviderMode.backend),
+        home: CampaignsPage(services: AppServices(mode: ProviderMode.backend)),
       ));
 
       expect(find.byKey(const Key('unsupported-mode-banner')), findsNothing);

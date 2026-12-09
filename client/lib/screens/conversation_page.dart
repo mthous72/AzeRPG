@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
 import '../services/local_cache.dart';
-import '../services/local_database.dart';
 import '../services/turn_stream_client.dart';
 
 export '../services/conversation/conversation_cache.dart'
@@ -17,18 +15,13 @@ class ConversationPage extends StatefulWidget {
   const ConversationPage(
       {required this.campaignId,
       required this.streamClient,
-      this.cache,
-      this.localDatabase,
-      this.storage,
+      required this.cache,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
 
-  /// Where history and a pending turn are cached. Without it, the cache is
-  /// [localDatabase], or [storage] when there is no database.
-  final LocalCacheStore? cache;
-  final LocalDatabase? localDatabase;
-  final FlutterSecureStorage? storage;
+  /// Where history and a pending turn are cached.
+  final LocalCacheStore cache;
   @override
   State<ConversationPage> createState() => _ConversationPageState();
 }
@@ -38,12 +31,7 @@ class _ConversationPageState extends State<ConversationPage> {
   late final ConversationController _controller = ConversationController(
     campaignId: widget.campaignId,
     streamClient: widget.streamClient,
-    cache: ConversationCache(
-      widget.cache ??
-          LocalCacheStore.forDevice(
-              database: widget.localDatabase, storage: widget.storage),
-      widget.campaignId,
-    ),
+    cache: ConversationCache(widget.cache, widget.campaignId),
   );
 
   @override

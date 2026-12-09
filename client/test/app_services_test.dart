@@ -5,15 +5,16 @@ import 'dart:convert';
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/app_services.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/character_generator.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
-import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'support/fakes.dart';
 
 class _FakeGenerator implements CharacterGenerator {
   final concepts = <String>[];
@@ -38,7 +39,7 @@ void main() {
     test('builds each client once', () {
       final services = _services(ProviderMode.direct);
 
-      expect(identical(services.campaignApi, services.campaignApi), isTrue);
+      expect(identical(services.campaignStore, services.campaignStore), isTrue);
       expect(identical(services.turnStream, services.turnStream), isTrue);
       expect(identical(services.openRouterClient, services.openRouterClient),
           isTrue);
@@ -68,13 +69,14 @@ void main() {
   });
 
   group('CharacterSetupPage', () {
-    CampaignApiClient api() => CampaignApiClient(
+    CampaignStore api() => HttpCampaignStore(
         baseUrl: 'http://test',
         httpClient: MockClient((_) async => http.Response('', 404)));
 
     testWidgets('hides Generate with LLM without a generator', (tester) async {
       await tester.pumpWidget(MaterialApp(
-          home: CharacterSetupPage(api: api(), role: CharacterRole.npc)));
+          home: CharacterSetupPage(
+              campaignStore: api(), role: CharacterRole.npc)));
 
       expect(find.text('Generate with LLM'), findsNothing);
       expect(find.text('Randomize'), findsOneWidget);
@@ -84,7 +86,9 @@ void main() {
       final generator = _FakeGenerator();
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
-              api: api(), role: CharacterRole.npc, generator: generator)));
+              campaignStore: api(),
+              role: CharacterRole.npc,
+              generator: generator)));
 
       await tester.enterText(
           find.widgetWithText(TextField, 'Description'), 'keeps the light');

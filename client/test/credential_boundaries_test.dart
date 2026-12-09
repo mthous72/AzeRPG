@@ -3,7 +3,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -14,10 +13,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
 import 'support/sse.dart';
+import 'support/turn_stream.dart';
 
 const _key = 'sk-or-v1-clientboundary0123456789abcdef01';
 
@@ -167,7 +168,7 @@ void main() {
     tearDown(() => database.close());
 
     Future<String> campaign() async {
-      final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+      final api = LocalCampaignStore.fromDatabase(database);
       final stamp = DateTime.now().microsecondsSinceEpoch;
       final user = await api.saveCharacter(
           character: {'id': 'u91-$stamp', 'name': 'Ari', 'role': 'user'},

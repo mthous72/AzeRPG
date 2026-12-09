@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:file_picker/file_picker.dart';
@@ -11,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 
 const _ambiguousRole = {
   'code': 'ambiguous_role',
@@ -233,7 +233,7 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       saved = [];
-      final api = CampaignApiClient(
+      final api = HttpCampaignStore(
         baseUrl: 'http://example.test',
         httpClient: MockClient((request) async {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -252,7 +252,7 @@ void main() {
               child: TextButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => CharacterSetupPage(
-                          api: api,
+                          campaignStore: api,
                           role: slot,
                           pickFile: () async => PlatformFile(
                               name: 'mara.json',

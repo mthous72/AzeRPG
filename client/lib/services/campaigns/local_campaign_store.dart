@@ -89,33 +89,6 @@ class LocalCampaignStore implements CampaignStore {
       };
 
   @override
-  Future<Map<String, dynamic>> repairCharacter({
-    required Map<String, dynamic> card,
-    required String name,
-    required String description,
-  }) async {
-    final updated = Map<String, dynamic>.from(
-      card['character'] is Map<String, dynamic>
-          ? card['character'] as Map<String, dynamic>
-          : card,
-    );
-    updated['name'] = name.trim();
-    updated['description'] = description.trim();
-    final result = Map<String, dynamic>.from(card);
-    result['character'] = updated;
-    // A reviewed name resolves only the missing-name diagnostic. Errors in
-    // the source card (invalid JSON, damaged PNG) must still block saving.
-    result['diagnostics'] = [
-      for (final d in (card['diagnostics'] as List<dynamic>? ?? const []))
-        if (!(name.trim().isNotEmpty &&
-            d is Map &&
-            CardDiagnostic.fromJson(d).isMissingName))
-          d,
-    ];
-    return result;
-  }
-
-  @override
   Future<Map<String, dynamic>> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,

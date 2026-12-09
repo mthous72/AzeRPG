@@ -11,9 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/turn_stream.dart';
 
 TurnStreamClient _backend(String body) => TurnStreamClient(
       baseUrl: 'http://test',
@@ -131,7 +133,9 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
-            campaignId: 'c', streamClient: client, storage: MemoryStorage())));
+            campaignId: 'c',
+            streamClient: client,
+            cache: SecureStorageCacheStore(MemoryStorage()))));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'open the gate');

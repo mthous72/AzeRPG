@@ -1,16 +1,16 @@
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 
 void main() {
   testWidgets('lists snapshots and requires confirmation before restore', (
     tester,
   ) async {
     var restoreCalls = 0;
-    final client = CampaignApiClient(
+    final client = HttpCampaignStore(
       baseUrl: 'https://example.test',
       httpClient: MockClient((request) async {
         if (request.method == 'GET') {
@@ -25,7 +25,8 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: SnapshotRestorePage(campaignId: 'campaign-1', apiClient: client),
+        home: SnapshotRestorePage(
+            campaignId: 'campaign-1', campaignStore: client),
       ),
     );
     await tester.pumpAndSettle();
@@ -47,7 +48,7 @@ void main() {
   });
   testWidgets('refreshes the list after a successful restore', (tester) async {
     var restored = false;
-    final client = CampaignApiClient(
+    final client = HttpCampaignStore(
       baseUrl: 'https://example.test',
       httpClient: MockClient((request) async {
         if (request.method == 'POST') {
@@ -64,7 +65,8 @@ void main() {
       }),
     );
     await tester.pumpWidget(MaterialApp(
-      home: SnapshotRestorePage(campaignId: 'campaign-1', apiClient: client),
+      home:
+          SnapshotRestorePage(campaignId: 'campaign-1', campaignStore: client),
     ));
     await tester.pumpAndSettle();
     expect(find.text('Turn 2'), findsOneWidget);
@@ -80,7 +82,7 @@ void main() {
 
   testWidgets('shows readable errors for API and non-API failures',
       (tester) async {
-    final client = CampaignApiClient(
+    final client = HttpCampaignStore(
       baseUrl: 'https://example.test',
       httpClient: MockClient((request) async {
         if (request.method == 'POST') {
@@ -93,7 +95,8 @@ void main() {
       }),
     );
     await tester.pumpWidget(MaterialApp(
-      home: SnapshotRestorePage(campaignId: 'campaign-1', apiClient: client),
+      home:
+          SnapshotRestorePage(campaignId: 'campaign-1', campaignStore: client),
     ));
     await tester.pumpAndSettle();
 
@@ -106,7 +109,7 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('socket closed'), findsNothing);
 
-    final failingList = CampaignApiClient(
+    final failingList = HttpCampaignStore(
       baseUrl: 'https://example.test',
       httpClient: MockClient(
         (_) async => http.Response('{"detail":"campaign not found"}', 404),
@@ -117,7 +120,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: SnapshotRestorePage(
         campaignId: 'campaign-2',
-        apiClient: failingList,
+        campaignStore: failingList,
       ),
     ));
     await tester.pumpAndSettle();

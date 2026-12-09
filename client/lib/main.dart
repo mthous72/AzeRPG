@@ -119,20 +119,7 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
 }
 
 class CampaignsPage extends StatelessWidget {
-  /// Shows the home page for [services]. Without them, it uses services for
-  /// [mode] (the configured mode by default), [localDatabase] and [baseUrl].
-  CampaignsPage({
-    AppServices? services,
-    LocalDatabase? localDatabase,
-    ProviderMode? mode,
-    String baseUrl = configuredApiUrl,
-    super.key,
-  }) : services = services ??
-            AppServices(
-              mode: mode ?? ProviderMode.parse(configuredProviderMode),
-              localDatabase: localDatabase,
-              baseUrl: baseUrl,
-            );
+  const CampaignsPage({required this.services, super.key});
 
   final AppServices services;
 
@@ -147,7 +134,7 @@ class CampaignsPage extends StatelessWidget {
   void _openNewCampaign(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CampaignCreationPage(
-        apiClient: services.campaignApi,
+        campaignStore: services.campaignStore,
         characterGenerator: services.characterGenerator,
         onCreated: (campaign) {
           unawaited(CampaignListCache(services.cache).remember(campaign));
@@ -171,7 +158,7 @@ class CampaignsPage extends StatelessWidget {
   void _openResume(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ResumeCampaignPage(
-        apiClient: services.campaignApi,
+        campaignStore: services.campaignStore,
         cache: services.cache,
         streamClient: services.turnStream,
         porter: services.campaignPorter,

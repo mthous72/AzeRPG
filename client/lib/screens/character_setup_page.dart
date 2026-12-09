@@ -1,7 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../services/campaign_api_client.dart';
+import '../services/campaigns/campaign_store.dart';
 import '../services/character_generator.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
@@ -15,12 +15,12 @@ import 'widgets/messages.dart';
 /// the player edit it, and returns the saved character when it is attached.
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage(
-      {required this.api,
+      {required this.campaignStore,
       required this.role,
       this.pickFile,
       this.generator,
       super.key});
-  final CampaignApiClient api;
+  final CampaignStore campaignStore;
   final CharacterRole role;
   final Future<PlatformFile?> Function()? pickFile;
 
@@ -163,10 +163,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       return;
     }
     await _busyWhile(() async {
-      final card = CharacterCard.fromJson(await widget.api.previewCharacter(
-          format: upload.format,
-          content: upload.content,
-          sourceName: sourceName));
+      final card = CharacterCard.fromJson(await widget.campaignStore
+          .previewCharacter(
+              format: upload.format,
+              content: upload.content,
+              sourceName: sourceName));
       if (mounted) _editor.replace(card);
     }, 'Could not import this file', hint: 'Check the file and try again.');
   }
@@ -184,7 +185,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         setState(() => _error = message);
       case AttachReady(:final character):
         await _busyWhile(() async {
-          final saved = await widget.api.saveCharacter(
+          final saved = await widget.campaignStore.saveCharacter(
               character: character, expectedRole: widget.role.wire);
           if (mounted) Navigator.of(context).pop(saved);
         }, 'Could not save this character');

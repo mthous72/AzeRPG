@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
 
@@ -25,7 +25,7 @@ void main() {
   test('PNG card imports offline, saves, and reloads after restart', () async {
     final name = 'Mara ${DateTime.now().microsecondsSinceEpoch}';
     var database = await LocalDatabase.open();
-    final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+    final api = LocalCampaignStore.fromDatabase(database);
 
     final preview = await api.previewCharacter(
         format: 'png',
@@ -54,7 +54,7 @@ void main() {
       database = (await tester.runAsync(LocalDatabase.open))!;
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
-        api: CampaignApiClient(baseUrl: '', localDatabase: database),
+        campaignStore: LocalCampaignStore.fromDatabase(database),
         role: CharacterRole.npc,
         pickFile: () async => file,
       )));
