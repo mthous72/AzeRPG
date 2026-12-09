@@ -1,0 +1,147 @@
+/// Turning a model's reply into a saved turn and its state changes: a port
+/// of `_build_turn` in `backend/app/engine/turns.py` and of what
+/// `backend/app/storage/turn_application.py` does to a turn and its
+/// campaign. Storing the result is the caller's work.
+library;
+
+import 'errors.dart';
+import 'models.dart';
+import 'npc_state.dart';
+import 'rules.dart';
+import 'schema.dart';
+import 'turn_output.dart';
+
+/// The proposal type a turn can apply. Others are skipped.
+const npcStateProposal = 'npc_state';
+
+/// The turn from the model's whole reply, [raw]. [shown] is what the
+/// player saw while it streamed.
+///
+/// Throws a [TurnGenerationError]: `model_invalid_output` when the reply
+/// cannot be read or its narration is not what was shown, and
+/// `model_invalid_update` when a proposal is malformed.
+Turn buildTurn({
+  required Campaign campaign,
+  required String playerInput,
+  required String raw,
+  required String shown,
+  String? turnId,
+  EngineEnv env = const EngineEnv(),
+}) {
+  final (narration, proposals) = parseProviderResponse(raw);
+  if (narration != shown) {
+    // For example a duplicated "narration" key: never save text that
+    // differs from what the player was shown.
+    throw const TurnGenerationError(invalidOutputMessage, code: invalidOutput);
+  }
+  final List<Map<String, dynamic>> proposed;
+  try {
+    proposed = [
+      for (final proposal in proposals)
+        TurnProposal.schema.validate(proposal, env),
+    ];
+  } on EngineValueError {
+    throw invalidUpdate();
+  }
+  return Turn.validate({
+    'id': turnId ?? env.newId(),
+    'campaign_id': campaign.id,
+    'player_input': playerInput,
+    'narration': narration,
+    'proposed_updates': proposed,
+  }, env);
+}
+
+/// The NPC state after [turn]'s proposals, and the IDs of the proposals
+/// applied.
+///
+/// Each applied ID is the proposal's own, so a reader of the turn can match
+/// it to the entry in `proposed_updates`. A proposal of another type is
+/// passed to [onSkipped] and left out. Throws a [TurnGenerationError] with
+/// the code `model_invalid_update` for a change the model may not make.
+(NpcState state, List<String> applied) applyNpcProposals(
+  Turn turn,
+  NpcState state, {
+  EngineEnv env = const EngineEnv(),
+  void Function(TurnProposal proposal)? onSkipped,
+}) {
+  var next = state;
+  final applied = <String>[];
+  for (final proposal in turn.proposedUpdates) {
+    if (proposal.type != npcStateProposal) {
+      onSkipped?.call(proposal);
+      continue;
+    }
+    final npcProposal = NpcStateUpdateProposal.validate({
+      'id': proposal.id,
+      'updates': proposal.payload,
+      'source': proposal.source,
+      'reason':
+          proposal.reason.isEmpty ? 'accepted turn outcome' : proposal.reason,
+      'status': NpcProposalStatus.approved,
+    }, env);
+    try {
+      next = NpcStateEngine(env: env).apply(next, npcProposal);
+    } on EngineValueError {
+      // The engine rejects an update the model was not allowed to make.
+      throw invalidUpdate();
+    }
+    applied.add(proposal.id);
+  }
+  return (next, applied);
+}
+
+/// A turn with its outcomes worked out, and its campaign after the turn.
+class AppliedTurn {
+  const AppliedTurn(this.turn, this.campaign);
+
+  final Turn turn;
+  final Campaign campaign;
+}
+
+/// Applies a generated [turn] to its [campaign]: the NPC proposals change
+/// the primary NPC's state, and each of [ruleChecks] is rolled and recorded
+/// as a result and an outcome.
+///
+/// Nothing is changed in place. Store the two results together.
+AppliedTurn applyTurn(
+  Turn turn,
+  Campaign campaign, {
+  List<NarrativeCheckRequest> ruleChecks = const [],
+  EngineEnv env = const EngineEnv(),
+  void Function(TurnProposal proposal)? onSkipped,
+}) {
+  final (state, applied) = applyNpcProposals(
+    turn,
+    campaign.primaryNpcState ??
+        NpcState.validate({'character_id': campaign.primaryNpcId}, env),
+    env: env,
+    onSkipped: onSkipped,
+  );
+  final results = [
+    for (final check in ruleChecks)
+      NarrativeCheckEngine(env: env).resolve(check),
+  ];
+  return AppliedTurn(
+    turn.copyWith({
+      'applied_update_ids': applied,
+      'rules_results': [for (final result in results) result.json],
+      // Validated, so each outcome gets its ID once.
+      'outcomes': [
+        for (final result in results)
+          TurnOutcome.schema.validate(
+              {'kind': 'rule_check', 'payload': _copy(result.json)}, env),
+      ],
+    }),
+    campaign.copyWith({'primary_npc_state': state.json}),
+  );
+}
+
+/// A copy of JSON that shares no list or map with [value].
+Object? _copy(Object? value) => switch (value) {
+      final Map<String, dynamic> map => <String, dynamic>{
+          for (final entry in map.entries) entry.key: _copy(entry.value),
+        },
+      final List<dynamic> list => [for (final item in list) _copy(item)],
+      _ => value,
+    };

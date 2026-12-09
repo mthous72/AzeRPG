@@ -1,0 +1,249 @@
+/// The prompt for a turn: a port of `backend/app/engine/context.py`,
+/// `campaign_context.py` and the prompt types of `providers/protocol.py`.
+library;
+
+import 'errors.dart';
+import 'models.dart';
+import 'py_text.dart';
+import 'schema.dart';
+import 'turn_history.dart';
+import 'turn_output.dart';
+
+/// A rough size for display: about four characters per token.
+const charsPerToken = 4;
+
+/// An approximate token count for [text], at least 1.
+int estimateTokens(String text) {
+  final tokens = pyLen(text) ~/ charsPerToken;
+  return tokens < 1 ? 1 : tokens;
+}
+
+const engineInstructions =
+    'You are the campaign director. Preserve player agency: continue the scene '
+    "without deciding the player's actions.\n\n$structuredOutputContract";
+
+const rulesInstructions =
+    'Use authoritative rules results; do not invent mechanical state changes.';
+
+class ChatMessage {
+  const ChatMessage(this.role, this.content);
+
+  /// `system` or `user`.
+  final String role;
+  final String content;
+
+  Map<String, String> toJson() => {'role': role, 'content': content};
+}
+
+/// Model settings for one request.
+class ModelOverrides {
+  const ModelOverrides({
+    required this.model,
+    required this.temperature,
+    required this.maxOutputTokens,
+  });
+
+  final String model;
+  final double temperature;
+  final int maxOutputTokens;
+}
+
+/// A role-separated prompt (ADR-006).
+///
+/// Protected layers travel as `system` messages; campaign context and the
+/// player's input are separate `user` messages, so they cannot pose as
+/// instructions.
+class TurnPrompt {
+  const TurnPrompt(this.messages, [this.model]);
+
+  final List<ChatMessage> messages;
+  final ModelOverrides? model;
+
+  String get text => [
+        for (final message in messages) '<${message.role}>\n${message.content}',
+      ].join('\n\n');
+}
+
+class ContextAssembly {
+  const ContextAssembly(this.layers);
+
+  final List<PromptLayer> layers;
+
+  String get text => _join(layers);
+
+  /// Engine, SX-5, rules and safety layers: sent as the system message.
+  String get protectedText => _join(layers.where((layer) => layer.protected));
+
+  /// Campaign, character and scene layers: written by the player, sent as
+  /// user content.
+  String get contextText => _join(layers.where((layer) => !layer.protected));
+
+  static String _join(Iterable<PromptLayer> layers) => [
+        for (final layer in layers)
+          if (layer.content.isNotEmpty) '[${layer.name}]\n${layer.content}',
+      ].join('\n\n');
+}
+
+/// The protected layers' text: sent as the system message, never edited by
+/// players.
+class ProtectedInstructions {
+  const ProtectedInstructions({
+    required this.engine,
+    required this.sx5,
+    required this.rules,
+    required this.safety,
+  });
+
+  final String engine;
+  final String sx5;
+  final String rules;
+  final String safety;
+}
+
+class ContextAssembler {
+  const ContextAssembler(this.instructions, {this.env = const EngineEnv()});
+
+  final ProtectedInstructions instructions;
+  final EngineEnv env;
+
+  /// The prompt layers for a turn; the NPC state comes from the campaign.
+  ContextAssembly assemble(
+    Campaign campaign,
+    Character userCharacter,
+    Character primaryNpc, {
+    String sceneContext = '',
+  }) {
+    final settings = campaign.promptSettings;
+    PromptLayer layer(String name, String content, {bool protected = false}) =>
+        PromptLayer.validate(
+            {'name': name, 'content': content, 'protected': protected}, env);
+    final campaignText = [
+      campaign.title,
+      campaign.premise,
+      settings.storyTone,
+      settings.worldRules,
+      settings.customInstructions,
+    ].where((part) => part.isNotEmpty).join('\n');
+    return ContextAssembly([
+      layer(PromptLayerName.engine, instructions.engine, protected: true),
+      layer(PromptLayerName.sx5, instructions.sx5, protected: true),
+      layer(PromptLayerName.campaign, campaignText),
+      layer(PromptLayerName.character,
+          _characterLayer(userCharacter, primaryNpc, campaign.primaryNpcState)),
+      layer(PromptLayerName.scene, sceneContext),
+      layer(PromptLayerName.rules, instructions.rules, protected: true),
+      layer(PromptLayerName.safety, instructions.safety, protected: true),
+    ]);
+  }
+
+  /// The two characters, plus only what the player may know of the NPC's
+  /// state.
+  static String _characterLayer(
+      Character userCharacter, Character primaryNpc, NpcState? state) {
+    final text = 'User character: ${userCharacter.name}\n'
+        '${userCharacter.description}\n'
+        'Primary NPC: ${primaryNpc.name}\n'
+        '${primaryNpc.description}';
+    if (state == null) return text;
+    final memories = [
+      for (final memory in state.memories)
+        if (memory.visibility == Visibility.player) memory.content,
+    ].join('\n');
+    final relationships = [
+      for (final item in state.relationshipRecords)
+        if (item.visibility == Visibility.player)
+          '${item.label}: ${_pyNumber(item.json['value'] as num)}',
+    ].join('\n');
+    final facts = [
+      for (final fact in state.worldFacts)
+        if (fact.visibility == Visibility.player) fact.statement,
+    ].join('\n');
+    return '$text\n'
+        'NPC public goals: ${state.goals.join(', ')}\n'
+        'NPC public knowledge: ${state.knowledge.join(', ')}\n'
+        // Written as Python prints a dict, as the backend's prompt has it.
+        'NPC emotions: ${pyFloatMapRepr(state.emotions)}\n'
+        'NPC memories: $memories\n'
+        'Public relationships: $relationships\n'
+        'Public world facts: $facts';
+  }
+}
+
+/// [value] as Python prints it: a whole number without a decimal point.
+String _pyNumber(num value) =>
+    value is int ? '$value' : pyFloatRepr(value.toDouble());
+
+class LoadedCampaignContext {
+  const LoadedCampaignContext(this.assembly);
+
+  final ContextAssembly assembly;
+
+  /// The exact prompt sent for a turn.
+  ///
+  /// [history] holds the earlier turns, as player content: a separate user
+  /// message between the campaign context and the player's action.
+  TurnPrompt turnPrompt(String playerInput,
+      {ModelOverrides? model, TurnHistory? history}) {
+    final context = assembly.contextText;
+    final earlier = history?.text ?? '';
+    return TurnPrompt([
+      ChatMessage('system', assembly.protectedText),
+      if (context.isNotEmpty) ChatMessage('user', context),
+      if (earlier.isNotEmpty) ChatMessage('user', earlier),
+      ChatMessage('user', 'Player action: $playerInput'),
+    ], model);
+  }
+}
+
+/// The campaign's model settings; a field the campaign leaves unset uses
+/// [defaults].
+ModelOverrides effectiveModelSettings(Campaign campaign,
+    {ModelOverrides defaults = const ModelOverrides(
+      model: defaultModel,
+      temperature: defaultTemperature,
+      maxOutputTokens: defaultMaxOutputTokens,
+    )}) {
+  final chosen = campaign.promptSettings.modelSettings;
+  return ModelOverrides(
+    model: chosen.model ?? defaults.model,
+    temperature: chosen.temperature ?? defaults.temperature,
+    maxOutputTokens: chosen.maxOutputTokens ?? defaults.maxOutputTokens,
+  );
+}
+
+/// The context for a turn of [campaign].
+///
+/// [user] and [npc] are the campaign's two characters, or null where one
+/// cannot be found. [sx5Instructions] is the SX-5 framework's text, which
+/// the caller has already loaded. Throws a [TurnContextError] when a
+/// character is missing or has the wrong role.
+LoadedCampaignContext loadCampaignContext({
+  required Campaign campaign,
+  required Character? user,
+  required Character? npc,
+  required String sx5Instructions,
+  Scene? scene,
+  Beat? beat,
+  EngineEnv env = const EngineEnv(),
+}) {
+  if (user == null || user.role != CharacterRole.user) {
+    throw const TurnContextError("The campaign's player character is missing.",
+        code: TurnContextError.characterMissing);
+  }
+  if (npc == null || npc.role != CharacterRole.npc) {
+    throw const TurnContextError("The campaign's primary NPC is missing.",
+        code: TurnContextError.characterMissing);
+  }
+  final sceneContext = [
+    if (scene != null) 'Scene: ${scene.title}\nObjective: ${scene.objective}',
+    if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
+  ].join('\n');
+  final instructions = ProtectedInstructions(
+    engine: engineInstructions,
+    sx5: sx5Instructions,
+    rules: rulesInstructions,
+    safety: campaign.promptSettings.contentBoundaries,
+  );
+  return LoadedCampaignContext(ContextAssembler(instructions, env: env)
+      .assemble(campaign, user, npc, sceneContext: sceneContext));
+}

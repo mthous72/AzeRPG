@@ -1,0 +1,165 @@
+/// Hit points and conditions: a port of `backend/app/engine/mechanics.py`.
+library;
+
+import 'dart:math';
+
+import 'errors.dart';
+import 'models.dart';
+import 'py_text.dart';
+import 'schema.dart';
+
+/// One requested change: [amount] is for hit points, [condition] for
+/// conditions.
+class MechanicalChange {
+  const MechanicalChange(
+    this.changeType, {
+    required this.source,
+    required this.reason,
+    this.amount = 0,
+    this.condition,
+  });
+
+  /// One of [MechanicalChangeType.values].
+  final String changeType;
+  final String source;
+  final String reason;
+  final int amount;
+  final String? condition;
+}
+
+class MechanicalStateEngine {
+  const MechanicalStateEngine({this.env = const EngineEnv()});
+
+  final EngineEnv env;
+
+  /// The state after [change], with the change added to its audit history.
+  ///
+  /// A condition that is already present, or already absent, leaves the
+  /// state unchanged and records nothing.
+  MechanicalState apply(MechanicalState state, MechanicalChange change) {
+    if (pyStrip(change.source).isEmpty) {
+      throw const InvalidInputError('change source is required');
+    }
+    if (pyStrip(change.reason).isEmpty) {
+      throw const InvalidInputError('change reason is required');
+    }
+    return switch (change.changeType) {
+      MechanicalChangeType.damage => _damage(state, change),
+      MechanicalChangeType.healing => _heal(state, change),
+      MechanicalChangeType.conditionAdded => _addCondition(state, change),
+      MechanicalChangeType.conditionRemoved => _removeCondition(state, change),
+      _ => throw ArgumentError.value(
+          change.changeType, 'changeType', 'not a mechanical change type'),
+    };
+  }
+
+  MechanicalState damage(MechanicalState state, int amount,
+          {required String source, required String reason}) =>
+      apply(
+          state,
+          MechanicalChange(MechanicalChangeType.damage,
+              source: source, reason: reason, amount: amount));
+
+  MechanicalState heal(MechanicalState state, int amount,
+          {required String source, required String reason}) =>
+      apply(
+          state,
+          MechanicalChange(MechanicalChangeType.healing,
+              source: source, reason: reason, amount: amount));
+
+  MechanicalState addCondition(MechanicalState state, String condition,
+          {required String source, required String reason}) =>
+      apply(
+          state,
+          MechanicalChange(MechanicalChangeType.conditionAdded,
+              source: source, reason: reason, condition: condition));
+
+  MechanicalState removeCondition(MechanicalState state, String condition,
+          {required String source, required String reason}) =>
+      apply(
+          state,
+          MechanicalChange(MechanicalChangeType.conditionRemoved,
+              source: source, reason: reason, condition: condition));
+
+  MechanicalState _damage(MechanicalState state, MechanicalChange change) {
+    final current = state.hitPointsCurrent;
+    if (current == null) {
+      throw const InvalidInputError('current hit points are required');
+    }
+    return _setHitPoints(state, change, max(0, current - change.amount));
+  }
+
+  MechanicalState _heal(MechanicalState state, MechanicalChange change) {
+    final current = state.hitPointsCurrent;
+    final maximum = state.hitPointsMaximum;
+    if (current == null || maximum == null) {
+      throw const InvalidInputError(
+          'current and maximum hit points are required');
+    }
+    return _setHitPoints(state, change, min(maximum, current + change.amount));
+  }
+
+  MechanicalState _addCondition(
+      MechanicalState state, MechanicalChange change) {
+    final condition = _condition(change);
+    final conditions = state.conditions;
+    if (conditions.contains(condition)) return state;
+    return _record(state, change, {
+      'condition': condition
+    }, {
+      'conditions': [...conditions, condition]
+    });
+  }
+
+  MechanicalState _removeCondition(
+      MechanicalState state, MechanicalChange change) {
+    final condition = _condition(change);
+    final conditions = state.conditions;
+    if (!conditions.contains(condition)) return state;
+    return _record(state, change, {
+      'condition': condition
+    }, {
+      'conditions': [
+        for (final item in conditions)
+          if (item != condition) item,
+      ],
+    });
+  }
+
+  MechanicalState _setHitPoints(
+      MechanicalState state, MechanicalChange change, int resulting) {
+    if (change.amount < 0) {
+      throw const InvalidInputError('change amount cannot be negative');
+    }
+    return _record(state, change, {
+      'amount': change.amount,
+      'previous_value': state.hitPointsCurrent,
+      'resulting_value': resulting,
+    }, {
+      'hit_points_current': resulting,
+    });
+  }
+
+  String _condition(MechanicalChange change) {
+    final condition = pyStrip(change.condition ?? '');
+    if (condition.isEmpty) {
+      throw const InvalidInputError('condition is required');
+    }
+    return condition;
+  }
+
+  MechanicalState _record(MechanicalState state, MechanicalChange change,
+      Map<String, dynamic> record, Map<String, dynamic> updates) {
+    final entry = MechanicalChangeRecord.validate({
+      'change_type': change.changeType,
+      'source': change.source,
+      'reason': change.reason,
+      'created_at': env.now(),
+      ...record,
+    }, env);
+    return state.copyWith({
+      ...updates,
+      'audit_history': [...state.json['audit_history'] as List, entry.json],
+    });
+  }
+}

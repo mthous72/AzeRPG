@@ -1,0 +1,1613 @@
+{
+ "PromptLayer": {
+  "fields": [
+   {
+    "name": "name",
+    "type": "enum(engine|sx5|campaign|character|scene|rules|safety)",
+    "required": true
+   },
+   {
+    "name": "content",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "visible_to_player",
+    "type": "bool",
+    "default": false
+   },
+   {
+    "name": "protected",
+    "type": "bool",
+    "default": false
+   }
+  ],
+  "retired": [
+   "version"
+  ],
+  "checks": []
+ },
+ "ModelSettings": {
+  "fields": [
+   {
+    "name": "model",
+    "type": "str[min=1,max=200]?",
+    "default": null
+   },
+   {
+    "name": "temperature",
+    "type": "float[ge=0,le=2]?",
+    "default": null
+   },
+   {
+    "name": "max_output_tokens",
+    "type": "int[ge=128,le=32768]?",
+    "default": null
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "CampaignPromptSettings": {
+  "fields": [
+   {
+    "name": "story_tone",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "world_rules",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "custom_instructions",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "content_boundaries",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "model_settings",
+    "type": "model:ModelSettings",
+    "default": {
+     "model": null,
+     "temperature": null,
+     "max_output_tokens": null
+    }
+   },
+   {
+    "name": "prompt_version",
+    "type": "int[ge=1]",
+    "default": 1
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "AbilityScores": {
+  "fields": [
+   {
+    "name": "strength",
+    "type": "int[ge=1,le=30]",
+    "required": true
+   },
+   {
+    "name": "dexterity",
+    "type": "int[ge=1,le=30]",
+    "required": true
+   },
+   {
+    "name": "constitution",
+    "type": "int[ge=1,le=30]",
+    "required": true
+   },
+   {
+    "name": "intelligence",
+    "type": "int[ge=1,le=30]",
+    "required": true
+   },
+   {
+    "name": "wisdom",
+    "type": "int[ge=1,le=30]",
+    "required": true
+   },
+   {
+    "name": "charisma",
+    "type": "int[ge=1,le=30]",
+    "required": true
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "Provenance": {
+  "fields": [
+   {
+    "name": "source_format",
+    "type": "enum(markdown|json|png|generated)",
+    "default": "generated"
+   },
+   {
+    "name": "source_document_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "source_name",
+    "type": "str[max=300]?",
+    "default": null
+   },
+   {
+    "name": "imported_at",
+    "type": "datetime?",
+    "default": null
+   },
+   {
+    "name": "repair_status",
+    "type": "enum(original|inferred|repaired|needs_review)",
+    "default": "original"
+   },
+   {
+    "name": "confidence",
+    "type": "float[ge=0,le=1]?",
+    "default": null
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "MechanicalChangeRecord": {
+  "fields": [
+   {
+    "name": "change_type",
+    "type": "enum(damage|healing|condition_added|condition_removed)",
+    "required": true
+   },
+   {
+    "name": "amount",
+    "type": "int[ge=0]",
+    "default": 0
+   },
+   {
+    "name": "condition",
+    "type": "str?",
+    "default": null
+   },
+   {
+    "name": "previous_value",
+    "type": "int?",
+    "default": null
+   },
+   {
+    "name": "resulting_value",
+    "type": "int?",
+    "default": null
+   },
+   {
+    "name": "source",
+    "type": "str[min=1,max=100]",
+    "required": true
+   },
+   {
+    "name": "reason",
+    "type": "str[min=1,max=2000]",
+    "required": true
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "MechanicalState": {
+  "fields": [
+   {
+    "name": "ability_scores",
+    "type": "model:AbilityScores?",
+    "default": null
+   },
+   {
+    "name": "armor_class",
+    "type": "int[ge=0]?",
+    "default": null
+   },
+   {
+    "name": "hit_points_current",
+    "type": "int[ge=0]?",
+    "default": null
+   },
+   {
+    "name": "hit_points_maximum",
+    "type": "int[ge=0]?",
+    "default": null
+   },
+   {
+    "name": "level",
+    "type": "int[ge=1,le=20]?",
+    "default": null
+   },
+   {
+    "name": "proficiency_bonus",
+    "type": "int[ge=2,le=6]?",
+    "default": null
+   },
+   {
+    "name": "hit_dice",
+    "type": "str[max=50]?",
+    "default": null
+   },
+   {
+    "name": "speed",
+    "type": "int[ge=0]?",
+    "default": null
+   },
+   {
+    "name": "saving_throws",
+    "type": "map<int>",
+    "default": {}
+   },
+   {
+    "name": "skills",
+    "type": "map<int>",
+    "default": {}
+   },
+   {
+    "name": "languages",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "proficiencies",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "inventory",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "resources",
+    "type": "map<int>",
+    "default": {}
+   },
+   {
+    "name": "conditions",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "audit_history",
+    "type": "list<model:MechanicalChangeRecord>",
+    "default": []
+   }
+  ],
+  "retired": [],
+  "checks": [
+   "validate_hit_points"
+  ]
+ },
+ "Character": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "name",
+    "type": "str[min=1,max=200]",
+    "required": true
+   },
+   {
+    "name": "role",
+    "type": "enum(user|npc)",
+    "required": true
+   },
+   {
+    "name": "description",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "aliases",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "goals",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "personality",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "mechanical",
+    "type": "model:MechanicalState?",
+    "default": null
+   },
+   {
+    "name": "provenance",
+    "type": "model:Provenance",
+    "default": {
+     "source_format": "generated",
+     "source_document_id": null,
+     "source_name": null,
+     "imported_at": null,
+     "repair_status": "original",
+     "confidence": null
+    }
+   },
+   {
+    "name": "extensions",
+    "type": "map<any>",
+    "default": {}
+   }
+  ],
+  "retired": [
+   "source_document_id"
+  ],
+  "checks": []
+ },
+ "CardDiagnostic": {
+  "fields": [
+   {
+    "name": "code",
+    "type": "enum(invalid_json|missing_required_field|ambiguous_role|invalid_numeric_value|incomplete_ability_scores|out_of_range_ability_score|conflicting_field|unsupported_field|inferred_value)",
+    "required": true
+   },
+   {
+    "name": "severity",
+    "type": "enum(info|warning|error)",
+    "required": true
+   },
+   {
+    "name": "message",
+    "type": "str",
+    "required": true
+   },
+   {
+    "name": "field_path",
+    "type": "str?",
+    "default": null
+   },
+   {
+    "name": "source_section",
+    "type": "str?",
+    "default": null
+   },
+   {
+    "name": "source_line",
+    "type": "int[ge=1]?",
+    "default": null
+   },
+   {
+    "name": "requires_review",
+    "type": "bool",
+    "default": false
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "RepairProposal": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "field_path",
+    "type": "str[min=1]",
+    "required": true
+   },
+   {
+    "name": "original_value",
+    "type": "any",
+    "default": null
+   },
+   {
+    "name": "proposed_value",
+    "type": "any",
+    "default": null
+   },
+   {
+    "name": "reason",
+    "type": "str[min=1]",
+    "required": true
+   },
+   {
+    "name": "confidence",
+    "type": "float[ge=0,le=1]",
+    "required": true
+   },
+   {
+    "name": "diagnostic_code",
+    "type": "enum(invalid_json|missing_required_field|ambiguous_role|invalid_numeric_value|incomplete_ability_scores|out_of_range_ability_score|conflicting_field|unsupported_field|inferred_value)?",
+    "default": null
+   },
+   {
+    "name": "status",
+    "type": "enum(pending|approved|rejected|edited)",
+    "default": "pending"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "CharacterCard": {
+  "fields": [
+   {
+    "name": "character",
+    "type": "model:Character",
+    "required": true
+   },
+   {
+    "name": "raw_content",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "diagnostics",
+    "type": "list<model:CardDiagnostic>",
+    "default": []
+   },
+   {
+    "name": "repair_proposals",
+    "type": "list<model:RepairProposal>",
+    "default": []
+   },
+   {
+    "name": "source_format",
+    "type": "enum(markdown|json|png|generated)",
+    "default": "generated"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "Memory": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "content",
+    "type": "str[min=1,max=2000]",
+    "required": true
+   },
+   {
+    "name": "visibility",
+    "type": "enum(player|director)",
+    "default": "director"
+   },
+   {
+    "name": "importance",
+    "type": "float[ge=0,le=1]",
+    "default": 0.5
+   },
+   {
+    "name": "confidence",
+    "type": "float[ge=0,le=1]",
+    "default": 1.0
+   },
+   {
+    "name": "source_turn_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "NPCStateUpdates": {
+  "fields": [
+   {
+    "name": "emotions",
+    "type": "map<float[ge=-1,le=1]>?",
+    "default": null
+   },
+   {
+    "name": "relationships",
+    "type": "map<float[ge=-1,le=1]>?",
+    "default": null
+   },
+   {
+    "name": "goals",
+    "type": "list<str[min=1]>?",
+    "default": null
+   },
+   {
+    "name": "knowledge",
+    "type": "list<str[min=1]>?",
+    "default": null
+   },
+   {
+    "name": "private_notes",
+    "type": "list<str[min=1]>?",
+    "default": null
+   },
+   {
+    "name": "memory",
+    "type": "model:Memory?",
+    "default": null
+   }
+  ],
+  "retired": [],
+  "checks": [
+   "_reject_nulls"
+  ]
+ },
+ "Relationship": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "subject_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "object_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "value",
+    "type": "float[ge=-1,le=1]",
+    "default": 0
+   },
+   {
+    "name": "label",
+    "type": "str[max=100]",
+    "default": ""
+   },
+   {
+    "name": "visibility",
+    "type": "enum(player|director)",
+    "default": "director"
+   },
+   {
+    "name": "source_turn_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "WorldFact": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "statement",
+    "type": "str[min=1,max=2000]",
+    "required": true
+   },
+   {
+    "name": "status",
+    "type": "enum(known|unknown|private)",
+    "default": "known"
+   },
+   {
+    "name": "visibility",
+    "type": "enum(player|director)",
+    "default": "director"
+   },
+   {
+    "name": "confidence",
+    "type": "float[ge=0,le=1]",
+    "default": 1.0
+   },
+   {
+    "name": "source_turn_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "NPCStateUpdateProposal": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "updates",
+    "type": "map<any>",
+    "default": {}
+   },
+   {
+    "name": "source",
+    "type": "str[min=1,max=100]",
+    "required": true
+   },
+   {
+    "name": "reason",
+    "type": "str[min=1,max=2000]",
+    "required": true
+   },
+   {
+    "name": "status",
+    "type": "enum(pending|approved|rejected)",
+    "default": "pending"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "NPCState": {
+  "fields": [
+   {
+    "name": "character_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "emotions",
+    "type": "map<float>",
+    "default": {}
+   },
+   {
+    "name": "goals",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "knowledge",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "relationships",
+    "type": "map<float>",
+    "default": {}
+   },
+   {
+    "name": "relationship_records",
+    "type": "list<model:Relationship>",
+    "default": []
+   },
+   {
+    "name": "world_facts",
+    "type": "list<model:WorldFact>",
+    "default": []
+   },
+   {
+    "name": "private_notes",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "memories",
+    "type": "list<model:Memory>",
+    "default": []
+   },
+   {
+    "name": "update_history",
+    "type": "list<model:NPCStateUpdateProposal>",
+    "default": []
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "BeatTransition": {
+  "fields": [
+   {
+    "name": "from_status",
+    "type": "enum(planned|active|completed|skipped|invalidated|replaced)",
+    "required": true
+   },
+   {
+    "name": "to_status",
+    "type": "enum(planned|active|completed|skipped|invalidated|replaced)",
+    "required": true
+   },
+   {
+    "name": "source",
+    "type": "str[min=1,max=100]",
+    "required": true
+   },
+   {
+    "name": "reason",
+    "type": "str[min=1,max=2000]",
+    "required": true
+   },
+   {
+    "name": "outline_version",
+    "type": "int[ge=1]",
+    "default": 1
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   },
+   {
+    "name": "related_beat_id",
+    "type": "uuid?",
+    "default": null
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "Beat": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "title",
+    "type": "str[min=1,max=200]",
+    "required": true
+   },
+   {
+    "name": "objective",
+    "type": "str[min=1]",
+    "required": true
+   },
+   {
+    "name": "status",
+    "type": "enum(planned|active|completed|skipped|invalidated|replaced)",
+    "default": "planned"
+   },
+   {
+    "name": "player_summary",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "director_notes",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "possible_outcomes",
+    "type": "list<model:PossibleOutcome>",
+    "default": []
+   },
+   {
+    "name": "parent_beat_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "transition_history",
+    "type": "list<model:BeatTransition>",
+    "default": []
+   },
+   {
+    "name": "revision_reason",
+    "type": "str?",
+    "default": null
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "Scene": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "title",
+    "type": "str[min=1,max=200]",
+    "required": true
+   },
+   {
+    "name": "location_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "objective",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "beat_ids",
+    "type": "list<uuid>",
+    "default": []
+   },
+   {
+    "name": "active_beat_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "director_notes",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "possible_outcomes",
+    "type": "list<model:PossibleOutcome>",
+    "default": []
+   }
+  ],
+  "retired": [],
+  "checks": [
+   "validate_scene_references"
+  ]
+ },
+ "Act": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "title",
+    "type": "str[min=1,max=200]",
+    "required": true
+   },
+   {
+    "name": "purpose",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "scene_ids",
+    "type": "list<uuid>",
+    "default": []
+   }
+  ],
+  "retired": [],
+  "checks": [
+   "validate_act_references"
+  ]
+ },
+ "OutlineChange": {
+  "fields": [
+   {
+    "name": "source",
+    "type": "str[min=1,max=100]",
+    "required": true
+   },
+   {
+    "name": "reason",
+    "type": "str[min=1,max=2000]",
+    "required": true
+   },
+   {
+    "name": "version",
+    "type": "int[ge=1]",
+    "required": true
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "PossibleOutcome": {
+  "fields": [
+   {
+    "name": "label",
+    "type": "str[min=1,max=200]",
+    "required": true
+   },
+   {
+    "name": "player_summary",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "director_notes",
+    "type": "str",
+    "default": ""
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "PacingSuggestion": {
+  "fields": [
+   {
+    "name": "message",
+    "type": "str[min=1,max=1000]",
+    "required": true
+   },
+   {
+    "name": "scene_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "beat_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "dismissible",
+    "type": "bool",
+    "default": true
+   },
+   {
+    "name": "generated",
+    "type": "bool",
+    "default": true
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "OutlineParameters": {
+  "fields": [
+   {
+    "name": "mode",
+    "type": "enum(guided|freeform|surprise_me)",
+    "required": true
+   },
+   {
+    "name": "brief",
+    "type": "str[min=1,max=10000]",
+    "required": true
+   },
+   {
+    "name": "act_count",
+    "type": "int[ge=1,le=6]",
+    "default": 1
+   },
+   {
+    "name": "scenes_per_act",
+    "type": "int[ge=1,le=8]",
+    "default": 2
+   },
+   {
+    "name": "beats_per_scene",
+    "type": "int[ge=1,le=12]",
+    "default": 3
+   },
+   {
+    "name": "constraints",
+    "type": "list<str>",
+    "default": []
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "OutlineRequest": {
+  "fields": [
+   {
+    "name": "mode",
+    "type": "enum(guided|freeform|surprise_me)",
+    "required": true
+   },
+   {
+    "name": "brief",
+    "type": "str[min=1,max=10000]",
+    "required": true
+   },
+   {
+    "name": "act_count",
+    "type": "int[ge=1,le=6]",
+    "default": 1
+   },
+   {
+    "name": "scenes_per_act",
+    "type": "int[ge=1,le=8]",
+    "default": 2
+   },
+   {
+    "name": "beats_per_scene",
+    "type": "int[ge=1,le=12]",
+    "default": 3
+   },
+   {
+    "name": "constraints",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "campaign_id",
+    "type": "uuid?",
+    "default": null
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "OutlineDraft": {
+  "fields": [
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "campaign_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "version",
+    "type": "int[ge=1]",
+    "default": 1
+   },
+   {
+    "name": "previous_version",
+    "type": "int[ge=1]?",
+    "default": null
+   },
+   {
+    "name": "mode",
+    "type": "enum(guided|freeform|surprise_me)",
+    "required": true
+   },
+   {
+    "name": "brief",
+    "type": "str",
+    "required": true
+   },
+   {
+    "name": "acts",
+    "type": "list<model:Act>[min=1]",
+    "required": true
+   },
+   {
+    "name": "scenes",
+    "type": "list<model:Scene>[min=1]",
+    "required": true
+   },
+   {
+    "name": "beats",
+    "type": "list<model:Beat>[min=1]",
+    "required": true
+   },
+   {
+    "name": "generation_notes",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "review_status",
+    "type": "enum(draft|accepted|rejected)",
+    "default": "draft"
+   },
+   {
+    "name": "change_history",
+    "type": "list<model:OutlineChange>",
+    "default": []
+   }
+  ],
+  "retired": [],
+  "checks": [
+   "validate_hierarchy_and_version"
+  ]
+ },
+ "Campaign": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "title",
+    "type": "str[min=1,max=200]",
+    "required": true
+   },
+   {
+    "name": "premise",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "user_character_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "primary_npc_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "primary_npc_state",
+    "type": "model:NPCState?",
+    "default": null
+   },
+   {
+    "name": "prompt_settings",
+    "type": "model:CampaignPromptSettings",
+    "default": {
+     "story_tone": "",
+     "world_rules": "",
+     "custom_instructions": "",
+     "content_boundaries": "",
+     "model_settings": {
+      "model": null,
+      "temperature": null,
+      "max_output_tokens": null
+     },
+     "prompt_version": 1
+    }
+   }
+  ],
+  "retired": [
+   "act_ids",
+   "active_act_id",
+   "active_scene_id",
+   "boundaries",
+   "location_ids"
+  ],
+  "checks": []
+ },
+ "RollBreakdown": {
+  "fields": [
+   {
+    "name": "rolls",
+    "type": "list<int>[min=1]",
+    "required": true
+   },
+   {
+    "name": "selected_roll",
+    "type": "int[ge=1,le=20]",
+    "required": true
+   },
+   {
+    "name": "ability_modifier",
+    "type": "int",
+    "required": true
+   },
+   {
+    "name": "proficiency_bonus",
+    "type": "int",
+    "default": 0
+   },
+   {
+    "name": "other_modifier",
+    "type": "int",
+    "default": 0
+   },
+   {
+    "name": "total",
+    "type": "int",
+    "required": true
+   },
+   {
+    "name": "dc",
+    "type": "int[ge=0,le=100]",
+    "required": true
+   },
+   {
+    "name": "success",
+    "type": "bool",
+    "required": true
+   },
+   {
+    "name": "natural_one",
+    "type": "bool",
+    "default": false
+   },
+   {
+    "name": "natural_twenty",
+    "type": "bool",
+    "default": false
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "NarrativeCheckRequest": {
+  "fields": [
+   {
+    "name": "check_kind",
+    "type": "enum(ability|skill|saving_throw)",
+    "required": true
+   },
+   {
+    "name": "ability",
+    "type": "str[min=1,max=50]",
+    "required": true
+   },
+   {
+    "name": "skill_or_save",
+    "type": "str[max=100]?",
+    "default": null
+   },
+   {
+    "name": "ability_score",
+    "type": "int[ge=1,le=30]",
+    "required": true
+   },
+   {
+    "name": "dc",
+    "type": "int[ge=0,le=100]",
+    "required": true
+   },
+   {
+    "name": "proficiency_bonus",
+    "type": "int[ge=0,le=20]",
+    "default": 0
+   },
+   {
+    "name": "proficient",
+    "type": "bool",
+    "default": false
+   },
+   {
+    "name": "other_modifier",
+    "type": "int[ge=-100,le=100]",
+    "default": 0
+   },
+   {
+    "name": "advantage",
+    "type": "enum(normal|advantage|disadvantage)",
+    "default": "normal"
+   },
+   {
+    "name": "seed",
+    "type": "int?",
+    "default": null
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "RuleCheckResult": {
+  "fields": [
+   {
+    "name": "check_kind",
+    "type": "enum(ability|skill|saving_throw)",
+    "required": true
+   },
+   {
+    "name": "ability",
+    "type": "str",
+    "required": true
+   },
+   {
+    "name": "skill_or_save",
+    "type": "str?",
+    "default": null
+   },
+   {
+    "name": "breakdown",
+    "type": "model:RollBreakdown",
+    "required": true
+   },
+   {
+    "name": "explanation",
+    "type": "str",
+    "required": true
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "TurnProposal": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "type",
+    "type": "str[min=1,max=100]",
+    "required": true
+   },
+   {
+    "name": "payload",
+    "type": "map<any>",
+    "default": {}
+   },
+   {
+    "name": "source",
+    "type": "str[min=1,max=100]",
+    "default": "llm"
+   },
+   {
+    "name": "reason",
+    "type": "str[max=1000]",
+    "default": ""
+   }
+  ],
+  "retired": [],
+  "checks": [
+   "normalize_legacy_proposal"
+  ]
+ },
+ "TurnOutcome": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "kind",
+    "type": "str[min=1,max=100]",
+    "required": true
+   },
+   {
+    "name": "payload",
+    "type": "map<any>",
+    "default": {}
+   },
+   {
+    "name": "authoritative",
+    "type": "bool",
+    "default": true
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "JournalEntry": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "campaign_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "turn_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "title",
+    "type": "str[min=1,max=200]",
+    "required": true
+   },
+   {
+    "name": "summary",
+    "type": "str[min=1,max=2000]",
+    "required": true
+   },
+   {
+    "name": "event_type",
+    "type": "str[min=1,max=100]",
+    "required": true
+   },
+   {
+    "name": "act_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "scene_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "beat_id",
+    "type": "uuid?",
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "SessionRecap": {
+  "fields": [
+   {
+    "name": "campaign_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "turn_ids",
+    "type": "list<uuid>",
+    "default": []
+   },
+   {
+    "name": "summary",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "current_objective",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "unresolved_tensions",
+    "type": "list<str>",
+    "default": []
+   },
+   {
+    "name": "journal_entries",
+    "type": "list<model:JournalEntry>",
+    "default": []
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "Turn": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "campaign_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "player_input",
+    "type": "str[min=1]",
+    "required": true
+   },
+   {
+    "name": "request_fingerprint",
+    "type": "str?",
+    "default": null
+   },
+   {
+    "name": "narration",
+    "type": "str",
+    "default": ""
+   },
+   {
+    "name": "rules_results",
+    "type": "list<model:RuleCheckResult>",
+    "default": []
+   },
+   {
+    "name": "proposed_updates",
+    "type": "list<model:TurnProposal>",
+    "default": []
+   },
+   {
+    "name": "outcomes",
+    "type": "list<model:TurnOutcome>",
+    "default": []
+   },
+   {
+    "name": "applied_update_ids",
+    "type": "list<uuid>",
+    "default": []
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ },
+ "Snapshot": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "uuid",
+    "default": "<id>"
+   },
+   {
+    "name": "schema_version",
+    "type": "int",
+    "default": 1
+   },
+   {
+    "name": "campaign_id",
+    "type": "uuid",
+    "required": true
+   },
+   {
+    "name": "sequence",
+    "type": "int[ge=0]",
+    "required": true
+   },
+   {
+    "name": "state",
+    "type": "map<any>",
+    "required": true
+   },
+   {
+    "name": "integrity_sha256",
+    "type": "str[min=64,max=64]",
+    "required": true
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "default": "<now>"
+   }
+  ],
+  "retired": [],
+  "checks": []
+ }
+}

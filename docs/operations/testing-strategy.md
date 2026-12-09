@@ -12,6 +12,7 @@
 - Streaming and reconnect tests.
 - Snapshot restore tests.
 - Flutter widget and state tests.
+- Engine parity tests: the device's engine against the backend's, on shared cases.
 - End-to-end tests for setup, import, play, resume, adaptation, and recovery.
 
 ## Offline provider double
@@ -62,6 +63,17 @@ device. A test fakes turns with a `FakeTurnProvider` (or a subclass) and hands t
 `client`: a real `TurnStreamClient` built with `withProvider`, so no test subclasses the client.
 SSE bodies are built with `client/test/support/sse.dart`; only the SSE parser's own tests keep raw
 strings. Test files import from `support/`, never from another test file.
+
+## Engine parity
+
+The device's engine (`client/lib/engine`) is a port of the backend's, and the backend is the
+reference. `fixtures/engine` holds about 1,200 cases with the backend's answer to each, and a
+description of every backend model. `backend/tests/test_engine_fixtures.py` checks that the files
+are what the backend gives today; `client/test/engine/parity_test.dart` and
+`schema_parity_test.dart` check the port against them. A change to engine behaviour or to a
+model therefore starts in the backend: change it, run `python tools/engine_fixtures.py` from
+`backend/`, and change the port until its tests pass. The format, and the few places where the port
+differs on purpose, are in [fixtures/engine/README.md](../../fixtures/engine/README.md).
 
 ## Credential and transport boundaries
 
