@@ -24,6 +24,9 @@ class OpenRouterException implements Exception {
   /// OpenRouter's HTTP status, when it answered with an error.
   final int? httpStatus;
 
+  /// The [code] when no key is saved, so nothing was sent.
+  static const keyMissing = 'provider_key_missing';
+
   @override
   String toString() => 'OpenRouterException: $message';
 }
@@ -269,7 +272,7 @@ class OpenRouterClient {
     final key = await _keyStore.readOpenRouterKey();
     if (key == null || key.isEmpty) {
       throw const OpenRouterException('OpenRouter key is not configured',
-          code: 'provider_key_missing');
+          code: OpenRouterException.keyMissing);
     }
     return key;
   }
