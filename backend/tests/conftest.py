@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -28,6 +29,7 @@ from app.domain.schemas import (
 from app.engine.snapshots import state_digest
 from app.main import create_app
 from app.providers.mock import MockLLMProvider
+from app.storage.database import Database
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +47,26 @@ def _offline_provider_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _close_databases(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Close every database a test opened, as the app does when it shuts down.
+
+    Most tests build an app without entering its lifespan, so its database
+    would otherwise leave SQLite connections open (#187).
+    """
+    opened: list[Database] = []
+    original_init = Database.__init__
+
+    def tracking_init(self: Database, *args: Any, **kwargs: Any) -> None:
+        original_init(self, *args, **kwargs)
+        opened.append(self)
+
+    monkeypatch.setattr(Database, "__init__", tracking_init)
+    yield
+    for database in opened:
+        database.close()
 
 
 @pytest.fixture

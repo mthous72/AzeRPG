@@ -1,5 +1,8 @@
 """Application factory: configuration, middleware and routers."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -18,7 +21,16 @@ def create_app(database_url: str | None = None) -> FastAPI:
     configure_logging(settings.log_level)
     database = Database(database_url or DEFAULT_DATABASE_URL)
     database.create_schema()
-    app = FastAPI(title=settings.app_name, version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Close the database's connections when the server shuts down.
+        try:
+            yield
+        finally:
+            database.close()
+
+    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestLoggingMiddleware)
     if settings.environment == "development":
         app.add_middleware(
