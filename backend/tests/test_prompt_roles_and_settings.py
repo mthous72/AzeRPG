@@ -133,11 +133,14 @@ def test_preview_is_the_real_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     client, campaign_id, provider = _setup(
         {"model": "test/preview-model", "temperature": 0.3, "max_output_tokens": 1500}
     )
-    prompt = _turn_prompt(client, campaign_id, provider)
+    _turn_prompt(client, campaign_id, provider)  # so the preview has history
 
     preview = client.post(
         f"/api/v1/campaigns/{campaign_id}/prompt-preview", json={"player_input": ACTION}
     ).json()
+    prompt = _turn_prompt(client, campaign_id, provider)
+
+    assert "[Recent turns]\nPlayer: I open the sea gate." in preview["text"]
 
     assert [(item["role"], item["content"]) for item in preview["messages"]] == [
         (message.role, message.content) for message in prompt.messages

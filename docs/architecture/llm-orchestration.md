@@ -15,6 +15,8 @@ Default quality-oriented turn flow:
 11. Persist the turn and recovery snapshot.
 12. Produce recap, pacing prompts, and continuity warnings when needed.
 
+In backend mode a turn's prompt holds, in order: the protected layers as a system message; the campaign and character context; the earlier turns; and the player's action. The last three are separate user messages. The earlier turns are the latest 8 quoted in full, and a recap of older ones, within a budget of about 3,000 tokens (`backend/app/engine/turn_history.py`). The prompt preview shows the same messages.
+
 Prompt layers are labeled, ordered, versioned, and independently testable. Campaign custom instructions are additive by default and cannot replace protected engine, rules, or safety layers.
 
 OpenRouter requests are made with the user's device-local key. The key is never sent to the AzeRPG backend, database, logs, analytics, exports, or crash reports. The provider adapter supports streaming, retries, timeouts, model configuration, usage metadata, and deterministic mocks for tests. A combined-call mode may be added later for latency or cost-sensitive campaigns.

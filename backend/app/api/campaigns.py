@@ -24,11 +24,13 @@ from app.domain.schemas import (
 )
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.npc_state import NPCStateEngine
+from app.engine.turn_history import TurnHistory
 from app.providers.protocol import estimate_tokens
 from app.storage.repositories import (
     CampaignRepository,
     CharacterRepository,
     SnapshotRepository,
+    TurnRepository,
 )
 
 
@@ -195,7 +197,10 @@ async def preview_prompt(
         campaign, request.scene, request.beat
     )
     model = effective_model_settings(campaign, settings)
-    prompt = context.turn_prompt(request.player_input, model)
+    history = TurnHistory.from_turns(
+        campaign, TurnRepository(session).list_for_campaign(campaign.id)
+    )
+    prompt = context.turn_prompt(request.player_input, model, history)
     assembly = context.assembly
     layers = [
         PromptLayerPreview(

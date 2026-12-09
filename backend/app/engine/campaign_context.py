@@ -4,6 +4,7 @@ from app.config import Settings, get_settings
 from app.domain.schemas import Beat, Campaign, CharacterRole, Scene
 from app.engine.context import ContextAssembler, ContextAssembly, ProtectedInstructions
 from app.engine.turn_errors import TurnContextError
+from app.engine.turn_history import TurnHistory
 from app.engine.turn_output import STRUCTURED_OUTPUT_CONTRACT
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
 from app.resources.sx5 import load_sx5
@@ -20,11 +21,22 @@ RULES_INSTRUCTIONS = "Use authoritative rules results; do not invent mechanical 
 class LoadedCampaignContext:
     assembly: ContextAssembly
 
-    def turn_prompt(self, player_input: str, model: ModelOverrides | None = None) -> TurnPrompt:
-        """The exact prompt sent for a turn, and shown by the prompt preview."""
+    def turn_prompt(
+        self,
+        player_input: str,
+        model: ModelOverrides | None = None,
+        history: TurnHistory | None = None,
+    ) -> TurnPrompt:
+        """The exact prompt sent for a turn, and shown by the prompt preview.
+
+        ``history`` holds the earlier turns, as player content: a separate
+        user message between the campaign context and the player's action.
+        """
         messages = [ChatMessage("system", self.assembly.protected_text)]
         if self.assembly.context_text:
             messages.append(ChatMessage("user", self.assembly.context_text))
+        if history is not None and history.text:
+            messages.append(ChatMessage("user", history.text))
         messages.append(ChatMessage("user", f"Player action: {player_input}"))
         return TurnPrompt(tuple(messages), model)
 
