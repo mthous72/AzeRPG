@@ -1,3 +1,8 @@
+"""Every repository, importable from one place.
+
+Character and turn repositories live in their own modules and are re-exported here.
+"""
+
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -8,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.domain.schemas import Campaign, OutlineDraft, Snapshot, Turn
 from app.engine.snapshots import state_digest
 
+from .characters import CharacterRepository
 from .models import (
     CampaignRecord,
     OutlineRecord,
@@ -17,19 +23,31 @@ from .models import (
 )
 from .turns import TurnRepository
 
+__all__ = [
+    "CampaignRepository",
+    "CharacterRepository",
+    "OutlineRepository",
+    "OutlineVersionConflict",
+    "SnapshotRepository",
+    "TurnRepository",
+]
+
 
 class CampaignRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def save(self, campaign: Campaign, *, commit: bool = True) -> Campaign:
-        record = CampaignRecord(
+    @staticmethod
+    def record_for(campaign: Campaign) -> CampaignRecord:
+        return CampaignRecord(
             id=str(campaign.id),
             schema_version=campaign.schema_version,
             title=campaign.title,
             payload=campaign.model_dump(mode="json"),
         )
-        self.session.merge(record)
+
+    def save(self, campaign: Campaign, *, commit: bool = True) -> Campaign:
+        self.session.merge(self.record_for(campaign))
         if commit:
             self.session.commit()
         return campaign
@@ -62,7 +80,7 @@ class OutlineRepository:
         self.session = session
 
     @staticmethod
-    def _record(draft: OutlineDraft) -> OutlineRecord:
+    def record_for(draft: OutlineDraft) -> OutlineRecord:
         return OutlineRecord(
             id=f"{draft.campaign_id}:{draft.version}",
             campaign_id=str(draft.campaign_id),
@@ -77,7 +95,7 @@ class OutlineRepository:
         The insert of the second one fails here instead of replacing the first.
         """
 
-        self.session.add(self._record(draft))
+        self.session.add(self.record_for(draft))
         try:
             self.session.commit()
         except IntegrityError as exc:
@@ -85,14 +103,18 @@ class OutlineRepository:
             raise OutlineVersionConflict(draft.version) from exc
         return draft
 
-    def update(self, draft: OutlineDraft) -> OutlineDraft:
-        """Replace a version that already exists, such as after a review."""
+    def update(self, draft: OutlineDraft, *, commit: bool = True) -> OutlineDraft | None:
+        """Replace a version that already exists, such as after a review.
+
+        Returns None, like `get`, when that version does not exist.
+        """
 
         record = self.session.get(OutlineRecord, f"{draft.campaign_id}:{draft.version}")
         if record is None:
-            raise LookupError(f"outline version {draft.version} not found")
+            return None
         record.payload = draft.model_dump(mode="json")
-        self.session.commit()
+        if commit:
+            self.session.commit()
         return draft
 
     def get(self, campaign_id: UUID, version: int) -> OutlineDraft | None:
@@ -119,7 +141,7 @@ class SnapshotRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def save(self, snapshot: Snapshot) -> Snapshot:
+    def save(self, snapshot: Snapshot, *, commit: bool = True) -> Snapshot:
         record = SnapshotRecord(
             id=str(snapshot.id),
             campaign_id=str(snapshot.campaign_id),
@@ -127,7 +149,8 @@ class SnapshotRepository:
             payload=snapshot.model_dump(mode="json"),
         )
         self.session.add(record)
-        self.session.commit()
+        if commit:
+            self.session.commit()
         return snapshot
 
     def get(self, snapshot_id: UUID) -> Snapshot | None:
@@ -153,14 +176,7 @@ class SnapshotRepository:
         campaign, turns, outlines = self._validated_state(snapshot)
         campaign_id = str(snapshot.campaign_id)
         try:
-            self.session.merge(
-                CampaignRecord(
-                    id=campaign_id,
-                    schema_version=campaign.schema_version,
-                    title=campaign.title,
-                    payload=campaign.model_dump(mode="json"),
-                )
-            )
+            self.session.merge(CampaignRepository.record_for(campaign))
             for model in (TurnRecord, RuleOutcomeRecord):
                 self.session.query(model).filter(
                     model.campaign_id == campaign_id
@@ -171,15 +187,7 @@ class SnapshotRepository:
                 self.session.query(OutlineRecord).filter(
                     OutlineRecord.campaign_id == campaign_id
                 ).delete(synchronize_session=False)
-                for draft in outlines:
-                    self.session.add(
-                        OutlineRecord(
-                            id=f"{draft.campaign_id}:{draft.version}",
-                            campaign_id=campaign_id,
-                            version=draft.version,
-                            payload=draft.model_dump(mode="json"),
-                        )
-                    )
+                self.session.add_all(OutlineRepository.record_for(draft) for draft in outlines)
             # Later snapshots describe a future that no longer exists.
             self.session.query(SnapshotRecord).filter(
                 SnapshotRecord.campaign_id == campaign_id,

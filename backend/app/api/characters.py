@@ -19,7 +19,7 @@ from app.importers.json_character import JSONCharacterParser
 from app.importers.markdown_character import MarkdownCharacterParser
 from app.importers.png_character import PNGCharacterParser
 from app.repair.character_repair import CharacterRepairService
-from app.storage.characters import CharacterRepository
+from app.storage.repositories import CharacterRepository
 from app.validation.character_card import CharacterCardValidator
 
 

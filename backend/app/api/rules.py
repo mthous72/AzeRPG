@@ -8,7 +8,9 @@ from app.domain.schemas import (
     MechanicalChangeType,
     MechanicalState,
     NarrativeCheckRequest,
+    Reason,
     RuleCheckResult,
+    Source,
 )
 from app.engine.mechanics import MechanicalStateEngine
 from app.engine.rules import NarrativeCheckEngine
@@ -19,8 +21,8 @@ class MechanicalChangeRequest(BaseModel):
     change_type: MechanicalChangeType
     amount: int = Field(default=0, ge=0)
     condition: str | None = None
-    source: str = Field(min_length=1, max_length=100)
-    reason: str = Field(min_length=1, max_length=2000)
+    source: Source
+    reason: Reason
 
 
 router = APIRouter(tags=["rules"])

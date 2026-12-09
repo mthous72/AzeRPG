@@ -12,7 +12,7 @@ class CharacterRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def save(self, character: Character) -> Character:
+    def save(self, character: Character, *, commit: bool = True) -> Character:
         self.session.merge(
             CharacterRecord(
                 id=str(character.id),
@@ -20,7 +20,8 @@ class CharacterRepository:
                 payload=character.model_dump(mode="json"),
             )
         )
-        self.session.commit()
+        if commit:
+            self.session.commit()
         return character
 
     def get(self, character_id: UUID) -> Character | None:
