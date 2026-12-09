@@ -1,6 +1,3 @@
-import '../campaign_prompt_settings.dart';
-import '../local_database.dart';
-
 class CampaignApiException implements Exception {
   const CampaignApiException(this.message);
 
@@ -86,30 +83,4 @@ abstract interface class CampaignStore {
     required String campaignId,
     required String snapshotId,
   });
-}
-
-/// The saved default prompt settings, in the backend's JSON shape, or null
-/// when none are saved or they cannot be read. Both stores send them with a
-/// new campaign; the settings always live on the device.
-Future<Map<String, dynamic>?> readDefaultPromptSettings(
-    SettingsRepository? settings) async {
-  try {
-    return await loadDefaultPromptSettings(settings);
-  } catch (_) {
-    // Settings are optional; a campaign without them uses engine defaults.
-    return null;
-  }
-}
-
-/// Like [readDefaultPromptSettings], but a read error is thrown. Settings
-/// saved before #159 are read from their old key and converted.
-Future<Map<String, dynamic>?> loadDefaultPromptSettings(
-    SettingsRepository? settings) async {
-  if (settings == null) return null;
-  final current = await settings
-      .read<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
-  if (current != null) return current;
-  final legacy = await settings
-      .read<Map<String, dynamic>>(legacyCampaignPromptSettingsKey);
-  return legacy == null ? null : unsetLegacyModelDefaults(legacy);
 }

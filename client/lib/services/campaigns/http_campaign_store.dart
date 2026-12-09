@@ -6,6 +6,7 @@ import '../api_routes.dart';
 import '../json_http.dart';
 import '../local_database.dart';
 import '../network_timeouts.dart';
+import '../settings/default_prompt_settings_store.dart';
 import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept by the AzeRPG backend.
@@ -18,7 +19,8 @@ class HttpCampaignStore implements CampaignStore {
   })  : timeout = timeout ?? NetworkTimeouts.standard.request,
         _httpClient = httpClient,
         _routes = ApiRoutes(baseUrl),
-        _settings = settings;
+        _defaults =
+            settings == null ? null : DefaultPromptSettingsStore(settings);
 
   final String baseUrl;
   final http.Client _httpClient;
@@ -26,7 +28,7 @@ class HttpCampaignStore implements CampaignStore {
 
   /// Default campaign settings, kept on the device and sent with each new
   /// campaign.
-  final SettingsRepository? _settings;
+  final DefaultPromptSettingsStore? _defaults;
 
   /// How long to wait for any one response.
   final Duration timeout;
@@ -49,7 +51,7 @@ class HttpCampaignStore implements CampaignStore {
     required String userCharacterId,
     required String primaryNpcId,
   }) async {
-    final promptSettings = await readDefaultPromptSettings(_settings);
+    final promptSettings = await _defaults?.forNewCampaign();
     final response = await _send(() => _httpClient.post(
           _routes.campaigns(),
           headers: _json,

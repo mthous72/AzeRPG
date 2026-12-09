@@ -130,7 +130,9 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
         home: CampaignSettingsPage(
-          settingsRepository: repository,
+          defaults: repository == null
+              ? null
+              : DefaultPromptSettingsStore(repository),
           onSave: onSave,
           newSeed: nextSeed,
         ),

@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
-import 'package:azerpg_client/services/campaigns/campaign_store.dart'
-    show loadDefaultPromptSettings;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -45,7 +43,8 @@ void main() {
     final repository = MemorySettingsRepository();
 
     await tester.pumpWidget(MaterialApp(
-      home: CampaignSettingsPage(settingsRepository: repository),
+      home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(repository)),
     ));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Grim and quiet');
@@ -60,7 +59,8 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(MaterialApp(
-      home: CampaignSettingsPage(settingsRepository: repository),
+      home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(repository)),
     ));
     await tester.pumpAndSettle();
 
@@ -79,7 +79,8 @@ void main() {
     _useTallView(tester);
     final repository = MemorySettingsRepository();
     await tester.pumpWidget(MaterialApp(
-      home: CampaignSettingsPage(settingsRepository: repository),
+      home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(repository)),
     ));
     await tester.pumpAndSettle();
 
@@ -102,7 +103,8 @@ void main() {
     _useTallView(tester);
     await tester.pumpWidget(MaterialApp(
       home: CampaignSettingsPage(
-        settingsRepository: MemorySettingsRepository(failWrites: true),
+        defaults: DefaultPromptSettingsStore(
+            MemorySettingsRepository(failWrites: true)),
       ),
     ));
     await tester.pumpAndSettle();
@@ -183,14 +185,12 @@ void main() {
         },
       };
 
-    final loaded = await loadDefaultPromptSettings(repository);
+    final loaded = await DefaultPromptSettingsStore(repository).load();
 
-    expect(loaded!['world_rules'], 'Magic costs blood');
-    expect(loaded['model_settings'], {
-      'model': null,
-      'temperature': 0.9,
-      'max_output_tokens': null,
-    });
+    expect(loaded!.worldRules, 'Magic costs blood');
+    expect(loaded.modelSettings.model, isNull);
+    expect(loaded.modelSettings.temperature, 0.9);
+    expect(loaded.modelSettings.maxOutputTokens, isNull);
   });
 
   test('a value equal to the default is kept as the player\'s choice',
@@ -204,13 +204,11 @@ void main() {
         ),
       ).toJson();
 
-    final loaded = await loadDefaultPromptSettings(repository);
+    final loaded = await DefaultPromptSettingsStore(repository).load();
 
-    expect(loaded!['model_settings'], {
-      'model': defaultModel,
-      'temperature': defaultTemperature,
-      'max_output_tokens': defaultMaxOutputTokens,
-    });
+    expect(loaded!.modelSettings.model, defaultModel);
+    expect(loaded.modelSettings.temperature, defaultTemperature);
+    expect(loaded.modelSettings.maxOutputTokens, defaultMaxOutputTokens);
   });
 
   test('campaigns are created without settings when none are saved', () async {
