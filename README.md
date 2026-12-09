@@ -45,6 +45,8 @@ GitHub Actions is turned off for now. Run the checks under [Development and test
 
 ## Architecture
 
+- `backend/app/main.py`: the app factory (settings, middleware, routers)
+- `backend/app/api`: one router per resource (campaigns, characters, outlines, turns, rules, health) and shared dependencies in `deps.py`
 - `backend/app/domain`: typed domain schemas
 - `backend/app/engine`: turns, prompts, outlines, beat transitions, rules, mechanics, NPC state and continuity
 - `backend/app/providers`: the OpenRouter provider and a deterministic mock

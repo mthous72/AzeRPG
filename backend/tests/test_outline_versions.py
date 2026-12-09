@@ -6,6 +6,7 @@ from factories import create_campaign
 from fastapi.testclient import TestClient
 
 from app import main
+from app.api import outlines as outlines_api
 from app.domain.schemas import OutlineChange, OutlineDraft
 from app.storage.repositories import OutlineRepository, OutlineVersionConflict
 
@@ -46,7 +47,7 @@ def test_concurrent_generation_does_not_overwrite_a_draft(
     app = main.create_app("sqlite://")
     client = TestClient(app)
     campaign_id = create_campaign(app, client)
-    original_generate = main.OutlineGenerator.generate
+    original_generate = outlines_api.OutlineGenerator.generate
 
     async def racing_generate(self: Any, campaign: Any, request: Any) -> OutlineDraft:
         draft = await original_generate(self, campaign, request)
@@ -58,7 +59,7 @@ def test_concurrent_generation_does_not_overwrite_a_draft(
             )
         return draft
 
-    monkeypatch.setattr(main.OutlineGenerator, "generate", racing_generate)
+    monkeypatch.setattr(outlines_api.OutlineGenerator, "generate", racing_generate)
     response = client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST)
 
     assert response.status_code == 409
@@ -67,7 +68,7 @@ def test_concurrent_generation_does_not_overwrite_a_draft(
     assert [outline["version"] for outline in outlines] == [1]
     assert outlines[0]["change_history"][0]["source"] == "other_request"
 
-    monkeypatch.setattr(main.OutlineGenerator, "generate", original_generate)
+    monkeypatch.setattr(outlines_api.OutlineGenerator, "generate", original_generate)
     retried = client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST)
     assert retried.status_code == 200
     assert retried.json()["version"] == 2
