@@ -11,7 +11,7 @@ import pytest
 from factories import ScriptedProvider, campaign_api
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
+from app.config import OpenRouterOptions, get_settings
 from app.domain.schemas import Character, CharacterRole, NPCState
 from app.providers.openrouter import OpenRouterLLMProvider
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
@@ -168,7 +168,9 @@ async def test_openrouter_sends_roles_and_prompt_model_settings() -> None:
         ModelOverrides("campaign/model", 0.1, 777),
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        provider = OpenRouterLLMProvider("key", base_url="https://router.test", client=client)
+        provider = OpenRouterLLMProvider(
+            "key", OpenRouterOptions(base_url="https://router.test"), client=client
+        )
         assert [chunk async for chunk in provider.stream(prompt)] == ["Hi"]
         # Without model overrides, the provider's own settings are used.
         plain = TurnPrompt((ChatMessage("user", "plain"),))

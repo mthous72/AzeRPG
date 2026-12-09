@@ -10,6 +10,7 @@ import pytest
 from factories import campaign_api, openrouter_delta, user_prompt
 from fastapi.testclient import TestClient
 
+from app.config import OpenRouterOptions
 from app.observability import StructuredFormatter, redact
 from app.providers.mock import MockLLMProvider
 from app.providers.openrouter import OpenRouterLLMProvider, OpenRouterProviderError
@@ -55,14 +56,10 @@ Handler = Callable[[httpx.Request], Awaitable[httpx.Response]]
 async def _run(handler: Handler, *, retries: int = 0) -> tuple[list[str], OpenRouterProviderError | None]:
     chunks: list[str] = []
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        provider = OpenRouterLLMProvider(
-            KEY,
-            base_url="https://router.test/api/v1",
-            model="test/model",
-            retries=retries,
-            client=client,
-            mode="backend",
+        options = OpenRouterOptions(
+            base_url="https://router.test/api/v1", model="test/model", retries=retries
         )
+        provider = OpenRouterLLMProvider(KEY, options, client=client, mode="backend")
         try:
             async for chunk in provider.stream(user_prompt(f"Describe the {PROMPT_MARKER}.")):
                 chunks.append(chunk)
