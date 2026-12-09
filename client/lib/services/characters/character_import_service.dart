@@ -56,62 +56,30 @@ abstract final class CharacterImportService {
       .replaceFirst(RegExp(r'\s*```$'), '')
       .trim();
 
-  /// The diagnostics left after a reviewed [name] is applied: a non-empty
-  /// name resolves only the missing-name diagnostic. Errors in the source
-  /// card (invalid JSON, damaged PNG) still block attaching.
-  static List<CardDiagnostic> afterNameReview(
-          List<CardDiagnostic> diagnostics, String name) =>
-      [
-        for (final d in diagnostics)
-          if (!(name.trim().isNotEmpty && d.isMissingName)) d,
-      ];
-
-  /// Checks a character before it is attached to [role].
+  /// Checks a [card] saved in the editor before it is attached to [role].
   ///
-  /// [card] is the imported, generated or randomized card, or null when the
-  /// player typed the character in. [name] and [description] are what the
-  /// player sees in the form; [roleConfirmed] is the ambiguous-role checkbox.
+  /// The editor has already checked the fields; this is the last gate, and
+  /// it also refuses a card whose source could not be read.
   static AttachCheck checkAttach({
-    required CharacterCard? card,
-    required String name,
-    required String description,
+    required CharacterCard card,
     required CharacterRole role,
-    required bool roleConfirmed,
   }) {
-    final trimmedName = name.trim();
-    final trimmedDescription = description.trim();
-    if (trimmedName.isEmpty || trimmedName == 'Unnamed character') {
+    final name = card.name.trim();
+    if (name.isEmpty || name == 'Unnamed character') {
       return const AttachBlocked('Enter a character name.');
     }
-    final character = card == null
-        ? <String, dynamic>{
-            'name': trimmedName,
-            'role': role.wire,
-            'description': trimmedDescription,
-          }
-        : Map<String, dynamic>.from(card.character);
-    if (card != null &&
-        (character['name'] != trimmedName ||
-            character['description'] != trimmedDescription)) {
+    if (card.hasAmbiguousRole) {
       return const AttachBlocked(
-          'Apply the reviewed changes before attaching.');
+          'Confirm the character role before attaching.');
     }
-    final diagnostics = card?.diagnostics ?? const <CardDiagnostic>[];
-    final ambiguousRole = diagnostics.any((d) => d.isAmbiguousRole);
-    if (ambiguousRole && roleConfirmed) {
-      character['role'] = role.wire;
-    } else if (character['role'] != role.wire ||
-        (ambiguousRole && !roleConfirmed)) {
-      return AttachBlocked(ambiguousRole
-          ? 'Confirm the character role before attaching.'
-          : 'This card has a different role. Choose a matching card.');
+    if (card.role != role.wire) {
+      return AttachBlocked(
+          'This slot needs a ${role.label.toLowerCase()}. Change the role or choose another card.');
     }
-    if (diagnostics.any((d) => d.blocksAttach)) {
+    if (card.diagnostics.any((d) => d.blocksAttach)) {
       return const AttachBlocked(
           'Correct the errors in the source card and import it again.');
     }
-    character['name'] = trimmedName;
-    character['description'] = trimmedDescription;
-    return AttachReady(character);
+    return AttachReady(Map<String, dynamic>.from(card.character));
   }
 }

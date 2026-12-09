@@ -1,15 +1,12 @@
 /// Which campaign slot a character fills.
 enum CharacterRole {
-  user('Player character', 'Use as player character'),
-  npc('Primary NPC', 'Use as primary NPC');
+  user('Player character'),
+  npc('Primary NPC');
 
-  const CharacterRole(this.label, this.confirmLabel);
+  const CharacterRole(this.label);
 
   /// The slot's name, such as "Player character".
   final String label;
-
-  /// The checkbox that confirms an ambiguous card fills this slot.
-  final String confirmLabel;
 
   /// The value stored in a character's `role` field.
   String get wire => name;

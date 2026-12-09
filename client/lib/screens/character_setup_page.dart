@@ -1,16 +1,16 @@
-import 'dart:convert';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_api_client.dart';
 import '../services/character_generator.dart';
 import '../services/characters/character_card.dart';
+import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/local_randomizer.dart';
+import 'character_card_editor_view.dart';
 
-/// Creates, imports or generates the character for one campaign slot, and
-/// returns the saved character when it is attached.
+/// Creates, imports or generates the character for one campaign slot, lets
+/// the player edit it, and returns the saved character when it is attached.
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage(
       {required this.api,
@@ -30,22 +30,24 @@ class CharacterSetupPage extends StatefulWidget {
 }
 
 class _CharacterSetupPageState extends State<CharacterSetupPage> {
-  final _name = TextEditingController();
-  final _description = TextEditingController();
-  CharacterCard? _card;
+  late final CharacterCardEditor _editor =
+      CharacterCardEditor.blank(widget.role);
   bool _busy = false;
-  bool _roleConfirmed = false;
   String? _error;
   final _randomizer = LocalCharacterRandomizer();
 
-  /// Shows [character] for review; a generated or randomized character has
+  /// Starts editing [character]; a generated or randomized character has
   /// the requested role already.
   void _showDraft(Map<String, dynamic> character) {
-    _card = CharacterCard(character: character);
-    _name.text = (character['name'] ?? 'Generated character').toString();
-    _description.text = (character['description'] ?? '').toString();
-    _roleConfirmed = true;
+    _editor.replace(CharacterCard(character: {
+      ...character,
+      'name': (character['name'] ?? 'Generated character').toString(),
+    }));
+    _error = null;
   }
+
+  /// What the player has described so far, for the generators.
+  String get _concept => _editor.text(CardField.description);
 
   /// Runs [action] with the page busy, showing [failure] if it throws.
   Future<void> _busyWhile(
@@ -66,7 +68,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   Future<void> _generateWithLlm(CharacterGenerator generator) => _busyWhile(
         () async {
           final generated = await generator.generate(
-              role: widget.role.wire, concept: _description.text);
+              role: widget.role.wire, concept: _concept);
           if (mounted) setState(() => _showDraft(generated));
         },
         'Could not generate a character. Configure an OpenRouter key or use the offline randomizer.',
@@ -76,18 +78,14 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     final draft = _randomizer.generate(
       seed: DateTime.now().millisecondsSinceEpoch,
       role: widget.role.wire,
-      concept: _description.text,
+      concept: _concept,
     );
-    setState(() {
-      _showDraft(draft);
-      _error = null;
-    });
+    setState(() => _showDraft(draft));
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    _description.dispose();
+    _editor.dispose();
     super.dispose();
   }
 
@@ -126,38 +124,19 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           format: upload.format,
           content: upload.content,
           sourceName: sourceName));
-      if (!mounted) return;
-      setState(() {
-        _card = card;
-        _roleConfirmed = false;
-        _name.text = card.name;
-        _description.text = card.description;
-      });
+      if (mounted) _editor.replace(card);
     }, failure);
   }
 
-  Future<void> _applyReview() async {
-    final card = _card;
-    if (card == null) return;
-    await _busyWhile(() async {
-      final updated = await widget.api.repairCharacter(
-        card: card.toJson(),
-        name: _name.text.trim(),
-        description: _description.text.trim(),
-      );
-      if (mounted) setState(() => _card = CharacterCard.fromJson(updated));
-    }, 'Could not apply the reviewed changes. Check the name and try again.');
-  }
-
-  Future<void> _save() async {
-    final check = CharacterImportService.checkAttach(
-      card: _card,
-      name: _name.text,
-      description: _description.text,
-      role: widget.role,
-      roleConfirmed: _roleConfirmed,
-    );
-    switch (check) {
+  /// Saves any edits, then attaches the character to the slot.
+  Future<void> _attach() async {
+    if ((_editor.isDirty || !_editor.isValid) && !_editor.save()) {
+      setState(
+          () => _error = 'Correct the highlighted fields before attaching.');
+      return;
+    }
+    switch (CharacterImportService.checkAttach(
+        card: _editor.card, role: widget.role)) {
       case AttachBlocked(:final message):
         setState(() => _error = message);
       case AttachReady(:final character):
@@ -169,71 +148,109 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
   }
 
+  /// Asks before leaving with unsaved edits.
+  Future<void> _confirmLeave() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard unsaved changes?'),
+        content:
+            const Text('Your edits to this character have not been saved.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep editing')),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Discard')),
+        ],
+      ),
+    );
+    if ((discard ?? false) && mounted) {
+      _editor.undo();
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final card = _card;
-    final provenance = card?.provenance;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.role.label)),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text(
-            'Create a character below or import a JSON, Markdown, or PNG card.'),
-        OutlinedButton(
-            onPressed: _busy ? null : _import,
-            child: const Text('Import character card')),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-                onPressed: _busy ? null : _randomize,
-                child: const Text('Randomize')),
+    final error = _error;
+    return ListenableBuilder(
+      listenable: _editor,
+      builder: (context, _) => PopScope(
+        canPop: !_editor.isDirty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeave();
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(widget.role.label),
+            bottom: _busy
+                ? const PreferredSize(
+                    preferredSize: Size.fromHeight(4),
+                    child: LinearProgressIndicator(
+                        semanticsLabel: 'Working on the character'),
+                  )
+                : null,
           ),
-          if (widget.generator case final generator?) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                  onPressed: _busy ? null : () => _generateWithLlm(generator),
-                  child: const Text('Generate with LLM')),
+          // The error and the actions stay in view while the form scrolls.
+          bottomNavigationBar: SafeArea(
+            child: Material(
+              elevation: 3,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(error,
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error)),
+                        ),
+                      ),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      FilledButton(
+                          onPressed: _busy ? null : _attach,
+                          child: Text(_busy ? 'Working…' : 'Attach character')),
+                      TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => Navigator.of(context).maybePop(),
+                          child: const Text('Cancel')),
+                    ]),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ]),
-        TextField(
-            controller: _name,
-            decoration: const InputDecoration(labelText: 'Name')),
-        TextField(
-            controller: _description,
-            maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Description')),
-        if (card != null) ...[
-          OutlinedButton(
-            onPressed: _busy ? null : _applyReview,
-            child: const Text('Apply reviewed changes'),
           ),
-          Text('Role: ${card.role}'),
-          if (card.hasAmbiguousRole)
-            CheckboxListTile(
-              value: _roleConfirmed,
-              title: Text(widget.role.confirmLabel),
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() => _roleConfirmed = value ?? false),
-            ),
-          Text(
-              'Source: ${provenance?['source_format']} ${provenance?['source_name'] ?? ''}'),
-          if (card.mechanical != null)
-            Text('Mechanics: ${jsonEncode(card.mechanical)}'),
-          for (final diagnostic in card.diagnostics)
-            Text('${diagnostic.severity}: ${diagnostic.message}'),
-          if (card.diagnostics.isNotEmpty)
-            const Text(
-                'Review the fields above before attaching this character.'),
-        ],
-        if (_error != null)
-          Text(_error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        FilledButton(
-            onPressed: _busy ? null : _save,
-            child: Text(_busy ? 'Working…' : 'Attach character')),
-      ]),
+          body: SafeArea(
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              const Text(
+                  'Create a character below or import a JSON, Markdown, or PNG card.'),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton(
+                    onPressed: _busy ? null : _import,
+                    child: const Text('Import character card')),
+                OutlinedButton(
+                    onPressed: _busy ? null : _randomize,
+                    child: const Text('Randomize')),
+                if (widget.generator case final generator?)
+                  OutlinedButton(
+                      onPressed:
+                          _busy ? null : () => _generateWithLlm(generator),
+                      child: const Text('Generate with LLM')),
+              ]),
+              CharacterCardEditorView(editor: _editor, enabled: !_busy),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
