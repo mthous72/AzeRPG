@@ -1,8 +1,7 @@
-from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
-from app.domain.schemas import Beat, BeatStatus, BeatTransition
+from app.domain.schemas import Beat, BeatStatus, BeatTransition, utc_now
 
 _ALLOWED: Final[dict[BeatStatus, frozenset[BeatStatus]]] = {
     BeatStatus.PLANNED: frozenset(
@@ -53,7 +52,7 @@ class BeatTransitionEngine:
             source=source,
             reason=reason,
             outline_version=outline_version,
-            created_at=datetime.now(UTC),
+            created_at=utc_now(),
             related_beat_id=related_beat_id,
         )
         return beat.model_copy(

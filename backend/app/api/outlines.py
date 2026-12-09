@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import (
     CampaignDep,
@@ -13,12 +13,15 @@ from app.api.deps import (
 from app.domain.schemas import (
     Beat,
     BeatStatus,
+    OutlineChange,
     OutlineDraft,
-    OutlineMode,
+    OutlineParameters,
     OutlineRequest,
     OutlineReviewStatus,
     PacingSuggestion,
+    Reason,
     Scene,
+    Source,
 )
 from app.engine.beat_transitions import BeatTransitionEngine
 from app.engine.outline import DeterministicOutlineProvider, OutlineGenerator
@@ -34,29 +37,35 @@ class PacingSuggestionRequest(BaseModel):
     beat: Beat | None = None
 
 
-class OutlineGenerationRequest(BaseModel):
-    mode: OutlineMode
-    brief: str = Field(min_length=1, max_length=10000)
-    act_count: int = Field(default=1, ge=1, le=6)
-    scenes_per_act: int = Field(default=2, ge=1, le=8)
-    beats_per_scene: int = Field(default=3, ge=1, le=12)
-    constraints: list[str] = []
-    source: str = Field(default="user", min_length=1, max_length=100)
-    reason: str = Field(default="Generated from campaign setup.", min_length=1, max_length=2000)
+class OutlineGenerationRequest(OutlineParameters):
+    # Unknown fields are ignored here, as they were before this shared the
+    # outline parameters, so older clients keep working.
+    model_config = ConfigDict(extra="ignore")
+
+    source: Source = "user"
+    reason: Reason = "Generated from campaign setup."
 
 
 class OutlineReviewRequest(BaseModel):
     status: OutlineReviewStatus
-    reason: str = Field(min_length=1, max_length=2000)
+    reason: Reason
 
 
 class BeatTransitionRequest(BaseModel):
     target_status: BeatStatus
-    source: str = Field(min_length=1, max_length=100)
-    reason: str = Field(min_length=1, max_length=2000)
+    source: Source
+    reason: Reason
 
 
 router = APIRouter(tags=["outlines"])
+
+
+def updated_or_404(repository: OutlineRepository, draft: OutlineDraft) -> OutlineDraft:
+    saved = repository.update(draft)
+    if saved is None:
+        # Deleted (for example by a snapshot restore) since it was read.
+        raise HTTPException(status_code=404, detail="outline version not found")
+    return saved
 
 
 @router.post(
@@ -84,12 +93,7 @@ async def generate_outline(
 ) -> OutlineDraft:
     outline_request = OutlineRequest(
         campaign_id=campaign_id,
-        mode=request.mode,
-        brief=request.brief,
-        act_count=request.act_count,
-        scenes_per_act=request.scenes_per_act,
-        beats_per_scene=request.beats_per_scene,
-        constraints=request.constraints,
+        **request.model_dump(include=set(OutlineParameters.model_fields)),
     )
     repository = OutlineRepository(session)
     previous = repository.list_for_campaign(campaign_id)
@@ -97,16 +101,13 @@ async def generate_outline(
     generated = await OutlineGenerator(DeterministicOutlineProvider()).generate(
         campaign, outline_request
     )
+    version = (previous_version or 0) + 1
     draft = generated.model_copy(
         update={
-            "version": (previous_version or 0) + 1,
+            "version": version,
             "previous_version": previous_version,
             "change_history": [
-                {
-                    "source": request.source,
-                    "reason": request.reason,
-                    "version": (previous_version or 0) + 1,
-                }
+                OutlineChange(source=request.source, reason=request.reason, version=version)
             ],
         }
     )
@@ -165,15 +166,11 @@ async def review_outline(
             "review_status": request.status,
             "change_history": [
                 *draft.change_history,
-                {
-                    "source": "review",
-                    "reason": request.reason,
-                    "version": draft.version,
-                },
+                OutlineChange(source="review", reason=request.reason, version=draft.version),
             ],
         }
     )
-    return repository.update(reviewed)
+    return updated_or_404(repository, reviewed)
 
 
 @router.post(
@@ -209,8 +206,10 @@ async def transition_outline_beat(
             "beats": [updated_beat if item.id == beat_id else item for item in draft.beats],
             "change_history": [
                 *draft.change_history,
-                {"source": request.source, "reason": request.reason, "version": draft.version},
+                OutlineChange(
+                    source=request.source, reason=request.reason, version=draft.version
+                ),
             ],
         }
     )
-    return repository.update(updated)
+    return updated_or_404(repository, updated)
