@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show File, Platform;
+import 'dart:io' show File, FileSystemException, Platform;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as path;
@@ -19,8 +19,7 @@ class LocalDatabase {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
-    final directory = await getApplicationDocumentsDirectory();
-    final file = path.join(directory.path, 'azerpg.sqlite3');
+    final file = await _databaseFile();
     Future<Database> openStore() =>
         openDatabase(file, version: 2, onCreate: (db, _) async {
           await db.execute(
@@ -66,6 +65,58 @@ class LocalDatabase {
     return local;
   }
 
+  static const _fileName = 'azerpg.sqlite3';
+
+  /// The side files SQLite keeps beside a database, which move with it.
+  static const _sideSuffixes = ['-wal', '-shm', '-journal'];
+
+  /// The database path. Mobile keeps it in the app's documents directory,
+  /// which is private there. Desktop keeps it in the app-support directory,
+  /// not the user's Documents folder, and moves a database left in Documents
+  /// by an older version the first time it starts.
+  static Future<String> _databaseFile() async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      final documents = await getApplicationDocumentsDirectory();
+      return path.join(documents.path, _fileName);
+    }
+    final support = await getApplicationSupportDirectory();
+    await support.create(recursive: true);
+    final file = path.join(support.path, _fileName);
+    final documents = await getApplicationDocumentsDirectory();
+    await migrateLegacyDatabase(
+        from: path.join(documents.path, _fileName), to: file);
+    return file;
+  }
+
+  /// Moves the database at [from], with its side files, to [to]. Does
+  /// nothing when [from] is missing or a database already exists at [to], so
+  /// it runs once and never overwrites data. Returns whether it moved one.
+  ///
+  /// Side files move first and the database last: if the move stops part
+  /// way, the database is still at [from] and the next start finishes it.
+  @visibleForTesting
+  static Future<bool> migrateLegacyDatabase(
+      {required String from, required String to}) async {
+    if (path.equals(from, to)) return false;
+    if (await File(to).exists() || !await File(from).exists()) return false;
+    for (final suffix in [..._sideSuffixes, '']) {
+      final source = File('$from$suffix');
+      if (await source.exists()) await _move(source, '$to$suffix');
+    }
+    return true;
+  }
+
+  /// Renames [source] to [target], or copies and deletes it when they are on
+  /// different volumes.
+  static Future<void> _move(File source, String target) async {
+    try {
+      await source.rename(target);
+    } on FileSystemException {
+      await source.copy(target);
+      await source.delete();
+    }
+  }
+
   /// Whether [error], from opening the database, means the file is damaged
   /// (SQLITE_CORRUPT or SQLITE_NOTADB, or a failed integrity check).
   @visibleForTesting
@@ -86,7 +137,7 @@ class LocalDatabase {
   /// files to `<name>.corrupt-<stamp>`, keeping them together for recovery.
   @visibleForTesting
   static Future<void> setAside(String file, int stamp) async {
-    for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+    for (final suffix in const ['', ..._sideSuffixes]) {
       final source = File('$file$suffix');
       if (await source.exists()) {
         await source.rename('$file.corrupt-$stamp$suffix');
