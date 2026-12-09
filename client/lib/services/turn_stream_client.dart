@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'diagnostic_logger.dart';
 import 'direct_turn_prompt.dart';
 import 'local_database.dart';
+import 'local_recap.dart';
 import 'openrouter_client.dart';
 import 'secure_key_store.dart';
 import 'sse_parser.dart';
@@ -45,7 +46,16 @@ class TurnStreamClient {
         _logger = logger ?? const DiagnosticLogger(),
         _keyStore = keyStore,
         _openRouterClient = openRouterClient,
-        _localDatabase = localDatabase ?? LocalDatabase.current;
+        _localDatabase = localDatabase ?? LocalDatabase.current {
+    final database = _localDatabase;
+    if (database != null) {
+      _turns = LocalTurnRepository(database);
+      _snapshots = LocalSnapshotRepository(database);
+      _recaps = LocalRecapRepository(database);
+      _campaigns = LocalCampaignRepository(database);
+      _characters = LocalCharacterRepository(database);
+    }
+  }
 
   final String baseUrl;
   final http.Client _httpClient;
@@ -54,6 +64,14 @@ class TurnStreamClient {
   final SecureKeyStore? _keyStore;
   final OpenRouterClient? _openRouterClient;
   final LocalDatabase? _localDatabase;
+
+  // Local storage, set when a database is available.
+  TurnRepository? _turns;
+  SnapshotRepository? _snapshots;
+  RecapRepository? _recaps;
+  CampaignRepository? _campaigns;
+  CharacterRepository? _characters;
+
   final int? offlineSeed;
 
   /// How long to wait for the campaign server to start a turn stream. Gaps
@@ -261,10 +279,7 @@ class TurnStreamClient {
 
   Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
     if (_isLocal) {
-      final rows =
-          await (_localDatabase?.listCampaignItems('turns', campaignId) ??
-              Future.value(const <Map<String, dynamic>>[]));
-      return rows;
+      return await _turns?.listForCampaign(campaignId) ?? const [];
     }
     final response = await _httpClient
         .get(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/turns'))
@@ -277,12 +292,7 @@ class TurnStreamClient {
   }
 
   Future<String> loadRecap(String campaignId) async {
-    if (_isLocal) {
-      final turns = await loadTurns(campaignId);
-      if (turns.isEmpty) return 'No turns have been played yet.';
-      final label = providerMode == 'offline' ? 'Offline recap' : 'Recap';
-      return '$label: ${turns.length} turn${turns.length == 1 ? '' : 's'} recorded.';
-    }
+    if (_isLocal) return _localRecap(campaignId);
     final response = await _httpClient
         .post(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/recap'),
             headers: {'Content-Type': 'application/json'}, body: '{}')
@@ -294,6 +304,40 @@ class TurnStreamClient {
     final summary = decoded is Map<String, dynamic> ? decoded['summary'] : null;
     if (summary is! String) {
       throw const TurnStreamException('Unable to load the recap');
+    }
+    return summary;
+  }
+
+  String get _recapLabel =>
+      providerMode == 'offline' ? 'Offline recap' : 'Recap';
+
+  /// The stored recap when it covers the latest turn; otherwise one built
+  /// from the turns, which is then stored.
+  Future<String> _localRecap(String campaignId) async {
+    final turns = await loadTurns(campaignId);
+    if (turns.isEmpty) return LocalRecap.empty;
+    final latest = turns.last['sequence'];
+    final stored = await _recaps?.read(campaignId);
+    if (stored != null && stored.throughSequence == latest) {
+      return stored.summary;
+    }
+    return _storeRecap(campaignId, turns);
+  }
+
+  /// Builds the recap of [turns] and stores it. A recap that cannot be stored
+  /// is still returned: it is rebuilt next time.
+  Future<String> _storeRecap(
+      String campaignId, List<Map<String, dynamic>> turns) async {
+    final summary =
+        LocalRecap.build(turns, label: _recapLabel, seed: offlineSeed ?? 0);
+    final latest = turns.last['sequence'];
+    if (latest is int) {
+      try {
+        await _recaps?.save(
+            campaignId, StoredRecap(summary: summary, throughSequence: latest));
+      } catch (error) {
+        _logger.error('recap could not be stored: $error');
+      }
     }
     return summary;
   }
@@ -338,8 +382,8 @@ class TurnStreamClient {
     required String playerInput,
     String? turnId,
   }) async* {
-    final database = _localDatabase;
-    if (database == null) {
+    final turns = _turns;
+    if (turns == null) {
       throw TurnStreamException('Local storage is not available',
           requestId: trace.requestId, code: 'storage_unavailable');
     }
@@ -349,7 +393,7 @@ class TurnStreamClient {
       throw TurnStreamException('Direct mode is not configured',
           requestId: trace.requestId, code: 'direct_not_configured');
     }
-    final existing = await database.listCampaignItems('turns', campaignId);
+    final existing = await turns.listForCampaign(campaignId);
     if (turnId != null) {
       // A retry of a turn that already finished replays it instead of
       // generating (and paying for) a second reply.
@@ -363,8 +407,8 @@ class TurnStreamClient {
       }
     }
     final campaign =
-        _findById(await database.list('campaigns'), campaignId) ?? const {};
-    final characters = await database.list('characters');
+        _findById(await _campaigns!.list(), campaignId) ?? const {};
+    final characters = await _characters!.list();
     final prompt = DirectTurnPrompt.build(
       campaign: campaign,
       userCharacter: _findById(characters, campaign['user_character_id']),
@@ -396,14 +440,11 @@ class TurnStreamClient {
     }
     final id = turnId ?? _requestId();
     await _saveLocalTurn(
-      database,
       campaignId: campaignId,
+      existing: existing,
       id: id,
-      sequence: existing.length + 1,
       playerInput: playerInput,
       narration: narration.toString(),
-      recap: 'Recap: ${existing.length + 1} '
-          'turn${existing.isEmpty ? '' : 's'} recorded.',
     );
     lastRequestId = id;
   }
@@ -416,24 +457,26 @@ class TurnStreamClient {
     return null;
   }
 
-  Future<void> _saveLocalTurn(
-    LocalDatabase database, {
+  /// Saves a played turn after [existing], its snapshot, and the campaign's
+  /// updated recap.
+  Future<void> _saveLocalTurn({
     required String campaignId,
+    required List<Map<String, dynamic>> existing,
     required String id,
-    required int sequence,
     required String playerInput,
     required String narration,
-    required String recap,
   }) async {
-    await database.put('turns', id, {
+    final sequence = existing.length + 1;
+    final turn = <String, dynamic>{
       'id': id,
       'campaign_id': campaignId,
       'sequence': sequence,
       'player_input': playerInput,
       'narration': narration,
-      'recap': recap,
-    });
-    await database.put('snapshots', 'snapshot-$id', {
+    };
+    final recap = await _storeRecap(campaignId, [...existing, turn]);
+    await _turns!.save({...turn, 'recap': recap});
+    await _snapshots!.save({
       'id': 'snapshot-$id',
       'campaign_id': campaignId,
       'sequence': sequence,
@@ -446,12 +489,12 @@ class TurnStreamClient {
     required String playerInput,
     String? turnId,
   }) async* {
-    final database = _localDatabase;
-    if (database == null) {
+    final turns = _turns;
+    if (turns == null) {
       throw const TurnStreamException('Offline storage is not available',
           code: 'storage_unavailable');
     }
-    final existing = await database.listCampaignItems('turns', campaignId);
+    final existing = await turns.listForCampaign(campaignId);
     final id = turnId ?? _requestId();
     final random = Random((offlineSeed ?? 0) + existing.length);
     final responses = [
@@ -462,14 +505,11 @@ class TurnStreamClient {
     final narration =
         'Offline turn ${existing.length + 1}: ${responses[random.nextInt(responses.length)]} to "$playerInput".';
     await _saveLocalTurn(
-      database,
       campaignId: campaignId,
+      existing: existing,
       id: id,
-      sequence: existing.length + 1,
       playerInput: playerInput,
       narration: narration,
-      recap: 'Offline recap: ${existing.length + 1} '
-          'turn${existing.isEmpty ? '' : 's'} recorded.',
     );
     lastRequestId = id;
     for (final chunk in [

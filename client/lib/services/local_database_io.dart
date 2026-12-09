@@ -21,7 +21,7 @@ class LocalDatabase {
     }
     final file = await _databaseFile();
     Future<Database> openStore() =>
-        openDatabase(file, version: 2, onCreate: (db, _) async {
+        openDatabase(file, version: schemaVersion, onCreate: (db, _) async {
           await db.execute(
               'CREATE TABLE characters (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
           await db.execute(
@@ -34,6 +34,9 @@ class LocalDatabase {
               'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)');
           await db.execute(
               'CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+          await db
+              .execute('CREATE INDEX turns_campaign_id ON turns(campaign_id)');
+          await db.execute(_createRecaps);
         }, onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
             await db.execute(
@@ -42,6 +45,11 @@ class LocalDatabase {
                 'CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
             await db.execute(
                 'CREATE INDEX IF NOT EXISTS turns_campaign_id ON turns(campaign_id)');
+          }
+          if (oldVersion < 3) {
+            // Version 3 stores each campaign's latest recap. Existing rows are
+            // untouched; recaps are built from the turns when first asked for.
+            await db.execute(_createRecaps);
           }
         }, onOpen: (db) async {
           final result = await db.rawQuery('PRAGMA integrity_check');
@@ -64,6 +72,13 @@ class LocalDatabase {
     current = local;
     return local;
   }
+
+  /// The schema version. 2 added snapshots; 3 added recaps.
+  static const schemaVersion = 3;
+
+  /// One recap per campaign; `id` is the campaign id.
+  static const _createRecaps =
+      'CREATE TABLE IF NOT EXISTS recaps (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)';
 
   static const _fileName = 'azerpg.sqlite3';
 
@@ -200,7 +215,8 @@ class LocalDatabase {
   }
 
   /// Returns a campaign to the point after turn [sequence]: deletes later
-  /// turns and the snapshots taken after them, in one transaction.
+  /// turns, the snapshots taken after them and the campaign's recap, which
+  /// described the removed turns, in one transaction.
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {
     await database.transaction((txn) async {
       for (final table in ['turns', 'snapshots']) {
@@ -209,6 +225,8 @@ class LocalDatabase {
                 "campaign_id = ? AND json_extract(payload, '\$.sequence') > ?",
             whereArgs: [campaignId, sequence]);
       }
+      await txn
+          .delete('recaps', where: 'campaign_id = ?', whereArgs: [campaignId]);
     });
   }
 
