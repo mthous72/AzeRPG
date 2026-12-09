@@ -9,6 +9,7 @@ import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -291,7 +292,7 @@ void main() {
 
     TurnStreamClient direct(_Records logs, int status) => TurnStreamClient(
           baseUrl: '',
-          providerMode: 'direct',
+          mode: ProviderMode.direct,
           localDatabase: database,
           logger: logs.logger,
           openRouterClient: OpenRouterClient(

@@ -25,12 +25,12 @@ class FakeTurnStreamClient extends TurnStreamClient {
   @override
   Future<String> loadRecap(String campaignId) async => '';
   @override
-  Stream<String> streamTurn({
+  Stream<TurnEvent> streamTurnEvents({
     required String campaignId,
     required String playerInput,
     String? turnId,
   }) =>
-      controller.stream;
+      controller.stream.map(TurnNarration.new);
 }
 
 class FailingTurnStreamClient extends TurnStreamClient {
@@ -40,7 +40,7 @@ class FailingTurnStreamClient extends TurnStreamClient {
   @override
   Future<String> loadRecap(String campaignId) async => '';
   @override
-  Stream<String> streamTurn({
+  Stream<TurnEvent> streamTurnEvents({
     required String campaignId,
     required String playerInput,
     String? turnId,
@@ -84,14 +84,14 @@ class RestartRecoveryClient extends TurnStreamClient {
       persisted ? 'Recovered recap' : '';
 
   @override
-  Stream<String> streamTurn({
+  Stream<TurnEvent> streamTurnEvents({
     required String campaignId,
     required String playerInput,
     String? turnId,
   }) async* {
     this.turnId = turnId;
     persisted = true;
-    yield 'partial';
+    yield const TurnEvent.narration('partial');
     throw const TurnStreamException('The turn stream disconnected',
         requestId: 'restart-1');
   }

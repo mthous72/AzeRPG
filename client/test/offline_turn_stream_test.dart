@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 
 import 'support/app_storage.dart';
 
@@ -15,7 +16,7 @@ void main() {
     final campaignId = 'offline-test-${DateTime.now().microsecondsSinceEpoch}';
     final client = TurnStreamClient(
       baseUrl: '',
-      providerMode: 'offline',
+      mode: ProviderMode.offline,
       localDatabase: database,
       offlineSeed: 42,
     );
@@ -46,7 +47,7 @@ void main() {
     final campaignId = 'replay-test-${DateTime.now().microsecondsSinceEpoch}';
     final client = TurnStreamClient(
       baseUrl: '',
-      providerMode: 'offline',
+      mode: ProviderMode.offline,
       localDatabase: database,
       offlineSeed: 3,
     );
@@ -79,7 +80,7 @@ void main() {
     final campaignId = 'restore-test-${DateTime.now().microsecondsSinceEpoch}';
     final client = TurnStreamClient(
       baseUrl: '',
-      providerMode: 'offline',
+      mode: ProviderMode.offline,
       localDatabase: database,
       offlineSeed: 7,
     );

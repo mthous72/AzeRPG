@@ -2,6 +2,7 @@ import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_recap.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -39,7 +40,7 @@ void main() {
   TurnStreamClient offlineClient(LocalDatabase database, {int seed = 7}) =>
       TurnStreamClient(
           baseUrl: '',
-          providerMode: 'offline',
+          mode: ProviderMode.offline,
           localDatabase: database,
           offlineSeed: seed);
 

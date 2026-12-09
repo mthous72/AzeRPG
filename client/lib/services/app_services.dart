@@ -77,7 +77,7 @@ class AppServices {
   late final TurnStreamClient turnStream = TurnStreamClient(
     baseUrl: baseUrl,
     httpClient: httpClient,
-    providerMode: mode.name,
+    mode: mode,
     keyStore: keyStore,
     localDatabase: campaignStorage,
     openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,

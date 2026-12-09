@@ -45,7 +45,7 @@ class _ConversationPageState extends State<ConversationPage> {
   late final FlutterSecureStorage _storage;
   final _messages = <ConversationMessage>[];
   TurnStatus _status = TurnStatus.connecting;
-  StreamSubscription<String>? _subscription;
+  StreamSubscription<TurnEvent>? _subscription;
   String? _errorMessage;
   String? _lastInput;
   String? _turnId;
@@ -254,15 +254,16 @@ class _ConversationPageState extends State<ConversationPage> {
     var partial = '';
     var finished = false;
     _subscription = widget.streamClient
-        .streamTurn(
+        .streamTurnEvents(
             campaignId: widget.campaignId, playerInput: input, turnId: _turnId)
         .timeout(const Duration(seconds: 45))
-        .listen((chunk) {
+        .listen((event) {
       if (!mounted || run != _runVersion) return;
-      if (chunk.startsWith('__AZERPG_STATE__:')) {
-        _stateOutcomes.add(chunk.substring('__AZERPG_STATE__:'.length));
-      } else {
-        partial += chunk;
+      switch (event) {
+        case TurnNarration(:final text):
+          partial += text;
+        case TurnStateOutcome(:final summary):
+          _stateOutcomes.add(summary);
       }
       setState(() {
         _status = TurnStatus.streaming;
