@@ -76,7 +76,7 @@ void main() {
             ]
           : <Map<String, String>>[];
       var saves = 0;
-      var repairs = 0;
+      Map<String, dynamic>? savedCharacter;
       final client = CampaignApiClient(
         baseUrl: 'http://example.test',
         httpClient: MockClient((request) async {
@@ -87,19 +87,8 @@ void main() {
                     {'character': character, 'diagnostics': diagnostics}),
                 200);
           }
-          if (request.url.path.endsWith('/repair')) {
-            repairs++;
-            return http.Response(
-                jsonEncode({
-                  'character': {
-                    ...character,
-                    'description': body['description']
-                  },
-                  'diagnostics': diagnostics,
-                }),
-                200);
-          }
           saves++;
+          savedCharacter = body['character'] as Map<String, dynamic>;
           return http.Response(jsonEncode(body['character']), 201);
         }),
       );
@@ -117,8 +106,8 @@ void main() {
       if (scenario == 'repair') {
         await tester.enterText(
             find.widgetWithText(TextField, 'Description'), 'Revised');
-        await tester.ensureVisible(find.text('Apply reviewed changes'));
-        await tester.tap(find.text('Apply reviewed changes'));
+        await tester.ensureVisible(find.text('Save changes'));
+        await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();
       }
       await tester.ensureVisible(find.text('Attach character'));
@@ -131,12 +120,16 @@ void main() {
             findsOneWidget);
       } else if (scenario == 'mismatch') {
         expect(
-            find.text(
-                'This card has a different role. Choose a matching card.'),
+            find.text('This slot needs a player character.'), findsOneWidget);
+        expect(find.text('Correct the highlighted fields before attaching.'),
             findsOneWidget);
       }
       expect(saves, scenario == 'skip' || scenario == 'repair' ? 1 : 0);
-      expect(repairs, scenario == 'repair' ? 1 : 0);
+      if (scenario == 'repair') {
+        expect(savedCharacter?['description'], 'Revised');
+        expect(savedCharacter?['provenance']['repair_status'], 'repaired');
+        expect(savedCharacter?['provenance']['source_name'], 'card.json');
+      }
     });
   }
 }

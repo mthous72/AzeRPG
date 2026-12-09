@@ -163,16 +163,8 @@ void main() {
         CharacterCard.fromJson(
             {'character': character, 'diagnostics': diagnostics});
 
-    AttachCheck check(CharacterCard? card,
-            {String name = 'Mara',
-            String description = 'A cartographer.',
-            bool roleConfirmed = false}) =>
-        CharacterImportService.checkAttach(
-            card: card,
-            name: name,
-            description: description,
-            role: CharacterRole.user,
-            roleConfirmed: roleConfirmed);
+    AttachCheck check(CharacterCard card) => CharacterImportService.checkAttach(
+        card: card, role: CharacterRole.user);
 
     String? blocked(AttachCheck result) =>
         result is AttachBlocked ? result.message : null;
@@ -201,34 +193,23 @@ void main() {
       expect(CharacterImportService.stripCodeFence(' {"a":1} '), '{"a":1}');
     });
 
-    test('a typed-in character is attached with the slot role', () {
-      final result = check(null);
-      expect(result, isA<AttachReady>());
-      expect((result as AttachReady).character,
-          {'name': 'Mara', 'role': 'user', 'description': 'A cartographer.'});
+    test('a saved card is attached as it is', () {
+      final result = check(card(mara));
+      expect((result as AttachReady).character, mara);
     });
 
-    test('blocks a missing name and unapplied edits', () {
-      expect(blocked(check(null, name: ' ')), 'Enter a character name.');
-      expect(blocked(check(null, name: 'Unnamed character')),
+    test('blocks a missing name, an unconfirmed role and a wrong role', () {
+      expect(blocked(check(card({...mara, 'name': ' '}))),
           'Enter a character name.');
-      expect(blocked(check(card(mara), description: 'Changed')),
-          'Apply the reviewed changes before attaching.');
-    });
-
-    test('an ambiguous role must be confirmed; a wrong role is refused', () {
-      final ambiguous = card({
-        ...mara,
-        'role': 'npc'
-      }, [
-        {'code': 'ambiguous_role', 'severity': 'warning'}
-      ]);
-      expect(blocked(check(ambiguous)),
+      expect(blocked(check(card({...mara, 'name': 'Unnamed character'}))),
+          'Enter a character name.');
+      expect(
+          blocked(check(card(mara, [
+            {'code': 'ambiguous_role', 'severity': 'warning'}
+          ]))),
           'Confirm the character role before attaching.');
-      final confirmed = check(ambiguous, roleConfirmed: true);
-      expect((confirmed as AttachReady).character['role'], 'user');
       expect(blocked(check(card({...mara, 'role': 'npc'}))),
-          'This card has a different role. Choose a matching card.');
+          'This slot needs a player character. Change the role or choose another card.');
     });
 
     test('only a missing name is not a blocking error', () {
@@ -246,23 +227,6 @@ void main() {
             {'code': 'invalid_json', 'severity': 'error'}
           ]))),
           'Correct the errors in the source card and import it again.');
-    });
-
-    test('a reviewed name resolves only the missing-name diagnostic', () {
-      final diagnostics = [
-        CardDiagnostic.fromJson({
-          'code': 'missing_required_field',
-          'field_path': 'character.name',
-          'severity': 'error'
-        }),
-        CardDiagnostic.fromJson({'code': 'invalid_json', 'severity': 'error'}),
-      ];
-      expect(
-          CharacterImportService.afterNameReview(diagnostics, 'Mara')
-              .map((d) => d.code),
-          ['invalid_json']);
-      expect(CharacterImportService.afterNameReview(diagnostics, ' '),
-          hasLength(2));
     });
   });
 

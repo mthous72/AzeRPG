@@ -1,0 +1,412 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import 'character_card.dart';
+
+/// Which kind of value a [CardField] holds.
+enum CardFieldKind { text, list, number }
+
+/// A field of a character card the editor can change.
+///
+/// Number fields map to keys of the character's `mechanical` state, with the
+/// ranges the backend's `MechanicalState` accepts.
+enum CardField {
+  name('Name', 'name'),
+  description('Description', 'description'),
+  aliases('Aliases', 'aliases', kind: CardFieldKind.list),
+  goals('Goals', 'goals', kind: CardFieldKind.list),
+  personality('Personality', 'personality', kind: CardFieldKind.list),
+  level('Level', 'level', kind: CardFieldKind.number, min: 1, max: 20),
+  armorClass('Armor class', 'armor_class', kind: CardFieldKind.number, min: 0),
+  hitPointsCurrent('Current hit points', 'hit_points_current',
+      kind: CardFieldKind.number, min: 0),
+  hitPointsMaximum('Maximum hit points', 'hit_points_maximum',
+      kind: CardFieldKind.number, min: 0),
+  proficiencyBonus('Proficiency bonus', 'proficiency_bonus',
+      kind: CardFieldKind.number, min: 2, max: 6),
+  speed('Speed', 'speed', kind: CardFieldKind.number, min: 0),
+  hitDice('Hit dice', 'hit_dice'),
+  strength('Strength', 'strength',
+      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
+  dexterity('Dexterity', 'dexterity',
+      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
+  constitution('Constitution', 'constitution',
+      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
+  intelligence('Intelligence', 'intelligence',
+      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
+  wisdom('Wisdom', 'wisdom',
+      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
+  charisma('Charisma', 'charisma',
+      kind: CardFieldKind.number, min: 1, max: 30, ability: true);
+
+  const CardField(this.label, this.key,
+      {this.kind = CardFieldKind.text,
+      this.min,
+      this.max,
+      this.ability = false});
+
+  /// The label shown to the player.
+  final String label;
+
+  /// The character key for a story field, or the `mechanical` key for a
+  /// mechanics field.
+  final String key;
+  final CardFieldKind kind;
+  final int? min;
+  final int? max;
+
+  /// One of the six ability scores, stored under `ability_scores`.
+  final bool ability;
+
+  /// Fields stored in the character's `mechanical` state.
+  bool get isMechanical => index >= CardField.level.index;
+
+  /// The diagnostic `field_path` this field answers to.
+  String get path => isMechanical
+      ? ability
+          ? 'character.mechanical.ability_scores.$key'
+          : 'character.mechanical.$key'
+      : 'character.$key';
+
+  static const story = [name, description, aliases, goals, personality];
+  static const mechanics = [
+    level,
+    armorClass,
+    hitPointsCurrent,
+    hitPointsMaximum,
+    proficiencyBonus,
+    speed,
+    hitDice,
+  ];
+  static const abilities = [
+    strength,
+    dexterity,
+    constitution,
+    intelligence,
+    wisdom,
+    charisma,
+  ];
+}
+
+/// Edits one character card for a campaign slot.
+///
+/// Keeps three versions of the card: the [original] as imported or
+/// generated, the last [card] the player saved, and the unsaved draft in the
+/// form. [undo] discards the draft, [reload] returns to the original, and
+/// [save] checks the draft and, when it is valid, makes it the saved card.
+class CharacterCardEditor extends ChangeNotifier {
+  CharacterCardEditor({required CharacterCard card, required this.slot})
+      : _original = _copy(card) {
+    _saved = _original;
+    _loadDraft(_saved);
+  }
+
+  /// A new, blank character for [slot], for a player who types one in.
+  factory CharacterCardEditor.blank(CharacterRole slot) => CharacterCardEditor(
+      card: CharacterCard(character: {
+        'name': '',
+        'role': slot.wire,
+        'description': '',
+      }),
+      slot: slot);
+
+  /// The slot the character is for; its role must match.
+  final CharacterRole slot;
+
+  CharacterCard _original;
+  late CharacterCard _saved;
+  final Map<CardField, String> _draft = {};
+  CharacterRole? _role;
+  final Set<CardField> _touched = {};
+  bool _roleTouched = false;
+  bool _submitted = false;
+  int _revision = 0;
+
+  /// The card as it was imported, generated or first typed in.
+  CharacterCard get original => _original;
+
+  /// The last saved card, with the diagnostics its edits have not resolved.
+  CharacterCard get card => _saved;
+
+  /// Changes when the form must show new values, after [undo], [reload] or
+  /// [replace]; the form uses it to reset its text fields.
+  int get revision => _revision;
+
+  /// The draft value of [field] as the player typed it.
+  String text(CardField field) => _draft[field] ?? '';
+
+  /// The draft role; null until the player picks one for an ambiguous card.
+  CharacterRole? get role => _role;
+
+  void setText(CardField field, String value) {
+    if (_draft[field] == value) return;
+    _draft[field] = value;
+    _touched.add(field);
+    notifyListeners();
+  }
+
+  set role(CharacterRole? value) {
+    if (_role == value && _roleTouched) return;
+    _role = value;
+    _roleTouched = true;
+    notifyListeners();
+  }
+
+  /// The draft differs from the saved card.
+  bool get isDirty {
+    final saved = _draftOf(_saved);
+    return _role != saved.role ||
+        CardField.values.any((f) => text(f) != (saved.fields[f] ?? ''));
+  }
+
+  /// The saved card differs from the original.
+  bool get hasSavedEdits => !_sameJson(_saved.character, _original.character);
+
+  /// Problems that stop the draft from being saved, by field.
+  Map<CardField, String> get errors {
+    final result = <CardField, String>{};
+    final name = text(CardField.name).trim();
+    if (name.isEmpty || name == 'Unnamed character') {
+      result[CardField.name] = 'Enter a character name.';
+    } else if (name.length > 200) {
+      result[CardField.name] = 'Use 200 characters or fewer.';
+    }
+    if (text(CardField.hitDice).trim().length > 50) {
+      result[CardField.hitDice] = 'Use 50 characters or fewer.';
+    }
+    final numbers = <CardField, int>{};
+    for (final field in [...CardField.mechanics, ...CardField.abilities]) {
+      if (field.kind != CardFieldKind.number) continue;
+      final raw = text(field).trim();
+      if (raw.isEmpty) continue;
+      final value = int.tryParse(raw);
+      if (value == null) {
+        result[field] = 'Enter a whole number.';
+      } else if ((field.min != null && value < field.min!) ||
+          (field.max != null && value > field.max!)) {
+        result[field] = field.max == null
+            ? 'Enter ${field.min} or more.'
+            : 'Enter a number from ${field.min} to ${field.max}.';
+      } else {
+        numbers[field] = value;
+      }
+    }
+    final current = numbers[CardField.hitPointsCurrent];
+    final maximum = numbers[CardField.hitPointsMaximum];
+    if (current != null && maximum != null && current > maximum) {
+      result[CardField.hitPointsCurrent] =
+          'Current hit points cannot exceed the maximum.';
+    }
+    final filled =
+        CardField.abilities.where((f) => text(f).trim().isNotEmpty).toList();
+    if (filled.isNotEmpty && filled.length < CardField.abilities.length) {
+      for (final field in CardField.abilities) {
+        if (text(field).trim().isEmpty) {
+          result.putIfAbsent(field, () => 'Enter all six ability scores.');
+        }
+      }
+    }
+    return result;
+  }
+
+  /// Why the draft role cannot be saved, or null.
+  String? get roleError => switch (_role) {
+        null => 'Choose a role for this character.',
+        final role when role != slot =>
+          'This slot needs a ${slot.label.toLowerCase()}.',
+        _ => null,
+      };
+
+  /// Advice that does not stop saving, by field.
+  Map<CardField, String> get warnings => {
+        if (text(CardField.description).trim().isEmpty)
+          CardField.description:
+              'Add a description so the narrator can portray this character.',
+        if (_role == CharacterRole.npc &&
+            _list(text(CardField.goals), CardField.goals).isEmpty)
+          CardField.goals: 'A primary NPC works best with at least one goal.',
+      };
+
+  /// The error to show under [field]: once it has been edited, or after a
+  /// save was attempted.
+  String? visibleError(CardField field) =>
+      _submitted || _touched.contains(field) ? errors[field] : null;
+
+  /// The role error to show: a wrong role at once, a missing one once the
+  /// player has tried to save.
+  String? get visibleRoleError =>
+      _role != null || _submitted || _roleTouched ? roleError : null;
+
+  bool get isValid => errors.isEmpty && roleError == null;
+
+  /// Saves the draft when it is valid and returns whether it did; otherwise
+  /// shows every error.
+  bool save() {
+    if (!isValid) {
+      _submitted = true;
+      notifyListeners();
+      return false;
+    }
+    final character = _characterFromDraft();
+    // An imported card the player corrected is marked repaired; its source
+    // details are kept. A typed-in character has no provenance to mark.
+    if (_original.provenance case final provenance?
+        when !_sameJson(character, _original.character)) {
+      character['provenance'] = {...provenance, 'repair_status': 'repaired'};
+    }
+    final edited = CharacterCard.fromJson({
+      ..._original.toJson(),
+      'character': character,
+    });
+    _saved = CharacterCard.fromJson({
+      ...edited.toJson(),
+      'diagnostics': [
+        for (final d in _original.diagnostics)
+          if (!_resolves(d, character)) d.json,
+      ],
+    });
+    _submitted = false;
+    _touched.clear();
+    _roleTouched = false;
+    _loadDraft(_saved);
+    notifyListeners();
+    return true;
+  }
+
+  /// Discards unsaved edits.
+  void undo() {
+    _loadDraft(_saved);
+    _submitted = false;
+    _touched.clear();
+    _roleTouched = false;
+    notifyListeners();
+  }
+
+  /// Returns to the original card, discarding saved and unsaved edits.
+  void reload() {
+    _saved = _original;
+    undo();
+  }
+
+  /// Starts again from a new [card], as after an import.
+  void replace(CharacterCard card) {
+    _original = _copy(card);
+    reload();
+  }
+
+  void _loadDraft(CharacterCard card) {
+    final draft = _draftOf(card);
+    _draft
+      ..clear()
+      ..addAll(draft.fields);
+    _role = draft.role;
+    _revision++;
+  }
+
+  ({Map<CardField, String> fields, CharacterRole? role}) _draftOf(
+      CharacterCard card) {
+    final character = card.character;
+    final mechanical = _map(character['mechanical']);
+    final abilities = _map(mechanical['ability_scores']);
+    final name = card.name;
+    return (
+      fields: {
+        CardField.name: name == 'Unnamed character' ? '' : name,
+        CardField.description: card.description,
+        for (final field in [
+          CardField.aliases,
+          CardField.goals,
+          CardField.personality
+        ])
+          field: _strings(character[field.key])
+              .join(field == CardField.aliases ? ', ' : '\n'),
+        for (final field in CardField.mechanics)
+          field: mechanical[field.key]?.toString() ?? '',
+        for (final field in CardField.abilities)
+          field: abilities[field.key]?.toString() ?? '',
+      },
+      role: card.hasAmbiguousRole
+          ? null
+          : CharacterRole.values.where((r) => r.wire == card.role).firstOrNull,
+    );
+  }
+
+  Map<String, dynamic> _characterFromDraft() {
+    final character = Map<String, dynamic>.from(_original.character)
+      ..['name'] = text(CardField.name).trim()
+      ..['role'] = _role!.wire
+      ..['description'] = text(CardField.description).trim();
+    for (final field in [
+      CardField.aliases,
+      CardField.goals,
+      CardField.personality
+    ]) {
+      character[field.key] = _list(text(field), field);
+    }
+    final hadMechanics = character['mechanical'] is Map;
+    final mechanical = Map<String, dynamic>.from(_map(character['mechanical']));
+    for (final field in CardField.mechanics) {
+      final raw = text(field).trim();
+      if (raw.isEmpty) {
+        mechanical.remove(field.key);
+      } else {
+        mechanical[field.key] =
+            field.kind == CardFieldKind.number ? int.parse(raw) : raw;
+      }
+    }
+    if (CardField.abilities.every((f) => text(f).trim().isEmpty)) {
+      mechanical.remove('ability_scores');
+    } else {
+      mechanical['ability_scores'] = {
+        ..._map(mechanical['ability_scores']),
+        for (final field in CardField.abilities)
+          field.key: int.parse(text(field).trim()),
+      };
+    }
+    if (hadMechanics || mechanical.isNotEmpty) {
+      character['mechanical'] = mechanical;
+    }
+    return character;
+  }
+
+  /// Whether the saved [character] answers diagnostic [d] from the original.
+  bool _resolves(CardDiagnostic d, Map<String, dynamic> character) {
+    final path = d.fieldPath;
+    if (path == null) return false;
+    if (d.isAmbiguousRole) return true;
+    if (d.code == 'missing_required_field') {
+      return switch (path) {
+        'character.name' => true,
+        'character.description' =>
+          (character['description'] as String).isNotEmpty,
+        'character.goals' => (character['goals'] as List).isNotEmpty,
+        _ => false,
+      };
+    }
+    // Any other finding about a field is answered once the player has
+    // changed that field.
+    final key = path.split('.').elementAtOrNull(1);
+    return key != null && !_sameJson(character[key], _original.character[key]);
+  }
+
+  static List<String> _list(String text, CardField field) => [
+        for (final item
+            in text.split(field == CardField.aliases ? RegExp('[,\n]') : '\n'))
+          if (item.trim().isNotEmpty) item.trim(),
+      ];
+
+  static List<String> _strings(Object? value) => value is List
+      ? [for (final item in value) item.toString()]
+      : value is String && value.trim().isNotEmpty
+          ? [value.trim()]
+          : const [];
+
+  static Map<String, dynamic> _map(Object? value) =>
+      value is Map ? Map<String, dynamic>.from(value) : const {};
+
+  static bool _sameJson(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
+
+  static CharacterCard _copy(CharacterCard card) => CharacterCard.fromJson(
+      jsonDecode(jsonEncode(card.toJson())) as Map<String, dynamic>);
+}

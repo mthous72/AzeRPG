@@ -1,0 +1,293 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../services/characters/character_card.dart';
+import '../services/characters/character_card_editor.dart';
+
+/// The form for a [CharacterCardEditor], with the card's diagnostics,
+/// source and preserved data beside it on wide screens and below it on
+/// narrow ones.
+class CharacterCardEditorView extends StatelessWidget {
+  const CharacterCardEditorView(
+      {required this.editor, this.enabled = true, super.key});
+
+  final CharacterCardEditor editor;
+
+  /// False while the page is busy; the fields and buttons are disabled.
+  final bool enabled;
+
+  /// The width from which the details sit beside the form.
+  static const wideLayout = 840.0;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: editor,
+        builder: (context, _) => LayoutBuilder(builder: (context, size) {
+          final form = _EditorForm(editor: editor, enabled: enabled);
+          final details = _CardDetails(card: editor.card);
+          if (size.maxWidth >= wideLayout) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 3, child: form),
+                const SizedBox(width: 24),
+                Expanded(flex: 2, child: details),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [form, const SizedBox(height: 24), details],
+          );
+        }),
+      );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Semantics(
+          header: true,
+          child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+        ),
+      );
+}
+
+class _EditorForm extends StatelessWidget {
+  const _EditorForm({required this.editor, required this.enabled});
+  final CharacterCardEditor editor;
+  final bool enabled;
+
+  Widget _field(CardField field, {String? helper, int? maxLines = 1}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextFormField(
+          // A new revision (undo, restore, import) resets the field.
+          key: ValueKey('${field.name}-${editor.revision}'),
+          initialValue: editor.text(field),
+          enabled: enabled,
+          maxLines: maxLines,
+          minLines: 1,
+          keyboardType: field.kind == CardFieldKind.number
+              ? TextInputType.number
+              : maxLines == 1
+                  ? TextInputType.text
+                  : TextInputType.multiline,
+          decoration: InputDecoration(
+            labelText: field.label,
+            errorText: editor.visibleError(field),
+            helperText: editor.warnings[field] ?? helper,
+            helperMaxLines: 2,
+            errorMaxLines: 2,
+          ),
+          onChanged: (value) => editor.setText(field, value),
+        ),
+      );
+
+  Widget _numbers(List<CardField> fields) => Wrap(
+        spacing: 12,
+        children: [
+          for (final field in fields)
+            SizedBox(width: 180, child: _field(field)),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final roleError = editor.visibleRoleError;
+    final status = editor.isDirty
+        ? 'Unsaved changes'
+        : editor.hasSavedEdits
+            ? 'Changes saved'
+            : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(children: [
+          const Expanded(child: _Heading('Character')),
+          if (status != null)
+            Semantics(
+              liveRegion: true,
+              child: Chip(
+                avatar:
+                    Icon(editor.isDirty ? Icons.edit : Icons.check, size: 18),
+                label: Text(status),
+              ),
+            ),
+        ]),
+        _field(CardField.name),
+        Semantics(
+          container: true,
+          label: 'Role',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Role'),
+              const SizedBox(height: 4),
+              SegmentedButton<CharacterRole>(
+                segments: [
+                  for (final role in CharacterRole.values)
+                    ButtonSegment(value: role, label: Text(role.label)),
+                ],
+                selected: {if (editor.role case final role?) role},
+                emptySelectionAllowed: true,
+                onSelectionChanged: enabled
+                    ? (selection) => editor.role = selection.firstOrNull
+                    : null,
+              ),
+              if (roleError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(roleError, style: TextStyle(color: colors.error)),
+                ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+        _field(CardField.description, maxLines: 4),
+        _field(CardField.aliases, helper: 'Separate with commas.'),
+        _field(CardField.goals, helper: 'One per line.', maxLines: 4),
+        _field(CardField.personality, helper: 'One per line.', maxLines: 4),
+        const _Heading('Mechanics'),
+        const Text('Leave a field blank if the card does not use it.'),
+        const SizedBox(height: 8),
+        _numbers(CardField.mechanics),
+        const _Heading('Ability scores'),
+        const Text('Enter all six scores, or none.'),
+        const SizedBox(height: 8),
+        _numbers(CardField.abilities),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.tonal(
+            onPressed: enabled && editor.isDirty ? editor.save : null,
+            child: const Text('Save changes'),
+          ),
+          OutlinedButton(
+            onPressed: enabled && editor.isDirty ? editor.undo : null,
+            child: const Text('Undo changes'),
+          ),
+          TextButton(
+            onPressed: enabled && (editor.isDirty || editor.hasSavedEdits)
+                ? editor.reload
+                : null,
+            child: const Text('Restore original'),
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+/// What the card says about itself: problems found, where it came from,
+/// and data kept that the form does not edit.
+class _CardDetails extends StatelessWidget {
+  const _CardDetails({required this.card});
+  final CharacterCard card;
+
+  static const _editedMechanics = {
+    'ability_scores',
+    'level',
+    'armor_class',
+    'hit_points_current',
+    'hit_points_maximum',
+    'proficiency_bonus',
+    'speed',
+    'hit_dice',
+  };
+
+  static String _preview(Object? value) {
+    final text = value is String ? value : jsonEncode(value);
+    return text.length > 200 ? '${text.substring(0, 200)}…' : text;
+  }
+
+  static bool _isEmpty(Object? value) =>
+      value == null ||
+      (value is Map && value.isEmpty) ||
+      (value is List && value.isEmpty) ||
+      (value is String && value.isEmpty);
+
+  /// Extension data and the mechanics the form does not edit, one level
+  /// deep, as (name, value) pairs.
+  List<(String, Object?)> get _preserved {
+    final extensions = card.character['extensions'];
+    final mechanical = card.mechanical;
+    return [
+      if (extensions is Map)
+        for (final entry in extensions.entries)
+          if (entry.value is Map && (entry.value as Map).isNotEmpty)
+            for (final inner in (entry.value as Map).entries)
+              ('${entry.key}.${inner.key}', inner.value)
+          else if (!_isEmpty(entry.value))
+            (entry.key.toString(), entry.value),
+      if (mechanical is Map)
+        for (final entry in mechanical.entries)
+          if (!_editedMechanics.contains(entry.key) && !_isEmpty(entry.value))
+            ('mechanical.${entry.key}', entry.value),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final provenance = card.provenance;
+    final preserved = _preserved;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Heading('Diagnostics'),
+        if (card.diagnostics.isEmpty) const Text('No problems found.'),
+        for (final diagnostic in card.diagnostics)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              switch (diagnostic.severity) {
+                'error' => Icons.error,
+                'warning' => Icons.warning_amber,
+                _ => Icons.info_outline,
+              },
+              color: diagnostic.isError ? colors.error : null,
+              semanticLabel: diagnostic.severity ?? 'info',
+            ),
+            title: Text(diagnostic.message ?? diagnostic.code ?? 'Problem'),
+            subtitle: diagnostic.fieldPath == null
+                ? null
+                : Text(diagnostic.fieldPath!),
+          ),
+        const _Heading('Source'),
+        if (provenance == null)
+          const Text('Created in AzeRPG.')
+        else
+          for (final (label, key) in const [
+            ('Format', 'source_format'),
+            ('File', 'source_name'),
+            ('Imported', 'imported_at'),
+            ('Repair status', 'repair_status'),
+            ('Spec', 'spec'),
+            ('Spec version', 'spec_version'),
+          ])
+            if (provenance[key] case final value? when !_isEmpty(value))
+              Text('$label: $value'),
+        const _Heading('Preserved data'),
+        if (preserved.isEmpty)
+          const Text('No extra data.')
+        else ...[
+          const Text('Kept with the character; not edited here.'),
+          for (final (name, value) in preserved)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(name),
+              subtitle: Text(_preview(value),
+                  maxLines: 3, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+      ],
+    );
+  }
+}

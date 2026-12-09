@@ -70,8 +70,14 @@ void main() {
           tester, PlatformFile(name: 'mara.png', size: png.length, bytes: png));
 
       expect(find.widgetWithText(TextField, 'Mara'), findsOneWidget);
-      expect(find.text('Source: png mara.png'), findsOneWidget);
-      expect(find.text('Role: npc'), findsOneWidget);
+      expect(find.text('Format: png'), findsOneWidget);
+      expect(find.text('File: mara.png'), findsOneWidget);
+      expect(
+          tester
+              .widget<SegmentedButton<CharacterRole>>(
+                  find.byType(SegmentedButton<CharacterRole>))
+              .selected,
+          {CharacterRole.npc});
     });
 
     testWidgets('shows a safe error for a damaged PNG and blocks saving',
@@ -80,15 +86,16 @@ void main() {
       await pumpSetup(
           tester, PlatformFile(name: 'bad.png', size: png.length, bytes: png));
 
-      expect(find.text('error: Character card metadata is not valid Base64.'),
+      expect(find.text('Character card metadata is not valid Base64.'),
           findsOneWidget);
-      // Naming the character and applying the review must not clear the
+      // Naming the character and saving the edit must not clear the
       // source-card error.
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
-      await tester.ensureVisible(find.text('Apply reviewed changes'));
-      await tester.tap(find.text('Apply reviewed changes'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Save changes'));
+      await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
-      expect(find.text('error: Character card metadata is not valid Base64.'),
+      expect(find.text('Character card metadata is not valid Base64.'),
           findsOneWidget);
       await tester.ensureVisible(find.text('Attach character'));
       await tester.tap(find.text('Attach character'));
@@ -109,7 +116,7 @@ void main() {
           find.text(
               'This file is too large to be a character card (limit 20 MB).'),
           findsOneWidget);
-      expect(find.textContaining('Source:'), findsNothing);
+      expect(find.textContaining('Format:'), findsNothing);
     });
   });
 }
