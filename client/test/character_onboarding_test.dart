@@ -5,33 +5,40 @@ import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+
+import 'support/fakes.dart';
+
+/// Saves each character under an ID for its slot, and creates the campaign
+/// only from those two.
+class _CreationStore extends FakeCharacterStore {
+  @override
+  Future<SavedCharacter> saveCharacter({
+    required Map<String, dynamic> character,
+    required String expectedRole,
+  }) async =>
+      SavedCharacter({
+        ...character,
+        'id': character['role'] == 'user' ? 'player-id' : 'npc-id',
+      });
+
+  @override
+  Future<CampaignSummary> createCampaign({
+    required String title,
+    required String premise,
+    required String userCharacterId,
+    required String primaryNpcId,
+  }) async {
+    expect(userCharacterId, 'player-id');
+    expect(primaryNpcId, 'npc-id');
+    return CampaignSummary(id: 'campaign-id', title: title);
+  }
+}
 
 void main() {
   testWidgets('requires both characters before creating a campaign',
       (tester) async {
-    final client = HttpCampaignStore(
-      baseUrl: 'http://example.test',
-      httpClient: MockClient((request) async {
-        final data = jsonDecode(request.body) as Map<String, dynamic>;
-        if (request.url.path.endsWith('/characters')) {
-          final character = data['character'] as Map<String, dynamic>;
-          return http.Response(
-              jsonEncode({
-                ...character,
-                'id': character['role'] == 'user' ? 'player-id' : 'npc-id'
-              }),
-              201);
-        }
-        expect(data['user_character_id'], 'player-id');
-        expect(data['primary_npc_id'], 'npc-id');
-        return http.Response(
-            jsonEncode({'id': 'campaign-id', 'title': data['title']}), 201);
-      }),
-    );
+    final client = _CreationStore();
     CampaignSummary? created;
     await tester.pumpWidget(MaterialApp(
         home: CampaignCreationPage(
@@ -76,23 +83,8 @@ void main() {
               }
             ]
           : <Map<String, String>>[];
-      var saves = 0;
-      Map<String, dynamic>? savedCharacter;
-      final client = HttpCampaignStore(
-        baseUrl: 'http://example.test',
-        httpClient: MockClient((request) async {
-          final body = jsonDecode(request.body) as Map<String, dynamic>;
-          if (request.url.path.endsWith('/preview')) {
-            return http.Response(
-                jsonEncode(
-                    {'character': character, 'diagnostics': diagnostics}),
-                200);
-          }
-          saves++;
-          savedCharacter = body['character'] as Map<String, dynamic>;
-          return http.Response(jsonEncode(body['character']), 201);
-        }),
-      );
+      final client = FakeCharacterStore(
+          card: {'character': character, 'diagnostics': diagnostics});
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
         campaignStore: client,
@@ -125,11 +117,12 @@ void main() {
         expect(find.text('Correct the highlighted fields before attaching.'),
             findsOneWidget);
       }
-      expect(saves, scenario == 'skip' || scenario == 'repair' ? 1 : 0);
+      expect(client.saved,
+          hasLength(scenario == 'skip' || scenario == 'repair' ? 1 : 0));
       if (scenario == 'repair') {
-        expect(savedCharacter?['description'], 'Revised');
-        expect(savedCharacter?['provenance']['repair_status'], 'repaired');
-        expect(savedCharacter?['provenance']['source_name'], 'card.json');
+        expect(client.saved.single['description'], 'Revised');
+        expect(client.saved.single['provenance']['repair_status'], 'repaired');
+        expect(client.saved.single['provenance']['source_name'], 'card.json');
       }
     });
   }

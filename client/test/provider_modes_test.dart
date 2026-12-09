@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 import 'package:azerpg_client/services/app_services.dart';
 
@@ -19,9 +18,6 @@ import 'support/app_storage.dart';
 import 'support/sse.dart';
 import 'support/turn_stream.dart';
 import 'support/fakes.dart';
-
-String _uid(String prefix) =>
-    '$prefix-${DateTime.now().microsecondsSinceEpoch}';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -144,32 +140,8 @@ void main() {
 
     tearDown(() => database.close());
 
-    Future<String> createLocalCampaign() async {
-      final api = LocalCampaignStore.fromDatabase(database);
-      final user = await api.saveCharacter(
-        character: {'id': _uid('user'), 'name': 'Ari', 'role': 'user'},
-        expectedRole: 'user',
-      );
-      final npc = await api.saveCharacter(
-        character: {
-          'id': _uid('npc'),
-          'name': 'Edrin',
-          'role': 'npc',
-          'description': 'The harbor master.',
-        },
-        expectedRole: 'npc',
-      );
-      final campaign = await api.createCampaign(
-        title: 'Ash Coast',
-        premise: 'A storm is coming.',
-        userCharacterId: user.id,
-        primaryNpcId: npc.id,
-      );
-      return campaign.id;
-    }
-
     test('streams the turn from OpenRouter and saves it locally', () async {
-      final campaignId = await createLocalCampaign();
+      final campaignId = await seedLocalCampaign(database);
       final bodies = <Map<String, dynamic>>[];
       final headers = <Map<String, String>>[];
       final openRouter = OpenRouterClient(
@@ -217,7 +189,7 @@ void main() {
     });
 
     test('a cut-off reply fails the turn and saves nothing', () async {
-      final campaignId = await createLocalCampaign();
+      final campaignId = await seedLocalCampaign(database);
       final turns = TurnStreamClient(
         baseUrl: '',
         mode: ProviderMode.direct,
@@ -238,7 +210,7 @@ void main() {
     });
 
     test('without a stored key the turn fails clearly', () async {
-      final campaignId = await createLocalCampaign();
+      final campaignId = await seedLocalCampaign(database);
       final turns = TurnStreamClient(
         baseUrl: '',
         mode: ProviderMode.direct,

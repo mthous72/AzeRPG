@@ -15,35 +15,26 @@ import 'support/fakes.dart';
 
 /// A server that keeps played turns; [failNext] makes the next turn fail
 /// after it was saved, as a dropped connection would.
-class _Server extends TurnStreamClient {
-  _Server() : super(baseUrl: 'http://test');
-
-  final turns = <Map<String, dynamic>>[];
-  final sentIds = <String?>[];
+class _Server extends FakeTurnProvider {
   bool failNext = false;
   bool offline = false;
 
   @override
   Future<List<TurnRecord>> loadTurns(String campaignId) async {
     if (offline) throw const TurnStreamException('offline');
-    return [for (final turn in turns) TurnRecord.fromJson(turn)];
+    return List.of(turns);
   }
 
   @override
   Future<String> loadRecap(String campaignId) async => '${turns.length} turns';
 
   @override
-  Stream<TurnEvent> streamTurnEvents(
-      {required String campaignId,
-      required String playerInput,
-      String? turnId}) async* {
-    sentIds.add(turnId);
-    if (!turns.any((turn) => turn['id'] == turnId)) {
-      turns.add({
-        'id': turnId,
-        'player_input': playerInput,
-        'narration': 'Narration for $playerInput',
-      });
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    if (!turns.any((turn) => turn.id == turnId)) {
+      turns.add(TurnRecord(
+          id: turnId!,
+          playerInput: playerInput,
+          narration: 'Narration for $playerInput'));
     }
     yield TurnEvent.narration('Narration for $playerInput');
     if (failNext) {
@@ -61,7 +52,7 @@ void main() {
 
     ConversationController controller() => ConversationController(
           campaignId: 'c',
-          streamClient: server,
+          streamClient: server.client,
           cache: ConversationCache(store, 'c'),
           newTurnId: () => 'turn-${++ids}',
         );
@@ -79,7 +70,7 @@ void main() {
       expect(conversation.send('  look  '), isTrue);
       await pumpEventQueue();
 
-      expect(server.sentIds, ['turn-1']);
+      expect(server.turnIds, ['turn-1']);
       expect(conversation.status, TurnStatus.completed);
       expect(conversation.messages.map((m) => m.text),
           ['look', 'Narration for look']);
@@ -101,7 +92,7 @@ void main() {
       conversation.retry();
       await pumpEventQueue();
 
-      expect(server.sentIds, ['turn-1', 'turn-1']);
+      expect(server.turnIds, ['turn-1', 'turn-1']);
       expect(server.turns, hasLength(1));
       expect(conversation.status, TurnStatus.completed);
     });
@@ -118,7 +109,7 @@ void main() {
           'A previous turn was interrupted. Retry to recover it.');
       conversation.retry();
       await pumpEventQueue();
-      expect(server.sentIds, ['turn-9']);
+      expect(server.turnIds, ['turn-9']);
     });
 
     test('offline, the cached history is shown', () async {
@@ -146,7 +137,7 @@ void main() {
       await pumpEventQueue();
 
       expect(conversation.send('something else'), isFalse);
-      expect(server.sentIds, ['turn-1']);
+      expect(server.turnIds, ['turn-1']);
     });
   });
 

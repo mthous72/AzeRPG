@@ -13,7 +13,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
@@ -167,23 +166,7 @@ void main() {
     setUp(() async => database = await LocalDatabase.open());
     tearDown(() => database.close());
 
-    Future<String> campaign() async {
-      final api = LocalCampaignStore.fromDatabase(database);
-      final stamp = DateTime.now().microsecondsSinceEpoch;
-      final user = await api.saveCharacter(
-          character: {'id': 'u91-$stamp', 'name': 'Ari', 'role': 'user'},
-          expectedRole: 'user');
-      final npc = await api.saveCharacter(
-          character: {'id': 'n91-$stamp', 'name': 'Mara', 'role': 'npc'},
-          expectedRole: 'npc');
-      return (await api.createCampaign(
-        title: 'Key boundary',
-        premise: 'A storm.',
-        userCharacterId: user.id,
-        primaryNpcId: npc.id,
-      ))
-          .id;
-    }
+    Future<String> campaign() => seedLocalCampaign(database);
 
     /// Every byte the local database has on disk: the file and its side
     /// files, including freed pages.

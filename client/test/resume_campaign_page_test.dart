@@ -28,7 +28,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),
-      streamClient: RecoveryClient(offline: true),
+      streamClient: RecoveryProvider(offline: true).client,
       cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
@@ -48,7 +48,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),
-      streamClient: RecoveryClient(offline: true, mode: ProviderMode.offline),
+      streamClient:
+          RecoveryProvider(offline: true, mode: ProviderMode.offline).client,
       cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
@@ -68,7 +69,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),
-      streamClient: RecoveryClient(offline: true),
+      streamClient: RecoveryProvider(offline: true).client,
       cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();

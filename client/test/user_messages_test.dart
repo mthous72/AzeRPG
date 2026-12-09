@@ -12,17 +12,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
 
-/// A client whose history always fails with [error].
-class _FailingClient extends TurnStreamClient {
-  _FailingClient(this.error, {super.mode}) : super(baseUrl: 'http://test');
+/// A turn provider whose history always fails with [error].
+class _FailingProvider extends FakeTurnProvider {
+  _FailingProvider(this.error, {super.mode});
 
   final Object error;
 
   @override
   Future<List<TurnRecord>> loadTurns(String campaignId) async => throw error;
-
-  @override
-  Future<String> loadRecap(String campaignId) async => '';
 }
 
 void main() {
@@ -52,7 +49,7 @@ void main() {
     Future<String?> errorFor(Object error, ProviderMode mode) async {
       final conversation = ConversationController(
         campaignId: 'c',
-        streamClient: _FailingClient(error, mode: mode),
+        streamClient: _FailingProvider(error, mode: mode).client,
         cache: ConversationCache(
             LocalCacheStore.forDevice(storage: MemoryStorage()), 'c'),
       );
