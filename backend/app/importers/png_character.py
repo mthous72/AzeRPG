@@ -3,20 +3,11 @@ import binascii
 import json
 import struct
 import zlib
-from datetime import UTC, datetime
 
-from app.domain.schemas import (
-    CardDiagnostic,
-    Character,
-    CharacterCard,
-    CharacterRole,
-    DiagnosticCode,
-    DiagnosticSeverity,
-    Provenance,
-    RepairStatus,
-    SourceFormat,
-)
+from app.domain.schemas import CharacterCard, DiagnosticCode, SourceFormat
 from app.importers.json_character import JSONCharacterParser
+
+from .common import invalid_card
 
 MAX_TEXT_CHUNKS = 64
 MAX_TEXT_BYTES = 4 * 1024 * 1024
@@ -33,47 +24,14 @@ class PNGCharacterParser:
     def parse(self, content: bytes, *, source_name: str | None = None) -> CharacterCard:
         if not content.startswith(self._SIGNATURE):
             return self._invalid(content, source_name, "Invalid PNG signature")
-        metadata: list[tuple[str, str]] = []
-        text_chunks = 0
-        text_bytes = 0
-        offset = len(self._SIGNATURE)
         try:
-            while offset + 12 <= len(content):
-                length = struct.unpack(">I", content[offset : offset + 4])[0]
-                chunk_type = content[offset + 4 : offset + 8]
-                data_start = offset + 8
-                data_end = data_start + length
-                if data_end + 4 > len(content):
-                    raise ValueError("truncated PNG chunk")
-                data = content[data_start:data_end]
-                if chunk_type in _TEXT_CHUNKS:
-                    text_chunks += 1
-                    if text_chunks > MAX_TEXT_CHUNKS:
-                        raise ValueError(f"more than {MAX_TEXT_CHUNKS} text chunks")
-                    (expected_crc,) = struct.unpack(">I", content[data_end : data_end + 4])
-                    if zlib.crc32(chunk_type + data) != expected_crc:
-                        raise ValueError("text chunk failed its CRC check")
-                    entry = self._text(chunk_type, data, MAX_TEXT_BYTES - text_bytes)
-                    if entry is not None:
-                        text_bytes += len(entry[1])
-                        metadata.append(entry)
-                offset = data_end + 4
-                if chunk_type == b"IEND":
-                    break
+            metadata = self._text_chunks(content)
         except (UnicodeDecodeError, ValueError, zlib.error, struct.error) as error:
             return self._invalid(content, source_name, f"Invalid PNG metadata: {error}")
         for _keyword, text in sorted(metadata, key=lambda item: _KEYWORD_PRIORITY.get(item[0], 2)):
             value = self._card_json(text)
-            if value is None:
+            if value is None or not self._is_json(value):
                 continue
-            try:
-                json.loads(value)
-            except json.JSONDecodeError:
-                continue
-            except (ValueError, RecursionError):
-                # Valid JSON syntax with hostile numbers or nesting:
-                # JSONCharacterParser reports it as a diagnostic.
-                pass
             card = JSONCharacterParser().parse(value, source_name=source_name)
             card.character.provenance = card.character.provenance.model_copy(
                 update={"source_format": SourceFormat.PNG}
@@ -81,7 +39,58 @@ class PNGCharacterParser:
             card.source_format = SourceFormat.PNG
             card.raw_content = content.decode("latin-1")
             return card
-        return self._invalid(content, source_name, "PNG has no embedded JSON character metadata", DiagnosticCode.MISSING_REQUIRED_FIELD)
+        return self._invalid(
+            content,
+            source_name,
+            "PNG has no embedded JSON character metadata",
+            DiagnosticCode.MISSING_REQUIRED_FIELD,
+        )
+
+    def _text_chunks(self, content: bytes) -> list[tuple[str, str]]:
+        """Every (keyword, text) pair in the PNG's text chunks, within the size limits.
+
+        Raises ValueError (or a decoding error) for a malformed or oversized file.
+        """
+        metadata: list[tuple[str, str]] = []
+        text_chunks = 0
+        text_bytes = 0
+        offset = len(self._SIGNATURE)
+        while offset + 12 <= len(content):
+            length = struct.unpack(">I", content[offset : offset + 4])[0]
+            chunk_type = content[offset + 4 : offset + 8]
+            data_start = offset + 8
+            data_end = data_start + length
+            if data_end + 4 > len(content):
+                raise ValueError("truncated PNG chunk")
+            data = content[data_start:data_end]
+            if chunk_type in _TEXT_CHUNKS:
+                text_chunks += 1
+                if text_chunks > MAX_TEXT_CHUNKS:
+                    raise ValueError(f"more than {MAX_TEXT_CHUNKS} text chunks")
+                (expected_crc,) = struct.unpack(">I", content[data_end : data_end + 4])
+                if zlib.crc32(chunk_type + data) != expected_crc:
+                    raise ValueError("text chunk failed its CRC check")
+                entry = self._text(chunk_type, data, MAX_TEXT_BYTES - text_bytes)
+                if entry is not None:
+                    text_bytes += len(entry[1])
+                    metadata.append(entry)
+            offset = data_end + 4
+            if chunk_type == b"IEND":
+                break
+        return metadata
+
+    @staticmethod
+    def _is_json(value: str) -> bool:
+        """Whether `value` is JSON at all, so a non-card text chunk is skipped."""
+        try:
+            json.loads(value)
+        except json.JSONDecodeError:
+            return False
+        except (ValueError, RecursionError):
+            # Valid JSON syntax with hostile numbers or nesting:
+            # JSONCharacterParser reports it as a diagnostic.
+            pass
+        return True
 
     @staticmethod
     def _card_json(text: str) -> str | None:
@@ -134,19 +143,17 @@ class PNGCharacterParser:
             raise ValueError("embedded text is too large")
         return output
 
-    def _invalid(self, content: bytes, source_name: str | None, message: str, code: DiagnosticCode = DiagnosticCode.UNSUPPORTED_FIELD) -> CharacterCard:
-        return CharacterCard(
-            character=Character(
-                name="Unnamed character",
-                role=CharacterRole.NPC,
-                provenance=Provenance(
-                    source_format=SourceFormat.PNG,
-                    source_name=source_name,
-                    imported_at=datetime.now(UTC),
-                    repair_status=RepairStatus.NEEDS_REVIEW,
-                ),
-            ),
-            raw_content=content.decode("latin-1"),
-            source_format=SourceFormat.PNG,
-            diagnostics=[CardDiagnostic(code=code, severity=DiagnosticSeverity.ERROR, message=message, requires_review=True)],
+    def _invalid(
+        self,
+        content: bytes,
+        source_name: str | None,
+        message: str,
+        code: DiagnosticCode = DiagnosticCode.UNSUPPORTED_FIELD,
+    ) -> CharacterCard:
+        return invalid_card(
+            SourceFormat.PNG,
+            content.decode("latin-1"),
+            source_name=source_name,
+            message=message,
+            code=code,
         )

@@ -1,6 +1,5 @@
 import json
 import math
-from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -8,18 +7,31 @@ from pydantic import ValidationError
 from app.domain.schemas import (
     AbilityScores,
     CardDiagnostic,
-    Character,
     CharacterCard,
-    CharacterRole,
     DiagnosticCode,
     DiagnosticSeverity,
     MechanicalState,
-    Provenance,
-    RepairStatus,
     SourceFormat,
 )
 
+from .common import (
+    build_card,
+    conflicting_field,
+    diagnostic,
+    invalid_card,
+    resolve_name,
+    resolve_role,
+)
+
 MAX_NESTING_DEPTH = 64
+
+# Keys the parser maps onto Character fields; every other key is kept as an extension.
+_KNOWN_KEYS = frozenset({
+    "name", "character_name", "char_name", "role", "type", "character_type",
+    "description", "bio", "backstory", "aliases", "nicknames", "goals",
+    "motivations", "personality", "traits", "mechanical", "stats", "system",
+    "data",
+})
 
 
 class _NonFiniteNumberError(ValueError):
@@ -58,158 +70,79 @@ class JSONCharacterParser:
     """Normalize common JSON character-card shapes without losing source data."""
 
     def parse(self, content: str, *, source_name: str | None = None) -> CharacterCard:
-        try:
-            payload = json.loads(
-                content, parse_float=_finite_float, parse_constant=_reject_constant
+        payload = self._load(content)
+        if isinstance(payload, tuple):
+            message, code = payload
+            return invalid_card(
+                SourceFormat.JSON, content, source_name=source_name, message=message, code=code
             )
-        except json.JSONDecodeError as error:
-            return self._invalid_card(
-                content,
-                source_name,
-                "Invalid JSON character card: " + error.msg,
-                DiagnosticCode.INVALID_JSON,
-            )
-        except ValueError:
-            # Non-finite floats, NaN/Infinity, or integers longer than Python's
-            # digit limit. JSONDecodeError is a ValueError too, but is caught above.
-            return self._invalid_card(
-                content,
-                source_name,
-                "JSON character card contains a number that is out of range",
-                DiagnosticCode.INVALID_NUMERIC_VALUE,
-            )
-        except RecursionError:
-            return self._nesting_error(content, source_name)
-        if _depth_exceeds(payload, MAX_NESTING_DEPTH):
-            return self._nesting_error(content, source_name)
-        if not isinstance(payload, dict):
-            return self._invalid_card(
-                content,
-                source_name,
-                "JSON character card must contain an object",
-                DiagnosticCode.UNSUPPORTED_FIELD,
-            )
-
         source: dict[str, Any] = payload
         if isinstance(payload.get("data"), dict):
             source = payload["data"]
         diagnostics: list[CardDiagnostic] = []
         self._report_conflicts(
-            source,
-            ("name", "character_name", "char_name"),
-            "character.name",
-            diagnostics,
+            source, ("name", "character_name", "char_name"), "character.name", diagnostics
         )
         self._report_conflicts(
-            source,
-            ("role", "type", "character_type"),
-            "character.role",
-            diagnostics,
+            source, ("role", "type", "character_type"), "character.role", diagnostics
         )
-        name = self._string(source, "name", "character_name", "char_name")
-        if not name:
-            diagnostics.append(self._missing("character.name"))
-            name = "Unnamed character"
-        role_value = self._string(source, "role", "type", "character_type").lower()
-        if role_value in {"user", "player", "protagonist", "pc"}:
-            role = CharacterRole.USER
-        elif role_value in {"npc", "non-player character", "non player character"}:
-            role = CharacterRole.NPC
-        else:
-            role = CharacterRole.NPC
-            diagnostics.append(
-                CardDiagnostic(
-                    code=DiagnosticCode.AMBIGUOUS_ROLE,
-                    severity=DiagnosticSeverity.WARNING,
-                    message="Role is missing or ambiguous; defaulted to npc",
-                    field_path="character.role",
-                    requires_review=True,
-                )
-            )
-
-        description = self._string(source, "description", "bio", "backstory")
-        aliases = self._strings(source.get("aliases", source.get("nicknames", [])))
-        goals = self._strings(source.get("goals", source.get("motivations", [])))
-        personality = self._strings(
-            source.get("personality", source.get("traits", []))
+        name = resolve_name(
+            self._string(source, "name", "character_name", "char_name"), diagnostics
         )
-        mechanical = self._mechanical(source, diagnostics)
-        known = {
-            "name", "character_name", "char_name", "role", "type", "character_type",
-            "description", "bio", "backstory", "aliases", "nicknames", "goals",
-            "motivations", "personality", "traits", "mechanical", "stats", "system",
-            "data",
-        }
-        # Unmapped card fields (first_mes, scenario, extensions, ...) live in
-        # `data` for V2/V3 cards; keep them, plus wrapper fields like `spec`.
-        extensions = {key: value for key, value in source.items() if key not in known}
-        if source is not payload:
-            for key, value in payload.items():
-                if key not in known:
-                    extensions.setdefault(key, value)
-        character = Character(
+        role = resolve_role(self._string(source, "role", "type", "character_type"), diagnostics)
+        return build_card(
+            SourceFormat.JSON,
+            content,
+            source_name=source_name,
+            diagnostics=diagnostics,
             name=name,
             role=role,
-            description=description,
-            aliases=aliases,
-            goals=goals,
-            personality=personality,
-            mechanical=mechanical,
-            provenance=Provenance(
-                source_format=SourceFormat.JSON,
-                source_name=source_name,
-                imported_at=datetime.now(UTC),
-                repair_status=(
-                    RepairStatus.NEEDS_REVIEW if diagnostics else RepairStatus.ORIGINAL
-                ),
-            ),
-            extensions=extensions,
-        )
-        return CharacterCard(
-            character=character,
-            raw_content=content,
-            diagnostics=diagnostics,
-            source_format=SourceFormat.JSON,
+            description=self._string(source, "description", "bio", "backstory"),
+            aliases=self._strings(source.get("aliases", source.get("nicknames", []))),
+            goals=self._strings(source.get("goals", source.get("motivations", []))),
+            personality=self._strings(source.get("personality", source.get("traits", []))),
+            mechanical=self._mechanical(source, diagnostics),
+            extensions=self._extensions(payload, source),
         )
 
-    def _nesting_error(self, content: str, source_name: str | None) -> CharacterCard:
-        return self._invalid_card(
-            content,
-            source_name,
+    @staticmethod
+    def _load(content: str) -> dict[str, Any] | tuple[str, DiagnosticCode]:
+        """The card's top-level object, or why it cannot be read."""
+        too_deep = (
             f"JSON character card is nested more than {MAX_NESTING_DEPTH} levels deep",
             DiagnosticCode.UNSUPPORTED_FIELD,
         )
+        try:
+            payload = json.loads(
+                content, parse_float=_finite_float, parse_constant=_reject_constant
+            )
+        except json.JSONDecodeError as error:
+            return "Invalid JSON character card: " + error.msg, DiagnosticCode.INVALID_JSON
+        except ValueError:
+            # Non-finite floats, NaN/Infinity, or integers longer than Python's
+            # digit limit. JSONDecodeError is a ValueError too, but is caught above.
+            return (
+                "JSON character card contains a number that is out of range",
+                DiagnosticCode.INVALID_NUMERIC_VALUE,
+            )
+        except RecursionError:
+            return too_deep
+        if _depth_exceeds(payload, MAX_NESTING_DEPTH):
+            return too_deep
+        if not isinstance(payload, dict):
+            return "JSON character card must contain an object", DiagnosticCode.UNSUPPORTED_FIELD
+        return payload
 
-    def _invalid_card(
-        self,
-        content: str,
-        source_name: str | None,
-        message: str,
-        code: DiagnosticCode,
-    ) -> CharacterCard:
-        character = Character(
-            name="Unnamed character",
-            role=CharacterRole.NPC,
-            provenance=Provenance(
-                source_format=SourceFormat.JSON,
-                source_name=source_name,
-                imported_at=datetime.now(UTC),
-                repair_status=RepairStatus.NEEDS_REVIEW,
-            ),
-        )
-        return CharacterCard(
-            character=character,
-            raw_content=content,
-            diagnostics=[
-                CardDiagnostic(
-                    code=code,
-                    severity=DiagnosticSeverity.ERROR,
-                    message=message,
-                    requires_review=True,
-                )
-            ],
-            source_format=SourceFormat.JSON,
-        )
+    @staticmethod
+    def _extensions(payload: dict[str, Any], source: dict[str, Any]) -> dict[str, Any]:
+        # Unmapped card fields (first_mes, scenario, extensions, ...) live in
+        # `data` for V2/V3 cards; keep them, plus wrapper fields like `spec`.
+        extensions = {key: value for key, value in source.items() if key not in _KNOWN_KEYS}
+        if source is not payload:
+            for key, value in payload.items():
+                if key not in _KNOWN_KEYS:
+                    extensions.setdefault(key, value)
+        return extensions
 
     def _mechanical(
         self, source: dict[str, Any], diagnostics: list[CardDiagnostic]
@@ -219,12 +152,11 @@ class JSONCharacterParser:
             return None
         if not isinstance(raw, dict):
             diagnostics.append(
-                CardDiagnostic(
-                    code=DiagnosticCode.UNSUPPORTED_FIELD,
-                    severity=DiagnosticSeverity.ERROR,
-                    message="Mechanical stats must be an object",
-                    field_path="character.mechanical",
-                    requires_review=True,
+                diagnostic(
+                    DiagnosticCode.UNSUPPORTED_FIELD,
+                    DiagnosticSeverity.ERROR,
+                    "Mechanical stats must be an object",
+                    "character.mechanical",
                 )
             )
             return None
@@ -242,12 +174,11 @@ class JSONCharacterParser:
                     values[target] = int(value)
                 except (TypeError, ValueError, OverflowError):
                     diagnostics.append(
-                        CardDiagnostic(
-                            code=DiagnosticCode.INVALID_NUMERIC_VALUE,
-                            severity=DiagnosticSeverity.ERROR,
-                            message=f"Invalid numeric stat: {target}",
-                            field_path=f"character.mechanical.{target}",
-                            requires_review=True,
+                        diagnostic(
+                            DiagnosticCode.INVALID_NUMERIC_VALUE,
+                            DiagnosticSeverity.ERROR,
+                            f"Invalid numeric stat: {target}",
+                            f"character.mechanical.{target}",
                         )
                     )
         abilities = raw.get("ability_scores", raw.get("abilities"))
@@ -260,24 +191,22 @@ class JSONCharacterParser:
                 })
             except (KeyError, TypeError, ValueError, OverflowError, ValidationError):
                 diagnostics.append(
-                    CardDiagnostic(
-                        code=DiagnosticCode.INCOMPLETE_ABILITY_SCORES,
-                        severity=DiagnosticSeverity.WARNING,
-                        message="Ability scores are incomplete or invalid",
-                        field_path="character.mechanical.ability_scores",
-                        requires_review=True,
+                    diagnostic(
+                        DiagnosticCode.INCOMPLETE_ABILITY_SCORES,
+                        DiagnosticSeverity.WARNING,
+                        "Ability scores are incomplete or invalid",
+                        "character.mechanical.ability_scores",
                     )
                 )
         try:
             return MechanicalState(**values)
         except (TypeError, ValueError, ValidationError):
             diagnostics.append(
-                CardDiagnostic(
-                    code=DiagnosticCode.INVALID_NUMERIC_VALUE,
-                    severity=DiagnosticSeverity.ERROR,
-                    message="Mechanical stats failed validation",
-                    field_path="character.mechanical",
-                    requires_review=True,
+                diagnostic(
+                    DiagnosticCode.INVALID_NUMERIC_VALUE,
+                    DiagnosticSeverity.ERROR,
+                    "Mechanical stats failed validation",
+                    "character.mechanical",
                 )
             )
             return None
@@ -302,15 +231,7 @@ class JSONCharacterParser:
             if isinstance(source.get(key), str) and source[key].strip()
         ]
         if len(set(values)) > 1:
-            diagnostics.append(
-                CardDiagnostic(
-                    code=DiagnosticCode.CONFLICTING_FIELD,
-                    severity=DiagnosticSeverity.ERROR,
-                    message=f"Conflicting values provided for {field_path}",
-                    field_path=field_path,
-                    requires_review=True,
-                )
-            )
+            diagnostics.append(conflicting_field(field_path))
 
     def _strings(self, value: Any) -> list[str]:
         if isinstance(value, str):
@@ -318,12 +239,3 @@ class JSONCharacterParser:
         if isinstance(value, list):
             return [item.strip() for item in value if isinstance(item, str) and item.strip()]
         return []
-
-    def _missing(self, field_path: str) -> CardDiagnostic:
-        return CardDiagnostic(
-            code=DiagnosticCode.MISSING_REQUIRED_FIELD,
-            severity=DiagnosticSeverity.ERROR,
-            message="Missing character name",
-            field_path=field_path,
-            requires_review=True,
-        )
