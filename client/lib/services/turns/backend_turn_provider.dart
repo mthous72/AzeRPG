@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../json_http.dart';
 import '../secure_key_store.dart';
 import '../sse_parser.dart';
 import 'turn_provider.dart';
@@ -49,37 +50,35 @@ class BackendTurnProvider implements TurnProvider {
     required String playerInput,
     String? turnId,
   }) async* {
-    late http.StreamedResponse response;
-    try {
-      final request = http.Request(
-        'POST',
-        Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/turns/stream'),
-      )
-        ..headers['Content-Type'] = 'application/json'
-        ..headers['X-Request-ID'] = trace.requestId
-        ..body = jsonEncode({
-          'player_input': playerInput,
-          if (turnId != null) 'turn_id': turnId
-        });
-      final key = await _keyStore?.readOpenRouterKey();
-      if (key != null && key.trim().isNotEmpty) {
-        // The key is sent only over HTTPS, or to a server on this machine.
-        if (!_isSecureOrLoopback(Uri.parse(baseUrl))) {
-          throw TurnStreamException('Backend provider mode requires HTTPS',
-              requestId: trace.requestId, code: 'insecure_transport');
-        }
-        request.headers['X-OpenRouter-Key'] = key.trim();
+    final request = http.Request(
+      'POST',
+      Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/turns/stream'),
+    )
+      ..headers['Content-Type'] = 'application/json'
+      ..headers['X-Request-ID'] = trace.requestId
+      ..body = jsonEncode(
+          {'player_input': playerInput, if (turnId != null) 'turn_id': turnId});
+    final key = await _keyStore?.readOpenRouterKey();
+    if (key != null && key.trim().isNotEmpty) {
+      // The key is sent only over HTTPS, or to a server on this machine.
+      if (!_isSecureOrLoopback(Uri.parse(baseUrl))) {
+        throw TurnStreamException('Backend provider mode requires HTTPS',
+            requestId: trace.requestId, code: 'insecure_transport');
       }
-      response = await _httpClient.send(request).timeout(connectTimeout);
-    } on TurnStreamException {
-      rethrow;
-    } catch (error) {
-      throw TurnStreamException('Unable to reach the campaign server',
-          requestId: trace.requestId,
-          code: error is TimeoutException
-              ? 'server_timeout'
-              : 'server_unreachable');
+      request.headers['X-OpenRouter-Key'] = key.trim();
     }
+    final response = await sendWithTimeout(
+      () => _httpClient.send(request),
+      timeout: connectTimeout,
+      anyError: true,
+      onFailure: (failure) =>
+          TurnStreamException('Unable to reach the campaign server',
+              requestId: trace.requestId,
+              code: switch (failure) {
+                HttpFailure.timeout => 'server_timeout',
+                HttpFailure.unreachable => 'server_unreachable',
+              }),
+    );
     // The server echoes the ID it used; it replaces one it would not accept.
     final requestId = response.headers['x-request-id'] ?? trace.requestId;
     trace.requestId = requestId;
@@ -122,8 +121,10 @@ class BackendTurnProvider implements TurnProvider {
             ? decoded
             : const <String, dynamic>{};
         if (event.event == 'error' || payload.containsKey('error')) {
-          throw TurnStreamException(_errorMessage(payload['error']),
-              requestId: requestId, code: _errorCode(payload['code']));
+          throw TurnStreamException(
+              errorDetail(payload['error']) ?? 'Turn generation failed',
+              requestId: requestId,
+              code: _errorCode(payload['code']));
         }
         if (decoded is! Map<String, dynamic>) {
           throw const FormatException('Turn stream event is not an object');
@@ -182,19 +183,6 @@ class BackendTurnProvider implements TurnProvider {
       throw const TurnStreamException('Unable to load the recap');
     }
     return summary;
-  }
-
-  /// The text of a stream `error` value: a string, or an object's `message`
-  /// or `detail`.
-  static String _errorMessage(Object? error) {
-    if (error is String && error.trim().isNotEmpty) return error;
-    if (error is Map) {
-      for (final key in const ['message', 'detail']) {
-        final value = error[key];
-        if (value is String && value.trim().isNotEmpty) return value;
-      }
-    }
-    return 'Turn generation failed';
   }
 
   static final _codePattern = RegExp(r'^[a-z][a-z0-9_]{0,63}$');
