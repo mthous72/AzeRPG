@@ -24,6 +24,7 @@ class AppServices {
     this.baseUrl = configuredApiUrl,
     SecureKeyStore? keyStore,
     http.Client? httpClient,
+    this.timeouts = NetworkTimeouts.standard,
   })  : keyStore = keyStore ?? FlutterSecureKeyStore(),
         _ownsHttpClient = httpClient == null,
         httpClient = httpClient ?? http.Client();
@@ -44,6 +45,9 @@ class AppServices {
 
   /// Where the OpenRouter key is kept.
   final SecureKeyStore keyStore;
+
+  /// How long every service waits for the network.
+  final NetworkTimeouts timeouts;
 
   /// The one HTTP client every service sends through.
   final http.Client httpClient;
@@ -74,6 +78,7 @@ class AppServices {
   late final OpenRouterClient openRouterClient = OpenRouterClient(
     keyStore: keyStore,
     httpClient: httpClient,
+    timeout: timeouts.openRouter,
   );
 
   /// The local store in offline and direct modes, the backend otherwise.
@@ -85,6 +90,7 @@ class AppServices {
           baseUrl: baseUrl,
           httpClient: httpClient,
           settings: settingsRepository,
+          timeout: timeouts.request,
         ),
     },
   );
@@ -103,6 +109,7 @@ class AppServices {
     keyStore: keyStore,
     localDatabase: campaignStorage,
     openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,
+    timeouts: timeouts,
   );
 
   /// Character generation with a language model. Null in offline mode, which

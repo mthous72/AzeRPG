@@ -58,7 +58,7 @@ TurnStreamClient _backend(_Records logs, http.Client httpClient,
       httpClient: httpClient,
       logger: logs.logger,
       keyStore: InMemorySecureKeyStore()..writeOpenRouterKey(_key),
-      idleTimeout: idleTimeout,
+      timeouts: NetworkTimeouts(turnIdle: idleTimeout),
     );
 
 Stream<String> _turn(TurnStreamClient client, {String? turnId}) => client

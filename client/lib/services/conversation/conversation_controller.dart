@@ -25,9 +25,10 @@ class ConversationController extends ChangeNotifier {
     required this.campaignId,
     required TurnStreamClient streamClient,
     required ConversationCache cache,
-    this.turnTimeout = const Duration(seconds: 45),
+    Duration? silenceTimeout,
     String Function()? newTurnId,
-  })  : _client = streamClient,
+  })  : silenceTimeout = silenceTimeout ?? streamClient.timeouts.turnSilence,
+        _client = streamClient,
         _cache = cache,
         _newTurnId = newTurnId ?? _defaultTurnId;
 
@@ -38,8 +39,10 @@ class ConversationController extends ChangeNotifier {
   final ConversationCache _cache;
   final String Function() _newTurnId;
 
-  /// How long a turn may stream before it is reported as timed out.
-  final Duration turnTimeout;
+  /// How long a turn may go without an event before it is reported as
+  /// timed out. It limits the silence between events, not the length of the
+  /// turn; see [NetworkTimeouts.turnSilence].
+  final Duration silenceTimeout;
 
   final _messages = <ConversationMessage>[];
   final _stateOutcomes = <String>[];
@@ -218,7 +221,7 @@ class ConversationController extends ChangeNotifier {
     _subscription = _client
         .streamTurnEvents(
             campaignId: campaignId, playerInput: input, turnId: _turnId)
-        .timeout(turnTimeout)
+        .timeout(silenceTimeout)
         .listen((event) {
       if (_disposed || run != _runVersion) return;
       switch (event) {

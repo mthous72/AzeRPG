@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'diagnostic_logger.dart';
 import 'ids.dart';
 import 'local_database.dart';
+import 'network_timeouts.dart';
 import 'openrouter_client.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
@@ -16,6 +17,7 @@ import 'turns/turn_provider.dart';
 
 export 'turns/turn_provider.dart'
     show TurnEvent, TurnNarration, TurnStateOutcome, TurnStreamException;
+export 'network_timeouts.dart' show NetworkTimeouts;
 
 /// Plays turns through the [TurnProvider] for one [ProviderMode], and logs
 /// one diagnostic event per turn.
@@ -32,20 +34,14 @@ class TurnStreamClient {
     LocalDatabase? localDatabase,
     OpenRouterClient? openRouterClient,
     int? offlineSeed,
-    Duration connectTimeout = const Duration(seconds: 30),
-    Duration requestTimeout = const Duration(seconds: 15),
-    Duration recapTimeout = const Duration(seconds: 30),
-    Duration idleTimeout = const Duration(seconds: 40),
+    NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
           switch (mode) {
             ProviderMode.backend => BackendTurnProvider(
                 baseUrl: baseUrl,
                 httpClient: httpClient ?? http.Client(),
                 keyStore: keyStore,
-                connectTimeout: connectTimeout,
-                requestTimeout: requestTimeout,
-                recapTimeout: recapTimeout,
-                idleTimeout: idleTimeout,
+                timeouts: timeouts,
               ),
             ProviderMode.direct => DirectTurnProvider(
                 store: _store(localDatabase, 'Recap', offlineSeed, logger),
@@ -59,6 +55,7 @@ class TurnStreamClient {
           },
           mode: mode,
           logger: logger,
+          timeouts: timeouts,
         );
 
   /// A client that plays turns through [provider]; [mode] is what its
@@ -67,6 +64,7 @@ class TurnStreamClient {
     TurnProvider provider, {
     required this.mode,
     DiagnosticLogger? logger,
+    this.timeouts = NetworkTimeouts.standard,
   })  : _provider = provider,
         _logger = logger ?? const DiagnosticLogger();
 
@@ -78,6 +76,10 @@ class TurnStreamClient {
               recapLabel: recapLabel, recapSeed: seed ?? 0, logger: logger);
 
   final ProviderMode mode;
+
+  /// The network timeouts turns are played with; the conversation takes
+  /// its own limit, [NetworkTimeouts.turnSilence], from here.
+  final NetworkTimeouts timeouts;
   final TurnProvider _provider;
   final DiagnosticLogger _logger;
 

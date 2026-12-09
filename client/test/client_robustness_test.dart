@@ -122,7 +122,7 @@ void main() {
     test('times out a server that never starts the stream', () async {
       final client = TurnStreamClient(
         baseUrl: 'http://test',
-        connectTimeout: const Duration(milliseconds: 20),
+        timeouts: const NetworkTimeouts(turnStart: Duration(milliseconds: 20)),
         httpClient: MockClient.streaming(
             (_, __) => Completer<http.StreamedResponse>().future),
       );
@@ -138,7 +138,7 @@ void main() {
     stalled.add(utf8.encode('data: {"text":"The gate"}\n\n'));
     final client = TurnStreamClient(
       baseUrl: 'http://test',
-      idleTimeout: const Duration(milliseconds: 50),
+      timeouts: const NetworkTimeouts(turnIdle: Duration(milliseconds: 50)),
       httpClient: MockClient.streaming(
           (_, __) async => http.StreamedResponse(stalled.stream, 200)),
     );

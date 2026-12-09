@@ -22,7 +22,7 @@ class CampaignApiClient implements CampaignStore {
     CharacterRepository? characterRepository,
     SettingsRepository? settingsRepository,
     SnapshotRepository? snapshotRepository,
-    Duration timeout = const Duration(seconds: 15),
+    Duration? timeout,
   }) : this.withStore(
           localDatabase != null ||
                   campaignRepository != null ||

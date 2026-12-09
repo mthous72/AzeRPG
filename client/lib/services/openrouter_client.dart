@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'campaign_prompt_settings.dart'
     show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'json_http.dart';
+import 'network_timeouts.dart';
 import 'secure_key_store.dart';
 import 'sse_parser.dart';
 
@@ -35,8 +36,9 @@ class OpenRouterClient {
     this.model = defaultModel,
     this.temperature = defaultTemperature,
     this.maxOutputTokens = defaultMaxOutputTokens,
-    this.timeout = const Duration(seconds: 30),
-  })  : _keyStore = keyStore,
+    Duration? timeout,
+  })  : timeout = timeout ?? NetworkTimeouts.standard.openRouter,
+        _keyStore = keyStore,
         _ownsHttpClient = httpClient == null,
         _httpClient = httpClient ?? http.Client();
 
@@ -47,6 +49,8 @@ class OpenRouterClient {
   final String model;
   final double temperature;
   final int maxOutputTokens;
+
+  /// How long to wait for a response, and between two parts of a stream.
   final Duration timeout;
 
   /// Checks the stored key against OpenRouter's authenticated `/key` endpoint.
