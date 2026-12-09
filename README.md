@@ -54,6 +54,7 @@ GitHub Actions is turned off for now. Run the checks under [Development and test
 - `backend/app/storage`: persistence, versioned migrations, and applying a turn to its campaign exactly once (`turn_application.py`)
 - `backend/app/observability.py`: structured, redacted logging
 - `backend/tools`: the fake OpenRouter and the release recovery smoke run
+- `client/lib/engine`: the campaign engine in pure Dart, a port of the backend's that `fixtures/engine` holds to the same results
 - `client/lib/screens`: Flutter screens; `client/lib/services`: storage, providers, streaming and diagnostics
 - `docs/`: decisions (`decisions/`), operations (`operations/`) and platform support
 

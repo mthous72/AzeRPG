@@ -1,0 +1,26 @@
+/// The campaign engine, on the device (ADR-009).
+///
+/// A port of the backend's engine (`backend/app/engine` and the models of
+/// `backend/app/domain/schemas.py`). It is pure Dart: no Flutter, no
+/// storage and no network, so it runs the same on every platform. Both
+/// engines run the cases in `fixtures/engine` and must give the same
+/// results (`client/test/engine/parity_test.dart`).
+library;
+
+export 'src/beat_transitions.dart';
+export 'src/context.dart';
+export 'src/continuity.dart';
+export 'src/errors.dart';
+export 'src/mechanics.dart';
+export 'src/models.dart';
+export 'src/npc_state.dart';
+export 'src/outline.dart';
+export 'src/pacing.dart';
+export 'src/py_json.dart' show pyJsonDecode;
+export 'src/py_random.dart';
+export 'src/rules.dart';
+export 'src/schema.dart';
+export 'src/timestamp.dart';
+export 'src/turn_history.dart';
+export 'src/turn_output.dart';
+export 'src/turn_resolution.dart';

@@ -17,9 +17,12 @@ Flutter client (web) ──→ FastAPI backend (frozen engine) ──→ OpenRou
                               └── its database (SQLite by default)
 ```
 
-The client engine is being ported from `backend/app/engine`; until a feature is ported it exists
-only in the backend. The backend gets no new engine features and is the reference for the port:
-shared JSON fixtures check that both engines give the same results.
+The client engine (`client/lib/engine`, pure Dart with no Flutter imports) is a port of
+`backend/app/domain` and `backend/app/engine`: the models, prompt assembly, turn history, reply
+parsing, turn resolution, beat transitions, checks, mechanics, NPC state, recap, pacing and
+outlines. The apps do not call it yet; direct-mode turns move onto it in #266. The backend gets no
+new engine features and is the reference for the port: shared cases in `fixtures/engine` check that
+both engines give the same results.
 
 In both places the engine is the authority for mechanical and campaign state, and model output is a
 proposal until deterministic code validates and applies it (ADR-003).
