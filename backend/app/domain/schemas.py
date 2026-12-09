@@ -291,6 +291,51 @@ class Memory(DomainModel):
     created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
+# An NPC's feeling about someone or something, from -1.0 to 1.0.
+Score = Annotated[float, Field(ge=-1, le=1)]
+NonEmptyText = Annotated[str, Field(min_length=1)]
+
+
+class NPCStateUpdates(DomainModel):
+    """The changes an NPC state proposal may make.
+
+    Any other field is rejected. Each field's description is also what the turn
+    prompt tells the model it may send.
+    """
+
+    emotions: dict[str, Score] | None = Field(
+        default=None, description="an object mapping a name to a number from -1.0 to 1.0"
+    )
+    relationships: dict[str, Score] | None = Field(
+        default=None, description="an object mapping a name to a number from -1.0 to 1.0"
+    )
+    goals: list[NonEmptyText] | None = Field(
+        default=None, description="a list of non-empty strings"
+    )
+    knowledge: list[NonEmptyText] | None = Field(
+        default=None, description="a list of non-empty strings"
+    )
+    private_notes: list[NonEmptyText] | None = Field(
+        default=None, description="a list of non-empty strings"
+    )
+    memory: Memory | None = Field(
+        default=None,
+        description=(
+            '{"content": "<what the NPC remembers>", "visibility": "player" or "director"}'
+        ),
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_nulls(cls, data: Any) -> Any:
+        # A field that is sent must hold a value; leave it out to keep it unchanged.
+        if isinstance(data, dict):
+            nulls = sorted(str(key) for key, value in data.items() if value is None)
+            if nulls:
+                raise ValueError(f"NPC update fields must not be null: {nulls}")
+        return data
+
+
 class Relationship(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     subject_id: UUID
