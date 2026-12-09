@@ -1,150 +1,161 @@
 # AzeRPG
 
-AzeRPG is an Android-first, AI-directed tabletop roleplaying application. It pairs a Flutter client with a FastAPI campaign engine, OpenRouter model access, SX-5 roleplay context, adaptive campaign planning, D&D-style narrative mechanics, and persistent NPC continuity.
+AzeRPG is an Android-first, AI-directed tabletop roleplaying app. A Flutter client works offline on its own, or connects to a FastAPI campaign engine. Models are reached through OpenRouter with the player's own key. The engine adds SX-5 roleplay context, adaptive campaign planning, D&D-style narrative mechanics and persistent NPC continuity.
 
 ## Current status
 
-The backend foundation and Flutter client shell are implemented and covered by automated tests and GitHub Actions. CI validates the web client before the Android packaging job, so the first client milestone can be tested without building Android locally.
+The client plays complete campaigns in three provider modes, with local storage on Android and desktop. The backend runs campaigns, streamed turns, outlines, mechanics and NPC state. Both are covered by automated tests.
 
-## Implemented foundation
+GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK, Linux and web builds.
 
-- Typed campaign, character, NPC, Act, Scene, Beat, Turn, and Snapshot models
-- One player character and a primary NPC, with a path toward multiple NPCs
-- Markdown character-card import with structured diagnostics
-- Repair and completion proposals for incomplete cards, requiring approval
-- Campaign outline generation in guided, freeform, and “surprise me” modes
-- Beat transitions, parent/consequence beats, and validated status changes
-- Deterministic D&D-style narrative checks with advantage/disadvantage
-- Bounded HP, damage, healing, conditions, and mechanical audit history
-- Persistent primary-NPC state, memories, proposal validation, and relationship values from -1.0 to 1.0
-- Session recaps and journal entries with privacy filtering
-- Strict backend and client quality checks in GitHub Actions
-- Flutter web release build in the quality gate, plus a reproducible Android APK artifact
-- Standalone platform support matrix and offline release smoke checklist in `docs/platform-support.md`
-- No-key deterministic mock provider for offline streaming and failure tests
+## Features
 
-## API highlights
+**Play**
 
-- `POST /api/v1/rules/check`
-- `POST /api/v1/rules/mechanical-change`
-- `POST /api/v1/campaigns/{campaign_id}/outline`
-- `POST /api/v1/campaigns/{campaign_id}/primary-npc/state`
-- `POST /api/v1/campaigns/{campaign_id}/recap`
-- Campaign, prompt-settings, prompt-preview, and health endpoints
+- Three provider modes:
+  - **offline:** local, deterministic, no network;
+  - **direct:** the device streams from OpenRouter with the player's key;
+  - **backend:** the campaign engine does the work.
+- Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
+- Resume a campaign with its history and recap, and restore it to an earlier snapshot.
+- One player character and a primary NPC, with a path toward multiple NPCs.
+- Character cards from JSON, Markdown or PNG (`chara`/`ccv3`), with diagnostics and approval-based repair. There's also a deterministic character randomizer.
+- Campaign settings: story and tone, world rules, custom instructions, content boundaries and model settings.
+  - **Randomize settings** proposes a premise and hook, tone and pacing, and world rules from a reusable seed. The proposal can be reviewed, edited, undone, and is never applied before the player chooses.
+  - It skips anything that touches the player's content boundaries.
+
+**Campaign engine**
+
+- Typed campaign, character, NPC, Act, Scene, Beat, Turn and Snapshot models.
+- Outline generation in guided, freeform and "surprise me" modes. Versioned outline drafts refuse to overwrite one another.
+- Beat transitions, parent and consequence beats, and validated status changes.
+- Deterministic D&D-style narrative checks with advantage and disadvantage. Bounded HP, damage, healing, conditions and a mechanical audit history.
+- Primary-NPC state: memories, emotions, goals and relationships (from -1.0 to 1.0).
+  - The model proposes changes as structured output, and the backend validates them before applying them (ADR-003).
+- Role-separated prompts: protected engine, rules and safety layers go in the system message, and campaign context goes in user messages (ADR-006).
+- Session recaps and journal entries with privacy filtering.
+- Versioned database migrations that upgrade existing databases on startup.
+
+**Operations**
+
+- Structured, redacted JSON logs. One event per provider call and per turn, each with a stable error code, correlated with the client by request ID.
+- Player-facing errors that say what to do next.
+- Credential-boundary tests prove the OpenRouter key never reaches databases, logs, exceptions, stream events or responses.
+- A release recovery smoke run against a failing provider, including a backend restart in the middle of a turn.
 
 ## Architecture
 
-- `backend/app/domain` — typed domain schemas
-- `backend/app/engine` — outlines, beat transitions, rules, mechanics, NPC state, and continuity
-- `backend/app/importers` — character-card import
-- `backend/app/repair` — approval-based card repair
-- `backend/app/validation` — diagnostics and validation
-- `backend/app/storage` — persistence boundary
-- `client/` — Flutter client shell
-- `.github/workflows/quality.yml` — backend and client CI
+- `backend/app/domain`: typed domain schemas
+- `backend/app/engine`: turns, prompts, outlines, beat transitions, rules, mechanics, NPC state and continuity
+- `backend/app/providers`: the OpenRouter provider and a deterministic mock
+- `backend/app/importers`, `repair`, `validation`: character-card import, repair and diagnostics
+- `backend/app/storage`: persistence and versioned migrations
+- `backend/app/observability.py`: structured, redacted logging
+- `backend/tools`: the fake OpenRouter and the release recovery smoke run
+- `client/lib/screens`: Flutter screens; `client/lib/services`: storage, providers, streaming and diagnostics
+- `docs/`: decisions (`decisions/`), operations (`operations/`) and platform support
+
+## API highlights
+
+- `POST /api/v1/characters`, `POST /api/v1/characters/preview`, `POST /api/v1/characters/repair`
+- `POST /api/v1/campaigns`, `GET /api/v1/campaigns/{campaign_id}`
+- `POST /api/v1/campaigns/{campaign_id}/turns/stream` (server-sent events) and `GET .../turns`
+- `POST /api/v1/campaigns/{campaign_id}/outline` and the outline review and beat-transition routes
+- `POST /api/v1/campaigns/{campaign_id}/recap`, plus the snapshot list and restore routes
+- `PATCH /api/v1/campaigns/{campaign_id}/prompt-settings` and `POST .../prompt-preview`
+- `POST /api/v1/rules/check`, `POST /api/v1/rules/mechanical-change`
+- `POST /api/v1/campaigns/{campaign_id}/primary-npc/state`
+- `GET /api/v1/health`
 
 ## Development and testing
 
-### First-session demo gate
+### Demo
 
-Start a credential-free mock backend and Flutter web client with:
+Start a credential-free mock backend and the Flutter web client in backend mode:
 
 ```bash
 ./scripts/run_demo.sh
 ```
 
-Run the release smoke gate for character setup, campaign creation, streamed narration, persistence,
-and reloadable history with:
-
-```bash
-./scripts/first_session_smoke.sh
-```
-
-CI publishes the output as the `first-session-smoke` artifact. Chrome is the supported pre-Android
-target; no production credential or Android build is required.
-
-### Configuration
-
-The backend reads configuration from environment variables prefixed with `AZERPG_`.
-Copy `backend/.env.example` to `backend/.env` for local development; `.env` is ignored by Git.
-Development defaults are safe and do not require an OpenRouter key. The default provider mode is
-`direct`, where the Flutter client supplies the user's BYOK key. `backend` mode is intended for a
-deployment that receives a key only for the active request and never persists it.
-
-For a local backend run:
-
-```bash
-cd backend
-uvicorn app.main:create_app --factory --reload
-```
-
-Production startup requires `AZERPG_SX5_SOURCE_URL` plus its pinned `AZERPG_SX5_SHA256`.
-Backend mode needs no server-side OpenRouter key: each turn request carries the user's key in the
-`X-OpenRouter-Key` header, and the backend uses it only for that request. In production, backend
-mode refuses turn requests that did not arrive over HTTPS. Behind a reverse proxy that terminates
-TLS, let uvicorn trust the proxy's `X-Forwarded-Proto` header, for example
-`uvicorn app.main:create_app --factory --proxy-headers --forwarded-allow-ips <proxy-ip>`.
-Never commit `backend/.env` or place user BYOK keys in deployment configuration for direct mode.
-
-### Diagnostics
-
-Backend logs are JSON lines with level, logger, message, and request ID. Set `AZERPG_LOG_LEVEL=DEBUG`
-for local troubleshooting; `INFO` is the safe default. Authorization values, OpenRouter keys,
-prompts, player input, generated text and game state are never logged. Each provider call and
-turn logs one event with a stable error code; see
-[docs/operations/observability.md](docs/operations/observability.md) for the fields, codes and an
-operator review checklist. The client logs one `turn_stream` event per turn with the same request ID,
-a failure category and the attempt number, under the same redaction rules. When a turn fails, the
-player sees `(Request <id>)`; include that ID when reporting a failure so client and backend
-diagnostics can be matched.
-
-Backend:
+### Backend
 
 ```bash
 cd backend
 pip install -e ".[dev]"
+uvicorn app.main:create_app --factory --reload   # local run
 ruff check .
 mypy app
 pytest
 ```
 
-Client:
+`pytest` runs every backend suite against the mock provider, and never uses a real key, even one in `.env`. It includes:
+
+- `tests/test_credential_boundaries.py`: where the player's key may and may not go;
+- `tests/test_release_recovery_smoke.py`: the real backend process against a fake OpenRouter that fails on purpose. Run it alone, with a report, with `python tools/release_smoke.py --report release-smoke.json`;
+- `tests/test_first_session_smoke.py`, also available as `./scripts/first_session_smoke.sh`: character setup, campaign creation, streamed narration and reloadable history.
+
+### Client
 
 ```bash
 cd client
 flutter pub get
-flutter run -d chrome --dart-define=AZERPG_PROVIDER_MODE=backend --dart-define=AZERPG_API_URL=http://localhost:8000
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 flutter build web --release
+flutter run -d chrome --dart-define=AZERPG_PROVIDER_MODE=backend --dart-define=AZERPG_API_URL=http://localhost:8000
 ```
 
-The client's provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
-`offline` (default; local storage, deterministic turns, no network), `backend` (campaigns,
-characters and turns on the backend at `AZERPG_API_URL`; a stored OpenRouter key is forwarded
-per request over HTTPS or to a loopback server), or `direct` (local storage; turns stream straight
-from OpenRouter with the key saved in **OpenRouter settings**). Browsers have no local database, so
-the web build supports `backend` mode only. See `docs/platform-support.md`.
+Run `flutter pub get` before `dart format`: the format check depends on the SDK version in `pubspec.yaml`.
 
-The New campaign screen supports creating or importing a player character and primary NPC from JSON, Markdown, or PNG cards. Review imported diagnostics before attaching a card. Apply reviewed name or description edits explicitly, or attach a valid card without changes. The backend must be running for character setup and campaign creation. Set `AZERPG_API_URL` to the backend origin when using a different port. Development mode allows local browser origins.
+The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 
-The play screen saves recovery information locally before starting a turn. If a stream is interrupted, retry uses the same turn ID and checks the persisted result before generating another turn. Use **Resume campaign** to reopen a campaign and load its turns and recap. Previously loaded campaigns and history are available read-only while offline when secure local storage is available. The backend requires a configured provider to generate new turns.
+| Mode | Campaigns, characters and turns | Turns come from |
+|---|---|---|
+| `offline` (default) | The local database | Deterministic local generation; no network |
+| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings** |
+| `backend` | The backend at `AZERPG_API_URL` | The backend. A stored key is sent with each turn, only over HTTPS or to a server on the same machine |
 
-The Chrome target is the first testable client milestone and does not require an Android build
-or a running backend to launch the shell. Campaign creation and play connect to the local backend
-only when those flows are opened; the campaign, play, characters, journal, and settings routes are
-available as offline-safe placeholders while their feature work is completed.
+Browsers have no local database, so the web build supports `backend` mode only. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
+
+The **Play**, **Characters** and **Journal** buttons on the home screen are still placeholders. Play a campaign from **New campaign** or **Resume campaign**.
+
+## Configuration
+
+The backend reads environment variables prefixed with `AZERPG_`. Copy `backend/.env.example` to `backend/.env` for local development; Git ignores `.env`. The development defaults are safe and need no OpenRouter key.
+
+- `AZERPG_PROVIDER_MODE`:
+  - `direct` (default): the server needs no key of its own, because the client talks to OpenRouter;
+  - `backend`: each turn request carries the player's key in `X-OpenRouter-Key`, used only for that request and never stored. Malformed keys are refused;
+  - `mock`: a deterministic provider for demos and tests.
+- `AZERPG_OPENROUTER_*`: the base URL, model, temperature, output tokens, timeout and retries. A campaign's own model settings override them.
+- `AZERPG_SX5_SOURCE_URL` and a pinned `AZERPG_SX5_SHA256` are required in production.
+- In production, backend mode refuses turn requests that did not arrive over HTTPS. Behind a reverse proxy that terminates TLS, let uvicorn trust its `X-Forwarded-Proto` header: `uvicorn app.main:create_app --factory --proxy-headers --forwarded-allow-ips <proxy-ip>`.
+
+Database schema changes go through numbered migrations in `backend/app/storage/migrations.py` (see `CONTRIBUTING.md`).
+
+## Diagnostics
+
+Backend logs are JSON lines with a level, a logger and a request ID. Set `AZERPG_LOG_LEVEL=DEBUG` for local troubleshooting; `INFO` is the safe default.
+
+- **Never logged:** keys, `Authorization` values, prompts, player input, generated text and game state.
+- **Backend events:** each provider call and each turn logs one event with a stable error code.
+- **Client events:** the client logs one `turn_stream` event per turn, with the same request ID, a failure category and the attempt number, under the same redaction rules.
+
+When a turn fails, the player sees a message saying what to do next, followed by `(Request <id>)`. Include that ID when reporting a failure: it finds both the client line and the backend lines for the turn.
+
+[docs/operations/observability.md](docs/operations/observability.md) lists the events, fields and error codes, plus an operator review checklist. [docs/operations/release-recovery-smoke.md](docs/operations/release-recovery-smoke.md) covers provider failures and recovery, including the device-run procedure for release builds.
 
 ## Security
 
-Users supply their own OpenRouter API key. Production clients must store the key in encrypted platform secure storage and must never commit keys, private campaign data, or unlicensed content.
+Players supply their own OpenRouter key (ADR-007). The client keeps it in encrypted platform secure storage, and the backend uses it only for the request that carries it. Never commit keys, `backend/.env`, private campaign data or unlicensed content, and never put a player's key in deployment configuration.
 
 ## Roadmap
 
-- Production OpenRouter adapter and streaming turn execution
-- Flutter play screen and streamlined campaign workflow
-- Multi-NPC tracking and additional card formats, including JSON and embedded PNG
-- Campaign maps, avatar-based character interaction, and richer scene presentation
-- Snapshot restore UI and broader offline support
-- Advanced tactical combat, multiplayer, and public campaign sharing
+- Portable campaign export and import (#85)
+- A full character-card editor (#90, #77)
+- Validated Windows and macOS standalone builds (#102)
+- Characters, Journal and Play hub screens
+- Multi-NPC tracking
+- Campaign maps, avatar-based character interaction and richer scene presentation
+- Advanced tactical combat, multiplayer and public campaign sharing
