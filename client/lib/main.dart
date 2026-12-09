@@ -127,10 +127,21 @@ class CampaignsPage extends StatelessWidget {
   /// Offline and direct modes need local storage, which the web build lacks.
   bool get _unsupported => _mode.storesLocally && localDatabase == null;
 
-  CampaignApiClient _apiClient() => CampaignApiClient(
-      baseUrl: baseUrl,
-      httpClient: _sharedHttpClient,
-      localDatabase: _campaignStorage);
+  /// Default campaign settings stay on the device in every mode, so backend
+  /// campaigns get them too. Null when the build has no local storage.
+  SettingsRepository? get _settingsRepository =>
+      localDatabase == null ? null : LocalSettingsRepository(localDatabase!);
+
+  CampaignApiClient _apiClient() => campaignApiClient();
+
+  /// The campaign client the pages use; tests pass their own [httpClient].
+  @visibleForTesting
+  CampaignApiClient campaignApiClient({http.Client? httpClient}) =>
+      CampaignApiClient(
+          baseUrl: baseUrl,
+          httpClient: httpClient ?? _sharedHttpClient,
+          localDatabase: _campaignStorage,
+          settingsRepository: _settingsRepository);
 
   TurnStreamClient _streamClient() {
     final keyStore = FlutterSecureKeyStore();
@@ -171,9 +182,7 @@ class CampaignsPage extends StatelessWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => CampaignSettingsPage(
-                        settingsRepository: localDatabase == null
-                            ? null
-                            : LocalSettingsRepository(localDatabase!),
+                        settingsRepository: _settingsRepository,
                       ),
                     ),
                   );

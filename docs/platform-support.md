@@ -21,7 +21,9 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 | `backend` | AzeRPG backend at `AZERPG_API_URL` | Streamed from the backend; a stored OpenRouter key is sent per request, only over HTTPS or to a loopback server | Android, desktop, web |
 
 The web build has no local database. In `offline` or `direct` mode it shows a notice and disables
-campaign creation and resume; build it with `AZERPG_PROVIDER_MODE=backend`. Direct mode sends a
+campaign creation and resume; build it with `AZERPG_PROVIDER_MODE=backend`. Default campaign
+settings are kept in the local database in every mode and sent with each new campaign, so on the
+web build they cannot be saved and new campaigns use the engine defaults. Direct mode sends a
 plain narration prompt (director instructions and content boundaries as the system prompt; campaign,
 characters, the last 8 turns and the player action as user content). SX-5 context and NPC state
 proposals are backend features.
