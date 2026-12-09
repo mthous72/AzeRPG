@@ -12,7 +12,7 @@ from app.domain.schemas import (
     Visibility,
 )
 from app.engine.npc_state import NPCStateEngine
-from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT
+from app.engine.turn_output import STRUCTURED_OUTPUT_CONTRACT
 
 
 def test_approved_updates_persist_relationships_and_memories() -> None:

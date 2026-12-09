@@ -29,7 +29,8 @@ from app.domain.schemas import (
 )
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.continuity import ContinuityGenerator
-from app.engine.turns import TurnGenerationError, TurnGenerator
+from app.engine.turn_errors import TurnGenerationError
+from app.engine.turns import TurnGenerator
 from app.providers.openrouter import OpenRouterLLMProvider
 from app.providers.protocol import LLMProvider
 from app.storage.repositories import CharacterRepository, TurnRepository

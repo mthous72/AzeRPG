@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from app.config import Settings, get_settings
 from app.domain.schemas import Beat, Campaign, CharacterRole, Scene
 from app.engine.context import ContextAssembler, ContextAssembly, ProtectedInstructions
-from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT, TurnContextError
+from app.engine.turn_errors import TurnContextError
+from app.engine.turn_output import STRUCTURED_OUTPUT_CONTRACT
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
 from app.resources.sx5 import load_sx5
 from app.storage.characters import CharacterRepository

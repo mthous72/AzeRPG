@@ -8,7 +8,7 @@ from factories import campaign_api
 from sqlalchemy.orm import Session
 
 from app.domain.schemas import Turn, TurnProposal
-from app.engine.turns import TurnGenerationError
+from app.engine.turn_errors import TurnGenerationError
 from app.storage.repositories import CampaignRepository
 from app.storage.turn_application import (
     TurnApplicationService,

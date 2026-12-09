@@ -14,7 +14,8 @@ from sqlalchemy import delete
 
 from app.domain.schemas import Campaign, Turn
 from app.engine import campaign_context
-from app.engine.turns import TurnContextError, TurnGenerationError, TurnGenerator
+from app.engine.turn_errors import TurnContextError, TurnGenerationError
+from app.engine.turns import TurnGenerator
 from app.providers.protocol import TurnPrompt
 from app.storage.models import CharacterRecord
 
