@@ -1,0 +1,281 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../turn_stream_client.dart';
+import 'conversation_cache.dart';
+
+enum TurnStatus {
+  ready,
+  connecting,
+  streaming,
+  completed,
+  cancelled,
+  timedOut,
+  failed,
+  offline
+}
+
+/// The state of one campaign's conversation and the turn being played:
+/// loading history, sending a turn, retrying it with the same ID after a
+/// failure or restart, and cancelling it.
+class ConversationController extends ChangeNotifier {
+  ConversationController({
+    required this.campaignId,
+    required TurnStreamClient streamClient,
+    required ConversationCache cache,
+    this.turnTimeout = const Duration(seconds: 45),
+    String Function()? newTurnId,
+  })  : _client = streamClient,
+        _cache = cache,
+        _newTurnId = newTurnId ?? _defaultTurnId;
+
+  static String _defaultTurnId() => newTurnId();
+
+  final String campaignId;
+  final TurnStreamClient _client;
+  final ConversationCache _cache;
+  final String Function() _newTurnId;
+
+  /// How long a turn may stream before it is reported as timed out.
+  final Duration turnTimeout;
+
+  final _messages = <ConversationMessage>[];
+  final _stateOutcomes = <String>[];
+  TurnStatus _status = TurnStatus.connecting;
+  String? _errorMessage;
+  String? _lastInput;
+  String? _turnId;
+  String _recap = '';
+  String? _recapNotice;
+  String _partial = '';
+  bool _loadingHistory = false;
+  bool _cancelRequested = false;
+  int _runVersion = 0;
+  bool _disposed = false;
+  StreamSubscription<TurnEvent>? _subscription;
+
+  List<ConversationMessage> get messages => List.unmodifiable(_messages);
+
+  /// State changes reported by the turn being played.
+  List<String> get stateOutcomes => List.unmodifiable(_stateOutcomes);
+  TurnStatus get status => _status;
+  String? get errorMessage => _errorMessage;
+  String get recap => _recap;
+
+  /// Set when the recap could not be loaded; play continues without it.
+  String? get recapNotice => _recapNotice;
+
+  /// The narration streamed so far for the turn being played.
+  String get partial => _partial;
+  bool get loadingHistory => _loadingHistory;
+
+  bool get busy =>
+      _loadingHistory ||
+      _status == TurnStatus.connecting ||
+      _status == TurnStatus.streaming;
+
+  /// Whether a new action can be sent: not busy, online, and no earlier turn
+  /// waiting to be retried.
+  bool get canSend => !busy && _status != TurnStatus.offline && _turnId == null;
+
+  bool get canCancel => busy && _turnId != null && !_loadingHistory;
+
+  /// Whether the error banner's Retry has something to retry.
+  bool get canRetry => _status == TurnStatus.offline || _lastInput != null;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Loads the turns and recap, recovering a pending turn saved before a
+  /// restart. When the server cannot be reached, shows the cached history.
+  Future<void> reload() async {
+    _status = TurnStatus.connecting;
+    _errorMessage = null;
+    _loadingHistory = true;
+    _notify();
+    if (_turnId == null) {
+      final pending = await _cache.readPending();
+      if (pending != null) {
+        _turnId = pending.turnId;
+        _lastInput = pending.input;
+      }
+    }
+    try {
+      final turns = await _client.loadTurns(campaignId);
+      // The recap is a summary only: when it fails, play goes on with the
+      // turns, and the last recap stays on screen.
+      String? recap;
+      try {
+        recap = await _client.loadRecap(campaignId);
+      } catch (_) {
+        recap = null;
+      }
+      if (_disposed) return;
+      _messages
+        ..clear()
+        ..addAll(_messagesFrom(turns));
+      if (recap != null) _recap = recap;
+      _recapNotice = recap == null
+          ? 'The recap could not be loaded. You can keep playing.'
+          : null;
+      if (_turnId != null && turns.any((turn) => turn['id'] == _turnId)) {
+        _turnId = null;
+        _lastInput = null;
+      }
+      _status = _turnId == null ? TurnStatus.ready : TurnStatus.failed;
+      if (_turnId != null) {
+        _errorMessage = 'A previous turn was interrupted. Retry to recover it.';
+      }
+      _notify();
+      await _cache.saveHistory(ConversationHistory(
+        messages: List.of(_messages),
+        recap: _recap,
+        pending: (turnId: _turnId, input: _lastInput),
+      ));
+      if (_turnId == null) {
+        await _cache.savePending((turnId: _turnId, input: _lastInput));
+      }
+      _loadingHistory = false;
+      _notify();
+    } catch (_) {
+      final cached = await _cache.readHistory();
+      if (cached != null) {
+        _messages
+          ..clear()
+          ..addAll(cached.messages);
+        _recap = cached.recap;
+        _turnId ??= cached.pending.turnId;
+        _lastInput ??= cached.pending.input;
+      }
+      _loadingHistory = false;
+      _status = TurnStatus.offline;
+      _errorMessage =
+          'Unable to reach the campaign server. Showing saved history.';
+      _notify();
+    }
+  }
+
+  static List<ConversationMessage> _messagesFrom(
+      List<Map<String, dynamic>> turns) {
+    return [
+      for (final turn in turns) ...[
+        if (turn['player_input'] case final String input when input.isNotEmpty)
+          ConversationMessage(text: input, isPlayer: true),
+        if (turn['narration'] case final String narration
+            when narration.isNotEmpty)
+          ConversationMessage(text: narration, isPlayer: false),
+      ],
+    ];
+  }
+
+  /// Sends [input] as a new turn. Returns whether the turn started; the page
+  /// clears its input field when it did.
+  bool send(String input) {
+    final action = input.trim();
+    if (action.isEmpty || !canSend) return false;
+    _turnId = _newTurnId();
+    _lastInput = action;
+    unawaited(_play(action));
+    return true;
+  }
+
+  /// Plays the last turn again with the same turn ID, so one that reached the
+  /// server is recovered rather than played twice.
+  void retry() {
+    final input = _lastInput;
+    if (input == null ||
+        input.isEmpty ||
+        busy ||
+        _status == TurnStatus.offline) {
+      return;
+    }
+    unawaited(_play(input));
+  }
+
+  Future<void> _play(String input) async {
+    _status = TurnStatus.connecting;
+    _errorMessage = null;
+    _notify();
+    _cancelRequested = false;
+    final run = ++_runVersion;
+    _partial = '';
+    _stateOutcomes.clear();
+    final saved =
+        await _cache.savePending((turnId: _turnId, input: _lastInput));
+    if (_disposed || _cancelRequested || run != _runVersion) return;
+    if (!saved) {
+      _status = TurnStatus.failed;
+      _errorMessage =
+          'Unable to save recovery information. Retry after storage is available.';
+      _notify();
+      return;
+    }
+    var partial = '';
+    var finished = false;
+    _subscription = _client
+        .streamTurnEvents(
+            campaignId: campaignId, playerInput: input, turnId: _turnId)
+        .timeout(turnTimeout)
+        .listen((event) {
+      if (_disposed || run != _runVersion) return;
+      switch (event) {
+        case TurnNarration(:final text):
+          partial += text;
+        case TurnStateOutcome(:final summary):
+          _stateOutcomes.add(summary);
+      }
+      _status = TurnStatus.streaming;
+      _partial = partial;
+      _notify();
+    }, onError: (Object error) {
+      finished = true;
+      if (_disposed || run != _runVersion) return;
+      final failure = error is TurnStreamException ? error : null;
+      _status =
+          error is TimeoutException ? TurnStatus.timedOut : TurnStatus.failed;
+      _stateOutcomes.clear();
+      var message = failure?.message ??
+          (error is TimeoutException
+              ? 'The turn timed out.'
+              : 'The turn stream disconnected.');
+      final requestId = failure?.requestId ?? _client.lastRequestId;
+      if (requestId != null) message = '$message (Request $requestId)';
+      _errorMessage = message;
+      _notify();
+    }, onDone: () async {
+      if (finished || _disposed || run != _runVersion) return;
+      _partial = '';
+      _notify();
+      await reload();
+      if (!_disposed && _turnId == null && _status == TurnStatus.ready) {
+        _status = TurnStatus.completed;
+        _notify();
+      }
+    }, cancelOnError: true);
+  }
+
+  /// Stops the turn being played. It may still have been saved; Retry or
+  /// reload finds out.
+  Future<void> cancel() async {
+    _cancelRequested = true;
+    _runVersion++;
+    _status = TurnStatus.cancelled;
+    _errorMessage = 'Turn cancelled. Retry or reload to check its saved state.';
+    _notify();
+    await _subscription?.cancel();
+  }
+
+  void dismissError() {
+    _errorMessage = null;
+    _notify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+}

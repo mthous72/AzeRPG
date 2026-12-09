@@ -106,7 +106,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
         api: client,
-        role: 'user',
+        role: CharacterRole.user,
         pickFile: () async => PlatformFile(
             name: 'card.json',
             size: 2,
