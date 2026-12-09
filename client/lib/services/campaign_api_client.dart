@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'campaign_prompt_settings.dart';
 import 'card_import/local_card_parser.dart';
 import 'local_database.dart';
 
@@ -51,7 +52,8 @@ class CampaignApiClient {
       http.Client? httpClient,
       LocalDatabase? localDatabase,
       CampaignRepository? campaignRepository,
-      CharacterRepository? characterRepository})
+      CharacterRepository? characterRepository,
+      SettingsRepository? settingsRepository})
       : _httpClient = httpClient ?? http.Client(),
         _localDatabase = localDatabase ?? LocalDatabase.current,
         _campaignRepository = campaignRepository ??
@@ -61,7 +63,11 @@ class CampaignApiClient {
         _characterRepository = characterRepository ??
             (localDatabase == null
                 ? null
-                : LocalCharacterRepository(localDatabase));
+                : LocalCharacterRepository(localDatabase)),
+        _settingsRepository = settingsRepository ??
+            (localDatabase == null
+                ? null
+                : LocalSettingsRepository(localDatabase));
 
   final String baseUrl;
   final http.Client _httpClient;
@@ -69,6 +75,19 @@ class CampaignApiClient {
   final LocalDatabase? _localDatabase;
   final CampaignRepository? _campaignRepository;
   final CharacterRepository? _characterRepository;
+  final SettingsRepository? _settingsRepository;
+
+  /// The saved default prompt settings, in the backend's JSON shape, or null
+  /// when none are saved or they cannot be read.
+  Future<Map<String, dynamic>?> _defaultPromptSettings() async {
+    try {
+      return await _settingsRepository
+          ?.read<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+    } catch (_) {
+      // Settings are optional; a campaign without them uses engine defaults.
+      return null;
+    }
+  }
 
   Future<List<CampaignSummary>> listCampaigns() async {
     if (_campaignRepository != null) {
@@ -92,6 +111,7 @@ class CampaignApiClient {
     required String userCharacterId,
     required String primaryNpcId,
   }) async {
+    final promptSettings = await _defaultPromptSettings();
     if (_campaignRepository != null) {
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final payload = {
@@ -100,6 +120,7 @@ class CampaignApiClient {
         'premise': premise,
         'user_character_id': userCharacterId,
         'primary_npc_id': primaryNpcId,
+        if (promptSettings != null) 'prompt_settings': promptSettings,
       };
       await _campaignRepository.save(payload);
       return CampaignSummary.fromJson(payload);
@@ -112,6 +133,7 @@ class CampaignApiClient {
         'premise': premise,
         'user_character_id': userCharacterId,
         'primary_npc_id': primaryNpcId,
+        if (promptSettings != null) 'prompt_settings': promptSettings,
       }),
     );
     if (response.statusCode != 201) {
