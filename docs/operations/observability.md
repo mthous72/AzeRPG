@@ -1,6 +1,6 @@
-# Backend observability
+# Observability
 
-The backend writes one JSON object per log line to standard error. This page lists the events you can rely on, what each field means, what is never logged, and what to review.
+The backend writes one JSON object per log line to standard error. The Flutter client writes lines of the same shape to the platform log; see [Client diagnostics](#client-diagnostics). This page lists the events you can rely on, what each field means, what is never logged, and what to review.
 
 Set the level with `AZERPG_LOG_LEVEL` (default `INFO`). Provider and turn failures are logged at `warning`, successes at `info`.
 
@@ -105,6 +105,57 @@ The provider and turn events are built only from fixed field names, numbers and 
 String fields are cut to 300 characters. `backend/tests/test_provider_observability.py` checks that none of these values reach the output.
 
 When adding a log line, log a fixed event name and numbers or codes. Never pass text that came from the player, the model or a request.
+
+## Client diagnostics
+
+The Flutter client logs through `DiagnosticLogger` (`client/lib/services/diagnostic_logger.dart`). Each line is a JSON object with `level`, `logger` (`azerpg.client`) and either `message` or `event`, written to the platform log through `dart:developer` (`flutter logs`, or the IDE's debug console).
+
+### `turn_stream`
+
+One per turn, in every provider mode, logged when the turn ends.
+
+| Field | Meaning |
+|---|---|
+| `request_id` | In backend mode, the ID sent as `X-Request-ID`, or the one the server sent back if it replaced it. Search the backend logs for the same value. In direct and offline modes, an ID made by the client for this turn. |
+| `operation` | `turn`. |
+| `provider_mode` | `backend`, `direct` or `offline`. |
+| `outcome` | `ok`, `error`, `timeout` (the stream went quiet for longer than the idle timeout) or `cancelled` (the page stopped listening: the player pressed Cancel, left, or the page's own time limit ran out). |
+| `category` | Empty when `outcome` is `ok`; see the table below. |
+| `http_status` | The campaign server's status in backend mode, or OpenRouter's in direct mode, if one arrived. |
+| `attempt` | 1 for the first try of a turn; 2 or more when the player retried the same turn in this session. |
+| `retry` | `true` when `attempt` is above 1. |
+| `replayed` | `true` in direct mode when a retry found the turn already saved and replayed it without a request. |
+| `chunks` | Text chunks the player was shown. |
+| `duration_ms` | Time from the start of the turn until it ended. |
+| `error_type` | Only for `client_unexpected`: the exception type, never its message. |
+
+When a turn fails, the player sees a fixed, safe message followed by `(Request <request_id>)`. Ask players to quote that ID; it finds both the client line and, in backend mode, every backend line for the turn.
+
+### Client categories
+
+In backend mode, a failure the backend reported in the stream keeps the backend's [error code](#error-codes), such as `provider_rate_limited`. In direct mode, OpenRouter failures use the same `provider_*` codes as the backend. The client adds these:
+
+| Category | Meaning |
+|---|---|
+| `server_unreachable` | The campaign server could not be reached. |
+| `server_timeout` | The campaign server did not start the stream in time. |
+| `server_key_required` | 401: the server needs the player's OpenRouter key. |
+| `campaign_not_found` | 404: the server doesn't know the campaign. |
+| `turn_conflict` | 409: the action conflicts with a saved turn. |
+| `server_unavailable` | 503: for example, the SX-5 framework or the provider is not configured. |
+| `server_error` | Any other HTTP error from the campaign server. |
+| `server_reported_error` | The stream reported an error without a usable code. |
+| `stream_malformed` | The stream was not valid JSON events. |
+| `stream_disconnected` | The stream ended before the turn completed. |
+| `stream_idle_timeout` | Nothing arrived for longer than the idle timeout. |
+| `insecure_transport` | Backend mode refused to send the key over plain HTTP to a remote server. |
+| `provider_key_missing` | Direct mode has no stored OpenRouter key. |
+| `provider_empty_stream` | Direct mode: OpenRouter returned no text. |
+| `direct_not_configured` | Direct mode has no OpenRouter client. |
+| `storage_unavailable` | Offline or direct mode has no local database. |
+| `client_unexpected` | Anything else: a bug. `error_type` names the exception. |
+
+The same rules as the backend apply to what is never logged. The client uses the same `redact` patterns, logs only exception types, and limits strings to 300 characters. `client/test/client_diagnostics_test.dart` checks that no key, player input, narration or campaign ID reaches the output.
 
 ## Retention
 

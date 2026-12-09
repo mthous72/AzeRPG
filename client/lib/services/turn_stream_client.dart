@@ -13,9 +13,17 @@ import 'secure_key_store.dart';
 import 'sse_parser.dart';
 
 class TurnStreamException implements Exception {
-  const TurnStreamException(this.message, {this.requestId});
+  const TurnStreamException(this.message,
+      {this.requestId, this.code = 'turn_failed', this.httpStatus});
+
+  /// Safe to show the player.
   final String message;
   final String? requestId;
+
+  /// A stable category for diagnostics. Backend failures keep the backend's
+  /// error code; see docs/operations/observability.md.
+  final String code;
+  final int? httpStatus;
   @override
   String toString() => 'TurnStreamException: $message';
 }
@@ -81,27 +89,90 @@ class TurnStreamClient {
   final Duration idleTimeout;
   String? lastRequestId;
 
+  /// Attempts per turn ID in this session, so a retry shows up as one.
+  final Map<String, int> _attempts = {};
+
   /// Offline and direct modes keep turns in the local database.
   bool get _isLocal => providerMode == 'offline' || providerMode == 'direct';
 
+  /// Streams one turn's narration.
+  ///
+  /// Logs one `turn_stream` diagnostic event when the turn ends, however it
+  /// ends: completed, failed, timed out, or cancelled because the caller
+  /// stopped listening. The event holds the request ID, mode, outcome,
+  /// category, HTTP status, attempt number and duration, and no content.
   Stream<String> streamTurn({
     required String campaignId,
     required String playerInput,
     String? turnId,
   }) async* {
-    if (providerMode == 'offline') {
-      yield* _streamOfflineTurn(
-          campaignId: campaignId, playerInput: playerInput, turnId: turnId);
-      return;
+    final trace = _TurnTrace(_requestId());
+    final attempt = turnId == null
+        ? 1
+        : _attempts.update(turnId, (count) => count + 1, ifAbsent: () => 1);
+    final stopwatch = Stopwatch()..start();
+    var outcome = 'cancelled';
+    String? category;
+    String? errorType;
+    try {
+      final inner = switch (providerMode) {
+        'offline' => _streamOfflineTurn(
+            campaignId: campaignId, playerInput: playerInput, turnId: turnId),
+        'direct' => _streamDirectTurn(trace,
+            campaignId: campaignId, playerInput: playerInput, turnId: turnId),
+        _ => _streamBackendTurn(trace,
+            campaignId: campaignId, playerInput: playerInput, turnId: turnId),
+      };
+      await for (final chunk in inner) {
+        trace.chunks++;
+        yield chunk;
+      }
+      outcome = 'ok';
+    } on TurnStreamException catch (error) {
+      outcome = 'error';
+      category = error.code;
+      trace.httpStatus ??= error.httpStatus;
+      rethrow;
+    } on TimeoutException {
+      outcome = 'timeout';
+      category = 'stream_idle_timeout';
+      rethrow;
+    } catch (error) {
+      outcome = 'error';
+      category = 'client_unexpected';
+      errorType = error.runtimeType.toString();
+      rethrow;
+    } finally {
+      _logger.event(
+        'turn_stream',
+        {
+          'request_id': trace.requestId,
+          'operation': 'turn',
+          'provider_mode': providerMode,
+          'outcome': outcome,
+          'category': category,
+          'http_status': trace.httpStatus,
+          'attempt': attempt,
+          'retry': attempt > 1,
+          'replayed': trace.replayed,
+          'chunks': trace.chunks,
+          'duration_ms': stopwatch.elapsedMilliseconds,
+          if (errorType != null) 'error_type': errorType,
+        },
+        level: outcome == 'ok' ? 'info' : 'warning',
+      );
     }
-    if (providerMode == 'direct') {
-      yield* _streamDirectTurn(
-          campaignId: campaignId, playerInput: playerInput, turnId: turnId);
-      return;
-    }
+  }
+
+  Stream<String> _streamBackendTurn(
+    _TurnTrace trace, {
+    required String campaignId,
+    required String playerInput,
+    String? turnId,
+  }) async* {
     late http.StreamedResponse response;
     try {
-      final requestId = _requestId();
+      final requestId = trace.requestId;
       lastRequestId = requestId;
       final request = http.Request(
         'POST',
@@ -118,8 +189,8 @@ class TurnStreamClient {
         if (key != null && key.trim().isNotEmpty) {
           // The key is sent only over HTTPS, or to a server on this machine.
           if (!_isSecureOrLoopback(Uri.parse(baseUrl))) {
-            throw const TurnStreamException(
-                'Backend provider mode requires HTTPS');
+            throw TurnStreamException('Backend provider mode requires HTTPS',
+                requestId: requestId, code: 'insecure_transport');
           }
           request.headers['X-OpenRouter-Key'] = key.trim();
         }
@@ -128,28 +199,46 @@ class TurnStreamClient {
     } on TurnStreamException {
       rethrow;
     } catch (error) {
-      _logger.error('campaign stream request failed: $error');
       throw TurnStreamException('Unable to reach the campaign server',
-          requestId: lastRequestId);
+          requestId: lastRequestId,
+          code: error is TimeoutException
+              ? 'server_timeout'
+              : 'server_unreachable');
     }
+    // The server echoes the ID it used; it replaces one it would not accept.
+    final requestId = response.headers['x-request-id'] ?? trace.requestId;
+    trace.requestId = requestId;
+    lastRequestId = requestId;
+    trace.httpStatus = response.statusCode;
     if (response.statusCode != 200) {
       await response.stream.drain();
-      final message = switch (response.statusCode) {
-        401 => 'The campaign server needs your OpenRouter key. '
-            'Add it in OpenRouter settings.',
-        404 => 'The campaign server does not know this campaign.',
-        409 => 'This action conflicts with a saved turn. Reload the campaign.',
-        503 =>
-          'The campaign provider is unavailable. Check its configuration and retry.',
-        _ =>
-          'The campaign server could not complete the turn (HTTP ${response.statusCode}).',
+      final (message, code) = switch (response.statusCode) {
+        401 => (
+            'The campaign server needs your OpenRouter key. '
+                'Add it in OpenRouter settings.',
+            'server_key_required'
+          ),
+        404 => (
+            'The campaign server does not know this campaign.',
+            'campaign_not_found'
+          ),
+        409 => (
+            'This action conflicts with a saved turn. Reload the campaign.',
+            'turn_conflict'
+          ),
+        503 => (
+            'The campaign provider is unavailable. Check its configuration and retry.',
+            'server_unavailable'
+          ),
+        _ => (
+            'The campaign server could not complete the turn (HTTP ${response.statusCode}).',
+            'server_error'
+          ),
       };
       throw TurnStreamException(message,
-          requestId: response.headers['x-request-id'] ?? lastRequestId);
+          requestId: requestId, code: code, httpStatus: response.statusCode);
     }
     var completed = false;
-    final requestId = response.headers['x-request-id'] ?? lastRequestId;
-    lastRequestId = requestId;
     try {
       await for (final event in response.stream
           .timeout(idleTimeout)
@@ -160,7 +249,7 @@ class TurnStreamClient {
             : const <String, dynamic>{};
         if (event.event == 'error' || payload.containsKey('error')) {
           throw TurnStreamException(_errorMessage(payload['error']),
-              requestId: requestId);
+              requestId: requestId, code: _errorCode(payload['code']));
         }
         if (decoded is! Map<String, dynamic>) {
           throw const FormatException('Turn stream event is not an object');
@@ -171,19 +260,20 @@ class TurnStreamClient {
       }
       if (!completed) {
         throw TurnStreamException('The turn stream disconnected',
-            requestId: requestId);
+            requestId: requestId, code: 'stream_disconnected');
       }
-    } on TurnStreamException catch (error) {
-      _logger.error('campaign stream failed: ${error.message}');
+    } on TurnStreamException {
       rethrow;
     } on TimeoutException {
       // Passed on as a timeout, so the page can report it as one.
-      _logger.error('campaign stream stopped responding');
       rethrow;
-    } catch (error) {
-      _logger.error('campaign stream disconnected: $error');
+    } on FormatException {
+      // The exception's message can quote the event, which may hold narration.
+      throw TurnStreamException('The campaign server sent an unreadable reply',
+          requestId: requestId, code: 'stream_malformed');
+    } catch (_) {
       throw TurnStreamException('The turn stream disconnected',
-          requestId: requestId);
+          requestId: requestId, code: 'stream_disconnected');
     }
   }
 
@@ -265,7 +355,20 @@ class TurnStreamClient {
     return 'Turn generation failed';
   }
 
-  String _requestId() => DateTime.now().microsecondsSinceEpoch.toString();
+  static final _codePattern = RegExp(r'^[a-z][a-z0-9_]{0,63}$');
+
+  /// The backend's error code, or a generic one if it sent none we trust.
+  static String _errorCode(Object? code) =>
+      code is String && _codePattern.hasMatch(code)
+          ? code
+          : 'server_reported_error';
+
+  static final _random = Random();
+
+  /// A short, unique ID the backend accepts as `X-Request-ID`.
+  String _requestId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
+      '${_random.nextInt(1 << 32).toRadixString(36)}';
 
   static bool _isSecureOrLoopback(Uri uri) =>
       uri.scheme == 'https' ||
@@ -273,19 +376,22 @@ class TurnStreamClient {
 
   /// Direct mode: stream from OpenRouter with the stored key, then save the
   /// turn locally. A failed or cut-off reply saves nothing.
-  Stream<String> _streamDirectTurn({
+  Stream<String> _streamDirectTurn(
+    _TurnTrace trace, {
     required String campaignId,
     required String playerInput,
     String? turnId,
   }) async* {
     final turns = _turns;
     if (turns == null) {
-      throw const TurnStreamException('Local storage is not available');
+      throw TurnStreamException('Local storage is not available',
+          requestId: trace.requestId, code: 'storage_unavailable');
     }
     final openRouter = _openRouterClient ??
         (_keyStore == null ? null : OpenRouterClient(keyStore: _keyStore));
     if (openRouter == null) {
-      throw const TurnStreamException('Direct mode is not configured');
+      throw TurnStreamException('Direct mode is not configured',
+          requestId: trace.requestId, code: 'direct_not_configured');
     }
     final existing = await turns.listForCampaign(campaignId);
     if (turnId != null) {
@@ -294,6 +400,7 @@ class TurnStreamClient {
       for (final turn in existing) {
         if (turn['id'] == turnId) {
           lastRequestId = turnId;
+          trace.replayed = true;
           yield turn['narration'] as String? ?? '';
           return;
         }
@@ -322,11 +429,14 @@ class TurnStreamClient {
         yield chunk;
       }
     } on OpenRouterException catch (error) {
-      _logger.error('direct turn failed: ${error.message}');
-      throw TurnStreamException(error.message);
+      throw TurnStreamException(error.message,
+          requestId: trace.requestId,
+          code: error.code,
+          httpStatus: error.httpStatus);
     }
     if (narration.isEmpty) {
-      throw const TurnStreamException('OpenRouter returned no narration');
+      throw TurnStreamException('OpenRouter returned no narration',
+          requestId: trace.requestId, code: 'provider_empty_stream');
     }
     final id = turnId ?? _requestId();
     await _saveLocalTurn(
@@ -381,7 +491,8 @@ class TurnStreamClient {
   }) async* {
     final turns = _turns;
     if (turns == null) {
-      throw const TurnStreamException('Offline storage is not available');
+      throw const TurnStreamException('Offline storage is not available',
+          code: 'storage_unavailable');
     }
     final existing = await turns.listForCampaign(campaignId);
     final id = turnId ?? _requestId();
@@ -408,4 +519,14 @@ class TurnStreamClient {
       yield chunk;
     }
   }
+}
+
+/// What one turn's diagnostic event needs from the mode that ran it.
+class _TurnTrace {
+  _TurnTrace(this.requestId);
+
+  String requestId;
+  int? httpStatus;
+  int chunks = 0;
+  bool replayed = false;
 }

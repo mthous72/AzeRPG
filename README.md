@@ -93,9 +93,10 @@ for local troubleshooting; `INFO` is the safe default. Authorization values, Ope
 prompts, player input, generated text and game state are never logged. Each provider call and
 turn logs one event with a stable error code; see
 [docs/operations/observability.md](docs/operations/observability.md) for the fields, codes and an
-operator review checklist. The client diagnostic logger uses
-the same levels and redacts provider credentials. Include the `X-Request-ID` value when reporting a
-failure so backend and client diagnostics can be correlated.
+operator review checklist. The client logs one `turn_stream` event per turn with the same request ID,
+a failure category and the attempt number, under the same redaction rules. When a turn fails, the
+player sees `(Request <id>)`; include that ID when reporting a failure so client and backend
+diagnostics can be matched.
 
 Backend:
 
