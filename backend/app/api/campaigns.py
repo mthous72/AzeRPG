@@ -12,26 +12,25 @@ from app.api.deps import (
     bump_prompt_version,
     ensure_sx5,
 )
+from app.api.turns import PlayerAction
 from app.domain.schemas import (
-    Beat,
     Campaign,
     CampaignPromptSettings,
     CharacterRole,
     NPCState,
     NPCStateUpdateProposal,
-    Scene,
     Snapshot,
 )
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.npc_state import NPCStateEngine
 from app.engine.snapshots import state_digest
-from app.storage.characters import CharacterRepository
 from app.storage.repositories import (
     CampaignRepository,
+    CharacterRepository,
     OutlineRepository,
     SnapshotRepository,
+    TurnRepository,
 )
-from app.storage.turns import TurnRepository
 
 
 class CreateCampaignRequest(BaseModel):
@@ -53,12 +52,10 @@ class CampaignSummaryResponse(BaseModel):
     title: str
 
 
-class PromptPreviewRequest(BaseModel):
+class PromptPreviewRequest(PlayerAction):
     """The same inputs as a turn: the preview is built exactly like a real prompt."""
 
     player_input: str = Field(default="(player action)", min_length=1, max_length=10000)
-    scene: Scene | None = None
-    beat: Beat | None = None
 
 
 class PromptMessagePreview(BaseModel):

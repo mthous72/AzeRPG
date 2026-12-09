@@ -31,13 +31,12 @@ from app.engine.continuity import ContinuityGenerator
 from app.engine.turns import TurnGenerationError, TurnGenerator
 from app.providers.openrouter import OpenRouterLLMProvider
 from app.providers.protocol import LLMProvider
-from app.storage.characters import CharacterRepository
+from app.storage.repositories import CharacterRepository, TurnRepository
 from app.storage.turn_application import (
     TurnApplicationService,
     is_same_request,
     request_fingerprint,
 )
-from app.storage.turns import TurnRepository
 
 logger = logging.getLogger("azerpg.api")
 
@@ -51,11 +50,16 @@ class RecapRequest(BaseModel):
     active_beat: Beat | None = None
 
 
-class TurnRequest(BaseModel):
-    turn_id: UUID | None = None
+class PlayerAction(BaseModel):
+    """What the player did, and where in the story."""
+
     player_input: str = Field(min_length=1, max_length=10000)
     scene: Scene | None = None
     beat: Beat | None = None
+
+
+class TurnRequest(PlayerAction):
+    turn_id: UUID | None = None
     rule_checks: list[NarrativeCheckRequest] = Field(default_factory=list, max_length=10)
 
 

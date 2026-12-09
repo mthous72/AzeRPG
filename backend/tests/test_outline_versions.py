@@ -83,5 +83,7 @@ def test_updating_a_missing_version_is_refused() -> None:
         client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST).json()
     )
 
-    with app.state.database.session_factory() as session, pytest.raises(LookupError):
-        OutlineRepository(session).update(draft.model_copy(update={"version": 5}))
+    with app.state.database.session_factory() as session:
+        missing = draft.model_copy(update={"version": 5})
+        assert OutlineRepository(session).update(missing) is None
+        assert OutlineRepository(session).get(draft.campaign_id, 5) is None

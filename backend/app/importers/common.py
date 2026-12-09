@@ -1,6 +1,5 @@
 """Building blocks shared by the JSON, Markdown and PNG character importers."""
 
-from datetime import UTC, datetime
 from typing import Any
 
 from app.domain.schemas import (
@@ -13,6 +12,7 @@ from app.domain.schemas import (
     Provenance,
     RepairStatus,
     SourceFormat,
+    utc_now,
 )
 
 # The name given to a card with no usable name. The player must replace it
@@ -107,7 +107,7 @@ def build_card(
         provenance=Provenance(
             source_format=source_format,
             source_name=source_name,
-            imported_at=datetime.now(UTC),
+            imported_at=utc_now(),
             repair_status=RepairStatus.NEEDS_REVIEW if diagnostics else RepairStatus.ORIGINAL,
         ),
     )

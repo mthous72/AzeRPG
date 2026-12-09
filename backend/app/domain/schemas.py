@@ -1,15 +1,41 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 SCHEMA_VERSION = 1
 
 
+def utc_now() -> datetime:
+    """The current time, timezone-aware in UTC. The default for every timestamp."""
+    return datetime.now(UTC)
+
+
+def _as_utc(value: datetime) -> datetime:
+    # Payloads saved before timestamps were timezone-aware hold naive UTC times.
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+# A timestamp, always timezone-aware in UTC; naive input is read as UTC.
+UtcDateTime = Annotated[datetime, AfterValidator(_as_utc)]
+# Who or what asked for a change, and why. Shared by every audited change.
+Source = Annotated[str, Field(min_length=1, max_length=100)]
+Reason = Annotated[str, Field(min_length=1, max_length=2000)]
+
+
 class DomainModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class VersionedEntity(DomainModel):
+    """A stored entity with its own ID and schema version."""
+
+    id: UUID = Field(default_factory=uuid4)
+    schema_version: int = SCHEMA_VERSION
 
 
 class CharacterRole(StrEnum):
@@ -97,21 +123,19 @@ class Provenance(DomainModel):
     source_format: SourceFormat = SourceFormat.GENERATED
     source_document_id: UUID | None = None
     source_name: str | None = Field(default=None, max_length=300)
-    imported_at: datetime | None = None
+    imported_at: UtcDateTime | None = None
     repair_status: RepairStatus = RepairStatus.ORIGINAL
     confidence: float | None = Field(default=None, ge=0, le=1)
 
 
-class CharacterSourceDocument(DomainModel):
+class CharacterSourceDocument(VersionedEntity):
     """The immutable input from which a normalized character was created."""
 
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
     format: SourceFormat
     name: str | None = Field(default=None, max_length=300)
     content: str = ""
     content_sha256: str = Field(min_length=64, max_length=64)
-    imported_at: datetime = Field(default_factory=datetime.utcnow)
+    imported_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class CampaignBoundaryProfile(DomainModel):
@@ -137,9 +161,9 @@ class MechanicalChangeRecord(DomainModel):
     condition: str | None = None
     previous_value: int | None = None
     resulting_value: int | None = None
-    source: str = Field(min_length=1, max_length=100)
-    reason: str = Field(min_length=1, max_length=2000)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    source: Source
+    reason: Reason
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class MechanicalState(DomainModel):
@@ -171,9 +195,7 @@ class MechanicalState(DomainModel):
         return self
 
 
-class Character(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Character(VersionedEntity):
     name: str = Field(min_length=1, max_length=200)
     role: CharacterRole
     description: str = ""
@@ -186,9 +208,7 @@ class Character(DomainModel):
     extensions: dict[str, Any] = Field(default_factory=dict)
 
 
-class Location(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Location(VersionedEntity):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
     parent_location_id: UUID | None = None
@@ -266,7 +286,7 @@ class Memory(DomainModel):
     importance: float = Field(default=0.5, ge=0, le=1)
     confidence: float = Field(default=1.0, ge=0, le=1)
     source_turn_id: UUID | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class NPCMemory(Memory):
@@ -281,7 +301,7 @@ class Relationship(DomainModel):
     label: str = Field(default="", max_length=100)
     visibility: Visibility = Visibility.DIRECTOR
     source_turn_id: UUID | None = None
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class WorldFact(DomainModel):
@@ -291,16 +311,16 @@ class WorldFact(DomainModel):
     visibility: Visibility = Visibility.DIRECTOR
     confidence: float = Field(default=1.0, ge=0, le=1)
     source_turn_id: UUID | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class NPCStateUpdateProposal(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     updates: dict[str, Any] = Field(default_factory=dict)
-    source: str = Field(min_length=1, max_length=100)
-    reason: str = Field(min_length=1, max_length=2000)
+    source: Source
+    reason: Reason
     status: NPCProposalStatus = NPCProposalStatus.PENDING
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class NPCState(DomainModel):
@@ -319,16 +339,14 @@ class NPCState(DomainModel):
 class BeatTransition(DomainModel):
     from_status: BeatStatus
     to_status: BeatStatus
-    source: str = Field(min_length=1, max_length=100)
-    reason: str = Field(min_length=1, max_length=2000)
+    source: Source
+    reason: Reason
     outline_version: int = Field(default=1, ge=1)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
     related_beat_id: UUID | None = None
 
 
-class Beat(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Beat(VersionedEntity):
     title: str = Field(min_length=1, max_length=200)
     objective: str = Field(min_length=1)
     status: BeatStatus = BeatStatus.PLANNED
@@ -340,9 +358,7 @@ class Beat(DomainModel):
     revision_reason: str | None = None
 
 
-class Scene(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Scene(VersionedEntity):
     title: str = Field(min_length=1, max_length=200)
     location_id: UUID | None = None
     objective: str = ""
@@ -360,9 +376,7 @@ class Scene(DomainModel):
         return self
 
 
-class Act(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Act(VersionedEntity):
     title: str = Field(min_length=1, max_length=200)
     purpose: str = ""
     scene_ids: list[UUID] = Field(default_factory=list)
@@ -387,10 +401,10 @@ class OutlineReviewStatus(StrEnum):
 
 
 class OutlineChange(DomainModel):
-    source: str = Field(min_length=1, max_length=100)
-    reason: str = Field(min_length=1, max_length=2000)
+    source: Source
+    reason: Reason
     version: int = Field(ge=1)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class PossibleOutcome(DomainModel):
@@ -407,14 +421,19 @@ class PacingSuggestion(DomainModel):
     generated: bool = True
 
 
-class OutlineRequest(DomainModel):
-    campaign_id: UUID | None = None
+class OutlineParameters(DomainModel):
+    """How an outline should be generated."""
+
     mode: OutlineMode
     brief: str = Field(min_length=1, max_length=10000)
     act_count: int = Field(default=1, ge=1, le=6)
     scenes_per_act: int = Field(default=2, ge=1, le=8)
     beats_per_scene: int = Field(default=3, ge=1, le=12)
     constraints: list[str] = Field(default_factory=list)
+
+
+class OutlineRequest(OutlineParameters):
+    campaign_id: UUID | None = None
 
 
 class OutlineDraft(DomainModel):
@@ -457,9 +476,7 @@ class OutlineDraft(DomainModel):
         return self
 
 
-class Campaign(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Campaign(VersionedEntity):
     title: str = Field(min_length=1, max_length=200)
     premise: str = ""
     user_character_id: UUID
@@ -483,23 +500,19 @@ class Campaign(DomainModel):
         return self
 
 
-class GenerationRequest(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class GenerationRequest(VersionedEntity):
     campaign_id: UUID
     provider: str = Field(min_length=1, max_length=100)
     model: str = Field(min_length=1, max_length=200)
     prompt_version: int = Field(default=1, ge=1)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
-class GenerationResult(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class GenerationResult(VersionedEntity):
     request_id: UUID
     output: str = ""
     structured_payload: dict[str, Any] = Field(default_factory=dict)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class CheckKind(StrEnum):
@@ -596,7 +609,7 @@ class JournalEntry(DomainModel):
     act_id: UUID | None = None
     scene_id: UUID | None = None
     beat_id: UUID | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class SessionRecap(DomainModel):
@@ -608,9 +621,7 @@ class SessionRecap(DomainModel):
     journal_entries: list[JournalEntry] = Field(default_factory=list)
 
 
-class Turn(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Turn(VersionedEntity):
     campaign_id: UUID
     player_input: str = Field(min_length=1)
     request_fingerprint: str | None = None
@@ -619,14 +630,12 @@ class Turn(DomainModel):
     proposed_updates: list[TurnProposal] = Field(default_factory=list)
     outcomes: list[TurnOutcome] = Field(default_factory=list)
     applied_update_ids: list[UUID] = Field(default_factory=list)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
-class Snapshot(DomainModel):
-    id: UUID = Field(default_factory=uuid4)
-    schema_version: int = SCHEMA_VERSION
+class Snapshot(VersionedEntity):
     campaign_id: UUID
     sequence: int = Field(ge=0)
     state: dict[str, Any]
     integrity_sha256: str = Field(min_length=64, max_length=64)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: UtcDateTime = Field(default_factory=utc_now)

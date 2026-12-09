@@ -1,9 +1,8 @@
-from datetime import UTC, datetime
-
 from app.domain.schemas import (
     MechanicalChangeRecord,
     MechanicalChangeType,
     MechanicalState,
+    utc_now,
 )
 
 
@@ -30,7 +29,7 @@ class MechanicalStateEngine:
                 resulting_value=next_hp,
                 source=source,
                 reason=reason,
-                created_at=datetime.now(UTC),
+                created_at=utc_now(),
             ),
             hit_points_current=next_hp,
         )
@@ -57,7 +56,7 @@ class MechanicalStateEngine:
                 resulting_value=next_hp,
                 source=source,
                 reason=reason,
-                created_at=datetime.now(UTC),
+                created_at=utc_now(),
             ),
             hit_points_current=next_hp,
         )
@@ -84,7 +83,7 @@ class MechanicalStateEngine:
                 condition=normalized,
                 source=source,
                 reason=reason,
-                created_at=datetime.now(UTC),
+                created_at=utc_now(),
             ),
             conditions=conditions,
         )
@@ -111,7 +110,7 @@ class MechanicalStateEngine:
                 condition=normalized,
                 source=source,
                 reason=reason,
-                created_at=datetime.now(UTC),
+                created_at=utc_now(),
             ),
             conditions=conditions,
         )
