@@ -7,6 +7,9 @@ abstract interface class LocalDatabaseApi {
 
   Future<List<Map<String, dynamic>>> list(String table);
 
+  /// The row of [table] with [id], or null when there is none.
+  Future<Map<String, dynamic>?> get(String table, String id);
+
   Future<List<Map<String, dynamic>>> listCampaignItems(
       String table, String campaignId);
 

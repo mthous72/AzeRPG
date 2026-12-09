@@ -17,6 +17,9 @@ class LocalDatabase implements LocalDatabaseApi {
   Future<List<Map<String, dynamic>>> list(String table) async => [];
 
   @override
+  Future<Map<String, dynamic>?> get(String table, String id) async => null;
+
+  @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
           String table, String campaignId) async =>
       [];
