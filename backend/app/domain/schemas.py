@@ -493,6 +493,16 @@ class OutlineDraft(DomainModel):
     review_status: OutlineReviewStatus = OutlineReviewStatus.DRAFT
     change_history: list[OutlineChange] = Field(default_factory=list)
 
+    def with_change(self, *, source: str, reason: str, **updates: Any) -> "OutlineDraft":
+        """A copy with ``updates`` applied and the change recorded in its history.
+
+        The recorded change carries the copy's version, so an update that sets
+        ``version`` records the change against the new version.
+        """
+        updated = self.model_copy(update=updates)
+        change = OutlineChange(source=source, reason=reason, version=updated.version)
+        return updated.model_copy(update={"change_history": [*updated.change_history, change]})
+
     @model_validator(mode="after")
     def validate_hierarchy_and_version(self) -> "OutlineDraft":
         if self.version == 1 and self.previous_version is not None:
