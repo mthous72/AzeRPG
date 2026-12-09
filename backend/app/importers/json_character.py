@@ -1,4 +1,5 @@
 import json
+import math
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,13 +19,49 @@ from app.domain.schemas import (
     SourceFormat,
 )
 
+MAX_NESTING_DEPTH = 64
+
+
+class _NonFiniteNumberError(ValueError):
+    pass
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise _NonFiniteNumberError(text)
+    return value
+
+
+def _reject_constant(text: str) -> float:
+    raise _NonFiniteNumberError(text)
+
+
+def _depth_exceeds(value: Any, limit: int) -> bool:
+    """Iteratively check nesting so deep input cannot exhaust the call stack."""
+    stack: list[tuple[Any, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, dict):
+            children: Any = item.values()
+        elif isinstance(item, list):
+            children = item
+        else:
+            continue
+        if depth > limit:
+            return True
+        stack.extend((child, depth + 1) for child in children)
+    return False
+
 
 class JSONCharacterParser:
     """Normalize common JSON character-card shapes without losing source data."""
 
     def parse(self, content: str, *, source_name: str | None = None) -> CharacterCard:
         try:
-            payload = json.loads(content)
+            payload = json.loads(
+                content, parse_float=_finite_float, parse_constant=_reject_constant
+            )
         except json.JSONDecodeError as error:
             return self._invalid_card(
                 content,
@@ -32,6 +69,19 @@ class JSONCharacterParser:
                 "Invalid JSON character card: " + error.msg,
                 DiagnosticCode.INVALID_JSON,
             )
+        except ValueError:
+            # Non-finite floats, NaN/Infinity, or integers longer than Python's
+            # digit limit. JSONDecodeError is a ValueError too, but is caught above.
+            return self._invalid_card(
+                content,
+                source_name,
+                "JSON character card contains a number that is out of range",
+                DiagnosticCode.INVALID_NUMERIC_VALUE,
+            )
+        except RecursionError:
+            return self._nesting_error(content, source_name)
+        if _depth_exceeds(payload, MAX_NESTING_DEPTH):
+            return self._nesting_error(content, source_name)
         if not isinstance(payload, dict):
             return self._invalid_card(
                 content,
@@ -116,6 +166,14 @@ class JSONCharacterParser:
             source_format=SourceFormat.JSON,
         )
 
+    def _nesting_error(self, content: str, source_name: str | None) -> CharacterCard:
+        return self._invalid_card(
+            content,
+            source_name,
+            f"JSON character card is nested more than {MAX_NESTING_DEPTH} levels deep",
+            DiagnosticCode.UNSUPPORTED_FIELD,
+        )
+
     def _invalid_card(
         self,
         content: str,
@@ -176,7 +234,7 @@ class JSONCharacterParser:
             if value is not None:
                 try:
                     values[target] = int(value)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     diagnostics.append(
                         CardDiagnostic(
                             code=DiagnosticCode.INVALID_NUMERIC_VALUE,
@@ -194,7 +252,7 @@ class JSONCharacterParser:
                     for key in AbilityScores.model_fields
                     if key in abilities
                 })
-            except (KeyError, TypeError, ValueError, ValidationError):
+            except (KeyError, TypeError, ValueError, OverflowError, ValidationError):
                 diagnostics.append(
                     CardDiagnostic(
                         code=DiagnosticCode.INCOMPLETE_ABILITY_SCORES,
