@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/turn_stream_client.dart';
+import '../services/local_cache.dart';
 import '../services/local_database.dart';
 
 class ConversationMessage {
@@ -29,11 +30,16 @@ class ConversationPage extends StatefulWidget {
   const ConversationPage(
       {required this.campaignId,
       required this.streamClient,
+      this.cache,
       this.localDatabase,
       this.storage,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
+
+  /// Where history and a pending turn are cached. Without it, the cache is
+  /// [localDatabase], or [storage] when there is no database.
+  final LocalCacheStore? cache;
   final LocalDatabase? localDatabase;
   final FlutterSecureStorage? storage;
   @override
@@ -42,7 +48,9 @@ class ConversationPage extends StatefulWidget {
 
 class _ConversationPageState extends State<ConversationPage> {
   final _inputController = TextEditingController();
-  late final FlutterSecureStorage _storage;
+  late final LocalCacheStore _store = widget.cache ??
+      LocalCacheStore.forDevice(
+          database: widget.localDatabase, storage: widget.storage);
   final _messages = <ConversationMessage>[];
   TurnStatus _status = TurnStatus.connecting;
   StreamSubscription<TurnEvent>? _subscription;
@@ -65,25 +73,14 @@ class _ConversationPageState extends State<ConversationPage> {
   String get _cacheKey => 'campaign_history_${widget.campaignId}';
   String get _pendingKey => 'campaign_pending_${widget.campaignId}';
 
-  Future<String?> _readState(String key) async {
-    if (widget.localDatabase != null) {
-      return widget.localDatabase!.getSetting<String>(key);
-    }
-    return _storage.read(key: key);
-  }
+  Future<String?> _readState(String key) => _store.read(key);
 
-  Future<void> _writeState(String key, String value) async {
-    if (widget.localDatabase != null) {
-      await widget.localDatabase!.putSetting(key, value);
-      return;
-    }
-    await _storage.write(key: key, value: value);
-  }
+  Future<void> _writeState(String key, String value) =>
+      _store.write(key, value);
 
   @override
   void initState() {
     super.initState();
-    _storage = widget.storage ?? const FlutterSecureStorage();
     _reload();
   }
 

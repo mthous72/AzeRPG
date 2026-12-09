@@ -10,6 +10,7 @@ import 'screens/openrouter_settings_page.dart';
 import 'screens/outline_review_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'services/app_services.dart';
+import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
 import 'services/provider_mode.dart';
@@ -176,13 +177,14 @@ class CampaignsPage extends StatelessWidget {
                               apiClient: services.campaignApi,
                               characterGenerator: services.characterGenerator,
                               onCreated: (campaign) {
-                                unawaited(rememberCampaign(campaign));
+                                unawaited(CampaignListCache(services.cache)
+                                    .remember(campaign));
                                 Navigator.of(context).pop();
                                 Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => ConversationPage(
                                       campaignId: campaign.id,
-                                      localDatabase: services.localDatabase,
+                                      cache: services.cache,
                                       streamClient: services.turnStream,
                                     ),
                                   ),
@@ -202,7 +204,7 @@ class CampaignsPage extends StatelessWidget {
                         Navigator.of(context).push(MaterialPageRoute<void>(
                           builder: (_) => ResumeCampaignPage(
                             apiClient: services.campaignApi,
-                            localDatabase: services.localDatabase,
+                            cache: services.cache,
                             streamClient: services.turnStream,
                           ),
                         ));
