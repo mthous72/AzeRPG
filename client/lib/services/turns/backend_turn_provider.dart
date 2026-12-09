@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_routes.dart';
 import '../json_http.dart';
+import '../network_timeouts.dart';
 import '../secure_key_store.dart';
 import '../sse_parser.dart';
 import 'turn_provider.dart';
@@ -15,10 +16,7 @@ class BackendTurnProvider implements TurnProvider {
     required this.baseUrl,
     required http.Client httpClient,
     SecureKeyStore? keyStore,
-    required this.connectTimeout,
-    required this.requestTimeout,
-    required this.recapTimeout,
-    required this.idleTimeout,
+    required this.timeouts,
   })  : _httpClient = httpClient,
         _keyStore = keyStore;
 
@@ -29,18 +27,8 @@ class BackendTurnProvider implements TurnProvider {
   /// The player's OpenRouter key, sent with each turn when one is stored.
   final SecureKeyStore? _keyStore;
 
-  /// How long to wait for the campaign server to start a turn stream.
-  final Duration connectTimeout;
-
-  /// How long to wait for the turn list.
-  final Duration requestTimeout;
-
-  /// How long to wait for a recap; the backend writes it with the model.
-  final Duration recapTimeout;
-
-  /// How long a started turn stream may go without sending anything. It ends
-  /// the HTTP stream itself, so a stalled connection is closed, not leaked.
-  final Duration idleTimeout;
+  /// How long to wait for the turn stream, the turn list and the recap.
+  final NetworkTimeouts timeouts;
 
   /// The backend sends a turn's state changes as a message with this prefix.
   static const stateMarker = '__AZERPG_STATE__:';
@@ -71,7 +59,7 @@ class BackendTurnProvider implements TurnProvider {
     }
     final response = await sendWithTimeout(
       () => _httpClient.send(request),
-      timeout: connectTimeout,
+      timeout: timeouts.turnStart,
       anyError: true,
       onFailure: (failure) =>
           TurnStreamException('Unable to reach the campaign server',
@@ -116,7 +104,7 @@ class BackendTurnProvider implements TurnProvider {
     var completed = false;
     try {
       await for (final event in response.stream
-          .timeout(idleTimeout)
+          .timeout(timeouts.turnIdle)
           .transform(const SseParser())) {
         final decoded = jsonDecode(event.data);
         final payload = decoded is Map<String, dynamic>
@@ -162,7 +150,7 @@ class BackendTurnProvider implements TurnProvider {
   Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
     final response = await _httpClient
         .get(_routes.turns(campaignId))
-        .timeout(requestTimeout);
+        .timeout(timeouts.request);
     if (response.statusCode != 200) {
       throw const TurnStreamException('Unable to reload the campaign');
     }
@@ -175,7 +163,7 @@ class BackendTurnProvider implements TurnProvider {
     final response = await _httpClient
         .post(_routes.recap(campaignId),
             headers: {'Content-Type': 'application/json'}, body: '{}')
-        .timeout(recapTimeout);
+        .timeout(timeouts.recap);
     if (response.statusCode != 200) {
       throw const TurnStreamException('Unable to load the recap');
     }
