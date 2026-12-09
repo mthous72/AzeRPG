@@ -21,11 +21,12 @@ void main() {
     expect(newRequestId(), isNot(newRequestId()));
   });
 
-  test('model defaults are defined once', () {
+  test('campaign model settings start unset', () {
+    // Unset means "use the default", the server's in backend mode.
     const settings = CampaignModelSettings();
-    expect(settings.model, defaultModel);
-    expect(settings.temperature, defaultTemperature);
-    expect(settings.maxOutputTokens, defaultMaxOutputTokens);
+    expect(settings.model, isNull);
+    expect(settings.temperature, isNull);
+    expect(settings.maxOutputTokens, isNull);
   });
 
   test('estimateTokens is about four characters per token, at least 1', () {

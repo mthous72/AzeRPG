@@ -130,7 +130,7 @@ The backend reads environment variables prefixed with `AZERPG_`. Copy `backend/.
   - `direct` (default): the server needs no key of its own, because the client talks to OpenRouter;
   - `backend`: each turn request carries the player's key in `X-OpenRouter-Key`, used only for that request and never stored. Malformed keys are refused;
   - `mock`: a deterministic provider for demos and tests.
-- `AZERPG_OPENROUTER_*`: the base URL, model, temperature, output tokens, timeout and retries. A campaign's own model settings override them.
+- `AZERPG_OPENROUTER_*`: the base URL, model, temperature, output tokens, timeout and retries. A campaign's own model settings override them; a field the campaign leaves blank uses these.
 - `AZERPG_SX5_SOURCE_URL` and a pinned `AZERPG_SX5_SHA256` are required in production.
 - In production, backend mode refuses turn requests that did not arrive over HTTPS. Behind a reverse proxy that terminates TLS, let uvicorn trust its `X-Forwarded-Proto` header: `uvicorn app.main:create_app --factory --proxy-headers --forwarded-allow-ips <proxy-ip>`.
 

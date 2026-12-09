@@ -93,16 +93,19 @@ class PromptLayer(DomainModel):
     retired_fields = frozenset({"version"})
 
 
-# The model settings used when neither the server nor the campaign sets them.
+# The server's model settings when its configuration does not set them.
 DEFAULT_MODEL = "openai/gpt-4o-mini"
 DEFAULT_TEMPERATURE = 0.7
 DEFAULT_MAX_OUTPUT_TOKENS = 2048
 
 
 class ModelSettings(DomainModel):
-    model: str = Field(default=DEFAULT_MODEL, min_length=1, max_length=200)
-    temperature: float = Field(default=DEFAULT_TEMPERATURE, ge=0, le=2)
-    max_output_tokens: int = Field(default=DEFAULT_MAX_OUTPUT_TOKENS, ge=128, le=32768)
+    """A campaign's model choices. None means "use the server's setting"; any
+    value, including one equal to the server's default, is the player's choice."""
+
+    model: str | None = Field(default=None, min_length=1, max_length=200)
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_output_tokens: int | None = Field(default=None, ge=128, le=32768)
 
 
 class CampaignPromptSettings(DomainModel):

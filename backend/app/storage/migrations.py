@@ -17,11 +17,15 @@ an upgraded database ends up with the same tables, columns and indexes as a
 new one.
 """
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import Column, Integer, MetaData, String, Table, insert, inspect, select, text
 from sqlalchemy.engine import Connection, Engine
+
+from app.engine.snapshots import state_digest
 
 from .database import Base
 
@@ -48,6 +52,67 @@ def _unique_outline_versions(connection: Connection) -> None:
     )
 
 
+# The model-setting defaults before #159. Until then a campaign value equal to
+# one of these meant "use the server's setting"; now None means that. Fixed
+# here, not taken from the schema, because they describe stored data.
+_LEGACY_MODEL_DEFAULTS: dict[str, Any] = {
+    "model": "openai/gpt-4o-mini",
+    "temperature": 0.7,
+    "max_output_tokens": 2048,
+}
+
+
+def _unset_legacy_defaults(campaign: Any) -> bool:
+    """Set a campaign payload's default-valued model settings to None; return whether any changed."""
+    if not isinstance(campaign, dict):
+        return False
+    prompt_settings = campaign.get("prompt_settings")
+    if not isinstance(prompt_settings, dict):
+        return False
+    model_settings = prompt_settings.get("model_settings")
+    if not isinstance(model_settings, dict):
+        return False
+    changed = False
+    for key, legacy in _LEGACY_MODEL_DEFAULTS.items():
+        if key in model_settings and model_settings[key] == legacy:
+            model_settings[key] = None
+            changed = True
+    return changed
+
+
+def _load(payload: Any) -> Any:
+    return json.loads(payload) if isinstance(payload, str) else payload
+
+
+def _model_settings_unset_means_server(connection: Connection) -> None:
+    """Version 3: model settings that equal the old defaults become None (#159).
+
+    Keeps today's behaviour for existing campaigns: those fields still use the
+    server's settings, while a value chosen from now on is always honoured.
+    Snapshots are updated too and their digest recomputed, but only when the
+    digest still verifies, so a corrupt snapshot stays detectably corrupt.
+    """
+
+    for row in connection.execute(text("SELECT id, payload FROM campaigns")).all():
+        payload = _load(row.payload)
+        if _unset_legacy_defaults(payload):
+            connection.execute(
+                text("UPDATE campaigns SET payload = :payload WHERE id = :id"),
+                {"payload": json.dumps(payload), "id": row.id},
+            )
+    for row in connection.execute(text("SELECT id, payload FROM snapshots")).all():
+        payload = _load(row.payload)
+        state = payload.get("state") if isinstance(payload, dict) else None
+        if not isinstance(state, dict) or state_digest(state) != payload.get("integrity_sha256"):
+            continue
+        if _unset_legacy_defaults(state.get("campaign")):
+            payload["integrity_sha256"] = state_digest(state)
+            connection.execute(
+                text("UPDATE snapshots SET payload = :payload WHERE id = :id"),
+                {"payload": json.dumps(payload), "id": row.id},
+            )
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -58,6 +123,7 @@ class Migration:
 MIGRATIONS = (
     Migration(1, "initial_domain_tables", _baseline),
     Migration(2, "unique_outline_versions", _unique_outline_versions),
+    Migration(3, "model_settings_unset_means_server", _model_settings_unset_means_server),
 )
 
 LATEST_VERSION = MIGRATIONS[-1].version
