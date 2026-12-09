@@ -1,19 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_prompt_settings.dart';
+import '../services/campaign_settings_randomizer.dart';
 import '../services/local_repositories.dart';
+import 'randomize_settings_dialog.dart';
 
 export '../services/campaign_prompt_settings.dart';
 
 /// Edits the default prompt settings that new campaigns copy when created.
 class CampaignSettingsPage extends StatefulWidget {
-  const CampaignSettingsPage({super.key, this.onSave, this.settingsRepository});
+  const CampaignSettingsPage({
+    super.key,
+    this.onSave,
+    this.settingsRepository,
+    this.newSeed = CampaignSettingsRandomizer.newSeed,
+  });
 
   final ValueChanged<CampaignPromptSettings>? onSave;
 
   /// Where the defaults are stored. Without one, settings are only passed to
   /// [onSave].
   final SettingsRepository? settingsRepository;
+
+  /// Seeds for the randomizer; tests pass a fixed sequence.
+  final int Function() newSeed;
 
   @override
   State<CampaignSettingsPage> createState() => _CampaignSettingsPageState();
@@ -29,6 +39,9 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _maxTokensController = TextEditingController(text: '2048');
 
   bool _loading = false;
+
+  /// Story and world text from before the last randomize, for Undo.
+  ({String storyTone, String worldRules})? _beforeRandomize;
 
   @override
   void initState() {
@@ -151,6 +164,45 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     });
   }
 
+  Future<void> _randomize() async {
+    final result = await showDialog<RandomizedSettings>(
+      context: context,
+      builder: (_) => RandomizeSettingsDialog(
+        initialSeed: widget.newSeed(),
+        newSeed: widget.newSeed,
+        contentBoundaries: _boundariesController.text,
+        currentStoryTone: _toneController.text,
+        currentWorldRules: _worldRulesController.text,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _beforeRandomize = (
+        storyTone: _toneController.text,
+        worldRules: _worldRulesController.text,
+      );
+      _toneController.text = result.storyTone;
+      _worldRulesController.text = result.worldRules;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Randomized settings applied (seed ${result.seed}). '
+            'Save to keep them.'),
+        action: SnackBarAction(label: 'Undo', onPressed: _undoRandomize),
+      ));
+  }
+
+  void _undoRandomize() {
+    final before = _beforeRandomize;
+    if (before == null || !mounted) return;
+    setState(() {
+      _toneController.text = before.storyTone;
+      _worldRulesController.text = before.worldRules;
+      _beforeRandomize = null;
+    });
+  }
+
   void _preview() {
     final settings = _settings();
     showDialog<void>(
@@ -194,6 +246,22 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           Text(
             'Default settings for new campaigns. Protected engine and safety instructions remain active.',
             style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _randomize,
+                icon: const Icon(Icons.casino_outlined),
+                label: const Text('Randomize settings'),
+              ),
+              if (_beforeRandomize != null)
+                TextButton(
+                  onPressed: _undoRandomize,
+                  child: const Text('Undo randomize'),
+                ),
+            ],
           ),
           const SizedBox(height: 16),
           TextField(

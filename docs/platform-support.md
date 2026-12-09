@@ -34,7 +34,8 @@ APIs in application code.
 
 Run this checklist against a release build with no backend or provider configured:
 
-1. Launch the app and open **Campaign settings**.
+1. Launch the app and open **Campaign settings**. Use **Randomize settings**, note the seed, apply, undo, then
+   enter the same seed again and confirm it reproduces the same proposal.
 2. Create or import a local character card.
 3. Generate a character with the deterministic randomizer.
 4. Save the campaign and start a turn.
