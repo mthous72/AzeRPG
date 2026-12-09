@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.domain.schemas import (
@@ -16,10 +17,22 @@ class ContextAssembly:
 
     @property
     def text(self) -> str:
+        return self._join(self.layers)
+
+    @property
+    def protected_text(self) -> str:
+        """Engine, SX-5, rules and safety layers: sent as the system message."""
+        return self._join(layer for layer in self.layers if layer.protected)
+
+    @property
+    def context_text(self) -> str:
+        """Campaign, character and scene layers: user-authored, sent as user content."""
+        return self._join(layer for layer in self.layers if not layer.protected)
+
+    @staticmethod
+    def _join(layers: Iterable[PromptLayer]) -> str:
         return "\n\n".join(
-            f"[{layer.name.value}]\n{layer.content}"
-            for layer in self.layers
-            if layer.content
+            f"[{layer.name.value}]\n{layer.content}" for layer in layers if layer.content
         )
 
 

@@ -1,10 +1,18 @@
 from dataclasses import dataclass
 
-from app.config import get_settings
-from app.domain.schemas import Beat, Campaign, Character, CharacterRole, Scene
-from app.engine.context import ContextAssembler
+from app.config import Settings, get_settings
+from app.domain.schemas import Beat, Campaign, Character, CharacterRole, ModelSettings, Scene
+from app.engine.context import ContextAssembler, ContextAssembly
+from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT
+from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
 from app.resources.sx5 import SX5Framework, load_sx5
 from app.storage.characters import CharacterRepository
+
+ENGINE_INSTRUCTIONS = (
+    "You are the campaign director. Preserve player agency: continue the scene "
+    "without deciding the player's actions.\n\n" + STRUCTURED_OUTPUT_CONTRACT
+)
+RULES_INSTRUCTIONS = "Use authoritative rules results; do not invent mechanical state changes."
 
 
 @dataclass(frozen=True)
@@ -13,6 +21,34 @@ class LoadedCampaignContext:
     sx5: SX5Framework
     user_character: Character
     primary_npc: Character
+    assembly: ContextAssembly
+
+    def turn_prompt(self, player_input: str, model: ModelOverrides | None = None) -> TurnPrompt:
+        """The exact prompt sent for a turn, and shown by the prompt preview."""
+        messages = [ChatMessage("system", self.assembly.protected_text)]
+        if self.assembly.context_text:
+            messages.append(ChatMessage("user", self.assembly.context_text))
+        messages.append(ChatMessage("user", f"Player action: {player_input}"))
+        return TurnPrompt(tuple(messages), model)
+
+
+def effective_model_settings(campaign: Campaign, settings: Settings) -> ModelOverrides:
+    """Use the campaign's model settings; a field left at its default uses the server's."""
+    chosen = campaign.prompt_settings.model_settings
+    default = ModelSettings()
+    return ModelOverrides(
+        model=chosen.model if chosen.model != default.model else settings.openrouter_model,
+        temperature=(
+            chosen.temperature
+            if chosen.temperature != default.temperature
+            else settings.openrouter_temperature
+        ),
+        max_output_tokens=(
+            chosen.max_output_tokens
+            if chosen.max_output_tokens != default.max_output_tokens
+            else settings.openrouter_max_output_tokens
+        ),
+    )
 
 
 class CampaignContextLoader:
@@ -43,10 +79,10 @@ class CampaignContextLoader:
             user,
             npc,
             campaign.primary_npc_state,
-            engine_instructions="You are the campaign director. Preserve player agency.",
+            engine_instructions=ENGINE_INSTRUCTIONS,
             sx5_instructions=sx5.instructions,
-            rules_instructions="Use authoritative rules results; do not invent mechanical state changes.",
+            rules_instructions=RULES_INSTRUCTIONS,
             safety_instructions=campaign.prompt_settings.content_boundaries,
             scene_context=scene_context,
         )
-        return LoadedCampaignContext(assembly.text, sx5, user, npc)
+        return LoadedCampaignContext(assembly.text, sx5, user, npc, assembly)
