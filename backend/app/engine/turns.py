@@ -5,7 +5,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.domain.schemas import Campaign, Turn, TurnProposal
-from app.providers.protocol import LLMProvider
+from app.providers.protocol import LLMProvider, ProviderError
 
 logger = logging.getLogger("azerpg.turns")
 
@@ -248,6 +248,8 @@ class TurnGenerator:
                 text = visible.feed(chunk)
                 if text:
                     yield text
+        except ProviderError as exc:
+            raise TurnGenerationError(str(exc)) from exc
         except Exception as exc:
             raise TurnGenerationError("turn generation failed") from exc
         tail = visible.finish()

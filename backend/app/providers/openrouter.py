@@ -5,8 +5,10 @@ from typing import Any
 
 import httpx
 
+from app.providers.protocol import ProviderError
 
-class OpenRouterProviderError(RuntimeError):
+
+class OpenRouterProviderError(ProviderError):
     """Raised when OpenRouter cannot produce a complete response."""
 
 
@@ -50,6 +52,9 @@ class OpenRouterLLMProvider:
         """Stream assistant text from OpenRouter's chat-completions endpoint."""
         owns_client = self._client is None
         client = self._client or httpx.AsyncClient(timeout=self.timeout)
+        # Once text has been yielded the caller has shown it to the player, so
+        # a retry would repeat it: only failures before the first chunk retry.
+        sent_any = False
         try:
             for attempt in range(self.retries + 1):
                 try:
@@ -76,16 +81,33 @@ class OpenRouterLLMProvider:
                             raise OpenRouterProviderError(
                                 f"OpenRouter returned HTTP {response.status_code}"
                             )
-                        received_content = False
+                        finish_reason: str | None = None
                         async for line in response.aiter_lines():
-                            chunk = self._parse_sse_line(line)
-                            if chunk is not None:
-                                received_content = True
-                                yield chunk
-                        if not received_content:
+                            event = self._parse_sse_line(line)
+                            if event is None:
+                                continue
+                            content, reason = event
+                            if reason is not None:
+                                finish_reason = reason
+                            if content:
+                                sent_any = True
+                                yield content
+                        if not sent_any:
                             raise OpenRouterProviderError("OpenRouter returned an empty stream")
+                        if finish_reason == "length":
+                            raise OpenRouterProviderError(
+                                "The reply was cut off at the output token limit"
+                            )
+                        if finish_reason == "error":
+                            raise OpenRouterProviderError(
+                                "OpenRouter reported an error during the stream"
+                            )
                         return
-                except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError) as exc:
+                    if sent_any:
+                        raise OpenRouterProviderError(
+                            "The connection to OpenRouter was lost mid-reply"
+                        ) from exc
                     if attempt >= self.retries:
                         raise OpenRouterProviderError(
                             "OpenRouter request failed after retries"
@@ -104,7 +126,8 @@ class OpenRouterLLMProvider:
         await asyncio.sleep(0.05 * (2**attempt))
 
     @staticmethod
-    def _parse_sse_line(line: str) -> str | None:
+    def _parse_sse_line(line: str) -> tuple[str | None, str | None] | None:
+        """Return (content, finish_reason) for a data line, or None to skip it."""
         if not line.startswith("data:"):
             return None
         payload = line[5:].strip()
@@ -112,11 +135,19 @@ class OpenRouterLLMProvider:
             return None
         try:
             data: dict[str, Any] = json.loads(payload)
+            if "error" in data:
+                # Upstream error text is not echoed: it can quote the request.
+                raise OpenRouterProviderError("OpenRouter reported an error during the stream")
             choices = data.get("choices", [])
             if not choices:
                 return None
-            delta = choices[0].get("delta", {})
+            choice = choices[0]
+            delta = choice.get("delta") or {}
             content = delta.get("content")
-            return content if isinstance(content, str) else None
+            reason = choice.get("finish_reason")
+            return (
+                content if isinstance(content, str) else None,
+                reason if isinstance(reason, str) else None,
+            )
         except (json.JSONDecodeError, AttributeError, IndexError, TypeError) as exc:
             raise OpenRouterProviderError("OpenRouter returned invalid stream data") from exc
