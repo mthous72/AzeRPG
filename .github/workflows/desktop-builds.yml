@@ -1,0 +1,84 @@
+name: desktop-builds
+
+# Windows and macOS runners cost more Actions minutes than Linux, so these
+# builds run after a merge and on demand, not on every pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Build Windows release
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          channel: stable
+          cache: true
+      # The runner's Visual Studio includes the C++ ATL component that
+      # flutter_secure_storage_windows needs.
+      - name: Generate Windows project
+        run: flutter create --platforms=windows .
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build Windows release
+        run: flutter build windows --release
+      - name: Run desktop offline smoke
+        run: flutter test integration_test -d windows
+      - name: Upload Windows release
+        uses: actions/upload-artifact@v4
+        with:
+          name: azerpg-windows-release
+          path: client/build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: Build macOS release
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          channel: stable
+          cache: true
+      - name: Generate macOS project
+        run: |
+          flutter create --platforms=macos .
+          sh tool/configure_macos_entitlements.sh
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build macOS release
+        run: flutter build macos --release
+      - name: Run desktop offline smoke
+        run: flutter test integration_test -d macos
+      - name: Package macOS release
+        run: ditto -c -k --keepParent build/macos/Build/Products/Release/azerpg_client.app build/azerpg-macos-release.zip
+      - name: Upload macOS release
+        uses: actions/upload-artifact@v4
+        with:
+          name: azerpg-macos-release
+          path: client/build/azerpg-macos-release.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -495,6 +495,16 @@ class TurnStreamClient {
           code: 'storage_unavailable');
     }
     final existing = await turns.listForCampaign(campaignId);
+    if (turnId != null) {
+      // The turn is saved before it streams, so a retry after an interruption
+      // finds it here and replays it instead of saving it a second time.
+      final saved = _findById(existing, turnId);
+      if (saved != null) {
+        lastRequestId = turnId;
+        yield saved['narration'] as String? ?? '';
+        return;
+      }
+    }
     final id = turnId ?? _requestId();
     final random = Random((offlineSeed ?? 0) + existing.length);
     final responses = [

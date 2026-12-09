@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | Android arm64/armv7 | Supported | GitHub Actions `build-apk` produces a release APK |
 | Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
-| Windows desktop | Planned validation | Generate with `flutter create --platforms=windows .`, then `flutter build windows --release` |
-| macOS desktop | Planned validation | Generate with `flutter create --platforms=macos .`, then `flutter build macos --release` |
+| Windows desktop | Supported validation target | GitHub Actions `desktop-builds` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
+| macOS desktop | Build in CI; device run pending | GitHub Actions `desktop-builds` builds a macOS release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 | Web (Chrome) | `backend` mode only | CI builds `flutter build web --release`; see below |
 
 ## Provider modes
@@ -30,7 +30,8 @@ proposals are backend features.
 
 The Android APK is the supported standalone release target today. Desktop targets share
 the same offline-first client and are kept portable by avoiding platform-specific storage
-APIs in application code.
+APIs in application code. Windows is validated (see [Desktop builds](#desktop-builds));
+macOS builds in CI but has not yet been run on a Mac.
 
 ## Offline smoke checklist
 
@@ -60,3 +61,80 @@ that database and its `-wal`, `-shm` and `-journal` files to the app-support fol
 overwrites a database already there, and if the move stops part way, the next start finishes
 it. Copies set aside after a corruption check (`azerpg.sqlite3.corrupt-*`) stay where they
 are.
+
+## Desktop builds
+
+The repository does not keep generated platform folders. Generate the one you need in
+`client/`, then build:
+
+| Platform | Generate | Build | Output |
+| --- | --- | --- | --- |
+| Windows | `flutter create --platforms=windows .` | `flutter build windows --release` | `build/windows/x64/runner/Release/` (ship the whole folder) |
+| macOS | `flutter create --platforms=macos .`, then `sh tool/configure_macos_entitlements.sh` | `flutter build macos --release` | `build/macos/Build/Products/Release/azerpg_client.app` |
+
+`flutter create` also adds `windows/**` or `macos/**` to `analysis_options.yaml` and may
+touch `pubspec.lock`; do not commit those changes or the generated folder.
+
+Prerequisites:
+
+- **Windows:** Visual Studio (or Build Tools) with **Desktop development with C++** and the
+  **C++ ATL** component for the toolset Flutter uses. `flutter_secure_storage_windows` includes
+  `atlstr.h`; without ATL the build fails with `C1083: Cannot open include file: 'atlstr.h'`.
+  In the Visual Studio Installer, ATL is listed per toolset: pick the one named
+  "C++ ATL for latest v142 build tools" (Build Tools 2019) or "C++ ATL for latest v143 build
+  tools" (2022), not a fixed older version such as 14.20. GitHub's `windows-latest` image
+  already has it.
+- **macOS:** Xcode. `tool/configure_macos_entitlements.sh` adds the entitlements the sandboxed
+  app needs: outgoing network (direct and backend modes), read access to files the player
+  picks (card import), and keychain access groups (the stored OpenRouter key).
+
+SQLite on desktop comes from `sqflite_common_ffi`. Windows loads `sqlite3.dll` if one is beside
+the app or on the path and otherwise the `winsqlite3.dll` built into Windows 10 and 11, so the
+release folder needs no extra DLL. macOS uses the system SQLite.
+
+Generated projects use Flutter's default organization, so the app-support folder is
+`%APPDATA%\com.example\azerpg_client` on Windows and
+`~/Library/Containers/com.example.azerpgClient/Data/Library/Application Support/com.example.azerpgClient`
+on macOS (sandboxed). Choosing a real `--org` later moves that folder, so existing desktop data
+would need migrating.
+
+### Desktop offline smoke
+
+`client/integration_test/` automates the offline smoke checklist on a desktop device. It runs
+as two launches of the app, so step 5 checks what survives the process ending:
+
+```sh
+cd client
+flutter test integration_test -d windows   # or -d macos
+```
+
+- `first_launch_test.dart` checks the app-support folder is the per-user data folder, writes a
+  value to secure storage and reads it back, reproduces a campaign settings proposal from its
+  seed (step 1), imports a JSON character card (2), generates a character with the
+  deterministic randomizer (3), saves a campaign and plays a turn (4), then starts a second
+  turn and ends the app after its first chunk (7). It also starts the app on that database.
+- `relaunch_test.dart` reads the secure-storage value back, opens **Resume campaign** and finds
+  the campaign (5), retries the interrupted turn by its ID and checks it is replayed, not saved
+  twice (7), and checks the recap, snapshots and a restore (6). It then deletes its data.
+
+The smoke keeps its database in a temporary `azerpg-desktop-smoke` folder and uses its own
+secure-storage entry, so it never touches a player's campaigns or saved OpenRouter key. The
+`desktop-builds` workflow runs it after each merge to `main` and on demand.
+
+Two checks need a person: the native file picker dialog (**New campaign → Import character
+card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build
+looks. Run them on the release build, not the debug build the smoke uses.
+
+### Desktop validation results
+
+| Check | Windows 11 (x64) | macOS |
+| --- | --- | --- |
+| Release build | Pass: `flutter build windows --release`, Flutter 3.50.2, VS Build Tools 2019 (MSVC 14.29) with ATL | Not run yet; CI job added |
+| Release app starts and creates its database | Pass: `azerpg.sqlite3` created in `%APPDATA%\com.example\azerpg_client` | Not run yet |
+| Offline smoke steps 1 to 7 (`integration_test`) | Pass: 5 of 5 tests | Not run yet; CI job runs it |
+| Secure storage write, read, delete, and read after relaunch | Pass | Not run yet; CI job runs it |
+| File picker (card import) | Pass: release build, **Import character card** opened the native dialog and previewed the selected card | Not run yet |
+
+Validated on 2026-12-09. The smoke found that an offline retry of a turn already saved under
+the same ID saved it again at a new sequence number; offline mode now replays it, as direct
+mode does.
