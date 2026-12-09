@@ -163,11 +163,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       return;
     }
     await _busyWhile(() async {
-      final card = CharacterCard.fromJson(await widget.campaignStore
-          .previewCharacter(
-              format: upload.format,
-              content: upload.content,
-              sourceName: sourceName));
+      final card = await widget.campaignStore.previewCharacter(
+          format: upload.format,
+          content: upload.content,
+          sourceName: sourceName);
       if (mounted) _editor.replace(card);
     }, 'Could not import this file', hint: 'Check the file and try again.');
   }

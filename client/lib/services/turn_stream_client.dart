@@ -16,7 +16,12 @@ import 'turns/offline_turn_provider.dart';
 import 'turns/turn_provider.dart';
 
 export 'turns/turn_provider.dart'
-    show TurnEvent, TurnNarration, TurnStateOutcome, TurnStreamException;
+    show
+        TurnEvent,
+        TurnNarration,
+        TurnRecord,
+        TurnStateOutcome,
+        TurnStreamException;
 export 'network_timeouts.dart' show NetworkTimeouts;
 
 /// Plays turns through the [TurnProvider] for one [ProviderMode], and logs
@@ -157,7 +162,7 @@ class TurnStreamClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) =>
+  Future<List<TurnRecord>> loadTurns(String campaignId) =>
       _provider.loadTurns(campaignId);
 
   Future<String> loadRecap(String campaignId) =>

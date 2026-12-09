@@ -47,15 +47,15 @@ void main() {
 
     // 7. The interrupted turn was saved; retrying its ID replays it.
     final saved = await turns.loadTurns(campaign.id);
-    expect(saved.map((turn) => turn['sequence']), [1, 2]);
-    expect(saved.last['id'], interruptedTurnId);
+    expect(saved.map((turn) => turn.sequence), [1, 2]);
+    expect(saved.last.id, interruptedTurnId);
     final retried = await turns
         .streamTurn(
             campaignId: campaign.id,
             playerInput: 'open the gate',
             turnId: interruptedTurnId)
         .join();
-    expect(retried, saved.last['narration']);
+    expect(retried, saved.last.narration);
     expect(await turns.loadTurns(campaign.id), hasLength(2));
 
     // 6. Recap, snapshots and restore are available.

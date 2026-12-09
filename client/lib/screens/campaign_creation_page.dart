@@ -30,7 +30,7 @@ class CampaignCreationPage extends StatefulWidget {
 class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final _title = TextEditingController();
   final _premise = TextEditingController();
-  final Map<CharacterRole, Map<String, dynamic>> _characters = {};
+  final Map<CharacterRole, SavedCharacter> _characters = {};
   bool _saving = false;
   String? _error;
 
@@ -42,7 +42,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   Future<void> _setup(CharacterRole role) async {
-    final character = await Navigator.of(context).push<Map<String, dynamic>>(
+    final character = await Navigator.of(context).push<SavedCharacter>(
       MaterialPageRoute(
           builder: (_) => CharacterSetupPage(
               campaignStore: widget.campaignStore,
@@ -67,8 +67,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
         premise: _premise.text.trim(),
-        userCharacterId: _characters[CharacterRole.user]!['id'] as String,
-        primaryNpcId: _characters[CharacterRole.npc]!['id'] as String,
+        userCharacterId: _characters[CharacterRole.user]!.id,
+        primaryNpcId: _characters[CharacterRole.npc]!.id,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -95,8 +95,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           for (final role in CharacterRole.values)
             ListTile(
               title: Text(role.label),
-              subtitle: Text(_characters[role]?['name'] as String? ??
-                  'Create or import a character'),
+              subtitle: Text(
+                  _characters[role]?.name ?? 'Create or import a character'),
               trailing: OutlinedButton(
                   onPressed: _saving ? null : () => _setup(role),
                   child: Text(

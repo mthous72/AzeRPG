@@ -40,10 +40,12 @@ class _RecapFailingClient extends TurnStreamClient {
   _RecapFailingClient() : super(baseUrl: 'http://test');
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async => [
-        {'id': 't1', 'player_input': 'look', 'narration': 'A quiet road.'},
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => [
+        TurnRecord.fromJson(
+            {'id': 't1', 'player_input': 'look', 'narration': 'A quiet road.'}),
         // A turn saved without narration must not block the page.
-        {'id': 't2', 'player_input': 'wait', 'narration': null},
+        TurnRecord.fromJson(
+            {'id': 't2', 'player_input': 'wait', 'narration': null}),
       ];
 
   @override

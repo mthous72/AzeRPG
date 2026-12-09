@@ -204,7 +204,7 @@ void main() {
     test('saves a named character in its slot', () async {
       final saved = await store.saveCharacter(
           character: {'name': 'Mara', 'role': 'user'}, expectedRole: 'user');
-      expect(saved['id'], isA<String>());
+      expect(saved.id, isA<String>());
       expect(characters.saved.single['name'], 'Mara');
     });
   });

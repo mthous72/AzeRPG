@@ -41,7 +41,7 @@ void main() {
           userCharacterId: 'u',
           primaryNpcId: 'n');
 
-      expect((card['character'] as Map)['name'], 'Mara');
+      expect(card.name, 'Mara');
       expect(campaigns.saved, hasLength(1));
     });
 
@@ -63,8 +63,9 @@ void main() {
         httpClient: MockClient((request) async {
           paths.add(request.url.path);
           final saving = request.url.path.endsWith('/characters');
-          return http.Response(
-              jsonEncode({'character': {}}), saving ? 201 : 200);
+          return saving
+              ? http.Response(jsonEncode({'id': 'c1', 'name': 'Mara'}), 201)
+              : http.Response(jsonEncode({'character': {}}), 200);
         }),
       );
 
@@ -133,6 +134,17 @@ void main() {
       expect(await messageFor('{"detail": [{"loc": ["body"]}]}', 422),
           'Campaign server returned HTTP 422');
     });
+  });
+
+  test('a saved character reply without an ID is unreadable', () async {
+    final client = HttpCampaignStore(
+        baseUrl: 'http://test',
+        httpClient:
+            MockClient((_) async => http.Response('{"name": "Mara"}', 201)));
+    await expectLater(
+        client.saveCharacter(character: {'name': 'Mara'}, expectedRole: 'user'),
+        throwsA(isA<CampaignApiException>().having((e) => e.message, 'message',
+            'The campaign server sent an unreadable reply')));
   });
 
   group('json_http', () {

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../characters/character_card.dart';
 import '../ids.dart';
+import '../json_coerce.dart';
 import 'png_card_reader.dart';
 
 /// Parses character cards on-device into the same preview shape the backend
@@ -96,8 +97,8 @@ class LocalCardParser {
         sourceName: sourceName,
         sourceFormat: 'png',
         code: error.error == PngCardError.missingMetadata
-            ? 'missing_required_field'
-            : 'unsupported_field',
+            ? DiagnosticCode.missingRequiredField
+            : DiagnosticCode.unsupportedField,
         message: error.message,
       );
     }
@@ -117,14 +118,14 @@ class LocalCardParser {
       return _invalid(
           sourceName: sourceName,
           sourceFormat: sourceFormat,
-          code: 'invalid_json',
+          code: DiagnosticCode.invalidJson,
           message: 'Invalid JSON character card: ${error.message}');
     }
     if (payload is! Map<String, dynamic>) {
       return _invalid(
           sourceName: sourceName,
           sourceFormat: sourceFormat,
-          code: 'unsupported_field',
+          code: DiagnosticCode.unsupportedField,
           message: 'JSON character card must contain an object');
     }
     // Chara Card v2/v3 nest the character under `data`.
@@ -156,10 +157,10 @@ class LocalCardParser {
         'role': role,
         'description':
             _string(source, const ['description', 'bio', 'backstory']),
-        'aliases': _strings(_first(source, const ['aliases', 'nicknames'])),
-        'goals': _strings(_first(source, const ['goals', 'motivations'])),
+        'aliases': jsonStrings(_first(source, const ['aliases', 'nicknames'])),
+        'goals': jsonStrings(_first(source, const ['goals', 'motivations'])),
         'personality':
-            _strings(_first(source, const ['personality', 'traits'])),
+            jsonStrings(_first(source, const ['personality', 'traits'])),
         if (mechanical != null) 'mechanical': mechanical,
         'extensions': extensions,
       },
@@ -213,7 +214,7 @@ class LocalCardParser {
         default:
           unknown[heading] = body;
           diagnostics.add({
-            'code': 'unsupported_field',
+            'code': DiagnosticCode.unsupportedField.wire,
             'severity': 'warning',
             'message': 'Unsupported section: $heading',
             'source_section': heading,
@@ -306,7 +307,7 @@ class LocalCardParser {
       if (text == null) continue;
       final number = _firstInteger(text, signed: true);
       if (number == null) {
-        diagnostics.add(_error('invalid_numeric_value',
+        diagnostics.add(_error(DiagnosticCode.invalidNumericValue,
             'Invalid numeric stat: $label', 'character.mechanical.$target'));
       } else {
         parsed[target] = number;
@@ -319,7 +320,7 @@ class LocalCardParser {
       final number = _firstInteger(text, signed: false);
       if (number == null) {
         diagnostics.add(_error(
-            'invalid_numeric_value',
+            DiagnosticCode.invalidNumericValue,
             'Invalid ability score: $ability',
             'character.mechanical.ability_scores.$ability'));
       } else {
@@ -329,14 +330,14 @@ class LocalCardParser {
     if (abilities.isNotEmpty) {
       if (abilities.length < _abilities.length) {
         diagnostics.add(_warning(
-            'incomplete_ability_scores',
+            DiagnosticCode.incompleteAbilityScores,
             'Incomplete ability scores',
             'character.mechanical.ability_scores'));
       } else if (abilities.values.every(_validAbility)) {
         parsed['ability_scores'] = abilities;
       } else {
         diagnostics.add(_error(
-            'out_of_range_ability_score',
+            DiagnosticCode.outOfRangeAbilityScore,
             'Ability scores are outside the supported range',
             'character.mechanical.ability_scores'));
       }
@@ -379,7 +380,7 @@ class LocalCardParser {
   Map<String, dynamic> _invalid({
     required String sourceName,
     required String sourceFormat,
-    required String code,
+    required DiagnosticCode code,
     required String message,
   }) =>
       _card(
@@ -396,7 +397,7 @@ class LocalCardParser {
         sourceFormat: sourceFormat,
         diagnostics: [
           {
-            'code': code,
+            'code': code.wire,
             'severity': 'error',
             'message': message,
             'requires_review': true,
@@ -408,8 +409,8 @@ class LocalCardParser {
   static String _name(String value, List<Map<String, dynamic>> diagnostics) {
     final name = value.trim();
     if (name.isNotEmpty) return name;
-    diagnostics.add(_error(
-        'missing_required_field', 'Missing character name', 'character.name'));
+    diagnostics.add(_error(DiagnosticCode.missingRequiredField,
+        'Missing character name', 'character.name'));
     return unnamedCharacter;
   }
 
@@ -418,7 +419,7 @@ class LocalCardParser {
     final normalized = value.trim().toLowerCase();
     if (_userRoles.contains(normalized)) return 'user';
     if (!_npcRoles.contains(normalized)) {
-      diagnostics.add(_warning('ambiguous_role',
+      diagnostics.add(_warning(DiagnosticCode.ambiguousRole,
           'Role is missing or ambiguous; defaulted to npc', 'character.role'));
     }
     return 'npc';
@@ -427,7 +428,7 @@ class LocalCardParser {
   static Map<String, dynamic> _conflict(String fieldPath,
           {String? sourceSection}) =>
       {
-        ..._error('conflicting_field',
+        ..._error(DiagnosticCode.conflictingField,
             'Conflicting values provided for $fieldPath', fieldPath),
         if (sourceSection != null) 'source_section': sourceSection,
       };
@@ -451,7 +452,7 @@ class LocalCardParser {
     final raw = _first(source, _mechanicalKeys);
     if (raw == null) return null;
     if (raw is! Map<String, dynamic>) {
-      diagnostics.add(_error('unsupported_field',
+      diagnostics.add(_error(DiagnosticCode.unsupportedField,
           'Mechanical stats must be an object', 'character.mechanical'));
       return null;
     }
@@ -461,7 +462,7 @@ class LocalCardParser {
       if (value == null) continue;
       final number = _integer(value);
       if (number == null) {
-        diagnostics.add(_error('invalid_numeric_value',
+        diagnostics.add(_error(DiagnosticCode.invalidNumericValue,
             'Invalid numeric stat: $target', 'character.mechanical.$target'));
       } else {
         values[target] = number;
@@ -479,7 +480,7 @@ class LocalCardParser {
         values['ability_scores'] = scores;
       } else {
         diagnostics.add(_warning(
-            'incomplete_ability_scores',
+            DiagnosticCode.incompleteAbilityScores,
             'Ability scores are incomplete or invalid',
             'character.mechanical.ability_scores'));
       }
@@ -505,7 +506,7 @@ class LocalCardParser {
         within('speed', 0) &&
         (current == null || maximum == null || current <= maximum);
     if (valid) return values;
-    diagnostics.add(_error('invalid_numeric_value',
+    diagnostics.add(_error(DiagnosticCode.invalidNumericValue,
         'Mechanical stats failed validation', 'character.mechanical'));
     return null;
   }
@@ -521,17 +522,17 @@ class LocalCardParser {
       };
 
   static Map<String, dynamic> _error(
-          String code, String message, String fieldPath) =>
+          DiagnosticCode code, String message, String fieldPath) =>
       _diagnostic(code, 'error', message, fieldPath);
 
   static Map<String, dynamic> _warning(
-          String code, String message, String fieldPath) =>
+          DiagnosticCode code, String message, String fieldPath) =>
       _diagnostic(code, 'warning', message, fieldPath);
 
-  static Map<String, dynamic> _diagnostic(
-          String code, String severity, String message, String fieldPath) =>
+  static Map<String, dynamic> _diagnostic(DiagnosticCode code, String severity,
+          String message, String fieldPath) =>
       {
-        'code': code,
+        'code': code.wire,
         'severity': severity,
         'message': message,
         'field_path': fieldPath,
@@ -553,20 +554,5 @@ class LocalCardParser {
       if (value is String && value.trim().isNotEmpty) return value.trim();
     }
     return '';
-  }
-
-  /// Accepts a list of strings or a single string (as Chara Card v2 stores
-  /// `personality`).
-  static List<String> _strings(Object? value) {
-    if (value is String) {
-      return value.trim().isEmpty ? <String>[] : [value.trim()];
-    }
-    if (value is List) {
-      return [
-        for (final item in value)
-          if (item is String && item.trim().isNotEmpty) item.trim(),
-      ];
-    }
-    return <String>[];
   }
 }

@@ -44,7 +44,7 @@ class DirectTurnProvider implements TurnProvider {
       campaign: campaign,
       userCharacter: await store.character(campaign['user_character_id']),
       primaryNpc: await store.character(campaign['primary_npc_id']),
-      history: existing,
+      history: [for (final turn in existing) TurnRecord.fromJson(turn)],
       playerInput: playerInput,
     );
     final narration = StringBuffer();
@@ -81,8 +81,10 @@ class DirectTurnProvider implements TurnProvider {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async =>
-      await _store?.listTurns(campaignId) ?? const [];
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => [
+        for (final turn in await _store?.listTurns(campaignId) ?? const [])
+          TurnRecord.fromJson(turn)
+      ];
 
   @override
   Future<String> loadRecap(String campaignId) async =>

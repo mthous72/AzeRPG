@@ -19,8 +19,7 @@ class _FailingClient extends TurnStreamClient {
   final Object error;
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async =>
-      throw error;
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => throw error;
 
   @override
   Future<String> loadRecap(String campaignId) async => '';

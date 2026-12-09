@@ -181,11 +181,12 @@ class RecoveryClient extends TurnStreamClient {
   bool offline;
   final ids = <String?>[];
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
+  Future<List<TurnRecord>> loadTurns(String campaignId) async {
     if (offline) throw const TurnStreamException('offline');
     if (ids.length > 1) {
       return [
-        {'id': ids.last, 'player_input': 'look', 'narration': 'Recovered'}
+        TurnRecord.fromJson(
+            {'id': ids.last, 'player_input': 'look', 'narration': 'Recovered'})
       ];
     }
     return [];
@@ -244,7 +245,7 @@ class FakeCampaignStore implements CampaignStore {
       throw UnimplementedError();
 
   @override
-  Future<Map<String, dynamic>> previewCharacter({
+  Future<CharacterCard> previewCharacter({
     required String format,
     required String content,
     required String sourceName,
@@ -252,7 +253,7 @@ class FakeCampaignStore implements CampaignStore {
       throw UnimplementedError();
 
   @override
-  Future<Map<String, dynamic>> saveCharacter({
+  Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
   }) =>

@@ -61,8 +61,10 @@ class OfflineTurnProvider implements TurnProvider {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async =>
-      await _store?.listTurns(campaignId) ?? const [];
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => [
+        for (final turn in await _store?.listTurns(campaignId) ?? const [])
+          TurnRecord.fromJson(turn)
+      ];
 
   @override
   Future<String> loadRecap(String campaignId) async =>

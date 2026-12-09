@@ -115,9 +115,8 @@ void main() {
             .having((error) => error.message, 'message', message));
 
     test('turns and the recap read the body', () async {
-      expect(await provider(_answer('[{"id": "t1"}]')).loadTurns('c1'), [
-        {'id': 't1'}
-      ]);
+      final turns = await provider(_answer('[{"id": "t1"}]')).loadTurns('c1');
+      expect(turns.map((turn) => turn.id), ['t1']);
       expect(await provider(_answer('{"summary": "So far."}')).loadRecap('c1'),
           'So far.');
     });
