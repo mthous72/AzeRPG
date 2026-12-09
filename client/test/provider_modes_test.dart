@@ -69,8 +69,8 @@ void main() {
         }
         return _sse([
           'data: {"text":"The gate creaks."}',
-          'event: complete',
-          'data: {"turn_id":"t1"}',
+          // One event: the backend sends the type and its data together.
+          'event: complete\ndata: {"turn_id":"t1"}',
         ]);
       });
       final api = CampaignApiClient(

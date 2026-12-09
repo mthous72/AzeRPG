@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/campaign_settings_page.dart';
@@ -19,9 +20,67 @@ import 'services/secure_key_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The web build has no local database (see docs/platform-support.md).
-  final localDatabase = kIsWeb ? null : await LocalDatabase.open();
+  await startApp();
+}
+
+/// Opens local storage and runs the app, or shows [StartupErrorApp] when
+/// storage cannot be opened.
+Future<void> startApp() async {
+  final LocalDatabase? localDatabase;
+  try {
+    // The web build has no local database (see docs/platform-support.md).
+    localDatabase = kIsWeb ? null : await LocalDatabase.open();
+  } catch (error) {
+    debugPrint('local database failed to open: $error');
+    runApp(StartupErrorApp(onRetry: startApp));
+    return;
+  }
   runApp(AzeRpgApp(localDatabase: localDatabase));
+}
+
+/// One HTTP client for the app's lifetime, shared by every screen's API
+/// clients so navigating does not leave connections open.
+final http.Client _sharedHttpClient = http.Client();
+
+/// Shown when local storage cannot be opened at startup.
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({required this.onRetry, super.key});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'AzeRPG',
+      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+      home: Scaffold(
+        appBar: AppBar(title: const Text('AzeRPG')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'AzeRPG could not open its saved data. Close other copies '
+                  'of AzeRPG, check that the app can write to its data '
+                  'folder, then try again. Your saved data has not been '
+                  'changed.',
+                  key: Key('startup-error'),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: onRetry,
+                  child: const Text('Try again'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class AzeRpgApp extends StatelessWidget {
@@ -68,18 +127,21 @@ class CampaignsPage extends StatelessWidget {
   /// Offline and direct modes need local storage, which the web build lacks.
   bool get _unsupported => _mode.storesLocally && localDatabase == null;
 
-  CampaignApiClient _apiClient() =>
-      CampaignApiClient(baseUrl: baseUrl, localDatabase: _campaignStorage);
+  CampaignApiClient _apiClient() => CampaignApiClient(
+      baseUrl: baseUrl,
+      httpClient: _sharedHttpClient,
+      localDatabase: _campaignStorage);
 
   TurnStreamClient _streamClient() {
     final keyStore = FlutterSecureKeyStore();
     return TurnStreamClient(
       baseUrl: baseUrl,
+      httpClient: _sharedHttpClient,
       providerMode: _mode.name,
       keyStore: keyStore,
       localDatabase: _campaignStorage,
       openRouterClient: _mode == ProviderMode.direct
-          ? OpenRouterClient(keyStore: keyStore)
+          ? OpenRouterClient(keyStore: keyStore, httpClient: _sharedHttpClient)
           : null,
     );
   }
@@ -256,7 +318,8 @@ class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
     final keyStore = FlutterSecureKeyStore();
     _controller = OpenRouterConnectionController(
       keyStore: keyStore,
-      client: OpenRouterClient(keyStore: keyStore),
+      client:
+          OpenRouterClient(keyStore: keyStore, httpClient: _sharedHttpClient),
     );
   }
 

@@ -50,6 +50,9 @@ class _ConversationPageState extends State<ConversationPage> {
   String? _lastInput;
   String? _turnId;
   String _recap = '';
+
+  /// Set when the recap could not be loaded; play continues without it.
+  String? _recapNotice;
   String _partial = '';
   final _stateOutcomes = <String>[];
   bool _cancelRequested = false;
@@ -141,17 +144,32 @@ class _ConversationPageState extends State<ConversationPage> {
     }
     try {
       final turns = await widget.streamClient.loadTurns(widget.campaignId);
-      final recap = await widget.streamClient.loadRecap(widget.campaignId);
+      // The recap is a summary only: when it fails, play goes on with the
+      // turns, and the last recap stays on screen.
+      String? recap;
+      try {
+        recap = await widget.streamClient.loadRecap(widget.campaignId);
+      } catch (_) {
+        recap = null;
+      }
       if (!mounted) return;
       setState(() {
         _messages.clear();
         for (final turn in turns) {
-          _messages.add(ConversationMessage(
-              text: turn['player_input'] as String, isPlayer: true));
-          _messages.add(ConversationMessage(
-              text: turn['narration'] as String, isPlayer: false));
+          final input = turn['player_input'];
+          final narration = turn['narration'];
+          if (input is String && input.isNotEmpty) {
+            _messages.add(ConversationMessage(text: input, isPlayer: true));
+          }
+          if (narration is String && narration.isNotEmpty) {
+            _messages
+                .add(ConversationMessage(text: narration, isPlayer: false));
+          }
         }
-        _recap = recap;
+        if (recap != null) _recap = recap;
+        _recapNotice = recap == null
+            ? 'The recap could not be loaded. You can keep playing.'
+            : null;
         if (_turnId != null && turns.any((turn) => turn['id'] == _turnId)) {
           _turnId = null;
           _lastInput = null;
@@ -304,6 +322,10 @@ class _ConversationPageState extends State<ConversationPage> {
             Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text('Recap: $_recap')),
+          if (_recapNotice != null)
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(_recapNotice!, key: const Key('recap-notice'))),
           Expanded(
             child: _messages.isEmpty && (_partial.isEmpty || !_busy)
                 ? const Center(child: Text('What do you do?'))

@@ -102,7 +102,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Restore').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Restore failed: Something went wrong. Try again.'),
+    expect(find.text('Restore failed: Unable to reach the campaign server'),
         findsOneWidget);
     expect(find.textContaining('socket closed'), findsNothing);
 

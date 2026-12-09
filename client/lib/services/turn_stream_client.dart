@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -8,6 +9,7 @@ import 'direct_turn_prompt.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
 import 'secure_key_store.dart';
+import 'sse_parser.dart';
 
 class TurnStreamException implements Exception {
   const TurnStreamException(this.message, {this.requestId});
@@ -27,6 +29,10 @@ class TurnStreamClient {
     LocalDatabase? localDatabase,
     OpenRouterClient? openRouterClient,
     this.offlineSeed,
+    this.connectTimeout = const Duration(seconds: 30),
+    this.requestTimeout = const Duration(seconds: 15),
+    this.recapTimeout = const Duration(seconds: 30),
+    this.idleTimeout = const Duration(seconds: 40),
   })  : _httpClient = httpClient ?? http.Client(),
         _logger = logger ?? const DiagnosticLogger(),
         _keyStore = keyStore,
@@ -41,6 +47,20 @@ class TurnStreamClient {
   final OpenRouterClient? _openRouterClient;
   final LocalDatabase? _localDatabase;
   final int? offlineSeed;
+
+  /// How long to wait for the campaign server to start a turn stream. Gaps
+  /// between events are bounded by the caller.
+  final Duration connectTimeout;
+
+  /// How long to wait for the turn list.
+  final Duration requestTimeout;
+
+  /// How long to wait for a recap; the backend writes it with the model.
+  final Duration recapTimeout;
+
+  /// How long a started turn stream may go without sending anything. It ends
+  /// the HTTP stream itself, so a stalled connection is closed, not leaked.
+  final Duration idleTimeout;
   String? lastRequestId;
 
   /// Offline and direct modes keep turns in the local database.
@@ -86,7 +106,7 @@ class TurnStreamClient {
           request.headers['X-OpenRouter-Key'] = key.trim();
         }
       }
-      response = await _httpClient.send(request);
+      response = await _httpClient.send(request).timeout(connectTimeout);
     } on TurnStreamException {
       rethrow;
     } catch (error) {
@@ -109,30 +129,27 @@ class TurnStreamClient {
       throw TurnStreamException(message,
           requestId: response.headers['x-request-id'] ?? lastRequestId);
     }
-    String? event;
     var completed = false;
     final requestId = response.headers['x-request-id'] ?? lastRequestId;
     lastRequestId = requestId;
     try {
-      await for (final line in response.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())) {
-        if (line.startsWith('event: ')) {
-          event = line.substring(7);
-          continue;
+      await for (final event in response.stream
+          .timeout(idleTimeout)
+          .transform(const SseParser())) {
+        final decoded = jsonDecode(event.data);
+        final payload = decoded is Map<String, dynamic>
+            ? decoded
+            : const <String, dynamic>{};
+        if (event.event == 'error' || payload.containsKey('error')) {
+          throw TurnStreamException(_errorMessage(payload['error']),
+              requestId: requestId);
         }
-        if (!line.startsWith('data: ')) continue;
-        final payload = jsonDecode(line.substring(6)) as Map<String, dynamic>;
-        if (event == 'error' || payload.containsKey('error')) {
-          throw TurnStreamException(
-            payload['error'] as String? ?? 'Turn generation failed',
-            requestId: requestId,
-          );
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Turn stream event is not an object');
         }
-        if (event == 'complete') completed = true;
-        final text = payload['text'] as String?;
-        if (text != null && text.isNotEmpty) yield text;
-        event = null;
+        if (event.event == 'complete') completed = true;
+        final text = payload['text'];
+        if (text is String && text.isNotEmpty) yield text;
       }
       if (!completed) {
         throw TurnStreamException('The turn stream disconnected',
@@ -140,6 +157,10 @@ class TurnStreamClient {
       }
     } on TurnStreamException catch (error) {
       _logger.error('campaign stream failed: ${error.message}');
+      rethrow;
+    } on TimeoutException {
+      // Passed on as a timeout, so the page can report it as one.
+      _logger.error('campaign stream stopped responding');
       rethrow;
     } catch (error) {
       _logger.error('campaign stream disconnected: $error');
@@ -157,7 +178,7 @@ class TurnStreamClient {
     }
     final response = await _httpClient
         .get(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/turns'))
-        .timeout(const Duration(seconds: 15));
+        .timeout(requestTimeout);
     if (response.statusCode != 200) {
       throw const TurnStreamException('Unable to reload the campaign');
     }
@@ -175,12 +196,29 @@ class TurnStreamClient {
     final response = await _httpClient
         .post(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/recap'),
             headers: {'Content-Type': 'application/json'}, body: '{}')
-        .timeout(const Duration(seconds: 15));
+        .timeout(recapTimeout);
     if (response.statusCode != 200) {
       throw const TurnStreamException('Unable to load the recap');
     }
-    return (jsonDecode(response.body) as Map<String, dynamic>)['summary']
-        as String;
+    final decoded = jsonDecode(response.body);
+    final summary = decoded is Map<String, dynamic> ? decoded['summary'] : null;
+    if (summary is! String) {
+      throw const TurnStreamException('Unable to load the recap');
+    }
+    return summary;
+  }
+
+  /// The text of a stream `error` value: a string, or an object's `message`
+  /// or `detail`.
+  static String _errorMessage(Object? error) {
+    if (error is String && error.trim().isNotEmpty) return error;
+    if (error is Map) {
+      for (final key in const ['message', 'detail']) {
+        final value = error[key];
+        if (value is String && value.trim().isNotEmpty) return value;
+      }
+    }
+    return 'Turn generation failed';
   }
 
   String _requestId() => DateTime.now().microsecondsSinceEpoch.toString();

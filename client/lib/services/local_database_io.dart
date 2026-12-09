@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io' show File, Platform;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -46,26 +47,51 @@ class LocalDatabase {
         }, onOpen: (db) async {
           final result = await db.rawQuery('PRAGMA integrity_check');
           if (result.isEmpty || result.first.values.first != 'ok') {
-            throw const FormatException(
-                'Local database integrity check failed');
+            throw const LocalDatabaseCorruptException();
           }
         });
     Database database;
     try {
       database = await openStore();
-    } catch (_) {
-      if (!await File(file).exists()) rethrow;
-      final corrupt = '$file.corrupt-${DateTime.now().millisecondsSinceEpoch}';
-      try {
-        await File(file).rename(corrupt);
-      } catch (_) {
-        rethrow;
-      }
+    } catch (error) {
+      // A lock, a permissions problem or a failed migration leaves the file
+      // in place: setting it aside would hide the player's data. Only a
+      // damaged file is moved, so a fresh database can start beside it.
+      if (!isCorruption(error) || !await File(file).exists()) rethrow;
+      await setAside(file, DateTime.now().millisecondsSinceEpoch);
       database = await openStore();
     }
     final local = LocalDatabase._(database);
     current = local;
     return local;
+  }
+
+  /// Whether [error], from opening the database, means the file is damaged
+  /// (SQLITE_CORRUPT or SQLITE_NOTADB, or a failed integrity check).
+  @visibleForTesting
+  static bool isCorruption(Object error) {
+    if (error is LocalDatabaseCorruptException) return true;
+    if (error is DatabaseException) {
+      final code = error.getResultCode();
+      // Extended result codes keep the primary code in the low byte.
+      if (code != null && const {11, 26}.contains(code & 0xff)) return true;
+      final message = error.toString().toLowerCase();
+      return message.contains('malformed') ||
+          message.contains('file is not a database');
+    }
+    return false;
+  }
+
+  /// Moves a damaged database [file] and its `-wal`, `-shm` and `-journal`
+  /// files to `<name>.corrupt-<stamp>`, keeping them together for recovery.
+  @visibleForTesting
+  static Future<void> setAside(String file, int stamp) async {
+    for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+      final source = File('$file$suffix');
+      if (await source.exists()) {
+        await source.rename('$file.corrupt-$stamp$suffix');
+      }
+    }
   }
 
   Future<void> put(
@@ -95,7 +121,9 @@ class LocalDatabase {
     final rows = await database.query(table,
         where: 'campaign_id = ?',
         whereArgs: [campaignId],
-        orderBy: 'updated_at ASC');
+        // Turn order is the sequence; a later edit to an early turn must
+        // not move it.
+        orderBy: "json_extract(payload, '\$.sequence') ASC, updated_at ASC");
     return rows
         .map((row) =>
             jsonDecode(row['payload']! as String) as Map<String, dynamic>)
@@ -134,4 +162,12 @@ class LocalDatabase {
   }
 
   Future<void> close() => database.close();
+}
+
+/// The local database file failed its integrity check.
+class LocalDatabaseCorruptException implements Exception {
+  const LocalDatabaseCorruptException();
+
+  @override
+  String toString() => 'Local database integrity check failed';
 }

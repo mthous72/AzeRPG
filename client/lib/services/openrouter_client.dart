@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'secure_key_store.dart';
+import 'sse_parser.dart';
 
 class OpenRouterException implements Exception {
   const OpenRouterException(this.message);
@@ -24,10 +25,12 @@ class OpenRouterClient {
     this.maxOutputTokens = 2048,
     this.timeout = const Duration(seconds: 30),
   })  : _keyStore = keyStore,
+        _ownsHttpClient = httpClient == null,
         _httpClient = httpClient ?? http.Client();
 
   final SecureKeyStore _keyStore;
   final http.Client _httpClient;
+  final bool _ownsHttpClient;
   final String baseUrl;
   final String model;
   final double temperature;
@@ -144,11 +147,13 @@ class OpenRouterClient {
     }
 
     try {
-      await for (final line in response.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())) {
-        if (!line.startsWith('data: ')) continue;
-        final payload = line.substring(6).trim();
+      // A gap longer than [timeout] with no bytes ends the stream, so a
+      // stalled reply cannot leave the caller waiting forever. The timeout
+      // sits before the parser, so the parser stops with the error instead
+      // of waiting on the stalled connection.
+      await for (final event
+          in response.stream.timeout(timeout).transform(const SseParser())) {
+        final payload = event.data.trim();
         if (payload == '[DONE]') return;
         final decoded = jsonDecode(payload);
         if (decoded is! Map<String, dynamic>) {
@@ -161,11 +166,13 @@ class OpenRouterClient {
               'OpenRouter returned a provider error');
         }
         final choices = decoded['choices'];
-        if (choices is! List || choices.isEmpty) {
+        if (choices != null && choices is! List) {
           throw const OpenRouterException(
             'OpenRouter returned malformed streaming data',
           );
         }
+        // The final chunk can carry only usage, with no choices.
+        if (choices == null || (choices as List).isEmpty) continue;
         final firstChoice = choices.first;
         if (firstChoice is Map<String, dynamic> &&
             firstChoice['finish_reason'] == 'length') {
@@ -188,9 +195,17 @@ class OpenRouterClient {
       throw const OpenRouterException(
         'OpenRouter returned malformed streaming data',
       );
+    } on TimeoutException {
+      throw const OpenRouterException('OpenRouter stopped responding');
     } catch (_) {
       throw const OpenRouterException('OpenRouter stream disconnected');
     }
+  }
+
+  /// Releases the HTTP client this object created. A client passed in by
+  /// the caller is left open for the caller to close.
+  void close() {
+    if (_ownsHttpClient) _httpClient.close();
   }
 
   Map<String, String> _headers(String key) {
