@@ -314,3 +314,105 @@ def test_concurrent_distinct_turns_preserve_both_updates(tmp_path) -> None:
     assert len(turns) == 2
     campaign = client.get(f'/api/v1/campaigns/{campaign_id}').json()
     assert len(campaign['primary_npc_state']['update_history']) == 2
+
+
+def _campaign_with_provider(provider, database_url: str = 'sqlite://'):
+    app = create_app(database_url)
+    app.state.llm_provider = provider
+    client = TestClient(app)
+    user = Character(name='Mara', role=CharacterRole.USER)
+    npc = Character(name='Edrin', role=CharacterRole.NPC)
+    with app.state.database.session_factory() as session:
+        CharacterRepository(session).save(user)
+        CharacterRepository(session).save(npc)
+    campaign_id = client.post('/api/v1/campaigns', json={
+        'title': 'Ash Coast', 'user_character_id': str(user.id), 'primary_npc_id': str(npc.id),
+    }).json()['id']
+    return app, client, campaign_id
+
+
+class _FixedProvider:
+    def __init__(self, reply: str) -> None:
+        self.reply = reply
+
+    async def stream(self, prompt: str):
+        del prompt
+        yield self.reply
+
+
+def test_invalid_npc_proposal_emits_error_and_saves_nothing(tmp_path) -> None:
+    # A file database, so a write lock left open would block the next turn.
+    app, client, campaign_id = _campaign_with_provider(
+        _FixedProvider(
+            '{"narration":"The envoy frowns.","proposals":'
+            '[{"type":"npc_state","updates":{"mood":"x"}}]}'
+        ),
+        f"sqlite:///{(tmp_path / 'turns.db').as_posix()}",
+    )
+
+    response = client.post(
+        f'/api/v1/campaigns/{campaign_id}/turns/stream', json={'player_input': 'parley.'},
+    )
+
+    assert response.status_code == 200
+    assert 'event: error' in response.text
+    assert 'event: complete' not in response.text
+    # The error event must not echo model output. (The raw reply itself is
+    # still streamed before parsing; that is #107.)
+    error_event = response.text.split('event: error', 1)[1]
+    assert 'mood' not in error_event
+    assert client.get(f'/api/v1/campaigns/{campaign_id}/turns').json() == []
+
+    app.state.llm_provider = Provider()
+    retry = client.post(
+        f'/api/v1/campaigns/{campaign_id}/turns/stream',
+        json={'player_input': 'inspect the shrine.'},
+    )
+    assert 'event: complete' in retry.text
+    assert len(client.get(f'/api/v1/campaigns/{campaign_id}/turns').json()) == 1
+
+
+def test_malformed_proposal_shape_emits_error_and_saves_nothing() -> None:
+    _, client, campaign_id = _campaign_with_provider(
+        _FixedProvider(
+            '{"narration":"The envoy frowns.","proposals":'
+            '[{"type":"npc_state","updates":["not","a","mapping"]}]}'
+        )
+    )
+
+    response = client.post(
+        f'/api/v1/campaigns/{campaign_id}/turns/stream', json={'player_input': 'parley.'},
+    )
+
+    assert 'event: error' in response.text
+    assert 'event: complete' not in response.text
+    assert client.get(f'/api/v1/campaigns/{campaign_id}/turns').json() == []
+
+
+def test_non_object_json_reply_emits_error_and_saves_nothing() -> None:
+    _, client, campaign_id = _campaign_with_provider(_FixedProvider('"Quoted narration."'))
+
+    response = client.post(
+        f'/api/v1/campaigns/{campaign_id}/turns/stream', json={'player_input': 'look'},
+    )
+
+    assert 'event: error' in response.text
+    assert 'event: complete' not in response.text
+    assert client.get(f'/api/v1/campaigns/{campaign_id}/turns').json() == []
+
+
+def test_unexpected_persistence_failure_emits_error(monkeypatch) -> None:
+    _, client, campaign_id = _campaign_with_provider(Provider())
+
+    def broken_save(self, turn, commit=True):
+        raise RuntimeError('disk full at /secret/path')
+
+    monkeypatch.setattr(TurnRepository, 'save', broken_save)
+    response = client.post(
+        f'/api/v1/campaigns/{campaign_id}/turns/stream',
+        json={'player_input': 'inspect the shrine.'},
+    )
+
+    assert 'event: error' in response.text
+    assert 'event: complete' not in response.text
+    assert '/secret/path' not in response.text
