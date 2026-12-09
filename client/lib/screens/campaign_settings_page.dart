@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_prompt_settings.dart';
 import '../services/campaign_settings_randomizer.dart';
-import '../services/campaigns/campaign_store.dart'
-    show loadDefaultPromptSettings;
-import '../services/local_repositories.dart';
+import '../services/settings/campaign_settings_form.dart';
+import '../services/settings/default_prompt_settings_store.dart';
 import 'randomize_settings_dialog.dart';
 import 'widgets/messages.dart';
 
 export '../services/campaign_prompt_settings.dart';
+export '../services/settings/default_prompt_settings_store.dart';
 
 const _notStoredMessage = 'This build has no local storage, so campaign '
     'settings cannot be saved. New campaigns use the engine defaults.';
@@ -18,15 +18,15 @@ class CampaignSettingsPage extends StatefulWidget {
   const CampaignSettingsPage({
     super.key,
     this.onSave,
-    this.settingsRepository,
+    this.defaults,
     this.newSeed = CampaignSettingsRandomizer.newSeed,
   });
 
   final ValueChanged<CampaignPromptSettings>? onSave;
 
-  /// Where the defaults are stored. Without one, settings are only passed to
+  /// Where the defaults are stored. Without it, settings are only passed to
   /// [onSave].
-  final SettingsRepository? settingsRepository;
+  final DefaultPromptSettingsStore? defaults;
 
   /// Seeds for the randomizer; tests pass a fixed sequence.
   final int Function() newSeed;
@@ -36,35 +36,19 @@ class CampaignSettingsPage extends StatefulWidget {
 }
 
 class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
-  final _toneController = TextEditingController();
-  final _worldRulesController = TextEditingController();
-  final _instructionsController = TextEditingController();
-  final _boundariesController = TextEditingController();
-  // Blank model fields mean "use the default": the server's in backend mode.
-  final _modelController = TextEditingController();
-  final _temperatureController = TextEditingController();
-  final _maxTokensController = TextEditingController();
-
-  bool _loading = false;
-
-  /// Story and world text from before the last randomize, for Undo.
-  ({String storyTone, String worldRules})? _beforeRandomize;
+  final _form = CampaignSettingsForm();
+  late bool _loading = widget.defaults != null;
 
   @override
   void initState() {
     super.initState();
-    if (widget.settingsRepository != null) {
-      _loading = true;
-      _load();
-    }
+    if (widget.defaults case final defaults?) _load(defaults);
   }
 
-  Future<void> _load() async {
+  Future<void> _load(DefaultPromptSettingsStore defaults) async {
     try {
-      final stored = await loadDefaultPromptSettings(widget.settingsRepository);
-      if (stored != null && mounted) {
-        _fill(CampaignPromptSettings.fromJson(stored));
-      }
+      final stored = await defaults.load();
+      if (stored != null && mounted) _form.fill(stored);
     } catch (_) {
       _showMessage('Could not load saved campaign settings');
     } finally {
@@ -72,92 +56,27 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     }
   }
 
-  void _fill(CampaignPromptSettings settings) {
-    _toneController.text = settings.storyTone;
-    _worldRulesController.text = settings.worldRules;
-    _instructionsController.text = settings.customInstructions;
-    _boundariesController.text = settings.contentBoundaries;
-    _modelController.text = settings.modelSettings.model ?? '';
-    _temperatureController.text =
-        settings.modelSettings.temperature?.toString() ?? '';
-    _maxTokensController.text =
-        settings.modelSettings.maxOutputTokens?.toString() ?? '';
-  }
-
   @override
   void dispose() {
-    for (final controller in [
-      _toneController,
-      _worldRulesController,
-      _instructionsController,
-      _boundariesController,
-      _modelController,
-      _temperatureController,
-      _maxTokensController,
-    ]) {
-      controller.dispose();
-    }
+    _form.dispose();
     super.dispose();
   }
 
-  CampaignPromptSettings _settings() {
-    return CampaignPromptSettings(
-      storyTone: _toneController.text.trim(),
-      worldRules: _worldRulesController.text.trim(),
-      customInstructions: _instructionsController.text.trim(),
-      contentBoundaries: _boundariesController.text.trim(),
-      modelSettings: CampaignModelSettings(
-        model: _blankToNull(_modelController.text),
-        temperature: double.tryParse(_temperatureController.text.trim()),
-        maxOutputTokens: int.tryParse(_maxTokensController.text.trim()),
-      ),
-    );
-  }
-
-  static String? _blankToNull(String text) =>
-      text.trim().isEmpty ? null : text.trim();
-
-  /// Returns an error message, or null when the model settings are valid.
-  /// A blank field is valid: it uses the default.
-  String? _validate() {
-    final temperatureText = _temperatureController.text.trim();
-    final temperature = double.tryParse(temperatureText);
-    if (temperatureText.isNotEmpty &&
-        (temperature == null ||
-            temperature < minTemperature ||
-            temperature > maxTemperature)) {
-      return 'Temperature must be a number from 0 to 2';
-    }
-    final tokensText = _maxTokensController.text.trim();
-    final tokens = int.tryParse(tokensText);
-    if (tokensText.isNotEmpty &&
-        (tokens == null ||
-            tokens < minOutputTokens ||
-            tokens > maxOutputTokensLimit)) {
-      return 'Maximum output tokens must be a whole number from '
-          '$minOutputTokens to $maxOutputTokensLimit';
-    }
-    return null;
-  }
-
   /// False when nothing keeps the settings, as in a browser build.
-  bool get _canStore =>
-      widget.settingsRepository != null || widget.onSave != null;
+  bool get _canStore => widget.defaults != null || widget.onSave != null;
 
   Future<void> _save() async {
     if (!_canStore) {
       _showMessage(_notStoredMessage);
       return;
     }
-    final error = _validate();
-    if (error != null) {
+    if (_form.validate() case final error?) {
       _showMessage(error);
       return;
     }
-    final settings = _settings();
+    final settings = _form.settings;
     try {
-      await widget.settingsRepository
-          ?.save(defaultCampaignPromptSettingsKey, settings.toJson());
+      await widget.defaults?.save(settings);
     } catch (_) {
       _showMessage('Could not save campaign settings');
       return;
@@ -170,65 +89,31 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     if (mounted) context.showMessage(message);
   }
 
-  void _reset() {
-    setState(() => _fill(const CampaignPromptSettings()));
-  }
-
   Future<void> _randomize() async {
     final result = await showDialog<RandomizedSettings>(
       context: context,
       builder: (_) => RandomizeSettingsDialog(
         initialSeed: widget.newSeed(),
         newSeed: widget.newSeed,
-        contentBoundaries: _boundariesController.text,
-        currentStoryTone: _toneController.text,
-        currentWorldRules: _worldRulesController.text,
+        contentBoundaries: _form.contentBoundaries.text,
+        currentStoryTone: _form.storyTone.text,
+        currentWorldRules: _form.worldRules.text,
       ),
     );
     if (result == null || !mounted) return;
-    setState(() {
-      _beforeRandomize = (
-        storyTone: _toneController.text,
-        worldRules: _worldRulesController.text,
-      );
-      _toneController.text = result.storyTone;
-      _worldRulesController.text = result.worldRules;
-    });
+    _form.applyRandomized(result);
     context.showMessage(
       'Randomized settings applied (seed ${result.seed}). Save to keep them.',
-      action: SnackBarAction(label: 'Undo', onPressed: _undoRandomize),
+      action: SnackBarAction(label: 'Undo', onPressed: _form.undoRandomize),
     );
   }
 
-  void _undoRandomize() {
-    final before = _beforeRandomize;
-    if (before == null || !mounted) return;
-    setState(() {
-      _toneController.text = before.storyTone;
-      _worldRulesController.text = before.worldRules;
-      _beforeRandomize = null;
-    });
-  }
-
   void _preview() {
-    final settings = _settings();
-    final layer = 'Story: ${settings.storyTone}\n'
-        'World: ${settings.worldRules}\n'
-        'Instructions: ${settings.customInstructions}\n'
-        'Boundaries: ${settings.contentBoundaries}';
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Director prompt preview'),
-        content: SingleChildScrollView(
-          child: Text(
-            'Campaign layer\n$layer\n\n'
-            'Model: ${settings.modelSettings.model ?? 'default'}\n'
-            // The campaign layer only; the full prompt also holds the
-            // engine, SX-5, character and scene layers.
-            'Estimated tokens for this layer: about ${estimateTokens(layer)}',
-          ),
-        ),
+        content: SingleChildScrollView(child: Text(_form.preview)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -264,24 +149,27 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             ),
           ],
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _randomize,
-                icon: const Icon(Icons.casino_outlined),
-                label: const Text('Randomize settings'),
-              ),
-              if (_beforeRandomize != null)
-                TextButton(
-                  onPressed: _undoRandomize,
-                  child: const Text('Undo randomize'),
+          ListenableBuilder(
+            listenable: _form,
+            builder: (context, _) => Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _randomize,
+                  icon: const Icon(Icons.casino_outlined),
+                  label: const Text('Randomize settings'),
                 ),
-            ],
+                if (_form.canUndoRandomize)
+                  TextButton(
+                    onPressed: _form.undoRandomize,
+                    child: const Text('Undo randomize'),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
-            controller: _toneController,
+            controller: _form.storyTone,
             decoration: const InputDecoration(
               labelText: 'Story and tone',
               hintText: 'Quiet, adventurous, dramatic...',
@@ -290,7 +178,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _worldRulesController,
+            controller: _form.worldRules,
             decoration: const InputDecoration(
               labelText: 'World rules',
               hintText: 'Magic has a cost...',
@@ -299,7 +187,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _instructionsController,
+            controller: _form.customInstructions,
             decoration: const InputDecoration(
               labelText: 'Custom system instructions',
               hintText: 'Favor meaningful NPC reactions...',
@@ -308,7 +196,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _boundariesController,
+            controller: _form.contentBoundaries,
             decoration: const InputDecoration(
               labelText: 'Content boundaries',
               hintText: 'Themes to avoid or handle carefully...',
@@ -317,7 +205,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _modelController,
+            controller: _form.model,
             decoration: const InputDecoration(
               labelText: 'OpenRouter model',
               hintText: 'Default ($defaultModel)',
@@ -327,16 +215,16 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _temperatureController,
+            controller: _form.temperature,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Temperature (0–2)',
+            decoration: InputDecoration(
+              labelText: CampaignSettingsForm.temperatureLabel,
               hintText: 'Default ($defaultTemperature)',
             ),
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _maxTokensController,
+            controller: _form.maxOutputTokens,
             keyboardType: TextInputType.number,
             decoration:
                 const InputDecoration(labelText: 'Maximum output tokens'),
@@ -352,7 +240,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             child: const Text('Preview director context'),
           ),
           TextButton(
-            onPressed: _reset,
+            onPressed: _form.reset,
             child: const Text('Reset campaign settings'),
           ),
         ],

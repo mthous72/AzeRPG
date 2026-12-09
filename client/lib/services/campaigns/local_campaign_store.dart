@@ -4,6 +4,7 @@ import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
 import '../ids.dart';
 import '../local_database.dart';
+import '../settings/default_prompt_settings_store.dart';
 import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept in the local database, for the
@@ -20,7 +21,8 @@ class LocalCampaignStore implements CampaignStore {
   })  : _campaigns = campaigns,
         _characters = characters,
         _snapshots = snapshots,
-        _settings = settings,
+        _defaults =
+            settings == null ? null : DefaultPromptSettingsStore(settings),
         _cardParser = cardParser ?? LocalCardParser();
 
   /// A store on [database]. Default settings come from [settings], or from
@@ -37,7 +39,7 @@ class LocalCampaignStore implements CampaignStore {
   final CampaignRepository _campaigns;
   final CharacterRepository? _characters;
   final SnapshotRepository? _snapshots;
-  final SettingsRepository? _settings;
+  final DefaultPromptSettingsStore? _defaults;
   final LocalCardParser _cardParser;
 
   CharacterRepository get _characterStore =>
@@ -59,7 +61,7 @@ class LocalCampaignStore implements CampaignStore {
     required String userCharacterId,
     required String primaryNpcId,
   }) async {
-    final promptSettings = await readDefaultPromptSettings(_settings);
+    final promptSettings = await _defaults?.forNewCampaign();
     final id = newLocalId();
     final payload = {
       'id': id,

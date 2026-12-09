@@ -1,0 +1,115 @@
+// The campaign settings form logic and the default-settings store, tested
+// without widgets (#201).
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/campaign_settings_randomizer.dart';
+import 'package:azerpg_client/services/local_repositories.dart';
+import 'package:azerpg_client/services/settings/campaign_settings_form.dart';
+import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fakes.dart';
+
+/// Settings that cannot be read, as after a storage failure.
+class _UnreadableSettings implements SettingsRepository {
+  @override
+  Future<T?> read<T>(String key) async => throw StateError('corrupt');
+
+  @override
+  Future<void> save(String key, Object value) async {}
+}
+
+void main() {
+  group('CampaignSettingsForm', () {
+    late CampaignSettingsForm form;
+    setUp(() => form = CampaignSettingsForm());
+    tearDown(() => form.dispose());
+
+    test('fills the fields and reads them back', () {
+      const settings = CampaignPromptSettings(
+        storyTone: 'Grim',
+        worldRules: 'Magic costs blood',
+        modelSettings: CampaignModelSettings(
+            model: 'x/model', temperature: 1.2, maxOutputTokens: 900),
+      );
+      form.fill(settings);
+      expect(form.temperature.text, '1.2');
+      expect(form.settings.toJson(), settings.toJson());
+    });
+
+    test('blank model fields mean the default', () {
+      form.model.text = '   ';
+      expect(form.validate(), isNull);
+      expect(form.settings.modelSettings.model, isNull);
+      expect(form.settings.modelSettings.temperature, isNull);
+      expect(form.settings.modelSettings.maxOutputTokens, isNull);
+    });
+
+    test('validation messages use the limits', () {
+      form.temperature.text = '${maxTemperature + 1}';
+      expect(form.validate(), 'Temperature must be a number from 0 to 2');
+      expect(CampaignSettingsForm.temperatureLabel, 'Temperature (0–2)');
+
+      form.temperature.text = 'warm';
+      expect(form.validate(), startsWith('Temperature must be'));
+
+      form.temperature.text = '';
+      form.maxOutputTokens.text = '${minOutputTokens - 1}';
+      expect(
+          form.validate(),
+          'Maximum output tokens must be a whole number from '
+          '$minOutputTokens to $maxOutputTokensLimit');
+    });
+
+    test('randomize can be undone once', () {
+      form.storyTone.text = 'Mine';
+      form.worldRules.text = 'My rules';
+      var notified = 0;
+      form.addListener(() => notified++);
+
+      form.applyRandomized(const RandomizedSettings(
+        seed: 1,
+        sections: {},
+        storyTone: 'Random tone',
+        worldRules: 'Random rules',
+      ));
+      expect(form.storyTone.text, 'Random tone');
+      expect(form.canUndoRandomize, isTrue);
+
+      form.undoRandomize();
+      expect(form.storyTone.text, 'Mine');
+      expect(form.worldRules.text, 'My rules');
+      expect(form.canUndoRandomize, isFalse);
+      expect(notified, 2);
+    });
+
+    test('reset returns to the engine defaults', () {
+      form.customInstructions.text = 'Be terse';
+      form.reset();
+      expect(form.settings.toJson(), const CampaignPromptSettings().toJson());
+    });
+
+    test('the preview shows the campaign layer and its size', () {
+      form.storyTone.text = 'Grim';
+      expect(form.preview, contains('Story: Grim'));
+      expect(form.preview, contains('Model: default'));
+      expect(form.preview, contains('Estimated tokens for this layer'));
+    });
+  });
+
+  group('DefaultPromptSettingsStore', () {
+    test('saves and loads typed settings', () async {
+      final store = DefaultPromptSettingsStore(MemorySettingsRepository());
+      expect(await store.load(), isNull);
+      await store.save(const CampaignPromptSettings(storyTone: 'Grim'));
+      expect((await store.load())!.storyTone, 'Grim');
+      expect((await store.forNewCampaign())!['story_tone'], 'Grim');
+    });
+
+    test('a read failure is thrown by load, but not for a new campaign',
+        () async {
+      final store = DefaultPromptSettingsStore(_UnreadableSettings());
+      await expectLater(store.load(), throwsStateError);
+      expect(await store.forNewCampaign(), isNull);
+    });
+  });
+}
