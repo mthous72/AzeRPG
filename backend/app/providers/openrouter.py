@@ -114,7 +114,7 @@ class OpenRouterLLMProvider:
                                 await self._backoff(attempt)
                                 continue
                             raise OpenRouterProviderError(
-                                f"OpenRouter returned HTTP {response.status_code}",
+                                self._status_message(response.status_code),
                                 code=self._status_code(response.status_code),
                                 http_status=response.status_code,
                             )
@@ -132,17 +132,18 @@ class OpenRouterLLMProvider:
                                 yield content
                         if not sent_any:
                             raise OpenRouterProviderError(
-                                "OpenRouter returned an empty stream",
+                                "OpenRouter returned an empty reply. Try again.",
                                 code="provider_empty_stream",
                             )
                         if finish_reason == "length":
                             raise OpenRouterProviderError(
-                                "The reply was cut off at the output token limit",
+                                "The reply was cut off at the output token limit. "
+                                "Raise the campaign's max output tokens, or try again.",
                                 code="provider_truncated",
                             )
                         if finish_reason == "error":
                             raise OpenRouterProviderError(
-                                "OpenRouter reported an error during the stream",
+                                "OpenRouter reported an error during the stream. Try again.",
                                 code="provider_stream_error",
                             )
                         outcome = "ok"
@@ -150,15 +151,16 @@ class OpenRouterLLMProvider:
                 except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError) as exc:
                     if sent_any:
                         raise OpenRouterProviderError(
-                            "The connection to OpenRouter was lost mid-reply",
+                            "The connection to OpenRouter was lost mid-reply. Try again.",
                             code="provider_disconnected",
                         ) from exc
                     if attempt >= self.retries:
                         timed_out = isinstance(exc, httpx.TimeoutException)
                         raise OpenRouterProviderError(
-                            "OpenRouter timed out after retries"
+                            "OpenRouter did not respond in time. Try again shortly."
                             if timed_out
-                            else "OpenRouter request failed after retries",
+                            else "Could not reach OpenRouter. Check the server's connection "
+                            "and try again.",
                             code="provider_timeout" if timed_out else "provider_network",
                         ) from exc
                     await self._backoff(attempt)
@@ -190,6 +192,24 @@ class OpenRouterLLMProvider:
                 chunks=chunk_count,
                 duration_ms=round((time.perf_counter() - started) * 1000, 1),
             )
+
+    @staticmethod
+    def _status_message(status_code: int) -> str:
+        """What the player sees for an HTTP error status: what happened and what to do.
+
+        Fixed text only: OpenRouter's response body can quote the key or prompt.
+        """
+        if status_code in {401, 403}:
+            return "OpenRouter rejected the key. Check it in OpenRouter settings."
+        if status_code == 402:
+            return "Your OpenRouter account is out of credit. Add credit and try again."
+        if status_code == 408:
+            return "OpenRouter did not respond in time. Try again shortly."
+        if status_code == 429:
+            return "OpenRouter is limiting requests. Wait a moment and try again."
+        if status_code >= 500:
+            return "OpenRouter is unavailable. Try again shortly."
+        return f"OpenRouter refused the request (HTTP {status_code}). Check the campaign's model settings."
 
     @staticmethod
     def _status_code(status_code: int) -> str:
@@ -227,7 +247,7 @@ class OpenRouterLLMProvider:
             if "error" in data:
                 # Upstream error text is not echoed: it can quote the request.
                 raise OpenRouterProviderError(
-                    "OpenRouter reported an error during the stream",
+                    "OpenRouter reported an error during the stream. Try again.",
                     code="provider_stream_error",
                 )
             choices = data.get("choices", [])
@@ -243,5 +263,5 @@ class OpenRouterLLMProvider:
             )
         except (json.JSONDecodeError, AttributeError, IndexError, TypeError) as exc:
             raise OpenRouterProviderError(
-                "OpenRouter returned invalid stream data", code="provider_malformed_stream"
+                "OpenRouter returned invalid stream data. Try again.", code="provider_malformed_stream"
             ) from exc

@@ -73,7 +73,7 @@ async def test_openrouter_fails_after_retry_budget() -> None:
         return httpx.Response(401, text="unauthorized")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(OpenRouterProviderError, match="401"):
+        with pytest.raises(OpenRouterProviderError, match="rejected the key"):
             _ = [
                 chunk
                 async for chunk in OpenRouterLLMProvider(
@@ -103,7 +103,7 @@ async def test_openrouter_rejects_empty_successful_stream() -> None:
         return httpx.Response(200, content=b"data: [DONE]\n\n")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(OpenRouterProviderError, match="empty stream"):
+        with pytest.raises(OpenRouterProviderError, match="empty reply"):
             _ = [
                 chunk
                 async for chunk in OpenRouterLLMProvider("test-key", client=client).stream("prompt")

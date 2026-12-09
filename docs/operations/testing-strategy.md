@@ -59,6 +59,10 @@ cd client && flutter test test/credential_boundaries_test.dart
 They produce no files to keep. The `quality` workflow runs them as part of `pytest` and
 `flutter test`. While GitHub Actions is turned off, run those two commands locally before merging.
 
+## Release recovery smoke
+
+`backend/tools/release_smoke.py` runs the backend in its own process against a fake OpenRouter. It covers timeouts, rejected keys, rate limits, malformed streams, disconnects, a retry, recovery, and a restart in the middle of a turn. `tests/test_release_recovery_smoke.py` runs it under `pytest`. The client-side device procedure is in [release-recovery-smoke.md](release-recovery-smoke.md).
+
 ## Definition of done
 
 A change requires relevant tests, documented API or schema changes, error handling, and acceptance-criteria evidence in its pull request.

@@ -34,6 +34,15 @@ jobs:
         with:
           name: first-session-smoke
           path: backend/first-session-smoke.txt
+      - name: Run release recovery smoke
+        if: always()
+        run: python tools/release_smoke.py --report release-smoke.json
+      - name: Upload release recovery smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-recovery-smoke
+          path: backend/release-smoke.json
 
   backend-windows:
     # Path and file-URL handling differs on Windows; run the backend tests there too.

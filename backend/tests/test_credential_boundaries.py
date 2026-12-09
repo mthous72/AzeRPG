@@ -247,11 +247,15 @@ def test_key_goes_only_to_openrouter(backend: Callable[..., Backend]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "code"),
-    [(401, "provider_auth"), (402, "provider_payment_required"), (400, "provider_rejected")],
+    ("status", "code", "advice"),
+    [
+        (401, "provider_auth", "Check it in OpenRouter settings."),
+        (402, "provider_payment_required", "Add credit and try again."),
+        (400, "provider_rejected", "Check the campaign's model settings."),
+    ],
 )
 def test_provider_error_that_quotes_the_key_stays_safe(
-    backend: Callable[..., Backend], status: int, code: str
+    backend: Callable[..., Backend], status: int, code: str, advice: str
 ) -> None:
     async def rejects(request: httpx.Request) -> httpx.Response:
         return httpx.Response(status, json={"error": {"message": f"bad key {KEY}"}})
@@ -262,7 +266,8 @@ def test_provider_error_that_quotes_the_key_stays_safe(
     response = app.turn(campaign_id)
 
     error = json.loads(response.text.split("event: error\ndata: ", 1)[1].split("\n", 1)[0])
-    assert error == {"error": f"OpenRouter returned HTTP {status}", "code": code}
+    assert error["code"] == code
+    assert error["error"].endswith(advice)
     assert app.client.get(f"/api/v1/campaigns/{campaign_id}/turns").json() == []
     app.assert_key_absent(response)
 
@@ -293,7 +298,7 @@ def test_timeouts_are_retried_then_reported(backend: Callable[..., Backend]) -> 
 
     assert len(app.requests) == 3
     assert '"code": "provider_timeout"' in response.text
-    assert "OpenRouter timed out after retries" in response.text
+    assert "OpenRouter did not respond in time. Try again shortly." in response.text
     app.assert_key_absent(response)
 
 
