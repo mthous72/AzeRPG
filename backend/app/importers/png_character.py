@@ -1,3 +1,5 @@
+import base64
+import binascii
 import json
 import struct
 import zlib
@@ -16,6 +18,8 @@ from app.importers.json_character import JSONCharacterParser
 MAX_TEXT_CHUNKS = 64
 MAX_TEXT_BYTES = 4 * 1024 * 1024
 _TEXT_CHUNKS = (b"tEXt", b"zTXt", b"iTXt")
+# Character Card V3 (`ccv3`) wins over V2 (`chara`), which wins over any other keyword.
+_KEYWORD_PRIORITY = {"ccv3": 0, "chara": 1}
 
 
 class PNGCharacterParser:
@@ -26,7 +30,7 @@ class PNGCharacterParser:
     def parse(self, content: bytes, *, source_name: str | None = None) -> CharacterCard:
         if not content.startswith(self._SIGNATURE):
             return self._invalid(content, source_name, "Invalid PNG signature")
-        metadata: list[str] = []
+        metadata: list[tuple[str, str]] = []
         text_chunks = 0
         text_bytes = 0
         offset = len(self._SIGNATURE)
@@ -46,16 +50,19 @@ class PNGCharacterParser:
                     (expected_crc,) = struct.unpack(">I", content[data_end : data_end + 4])
                     if zlib.crc32(chunk_type + data) != expected_crc:
                         raise ValueError("text chunk failed its CRC check")
-                    text = self._text(chunk_type, data, MAX_TEXT_BYTES - text_bytes)
-                    if text is not None:
-                        text_bytes += len(text)
-                        metadata.append(text)
+                    entry = self._text(chunk_type, data, MAX_TEXT_BYTES - text_bytes)
+                    if entry is not None:
+                        text_bytes += len(entry[1])
+                        metadata.append(entry)
                 offset = data_end + 4
                 if chunk_type == b"IEND":
                     break
         except (UnicodeDecodeError, ValueError, zlib.error, struct.error) as error:
             return self._invalid(content, source_name, f"Invalid PNG metadata: {error}")
-        for value in metadata:
+        for _keyword, text in sorted(metadata, key=lambda item: _KEYWORD_PRIORITY.get(item[0], 2)):
+            value = self._card_json(text)
+            if value is None:
+                continue
             try:
                 json.loads(value)
             except json.JSONDecodeError:
@@ -73,23 +80,36 @@ class PNGCharacterParser:
             return card
         return self._invalid(content, source_name, "PNG has no embedded JSON character metadata", DiagnosticCode.MISSING_REQUIRED_FIELD)
 
-    def _text(self, chunk_type: bytes, data: bytes, budget: int) -> str | None:
-        """Decode one text chunk, never producing more than ``budget`` bytes."""
+    @staticmethod
+    def _card_json(text: str) -> str | None:
+        """Return card JSON from raw JSON text or from Base64, as `chara` cards store it."""
+        stripped = text.strip()
+        if stripped.startswith("{"):
+            return stripped
+        try:
+            decoded = base64.b64decode("".join(stripped.split()), validate=True)
+            return decoded.decode("utf-8")
+        except (binascii.Error, UnicodeDecodeError):
+            return None
+
+    def _text(self, chunk_type: bytes, data: bytes, budget: int) -> tuple[str, str] | None:
+        """Decode one text chunk to (keyword, text), never producing more than ``budget`` bytes."""
+        keyword, _, rest = data.partition(b"\x00")
         if chunk_type == b"tEXt":
-            _, _, raw = data.partition(b"\x00")
+            raw = rest
         elif chunk_type == b"iTXt":
             parts = data.split(b"\x00", 5)
             if len(parts) != 6:
                 return None
             raw = parts[5]
         else:
-            _, _, compressed = data.partition(b"\x00")
-            if not compressed.startswith(b"\x00"):
+            if not rest.startswith(b"\x00"):
                 return None
-            raw = self._inflate(compressed[1:], budget)
+            raw = self._inflate(rest[1:], budget)
         if len(raw) > budget:
             raise ValueError("embedded text is too large")
-        return raw.decode("utf-8" if chunk_type == b"iTXt" else "latin-1")
+        text = raw.decode("utf-8" if chunk_type == b"iTXt" else "latin-1")
+        return keyword.decode("latin-1").lower(), text
 
     def _inflate(self, compressed: bytes, budget: int) -> bytes:
         decompressor = zlib.decompressobj()

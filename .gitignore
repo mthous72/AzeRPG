@@ -11,3 +11,6 @@ build/
 .vscode/
 .vs/
 .DS_Store
+*.db
+*.db-journal
+*.egg-info/

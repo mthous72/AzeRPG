@@ -35,6 +35,21 @@ jobs:
           name: first-session-smoke
           path: backend/first-session-smoke.txt
 
+  backend-windows:
+    # Path and file-URL handling differs on Windows; run the backend tests there too.
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: pytest
+
   client:
     runs-on: ubuntu-latest
     steps:

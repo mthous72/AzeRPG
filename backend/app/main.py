@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -38,6 +39,7 @@ from .domain.schemas import (
     SessionRecap,
     Snapshot,
     Turn,
+    TurnOutcome,
 )
 from .engine.beat_transitions import BeatTransitionEngine
 from .engine.campaign_context import CampaignContextLoader
@@ -54,6 +56,7 @@ from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.mock import MockLLMProvider
 from .providers.openrouter import OpenRouterLLMProvider
 from .providers.protocol import LLMProvider
+from .resources.sx5 import load_sx5
 from .storage.characters import CharacterRepository
 from .storage.database import Database
 from .storage.models import CampaignRecord, TurnRecord
@@ -504,6 +507,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
                     yield f"event: complete\ndata: {json.dumps({'turn_id': str(stored.id)})}\n\n"
 
                 return StreamingResponse(replay(), media_type="text/event-stream")
+        try:
+            # Warm the SX-5 cache in a worker thread: the first fetch of a remote
+            # source is blocking I/O and must not stall the event loop. The
+            # prompt builder below then reads the cached framework.
+            await asyncio.to_thread(load_sx5, settings.sx5_source_url, settings.sx5_sha256)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(
+                status_code=503, detail="SX-5 framework is unavailable"
+            ) from exc
         provider: LLMProvider | None = app.state.llm_provider
         if settings.provider_mode == "backend":
             if settings.environment in {"production", "prod"} and http_request.url.scheme != "https":
@@ -575,11 +587,13 @@ def create_app(database_url: str | None = None) -> FastAPI:
                     "applied_update_ids": applied_update_ids,
                     "request_fingerprint": request_fingerprint,
                     "rules_results": rule_results,
+                    # Validated models, so each outcome gets its id once and the
+                    # id is persisted; raw dicts would get a new id on every load.
                     "outcomes": [
-                        {
-                            "kind": "rule_check",
-                            "payload": result.model_dump(mode="json"),
-                        }
+                        TurnOutcome(
+                            kind="rule_check",
+                            payload=result.model_dump(mode="json"),
+                        )
                         for result in rule_results
                     ],
                 }
@@ -817,6 +831,3 @@ def create_app(database_url: str | None = None) -> FastAPI:
         return updated
 
     return app
-
-
-app = create_app()
