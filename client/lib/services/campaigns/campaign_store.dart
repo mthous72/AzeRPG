@@ -94,10 +94,22 @@ abstract interface class CampaignStore {
 Future<Map<String, dynamic>?> readDefaultPromptSettings(
     SettingsRepository? settings) async {
   try {
-    return await settings
-        ?.read<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+    return await loadDefaultPromptSettings(settings);
   } catch (_) {
     // Settings are optional; a campaign without them uses engine defaults.
     return null;
   }
+}
+
+/// Like [readDefaultPromptSettings], but a read error is thrown. Settings
+/// saved before #159 are read from their old key and converted.
+Future<Map<String, dynamic>?> loadDefaultPromptSettings(
+    SettingsRepository? settings) async {
+  if (settings == null) return null;
+  final current = await settings
+      .read<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+  if (current != null) return current;
+  final legacy = await settings
+      .read<Map<String, dynamic>>(legacyCampaignPromptSettingsKey);
+  return legacy == null ? null : unsetLegacyModelDefaults(legacy);
 }

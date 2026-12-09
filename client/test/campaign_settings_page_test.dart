@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart'
+    show loadDefaultPromptSettings;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -161,10 +163,53 @@ void main() {
 
     final sent = body!['prompt_settings'] as Map<String, dynamic>;
     expect(sent['world_rules'], 'Magic costs blood');
+    // Unset model settings are sent as null: the server's settings apply.
     expect(sent['model_settings'], {
-      'model': 'openai/gpt-4o-mini',
-      'temperature': 0.7,
-      'max_output_tokens': 2048,
+      'model': null,
+      'temperature': null,
+      'max_output_tokens': null,
+    });
+  });
+
+  test('settings saved before #159 keep meaning "use the default"', () async {
+    // The old key held the defaults explicitly; equal values meant "unset".
+    final repository = MemorySettingsRepository()
+      ..values[legacyCampaignPromptSettingsKey] = {
+        'world_rules': 'Magic costs blood',
+        'model_settings': {
+          'model': 'openai/gpt-4o-mini',
+          'temperature': 0.9,
+          'max_output_tokens': 2048,
+        },
+      };
+
+    final loaded = await loadDefaultPromptSettings(repository);
+
+    expect(loaded!['world_rules'], 'Magic costs blood');
+    expect(loaded['model_settings'], {
+      'model': null,
+      'temperature': 0.9,
+      'max_output_tokens': null,
+    });
+  });
+
+  test('a value equal to the default is kept as the player\'s choice',
+      () async {
+    final repository = MemorySettingsRepository()
+      ..values[defaultCampaignPromptSettingsKey] = const CampaignPromptSettings(
+        modelSettings: CampaignModelSettings(
+          model: defaultModel,
+          temperature: defaultTemperature,
+          maxOutputTokens: defaultMaxOutputTokens,
+        ),
+      ).toJson();
+
+    final loaded = await loadDefaultPromptSettings(repository);
+
+    expect(loaded!['model_settings'], {
+      'model': defaultModel,
+      'temperature': defaultTemperature,
+      'max_output_tokens': defaultMaxOutputTokens,
     });
   });
 
