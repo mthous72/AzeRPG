@@ -1,43 +1,61 @@
 import '../diagnostic_logger.dart';
 import '../local_database.dart';
 import '../local_recap.dart';
+import 'turn_provider.dart';
 
 /// Turns, snapshots and recaps kept in the local database, shared by the
 /// offline and direct providers.
 class LocalTurnStore {
   LocalTurnStore(
-    LocalDatabase database, {
+    LocalDatabaseApi database, {
     required this.recapLabel,
     this.recapSeed = 0,
     DiagnosticLogger? logger,
-  })  : _turns = LocalTurnRepository(database),
-        _snapshots = LocalSnapshotRepository(database),
+  })  : _database = database,
+        _turns = LocalTurnRepository(database),
         _recaps = LocalRecapRepository(database),
-        _campaigns = LocalCampaignRepository(database),
-        _characters = LocalCharacterRepository(database),
         _logger = logger ?? const DiagnosticLogger();
 
   /// Starts each recap, such as "Offline recap".
   final String recapLabel;
   final int recapSeed;
 
+  final LocalDatabaseApi _database;
   final TurnRepository _turns;
-  final SnapshotRepository _snapshots;
   final RecapRepository _recaps;
-  final CampaignRepository _campaigns;
-  final CharacterRepository _characters;
   final DiagnosticLogger _logger;
 
   Future<List<Map<String, dynamic>>> listTurns(String campaignId) =>
       _turns.listForCampaign(campaignId);
 
-  Future<Map<String, dynamic>?> campaign(String campaignId) async =>
-      findById(await _campaigns.list(), campaignId);
+  Future<Map<String, dynamic>?> campaign(String campaignId) =>
+      _database.get('campaigns', campaignId);
 
-  Future<List<Map<String, dynamic>>> characters() => _characters.list();
+  /// The character with [id], or null when there is none or [id] is not
+  /// an ID.
+  Future<Map<String, dynamic>?> character(Object? id) async =>
+      id is String ? _database.get('characters', id) : null;
+
+  /// The narration of the turn in [existing] already saved as [turnId], as
+  /// the event to replay, or null when there is none. A retry of a turn
+  /// that finished replays it rather than playing (and saving) it again;
+  /// [trace] records that.
+  TurnEvent? replay(
+      TurnTrace trace, List<Map<String, dynamic>> existing, String? turnId) {
+    if (turnId == null) return null;
+    for (final saved in existing) {
+      if (saved['id'] != turnId) continue;
+      trace
+        ..savedTurnId = turnId
+        ..replayed = true;
+      return TurnEvent.narration(saved['narration'] as String? ?? '');
+    }
+    return null;
+  }
 
   /// Saves a played turn after [existing], its snapshot, and the campaign's
-  /// updated recap.
+  /// updated recap, in one transaction: a turn is never saved without its
+  /// restore point.
   Future<void> saveTurn({
     required String campaignId,
     required List<Map<String, dynamic>> existing,
@@ -53,14 +71,27 @@ class LocalTurnStore {
       'player_input': playerInput,
       'narration': narration,
     };
-    final recap = await _storeRecap(campaignId, [...existing, turn]);
-    await _turns.save({...turn, 'recap': recap});
-    await _snapshots.save({
-      'id': 'snapshot-$id',
-      'campaign_id': campaignId,
-      'sequence': sequence,
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    final recap = LocalRecap.build([...existing, turn],
+        label: recapLabel, seed: recapSeed);
+    await _database.applyChanges(LocalChanges(rows: [
+      (table: 'turns', id: id, payload: {...turn, 'recap': recap}),
+      (
+        table: 'snapshots',
+        id: 'snapshot-$id',
+        payload: {
+          'id': 'snapshot-$id',
+          'campaign_id': campaignId,
+          'sequence': sequence,
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        },
+      ),
+      (
+        table: 'recaps',
+        id: campaignId,
+        payload: LocalRecapRepository.payload(
+            campaignId, StoredRecap(summary: recap, throughSequence: sequence)),
+      ),
+    ]));
   }
 
   /// The stored recap when it covers the latest turn; otherwise one built
@@ -91,13 +122,5 @@ class LocalTurnStore {
       }
     }
     return summary;
-  }
-
-  static Map<String, dynamic>? findById(
-      List<Map<String, dynamic>> rows, Object? id) {
-    for (final row in rows) {
-      if (row['id'] == id) return row;
-    }
-    return null;
   }
 }
