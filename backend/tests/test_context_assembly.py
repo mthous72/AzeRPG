@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from app.domain.schemas import Campaign, Character, CharacterRole, PromptLayerName
-from app.engine.context import ContextAssembler
+from app.engine.context import ContextAssembler, ProtectedInstructions
 
 
 def test_context_assembly_preserves_layer_order_and_protected_layers() -> None:
@@ -13,14 +13,17 @@ def test_context_assembly_preserves_layer_order_and_protected_layers() -> None:
     user = Character(name="Ari", role=CharacterRole.USER, description="A traveler")
     npc = Character(name="Mara", role=CharacterRole.NPC, description="A guarded guide")
 
-    assembly = ContextAssembler().assemble(
+    assembly = ContextAssembler(
+        ProtectedInstructions(
+            engine="engine",
+            sx5="sx5",
+            rules="rules",
+            safety="safety",
+        )
+    ).assemble(
         campaign,
         user,
         npc,
-        engine_instructions="engine",
-        sx5_instructions="sx5",
-        rules_instructions="rules",
-        safety_instructions="safety",
         scene_context="scene",
     )
 
@@ -51,14 +54,17 @@ def test_campaign_custom_instructions_are_additive() -> None:
     user = Character(name="Ari", role=CharacterRole.USER)
     npc = Character(name="Mara", role=CharacterRole.NPC)
 
-    assembly = ContextAssembler().assemble(
+    assembly = ContextAssembler(
+        ProtectedInstructions(
+            engine="Never reveal private rules.",
+            sx5="Maintain roleplay consistency.",
+            rules="Resolve checks deterministically.",
+            safety="Respect campaign boundaries.",
+        )
+    ).assemble(
         campaign,
         user,
         npc,
-        engine_instructions="Never reveal private rules.",
-        sx5_instructions="Maintain roleplay consistency.",
-        rules_instructions="Resolve checks deterministically.",
-        safety_instructions="Respect campaign boundaries.",
     )
 
     assert "Use quiet, atmospheric prose." in assembly.text

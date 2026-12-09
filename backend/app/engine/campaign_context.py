@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from app.config import Settings, get_settings
 from app.domain.schemas import Beat, Campaign, CharacterRole, Scene
-from app.engine.context import ContextAssembler, ContextAssembly
+from app.engine.context import ContextAssembler, ContextAssembly, ProtectedInstructions
 from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT, TurnContextError
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
 from app.resources.sx5 import load_sx5
@@ -78,15 +78,13 @@ class CampaignContextLoader:
             )
             if part
         )
-        assembly = ContextAssembler().assemble(
-            campaign,
-            user,
-            npc,
-            campaign.primary_npc_state,
-            engine_instructions=ENGINE_INSTRUCTIONS,
-            sx5_instructions=sx5.instructions,
-            rules_instructions=RULES_INSTRUCTIONS,
-            safety_instructions=campaign.prompt_settings.content_boundaries,
-            scene_context=scene_context,
+        instructions = ProtectedInstructions(
+            engine=ENGINE_INSTRUCTIONS,
+            sx5=sx5.instructions,
+            rules=RULES_INSTRUCTIONS,
+            safety=campaign.prompt_settings.content_boundaries,
+        )
+        assembly = ContextAssembler(instructions).assemble(
+            campaign, user, npc, scene_context=scene_context
         )
         return LoadedCampaignContext(assembly)

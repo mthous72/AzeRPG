@@ -36,30 +36,40 @@ class ContextAssembly:
         )
 
 
+@dataclass(frozen=True)
+class ProtectedInstructions:
+    """The protected layers' text: sent as the system message, never edited by players."""
+
+    engine: str
+    sx5: str
+    rules: str
+    safety: str
+
+
 class ContextAssembler:
+    def __init__(self, instructions: ProtectedInstructions) -> None:
+        self.instructions = instructions
+
     def assemble(
         self,
         campaign: Campaign,
         user_character: Character,
         primary_npc: Character,
-        npc_state: NPCState | None = None,
         *,
-        engine_instructions: str,
-        sx5_instructions: str,
-        rules_instructions: str,
-        safety_instructions: str,
         scene_context: str = "",
     ) -> ContextAssembly:
+        """The prompt layers for a turn; the NPC state comes from the campaign."""
         settings = campaign.prompt_settings
+        instructions = self.instructions
         layers = (
             PromptLayer(
                 name=PromptLayerName.ENGINE,
-                content=engine_instructions,
+                content=instructions.engine,
                 protected=True,
             ),
             PromptLayer(
                 name=PromptLayerName.SX5,
-                content=sx5_instructions,
+                content=instructions.sx5,
                 protected=True,
             ),
             PromptLayer(
@@ -78,17 +88,19 @@ class ContextAssembler:
             ),
             PromptLayer(
                 name=PromptLayerName.CHARACTER,
-                content=self._character_layer(user_character, primary_npc, npc_state),
+                content=self._character_layer(
+                    user_character, primary_npc, campaign.primary_npc_state
+                ),
             ),
             PromptLayer(name=PromptLayerName.SCENE, content=scene_context),
             PromptLayer(
                 name=PromptLayerName.RULES,
-                content=rules_instructions,
+                content=instructions.rules,
                 protected=True,
             ),
             PromptLayer(
                 name=PromptLayerName.SAFETY,
-                content=safety_instructions,
+                content=instructions.safety,
                 protected=True,
             ),
         )

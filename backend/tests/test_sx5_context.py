@@ -2,7 +2,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.domain.schemas import Campaign, Character, CharacterRole, Memory, NPCState, Visibility
-from app.engine.context import ContextAssembler
+from app.engine.context import ContextAssembler, ProtectedInstructions
 from app.resources.sx5 import load_sx5
 
 
@@ -16,23 +16,29 @@ def test_sx5_layer_is_protected_and_deterministic() -> None:
     user = Character(name="Ari", role=CharacterRole.USER, description="A traveler")
     npc = Character(name="Mara", role=CharacterRole.NPC, description="A guarded guide")
 
-    first = ContextAssembler().assemble(
+    first = ContextAssembler(
+        ProtectedInstructions(
+            engine="engine",
+            sx5=load_sx5().instructions,
+            rules="rules",
+            safety="safety",
+        )
+    ).assemble(
         campaign,
         user,
         npc,
-        engine_instructions="engine",
-        sx5_instructions=load_sx5().instructions,
-        rules_instructions="rules",
-        safety_instructions="safety",
     )
-    second = ContextAssembler().assemble(
+    second = ContextAssembler(
+        ProtectedInstructions(
+            engine="engine",
+            sx5=load_sx5().instructions,
+            rules="rules",
+            safety="safety",
+        )
+    ).assemble(
         campaign,
         user,
         npc,
-        engine_instructions="engine",
-        sx5_instructions=load_sx5().instructions,
-        rules_instructions="rules",
-        safety_instructions="safety",
     )
 
     assert first.text == second.text
@@ -55,15 +61,18 @@ def test_context_excludes_director_private_npc_memories() -> None:
             Memory(content="The NPC remembers the greeting.", visibility=Visibility.PLAYER),
         ],
     )
-    assembly = ContextAssembler().assemble(
+    campaign.primary_npc_state = state
+    assembly = ContextAssembler(
+        ProtectedInstructions(
+            engine="engine",
+            sx5=load_sx5().instructions,
+            rules="rules",
+            safety="safety",
+        )
+    ).assemble(
         campaign,
         Character(name="Ari", role=CharacterRole.USER),
         Character(name="Mara", role=CharacterRole.NPC),
-        npc_state=state,
-        engine_instructions="engine",
-        sx5_instructions=load_sx5().instructions,
-        rules_instructions="rules",
-        safety_instructions="safety",
     )
 
     assert "The NPC remembers the greeting." in assembly.text

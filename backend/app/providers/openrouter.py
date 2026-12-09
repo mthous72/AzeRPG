@@ -9,8 +9,7 @@ from typing import Any
 
 import httpx
 
-from app.config import Settings
-from app.domain.schemas import DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_MODEL, DEFAULT_TEMPERATURE
+from app.config import OpenRouterOptions, Settings
 from app.observability import log_event
 from app.providers.protocol import ProviderError, TurnPrompt
 
@@ -60,37 +59,15 @@ class OpenRouterLLMProvider:
     def __init__(
         self,
         api_key: str,
+        options: OpenRouterOptions | None = None,
         *,
-        base_url: str = "https://openrouter.ai/api/v1",
-        model: str = DEFAULT_MODEL,
-        temperature: float = DEFAULT_TEMPERATURE,
-        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
-        timeout: float = 30.0,
-        retries: int = 2,
         client: httpx.AsyncClient | None = None,
         mode: str = "direct",
     ) -> None:
         if not api_key.strip():
             raise ValueError("OpenRouter API key is required")
-        if not base_url.strip():
-            raise ValueError("OpenRouter base URL is required")
-        if not model.strip():
-            raise ValueError("OpenRouter model is required")
-        if not 0 <= temperature <= 2:
-            raise ValueError("temperature must be between 0 and 2")
-        if max_output_tokens <= 0:
-            raise ValueError("max_output_tokens must be positive")
-        if timeout <= 0:
-            raise ValueError("timeout must be positive")
-        if retries < 0:
-            raise ValueError("retries cannot be negative")
         self.api_key = api_key
-        self.base_url = base_url.rstrip("/")
-        self.model = model
-        self.temperature = temperature
-        self.max_output_tokens = max_output_tokens
-        self.timeout = timeout
-        self.retries = retries
+        self.options = options or OpenRouterOptions()
         self._client = client
         # How the key reached the server, for logs: "direct" (server key) or
         # "backend" (the player's key, sent with the request).
@@ -99,16 +76,7 @@ class OpenRouterLLMProvider:
     @classmethod
     def from_settings(cls, settings: Settings, api_key: str) -> "OpenRouterLLMProvider":
         """A provider configured from the server settings, using `api_key`."""
-        return cls(
-            api_key,
-            base_url=settings.openrouter_base_url,
-            model=settings.openrouter_model,
-            temperature=settings.openrouter_temperature,
-            max_output_tokens=settings.openrouter_max_output_tokens,
-            timeout=settings.openrouter_timeout,
-            retries=settings.openrouter_retries,
-            mode=settings.provider_mode,
-        )
+        return cls(api_key, settings.openrouter_options, mode=settings.provider_mode)
 
     def request_body(self, prompt: TurnPrompt) -> dict[str, Any]:
         """Build the chat-completions body: role-separated messages and model settings."""
@@ -116,10 +84,11 @@ class OpenRouterLLMProvider:
             {"role": message.role, "content": message.content} for message in prompt.messages
         ]
         overrides = prompt.model
+        options = self.options
         return {
-            "model": overrides.model if overrides else self.model,
-            "temperature": overrides.temperature if overrides else self.temperature,
-            "max_tokens": overrides.max_output_tokens if overrides else self.max_output_tokens,
+            "model": overrides.model if overrides else options.model,
+            "temperature": overrides.temperature if overrides else options.temperature,
+            "max_tokens": overrides.max_output_tokens if overrides else options.max_output_tokens,
             "stream": True,
             "messages": messages,
         }
@@ -137,16 +106,16 @@ class OpenRouterLLMProvider:
         outcome = "cancelled"
         error_code: str | None = None
         owns_client = self._client is None
-        client = self._client or httpx.AsyncClient(timeout=self.timeout)
+        client = self._client or httpx.AsyncClient(timeout=self.options.timeout)
         try:
-            for attempt in range(self.retries + 1):
+            for attempt in range(self.options.retries + 1):
                 stats.attempt = attempt
                 try:
                     async with aclosing(self._attempt(client, body, stats)) as chunks:
                         async for chunk in chunks:
                             yield chunk
                 except _Retryable as retry:
-                    if attempt >= self.retries:
+                    if attempt >= self.options.retries:
                         raise retry.error from retry.__cause__
                     await self._backoff(attempt)
                     continue
@@ -194,7 +163,7 @@ class OpenRouterLLMProvider:
         try:
             async with client.stream(
                 "POST",
-                f"{self.base_url}/chat/completions",
+                f"{self.options.base_url.rstrip('/')}/chat/completions",
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json",
