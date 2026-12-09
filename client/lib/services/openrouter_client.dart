@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'json_http.dart';
 import 'secure_key_store.dart';
 import 'sse_parser.dart';
 
@@ -271,16 +272,15 @@ class OpenRouterClient {
   }
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
-    try {
-      final response = await request().timeout(timeout);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const OpenRouterException('OpenRouter request failed');
-      }
-      return response;
-    } on OpenRouterException {
-      rethrow;
-    } catch (_) {
-      throw const OpenRouterException('Unable to reach OpenRouter');
+    final response = await sendWithTimeout(
+      request,
+      timeout: timeout,
+      anyError: true,
+      onFailure: (_) => const OpenRouterException('Unable to reach OpenRouter'),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw const OpenRouterException('OpenRouter request failed');
     }
+    return response;
   }
 }

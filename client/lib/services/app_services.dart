@@ -1,6 +1,8 @@
 import 'package:http/http.dart' as http;
 
 import 'campaign_api_client.dart';
+import 'campaigns/http_campaign_store.dart';
+import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
@@ -67,11 +69,17 @@ class AppServices {
     httpClient: httpClient,
   );
 
-  late final CampaignApiClient campaignApi = CampaignApiClient(
-    baseUrl: baseUrl,
-    httpClient: httpClient,
-    localDatabase: campaignStorage,
-    settingsRepository: settingsRepository,
+  /// The local store in offline and direct modes, the backend otherwise.
+  late final CampaignApiClient campaignApi = CampaignApiClient.withStore(
+    switch (campaignStorage) {
+      final database? =>
+        LocalCampaignStore.fromDatabase(database, settings: settingsRepository),
+      null => HttpCampaignStore(
+          baseUrl: baseUrl,
+          httpClient: httpClient,
+          settings: settingsRepository,
+        ),
+    },
   );
 
   late final TurnStreamClient turnStream = TurnStreamClient(
