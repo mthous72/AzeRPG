@@ -311,8 +311,13 @@ def test_transient_failure_is_retried_with_the_same_key(backend: Callable[..., B
 
 
 def test_concurrent_players_each_use_their_own_key(backend: Callable[..., Backend]) -> None:
+    # Neither upstream call answers until both are in flight, so the two
+    # turns really overlap instead of probably overlapping.
+    both_in_flight = asyncio.Barrier(2)
+
     async def by_key(request: httpx.Request) -> httpx.Response:
-        await asyncio.sleep(0.01)  # overlap the two requests
+        async with asyncio.timeout(5):
+            await both_in_flight.wait()
         player = "first" if request.headers["Authorization"] == f"Bearer {KEY}" else "second"
         return _reply(f"Reply for the {player} player.")
 

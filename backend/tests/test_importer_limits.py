@@ -14,7 +14,10 @@ from app.importers.markdown_character import MarkdownCharacterParser
 from app.importers.png_character import MAX_TEXT_BYTES, MAX_TEXT_CHUNKS, PNGCharacterParser
 from app.main import create_app
 
-TIME_LIMIT_SECONDS = 2.0
+# A generous ceiling: these inputs take well under a second when parsing is
+# linear and minutes when it is quadratic, so a slow or busy machine does not
+# fail the test, but a regression still does.
+TIME_LIMIT_SECONDS = 10.0
 T = TypeVar("T")
 
 
