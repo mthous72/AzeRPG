@@ -10,6 +10,7 @@ import 'openrouter_client.dart';
 import 'portable/campaign_porter.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
+import 'settings/default_prompt_settings_store.dart';
 import 'turn_stream_client.dart';
 
 /// The services the app's pages share, built once at startup.
@@ -65,6 +66,14 @@ class AppServices {
   /// campaigns get them too. Null when the build has no local storage.
   late final SettingsRepository? settingsRepository = switch (localDatabase) {
     final database? => LocalSettingsRepository(database),
+    null => null,
+  };
+
+  /// The default settings new campaigns copy, or null when the build has
+  /// no local storage.
+  late final DefaultPromptSettingsStore? defaultPromptSettings =
+      switch (settingsRepository) {
+    final settings? => DefaultPromptSettingsStore(settings),
     null => null,
   };
 
