@@ -118,9 +118,19 @@ class LocalCampaignStore implements CampaignStore {
     required Map<String, dynamic> character,
     required String expectedRole,
   }) async {
+    final store = _characterStore;
+    // The checks the backend makes on save.
+    if (character['role'] != expectedRole) {
+      throw const CampaignApiException(
+          'Character role does not match the selected slot');
+    }
+    final name = character['name'];
+    if (name is! String || isUnnamedCharacter(name)) {
+      throw const CampaignApiException('Character name is required');
+    }
     final id = character['id'] as String? ?? newLocalId();
     final saved = Map<String, dynamic>.from(character)..['id'] = id;
-    await _characterStore.save(saved);
+    await store.save(saved);
     return saved;
   }
 

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -24,6 +25,11 @@ from app.engine.turns import TurnGenerationError
 from .models import CampaignRecord
 from .repositories import CampaignRepository
 from .turns import TurnRepository
+
+logger = logging.getLogger("azerpg.turns")
+
+# The proposal types a turn can apply. Others are skipped and logged.
+NPC_STATE_PROPOSAL = "npc_state"
 
 
 def request_fingerprint(body: dict[str, Any]) -> str:
@@ -136,16 +142,28 @@ class TurnApplicationService:
 
     @staticmethod
     def _apply_npc_proposals(turn: Turn, state: NPCState) -> tuple[NPCState, list[UUID]]:
+        """The NPC state after `turn`'s proposals, and the IDs of the proposals applied.
+
+        Each applied ID is the proposal's own, so a reader of the turn can
+        match it to the entry in `proposed_updates`.
+        """
         applied: list[UUID] = []
         for proposal in turn.proposed_updates:
-            if proposal.type != "npc_state":
+            if proposal.type != NPC_STATE_PROPOSAL:
+                logger.warning(
+                    "turn proposal skipped: unsupported type %r (proposal %s, turn %s)",
+                    proposal.type,
+                    proposal.id,
+                    turn.id,
+                )
                 continue
             npc_proposal = NPCStateUpdateProposal(
+                id=proposal.id,
                 updates=proposal.payload,
                 source=proposal.source,
                 reason=proposal.reason or "accepted turn outcome",
                 status=NPCProposalStatus.APPROVED,
             )
             state = NPCStateEngine().apply(state, npc_proposal)
-            applied.append(npc_proposal.id)
+            applied.append(proposal.id)
         return state, applied
