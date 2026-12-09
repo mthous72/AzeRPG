@@ -81,11 +81,13 @@ These codes are stable: dashboards and the client may depend on them.
 | `provider_stream_error` | OpenRouter reported an error inside the stream. | Upstream fault mid-reply. |
 | `provider_unexpected` | An unclassified error inside the OpenRouter provider. | A bug; check `error_type`. |
 | `provider_failed` | A non-OpenRouter provider raised an unclassified error. | A bug, or a test provider. |
+| `context_character_missing` | The campaign's player character or primary NPC could not be loaded. The provider was not called. | The character was deleted, or its role changed. The prompt preview answers 409. |
+| `context_sx5_unavailable` | The SX-5 framework could not be loaded while building the prompt. The provider was not called. | Framework source unreachable or its checksum changed. The prompt preview answers 503. |
 | `model_empty_reply` | The provider returned no text at all. | Upstream fault. |
 | `model_invalid_output` | The reply looked like JSON but was not a valid turn. | The model ignored the output contract. |
 | `model_invalid_update` | A proposed state update failed validation. | The model proposed an invalid NPC change. |
 | `turn_id_conflict` | A turn ID was reused for a different action. | Client bug. |
-| `turn_in_progress` | The same turn was being saved twice at once. | A retry raced the original request. |
+| `turn_in_progress` | Another request saved a turn with the same ID first. | A retry raced the original request. |
 | `turn_unexpected` | Any other failure while finishing a turn. | A bug; check `error_type`. |
 | `turn_failed` | A turn error raised without a more specific code. | A bug: every raise site should set a code. |
 

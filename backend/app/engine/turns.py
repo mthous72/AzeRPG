@@ -24,6 +24,21 @@ class TurnGenerationError(RuntimeError):
         self.code = code
 
 
+class TurnContextError(ValueError):
+    """The campaign's context for a turn cannot be loaded.
+
+    Raised while building a turn's prompt, before the provider is called.
+    The message is shown to the player; ``code`` is the turn error code.
+    """
+
+    CHARACTER_MISSING = "context_character_missing"
+    SX5_UNAVAILABLE = "context_sx5_unavailable"
+
+    def __init__(self, message: str, *, code: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 # Appended to every turn prompt so models know how to return state proposals.
 STRUCTURED_OUTPUT_CONTRACT = """\
 Respond with exactly one JSON object and nothing else: no Markdown and no code fences.
@@ -66,7 +81,7 @@ def parse_provider_response(raw: str) -> tuple[str, list[dict[str, Any]]]:
         return raw, []
     try:
         payload = json.loads(body, strict=False)
-    except (json.JSONDecodeError, RecursionError) as exc:
+    except (ValueError, RecursionError) as exc:  # ValueError: invalid JSON or a number too long
         raise TurnGenerationError(
             "The model returned an invalid structured response", code=INVALID_OUTPUT
         ) from exc
@@ -289,8 +304,14 @@ class TurnGenerator:
     ) -> AsyncIterator[str]:
         chunks: list[str] = []
         visible = NarrationStream()
+        # Built before the provider is called, so a campaign whose context
+        # cannot be loaded is reported as that, not as a provider failure.
         try:
-            async for chunk in self.provider.stream(self.prompt_builder(campaign, player_input)):
+            prompt = self.prompt_builder(campaign, player_input)
+        except TurnContextError as exc:
+            raise TurnGenerationError(str(exc), code=exc.code) from exc
+        try:
+            async for chunk in self.provider.stream(prompt):
                 chunks.append(chunk)
                 text = visible.feed(chunk)
                 if text:
@@ -310,31 +331,39 @@ class TurnGenerator:
             raise TurnGenerationError(
                 "turn generation returned no narration", code="model_empty_reply"
             )
-        try:
-            narration, proposals = parse_provider_response("".join(chunks))
-            if narration != visible.emitted:
-                # For example a duplicated "narration" key: never save text
-                # that differs from what the player was shown.
-                raise TurnGenerationError(
-                    "The model returned an invalid structured response", code=INVALID_OUTPUT
-                )
-            self.apply_turn(
-                Turn(
-                    id=turn_id or uuid4(),
-                    campaign_id=campaign.id,
-                    player_input=player_input,
-                    narration=narration,
-                    proposed_updates=[
-                        TurnProposal.model_validate(proposal) for proposal in proposals
-                    ],
-                )
-            )
-        except TurnGenerationError:
-            raise
-        except ValueError as exc:
-            # Includes pydantic ValidationError. The message can quote model
-            # output, so it is logged by type only and never sent to the client.
-            logger.warning("turn rejected: invalid model proposal (%s)", type(exc).__name__)
+        narration, proposals = parse_provider_response("".join(chunks))
+        if narration != visible.emitted:
+            # For example a duplicated "narration" key: never save text
+            # that differs from what the player was shown.
             raise TurnGenerationError(
-                "The model returned an invalid turn update", code="model_invalid_update"
-            ) from exc
+                "The model returned an invalid structured response", code=INVALID_OUTPUT
+            )
+        try:
+            proposed = [TurnProposal.model_validate(proposal) for proposal in proposals]
+        except ValueError as exc:
+            raise invalid_update(exc) from exc
+        # Only the model's proposals are checked above. Failures while
+        # applying the turn raise their own TurnGenerationError (an NPC
+        # change the engine rejects is model_invalid_update); anything else
+        # is unexpected and reported as turn_unexpected.
+        self.apply_turn(
+            Turn(
+                id=turn_id or uuid4(),
+                campaign_id=campaign.id,
+                player_input=player_input,
+                narration=narration,
+                proposed_updates=proposed,
+            )
+        )
+
+
+def invalid_update(exc: Exception) -> TurnGenerationError:
+    """The error for a model proposal that failed validation.
+
+    The exception can quote model output, so it is logged by type only and
+    never sent to the client.
+    """
+    logger.warning("turn rejected: invalid model proposal (%s)", type(exc).__name__)
+    return TurnGenerationError(
+        "The model returned an invalid turn update", code="model_invalid_update"
+    )

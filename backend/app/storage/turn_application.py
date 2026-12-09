@@ -20,11 +20,11 @@ from app.domain.schemas import (
 )
 from app.engine.npc_state import NPCStateEngine
 from app.engine.rules import NarrativeCheckEngine
-from app.engine.turns import TurnGenerationError
+from app.engine.turns import TurnGenerationError, invalid_update
 
 from .models import CampaignRecord
 from .repositories import CampaignRepository
-from .turns import TurnRepository
+from .turns import TurnImmutableError, TurnRepository
 
 logger = logging.getLogger("azerpg.turns")
 
@@ -132,7 +132,8 @@ class TurnApplicationService:
             self.session.flush()
             campaigns.save(campaign.model_copy(update={"primary_npc_state": next_state}), commit=False)
             self.session.commit()
-        except (IntegrityError, ValueError) as exc:
+        except (IntegrityError, TurnImmutableError) as exc:
+            # A turn with this ID was saved by a concurrent request.
             self.session.rollback()
             raise TurnGenerationError(
                 "This turn is already being processed; reload to recover",
@@ -164,6 +165,10 @@ class TurnApplicationService:
                 reason=proposal.reason or "accepted turn outcome",
                 status=NPCProposalStatus.APPROVED,
             )
-            state = NPCStateEngine().apply(state, npc_proposal)
+            try:
+                state = NPCStateEngine().apply(state, npc_proposal)
+            except ValueError as exc:
+                # The engine rejects an update the model was not allowed to make.
+                raise invalid_update(exc) from exc
             applied.append(proposal.id)
         return state, applied
