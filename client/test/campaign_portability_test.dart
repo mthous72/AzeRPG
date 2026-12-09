@@ -1,0 +1,477 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/local_database_io.dart' as native;
+import 'package:azerpg_client/services/portable/campaign_bundle.dart';
+import 'package:azerpg_client/services/portable/campaign_porter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/app_storage.dart';
+import 'support/memory_database.dart';
+
+Map<String, dynamic> character(String id, String role, String name) => {
+      'id': id,
+      'name': name,
+      'role': role,
+      'description': '$name of the marsh',
+      'provenance': {
+        'source_format': 'png',
+        'source_name': '${name.toLowerCase()}.png',
+        'repair_status': 'repaired',
+      },
+      'extensions': {
+        'unmapped_fields': {'first_mes': 'Hello, traveller.'},
+        'depth_prompt': {'depth': 4},
+      },
+    };
+
+Map<String, dynamic> turn(String campaignId, int sequence,
+        {String prefix = 't'}) =>
+    {
+      'id': '$campaignId-$prefix$sequence',
+      'campaign_id': campaignId,
+      'sequence': sequence,
+      'player_input': 'act $sequence',
+      'narration': 'story $sequence',
+      'recap': 'recap through $sequence',
+    };
+
+/// Saves a campaign [id] with its two characters, [turns] turns with their
+/// snapshots, and a recap of them.
+Future<void> seedCampaign(LocalDatabaseApi db, String id,
+    {int turns = 2, String prefix = 't', String title = 'Marsh Lights'}) async {
+  await db.put('characters', '$id-pc', character('$id-pc', 'user', 'Mara'));
+  await db.put('characters', '$id-npc', character('$id-npc', 'npc', 'Oren'));
+  await db.put('campaigns', id, {
+    'id': id,
+    'title': title,
+    'premise': 'Lights over the marsh.',
+    'user_character_id': '$id-pc',
+    'primary_npc_id': '$id-npc',
+    'prompt_settings': {'tone': 'eerie'},
+  });
+  for (var i = 1; i <= turns; i++) {
+    final t = turn(id, i, prefix: prefix);
+    await db.put('turns', t['id'] as String, t);
+    await db.put('snapshots', 'snapshot-${t['id']}', {
+      'id': 'snapshot-${t['id']}',
+      'campaign_id': id,
+      'sequence': i,
+      'created_at': '2026-12-01T00:00:0${i}Z',
+    });
+  }
+  if (turns > 0) {
+    await db.put('recaps', id, {
+      'campaign_id': id,
+      'summary': 'Recap of $turns turns',
+      'through_sequence': turns,
+    });
+  }
+}
+
+final _settings = {
+  'tone': 'grim',
+  'model_settings': {'model': null, 'temperature': 1.1},
+};
+
+/// A file with [content] and a correct checksum, as if exported.
+Uint8List fileWith(Map<String, dynamic> content, {int version = 1}) =>
+    Uint8List.fromList(utf8.encode(canonicalJson({
+      'format': CampaignBundle.format,
+      'format_version': version,
+      'checksum': CampaignBundle.checksumOf(content),
+      'content': content,
+    })));
+
+Map<String, dynamic> contentOf(Uint8List bytes) =>
+    (jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>)['content']
+        as Map<String, dynamic>;
+
+void main() {
+  late MemoryDatabase phone;
+  late MemoryDatabase desktop;
+
+  setUp(() async {
+    phone = MemoryDatabase();
+    desktop = MemoryDatabase();
+    await seedCampaign(phone, 'c1');
+    await phone.put('characters', 'other', character('other', 'npc', 'Zed'));
+    await phone.putSetting(defaultCampaignPromptSettingsKey, _settings);
+    await phone.putSetting('campaign_list', '[{"id":"c1","title":"x"}]');
+    await phone.putSetting('campaign_history_c1', '{"messages":[]}');
+    await phone.putSetting('campaign_pending_c1', '{"input":"secret plan"}');
+  });
+
+  CampaignPorter porterOn(LocalDatabaseApi db) => CampaignPorter(db,
+      clock: () => DateTime.utc(2026, 12, 9, 12), newId: _ids());
+
+  Future<Uint8List> exportPhone([List<String> ids = const ['c1']]) =>
+      porterOn(phone).export(ids);
+
+  Future<ImportResult> importTo(LocalDatabaseApi db, Uint8List bytes,
+      {Map<String, ImportChoice> choices = const {}}) async {
+    final porter = porterOn(db);
+    return porter.apply(await porter.plan(CampaignBundle.decode(bytes)),
+        choices: choices);
+  }
+
+  group('export', () {
+    test(
+        'includes the campaign, its characters, turns, snapshots, recap '
+        'and default settings', () async {
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+
+      expect(campaign['campaign']['prompt_settings'], {'tone': 'eerie'});
+      expect([for (final c in campaign['characters']) c['id']],
+          ['c1-npc', 'c1-pc']);
+      final mara = (campaign['characters'] as List).last as Map;
+      expect(mara['provenance']['source_name'], 'mara.png');
+      expect(mara['extensions']['unmapped_fields']['first_mes'],
+          'Hello, traveller.');
+      expect([for (final t in campaign['turns']) t['sequence']], [1, 2]);
+      expect([for (final s in campaign['snapshots']) s['sequence']], [1, 2]);
+      expect(campaign['recap'],
+          {'summary': 'Recap of 2 turns', 'through_sequence': 2});
+      expect(
+          content['settings'], {defaultCampaignPromptSettingsKey: _settings});
+    });
+
+    test('leaves out private and device-only data', () async {
+      final text = utf8.decode(await exportPhone());
+
+      expect(text, isNot(contains('Zed')), reason: 'unrelated character');
+      expect(text, isNot(contains('campaign_list')));
+      expect(text, isNot(contains('campaign_history')));
+      expect(text, isNot(contains('secret plan')), reason: 'pending turn');
+    });
+
+    test('is deterministic and verifiable', () async {
+      final first = await exportPhone();
+      final second = await CampaignPorter(phone,
+              clock: () => DateTime.utc(2027), newId: _ids())
+          .export(['c1']);
+
+      expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
+      final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
+      expect(document['format'], 'azerpg-campaign-bundle');
+      expect(document['format_version'], 1);
+      expect(document['database_schema'], 3);
+      expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
+      expect(
+          document['checksum'], CampaignBundle.checksumOf(document['content']));
+      expect(first, await exportPhone(), reason: 'same data, same bytes');
+    });
+
+    test('refuses a campaign that is not on the device', () async {
+      expect(() => exportPhone(['missing']), throwsA(isA<BundleException>()));
+    });
+
+    test('refuses a campaign whose character is missing', () async {
+      phone.tables['characters']!.remove('c1-npc');
+      expect(
+          () => exportPhone(),
+          throwsA(isA<BundleException>().having((e) => e.message, 'message',
+              contains('one of its characters is missing'))));
+    });
+  });
+
+  group('round trip', () {
+    test('a new device gets every row and the default settings', () async {
+      final result = await importTo(desktop, await exportPhone());
+
+      expect(result.titles, ['Marsh Lights']);
+      expect(result.settingsImported, isTrue);
+      for (final table in ['campaigns', 'turns', 'snapshots', 'recaps']) {
+        expect(desktop.tables[table], phone.tables[table], reason: table);
+      }
+      expect(desktop.tables['characters']!.keys, {'c1-pc', 'c1-npc'});
+      expect(desktop.tables['characters']!['c1-pc'],
+          phone.tables['characters']!['c1-pc']);
+      expect(desktop.settings[defaultCampaignPromptSettingsKey], _settings);
+      expect(desktop.settings, isNot(contains('campaign_pending_c1')));
+      // And back again: the export from the new device has the same content.
+      expect(canonicalJson(contentOf(await porterOn(desktop).export(['c1']))),
+          canonicalJson(contentOf(await exportPhone())));
+    });
+
+    test('a device with its own default settings keeps them', () async {
+      await desktop.putSetting(defaultCampaignPromptSettingsKey, {'tone': 'x'});
+
+      final result = await importTo(desktop, await exportPhone());
+
+      expect(result.settingsImported, isFalse);
+      expect(desktop.settings[defaultCampaignPromptSettingsKey], {'tone': 'x'});
+    });
+
+    test('a character that differs from the device copy gets a new ID',
+        () async {
+      await desktop.put(
+          'characters', 'c1-pc', character('c1-pc', 'user', 'Local Mara'));
+
+      await importTo(desktop, await exportPhone());
+
+      expect(desktop.tables['characters']!['c1-pc']!['name'], 'Local Mara');
+      final campaign = desktop.tables['campaigns']!['c1']!;
+      expect(campaign['user_character_id'], isNot('c1-pc'));
+      expect(
+          desktop.tables['characters']![campaign['user_character_id']]!['name'],
+          'Mara');
+    });
+
+    test('a turn ID used by another campaign is not taken over', () async {
+      await seedCampaign(desktop, 'other');
+      await desktop.put('turns', 'c1-t1', {
+        ...turn('other', 3),
+        'id': 'c1-t1',
+      });
+
+      await importTo(desktop, await exportPhone());
+
+      expect(desktop.tables['turns']!['c1-t1']!['campaign_id'], 'other');
+      final imported = await desktop.listCampaignItems('turns', 'c1');
+      expect(
+          [for (final t in imported) t['narration']], ['story 1', 'story 2']);
+    });
+  });
+
+  group('invalid files', () {
+    Future<void> expectRefused(List<int> bytes, Matcher message) async {
+      await expectLater(
+          () => importTo(desktop, Uint8List.fromList(bytes)),
+          throwsA(isA<BundleException>()
+              .having((e) => e.message, 'message', message)));
+      expect(desktop.tables, isEmpty, reason: 'nothing was written');
+      expect(desktop.settings, isEmpty);
+    }
+
+    test('are refused before anything is written', () async {
+      await expectRefused(utf8.encode('not json'), contains('damaged'));
+      await expectRefused(utf8.encode('{"format":"other"}'),
+          contains('not an AzeRPG campaign export'));
+      await expectRefused(fileWith(contentOf(await exportPhone()), version: 2),
+          contains('newer version of AzeRPG'));
+      await expectRefused(
+          utf8.encode('{"format":"azerpg-campaign-bundle","format_version":1}'),
+          contains('incomplete'));
+    });
+
+    test('a changed or corrupted export fails its checksum', () async {
+      final text = utf8.decode(await exportPhone());
+      await expectRefused(utf8.encode(text.replaceFirst('story 2', 'story X')),
+          contains('checksum'));
+      final bytes = await exportPhone();
+      await expectRefused(
+          bytes.sublist(0, bytes.length - 40), contains('damaged'));
+    });
+
+    test('an incomplete campaign is refused with its problems named', () async {
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+      (campaign['characters'] as List).removeWhere((c) => c['role'] == 'npc');
+      (campaign['turns'] as List).removeAt(0);
+
+      await expectRefused(
+          fileWith(content),
+          allOf(contains('"Marsh Lights": is missing its primary NPC.'),
+              contains('not numbered 1 to 1')));
+    });
+
+    test('rows that do not belong are refused', () async {
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+      campaign['turns'][1]['campaign_id'] = 'elsewhere';
+      campaign['snapshots'][0]['sequence'] = 9;
+      campaign['recap']['through_sequence'] = 5;
+
+      await expectRefused(
+          fileWith(content),
+          allOf(
+              contains('turn 2 belongs to another campaign'),
+              contains('a snapshot of a turn it does not have'),
+              contains('a recap that does not match its turns')));
+    });
+
+    test('a failed write saves nothing', () async {
+      final bytes = await exportPhone();
+      desktop.failNextChanges = true;
+
+      await expectLater(importTo(desktop, bytes), throwsStateError);
+      expect(desktop.tables, isEmpty);
+    });
+  });
+
+  group('upgrades', () {
+    test('an export from before recaps and #159 settings is upgraded',
+        () async {
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+      campaign.remove('recap');
+      content['settings'] = {
+        legacyCampaignPromptSettingsKey: {
+          'tone': 'old',
+          'model_settings': {'model': 'openai/gpt-4o-mini', 'temperature': 0.9},
+        },
+      };
+
+      await importTo(desktop, fileWith(content));
+
+      expect(desktop.tables['recaps'], isNull);
+      expect(desktop.tables['turns']!.length, 2);
+      expect(desktop.settings[defaultCampaignPromptSettingsKey], {
+        'tone': 'old',
+        'model_settings': {'model': null, 'temperature': 0.9},
+      });
+    });
+  });
+
+  group('conflicts', () {
+    Future<ImportPlan> planOn(LocalDatabaseApi db, Uint8List bytes) =>
+        porterOn(db).plan(CampaignBundle.decode(bytes));
+
+    test('a new campaign needs no choice', () async {
+      final plan = await planOn(desktop, await exportPhone());
+
+      expect(plan.conflicts, isEmpty);
+      expect(plan.campaigns.single.choices, isEmpty);
+    });
+
+    test('merge adds the newer turns when the device has the earlier ones',
+        () async {
+      await seedCampaign(desktop, 'c1', turns: 1, title: 'Desktop title');
+      await seedCampaign(phone, 'c1', turns: 3);
+      final bytes = await exportPhone();
+
+      final planned = (await planOn(desktop, bytes)).conflicts.single;
+      expect(planned.canMerge, isTrue);
+      expect(planned.newTurns, 2);
+      expect(planned.suggested, ImportChoice.merge);
+      expect(planned.choices,
+          [ImportChoice.merge, ImportChoice.newCopy, ImportChoice.replace]);
+
+      await importTo(desktop, bytes);
+
+      final turns = await desktop.listCampaignItems('turns', 'c1');
+      expect([for (final t in turns) t['id']], ['c1-t1', 'c1-t2', 'c1-t3']);
+      expect((await desktop.listCampaignItems('snapshots', 'c1')).length, 3);
+      expect(desktop.tables['recaps']!['c1']!['through_sequence'], 3);
+      expect(desktop.tables['campaigns']!['c1']!['title'], 'Desktop title');
+    });
+
+    test('merge is not offered when the turns differ', () async {
+      await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
+
+      final planned =
+          (await planOn(desktop, await exportPhone())).conflicts.single;
+
+      expect(planned.canMerge, isFalse);
+      expect(planned.choices, [ImportChoice.newCopy, ImportChoice.replace]);
+      expect(planned.suggested, ImportChoice.newCopy);
+      await expectLater(
+          importTo(desktop, await exportPhone(),
+              choices: {'c1': ImportChoice.merge}),
+          throwsArgumentError);
+    });
+
+    test('keep both imports a separate copy with new IDs', () async {
+      await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
+      final before = jsonEncode(desktop.tables);
+
+      final result = await importTo(desktop, await exportPhone(),
+          choices: {'c1': ImportChoice.newCopy});
+
+      expect(result.titles, ['Marsh Lights (imported)']);
+      final copy = desktop.tables['campaigns']!.values
+          .singleWhere((c) => c['id'] != 'c1');
+      expect(copy['title'], 'Marsh Lights (imported)');
+      final turns = await desktop.listCampaignItems('turns', copy['id']);
+      expect([for (final t in turns) t['narration']], ['story 1', 'story 2']);
+      expect(desktop.tables['characters']![copy['primary_npc_id']]!['name'],
+          'Oren');
+      expect(desktop.tables['recaps']![copy['id']]!['through_sequence'], 2);
+      // The device's campaign and its rows are untouched.
+      final original = jsonDecode(before) as Map<String, dynamic>;
+      for (final table in original.keys) {
+        for (final id in (original[table] as Map).keys) {
+          expect(desktop.tables[table]![id], original[table][id]);
+        }
+      }
+    });
+
+    test('replace swaps the device campaign for the imported one', () async {
+      await seedCampaign(desktop, 'c1',
+          turns: 3, prefix: 'desk', title: 'Desktop title');
+
+      await importTo(desktop, await exportPhone(),
+          choices: {'c1': ImportChoice.replace});
+
+      final turns = await desktop.listCampaignItems('turns', 'c1');
+      expect([for (final t in turns) t['id']], ['c1-t1', 'c1-t2']);
+      expect((await desktop.listCampaignItems('snapshots', 'c1')).length, 2);
+      expect(desktop.tables['recaps']!['c1']!['summary'], 'Recap of 2 turns');
+      expect(desktop.tables['campaigns']!['c1']!['title'], 'Marsh Lights');
+    });
+
+    test('export all moves several campaigns at once', () async {
+      await seedCampaign(phone, 'c2', title: 'Second');
+      final result = await importTo(desktop, await exportPhone(['c1', 'c2']));
+
+      expect(result.titles, ['Marsh Lights', 'Second']);
+      expect(desktop.tables['campaigns']!.keys, {'c1', 'c2'});
+    });
+  });
+
+  group('local database', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    useIsolatedAppStorage(perTest: true, prefix: 'azerpg-portable');
+
+    test('bundles record the current schema', () {
+      expect(CampaignPorter.databaseSchema, native.LocalDatabase.schemaVersion);
+    });
+
+    test('applies changes in one transaction', () async {
+      final database = await LocalDatabase.open();
+      await database.put('turns', 'keep', turn('c1', 1));
+
+      await expectLater(
+          database.applyChanges(LocalChanges(
+            clearedCampaigns: {'c1'},
+            rows: [
+              (table: 'turns', id: 'new', payload: turn('c1', 2)),
+              (table: 'no_such_table', id: 'x', payload: const {}),
+            ],
+          )),
+          throwsA(anything));
+
+      final turns = await database.list('turns');
+      expect([for (final t in turns) t['sequence']], [1]);
+    });
+
+    test('exports and re-imports a campaign as a copy', () async {
+      final database = await LocalDatabase.open();
+      await seedCampaign(database, 'c1');
+      final porter = CampaignPorter(database);
+
+      final bytes = await porter.export(['c1']);
+      final plan = await porter.plan(CampaignBundle.decode(bytes));
+      // The same campaign is already here, so merging would change nothing.
+      expect(plan.conflicts.single.newTurns, 0);
+      await porter.apply(plan, choices: {'c1': ImportChoice.newCopy});
+
+      final campaigns = await database.list('campaigns');
+      expect({for (final c in campaigns) c['title']},
+          {'Marsh Lights', 'Marsh Lights (imported)'});
+      final copy = campaigns.singleWhere((c) => c['id'] != 'c1');
+      expect((await database.listCampaignItems('turns', copy['id'])).length, 2);
+      expect((await database.listCampaignItems('turns', 'c1')).length, 2);
+    });
+  });
+}
+
+/// Predictable new IDs.
+String Function() _ids() {
+  var next = 0;
+  return () => 'new-${++next}';
+}

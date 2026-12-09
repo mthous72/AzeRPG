@@ -31,4 +31,7 @@ class LocalDatabase implements LocalDatabaseApi {
 
   @override
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {}
+
+  @override
+  Future<void> applyChanges(LocalChanges changes) async {}
 }

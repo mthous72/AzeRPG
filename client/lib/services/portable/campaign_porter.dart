@@ -1,0 +1,323 @@
+import 'dart:typed_data';
+
+import '../campaign_prompt_settings.dart';
+import '../ids.dart';
+import '../local_database_api.dart';
+import 'campaign_bundle.dart';
+
+/// What to do with an imported campaign that is already on this device.
+enum ImportChoice {
+  /// Import it as a separate campaign; the one on the device is unchanged.
+  newCopy('Keep both'),
+
+  /// Replace the campaign on the device with the imported one.
+  replace('Replace'),
+
+  /// Add the imported turns that continue the campaign on the device. Only
+  /// offered when the device's turns are the start of the imported ones.
+  merge('Merge');
+
+  const ImportChoice(this.label);
+  final String label;
+}
+
+/// One campaign of a bundle, checked against this device.
+class PlannedCampaign {
+  const PlannedCampaign({
+    required this.campaign,
+    required this.onDevice,
+    this.localTurns = 0,
+    this.canMerge = false,
+  });
+
+  final BundledCampaign campaign;
+
+  /// Whether a campaign with the same ID is already on this device.
+  final bool onDevice;
+
+  /// How many turns the device's copy has.
+  final int localTurns;
+
+  /// Whether the imported turns continue the device's, so they can be
+  /// merged without losing or rewriting any.
+  final bool canMerge;
+
+  /// How many turns a merge would add.
+  int get newTurns => campaign.turns.length - localTurns;
+
+  /// The choices for a campaign on the device; none for a new one.
+  List<ImportChoice> get choices => [
+        if (onDevice) ...[
+          if (canMerge) ImportChoice.merge,
+          ImportChoice.newCopy,
+          ImportChoice.replace,
+        ],
+      ];
+
+  /// The suggested choice: merge when it is safe, otherwise keep both.
+  ImportChoice? get suggested => !onDevice
+      ? null
+      : canMerge
+          ? ImportChoice.merge
+          : ImportChoice.newCopy;
+}
+
+/// A checked bundle, ready to import.
+class ImportPlan {
+  const ImportPlan(this.bundle, this.campaigns);
+
+  final CampaignBundle bundle;
+  final List<PlannedCampaign> campaigns;
+
+  /// The campaigns that are already on this device and need a choice.
+  List<PlannedCampaign> get conflicts => [
+        for (final c in campaigns)
+          if (c.onDevice) c
+      ];
+}
+
+/// What an import did.
+class ImportResult {
+  const ImportResult({required this.titles, required this.settingsImported});
+
+  /// The imported campaigns' titles, as saved.
+  final List<String> titles;
+
+  /// Whether the bundle's default campaign settings were saved. They are
+  /// only saved on a device that has none.
+  final bool settingsImported;
+}
+
+/// Exports campaigns from the local database as a [CampaignBundle] and
+/// imports bundles into it.
+class CampaignPorter {
+  CampaignPorter(this._database,
+      {DateTime Function()? clock, String Function()? newId})
+      : _clock = clock ?? DateTime.now,
+        _newId = newId ?? newUuid;
+
+  final LocalDatabaseApi _database;
+  final DateTime Function() _clock;
+  final String Function() _newId;
+
+  /// The local database schema a bundle records. Kept in step with
+  /// LocalDatabase.schemaVersion (which the web build does not have).
+  static const databaseSchema = 3;
+
+  /// A bundle of the campaigns with [campaignIds], in that order, with their
+  /// characters, turns, snapshots and recaps and the default campaign
+  /// settings. Throws a [BundleException] when one is not on this device.
+  Future<Uint8List> export(List<String> campaignIds) async =>
+      (await bundle(campaignIds)).encode(databaseSchema: databaseSchema);
+
+  /// The bundle [export] writes.
+  Future<CampaignBundle> bundle(List<String> campaignIds) async {
+    final campaigns = _byId(await _database.list('campaigns'));
+    final characters = _byId(await _database.list('characters'));
+    final bundled = <BundledCampaign>[];
+    for (final id in campaignIds) {
+      final campaign = campaigns[id] ??
+          (throw BundleException('Campaign $id is not on this device.'));
+      final characterIds = {
+        campaign['user_character_id'],
+        campaign['primary_npc_id'],
+      };
+      final snapshots = await _database.listCampaignItems('snapshots', id);
+      final recaps = await _database.listCampaignItems('recaps', id);
+      bundled.add(BundledCampaign(
+        campaign: campaign,
+        characters: [
+          // A file the import would refuse is not written.
+          for (final characterId in characterIds)
+            characters[characterId] ??
+                (throw BundleException('"${campaign['title']}" cannot be '
+                    'exported: one of its characters is missing.')),
+        ]..sort(_compareIds),
+        turns: await _database.listCampaignItems('turns', id),
+        snapshots: snapshots
+          ..sort((a, b) {
+            final bySequence =
+                (a['sequence'] as int).compareTo(b['sequence'] as int);
+            return bySequence != 0 ? bySequence : _compareIds(a, b);
+          }),
+        recap: recaps.isEmpty
+            ? null
+            : {
+                'summary': recaps.first['summary'],
+                'through_sequence': recaps.first['through_sequence'],
+              },
+      ));
+    }
+    return CampaignBundle(
+      campaigns: bundled,
+      settings: {
+        if (await _defaultSettings() case final settings?)
+          defaultCampaignPromptSettingsKey: settings,
+      },
+      exportedAt: _clock(),
+    );
+  }
+
+  /// Checks [bundle] against this device: which campaigns are already
+  /// here, and whether each can be merged.
+  Future<ImportPlan> plan(CampaignBundle bundle) async {
+    final local = _byId(await _database.list('campaigns'));
+    return ImportPlan(bundle, [
+      for (final campaign in bundle.campaigns)
+        if (local.containsKey(campaign.id))
+          await _planConflict(campaign)
+        else
+          PlannedCampaign(campaign: campaign, onDevice: false),
+    ]);
+  }
+
+  Future<PlannedCampaign> _planConflict(BundledCampaign campaign) async {
+    final local = await _database.listCampaignItems('turns', campaign.id);
+    var canMerge = local.length <= campaign.turns.length;
+    for (var i = 0; canMerge && i < local.length; i++) {
+      canMerge = local[i]['id'] == campaign.turns[i]['id'];
+    }
+    return PlannedCampaign(
+      campaign: campaign,
+      onDevice: true,
+      localTurns: local.length,
+      canMerge: canMerge,
+    );
+  }
+
+  /// Imports [plan] in one transaction, using [choices] (by campaign ID) for
+  /// campaigns already on this device, or their suggested choice. Nothing
+  /// is saved if any write fails.
+  Future<ImportResult> apply(ImportPlan plan,
+      {Map<String, ImportChoice> choices = const {}}) async {
+    final localCharacters = _byId(await _database.list('characters'));
+    final localTurns = _byId(await _database.list('turns'));
+    final localSnapshots = _byId(await _database.list('snapshots'));
+    final cleared = <String>{};
+    final rows = <LocalRow>[];
+    final titles = <String>[];
+
+    for (final planned in plan.campaigns) {
+      final source = planned.campaign;
+      final choice = choices[source.id] ?? planned.suggested;
+      if (choice != null && !planned.choices.contains(choice)) {
+        throw ArgumentError('$choice is not offered for ${source.title}');
+      }
+      final copy = choice == ImportChoice.newCopy;
+      final campaignId = copy ? _newId() : source.id;
+
+      // An ID already used by another campaign's row gets a new one, so an
+      // import never moves or overwrites another campaign's data.
+      String rowId(Map<String, Map<String, dynamic>> existing, Object? id) {
+        final current = existing[id];
+        if (copy || (current != null && current['campaign_id'] != source.id)) {
+          return _newId();
+        }
+        return id as String;
+      }
+
+      // Characters: a replace overwrites them; otherwise a character that
+      // differs from the device's copy is imported under a new ID.
+      final characterIds = <String, String>{};
+      for (final character in source.characters) {
+        final id = character['id'] as String;
+        final existing = localCharacters[id];
+        final String newId;
+        if (copy) {
+          newId = _newId();
+        } else if (existing == null || choice == ImportChoice.replace) {
+          newId = id;
+        } else if (canonicalJson(existing) == canonicalJson(character)) {
+          characterIds[id] = id;
+          continue;
+        } else if (choice == ImportChoice.merge) {
+          // A merge keeps the device's characters.
+          characterIds[id] = id;
+          continue;
+        } else {
+          newId = _newId();
+        }
+        characterIds[id] = newId;
+        rows.add((
+          table: 'characters',
+          id: newId,
+          payload: {...character, 'id': newId},
+        ));
+      }
+
+      final merge = choice == ImportChoice.merge;
+      final firstTurn = merge ? planned.localTurns : 0;
+      if (!merge) {
+        final campaign = {
+          ...source.campaign,
+          'id': campaignId,
+          'user_character_id':
+              characterIds[source.campaign['user_character_id']],
+          'primary_npc_id': characterIds[source.campaign['primary_npc_id']],
+          if (copy) 'title': '${source.title} (imported)',
+        };
+        rows.add((table: 'campaigns', id: campaignId, payload: campaign));
+        if (choice == ImportChoice.replace) cleared.add(campaignId);
+      }
+      for (final turn in source.turns.skip(firstTurn)) {
+        final id = rowId(localTurns, turn['id']);
+        rows.add((
+          table: 'turns',
+          id: id,
+          payload: {...turn, 'id': id, 'campaign_id': campaignId},
+        ));
+      }
+      for (final snapshot in source.snapshots) {
+        if ((snapshot['sequence'] as int) <= firstTurn) continue;
+        final id = rowId(localSnapshots, snapshot['id']);
+        rows.add((
+          table: 'snapshots',
+          id: id,
+          payload: {...snapshot, 'id': id, 'campaign_id': campaignId},
+        ));
+      }
+      // A merge that adds no turns keeps the device's recap.
+      if (source.recap case final recap? when !merge || planned.newTurns > 0) {
+        rows.add((
+          table: 'recaps',
+          id: campaignId,
+          payload: {
+            'campaign_id': campaignId,
+            'summary': recap['summary'],
+            'through_sequence': recap['through_sequence'],
+          },
+        ));
+      }
+      titles.add(copy ? '${source.title} (imported)' : source.title);
+    }
+
+    final settings = <String, Object>{};
+    if (await _defaultSettings() == null) {
+      settings.addAll(plan.bundle.settings);
+    }
+    await _database.applyChanges(LocalChanges(
+      clearedCampaigns: cleared,
+      rows: rows,
+      settings: settings,
+    ));
+    return ImportResult(titles: titles, settingsImported: settings.isNotEmpty);
+  }
+
+  /// The device's default campaign settings, read as campaign creation
+  /// reads them.
+  Future<Map<String, dynamic>?> _defaultSettings() async {
+    final current = await _database
+        .getSetting<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+    if (current != null) return current;
+    final legacy = await _database
+        .getSetting<Map<String, dynamic>>(legacyCampaignPromptSettingsKey);
+    return legacy == null ? null : unsetLegacyModelDefaults(legacy);
+  }
+
+  static Map<String, Map<String, dynamic>> _byId(
+          List<Map<String, dynamic>> rows) =>
+      {for (final row in rows) '${row['id']}': row};
+
+  static int _compareIds(Map<String, dynamic> a, Map<String, dynamic> b) =>
+      '${a['id']}'.compareTo('${b['id']}');
+}

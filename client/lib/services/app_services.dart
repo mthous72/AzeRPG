@@ -7,6 +7,7 @@ import 'character_generator.dart';
 import 'local_cache.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
+import 'portable/campaign_porter.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
 import 'turn_stream_client.dart';
@@ -87,6 +88,13 @@ class AppServices {
         ),
     },
   );
+
+  /// Exports and imports campaigns kept on this device; null when they
+  /// live on the backend or there is no local storage.
+  late final CampaignPorter? campaignPorter = switch (campaignStorage) {
+    final database? => CampaignPorter(database),
+    null => null,
+  };
 
   late final TurnStreamClient turnStream = TurnStreamClient(
     baseUrl: baseUrl,

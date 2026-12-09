@@ -15,4 +15,31 @@ abstract interface class LocalDatabaseApi {
   Future<T?> getSetting<T>(String key);
 
   Future<void> restoreCampaignTo(String campaignId, int sequence);
+
+  /// Applies [changes] in one transaction: all of them, or none.
+  Future<void> applyChanges(LocalChanges changes);
+}
+
+/// One stored row: its table, id and payload.
+typedef LocalRow = ({String table, String id, Map<String, dynamic> payload});
+
+/// Writes applied together by [LocalDatabaseApi.applyChanges].
+class LocalChanges {
+  const LocalChanges({
+    this.clearedCampaigns = const {},
+    this.rows = const [],
+    this.settings = const {},
+  });
+
+  /// Campaigns whose turns, snapshots and recap are deleted first.
+  final Set<String> clearedCampaigns;
+
+  /// Rows to insert or replace, after the deletions.
+  final List<LocalRow> rows;
+
+  /// Settings to save.
+  final Map<String, Object> settings;
+
+  bool get isEmpty =>
+      clearedCampaigns.isEmpty && rows.isEmpty && settings.isEmpty;
 }
