@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_settings_randomizer.dart';
+import 'widgets/messages.dart';
 
 /// Proposes randomized campaign settings for review.
 ///
@@ -134,10 +135,7 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
                   onChanged: (value) => _toggle(section, value ?? false),
                 ),
               if (nothingSelected)
-                Text(
-                  'Choose at least one section.',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+                const ErrorText('Choose at least one section.'),
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

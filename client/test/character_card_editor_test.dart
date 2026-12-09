@@ -489,10 +489,7 @@ void main() {
       reply.complete(http.Response('{"detail": "bad"}', 422));
       await tester.pumpAndSettle();
       expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(
-          find.text(
-              'Could not import this file. Check the file and try again.'),
-          findsOneWidget);
+      expect(find.text('Could not import this file: bad'), findsOneWidget);
     });
 
     testWidgets('a wide window puts the details beside the form',

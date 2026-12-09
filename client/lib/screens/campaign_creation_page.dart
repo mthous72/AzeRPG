@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../services/campaign_api_client.dart';
 import '../services/character_generator.dart';
 import '../services/characters/character_card.dart';
+import '../services/user_messages.dart';
 import 'character_setup_page.dart';
+import 'widgets/messages.dart';
 
 export '../services/characters/character_card.dart' show CharacterRole;
 export 'character_setup_page.dart';
@@ -69,10 +71,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         primaryNpcId: _characters[CharacterRole.npc]!['id'] as String,
       );
       if (mounted) widget.onCreated(campaign);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _error =
-            'Unable to create the campaign. Check your connection and try again.');
+        setState(() =>
+            _error = describeFailure('Could not create the campaign', error));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -100,9 +102,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                   child: Text(
                       _characters.containsKey(role) ? 'Change' : 'Set up')),
             ),
-          if (_error != null)
-            Text(_error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          if (_error case final error?) ErrorText(error),
           FilledButton(
               onPressed: _saving || _characters.length != 2 ? null : _create,
               child: Text(_saving ? 'Creating…' : 'Create and play')),

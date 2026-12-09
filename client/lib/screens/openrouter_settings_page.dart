@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/openrouter_connection_controller.dart';
+import 'widgets/messages.dart';
 
 class OpenRouterSettingsPage extends StatefulWidget {
   const OpenRouterSettingsPage({
@@ -80,12 +81,7 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
-    // Replace any earlier message so the result of the latest action shows
-    // immediately instead of queueing behind it.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) context.showMessage(message);
   }
 
   @override
@@ -154,11 +150,8 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
             onPressed: !isConfigured || isTesting ? null : _delete,
             child: const Text('Delete key'),
           ),
-          if (widget.controller.errorMessage != null)
-            Text(
-              widget.controller.errorMessage!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+          if (widget.controller.errorMessage case final error?)
+            ErrorText(error),
           const SizedBox(height: 16),
           const Text(
             'Browser storage provides weaker protection than Android Keystore or native credential vaults.',
