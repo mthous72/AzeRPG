@@ -1,7 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 
-from app.domain.schemas import Campaign, Character, CharacterRole, NPCMemory, NPCState, Visibility
+from app.domain.schemas import Campaign, Character, CharacterRole, Memory, NPCState, Visibility
 from app.engine.context import ContextAssembler
 from app.resources.sx5 import load_sx5
 
@@ -51,8 +51,8 @@ def test_context_excludes_director_private_npc_memories() -> None:
     state = NPCState(
         character_id=campaign.primary_npc_id,
         memories=[
-            NPCMemory(content="The NPC remembers the secret.", visibility=Visibility.DIRECTOR),
-            NPCMemory(content="The NPC remembers the greeting.", visibility=Visibility.PLAYER),
+            Memory(content="The NPC remembers the secret.", visibility=Visibility.DIRECTOR),
+            Memory(content="The NPC remembers the greeting.", visibility=Visibility.PLAYER),
         ],
     )
     assembly = ContextAssembler().assemble(

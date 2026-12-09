@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from app.domain.schemas import Campaign, Character, CharacterRole, NPCMemory, NPCState, Visibility
+from app.domain.schemas import Campaign, Character, CharacterRole, Memory, NPCState, Visibility
 from app.engine.campaign_context import CampaignContextLoader
 from app.storage.characters import CharacterRepository
 from app.storage.database import Database
@@ -18,8 +18,8 @@ def test_first_turn_context_contains_sx5_characters_and_filters_private_memory()
         primary_npc_state=NPCState(
             character_id=npc_id,
             memories=[
-                NPCMemory(content="Private secret", visibility=Visibility.DIRECTOR),
-                NPCMemory(content="Public greeting", visibility=Visibility.PLAYER),
+                Memory(content="Private secret", visibility=Visibility.DIRECTOR),
+                Memory(content="Public greeting", visibility=Visibility.PLAYER),
             ],
         ),
     )

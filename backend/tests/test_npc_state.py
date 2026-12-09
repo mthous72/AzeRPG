@@ -3,7 +3,7 @@ from uuid import UUID
 import pytest
 
 from app.domain.schemas import (
-    NPCMemory,
+    Memory,
     NPCProposalStatus,
     NPCState,
     NPCStateUpdateProposal,
@@ -20,7 +20,7 @@ def test_approved_updates_persist_relationships_and_memories() -> None:
             "knowledge": ["The west gate is compromised"],
             "emotions": {"fear": 0.4},
             "relationships": {"player": 0.75},
-            "memory": NPCMemory(
+            "memory": Memory(
                 content="The player spared a wounded guard.",
                 visibility=Visibility.PLAYER,
             ),
@@ -72,8 +72,8 @@ def test_context_excludes_private_memory_and_preserves_public_memory() -> None:
         character_id=UUID(int=1),
         goals=["Find the truth"],
         memories=[
-            NPCMemory(content="Public promise", visibility=Visibility.PLAYER),
-            NPCMemory(content="Secret betrayal", visibility=Visibility.DIRECTOR),
+            Memory(content="Public promise", visibility=Visibility.PLAYER),
+            Memory(content="Secret betrayal", visibility=Visibility.DIRECTOR),
         ],
     )
     context = ContextAssembler().assemble(

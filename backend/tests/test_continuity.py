@@ -6,7 +6,7 @@ from app.domain.schemas import (
     Beat,
     BeatStatus,
     Campaign,
-    NPCMemory,
+    Memory,
     NPCState,
     Turn,
     Visibility,
@@ -60,8 +60,8 @@ def test_recap_includes_public_npc_goals_but_not_private_memories() -> None:
         character_id=current.primary_npc_id,
         goals=["Protect the harbor"],
         memories=[
-            NPCMemory(content="Private betrayal", visibility=Visibility.DIRECTOR),
-            NPCMemory(content="Public promise", visibility=Visibility.PLAYER),
+            Memory(content="Private betrayal", visibility=Visibility.DIRECTOR),
+            Memory(content="Public promise", visibility=Visibility.PLAYER),
         ],
     )
     recap = ContinuityGenerator().generate(current, [], npc_state=npc)

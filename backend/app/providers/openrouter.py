@@ -110,17 +110,12 @@ class OpenRouterLLMProvider:
             mode=settings.provider_mode,
         )
 
-    def request_body(self, prompt: str | TurnPrompt) -> dict[str, Any]:
+    def request_body(self, prompt: TurnPrompt) -> dict[str, Any]:
         """Build the chat-completions body: role-separated messages and model settings."""
-        if isinstance(prompt, TurnPrompt):
-            messages = [
-                {"role": message.role, "content": message.content}
-                for message in prompt.messages
-            ]
-            overrides = prompt.model
-        else:
-            messages = [{"role": "user", "content": prompt}]
-            overrides = None
+        messages = [
+            {"role": message.role, "content": message.content} for message in prompt.messages
+        ]
+        overrides = prompt.model
         return {
             "model": overrides.model if overrides else self.model,
             "temperature": overrides.temperature if overrides else self.temperature,
@@ -129,7 +124,7 @@ class OpenRouterLLMProvider:
             "messages": messages,
         }
 
-    async def stream(self, prompt: str | TurnPrompt) -> AsyncIterator[str]:
+    async def stream(self, prompt: TurnPrompt) -> AsyncIterator[str]:
         """Stream assistant text from OpenRouter's chat-completions endpoint.
 
         Logs one ``provider_request`` event when the request ends, whatever the

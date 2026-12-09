@@ -154,4 +154,4 @@ def test_prompt_states_the_output_contract() -> None:
     api = campaign_api(provider)
     client, campaign_id = api.client, api.id
     client.post(f"/api/v1/campaigns/{campaign_id}/turns/stream", json={"player_input": "look"})
-    assert STRUCTURED_OUTPUT_CONTRACT in provider.prompts[0]
+    assert STRUCTURED_OUTPUT_CONTRACT in provider.prompts[0].text

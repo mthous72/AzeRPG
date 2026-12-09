@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
-from factories import campaign_api, openrouter_delta
+from factories import campaign_api, openrouter_delta, user_prompt
 from fastapi.testclient import TestClient
 
 from app.observability import StructuredFormatter, redact
@@ -64,7 +64,7 @@ async def _run(handler: Handler, *, retries: int = 0) -> tuple[list[str], OpenRo
             mode="backend",
         )
         try:
-            async for chunk in provider.stream(f"Describe the {PROMPT_MARKER}."):
+            async for chunk in provider.stream(user_prompt(f"Describe the {PROMPT_MARKER}.")):
                 chunks.append(chunk)
         except OpenRouterProviderError as exc:
             return chunks, exc

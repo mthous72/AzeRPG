@@ -13,7 +13,7 @@ from app.domain.schemas import (
     Campaign,
     Character,
     CharacterRole,
-    NPCMemory,
+    Memory,
     NPCState,
     OutlineDraft,
     OutlineMode,
@@ -94,7 +94,7 @@ def npc_state(characters: tuple[Character, Character]) -> NPCState:
     return NPCState(
         character_id=npc.id,
         goals=["Protect the harbor"],
-        memories=[NPCMemory(content="The player kept a promise", visibility=Visibility.PLAYER)],
+        memories=[Memory(content="The player kept a promise", visibility=Visibility.PLAYER)],
         relationship_records=[
             Relationship(
                 subject_id=npc.id,
