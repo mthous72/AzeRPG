@@ -38,9 +38,9 @@ def test_first_session_smoke_covers_setup_context_streaming_and_persistence() ->
     assert "The shrine " in response.text, "narration stage failed: first chunk missing"
     assert "glows." in response.text, "narration stage failed: final chunk missing"
     assert provider.last_prompt is not None, "context stage failed: no prompt was sent"
-    assert "SX-5 roleplay framework v1." in provider.last_prompt
-    assert "User character: Ari" in provider.last_prompt
-    assert "Primary NPC: Mara" in provider.last_prompt
+    assert "SX-5 roleplay framework v1." in provider.last_prompt.text
+    assert "User character: Ari" in provider.last_prompt.text
+    assert "Primary NPC: Mara" in provider.last_prompt.text
 
     with app.state.database.session_factory() as session:
         turns = TurnRepository(session).list_for_campaign(UUID(campaign_id))

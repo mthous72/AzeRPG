@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 import pytest
-from factories import create_campaign, openrouter_stream
+from factories import create_campaign, openrouter_stream, user_prompt
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -383,7 +383,7 @@ def test_mock_provider_is_the_default_for_tests() -> None:
 def test_mock_provider_is_deterministic() -> None:
     async def collect() -> list[str]:
         provider = MockLLMProvider("The shrine glows brighter now.", chunk_size=7)
-        return [chunk async for chunk in provider.stream("anything")]
+        return [chunk async for chunk in provider.stream(user_prompt("anything"))]
 
     assert asyncio.run(collect()) == asyncio.run(collect())
     assert asyncio.run(collect()) == ["The shr", "ine glo", "ws brig", "hter no", "w."]

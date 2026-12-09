@@ -286,10 +286,6 @@ class Memory(DomainModel):
     created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
-class NPCMemory(Memory):
-    """Compatibility name for memories owned by an NPC."""
-
-
 class Relationship(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     subject_id: UUID
@@ -329,7 +325,7 @@ class NPCState(DomainModel):
     relationship_records: list[Relationship] = Field(default_factory=list)
     world_facts: list[WorldFact] = Field(default_factory=list)
     private_notes: list[str] = Field(default_factory=list)
-    memories: list[NPCMemory] = Field(default_factory=list)
+    memories: list[Memory] = Field(default_factory=list)
     update_history: list[NPCStateUpdateProposal] = Field(default_factory=list)
 
 

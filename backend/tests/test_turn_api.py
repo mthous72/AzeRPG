@@ -35,7 +35,7 @@ def test_streamed_turn_persists_after_success() -> None:
     response = api.stream_turn("inspect the shrine.")
 
     assert response.status_code == 200
-    assert "Player action: inspect the shrine." in str(provider.last_prompt)
+    assert "Player action: inspect the shrine." in provider.last_prompt.text
     assert "The shrine glows." in response.text
     assert "A door opens." in response.text
     turns = api.saved_turns()

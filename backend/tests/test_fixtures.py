@@ -52,7 +52,7 @@ def test_campaign_api_factory_plays_a_turn_end_to_end() -> None:
     assert events[-1][0] == "complete"
     assert streamed_narration(response.text) == "The tide turns."
     assert completed_turn_id(response.text) == str(api.saved_turns()[0].id)
-    assert "Player action: look" in str(provider.last_prompt)
+    assert "Player action: look" in provider.last_prompt.text
     campaign = api.client.get(f"/api/v1/campaigns/{api.id}").json()
     assert campaign["title"] == "Factory Coast"
 

@@ -27,8 +27,9 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.domain.schemas import Character, CharacterRole, Turn
+from app.domain.schemas import Campaign, Character, CharacterRole, Turn
 from app.main import create_app
+from app.providers.protocol import ChatMessage, TurnPrompt
 from app.storage.characters import CharacterRepository
 from app.storage.turns import TurnRepository
 
@@ -124,6 +125,19 @@ def campaign_api(
     client = TestClient(app, raise_server_exceptions=raise_server_exceptions)
     campaign_id = create_campaign(app, client, user=user, npc=npc, **fields)
     return ApiCampaign(app, client, campaign_id)
+
+
+# --- Prompts ----------------------------------------------------------------
+
+
+def user_prompt(text: str) -> TurnPrompt:
+    """A prompt of one user message, for calling a provider directly."""
+    return TurnPrompt((ChatMessage("user", text),))
+
+
+def player_prompt(campaign: Campaign, player_input: str) -> TurnPrompt:
+    """A prompt builder for a `TurnGenerator` that needs no campaign context."""
+    return user_prompt(f"Player action: {player_input}")
 
 
 # --- Fake providers ---------------------------------------------------------

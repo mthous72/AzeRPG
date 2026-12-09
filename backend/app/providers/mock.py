@@ -33,9 +33,9 @@ class MockLLMProvider:
         self.fail_after_chunks = fail_after_chunks
         self.failure = failure
         self.timeout = timeout
-        self.last_prompt: str | TurnPrompt | None = None
+        self.last_prompt: TurnPrompt | None = None
 
-    async def stream(self, prompt: str | TurnPrompt) -> AsyncIterator[str]:
+    async def stream(self, prompt: TurnPrompt) -> AsyncIterator[str]:
         self.last_prompt = prompt
         if self.failure is not None:
             raise self.failure

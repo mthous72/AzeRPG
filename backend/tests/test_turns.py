@@ -2,7 +2,7 @@ import json
 from uuid import UUID
 
 import pytest
-from factories import ScriptedProvider
+from factories import ScriptedProvider, player_prompt
 
 from app.api.sse import error_event
 from app.domain.schemas import Campaign
@@ -21,10 +21,12 @@ async def test_turn_generator_persists_only_after_success() -> None:
     chunks = [
         chunk
         async for chunk in TurnGenerator(
-            provider, lambda turn: saved.append(turn) or turn
+            provider,
+            apply_turn=lambda turn: saved.append(turn) or turn,
+            prompt_builder=player_prompt,
         ).stream(campaign, "open the gate.")
     ]
-    assert "Player action: open the gate." in str(provider.last_prompt)
+    assert "Player action: open the gate." in provider.last_prompt.text
     assert "".join(chunks) == "The gate opens. A bell rings."
     assert len(saved) == 1
     assert saved[0].narration == "".join(chunks)
@@ -38,7 +40,11 @@ async def test_turn_generator_does_not_persist_failed_generation() -> None:
         primary_npc_id=UUID(int=2),
     )
     saved = []
-    generator = TurnGenerator(ScriptedProvider("Partial.", error=TimeoutError("timed out")), lambda turn: saved.append(turn) or turn)
+    generator = TurnGenerator(
+        ScriptedProvider("Partial.", error=TimeoutError("timed out")),
+        apply_turn=lambda turn: saved.append(turn) or turn,
+        prompt_builder=player_prompt,
+    )
     with pytest.raises(TurnGenerationError):
         _ = [chunk async for chunk in generator.stream(campaign, "open the gate.")]
     assert len(saved) == 0

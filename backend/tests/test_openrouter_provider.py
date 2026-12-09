@@ -1,6 +1,6 @@
 import httpx
 import pytest
-from factories import openrouter_delta
+from factories import openrouter_delta, user_prompt
 
 from app.providers.openrouter import OpenRouterLLMProvider, OpenRouterProviderError
 
@@ -31,7 +31,7 @@ async def test_openrouter_streams_sse_content_and_request_settings() -> None:
             max_output_tokens=99,
             client=client,
         )
-        chunks = [chunk async for chunk in provider.stream("Say hello.")]
+        chunks = [chunk async for chunk in provider.stream(user_prompt("Say hello."))]
 
     assert "".join(chunks) == "Hello world"
     assert requests[0].headers["authorization"] == "Bearer test-key"
@@ -61,7 +61,7 @@ async def test_openrouter_retries_transient_status() -> None:
             chunk
             async for chunk in OpenRouterLLMProvider(
                 "test-key", retries=1, client=client
-            ).stream("prompt")
+            ).stream(user_prompt("prompt"))
         ]
 
     assert attempts == 2
@@ -79,7 +79,7 @@ async def test_openrouter_fails_after_retry_budget() -> None:
                 chunk
                 async for chunk in OpenRouterLLMProvider(
                     "test-key", retries=2, client=client
-                ).stream("prompt")
+                ).stream(user_prompt("prompt"))
             ]
 
 
@@ -92,7 +92,7 @@ async def test_openrouter_redacts_upstream_error_body() -> None:
         with pytest.raises(OpenRouterProviderError) as error:
             _ = [
                 chunk
-                async for chunk in OpenRouterLLMProvider("test-key", client=client).stream("prompt")
+                async for chunk in OpenRouterLLMProvider("test-key", client=client).stream(user_prompt("prompt"))
             ]
 
     assert "provider secret details" not in str(error.value)
@@ -107,7 +107,7 @@ async def test_openrouter_rejects_empty_successful_stream() -> None:
         with pytest.raises(OpenRouterProviderError, match="empty reply"):
             _ = [
                 chunk
-                async for chunk in OpenRouterLLMProvider("test-key", client=client).stream("prompt")
+                async for chunk in OpenRouterLLMProvider("test-key", client=client).stream(user_prompt("prompt"))
             ]
 
 
@@ -143,7 +143,7 @@ async def _collect(handler, retries: int = 2) -> tuple[list[str], Exception | No
             "test-key", base_url="https://router.test/api/v1", retries=retries, client=client
         )
         try:
-            async for chunk in provider.stream("prompt"):
+            async for chunk in provider.stream(user_prompt("prompt")):
                 chunks.append(chunk)
         except Exception as exc:  # noqa: BLE001 - the test inspects it
             error = exc
@@ -253,7 +253,7 @@ async def test_each_error_status_maps_to_one_code(status: int, code: str, retrie
         provider = OpenRouterLLMProvider("test-key", client=client, retries=1)
         provider._backoff = _no_backoff  # type: ignore[method-assign]
         with pytest.raises(OpenRouterProviderError) as error:
-            _ = [chunk async for chunk in provider.stream("hello")]
+            _ = [chunk async for chunk in provider.stream(user_prompt("hello"))]
     assert error.value.code == code
     assert error.value.http_status == status
     assert "test-key" not in str(error.value)

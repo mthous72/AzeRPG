@@ -182,7 +182,6 @@ async def stream_turn(
     )
     generator = TurnGenerator(
         provider,
-        turns.save,
         apply_turn=application.apply,
         prompt_builder=lambda campaign, player_input: (
             CampaignContextLoader(CharacterRepository(session))

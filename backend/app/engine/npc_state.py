@@ -1,5 +1,5 @@
 from app.domain.schemas import (
-    NPCMemory,
+    Memory,
     NPCProposalStatus,
     NPCState,
     NPCStateUpdateProposal,
@@ -51,7 +51,7 @@ class NPCStateEngine:
                     )
                 values[field] = {key: float(item) for key, item in value.items()}
             elif field == "memory":
-                memory = NPCMemory.model_validate(value)
+                memory = Memory.model_validate(value)
                 values["memories"] = [*state.memories, memory]
 
         values["update_history"] = [*state.update_history, proposal]

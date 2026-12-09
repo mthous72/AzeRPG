@@ -170,7 +170,9 @@ async def test_openrouter_sends_roles_and_prompt_model_settings() -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         provider = OpenRouterLLMProvider("key", base_url="https://router.test", client=client)
         assert [chunk async for chunk in provider.stream(prompt)] == ["Hi"]
-        assert [chunk async for chunk in provider.stream("plain")] == ["Hi"]
+        # Without model overrides, the provider's own settings are used.
+        plain = TurnPrompt((ChatMessage("user", "plain"),))
+        assert [chunk async for chunk in provider.stream(plain)] == ["Hi"]
 
     assert bodies[0]["messages"] == [
         {"role": "system", "content": "protected"},

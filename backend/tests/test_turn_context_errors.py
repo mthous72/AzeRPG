@@ -9,12 +9,13 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from factories import ScriptedProvider, campaign_api, parse_sse
+from factories import ScriptedProvider, campaign_api, parse_sse, player_prompt
 from sqlalchemy import delete
 
 from app.domain.schemas import Campaign, Turn
 from app.engine import campaign_context
 from app.engine.turns import TurnContextError, TurnGenerationError, TurnGenerator
+from app.providers.protocol import TurnPrompt
 from app.storage.models import CharacterRecord
 
 REPLY = '{"narration": "The tide turns.", "proposals": []}'
@@ -116,10 +117,10 @@ async def _drain(generator: TurnGenerator) -> None:
 async def test_a_context_error_from_the_prompt_builder_keeps_its_code() -> None:
     provider = ScriptedProvider(REPLY)
 
-    def builder(campaign: Campaign, player_input: str) -> str:
+    def builder(campaign: Campaign, player_input: str) -> TurnPrompt:
         raise TurnContextError("campaign user character is missing", code="context_character_missing")
 
-    generator = TurnGenerator(provider, lambda turn: turn, prompt_builder=builder)
+    generator = TurnGenerator(provider, apply_turn=lambda turn: turn, prompt_builder=builder)
 
     with pytest.raises(TurnGenerationError) as error:
         await _drain(generator)
@@ -132,7 +133,9 @@ async def test_an_unexpected_error_while_saving_is_not_relabelled() -> None:
     def broken_save(turn: Turn) -> Turn:
         raise ValueError("a bug in the repository")
 
-    generator = TurnGenerator(ScriptedProvider(REPLY), broken_save)
+    generator = TurnGenerator(
+        ScriptedProvider(REPLY), apply_turn=broken_save, prompt_builder=player_prompt
+    )
 
     # Not model_invalid_update or turn_in_progress: the route reports it as
     # turn_unexpected and logs it.
@@ -146,7 +149,7 @@ async def test_a_provider_failure_is_still_provider_failed() -> None:
             raise RuntimeError("boom")
             yield ""
 
-    generator = TurnGenerator(Broken(), lambda turn: turn)
+    generator = TurnGenerator(Broken(), apply_turn=lambda turn: turn, prompt_builder=player_prompt)
 
     with pytest.raises(TurnGenerationError) as error:
         await _drain(generator)
