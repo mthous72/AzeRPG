@@ -2,7 +2,6 @@
 
 Character and turn repositories live in their own modules and are re-exported here.
 """
-
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -10,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.domain.errors import ConflictError
 from app.domain.schemas import Campaign, OutlineDraft, Snapshot, Turn
 from app.engine.snapshots import state_digest
 
@@ -67,11 +67,14 @@ class CampaignRepository:
         return Campaign.model_validate(record.payload)
 
 
-class OutlineVersionConflict(Exception):
+class OutlineVersionConflict(ConflictError):
     """Raised when a new outline version number is already taken."""
 
     def __init__(self, version: int) -> None:
-        super().__init__(f"outline version {version} already exists")
+        super().__init__(
+            f"outline version {version} already exists; another outline was saved first. "
+            "Reload and try again."
+        )
         self.version = version
 
 
@@ -215,9 +218,9 @@ class SnapshotRepository:
             or not isinstance(turns_data, list)
             or (outlines_data is not None and not isinstance(outlines_data, list))
         ):
-            raise ValueError("snapshot state is invalid")
+            raise ConflictError("snapshot state is invalid")
         if state_digest(state) != snapshot.integrity_sha256:
-            raise ValueError("snapshot integrity check failed")
+            raise ConflictError("snapshot integrity check failed")
         try:
             campaign = Campaign.model_validate(campaign_data)
             turns = [Turn.model_validate(item) for item in turns_data]
@@ -227,11 +230,11 @@ class SnapshotRepository:
                 else [OutlineDraft.model_validate(item) for item in outlines_data]
             )
         except ValidationError as error:
-            raise ValueError("snapshot state is invalid") from error
+            raise ConflictError("snapshot state is invalid") from error
         if (
             campaign.id != snapshot.campaign_id
             or any(turn.campaign_id != snapshot.campaign_id for turn in turns)
             or any(draft.campaign_id != snapshot.campaign_id for draft in outlines or [])
         ):
-            raise ValueError("snapshot belongs to a different campaign")
+            raise ConflictError("snapshot belongs to a different campaign")
         return campaign, turns, outlines

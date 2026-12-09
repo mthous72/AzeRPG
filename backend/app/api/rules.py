@@ -1,7 +1,5 @@
 """Deterministic rules: mechanical changes and narrative checks."""
-
-
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.domain.schemas import (
@@ -39,10 +37,8 @@ async def apply_mechanical_change(
         amount=request.amount,
         condition=request.condition,
     )
-    try:
-        return MechanicalStateEngine().apply(request.state, change)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    # The engine's InvalidInputError for an impossible change is a 422.
+    return MechanicalStateEngine().apply(request.state, change)
 
 
 @router.post("/api/v1/rules/check", response_model=RuleCheckResult)

@@ -35,5 +35,5 @@ def test_unexpected_provider_failure_stays_generic() -> None:
     _, _, body = _post_turn(_crashing_provider())
 
     assert "event: error" in body
-    assert "turn generation failed" in body
+    assert "The turn could not be generated. Try again." in body
     assert "/secret/path" not in body

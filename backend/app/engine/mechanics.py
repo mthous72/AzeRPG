@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from app.domain.errors import InvalidInputError
 from app.domain.schemas import (
     MechanicalChangeRecord,
     MechanicalChangeType,
@@ -29,9 +30,9 @@ class MechanicalStateEngine:
         state unchanged and records nothing.
         """
         if not change.source.strip():
-            raise ValueError("change source is required")
+            raise InvalidInputError("change source is required")
         if not change.reason.strip():
-            raise ValueError("change reason is required")
+            raise InvalidInputError("change reason is required")
         return _STEPS[change.change_type](state, change)
 
     def damage(
@@ -71,13 +72,13 @@ class MechanicalStateEngine:
 
 def _damage(state: MechanicalState, change: MechanicalChange) -> MechanicalState:
     if state.hit_points_current is None:
-        raise ValueError("current hit points are required")
+        raise InvalidInputError("current hit points are required")
     return _set_hit_points(state, change, max(0, state.hit_points_current - change.amount))
 
 
 def _heal(state: MechanicalState, change: MechanicalChange) -> MechanicalState:
     if state.hit_points_current is None or state.hit_points_maximum is None:
-        raise ValueError("current and maximum hit points are required")
+        raise InvalidInputError("current and maximum hit points are required")
     return _set_hit_points(
         state,
         change,
@@ -116,7 +117,7 @@ def _set_hit_points(
     state: MechanicalState, change: MechanicalChange, resulting: int
 ) -> MechanicalState:
     if change.amount < 0:
-        raise ValueError("change amount cannot be negative")
+        raise InvalidInputError("change amount cannot be negative")
     record = {
         "amount": change.amount,
         "previous_value": state.hit_points_current,
@@ -128,7 +129,7 @@ def _set_hit_points(
 def _condition(change: MechanicalChange) -> str:
     condition = (change.condition or "").strip()
     if not condition:
-        raise ValueError("condition is required")
+        raise InvalidInputError("condition is required")
     return condition
 
 

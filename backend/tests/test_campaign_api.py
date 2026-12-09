@@ -217,5 +217,6 @@ def test_snapshot_integrity_failure_leaves_campaign_unchanged() -> None:
     response = client.post(
         f"/api/v1/campaigns/{campaign['id']}/snapshots/{snapshot['id']}/restore"
     )
-    assert response.status_code == 422
+    assert response.status_code == 409
+    assert response.json()["detail"] == "snapshot integrity check failed"
     assert client.get(f"/api/v1/campaigns/{campaign['id']}").json()["title"] == "Stable"

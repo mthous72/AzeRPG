@@ -2,10 +2,11 @@ import base64
 import binascii
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
+from app.domain.errors import ConflictError, InvalidInputError
 from app.domain.schemas import (
     CardDiagnostic,
     Character,
@@ -67,7 +68,7 @@ def character_router(get_session: object) -> APIRouter:
                 data = base64.b64decode(request.content, validate=True)
                 card = PNGCharacterParser().parse(data, source_name=request.source_name)
         except (ValueError, binascii.Error, ValidationError) as error:
-            raise HTTPException(status_code=422, detail='Invalid character card') from error
+            raise InvalidInputError('Invalid character card') from error
         card.diagnostics = CharacterCardValidator().validate(card)
         card.raw_content = ''
         return card
@@ -76,7 +77,7 @@ def character_router(get_session: object) -> APIRouter:
     async def repair(request: RepairRequest) -> CharacterCard:
         name = request.name.strip()
         if is_unnamed(name):
-            raise HTTPException(status_code=422, detail='Character name is required')
+            raise InvalidInputError('Character name is required')
         card = request.card
         proposals = []
         for field, value in (('name', name), ('description', request.description.strip())):
@@ -108,11 +109,11 @@ def character_router(get_session: object) -> APIRouter:
     def save(request: SaveCharacterRequest, session: Annotated[Session, Depends(get_session)]) -> Character:
         character = request.character
         if character.role != request.expected_role:
-            raise HTTPException(status_code=422, detail='Character role does not match the selected slot')
+            raise InvalidInputError('Character role does not match the selected slot')
         if is_unnamed(character.name):
-            raise HTTPException(status_code=422, detail='Character name is required')
+            raise InvalidInputError('Character name is required')
         if CharacterRepository(session).get(character.id) is not None:
-            raise HTTPException(status_code=409, detail='Character already exists')
+            raise ConflictError('Character already exists')
         return CharacterRepository(session).save(character)
 
     return router

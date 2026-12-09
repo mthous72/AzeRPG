@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.domain.errors import ConflictError, DomainError, UnavailableError
 from app.domain.schemas import Campaign, NPCStateUpdates, Turn, TurnProposal
 from app.observability import logged_outcome
 from app.providers.protocol import LLMProvider, ProviderError, TurnPrompt
@@ -23,19 +24,27 @@ class TurnGenerationError(RuntimeError):
         self.code = code
 
 
-class TurnContextError(ValueError):
+class TurnContextError(DomainError):
     """The campaign's context for a turn cannot be loaded.
 
     Raised while building a turn's prompt, before the provider is called.
-    The message is shown to the player; ``code`` is the turn error code.
+    The message is shown to the player; ``code`` is the turn error code. An
+    unavailable framework is a 503; a missing character is the campaign's
+    state, a 409.
     """
 
     CHARACTER_MISSING = "context_character_missing"
     SX5_UNAVAILABLE = "context_sx5_unavailable"
 
+    code: str
+
     def __init__(self, message: str, *, code: str) -> None:
-        super().__init__(message)
-        self.code = code
+        super().__init__(message, code=code)
+        self.status_code = (
+            UnavailableError.status_code
+            if code == self.SX5_UNAVAILABLE
+            else ConflictError.status_code
+        )
 
 
 # The fields a proposal may update, from the model that validates them.
@@ -55,6 +64,7 @@ Allowed "updates" fields, each optional:
 Never put director-only information in "narration". Use "proposals": [] when nothing changes."""
 
 INVALID_OUTPUT = "model_invalid_output"
+INVALID_OUTPUT_MESSAGE = "The model returned a reply that could not be read. Try again."
 
 _FENCE = "```"
 
@@ -85,17 +95,17 @@ def parse_provider_response(raw: str) -> tuple[str, list[dict[str, Any]]]:
     try:
         payload = json.loads(body, strict=False)
     except (ValueError, RecursionError) as exc:  # ValueError: invalid JSON or a number too long
-        raise TurnGenerationError(
-            "The model returned an invalid structured response", code=INVALID_OUTPUT
-        ) from exc
-    if not isinstance(payload, dict):
-        raise TurnGenerationError("structured provider response must be an object", code=INVALID_OUTPUT)
-    narration = payload.get("narration")
-    proposals = payload.get("proposals", [])
-    if not isinstance(narration, str) or not narration.strip():
-        raise TurnGenerationError("structured provider response needs narration", code=INVALID_OUTPUT)
-    if not isinstance(proposals, list) or not all(isinstance(item, dict) for item in proposals):
-        raise TurnGenerationError("structured provider proposals must be objects", code=INVALID_OUTPUT)
+        raise TurnGenerationError(INVALID_OUTPUT_MESSAGE, code=INVALID_OUTPUT) from exc
+    narration = payload.get("narration") if isinstance(payload, dict) else None
+    proposals = payload.get("proposals", []) if isinstance(payload, dict) else None
+    if (
+        not isinstance(narration, str)
+        or not narration.strip()
+        or not isinstance(proposals, list)
+        or not all(isinstance(item, dict) for item in proposals)
+    ):
+        # Not an object, no narration, or proposals that are not objects.
+        raise TurnGenerationError(INVALID_OUTPUT_MESSAGE, code=INVALID_OUTPUT)
     return narration, proposals
 
 
@@ -303,24 +313,24 @@ class TurnGenerator:
             raise TurnGenerationError(str(exc), code=exc.code) from exc
         except TimeoutError as exc:
             raise TurnGenerationError(
-                "turn generation timed out", code="provider_timeout"
+                "The model did not reply in time. Try again.", code="provider_timeout"
             ) from exc
         except Exception as exc:
-            raise TurnGenerationError("turn generation failed", code="provider_failed") from exc
+            raise TurnGenerationError(
+                "The turn could not be generated. Try again.", code="provider_failed"
+            ) from exc
         tail = visible.finish()
         if tail:
             yield tail
         if not chunks:
             raise TurnGenerationError(
-                "turn generation returned no narration", code="model_empty_reply"
+                "The model returned an empty reply. Try again.", code="model_empty_reply"
             )
         narration, proposals = parse_provider_response("".join(chunks))
         if narration != visible.emitted:
             # For example a duplicated "narration" key: never save text
             # that differs from what the player was shown.
-            raise TurnGenerationError(
-                "The model returned an invalid structured response", code=INVALID_OUTPUT
-            )
+            raise TurnGenerationError(INVALID_OUTPUT_MESSAGE, code=INVALID_OUTPUT)
         try:
             proposed = [TurnProposal.model_validate(proposal) for proposal in proposals]
         except ValueError as exc:
@@ -348,5 +358,6 @@ def invalid_update(exc: Exception) -> TurnGenerationError:
     """
     logger.warning("turn rejected: invalid model proposal (%s)", type(exc).__name__)
     return TurnGenerationError(
-        "The model returned an invalid turn update", code="model_invalid_update"
+        "The model proposed a change that could not be applied. Try again.",
+        code="model_invalid_update",
     )

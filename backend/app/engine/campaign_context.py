@@ -57,18 +57,19 @@ class CampaignContextLoader:
         npc = self.characters.get(campaign.primary_npc_id)
         if user is None or user.role != CharacterRole.USER:
             raise TurnContextError(
-                "campaign user character is missing", code=TurnContextError.CHARACTER_MISSING
+                "The campaign's player character is missing.", code=TurnContextError.CHARACTER_MISSING
             )
         if npc is None or npc.role != CharacterRole.NPC:
             raise TurnContextError(
-                "campaign primary NPC is missing", code=TurnContextError.CHARACTER_MISSING
+                "The campaign's primary NPC is missing.", code=TurnContextError.CHARACTER_MISSING
             )
         settings = get_settings()
         try:
             sx5 = load_sx5(settings.sx5_source_url, settings.sx5_sha256)
         except (OSError, ValueError) as exc:
             raise TurnContextError(
-                "SX-5 framework is unavailable", code=TurnContextError.SX5_UNAVAILABLE
+                "The SX-5 framework is unavailable. Try again later.",
+                code=TurnContextError.SX5_UNAVAILABLE,
             ) from exc
         scene_context = "\n".join(
             part

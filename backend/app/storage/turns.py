@@ -3,13 +3,17 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.domain.errors import ConflictError
 from app.domain.schemas import RuleCheckResult, Turn
 
 from .models import RuleOutcomeRecord, TurnRecord
 
 
-class TurnImmutableError(ValueError):
+class TurnImmutableError(ConflictError):
     """A different turn is already saved under this ID."""
+
+    def __init__(self) -> None:
+        super().__init__("persisted turns are immutable", code="turn_immutable")
 
 
 class TurnRepository:
@@ -21,7 +25,7 @@ class TurnRepository:
         if existing is not None:
             stored = Turn.model_validate(existing.payload)
             if stored.model_dump(mode="json") != turn.model_dump(mode="json"):
-                raise TurnImmutableError("persisted turns are immutable")
+                raise TurnImmutableError()
             return stored
         self.session.add_all(self.records_for(turn))
         if commit:

@@ -1,5 +1,6 @@
 import pytest
 
+from app.domain.errors import ConflictError, InvalidInputError
 from app.domain.schemas import (
     Character,
     CharacterCard,
@@ -72,7 +73,7 @@ async def test_malformed_provider_proposal_is_rejected() -> None:
     )
     service = CharacterRepairService(MockRepairProvider([proposal]))
 
-    with pytest.raises((ValueError, TypeError), match="unsupported repair field path"):
+    with pytest.raises(InvalidInputError, match="unsupported repair field path"):
         await service.propose(original)
 
 
@@ -94,5 +95,5 @@ async def test_stale_repair_approval_is_rejected() -> None:
         update={"character": proposed.character.model_copy(update={"name": "Ariadne"})}
     )
 
-    with pytest.raises(ValueError, match="stale repair proposal"):
+    with pytest.raises(ConflictError, match="stale repair proposal"):
         service.apply(changed, {str(proposal.id): RepairProposalStatus.APPROVED})

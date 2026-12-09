@@ -1,7 +1,10 @@
 from uuid import uuid4
 
+import pytest
+
 from app.domain.schemas import Campaign, Character, CharacterRole, Memory, NPCState, Visibility
 from app.engine.campaign_context import CampaignContextLoader
+from app.engine.turns import TurnContextError
 from app.storage.characters import CharacterRepository
 from app.storage.database import Database
 
@@ -40,10 +43,9 @@ def test_missing_campaign_character_is_rejected() -> None:
     database = Database("sqlite://")
     database.create_schema()
     campaign = Campaign(title="Ash Coast", user_character_id=uuid4(), primary_npc_id=uuid4())
-    with database.session_factory() as session:
-        try:
-            CampaignContextLoader(CharacterRepository(session)).load(campaign)
-        except ValueError as error:
-            assert "user character" in str(error)
-        else:
-            raise AssertionError("missing character should be rejected")
+    with (
+        database.session_factory() as session,
+        pytest.raises(TurnContextError, match="player character is missing") as error,
+    ):
+        CampaignContextLoader(CharacterRepository(session)).load(campaign)
+    assert error.value.status_code == 409

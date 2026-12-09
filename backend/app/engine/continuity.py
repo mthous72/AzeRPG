@@ -1,3 +1,4 @@
+from app.domain.errors import InvalidInputError
 from app.domain.schemas import (
     JOURNAL_SUMMARY_MAX_LENGTH,
     JOURNAL_TITLE_MAX_LENGTH,
@@ -25,7 +26,7 @@ class ContinuityGenerator:
     ) -> SessionRecap:
         bounded_turns = turns[-RECAP_TURN_LIMIT:]
         if any(turn.campaign_id != campaign.id for turn in bounded_turns):
-            raise ValueError("all turns must belong to the campaign")
+            raise InvalidInputError("all turns must belong to the campaign")
         entries = [
             self._journal_entry(campaign, turn, active_beat)
             for turn in bounded_turns

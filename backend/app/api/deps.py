@@ -1,14 +1,14 @@
 """Dependencies shared by the API routers."""
-
 import asyncio
 from collections.abc import Generator
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.domain.errors import NotFoundError, UnavailableError
 from app.domain.schemas import Campaign, CampaignPromptSettings, OutlineDraft
 from app.resources.sx5 import load_sx5
 from app.storage.repositories import CampaignRepository, OutlineRepository
@@ -34,7 +34,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings_for_app)]
 def find_campaign(campaign_id: UUID, session: Session) -> Campaign:
     campaign = CampaignRepository(session).get(campaign_id)
     if campaign is None:
-        raise HTTPException(status_code=404, detail="campaign not found")
+        raise NotFoundError("campaign not found")
     return campaign
 
 
@@ -49,7 +49,7 @@ CampaignDep = Annotated[Campaign, Depends(campaign_or_404)]
 def outline_or_404(session: Session, campaign_id: UUID, version: int) -> OutlineDraft:
     draft = OutlineRepository(session).get(campaign_id, version)
     if draft is None:
-        raise HTTPException(status_code=404, detail="outline version not found")
+        raise NotFoundError("outline version not found")
     return draft
 
 
@@ -62,7 +62,7 @@ async def ensure_sx5(settings: Settings) -> None:
     try:
         await asyncio.to_thread(load_sx5, settings.sx5_source_url, settings.sx5_sha256)
     except (OSError, ValueError) as exc:
-        raise HTTPException(status_code=503, detail="SX-5 framework is unavailable") from exc
+        raise UnavailableError("SX-5 framework is unavailable") from exc
 
 
 def bump_prompt_version(campaign: Campaign, settings_update: CampaignPromptSettings) -> Campaign:

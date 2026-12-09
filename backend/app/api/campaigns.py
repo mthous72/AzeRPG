@@ -1,8 +1,7 @@
 """Campaigns: create and read, prompt settings and preview, snapshots, NPC state."""
-
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import (
@@ -13,6 +12,7 @@ from app.api.deps import (
     ensure_sx5,
 )
 from app.api.turns import PlayerAction
+from app.domain.errors import ConflictError, InvalidInputError, NotFoundError
 from app.domain.schemas import (
     PLAYER_INPUT_MAX_LENGTH,
     Campaign,
@@ -25,7 +25,6 @@ from app.domain.schemas import (
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.npc_state import NPCStateEngine
 from app.engine.snapshots import state_digest
-from app.engine.turns import TurnContextError
 from app.providers.protocol import estimate_tokens
 from app.storage.repositories import (
     CampaignRepository,
@@ -96,14 +95,11 @@ async def create_campaign(
     user_character = characters.get(request.user_character_id)
     primary_npc = characters.get(request.primary_npc_id)
     if user_character is None or primary_npc is None:
-        raise HTTPException(
-            status_code=404,
-            detail="campaign characters must be created or imported first",
-        )
+        raise NotFoundError("campaign characters must be created or imported first")
     if user_character.role is not CharacterRole.USER:
-        raise HTTPException(status_code=422, detail="user character must have user role")
+        raise InvalidInputError("user character must have user role")
     if primary_npc.role is not CharacterRole.NPC:
-        raise HTTPException(status_code=422, detail="primary NPC must have NPC role")
+        raise InvalidInputError("primary NPC must have NPC role")
     campaign = Campaign(
         title=request.title,
         premise=request.premise,
@@ -183,12 +179,13 @@ async def restore_snapshot(
 ) -> Campaign:
     snapshot = SnapshotRepository(session).get(snapshot_id)
     if snapshot is None or snapshot.campaign_id != campaign_id:
-        raise HTTPException(status_code=404, detail="snapshot not found")
+        raise NotFoundError("snapshot not found")
     try:
         campaign, _ = SnapshotRepository(session).restore(snapshot)
-    except ValueError as error:
+    except ConflictError:
+        # The snapshot cannot be restored: invalid, tampered with, or another campaign's.
         session.rollback()
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise
     return campaign
 
 
@@ -216,15 +213,10 @@ async def preview_prompt(
     campaign: CampaignDep,
 ) -> PromptPreviewResponse:
     await ensure_sx5(settings)
-    try:
-        context = CampaignContextLoader(CharacterRepository(session)).load(
-            campaign, request.scene, request.beat
-        )
-    except TurnContextError as exc:
-        # As for a turn: an unavailable framework is a 503, as ensure_sx5
-        # answers; a missing character is the campaign's state, a 409.
-        status = 503 if exc.code == TurnContextError.SX5_UNAVAILABLE else 409
-        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    # A TurnContextError answers as for a turn: 503 or 409.
+    context = CampaignContextLoader(CharacterRepository(session)).load(
+        campaign, request.scene, request.beat
+    )
     model = effective_model_settings(campaign, settings)
     prompt = context.turn_prompt(request.player_input, model)
     assembly = context.assembly
@@ -281,10 +273,8 @@ async def update_primary_npc_state(
     current = campaign.primary_npc_state or NPCState(
         character_id=campaign.primary_npc_id
     )
-    try:
-        updated_state = NPCStateEngine().apply(current, proposal)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    # An unapproved or invalid proposal is an InvalidInputError (422).
+    updated_state = NPCStateEngine().apply(current, proposal)
     updated = campaign.model_copy(update={"primary_npc_state": updated_state})
     CampaignRepository(session).save(updated)
     return updated
