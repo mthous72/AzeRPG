@@ -52,7 +52,7 @@ def test_a_missing_character_during_a_turn_is_a_context_error() -> None:
     error = _error(api.stream_turn("look").text)
 
     assert error == {
-        "error": "campaign primary NPC is missing",
+        "error": "The campaign's primary NPC is missing.",
         "code": "context_character_missing",
     }
     assert provider.prompts == [], "the provider is never called"
@@ -69,7 +69,7 @@ def test_an_sx5_failure_during_a_turn_is_a_context_error(
     body = api.stream_turn("look").text
 
     assert _error(body) == {
-        "error": "SX-5 framework is unavailable",
+        "error": "The SX-5 framework is unavailable. Try again later.",
         "code": "context_sx5_unavailable",
     }
     assert "/secret/path" not in body
@@ -83,13 +83,19 @@ def test_the_prompt_preview_reports_the_same_causes(monkeypatch: pytest.MonkeyPa
     _sx5_unavailable(monkeypatch)
     response = api.client.post(path, json={"player_input": "look"})
     assert response.status_code == 503
-    assert response.json()["detail"] == "SX-5 framework is unavailable"
+    assert response.json() == {
+        "detail": "The SX-5 framework is unavailable. Try again later.",
+        "code": "context_sx5_unavailable",
+    }
 
     monkeypatch.undo()
     _remove_npc(api)
     response = api.client.post(path, json={"player_input": "look"})
     assert response.status_code == 409
-    assert response.json()["detail"] == "campaign primary NPC is missing"
+    assert response.json() == {
+        "detail": "The campaign's primary NPC is missing.",
+        "code": "context_character_missing",
+    }
 
 
 def test_an_npc_change_the_engine_rejects_is_an_invalid_update() -> None:

@@ -1,5 +1,6 @@
 from pydantic import ValidationError
 
+from app.domain.errors import InvalidInputError
 from app.domain.schemas import (
     NPCProposalStatus,
     NPCState,
@@ -28,15 +29,15 @@ class NPCStateEngine:
     ) -> NPCState:
         """`state` with an approved proposal's updates applied and recorded.
 
-        Raises ValueError when the proposal is not approved or its updates
+        Raises InvalidInputError when the proposal is not approved or its updates
         are not valid `NPCStateUpdates`.
         """
         if proposal.status != NPCProposalStatus.APPROVED:
-            raise ValueError("NPC proposal must be approved before application")
+            raise InvalidInputError("NPC proposal must be approved before application")
         try:
             updates = NPCStateUpdates.model_validate(proposal.updates)
         except ValidationError as exc:
-            raise ValueError(_describe(exc)) from exc
+            raise InvalidInputError(_describe(exc)) from exc
 
         # Every field but memory replaces the state field of the same name.
         values = {

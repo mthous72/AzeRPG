@@ -100,7 +100,7 @@ class TurnApplicationService:
             self.session.rollback()
             if not is_same_request(stored, self.campaign_id, self.fingerprint, self.player_input):
                 raise TurnGenerationError(
-                    "Turn ID was already used for a different action",
+                    "This turn ID was already used for a different action.",
                     code="turn_id_conflict",
                 )
             return stored
@@ -108,7 +108,7 @@ class TurnApplicationService:
         campaigns = CampaignRepository(self.session)
         campaign = campaigns.get(self.campaign_id)
         if campaign is None:
-            raise TurnGenerationError("The campaign no longer exists", code="campaign_not_found")
+            raise TurnGenerationError("The campaign no longer exists.", code="campaign_not_found")
         next_state, applied_update_ids = self._apply_npc_proposals(
             turn, campaign.primary_npc_state or NPCState(character_id=campaign.primary_npc_id)
         )
@@ -136,7 +136,7 @@ class TurnApplicationService:
             # A turn with this ID was saved by a concurrent request.
             self.session.rollback()
             raise TurnGenerationError(
-                "This turn is already being processed; reload to recover",
+                "This turn is already being processed. Reload to recover.",
                 code="turn_in_progress",
             ) from exc
         return finalized

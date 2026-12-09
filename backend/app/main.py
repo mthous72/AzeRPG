@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .api import campaigns, health, outlines, rules, turns
 from .api.characters import character_router
 from .api.deps import get_session
+from .api.errors import register_error_handlers
 from .config import Environment, ProviderMode, get_settings
 from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.mock import MockLLMProvider
@@ -31,6 +32,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             database.close()
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    register_error_handlers(app)
     app.add_middleware(RequestLoggingMiddleware)
     if settings.environment is Environment.DEVELOPMENT:
         app.add_middleware(

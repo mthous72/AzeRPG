@@ -1,8 +1,7 @@
 """Outlines: generation, versions, review, beat transitions and pacing."""
-
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import (
@@ -10,6 +9,7 @@ from app.api.deps import (
     SessionDep,
     outline_or_404,
 )
+from app.domain.errors import InvalidInputError, NotFoundError
 from app.domain.schemas import (
     Beat,
     BeatStatus,
@@ -28,7 +28,6 @@ from app.engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from app.engine.pacing import PacingSuggestionEngine
 from app.storage.repositories import (
     OutlineRepository,
-    OutlineVersionConflict,
 )
 
 
@@ -64,7 +63,7 @@ def updated_or_404(repository: OutlineRepository, draft: OutlineDraft) -> Outlin
     saved = repository.update(draft)
     if saved is None:
         # Deleted (for example by a snapshot restore) since it was read.
-        raise HTTPException(status_code=404, detail="outline version not found")
+        raise NotFoundError("outline version not found")
     return saved
 
 
@@ -111,14 +110,9 @@ async def generate_outline(
             ],
         }
     )
-    try:
-        return repository.create(draft)
-    except OutlineVersionConflict as exc:
-        # Another generation for this campaign saved the same version first.
-        raise HTTPException(
-            status_code=409,
-            detail=f"{exc}; another outline was saved first. Reload and try again.",
-        ) from exc
+    # Raises OutlineVersionConflict (a 409) when another generation for this
+    # campaign saved the same version first.
+    return repository.create(draft)
 
 
 @router.get(
@@ -160,7 +154,7 @@ async def review_outline(
     repository = OutlineRepository(session)
     draft = outline_or_404(session, campaign_id, version)
     if request.status not in {OutlineReviewStatus.ACCEPTED, OutlineReviewStatus.REJECTED}:
-        raise HTTPException(status_code=422, detail="review must accept or reject a draft")
+        raise InvalidInputError("review must accept or reject a draft")
     reviewed = draft.model_copy(
         update={
             "review_status": request.status,
@@ -189,18 +183,15 @@ async def transition_outline_beat(
     draft = outline_or_404(session, campaign_id, version)
     beat = next((item for item in draft.beats if item.id == beat_id), None)
     if beat is None:
-        raise HTTPException(status_code=404, detail="beat not found")
-    try:
-        updated_beat = BeatTransitionEngine().transition(
-            beat,
-            request.target_status,
-            source=request.source,
-            reason=request.reason,
-            outline_version=draft.version,
-        )
-    except ValueError as exc:
-        # The beat's current status does not allow this transition.
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise NotFoundError("beat not found")
+    # A transition the beat's status does not allow is a ConflictError (409).
+    updated_beat = BeatTransitionEngine().transition(
+        beat,
+        request.target_status,
+        source=request.source,
+        reason=request.reason,
+        outline_version=draft.version,
+    )
     updated = draft.model_copy(
         update={
             "beats": [updated_beat if item.id == beat_id else item for item in draft.beats],

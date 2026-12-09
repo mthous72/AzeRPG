@@ -8,6 +8,22 @@ Errors use FastAPI validation responses and stable human-readable `detail` value
 responses use server-sent events with `data: {"text":"..."}` records and an `event: error` record
 for generation failures. Responses may include `X-Request-ID` for diagnostics.
 
+## Errors
+
+Services raise the named errors in `backend/app/domain/errors.py` instead of a bare `ValueError`.
+One exception handler (`backend/app/api/errors.py`) answers every one of them as
+`{"detail": "<message>"}`, plus `"code"` when the error has one, with the status its class names:
+
+| Error | Status | Meaning |
+|---|---|---|
+| `NotFoundError` | 404 | Something the request names does not exist. |
+| `ConflictError` | 409 | The request is valid but clashes with the current state, such as a beat transition its status does not allow, a stale repair or a snapshot that fails its checks. |
+| `InvalidInputError` | 422 | The request's content is not acceptable. It is also a `ValueError`. |
+| `UnavailableError` | 503 | Something the request needs, such as the SX-5 framework, is unavailable for now. |
+
+`TurnContextError` answers 409 for a missing campaign character and 503 for an unavailable
+framework, with its `code`. Request bodies that fail their schema still get FastAPI's own 422.
+
 ## Domain glossary
 
 - **Campaign**: durable play container linking one user character, a primary NPC, prompt settings,

@@ -1,5 +1,4 @@
 """Turns: the streamed turn, turn history, recaps and rule outcomes."""
-
 import logging
 import re
 from collections.abc import AsyncIterator
@@ -18,6 +17,7 @@ from app.api.deps import (
 )
 from app.api.sse import complete_event, error_event, state_event, text_event
 from app.config import ProviderMode, Settings
+from app.domain.errors import ConflictError
 from app.domain.schemas import (
     PLAYER_INPUT_MAX_LENGTH,
     Beat,
@@ -166,8 +166,9 @@ async def stream_turn(
         stored = turns.get(request.turn_id)
         if stored is not None:
             if not is_same_request(stored, campaign_id, fingerprint, request.player_input):
-                raise HTTPException(
-                    status_code=409, detail="Turn ID was already used for a different action"
+                raise ConflictError(
+                    "This turn ID was already used for a different action.",
+                    code="turn_id_conflict",
                 )
             return StreamingResponse(replay(stored), media_type="text/event-stream")
     # Warm the SX-5 cache; the prompt builder below reads the cached framework.
@@ -211,7 +212,7 @@ async def stream_turn(
             # event to recover. Details stay in the server log.
             session.rollback()
             logger.exception("turn stream failed unexpectedly")
-            yield error_event("The turn could not be completed; try again", "turn_unexpected")
+            yield error_event("The turn could not be completed. Try again.", "turn_unexpected")
 
     return StreamingResponse(
         events(),

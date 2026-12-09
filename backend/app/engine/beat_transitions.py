@@ -1,6 +1,7 @@
 from typing import Final
 from uuid import UUID
 
+from app.domain.errors import ConflictError, InvalidInputError
 from app.domain.schemas import Beat, BeatStatus, BeatTransition, utc_now
 
 _ALLOWED: Final[dict[BeatStatus, frozenset[BeatStatus]]] = {
@@ -39,11 +40,11 @@ class BeatTransitionEngine:
         related_beat_id: UUID | None = None,
     ) -> Beat:
         if not source.strip():
-            raise ValueError("transition source is required")
+            raise InvalidInputError("transition source is required")
         if not reason.strip():
-            raise ValueError("transition reason is required")
+            raise InvalidInputError("transition reason is required")
         if target_status not in _ALLOWED[beat.status]:
-            raise ValueError(
+            raise ConflictError(
                 f"invalid beat transition: {beat.status.value} -> {target_status.value}"
             )
         event = BeatTransition(

@@ -131,7 +131,7 @@ def test_snapshot_without_outlines_leaves_outlines_unchanged() -> None:
     assert _first_beat(client, campaign_id)["status"] == BeatStatus.ACTIVE.value
 
 
-def test_invalid_snapshot_state_returns_422_and_changes_nothing() -> None:
+def test_invalid_snapshot_state_returns_409_and_changes_nothing() -> None:
     app, client, campaign_id = _setup()
     _play_turn(app, campaign_id, "open the gate")
     for state in (
@@ -156,6 +156,6 @@ def test_invalid_snapshot_state_returns_422_and_changes_nothing() -> None:
             f"/api/v1/campaigns/{campaign_id}/snapshots/{bad.id}/restore"
         )
 
-        assert response.status_code == 422
+        assert response.status_code == 409
         assert response.json()["detail"] == "snapshot state is invalid"
         assert len(client.get(f"/api/v1/campaigns/{campaign_id}/turns").json()) == 1

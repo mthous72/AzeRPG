@@ -1,5 +1,8 @@
 from typing import Any, Protocol
 
+from pydantic import ValidationError
+
+from app.domain.errors import ConflictError, InvalidInputError
 from app.domain.schemas import (
     CardDiagnostic,
     CharacterCard,
@@ -58,7 +61,7 @@ class CharacterRepairService:
                 data, proposal.field_path.removeprefix("character.")
             )
             if current_value != proposal.original_value:
-                raise ValueError(
+                raise ConflictError(
                     f"stale repair proposal for {proposal.field_path}: "
                     "the original value has changed"
                 )
@@ -67,7 +70,16 @@ class CharacterRepairService:
                 "status": status,
                 "proposed_value": value,
             }))
-        character = card.character.model_validate(data)
+        try:
+            character = card.character.model_validate(data)
+        except ValidationError as exc:
+            # For example a name longer than a character's name may be.
+            fields = sorted({
+                ".".join(str(part) for part in error["loc"]) for error in exc.errors()
+            })
+            raise InvalidInputError(
+                f"the repaired character is invalid: {', '.join(fields)}"
+            ) from exc
         repaired = character.model_copy(update={
             "provenance": character.provenance.model_copy(
                 update={"repair_status": RepairStatus.REPAIRED}
@@ -92,23 +104,23 @@ class CharacterRepairService:
             "character.provenance",
         }
         if path not in allowed and not path.startswith("character.mechanical."):
-            raise TypeError(f"unsupported repair field path: {path}")
+            raise InvalidInputError(f"unsupported repair field path: {path}")
 
     def _set_path(self, data: dict[str, Any], path: str, value: Any) -> None:
         parts = path.split(".")
         target: Any = data
         for part in parts[:-1]:
             if not isinstance(target, dict) or part not in target:
-                raise TypeError(f"unsupported repair field path: character.{path}")
+                raise InvalidInputError(f"unsupported repair field path: character.{path}")
             target = target[part]
         if not isinstance(target, dict):
-            raise TypeError(f"unsupported repair field path: character.{path}")
+            raise InvalidInputError(f"unsupported repair field path: character.{path}")
         target[parts[-1]] = value
 
     def _get_path(self, data: dict[str, Any], path: str) -> Any:
         target: Any = data
         for part in path.split("."):
             if not isinstance(target, dict) or part not in target:
-                raise TypeError(f"unsupported repair field path: character.{path}")
+                raise InvalidInputError(f"unsupported repair field path: character.{path}")
             target = target[part]
         return target

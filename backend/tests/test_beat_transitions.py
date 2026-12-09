@@ -1,5 +1,6 @@
 import pytest
 
+from app.domain.errors import ConflictError, InvalidInputError
 from app.domain.schemas import Beat, BeatStatus
 from app.engine.beat_transitions import BeatTransitionEngine
 
@@ -48,7 +49,7 @@ def test_invalid_transitions_are_rejected(
         objective="Objective",
         status=start,
     )
-    with pytest.raises(ValueError, match="invalid beat transition"):
+    with pytest.raises(ConflictError, match="invalid beat transition"):
         engine.transition(
             beat,
             target,
@@ -62,7 +63,7 @@ def test_transition_metadata_is_required(field: str) -> None:
     engine = BeatTransitionEngine()
     kwargs = {"source": "system", "reason": "A reason."}
     kwargs[field] = "   "
-    with pytest.raises(ValueError, match="transition"):
+    with pytest.raises(InvalidInputError, match="transition"):
         engine.transition(
             Beat(title="Beat", objective="Objective"),
             BeatStatus.ACTIVE,
