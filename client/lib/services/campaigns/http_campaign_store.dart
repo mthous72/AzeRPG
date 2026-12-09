@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../api_routes.dart';
 import '../json_http.dart';
 import '../local_database.dart';
+import '../network_timeouts.dart';
 import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept by the AzeRPG backend.
@@ -13,8 +14,9 @@ class HttpCampaignStore implements CampaignStore {
     required this.baseUrl,
     required http.Client httpClient,
     SettingsRepository? settings,
-    this.timeout = const Duration(seconds: 15),
-  })  : _httpClient = httpClient,
+    Duration? timeout,
+  })  : timeout = timeout ?? NetworkTimeouts.standard.request,
+        _httpClient = httpClient,
         _routes = ApiRoutes(baseUrl),
         _settings = settings;
 
