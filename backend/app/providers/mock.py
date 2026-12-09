@@ -1,6 +1,8 @@
 import asyncio
 from collections.abc import AsyncIterator
 
+from app.providers.protocol import TurnPrompt
+
 
 class MockLLMProviderError(RuntimeError):
     """Deterministic failure raised by the test provider."""
@@ -31,9 +33,9 @@ class MockLLMProvider:
         self.fail_after_chunks = fail_after_chunks
         self.failure = failure
         self.timeout = timeout
-        self.last_prompt: str | None = None
+        self.last_prompt: str | TurnPrompt | None = None
 
-    async def stream(self, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, prompt: str | TurnPrompt) -> AsyncIterator[str]:
         self.last_prompt = prompt
         if self.failure is not None:
             raise self.failure

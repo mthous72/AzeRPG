@@ -21,7 +21,6 @@ from .domain.schemas import (
     BeatStatus,
     Campaign,
     CampaignPromptSettings,
-    Character,
     CharacterRole,
     MechanicalChangeType,
     MechanicalState,
@@ -42,8 +41,7 @@ from .domain.schemas import (
     TurnOutcome,
 )
 from .engine.beat_transitions import BeatTransitionEngine
-from .engine.campaign_context import CampaignContextLoader
-from .engine.context import ContextAssembler
+from .engine.campaign_context import CampaignContextLoader, effective_model_settings
 from .engine.continuity import ContinuityGenerator
 from .engine.mechanics import MechanicalStateEngine
 from .engine.npc_state import NPCStateEngine
@@ -51,7 +49,7 @@ from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
 from .engine.snapshots import state_digest
-from .engine.turns import STRUCTURED_OUTPUT_CONTRACT, TurnGenerationError, TurnGenerator
+from .engine.turns import TurnGenerationError, TurnGenerator
 from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.mock import MockLLMProvider
 from .providers.openrouter import OpenRouterLLMProvider
@@ -116,13 +114,16 @@ class BeatTransitionRequest(BaseModel):
 
 
 class PromptPreviewRequest(BaseModel):
-    user_character_name: str = "Player"
-    primary_npc_name: str = "Primary NPC"
-    engine_instructions: str = ""
-    sx5_instructions: str = ""
-    rules_instructions: str = ""
-    safety_instructions: str = ""
-    scene_context: str = ""
+    """The same inputs as a turn: the preview is built exactly like a real prompt."""
+
+    player_input: str = Field(default="(player action)", min_length=1, max_length=10000)
+    scene: Scene | None = None
+    beat: Beat | None = None
+
+
+class PromptMessagePreview(BaseModel):
+    role: str
+    content: str
 
 
 class PromptLayerPreview(BaseModel):
@@ -137,6 +138,7 @@ class PromptPreviewResponse(BaseModel):
     model_settings: dict[str, object]
     estimated_tokens: int
     layers: list[PromptLayerPreview]
+    messages: list[PromptMessagePreview]
     text: str
 
 
@@ -342,18 +344,21 @@ def create_app(database_url: str | None = None) -> FastAPI:
         session: Annotated[Session, Depends(get_session)],
     ) -> PromptPreviewResponse:
         campaign = find_campaign(campaign_id, session)
-        user = Character(name=request.user_character_name, role=CharacterRole.USER)
-        npc = Character(name=request.primary_npc_name, role=CharacterRole.NPC)
-        assembly = ContextAssembler().assemble(
-            campaign,
-            user,
-            npc,
-            engine_instructions=request.engine_instructions,
-            sx5_instructions=request.sx5_instructions,
-            rules_instructions=request.rules_instructions,
-            safety_instructions=request.safety_instructions,
-            scene_context=request.scene_context,
-        )
+        try:
+            await asyncio.to_thread(load_sx5, settings.sx5_source_url, settings.sx5_sha256)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(
+                status_code=503, detail="SX-5 framework is unavailable"
+            ) from exc
+        try:
+            context = CampaignContextLoader(CharacterRepository(session)).load(
+                campaign, request.scene, request.beat
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        model = effective_model_settings(campaign, settings)
+        prompt = context.turn_prompt(request.player_input, model)
+        assembly = context.assembly
         layers = [
             PromptLayerPreview(
                 name=layer.name.value,
@@ -365,10 +370,18 @@ def create_app(database_url: str | None = None) -> FastAPI:
         ]
         return PromptPreviewResponse(
             prompt_version=campaign.prompt_settings.prompt_version,
-            model_settings=campaign.prompt_settings.model_settings.model_dump(),
-            estimated_tokens=max(1, len(assembly.text) // 4),
+            model_settings={
+                "model": model.model,
+                "temperature": model.temperature,
+                "max_output_tokens": model.max_output_tokens,
+            },
+            estimated_tokens=max(1, len(prompt.text) // 4),
             layers=layers,
-            text=assembly.text,
+            messages=[
+                PromptMessagePreview(role=message.role, content=message.content)
+                for message in prompt.messages
+            ],
+            text=prompt.text,
         )
 
     @app.get("/api/v1/campaigns/{campaign_id}/turns", response_model=list[TurnHistoryResponse])
@@ -619,9 +632,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             prompt_builder=lambda campaign, player_input: (
                 CampaignContextLoader(CharacterRepository(session))
                 .load(campaign, request.scene, request.beat)
-                .prompt
-                + f"\nPlayer action: {player_input}\nContinue the scene without deciding the player's actions."
-                + f"\n\n{STRUCTURED_OUTPUT_CONTRACT}"
+                .turn_prompt(player_input, effective_model_settings(campaign, settings))
             ),
         )
 

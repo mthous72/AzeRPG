@@ -39,3 +39,13 @@ Director mode may show the assembled context, layer labels, approximate token us
 - Character prose cannot silently override protected instructions.
 - Context assembly must be deterministic and testable.
 - Reset-to-default behavior must be supported.
+
+## Implementation: message roles (2026-12-08)
+
+Each turn is sent as role-separated chat messages, built in one place (`LoadedCampaignContext.turn_prompt`):
+
+1. `system`: the protected layers, which are engine instructions with the structured output contract, SX-5, rules, and safety (content boundaries).
+2. `user`: the campaign, character and scene layers, including the campaign's custom instructions and character prose.
+3. `user`: the player's action.
+
+User-authored text never shares a message with the protected layers, so it cannot pose as engine instructions. The prompt preview endpoint calls the same function, so it shows exactly what a turn sends: the configured SX-5 text, the real characters, NPC state, and the effective model settings. Model settings come from the campaign. A field left at its default falls back to the server's `AZERPG_OPENROUTER_*` setting.

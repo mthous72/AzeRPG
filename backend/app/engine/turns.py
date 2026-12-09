@@ -5,7 +5,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.domain.schemas import Campaign, Turn, TurnProposal
-from app.providers.protocol import LLMProvider, ProviderError
+from app.providers.protocol import LLMProvider, ProviderError, TurnPrompt
 
 logger = logging.getLogger("azerpg.turns")
 
@@ -220,7 +220,7 @@ class TurnGenerator:
         provider: LLMProvider,
         save_turn: Callable[[Turn], Turn],
         apply_turn: Callable[[Turn], Turn] | None = None,
-        prompt_builder: Callable[[Campaign, str], str] | None = None,
+        prompt_builder: Callable[[Campaign, str], str | TurnPrompt] | None = None,
     ) -> None:
         self.provider = provider
         self.save_turn = save_turn

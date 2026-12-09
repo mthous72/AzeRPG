@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from app.providers.protocol import ProviderError
+from app.providers.protocol import ProviderError, TurnPrompt
 
 
 class OpenRouterProviderError(ProviderError):
@@ -48,8 +48,28 @@ class OpenRouterLLMProvider:
         self.retries = retries
         self._client = client
 
-    async def stream(self, prompt: str) -> AsyncIterator[str]:
+    def request_body(self, prompt: str | TurnPrompt) -> dict[str, Any]:
+        """Build the chat-completions body: role-separated messages and model settings."""
+        if isinstance(prompt, TurnPrompt):
+            messages = [
+                {"role": message.role, "content": message.content}
+                for message in prompt.messages
+            ]
+            overrides = prompt.model
+        else:
+            messages = [{"role": "user", "content": prompt}]
+            overrides = None
+        return {
+            "model": overrides.model if overrides else self.model,
+            "temperature": overrides.temperature if overrides else self.temperature,
+            "max_tokens": overrides.max_output_tokens if overrides else self.max_output_tokens,
+            "stream": True,
+            "messages": messages,
+        }
+
+    async def stream(self, prompt: str | TurnPrompt) -> AsyncIterator[str]:
         """Stream assistant text from OpenRouter's chat-completions endpoint."""
+        body = self.request_body(prompt)
         owns_client = self._client is None
         client = self._client or httpx.AsyncClient(timeout=self.timeout)
         # Once text has been yielded the caller has shown it to the player, so
@@ -65,13 +85,7 @@ class OpenRouterLLMProvider:
                             "Authorization": f"Bearer {self.api_key}",
                             "Content-Type": "application/json",
                         },
-                        json={
-                            "model": self.model,
-                            "temperature": self.temperature,
-                            "max_tokens": self.max_output_tokens,
-                            "stream": True,
-                            "messages": [{"role": "user", "content": prompt}],
-                        },
+                        json=body,
                     ) as response:
                         if response.status_code >= 400:
                             await response.aread()
