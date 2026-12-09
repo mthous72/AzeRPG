@@ -1,7 +1,15 @@
+from enum import StrEnum
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.schemas import DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_MODEL, DEFAULT_TEMPERATURE
@@ -12,6 +20,21 @@ Temperature = Annotated[float, Field(ge=0, le=2)]
 PositiveInt = Annotated[int, Field(gt=0)]
 PositiveFloat = Annotated[float, Field(gt=0)]
 NonNegativeInt = Annotated[int, Field(ge=0)]
+
+
+class ProviderMode(StrEnum):
+    """Where turn text comes from (AZERPG_PROVIDER_MODE)."""
+
+    DIRECT = "direct"  # the server's own OpenRouter key
+    BACKEND = "backend"  # each player's key, sent with the request
+    MOCK = "mock"  # canned text, for tests and demos
+
+
+class Environment(StrEnum):
+    """The deployment (AZERPG_ENVIRONMENT); "prod" is read as production."""
+
+    DEVELOPMENT = "development"
+    PRODUCTION = "production"
 
 
 class OpenRouterOptions(BaseModel):
@@ -27,18 +50,22 @@ class OpenRouterOptions(BaseModel):
     retries: NonNegativeInt = 2
 
 
+_OPENROUTER_DEFAULTS = OpenRouterOptions()
+
+
 class Settings(BaseSettings):
     app_name: str = "AzeRPG API"
-    environment: str = "development"
+    environment: Environment = Environment.DEVELOPMENT
     log_level: str = "INFO"
-    provider_mode: str = "direct"
+    provider_mode: ProviderMode = ProviderMode.DIRECT
     openrouter_api_key: str | None = None
-    openrouter_base_url: NonBlank = "https://openrouter.ai/api/v1"
-    openrouter_model: NonBlank = DEFAULT_MODEL
-    openrouter_temperature: Temperature = DEFAULT_TEMPERATURE
-    openrouter_max_output_tokens: PositiveInt = DEFAULT_MAX_OUTPUT_TOKENS
-    openrouter_timeout: PositiveFloat = 30.0
-    openrouter_retries: NonNegativeInt = 2
+    # The defaults come from OpenRouterOptions, so they are written once.
+    openrouter_base_url: NonBlank = _OPENROUTER_DEFAULTS.base_url
+    openrouter_model: NonBlank = _OPENROUTER_DEFAULTS.model
+    openrouter_temperature: Temperature = _OPENROUTER_DEFAULTS.temperature
+    openrouter_max_output_tokens: PositiveInt = _OPENROUTER_DEFAULTS.max_output_tokens
+    openrouter_timeout: PositiveFloat = _OPENROUTER_DEFAULTS.timeout
+    openrouter_retries: NonNegativeInt = _OPENROUTER_DEFAULTS.retries
     sx5_source_url: str | None = None
     sx5_sha256: str | None = None
 
@@ -61,12 +88,26 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        return self.environment in {"production", "prod"}
+        return self.environment is Environment.PRODUCTION
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def _read_environment(cls, value: Any) -> Any:
+        if value == "prod":
+            return Environment.PRODUCTION
+        if value not in set(Environment):
+            raise ValueError("AZERPG_ENVIRONMENT must be 'development' or 'production'")
+        return value
+
+    @field_validator("provider_mode", mode="before")
+    @classmethod
+    def _read_provider_mode(cls, value: Any) -> Any:
+        if value not in set(ProviderMode):
+            raise ValueError("AZERPG_PROVIDER_MODE must be 'direct', 'backend', or 'mock'")
+        return value
 
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
-        if self.provider_mode not in {"direct", "backend", "mock"}:
-            raise ValueError("AZERPG_PROVIDER_MODE must be 'direct', 'backend', or 'mock'")
         if self.is_production and (not self.sx5_source_url or not self.sx5_sha256):
             raise ValueError(
                 "AZERPG_SX5_SOURCE_URL and AZERPG_SX5_SHA256 are required in production"

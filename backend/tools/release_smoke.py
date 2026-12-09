@@ -28,10 +28,13 @@ from pathlib import Path
 
 import httpx
 
+BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(BACKEND_DIR))
 import fake_openrouter
 
-BACKEND_DIR = Path(__file__).resolve().parents[1]
+from app.api.sse import STATE_MARKER
+
 INPUT_MARKER = "smoke-input-lantern"
 
 
@@ -84,7 +87,7 @@ class TurnResult:
         return "".join(
             str(data.get("text", ""))
             for name, data in self.events
-            if name == "message" and not str(data.get("text", "")).startswith("__AZERPG_STATE__")
+            if name == "message" and not str(data.get("text", "")).startswith(STATE_MARKER)
         )
 
 
