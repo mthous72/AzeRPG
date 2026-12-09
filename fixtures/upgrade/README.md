@@ -52,6 +52,7 @@ Both writers build a short campaign with the mock or offline provider and use no
 | `backend/b66c506-schema-v3` | The backend at #237. |
 | `client/944a6f7-schema-v2` | The client before recaps were stored (#101). |
 | `client/b66c506-schema-v3` | The client at #237. |
+| `client/1302d5b-schema-v4` | The client at #263, the first with engine state. The state changes after each turn, so each snapshot keeps something different. |
 | `bundles/6901e86-format-v1` | The first build with campaign export (#85). It exports the `944a6f7` campaign after upgrading it. |
 | `bundles/b66c506-format-v1` | The client at #237. |
 
