@@ -2,11 +2,12 @@ import 'dart:convert';
 
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
-import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'support/fakes.dart';
 
 void main() {
   testWidgets('edits and saves campaign prompt settings', (tester) async {
@@ -196,31 +197,4 @@ Future<void> _tapSave(WidgetTester tester) async {
   await tester.ensureVisible(saveButton);
   await tester.tap(saveButton);
   await tester.pumpAndSettle();
-}
-
-class MemorySettingsRepository implements SettingsRepository {
-  MemorySettingsRepository({this.failWrites = false});
-
-  final bool failWrites;
-  final values = <String, Object>{};
-
-  @override
-  Future<void> save(String key, Object value) async {
-    if (failWrites) throw StateError('disk full');
-    // Round-trip through JSON, as the SQLite settings table does.
-    values[key] = jsonDecode(jsonEncode(value)) as Object;
-  }
-
-  @override
-  Future<T?> read<T>(String key) async => values[key] as T?;
-}
-
-class MemoryCampaignRepository implements CampaignRepository {
-  final saved = <Map<String, dynamic>>[];
-
-  @override
-  Future<void> save(Map<String, dynamic> campaign) async => saved.add(campaign);
-
-  @override
-  Future<List<Map<String, dynamic>>> list() async => saved;
 }

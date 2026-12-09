@@ -4,7 +4,7 @@ import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'conversation_page_test.dart' show MemoryStorage, RecoveryClient;
+import 'support/fakes.dart';
 
 class OfflineCampaignApi extends CampaignApiClient {
   OfflineCampaignApi() : super(baseUrl: 'http://test');

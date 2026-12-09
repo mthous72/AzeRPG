@@ -8,7 +8,6 @@ import 'package:azerpg_client/services/campaign_api_client.dart';
 // The io library directly: these tests cover its recovery helpers.
 import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
-import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/sse_parser.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,8 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_storage.dart';
-
-import 'conversation_page_test.dart' show MemoryStorage;
+import 'support/fakes.dart';
 
 /// Parses [chunks] (sent as separate network reads) into events.
 Future<List<SseEvent>> _parse(List<String> chunks) =>
@@ -153,7 +151,7 @@ void main() {
     OpenRouterClient clientFor(Stream<List<int>> body,
             {Duration timeout = const Duration(seconds: 5)}) =>
         OpenRouterClient(
-          keyStore: _KeyStore(),
+          keyStore: FakeKeyStore(key: 'sk-test'),
           timeout: timeout,
           httpClient: MockClient.streaming(
               (_, __) async => http.StreamedResponse(body, 200)),
@@ -305,15 +303,4 @@ void main() {
     await tester.tap(find.text('Try again'));
     expect(retried, isTrue);
   });
-}
-
-class _KeyStore implements SecureKeyStore {
-  @override
-  Future<String?> readOpenRouterKey() async => 'sk-test';
-
-  @override
-  Future<void> writeOpenRouterKey(String key) async {}
-
-  @override
-  Future<void> deleteOpenRouterKey() async {}
 }

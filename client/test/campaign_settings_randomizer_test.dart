@@ -5,7 +5,7 @@ import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'campaign_settings_page_test.dart' show MemorySettingsRepository;
+import 'support/fakes.dart';
 
 const _randomizer = CampaignSettingsRandomizer();
 const _all = {

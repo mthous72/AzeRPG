@@ -1,8 +1,8 @@
-import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_connection_controller.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fakes.dart';
 
 void main() {
   test('saves and deletes a key without exposing its value in state', () async {
@@ -71,7 +71,7 @@ void main() {
 
   test('secure storage failures set an error instead of escaping', () async {
     final controller = OpenRouterConnectionController(
-      keyStore: FailingKeyStore(),
+      keyStore: FakeKeyStore.failing(),
       client: FakeOpenRouterClient(),
     );
 
@@ -105,73 +105,4 @@ void main() {
 
     expect(await pending, isTrue);
   });
-}
-
-class FailingKeyStore implements SecureKeyStore {
-  @override
-  Future<void> deleteOpenRouterKey() async =>
-      throw PlatformException(code: 'keyring', message: 'no keyring');
-
-  @override
-  Future<String?> readOpenRouterKey() async =>
-      throw PlatformException(code: 'keyring', message: 'no keyring');
-
-  @override
-  Future<void> writeOpenRouterKey(String key) async =>
-      throw PlatformException(code: 'keyring', message: 'no keyring');
-}
-
-class FakeOpenRouterClient implements OpenRouterClient {
-  FakeOpenRouterClient({
-    this.accepts = true,
-    this.unreachable = false,
-    this.delay = Duration.zero,
-  });
-
-  final bool accepts;
-  final bool unreachable;
-  final Duration delay;
-
-  @override
-  void close() {}
-
-  @override
-  String get baseUrl => 'https://example.test/api/v1';
-
-  @override
-  String get model => 'test/model';
-
-  @override
-  double get temperature => 0.7;
-
-  @override
-  int get maxOutputTokens => 2048;
-
-  @override
-  Duration get timeout => const Duration(seconds: 30);
-
-  @override
-  Future<String> generate({
-    required String systemPrompt,
-    required String userMessage,
-  }) async =>
-      '';
-
-  @override
-  Stream<String> streamGenerate({
-    required String systemPrompt,
-    required String userMessage,
-    String? model,
-    double? temperature,
-    int? maxOutputTokens,
-  }) async* {}
-
-  @override
-  Future<bool> testConnection() async {
-    await Future<void>.delayed(delay);
-    if (unreachable) {
-      throw const OpenRouterException('Unable to reach OpenRouter');
-    }
-    return accepts;
-  }
 }
