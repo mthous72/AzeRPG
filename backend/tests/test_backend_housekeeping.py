@@ -59,19 +59,22 @@ def test_sx5_failures_are_cached_then_retried(
         calls += 1
         return real_loader(url, sha)
 
-    monkeypatch.setattr(sx5, "_load_sx5_uncached_failures", counting_loader)
     clock = [1000.0]
-    monkeypatch.setattr(sx5.time, "monotonic", lambda: clock[0])
+    # Undo the patches inside the test, before the cache fixture clears the
+    # real (lru-cached) loader.
+    with monkeypatch.context() as patch:
+        patch.setattr(sx5, "_load_sx5_uncached_failures", counting_loader)
+        patch.setattr(sx5.time, "monotonic", lambda: clock[0])
 
-    for _ in range(3):
+        for _ in range(3):
+            with pytest.raises(OSError):
+                load_sx5(missing)
+        assert calls == 1
+
+        clock[0] += sx5.FAILURE_RETRY_SECONDS + 1
         with pytest.raises(OSError):
             load_sx5(missing)
-    assert calls == 1
-
-    clock[0] += sx5.FAILURE_RETRY_SECONDS + 1
-    with pytest.raises(OSError):
-        load_sx5(missing)
-    assert calls == 2
+        assert calls == 2
 
 
 def _campaign(client: TestClient, app_state: object) -> str:

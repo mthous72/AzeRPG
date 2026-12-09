@@ -1,5 +1,7 @@
+import pytest
 from fastapi.testclient import TestClient
 
+from app.config import get_settings
 from app.domain.schemas import Character, CharacterRole
 from app.main import create_app
 from app.storage.characters import CharacterRepository
@@ -61,7 +63,10 @@ def test_streamed_turn_persists_after_success() -> None:
         assert turns[0].narration == "The shrine glows. A door opens."
 
 
-def test_streamed_turn_requires_configured_provider() -> None:
+def test_streamed_turn_requires_configured_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Direct mode with no server key: no provider is configured.
+    monkeypatch.setenv("AZERPG_PROVIDER_MODE", "direct")
+    get_settings.cache_clear()
     app = create_app("sqlite://")
     client = TestClient(app)
     user_character = Character(name="Mara", role=CharacterRole.USER)

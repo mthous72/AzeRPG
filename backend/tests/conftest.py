@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.config import get_settings
 from app.domain.schemas import (
     Act,
     Beat,
@@ -27,6 +28,23 @@ from app.domain.schemas import (
 from app.engine.snapshots import state_digest
 from app.main import create_app
 from app.providers.mock import MockLLMProvider
+
+
+@pytest.fixture(autouse=True)
+def _offline_provider_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Run every test against the mock provider, never a real key.
+
+    Environment variables take precedence over a developer's `.env`, so a real
+    AZERPG_OPENROUTER_API_KEY there cannot reach a test or the network. A test
+    that needs another mode sets AZERPG_PROVIDER_MODE itself and calls
+    get_settings.cache_clear().
+    """
+    monkeypatch.setenv("AZERPG_ENVIRONMENT", "development")
+    monkeypatch.setenv("AZERPG_PROVIDER_MODE", "mock")
+    monkeypatch.setenv("AZERPG_OPENROUTER_API_KEY", "")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture

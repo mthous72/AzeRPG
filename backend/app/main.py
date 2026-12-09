@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 from collections.abc import AsyncIterator, Generator
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -67,6 +68,10 @@ from .storage.repositories import (
 from .storage.turns import TurnRepository
 
 logger = logging.getLogger("azerpg.turns")
+
+# A plausible API key: 8-256 printable ASCII characters with no spaces. Anything
+# else is rejected before it is put in an outgoing Authorization header.
+OPENROUTER_KEY_SHAPE = re.compile(r"[\x21-\x7e]{8,256}")
 
 
 class RecapRequest(BaseModel):
@@ -547,6 +552,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
             user_key = http_request.headers.get("X-OpenRouter-Key", "").strip()
             if not user_key:
                 raise HTTPException(status_code=401, detail="OpenRouter key is required")
+            if not OPENROUTER_KEY_SHAPE.fullmatch(user_key):
+                # Never echo the value: it may still be a real key, mistyped.
+                raise HTTPException(status_code=400, detail="OpenRouter key is malformed")
             provider = OpenRouterLLMProvider(
                 user_key,
                 base_url=settings.openrouter_base_url,
