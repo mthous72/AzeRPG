@@ -117,13 +117,14 @@ def backend(
             state["backend"].requests.append(request)
             return await handler(request)
 
-        real_provider = main.OpenRouterLLMProvider
+        class RecordingProvider(main.OpenRouterLLMProvider):
+            """The real provider, talking to the in-process fake of OpenRouter."""
 
-        def provider(api_key: str, **kwargs: Any) -> main.OpenRouterLLMProvider:
-            client = httpx.AsyncClient(transport=httpx.MockTransport(recording))
-            return real_provider(api_key, client=client, **kwargs)
+            def __init__(self, api_key: str, **kwargs: Any) -> None:
+                client = httpx.AsyncClient(transport=httpx.MockTransport(recording))
+                super().__init__(api_key, client=client, **kwargs)
 
-        monkeypatch.setattr(main, "OpenRouterLLMProvider", provider)
+        monkeypatch.setattr(main, "OpenRouterLLMProvider", RecordingProvider)
         app = main.create_app("sqlite://")
         # create_app resets the root logger, so listen after it, at every level.
         root = logging.getLogger()
@@ -311,8 +312,13 @@ def test_transient_failure_is_retried_with_the_same_key(backend: Callable[..., B
 
 
 def test_concurrent_players_each_use_their_own_key(backend: Callable[..., Backend]) -> None:
+    # Neither upstream call answers until both are in flight, so the two
+    # turns really overlap instead of probably overlapping.
+    both_in_flight = asyncio.Barrier(2)
+
     async def by_key(request: httpx.Request) -> httpx.Response:
-        await asyncio.sleep(0.01)  # overlap the two requests
+        async with asyncio.timeout(5):
+            await both_in_flight.wait()
         player = "first" if request.headers["Authorization"] == f"Bearer {KEY}" else "second"
         return _reply(f"Reply for the {player} player.")
 

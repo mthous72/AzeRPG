@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 
+from app.config import Settings
 from app.observability import log_event
 from app.providers.protocol import ProviderError, TurnPrompt
 
@@ -56,6 +57,20 @@ class OpenRouterLLMProvider:
         # How the key reached the server, for logs: "direct" (server key) or
         # "backend" (the player's key, sent with the request).
         self.mode = mode
+
+    @classmethod
+    def from_settings(cls, settings: Settings, api_key: str) -> "OpenRouterLLMProvider":
+        """A provider configured from the server settings, using `api_key`."""
+        return cls(
+            api_key,
+            base_url=settings.openrouter_base_url,
+            model=settings.openrouter_model,
+            temperature=settings.openrouter_temperature,
+            max_output_tokens=settings.openrouter_max_output_tokens,
+            timeout=settings.openrouter_timeout,
+            retries=settings.openrouter_retries,
+            mode=settings.provider_mode,
+        )
 
     def request_body(self, prompt: str | TurnPrompt) -> dict[str, Any]:
         """Build the chat-completions body: role-separated messages and model settings."""
