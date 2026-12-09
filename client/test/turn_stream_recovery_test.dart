@@ -4,6 +4,7 @@ import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'support/turn_stream.dart';
 
 TurnStreamClient clientFor(String body) => TurnStreamClient(
       baseUrl: 'http://test',

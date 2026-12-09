@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:azerpg_client/services/local_database.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 
@@ -35,9 +35,22 @@ class AppStorage {
     pointPathProviderAt((call) async => dir.path);
   }
 
+  /// Closes every database file under [dir] a test left open, so the folder
+  /// can be deleted. sqflite keeps one shared connection per path, so
+  /// opening a path returns the test's connection, and closing it closes
+  /// that one.
+  Future<void> _closeDatabases() async {
+    final root = _dir;
+    if (root == null || !root.existsSync()) return;
+    for (final file in root.listSync(recursive: true)) {
+      if (file is File && file.path.endsWith('.sqlite3')) {
+        await (await databaseFactoryFfi.openDatabase(file.path)).close();
+      }
+    }
+  }
+
   Future<void> _dispose() async {
-    await LocalDatabase.current?.close();
-    LocalDatabase.current = null;
+    await _closeDatabases();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_pathProvider, null);
     final dir = _dir;

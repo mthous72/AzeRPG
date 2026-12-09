@@ -6,6 +6,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
@@ -204,4 +205,67 @@ class RecoveryClient extends TurnStreamClient {
     }
     yield const TurnEvent.narration('Recovered');
   }
+}
+
+/// A key store kept in memory.
+class InMemorySecureKeyStore implements SecureKeyStore {
+  String? _key;
+
+  @override
+  Future<void> writeOpenRouterKey(String key) async {
+    final normalized = key.trim();
+    if (normalized.isEmpty) {
+      throw ArgumentError.value(key, 'key', 'OpenRouter key cannot be empty');
+    }
+    _key = normalized;
+  }
+
+  @override
+  Future<String?> readOpenRouterKey() async => _key;
+
+  @override
+  Future<void> deleteOpenRouterKey() async {
+    _key = null;
+  }
+}
+
+/// A campaign store whose calls all fail. Tests override the calls they use.
+class FakeCampaignStore implements CampaignStore {
+  @override
+  Future<List<CampaignSummary>> listCampaigns() => throw UnimplementedError();
+
+  @override
+  Future<CampaignSummary> createCampaign({
+    required String title,
+    required String premise,
+    required String userCharacterId,
+    required String primaryNpcId,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Map<String, dynamic>> previewCharacter({
+    required String format,
+    required String content,
+    required String sourceName,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Map<String, dynamic>> saveCharacter({
+    required Map<String, dynamic> character,
+    required String expectedRole,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<CampaignSnapshot>> listSnapshots(String campaignId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> restoreSnapshot({
+    required String campaignId,
+    required String snapshotId,
+  }) =>
+      throw UnimplementedError();
 }

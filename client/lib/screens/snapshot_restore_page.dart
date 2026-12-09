@@ -1,17 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/campaign_api_client.dart';
+import '../services/campaigns/campaign_store.dart';
 import '../services/user_messages.dart';
 
 class SnapshotRestorePage extends StatefulWidget {
   const SnapshotRestorePage({
     required this.campaignId,
-    required this.apiClient,
+    required this.campaignStore,
     super.key,
   });
 
   final String campaignId;
-  final CampaignApiClient apiClient;
+  final CampaignStore campaignStore;
 
   @override
   State<SnapshotRestorePage> createState() => _SnapshotRestorePageState();
@@ -25,7 +25,7 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   @override
   void initState() {
     super.initState();
-    _snapshots = widget.apiClient.listSnapshots(widget.campaignId);
+    _snapshots = widget.campaignStore.listSnapshots(widget.campaignId);
   }
 
   Future<void> _restore(CampaignSnapshot snapshot) async {
@@ -55,7 +55,7 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
       _message = null;
     });
     try {
-      await widget.apiClient.restoreSnapshot(
+      await widget.campaignStore.restoreSnapshot(
         campaignId: widget.campaignId,
         snapshotId: snapshot.id,
       );
@@ -63,7 +63,7 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
         setState(() {
           _message = 'Restored to turn ${snapshot.sequence}.';
           // Snapshots after the restored turn are gone; reload the list.
-          _snapshots = widget.apiClient.listSnapshots(widget.campaignId);
+          _snapshots = widget.campaignStore.listSnapshots(widget.campaignId);
         });
       }
     } catch (error) {

@@ -1,12 +1,13 @@
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_recap.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
+import 'support/turn_stream.dart';
 
 Map<String, dynamic> _turn(int sequence, String input, String narration) => {
       'id': 't$sequence',
@@ -108,7 +109,6 @@ void main() {
     }
     final before = await client.loadRecap('c');
     await database.close();
-    LocalDatabase.current = null;
 
     database = await LocalDatabase.open();
     final stored = await LocalRecapRepository(database).read('c');
@@ -144,7 +144,7 @@ void main() {
     final client = offlineClient(database);
     await play(client, 'c', 'look around');
     await play(client, 'c', 'walk north');
-    final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+    final api = LocalCampaignStore.fromDatabase(database);
     final first = (await api.listSnapshots('c'))
         .singleWhere((snapshot) => snapshot.sequence == 1);
 

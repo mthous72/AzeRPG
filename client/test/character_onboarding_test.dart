@@ -2,17 +2,18 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 
 void main() {
   testWidgets('requires both characters before creating a campaign',
       (tester) async {
-    final client = CampaignApiClient(
+    final client = HttpCampaignStore(
       baseUrl: 'http://example.test',
       httpClient: MockClient((request) async {
         final data = jsonDecode(request.body) as Map<String, dynamic>;
@@ -34,7 +35,7 @@ void main() {
     CampaignSummary? created;
     await tester.pumpWidget(MaterialApp(
         home: CampaignCreationPage(
-            apiClient: client, onCreated: (value) => created = value)));
+            campaignStore: client, onCreated: (value) => created = value)));
     expect(
         tester
             .widget<FilledButton>(
@@ -77,7 +78,7 @@ void main() {
           : <Map<String, String>>[];
       var saves = 0;
       Map<String, dynamic>? savedCharacter;
-      final client = CampaignApiClient(
+      final client = HttpCampaignStore(
         baseUrl: 'http://example.test',
         httpClient: MockClient((request) async {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -94,7 +95,7 @@ void main() {
       );
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
-        api: client,
+        campaignStore: client,
         role: CharacterRole.user,
         pickFile: () async => PlatformFile(
             name: 'card.json',

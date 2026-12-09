@@ -1,6 +1,6 @@
 // Errors are worded the same way on every screen, and match the mode
 // (#203).
-import 'package:azerpg_client/services/campaign_api_client.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/conversation/conversation_controller.dart';
 import 'package:azerpg_client/services/local_cache.dart';

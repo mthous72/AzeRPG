@@ -42,7 +42,6 @@ void main() {
     final old = await LocalDatabase.open();
     await old.put('campaigns', 'c1', {'id': 'c1', 'title': 'Ash Coast'});
     await old.close();
-    LocalDatabase.current = null;
 
     // The new build looks in the app-support folder.
     storage.pointPathProviderAt((call) async {

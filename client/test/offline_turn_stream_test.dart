@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:azerpg_client/services/local_database.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
+import 'support/turn_stream.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -35,7 +36,7 @@ void main() {
         .streamTurn(campaignId: campaignId, playerInput: 'walk')
         .toList();
     final snapshots = await database.listCampaignItems('snapshots', campaignId);
-    final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+    final api = LocalCampaignStore.fromDatabase(database);
     await api.restoreSnapshot(
         campaignId: campaignId, snapshotId: snapshots.first['id'] as String);
     expect(await client.loadTurns(campaignId), hasLength(1));
@@ -84,7 +85,7 @@ void main() {
       localDatabase: database,
       offlineSeed: 7,
     );
-    final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+    final api = LocalCampaignStore.fromDatabase(database);
     Future<void> play(String action) =>
         client.streamTurn(campaignId: campaignId, playerInput: action).toList();
 

@@ -1,6 +1,6 @@
 import 'package:http/http.dart' as http;
 
-import 'campaign_api_client.dart';
+import 'campaigns/campaign_store.dart';
 import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
@@ -91,18 +91,16 @@ class AppServices {
   );
 
   /// The local store in offline and direct modes, the backend otherwise.
-  late final CampaignApiClient campaignApi = CampaignApiClient.withStore(
-    switch (campaignStorage) {
-      final database? =>
-        LocalCampaignStore.fromDatabase(database, settings: settingsRepository),
-      null => HttpCampaignStore(
-          baseUrl: baseUrl,
-          httpClient: httpClient,
-          settings: settingsRepository,
-          timeout: timeouts.request,
-        ),
-    },
-  );
+  late final CampaignStore campaignStore = switch (campaignStorage) {
+    final database? =>
+      LocalCampaignStore.fromDatabase(database, settings: settingsRepository),
+    null => HttpCampaignStore(
+        baseUrl: baseUrl,
+        httpClient: httpClient,
+        settings: settingsRepository,
+        timeout: timeouts.request,
+      ),
+  };
 
   /// Exports and imports campaigns kept on this device; null when they
   /// live on the backend or there is no local storage.
