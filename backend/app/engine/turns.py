@@ -1,10 +1,13 @@
 import json
+import logging
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import UUID, uuid4
 
 from app.domain.schemas import Campaign, Turn, TurnProposal
 from app.providers.protocol import LLMProvider
+
+logger = logging.getLogger("azerpg.turns")
 
 
 class TurnGenerationError(RuntimeError):
@@ -67,16 +70,26 @@ class TurnGenerator:
             raise TurnGenerationError("turn generation failed") from exc
         if not chunks:
             raise TurnGenerationError("turn generation returned no narration")
-        narration, proposals = parse_provider_response("".join(chunks))
-        self.apply_turn(
-            Turn(
-                id=turn_id or uuid4(),
-                campaign_id=campaign.id,
-                player_input=player_input,
-                narration=narration,
-                proposed_updates=[TurnProposal.model_validate(proposal) for proposal in proposals],
+        try:
+            narration, proposals = parse_provider_response("".join(chunks))
+            self.apply_turn(
+                Turn(
+                    id=turn_id or uuid4(),
+                    campaign_id=campaign.id,
+                    player_input=player_input,
+                    narration=narration,
+                    proposed_updates=[
+                        TurnProposal.model_validate(proposal) for proposal in proposals
+                    ],
+                )
             )
-        )
+        except TurnGenerationError:
+            raise
+        except ValueError as exc:
+            # Includes pydantic ValidationError. The message can quote model
+            # output, so it is logged by type only and never sent to the client.
+            logger.warning("turn rejected: invalid model proposal (%s)", type(exc).__name__)
+            raise TurnGenerationError("The model returned an invalid turn update") from exc
 
     @staticmethod
     def error_event(message: str) -> str:

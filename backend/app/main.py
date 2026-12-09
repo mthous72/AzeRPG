@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 from collections.abc import AsyncIterator, Generator
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -58,6 +59,8 @@ from .storage.database import Database
 from .storage.models import CampaignRecord, TurnRecord
 from .storage.repositories import CampaignRepository, OutlineRepository, SnapshotRepository
 from .storage.turns import TurnRepository
+
+logger = logging.getLogger("azerpg.turns")
 
 
 class RecapRequest(BaseModel):
@@ -521,6 +524,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail="OpenRouter is not configured")
 
         def apply_turn(turn: Turn) -> Turn:
+            # apply_turn_locked holds the campaign write lock; release it on
+            # every failure so a bad proposal cannot block later turns.
+            try:
+                return apply_turn_locked(turn)
+            except BaseException:
+                session.rollback()
+                raise
+
+        def apply_turn_locked(turn: Turn) -> Turn:
             # Acquire a write lock before reading state, so concurrent turns
             # apply to the latest campaign and commit together with their turn.
             session.execute(
@@ -622,7 +634,14 @@ def create_app(database_url: str | None = None) -> FastAPI:
                         yield f"data: {json.dumps({'text': '__AZERPG_STATE__:' + '; '.join(outcomes)})}\n\n"
                 yield f"event: complete\ndata: {json.dumps({'turn_id': str(turn_id)})}\n\n"
             except TurnGenerationError as exc:
+                session.rollback()
                 yield generator.error_event(str(exc))
+            except Exception:
+                # Never end the stream silently: the client needs an error
+                # event to recover. Details stay in the server log.
+                session.rollback()
+                logger.exception("turn stream failed unexpectedly")
+                yield generator.error_event("The turn could not be completed; try again")
 
         return StreamingResponse(
             events(),
