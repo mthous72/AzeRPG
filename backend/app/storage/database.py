@@ -31,6 +31,13 @@ class Database:
 
         apply_migrations(self.engine)
 
+    def close(self) -> None:
+        """Close every pooled connection. Safe to call more than once.
+
+        For an in-memory database (`sqlite://`) this discards its data.
+        """
+        self.engine.dispose()
+
     def sessions(self) -> Generator[Session, None, None]:
         session = self.session_factory()
         try:
