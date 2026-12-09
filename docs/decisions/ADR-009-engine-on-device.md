@@ -54,7 +54,8 @@ the authority, the device as the authority, and both, each for its own campaigns
 - #262: port the engine to `client/lib/engine/`, with parity fixtures (done: `fixtures/engine`).
 - #263: local database schema v4 for engine state (done: see
   [data-model.md](../architecture/data-model.md#the-device-database)).
-- #264: portable bundle format v2.
+- #264: portable bundle format v2 (done: see
+  [portable-bundle.md](../architecture/portable-bundle.md)).
 - #265: download, verify and cache the SX-5 text.
 - #266: direct-mode turns run through the device engine.
 - #267: drop `backend` mode from the Android and desktop apps.

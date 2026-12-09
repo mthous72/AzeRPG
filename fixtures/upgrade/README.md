@@ -24,7 +24,7 @@ For each database, after the current build has opened and migrated it:
 - an earlier snapshot restores, with the engine state it kept;
 - a new turn can be played.
 
-For each export, the tests check that it imports with its turns and snapshots.
+For each export, the tests check that it imports with its turns and snapshots. From format 2 they also check that the engine state comes with it and that an earlier snapshot restores what it kept; a format 1 export must import with none.
 
 ## Adding fixtures for a release
 
@@ -55,5 +55,6 @@ Both writers build a short campaign with the mock or offline provider and use no
 | `client/1302d5b-schema-v4` | The client at #263, the first with engine state. The state changes after each turn, so each snapshot keeps something different. |
 | `bundles/6901e86-format-v1` | The first build with campaign export (#85). It exports the `944a6f7` campaign after upgrading it. |
 | `bundles/b66c506-format-v1` | The client at #237. |
+| `bundles/9066b8e-format-v2` | The client at #264, the first whose exports carry engine state. |
 
 The older fixtures were written by checking out the commit and running the same steps through that build's own API. The client writer was copied into the older checkout to do this.

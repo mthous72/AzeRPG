@@ -22,8 +22,14 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
         "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "prompt_settings": { } },
         "characters": [ { "id": "...", "name": "...", "role": "user", "provenance": { }, "extensions": { } } ],
         "turns": [ { "id": "...", "campaign_id": "...", "sequence": 1, "player_input": "...", "narration": "...", "recap": "..." } ],
-        "snapshots": [ { "id": "...", "campaign_id": "...", "sequence": 1, "created_at": "..." } ],
-        "recap": { "summary": "...", "through_sequence": 1 }
+        "snapshots": [ { "id": "...", "campaign_id": "...", "sequence": 1, "created_at": "...", "state": { } } ],
+        "recap": { "summary": "...", "through_sequence": 1 },
+        "engine_state": {
+          "outlines": [ { "id": "<campaign>:1", "campaign_id": "...", "version": 1, "outline": { } } ],
+          "npc_states": [ { "id": "<campaign>:<character>", "campaign_id": "...", "character_id": "...", "state": { } } ],
+          "mechanical_states": [ { "id": "<campaign>:<character>", "campaign_id": "...", "character_id": "...", "state": { } } ],
+          "journal_entries": [ { "id": "...", "campaign_id": "...", "turn_id": "...", "title": "...", "summary": "..." } ]
+        }
       }
     ],
     "settings": { "default_campaign_prompt_settings_v2": { } }
@@ -31,7 +37,7 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   "database_schema": 4,
   "exported_at": "2026-12-09T12:00:00.000Z",
   "format": "azerpg-campaign-bundle",
-  "format_version": 1
+  "format_version": 2
 }
 ```
 
@@ -40,6 +46,11 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
 - **Characters** are only the two each campaign uses. Other characters on the device are left out.
 - **Turns** and **snapshots** are in sequence order. Characters are sorted by ID.
 - **`recap`** is null when none is stored. A missing recap is rebuilt from the turns when needed.
+- **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,
+  oldest first; each NPC's state and each character's mechanical state, sorted by ID; and the
+  journal, oldest entry first. A campaign with no engine state has four empty lists. Each
+  snapshot's `state` is the engine state it kept
+  ([data-model.md](data-model.md#the-device-database)).
 - **`settings`** holds only the default campaign settings.
 
 ### What is never exported
@@ -66,9 +77,18 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 1. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 2. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
+
+| Version | Change |
+| --- | --- |
+| 1 | Campaign, characters, turns, snapshots, recap and default settings. |
+| 2 | Adds `engine_state` to each campaign. |
+
+A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
+which is what they had on the device that exported them. A build that writes format 1 refuses a
+format 2 file and asks for an update.
 
 The importer also reads content from older databases:
 
@@ -87,16 +107,18 @@ An import runs in three steps. Nothing is written until the last one.
    - an ID and a title;
    - both characters, each with a name and its expected role;
    - turns numbered 1 to *n*, each belonging to the campaign;
-   - snapshots and a recap only of turns the campaign has.
+   - snapshots and a recap only of turns the campaign has;
+   - engine state whose rows belong to the campaign and hold models the engine can read, with
+     journal entries only of turns the campaign has.
 
    A file with any problem is refused, and the first problems are named.
 2. **Plan.** Each campaign is compared with this device. A campaign already here needs a choice:
 
    | Choice | Effect | Offered |
    | --- | --- | --- |
-   | Merge | Adds the imported turns, snapshots and recap that come after the device's turns. The device's campaign details and characters are kept. | Only when the device's turns are the first turns of the import (same IDs, in order) |
-   | Keep both | Imports a separate copy, titled "… (imported)", with new IDs for the campaign, characters, turns and snapshots | Always |
-   | Replace | Deletes the device's turns, snapshots and recap for the campaign, then saves the imported campaign, characters and rows | Always |
+   | Merge | Adds the imported turns, snapshots and recap that come after the device's turns, and saves the imported engine state over the device's. The device's campaign details and characters are kept. A merge that adds no turns changes nothing. | Only when the device's turns are the first turns of the import (same IDs, in order) |
+   | Keep both | Imports a separate copy, titled "… (imported)", with new IDs for the campaign, characters, turns, snapshots and journal entries | Always |
+   | Replace | Deletes the device's turns, snapshots, recap and engine state for the campaign, then saves the imported campaign, characters and rows | Always |
 
    Merge is suggested when it is offered, and Keep both otherwise.
 3. **Apply.** All writes run in one database transaction (`LocalDatabaseApi.applyChanges`). If any
@@ -107,6 +129,10 @@ An import runs in three steps. Nothing is written until the last one.
 - A character whose ID is already on the device with different content is imported under a new
   ID. Only Replace overwrites it.
 - A turn or snapshot ID that another campaign on the device already uses is given a new ID.
+- A journal entry ID that another campaign on the device already uses is given a new ID.
+- Engine state names its campaign, its characters and its turns. Whenever an import gives one of
+  those a new ID, the engine state and the state kept in each snapshot are rewritten to match, so
+  a copy never points at the campaign it was copied from.
 - The default campaign settings are imported only when the device has none.
 
 ## Platforms
