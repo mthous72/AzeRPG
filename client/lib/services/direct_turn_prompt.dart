@@ -4,8 +4,9 @@ import 'turns/turn_record.dart';
 
 /// Builds the prompt for a turn generated straight from OpenRouter (direct mode).
 ///
-/// As in the backend (ADR-006), protected director instructions and content
-/// boundaries go in the system prompt; campaign text, character prose, recent
+/// As in the backend (ADR-006), protected director instructions, the SX-5
+/// framework and content boundaries go in the system prompt; campaign text,
+/// character prose, recent
 /// turns and the player's action are user content. Direct mode asks for plain
 /// narration: state proposals are only processed by the backend.
 class DirectTurnPrompt {
@@ -39,12 +40,16 @@ class DirectTurnPrompt {
     Map<String, dynamic>? primaryNpc,
     required List<TurnRecord> history,
     required String playerInput,
+    String sx5Instructions = '',
   }) {
     final settings =
         CampaignPromptSettings.fromJson(jsonMap(campaign['prompt_settings']));
     final model = settings.modelSettings;
     final boundaries = settings.contentBoundaries.trim();
     final system = StringBuffer(directorInstructions);
+    if (sx5Instructions.trim().isNotEmpty) {
+      system.write('\n\n[sx5]\n${sx5Instructions.trim()}');
+    }
     if (boundaries.isNotEmpty) {
       system.write('\n\nContent boundaries (always follow):\n$boundaries');
     }

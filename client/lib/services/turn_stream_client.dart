@@ -9,6 +9,7 @@ import 'network_timeouts.dart';
 import 'openrouter_client.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
+import 'sx5/sx5_loader.dart';
 import 'turns/backend_turn_provider.dart';
 import 'turns/direct_turn_provider.dart';
 import 'turns/local_turn_store.dart';
@@ -29,7 +30,8 @@ export 'network_timeouts.dart' show NetworkTimeouts;
 class TurnStreamClient {
   /// A client for [mode]. Backend mode talks to [baseUrl] and sends the key
   /// in [keyStore]; offline and direct modes keep turns in [localDatabase];
-  /// direct mode streams from [openRouterClient].
+  /// direct mode streams from [openRouterClient], and downloads the SX-5
+  /// framework with [httpClient] unless [sx5Loader] is given.
   TurnStreamClient({
     required String baseUrl,
     http.Client? httpClient,
@@ -39,6 +41,7 @@ class TurnStreamClient {
     LocalDatabase? localDatabase,
     OpenRouterClient? openRouterClient,
     int? offlineSeed,
+    Sx5Loader? sx5Loader,
     NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
           switch (mode) {
@@ -51,6 +54,13 @@ class TurnStreamClient {
             ProviderMode.direct => DirectTurnProvider(
                 store: _store(localDatabase, 'Recap', offlineSeed, logger),
                 openRouter: openRouterClient,
+                sx5: sx5Loader ??
+                    Sx5Loader(
+                      httpClient: httpClient,
+                      cache: localDatabase == null
+                          ? null
+                          : LocalSettingsRepository(localDatabase),
+                    ),
               ),
             ProviderMode.offline => OfflineTurnProvider(
                 store:

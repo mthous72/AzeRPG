@@ -2,18 +2,26 @@ import '../direct_turn_prompt.dart';
 import '../ids.dart';
 import '../local_recap.dart';
 import '../openrouter_client.dart';
+import '../sx5/sx5_loader.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
 
 /// Turns streamed straight from OpenRouter with the stored key and kept in
-/// the local database. A failed or cut-off reply saves nothing.
+/// the local database. A failed or cut-off reply saves nothing. Every turn
+/// carries the SX-5 framework: when it cannot be loaded, the turn fails and
+/// nothing is sent.
 class DirectTurnProvider implements TurnProvider {
-  DirectTurnProvider({LocalTurnStore? store, OpenRouterClient? openRouter})
-      : _store = store,
-        _openRouter = openRouter;
+  DirectTurnProvider({
+    LocalTurnStore? store,
+    OpenRouterClient? openRouter,
+    Sx5Loader? sx5,
+  })  : _store = store,
+        _openRouter = openRouter,
+        _sx5 = sx5 ?? Sx5Loader();
 
   final LocalTurnStore? _store;
   final OpenRouterClient? _openRouter;
+  final Sx5Loader _sx5;
 
   @override
   Stream<TurnEvent> stream(
@@ -39,6 +47,13 @@ class DirectTurnProvider implements TurnProvider {
       yield saved;
       return;
     }
+    final Sx5Framework sx5;
+    try {
+      sx5 = await _sx5.load();
+    } on Sx5Exception catch (error) {
+      throw TurnStreamException(error.message,
+          requestId: trace.requestId, code: Sx5Exception.code);
+    }
     final campaign = await store.campaign(campaignId) ?? const {};
     final prompt = DirectTurnPrompt.build(
       campaign: campaign,
@@ -46,6 +61,7 @@ class DirectTurnProvider implements TurnProvider {
       primaryNpc: await store.character(campaign['primary_npc_id']),
       history: [for (final turn in existing) TurnRecord.fromJson(turn)],
       playerInput: playerInput,
+      sx5Instructions: sx5.instructions,
     );
     final narration = StringBuffer();
     try {

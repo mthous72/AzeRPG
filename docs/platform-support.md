@@ -25,8 +25,25 @@ campaign creation and resume; build it with `AZERPG_PROVIDER_MODE=backend`. Defa
 settings are kept in the local database in every mode and sent with each new campaign, so on the
 web build they cannot be saved and new campaigns use the engine defaults. Direct mode sends a
 plain narration prompt (director instructions and content boundaries as the system prompt; campaign,
-characters, the last 8 turns and the player action as user content). SX-5 context and NPC state
-proposals are backend features today.
+characters, the last 8 turns and the player action as user content). NPC state proposals are a
+backend feature today.
+
+### SX-5 framework in direct mode
+
+Every direct-mode turn carries the SX-5 framework in its system prompt. The app does not ship the
+framework's text. Set where it comes from at build time:
+
+| Setting | Meaning |
+| --- | --- |
+| `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` | An `https` (or `http`) address of the text. Empty uses the short built-in framework, the same one the backend uses when no source is configured. |
+| `--dart-define=AZERPG_SX5_SHA256=<hex>` | The SHA-256 the text must have. Required when a source is set. |
+
+On the first direct-mode turn the client downloads the text, checks it against the hash and keeps
+it in the local database (`settings`, key `sx5_framework`). Later turns and launches use that copy
+and need no network for it. A build that pins a different hash downloads the text again. If the
+download fails, or the text does not match the hash, the turn fails with a message that says why
+(`context_sx5_unavailable`), nothing is sent to OpenRouter and nothing is saved. Offline mode does
+not use SX-5.
 
 The campaign engine is moving to the device ([ADR-009](decisions/ADR-009-engine-on-device.md)).
 Once it is ported, `offline` mode runs the whole engine except model-written outlines and NPC

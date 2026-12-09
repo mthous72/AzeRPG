@@ -118,6 +118,8 @@ The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=
 | `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings** |
 | `backend` | The backend at `AZERPG_API_URL` | The backend. A stored key is sent with each turn, only over HTTPS or to a server on the same machine |
 
+In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used.
+
 Browsers have no local database, so the web build supports `backend` mode only. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
 
 Play a campaign from **New campaign** or **Resume campaign** on the home screen.
