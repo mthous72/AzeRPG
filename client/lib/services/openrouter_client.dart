@@ -7,9 +7,18 @@ import 'secure_key_store.dart';
 import 'sse_parser.dart';
 
 class OpenRouterException implements Exception {
-  const OpenRouterException(this.message);
+  const OpenRouterException(this.message,
+      {this.code = 'provider_error', this.httpStatus});
 
+  /// Safe to show the player: fixed text, never an upstream body.
   final String message;
+
+  /// A stable category for diagnostics. The names match the backend's error
+  /// codes (docs/operations/observability.md).
+  final String code;
+
+  /// OpenRouter's HTTP status, when it answered with an error.
+  final int? httpStatus;
 
   @override
   String toString() => 'OpenRouterException: $message';
@@ -136,14 +145,16 @@ class OpenRouterClient {
     } on OpenRouterException {
       rethrow;
     } on TimeoutException {
-      throw const OpenRouterException('OpenRouter request timed out');
+      throw const OpenRouterException('OpenRouter request timed out',
+          code: 'provider_timeout');
     } catch (_) {
-      throw const OpenRouterException('Unable to reach OpenRouter');
+      throw const OpenRouterException('Unable to reach OpenRouter',
+          code: 'provider_network');
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       await response.stream.drain();
-      throw const OpenRouterException('OpenRouter request failed');
+      throw statusError(response.statusCode);
     }
 
     try {
@@ -159,16 +170,19 @@ class OpenRouterClient {
         if (decoded is! Map<String, dynamic>) {
           throw const OpenRouterException(
             'OpenRouter returned malformed streaming data',
+            code: 'provider_malformed_stream',
           );
         }
         if (decoded['error'] != null) {
           throw const OpenRouterException(
-              'OpenRouter returned a provider error');
+              'OpenRouter returned a provider error',
+              code: 'provider_stream_error');
         }
         final choices = decoded['choices'];
         if (choices != null && choices is! List) {
           throw const OpenRouterException(
             'OpenRouter returned malformed streaming data',
+            code: 'provider_malformed_stream',
           );
         }
         // The final chunk can carry only usage, with no choices.
@@ -177,7 +191,8 @@ class OpenRouterClient {
         if (firstChoice is Map<String, dynamic> &&
             firstChoice['finish_reason'] == 'length') {
           throw const OpenRouterException(
-              'The reply was cut off at the output token limit');
+              'The reply was cut off at the output token limit',
+              code: 'provider_truncated');
         }
         final delta =
             firstChoice is Map<String, dynamic> ? firstChoice['delta'] : null;
@@ -185,6 +200,7 @@ class OpenRouterClient {
         if (content != null && content is! String) {
           throw const OpenRouterException(
             'OpenRouter returned malformed streaming data',
+            code: 'provider_malformed_stream',
           );
         }
         if (content is String && content.isNotEmpty) yield content;
@@ -194,12 +210,41 @@ class OpenRouterClient {
     } on FormatException {
       throw const OpenRouterException(
         'OpenRouter returned malformed streaming data',
+        code: 'provider_malformed_stream',
       );
     } on TimeoutException {
-      throw const OpenRouterException('OpenRouter stopped responding');
+      throw const OpenRouterException('OpenRouter stopped responding',
+          code: 'provider_timeout');
     } catch (_) {
-      throw const OpenRouterException('OpenRouter stream disconnected');
+      throw const OpenRouterException('OpenRouter stream disconnected',
+          code: 'provider_disconnected');
     }
+  }
+
+  /// The error for an HTTP error status: a message the player can act on and
+  /// the matching category.
+  static OpenRouterException statusError(int status) {
+    final (message, code) = switch (status) {
+      401 || 403 => (
+          'OpenRouter rejected the key. Check it in OpenRouter settings.',
+          'provider_auth'
+        ),
+      402 => (
+          'Your OpenRouter account is out of credit.',
+          'provider_payment_required'
+        ),
+      408 => ('OpenRouter request timed out', 'provider_timeout'),
+      429 => (
+          'OpenRouter is limiting requests. Wait a moment and retry.',
+          'provider_rate_limited'
+        ),
+      >= 500 => (
+          'OpenRouter is unavailable. Try again shortly.',
+          'provider_unavailable'
+        ),
+      _ => ('OpenRouter request failed', 'provider_rejected'),
+    };
+    return OpenRouterException(message, code: code, httpStatus: status);
   }
 
   /// Releases the HTTP client this object created. A client passed in by
@@ -219,7 +264,8 @@ class OpenRouterClient {
   Future<String> _readKey() async {
     final key = await _keyStore.readOpenRouterKey();
     if (key == null || key.isEmpty) {
-      throw const OpenRouterException('OpenRouter key is not configured');
+      throw const OpenRouterException('OpenRouter key is not configured',
+          code: 'provider_key_missing');
     }
     return key;
   }
