@@ -12,7 +12,7 @@ from app.domain.schemas import (
     RuleCheckResult,
     Source,
 )
-from app.engine.mechanics import MechanicalStateEngine
+from app.engine.mechanics import MechanicalChange, MechanicalStateEngine
 from app.engine.rules import NarrativeCheckEngine
 
 
@@ -32,37 +32,15 @@ router = APIRouter(tags=["rules"])
 async def apply_mechanical_change(
     request: MechanicalChangeRequest,
 ) -> MechanicalState:
-    engine = MechanicalStateEngine()
+    change = MechanicalChange(
+        change_type=request.change_type,
+        source=request.source,
+        reason=request.reason,
+        amount=request.amount,
+        condition=request.condition,
+    )
     try:
-        if request.change_type == MechanicalChangeType.DAMAGE:
-            return engine.damage(
-                request.state,
-                request.amount,
-                source=request.source,
-                reason=request.reason,
-            )
-        if request.change_type == MechanicalChangeType.HEALING:
-            return engine.heal(
-                request.state,
-                request.amount,
-                source=request.source,
-                reason=request.reason,
-            )
-        if request.condition is None:
-            raise ValueError("condition is required for condition changes")
-        if request.change_type == MechanicalChangeType.CONDITION_ADDED:
-            return engine.add_condition(
-                request.state,
-                request.condition,
-                source=request.source,
-                reason=request.reason,
-            )
-        return engine.remove_condition(
-            request.state,
-            request.condition,
-            source=request.source,
-            reason=request.reason,
-        )
+        return MechanicalStateEngine().apply(request.state, change)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
