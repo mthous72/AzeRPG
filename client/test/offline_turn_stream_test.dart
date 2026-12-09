@@ -45,4 +45,37 @@ void main() {
     expect(await client.loadTurns(campaignId), hasLength(1));
     await database.close();
   });
+  test('playing after a restore lists one snapshot per turn', () async {
+    final database = await LocalDatabase.open();
+    final campaignId = 'restore-test-${DateTime.now().microsecondsSinceEpoch}';
+    final client = TurnStreamClient(
+      baseUrl: '',
+      providerMode: 'offline',
+      localDatabase: database,
+      offlineSeed: 7,
+    );
+    final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+    Future<void> play(String action) =>
+        client.streamTurn(campaignId: campaignId, playerInput: action).toList();
+
+    await play('look');
+    await play('walk');
+    final first = (await api.listSnapshots(campaignId))
+        .singleWhere((snapshot) => snapshot.sequence == 1);
+    await api.restoreSnapshot(campaignId: campaignId, snapshotId: first.id);
+
+    expect((await api.listSnapshots(campaignId)).map((s) => s.sequence), [1]);
+
+    await play('run');
+    await play('hide');
+
+    final sequences = (await api.listSnapshots(campaignId))
+        .map((s) => s.sequence)
+        .toList()
+      ..sort();
+    expect(sequences, [1, 2, 3]);
+    final turns = await client.loadTurns(campaignId);
+    expect(turns.map((turn) => turn['player_input']), ['look', 'run', 'hide']);
+    await database.close();
+  });
 }

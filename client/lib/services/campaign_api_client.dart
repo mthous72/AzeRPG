@@ -10,6 +10,9 @@ class CampaignApiException implements Exception {
   const CampaignApiException(this.message);
 
   final String message;
+
+  @override
+  String toString() => message;
 }
 
 class CampaignSummary {
@@ -265,10 +268,9 @@ class CampaignApiClient {
       if (sequence is! int) {
         throw const CampaignApiException('Snapshot is not available locally');
       }
-      await _localDatabase.deleteCampaignItemsAfter(
-          'turns', campaignId, sequence);
-      await _localDatabase.putSetting(
-          'restored_snapshot_$campaignId', snapshotId);
+      // Offline, a campaign's state is its turns, so removing later turns
+      // (and the snapshots taken after them) restores it.
+      await _localDatabase.restoreCampaignTo(campaignId, sequence);
       return;
     }
     final response = await _httpClient.post(
