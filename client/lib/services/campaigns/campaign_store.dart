@@ -1,3 +1,7 @@
+import '../characters/character_card.dart';
+
+export '../characters/character_card.dart' show CharacterCard, SavedCharacter;
+
 class CampaignApiException implements Exception {
   const CampaignApiException(this.message);
 
@@ -59,13 +63,14 @@ abstract interface class CampaignStore {
 
   /// Reads a character card. [content] is Base64 for `png` and text for
   /// `json` and Markdown.
-  Future<Map<String, dynamic>> previewCharacter({
+  Future<CharacterCard> previewCharacter({
     required String format,
     required String content,
     required String sourceName,
   });
 
-  Future<Map<String, dynamic>> saveCharacter({
+  /// Saves [character] in the slot for [expectedRole].
+  Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
   });

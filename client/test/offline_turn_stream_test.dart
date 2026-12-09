@@ -29,7 +29,7 @@ void main() {
 
     expect(chunks.join(), contains('look around'));
     expect(turns, hasLength(1));
-    expect(turns.single['sequence'], 1);
+    expect(turns.single.sequence, 1);
     expect(await client.loadRecap(campaignId), contains('1 turn'));
 
     await client
@@ -69,9 +69,9 @@ void main() {
     final turns = await client.loadTurns(campaignId);
 
     expect(turns, hasLength(1));
-    expect(turns.single['id'], 'turn-1');
-    expect(turns.single['sequence'], 1);
-    expect(retried, turns.single['narration']);
+    expect(turns.single.id, 'turn-1');
+    expect(turns.single.sequence, 1);
+    expect(retried, turns.single.narration);
     expect(await database.listCampaignItems('snapshots', campaignId),
         hasLength(1));
     await database.close();
@@ -106,7 +106,7 @@ void main() {
       ..sort();
     expect(sequences, [1, 2, 3]);
     final turns = await client.loadTurns(campaignId);
-    expect(turns.map((turn) => turn['player_input']), ['look', 'run', 'hide']);
+    expect(turns.map((turn) => turn.playerInput), ['look', 'run', 'hide']);
     await database.close();
   });
 }

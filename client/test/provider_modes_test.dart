@@ -162,8 +162,8 @@ void main() {
       final campaign = await api.createCampaign(
         title: 'Ash Coast',
         premise: 'A storm is coming.',
-        userCharacterId: user['id'] as String,
-        primaryNpcId: npc['id'] as String,
+        userCharacterId: user.id,
+        primaryNpcId: npc.id,
       );
       return campaign.id;
     }
@@ -204,7 +204,7 @@ void main() {
       expect(messages.last['content'], contains('Player action: ask Edrin'));
       expect(messages.last['content'], contains('Primary NPC: Edrin'));
       final saved = await turns.loadTurns(campaignId);
-      expect(saved.single['narration'], 'Edrin raises the gate.');
+      expect(saved.single.narration, 'Edrin raises the gate.');
       expect(await turns.loadRecap(campaignId), contains('1 turn'));
 
       // Retrying the finished turn replays it without a second request.
@@ -273,7 +273,11 @@ void main() {
       primaryNpc: {'name': 'Edrin'},
       history: [
         for (var i = 1; i <= 10; i++)
-          {'sequence': i, 'player_input': 'act $i', 'narration': 'scene $i'},
+          TurnRecord(
+              id: 't$i',
+              sequence: i,
+              playerInput: 'act $i',
+              narration: 'scene $i'),
       ],
       playerInput: 'open the gate',
     );

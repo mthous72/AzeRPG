@@ -40,9 +40,9 @@ TurnStreamClient _offline(LocalDatabase database) => TurnStreamClient(
     localDatabase: database,
     offlineSeed: 11);
 
-List<Map<String, dynamic>> _turnSummaries(List<Map<String, dynamic>> turns) => [
+List<Map<String, dynamic>> _turnSummaries(List<TurnRecord> turns) => [
       for (final turn in turns)
-        {'id': turn['id'], 'player_input': turn['player_input']}
+        {'id': turn.id, 'player_input': turn.playerInput}
     ];
 
 void main() {
@@ -116,7 +116,7 @@ void main() {
             .drain<void>();
         final turns = await client.loadTurns(campaignId);
         expect(turns, hasLength((manifest['turns'] as List).length + 1));
-        expect(turns.last['player_input'], 'I wait.');
+        expect(turns.last.playerInput, 'I wait.');
       });
     });
   }
@@ -136,7 +136,7 @@ void main() {
         expect(campaigns, hasLength(1));
         final campaignId = campaigns.single.id;
         final turns = await _offline(database).loadTurns(campaignId);
-        expect([for (final t in turns) t['player_input']],
+        expect([for (final t in turns) t.playerInput],
             [for (final t in manifest['turns']) t['player_input']]);
         final snapshots = await store.listSnapshots(campaignId);
         expect(snapshots, hasLength((manifest['snapshots'] as List).length));

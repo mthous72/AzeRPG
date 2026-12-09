@@ -1,3 +1,7 @@
+import 'turn_record.dart';
+
+export 'turn_record.dart';
+
 /// What a turn stream sends: narration text, or a summary of the state
 /// changes the turn made.
 sealed class TurnEvent {
@@ -85,7 +89,7 @@ abstract interface class TurnProvider {
     String? turnId,
   });
 
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId);
+  Future<List<TurnRecord>> loadTurns(String campaignId);
 
   Future<String> loadRecap(String campaignId);
 }

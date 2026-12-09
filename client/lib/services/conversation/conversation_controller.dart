@@ -126,7 +126,7 @@ class ConversationController extends ChangeNotifier {
       _recapNotice = recap == null
           ? 'The recap could not be loaded. You can keep playing.'
           : null;
-      if (_turnId != null && turns.any((turn) => turn['id'] == _turnId)) {
+      if (_turnId != null && turns.any((turn) => turn.id == _turnId)) {
         _turnId = null;
         _lastInput = null;
       }
@@ -167,15 +167,13 @@ class ConversationController extends ChangeNotifier {
     }
   }
 
-  static List<ConversationMessage> _messagesFrom(
-      List<Map<String, dynamic>> turns) {
+  static List<ConversationMessage> _messagesFrom(List<TurnRecord> turns) {
     return [
       for (final turn in turns) ...[
-        if (turn['player_input'] case final String input when input.isNotEmpty)
-          ConversationMessage(text: input, isPlayer: true),
-        if (turn['narration'] case final String narration
-            when narration.isNotEmpty)
-          ConversationMessage(text: narration, isPlayer: false),
+        if (turn.playerInput.isNotEmpty)
+          ConversationMessage(text: turn.playerInput, isPlayer: true),
+        if (turn.narration.isNotEmpty)
+          ConversationMessage(text: turn.narration, isPlayer: false),
       ],
     ];
   }

@@ -22,6 +22,34 @@ enum CharacterRole {
   String get wire => name;
 }
 
+/// What a card diagnostic is about. The wire values match the backend's
+/// `DiagnosticCode`.
+enum DiagnosticCode {
+  invalidJson('invalid_json'),
+  missingRequiredField('missing_required_field'),
+  ambiguousRole('ambiguous_role'),
+  invalidNumericValue('invalid_numeric_value'),
+  incompleteAbilityScores('incomplete_ability_scores'),
+  outOfRangeAbilityScore('out_of_range_ability_score'),
+  conflictingField('conflicting_field'),
+  unsupportedField('unsupported_field'),
+  inferredValue('inferred_value');
+
+  const DiagnosticCode(this.wire);
+
+  /// The value sent and stored as a diagnostic's `code`.
+  final String wire;
+
+  /// The code with [wire] as its value, or null for one this app does not
+  /// know.
+  static DiagnosticCode? fromWire(Object? wire) {
+    for (final code in values) {
+      if (code.wire == wire) return code;
+    }
+    return null;
+  }
+}
+
 /// One problem found in a character card.
 class CardDiagnostic {
   const CardDiagnostic(this.json);
@@ -35,16 +63,20 @@ class CardDiagnostic {
   final Map<String, dynamic> json;
 
   String? get code => json['code'] as String?;
+
+  /// [code] as a [DiagnosticCode], or null when this app does not know it.
+  DiagnosticCode? get kind => DiagnosticCode.fromWire(json['code']);
   String? get severity => json['severity'] as String?;
   String? get message => json['message'] as String?;
   String? get fieldPath => json['field_path'] as String?;
 
   bool get isError => severity == 'error';
-  bool get isAmbiguousRole => code == 'ambiguous_role';
+  bool get isAmbiguousRole => kind == DiagnosticCode.ambiguousRole;
 
   /// A missing name: the player can fix it by entering one.
   bool get isMissingName =>
-      code == 'missing_required_field' && fieldPath == 'character.name';
+      kind == DiagnosticCode.missingRequiredField &&
+      fieldPath == 'character.name';
 
   /// An error the player cannot fix by editing the name; the source card
   /// must be corrected and imported again.
@@ -93,4 +125,26 @@ class CharacterCard {
         'character': character,
         'diagnostics': [for (final d in diagnostics) d.json],
       };
+}
+
+/// A character saved on the device or the backend.
+class SavedCharacter {
+  const SavedCharacter(this.json);
+
+  /// A saved character read from its JSON. Throws a [FormatException] when
+  /// it has no ID.
+  factory SavedCharacter.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    if (id is! String || id.isEmpty) {
+      throw const FormatException('A saved character has no ID');
+    }
+    return SavedCharacter(Map<String, dynamic>.from(json));
+  }
+
+  /// The character as it was saved.
+  final Map<String, dynamic> json;
+
+  String get id => json['id'] as String;
+  String get name => (json['name'] ?? '').toString();
+  String? get role => json['role'] as String?;
 }

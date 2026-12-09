@@ -147,13 +147,12 @@ class BackendTurnProvider implements TurnProvider {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) =>
-      requestJson(
+  Future<List<TurnRecord>> loadTurns(String campaignId) => requestJson(
         () => _httpClient.get(_routes.turns(campaignId)),
         timeout: timeouts.request,
         accept: (status) => status == 200,
         anyError: true,
-        read: jsonObjectList,
+        read: (json) => jsonObjectList(json).map(TurnRecord.fromJson).toList(),
         onFailure: (failure) =>
             _loadFailure('Unable to reload the campaign', failure),
       );

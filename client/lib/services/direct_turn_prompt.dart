@@ -1,3 +1,7 @@
+import 'campaign_prompt_settings.dart';
+import 'json_coerce.dart';
+import 'turns/turn_record.dart';
+
 /// Builds the prompt for a turn generated straight from OpenRouter (direct mode).
 ///
 /// As in the backend (ADR-006), protected director instructions and content
@@ -33,12 +37,13 @@ class DirectTurnPrompt {
     required Map<String, dynamic> campaign,
     Map<String, dynamic>? userCharacter,
     Map<String, dynamic>? primaryNpc,
-    required List<Map<String, dynamic>> history,
+    required List<TurnRecord> history,
     required String playerInput,
   }) {
-    final settings = _map(campaign['prompt_settings']);
-    final model = _map(settings['model_settings']);
-    final boundaries = _text(settings['content_boundaries']);
+    final settings =
+        CampaignPromptSettings.fromJson(jsonMap(campaign['prompt_settings']));
+    final model = settings.modelSettings;
+    final boundaries = settings.contentBoundaries.trim();
     final system = StringBuffer(directorInstructions);
     if (boundaries.isNotEmpty) {
       system.write('\n\nContent boundaries (always follow):\n$boundaries');
@@ -46,26 +51,26 @@ class DirectTurnPrompt {
 
     final sections = <String>[
       _section('campaign', [
-        _text(campaign['title']),
-        _text(campaign['premise']),
-        _text(settings['story_tone']),
-        _text(settings['world_rules']),
-        _text(settings['custom_instructions']),
+        jsonText(campaign['title']),
+        jsonText(campaign['premise']),
+        settings.storyTone.trim(),
+        settings.worldRules.trim(),
+        settings.customInstructions.trim(),
       ]),
       _section('characters', [
         if (userCharacter != null)
-          'User character: ${_text(userCharacter['name'])}\n'
-                  '${_text(userCharacter['description'])}'
+          'User character: ${jsonText(userCharacter['name'])}\n'
+                  '${jsonText(userCharacter['description'])}'
               .trim(),
         if (primaryNpc != null)
-          'Primary NPC: ${_text(primaryNpc['name'])}\n'
-                  '${_text(primaryNpc['description'])}'
+          'Primary NPC: ${jsonText(primaryNpc['name'])}\n'
+                  '${jsonText(primaryNpc['description'])}'
               .trim(),
       ]),
       _section('recent turns', [
         for (final turn in _recent(history))
-          'Player: ${_text(turn['player_input'])}\n'
-              'Narrator: ${_text(turn['narration'])}',
+          'Player: ${turn.playerInput.trim()}\n'
+              'Narrator: ${turn.narration.trim()}',
       ]),
       'Player action: $playerInput',
     ].where((section) => section.isNotEmpty);
@@ -73,18 +78,15 @@ class DirectTurnPrompt {
     return DirectTurnPrompt(
       systemPrompt: system.toString(),
       userMessage: sections.join('\n\n'),
-      model: _text(model['model']).isEmpty ? null : _text(model['model']),
-      temperature: (model['temperature'] as num?)?.toDouble(),
-      maxOutputTokens: (model['max_output_tokens'] as num?)?.toInt(),
+      model: model.model?.trim(),
+      temperature: model.temperature,
+      maxOutputTokens: model.maxOutputTokens,
     );
   }
 
-  static List<Map<String, dynamic>> _recent(List<Map<String, dynamic>> turns) {
-    final sorted = [...turns]..sort(
-        (a, b) => ((a['sequence'] as num?) ?? 0).compareTo(
-          (b['sequence'] as num?) ?? 0,
-        ),
-      );
+  static List<TurnRecord> _recent(List<TurnRecord> turns) {
+    final sorted = [...turns]
+      ..sort((a, b) => (a.sequence ?? 0).compareTo(b.sequence ?? 0));
     return sorted.length <= historyTurns
         ? sorted
         : sorted.sublist(sorted.length - historyTurns);
@@ -94,9 +96,4 @@ class DirectTurnPrompt {
     final body = parts.where((part) => part.trim().isNotEmpty).join('\n');
     return body.isEmpty ? '' : '[$label]\n$body';
   }
-
-  static Map<String, dynamic> _map(Object? value) =>
-      value is Map<String, dynamic> ? value : const {};
-
-  static String _text(Object? value) => value is String ? value.trim() : '';
 }

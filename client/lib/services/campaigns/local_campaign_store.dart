@@ -76,20 +76,20 @@ class LocalCampaignStore implements CampaignStore {
   }
 
   @override
-  Future<Map<String, dynamic>> previewCharacter({
+  Future<CharacterCard> previewCharacter({
     required String format,
     required String content,
     required String sourceName,
   }) async =>
-      switch (format) {
+      CharacterCard.fromJson(switch (format) {
         'png' =>
           _cardParser.parsePng(base64Decode(content), sourceName: sourceName),
         'json' => _cardParser.parseJson(content, sourceName: sourceName),
         _ => _cardParser.parseMarkdown(content, sourceName: sourceName),
-      };
+      });
 
   @override
-  Future<Map<String, dynamic>> saveCharacter({
+  Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
   }) async {
@@ -106,7 +106,7 @@ class LocalCampaignStore implements CampaignStore {
     final id = character['id'] as String? ?? newLocalId();
     final saved = Map<String, dynamic>.from(character)..['id'] = id;
     await store.save(saved);
-    return saved;
+    return SavedCharacter(saved);
   }
 
   @override

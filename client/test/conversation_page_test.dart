@@ -14,13 +14,13 @@ class FakeTurnStreamClient extends TurnStreamClient {
   String? lastId;
   bool saved = false;
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async => saved
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => saved
       ? [
-          {
+          TurnRecord.fromJson({
             'id': lastId,
             'player_input': 'open the door',
             'narration': 'The door opens.'
-          }
+          })
         ]
       : [];
   @override
@@ -30,14 +30,16 @@ class FakeTurnStreamClient extends TurnStreamClient {
     required String campaignId,
     required String playerInput,
     String? turnId,
-  }) =>
-      controller.stream.map(TurnNarration.new);
+  }) {
+    lastId = turnId;
+    return controller.stream.map(TurnNarration.new);
+  }
 }
 
 class FailingTurnStreamClient extends TurnStreamClient {
   FailingTurnStreamClient() : super(baseUrl: 'http://test');
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async => [];
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => [];
   @override
   Future<String> loadRecap(String campaignId) async => '';
   @override
@@ -52,12 +54,12 @@ class FailingTurnStreamClient extends TurnStreamClient {
 
 class SavedHistoryClient extends RecoveryClient {
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async => [
-        {
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => [
+        TurnRecord.fromJson({
           'id': 'saved-turn',
           'player_input': 'look',
           'narration': 'Saved narration'
-        }
+        })
       ];
   @override
   Future<String> loadRecap(String campaignId) async => 'Saved recap';
@@ -69,14 +71,14 @@ class RestartRecoveryClient extends TurnStreamClient {
   String? turnId;
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
+  Future<List<TurnRecord>> loadTurns(String campaignId) async {
     if (!persisted) return [];
     return [
-      {
+      TurnRecord.fromJson({
         'id': turnId,
         'player_input': 'look',
         'narration': 'Recovered after restart',
-      }
+      })
     ];
   }
 

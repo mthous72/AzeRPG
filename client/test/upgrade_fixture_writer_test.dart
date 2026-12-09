@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_database_io.dart' as native;
@@ -26,12 +27,11 @@ void main() {
   test('writes a database and a bundle from this build', () async {
     final database = await LocalDatabase.open();
     final store = LocalCampaignStore.fromDatabase(database);
-    Future<Map<String, dynamic>> character(Map<String, String> card) async {
+    Future<SavedCharacter> character(Map<String, String> card) async {
       final preview = await store.previewCharacter(
           format: 'json', content: jsonEncode(card), sourceName: 'fixture');
       return store.saveCharacter(
-          character: preview['character'] as Map<String, dynamic>,
-          expectedRole: card['role']!);
+          character: preview.character, expectedRole: card['role']!);
     }
 
     final user = await character({
@@ -47,8 +47,8 @@ void main() {
     final campaign = await store.createCampaign(
       title: 'The Sea Gate',
       premise: 'A harbor town waits for a ship that never comes.',
-      userCharacterId: user['id'] as String,
-      primaryNpcId: npc['id'] as String,
+      userCharacterId: user.id,
+      primaryNpcId: npc.id,
     );
     final turns = TurnStreamClient(
         baseUrl: 'http://unused',
@@ -74,10 +74,10 @@ void main() {
       'schema_version': native.LocalDatabase.schemaVersion,
       'campaign_id': campaign.id,
       'title': campaign.title,
-      'character_ids': [user['id'], npc['id']],
+      'character_ids': [user.id, npc.id],
       'turns': [
         for (final turn in saved)
-          {'id': turn['id'], 'player_input': turn['player_input']}
+          {'id': turn.id, 'player_input': turn.playerInput}
       ],
       'snapshots': [
         for (final snapshot in snapshots)

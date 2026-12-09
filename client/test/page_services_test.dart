@@ -24,9 +24,9 @@ class _Server extends TurnStreamClient {
   bool offline = false;
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
+  Future<List<TurnRecord>> loadTurns(String campaignId) async {
     if (offline) throw const TurnStreamException('offline');
-    return List.of(turns);
+    return [for (final turn in turns) TurnRecord.fromJson(turn)];
   }
 
   @override

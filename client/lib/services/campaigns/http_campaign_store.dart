@@ -67,24 +67,31 @@ class HttpCampaignStore implements CampaignStore {
   }
 
   @override
-  Future<Map<String, dynamic>> previewCharacter({
+  Future<CharacterCard> previewCharacter({
     required String format,
     required String content,
     required String sourceName,
   }) =>
-      _postJson('characters/preview', 200, {
-        'format': format,
-        'content': content,
-        'source_name': sourceName,
-      });
+      _postJson(
+          'characters/preview',
+          200,
+          {
+            'format': format,
+            'content': content,
+            'source_name': sourceName,
+          },
+          CharacterCard.fromJson);
 
   @override
-  Future<Map<String, dynamic>> saveCharacter({
+  Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
   }) =>
-      _postJson('characters', 201,
-          {'character': character, 'expected_role': expectedRole});
+      _postJson(
+          'characters',
+          201,
+          {'character': character, 'expected_role': expectedRole},
+          SavedCharacter.fromJson);
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
@@ -106,13 +113,13 @@ class HttpCampaignStore implements CampaignStore {
     );
   }
 
-  Future<Map<String, dynamic>> _postJson(
-          String path, int expected, Map<String, Object?> body) =>
+  Future<T> _postJson<T>(String path, int expected, Map<String, Object?> body,
+          T Function(Map<String, dynamic> json) read) =>
       _request(
         () => _httpClient.post(_routes.api(path),
             headers: _json, body: jsonEncode(body)),
         expected,
-        jsonObject,
+        (json) => read(jsonObject(json)),
       );
 
   /// Sends one request with [timeout] and reads its body with [read]. Every

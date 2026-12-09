@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../json_coerce.dart';
 import 'character_card.dart';
 
 /// Which kind of value a [CardField] holds.
@@ -315,8 +316,8 @@ class CharacterCardEditor extends ChangeNotifier {
   ({Map<CardField, String> fields, CharacterRole? role}) _draftOf(
       CharacterCard card) {
     final character = card.character;
-    final mechanical = _map(character['mechanical']);
-    final abilities = _map(mechanical['ability_scores']);
+    final mechanical = jsonMap(character['mechanical']);
+    final abilities = jsonMap(mechanical['ability_scores']);
     final name = card.name;
     return (
       fields: {
@@ -327,7 +328,7 @@ class CharacterCardEditor extends ChangeNotifier {
           CardField.goals,
           CardField.personality
         ])
-          field: _strings(character[field.key])
+          field: jsonStrings(character[field.key])
               .join(field == CardField.aliases ? ', ' : '\n'),
         for (final field in CardField.mechanics)
           field: mechanical[field.key]?.toString() ?? '',
@@ -353,7 +354,8 @@ class CharacterCardEditor extends ChangeNotifier {
       character[field.key] = _list(text(field), field);
     }
     final hadMechanics = character['mechanical'] is Map;
-    final mechanical = Map<String, dynamic>.from(_map(character['mechanical']));
+    final mechanical =
+        Map<String, dynamic>.from(jsonMap(character['mechanical']));
     for (final field in CardField.mechanics) {
       final raw = text(field).trim();
       if (raw.isEmpty) {
@@ -367,7 +369,7 @@ class CharacterCardEditor extends ChangeNotifier {
       mechanical.remove('ability_scores');
     } else {
       mechanical['ability_scores'] = {
-        ..._map(mechanical['ability_scores']),
+        ...jsonMap(mechanical['ability_scores']),
         for (final field in CardField.abilities)
           field.key: int.parse(text(field).trim()),
       };
@@ -383,7 +385,7 @@ class CharacterCardEditor extends ChangeNotifier {
     final path = d.fieldPath;
     if (path == null) return false;
     if (d.isAmbiguousRole) return true;
-    if (d.code == 'missing_required_field') {
+    if (d.kind == DiagnosticCode.missingRequiredField) {
       return switch (path) {
         'character.name' => true,
         'character.description' =>
@@ -403,15 +405,6 @@ class CharacterCardEditor extends ChangeNotifier {
             in text.split(field == CardField.aliases ? RegExp('[,\n]') : '\n'))
           if (item.trim().isNotEmpty) item.trim(),
       ];
-
-  static List<String> _strings(Object? value) => value is List
-      ? [for (final item in value) item.toString()]
-      : value is String && value.trim().isNotEmpty
-          ? [value.trim()]
-          : const [];
-
-  static Map<String, dynamic> _map(Object? value) =>
-      value is Map ? Map<String, dynamic>.from(value) : const {};
 
   static bool _sameJson(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
 

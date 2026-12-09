@@ -77,10 +77,9 @@ void main() {
         },
       }),
     );
-    expect(card['diagnostics'], isEmpty);
+    expect(card.diagnostics, isEmpty);
     final player = await api.saveCharacter(
-        character: card['character'] as Map<String, dynamic>,
-        expectedRole: 'user');
+        character: card.character, expectedRole: 'user');
 
     // 3. Generate a character with the deterministic randomizer.
     final generated =
@@ -94,8 +93,8 @@ void main() {
     final campaign = await api.createCampaign(
       title: smokeCampaignTitle,
       premise: 'A storm traps travelers at an inn.',
-      userCharacterId: player['id'] as String,
-      primaryNpcId: npc['id'] as String,
+      userCharacterId: player.id,
+      primaryNpcId: npc.id,
     );
     final narration = await turns
         .streamTurn(campaignId: campaign.id, playerInput: 'look around')

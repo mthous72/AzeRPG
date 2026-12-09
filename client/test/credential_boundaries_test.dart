@@ -179,8 +179,8 @@ void main() {
       return (await api.createCampaign(
         title: 'Key boundary',
         premise: 'A storm.',
-        userCharacterId: user['id'] as String,
-        primaryNpcId: npc['id'] as String,
+        userCharacterId: user.id,
+        primaryNpcId: npc.id,
       ))
           .id;
     }

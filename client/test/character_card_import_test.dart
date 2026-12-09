@@ -32,13 +32,12 @@ void main() {
         content: base64Encode(cardPng(name)),
         sourceName: 'mara.png');
     final saved = await api.saveCharacter(
-        character: preview['character'] as Map<String, dynamic>,
-        expectedRole: 'npc');
+        character: preview.character, expectedRole: 'npc');
     await database.close();
 
     database = await LocalDatabase.open();
     final reloaded = (await LocalCharacterRepository(database).list())
-        .singleWhere((c) => c['id'] == saved['id']);
+        .singleWhere((c) => c['id'] == saved.id);
     await database.close();
 
     expect(reloaded['name'], name);
