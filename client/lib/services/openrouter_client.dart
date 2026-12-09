@@ -63,31 +63,24 @@ class OpenRouterClient {
   /// callers can tell a bad key apart from a temporary outage.
   Future<bool> testConnection() async {
     final key = await _readKey();
-    final http.Response response;
-    try {
-      response = await _httpClient
-          .get(Uri.parse('$baseUrl/key'), headers: _headers(key))
-          .timeout(timeout);
-    } catch (_) {
-      throw const OpenRouterException('Unable to reach OpenRouter');
-    }
-    if (response.statusCode == 401 || response.statusCode == 403) {
-      return false;
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw const OpenRouterException(
-        'OpenRouter is unavailable; try again later',
-      );
-    }
-    return true;
+    final response = await sendChecked(
+      () => _httpClient.get(Uri.parse('$baseUrl/key'), headers: _headers(key)),
+      timeout: timeout,
+      onFailure: _failure,
+      accept: (status) => isSuccessStatus(status) || _rejectsKey(status),
+      anyError: true,
+    );
+    return !_rejectsKey(response.statusCode);
   }
+
+  static bool _rejectsKey(int status) => status == 401 || status == 403;
 
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
   }) async {
     final key = await _readKey();
-    final response = await _send(
+    final content = await requestJson(
       () => _httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
         headers: _headers(key),
@@ -101,13 +94,15 @@ class OpenRouterClient {
           'max_tokens': maxOutputTokens,
         }),
       ),
+      timeout: timeout,
+      onFailure: _failure,
+      anyError: true,
+      read: (json) => switch (json) {
+        {'choices': [{'message': {'content': final String content}}, ...]} =>
+          content,
+        _ => null,
+      },
     );
-
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-    final choices = decoded['choices'] as List<dynamic>?;
-    final firstChoice = choices?.firstOrNull as Map<String, dynamic>?;
-    final message = firstChoice?['message'] as Map<String, dynamic>?;
-    final content = message?['content'] as String?;
     if (content == null || content.isEmpty) {
       throw const OpenRouterException(
           'OpenRouter returned no generated content');
@@ -131,33 +126,28 @@ class OpenRouterClient {
     int? maxOutputTokens,
   }) async* {
     final key = await _readKey();
-    late http.StreamedResponse response;
-    try {
-      response = await _httpClient
-          .send(
-            http.Request('POST', Uri.parse('$baseUrl/chat/completions'))
-              ..headers.addAll(_headers(key))
-              ..body = jsonEncode({
-                'model': model ?? this.model,
-                'messages': [
-                  {'role': 'system', 'content': systemPrompt},
-                  {'role': 'user', 'content': userMessage},
-                ],
-                'temperature': temperature ?? this.temperature,
-                'max_tokens': maxOutputTokens ?? this.maxOutputTokens,
-                'stream': true,
-              }),
-          )
-          .timeout(timeout);
-    } on OpenRouterException {
-      rethrow;
-    } on TimeoutException {
-      throw const OpenRouterException('OpenRouter request timed out',
-          code: 'provider_timeout');
-    } catch (_) {
-      throw const OpenRouterException('Unable to reach OpenRouter',
-          code: 'provider_network');
-    }
+    final response = await sendWithTimeout(
+      () => _httpClient.send(
+        http.Request('POST', Uri.parse('$baseUrl/chat/completions'))
+          ..headers.addAll(_headers(key))
+          ..body = jsonEncode({
+            'model': model ?? this.model,
+            'messages': [
+              {'role': 'system', 'content': systemPrompt},
+              {'role': 'user', 'content': userMessage},
+            ],
+            'temperature': temperature ?? this.temperature,
+            'max_tokens': maxOutputTokens ?? this.maxOutputTokens,
+            'stream': true,
+          }),
+      ),
+      timeout: timeout,
+      anyError: true,
+      onFailure: (failure) => _failure(FailedRequest(switch (failure) {
+        HttpFailure.timeout => RequestFailure.timeout,
+        HttpFailure.unreachable => RequestFailure.unreachable,
+      })),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       await response.stream.drain();
@@ -277,16 +267,19 @@ class OpenRouterClient {
     return key;
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() request) async {
-    final response = await sendWithTimeout(
-      request,
-      timeout: timeout,
-      anyError: true,
-      onFailure: (_) => const OpenRouterException('Unable to reach OpenRouter'),
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw const OpenRouterException('OpenRouter request failed');
-    }
-    return response;
-  }
+  /// The error for a request that failed: [statusError] for an HTTP error
+  /// status, and a fixed message otherwise.
+  static OpenRouterException _failure(FailedRequest failure) =>
+      switch (failure.reason) {
+        RequestFailure.timeout => const OpenRouterException(
+            'OpenRouter request timed out',
+            code: 'provider_timeout'),
+        RequestFailure.unreachable => const OpenRouterException(
+            'Unable to reach OpenRouter',
+            code: 'provider_network'),
+        RequestFailure.status => statusError(failure.statusCode!),
+        RequestFailure.malformed => const OpenRouterException(
+            'OpenRouter returned an unreadable reply',
+            code: 'provider_malformed_response'),
+      };
 }
