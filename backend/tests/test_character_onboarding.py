@@ -5,8 +5,6 @@ import zlib
 
 from fastapi.testclient import TestClient
 
-from app.main import create_app
-
 
 def png_card(payload: str) -> bytes:
     data = b'chara\0' + payload.encode()
@@ -14,8 +12,7 @@ def png_card(payload: str) -> bytes:
     return b'\x89PNG\r\n\x1a\n' + struct.pack('>I', len(data)) + chunk + struct.pack('>I', zlib.crc32(chunk))
 
 
-def test_character_onboarding_imports_and_saves_roles() -> None:
-    client = TestClient(create_app('sqlite://'))
+def test_character_onboarding_imports_and_saves_roles(client: TestClient) -> None:
     for fmt, content in [
         ('json', json.dumps({'name': 'Ari', 'role': 'user', 'description': 'A hero'})),
         ('markdown', '# Name\nAri\n# Role\nuser\n# Description\nA hero'),
@@ -32,8 +29,7 @@ def test_character_onboarding_imports_and_saves_roles() -> None:
         assert client.post('/api/v1/characters', json={'character': card['character'], 'expected_role': 'npc'}).status_code == 422
 
 
-def test_invalid_card_has_error_and_invalid_png_is_rejected() -> None:
-    client = TestClient(create_app('sqlite://'))
+def test_invalid_card_has_error_and_invalid_png_is_rejected(client: TestClient) -> None:
     response = client.post('/api/v1/characters/preview', json={'format': 'json', 'content': '{'})
     assert response.status_code == 200
     assert any(d['severity'] == 'error' for d in response.json()['diagnostics'])
@@ -41,8 +37,7 @@ def test_invalid_card_has_error_and_invalid_png_is_rejected() -> None:
     assert response.status_code == 422
 
 
-def test_local_web_client_can_send_character_requests() -> None:
-    client = TestClient(create_app('sqlite://'))
+def test_local_web_client_can_send_character_requests(client: TestClient) -> None:
     response = client.options('/api/v1/characters/preview', headers={
         'Origin': 'http://localhost:3000',
         'Access-Control-Request-Method': 'POST',
@@ -52,8 +47,7 @@ def test_local_web_client_can_send_character_requests() -> None:
     assert response.headers['access-control-allow-origin'] == 'http://localhost:3000'
 
 
-def test_approved_review_repairs_name_and_revalidates() -> None:
-    client = TestClient(create_app('sqlite://'))
+def test_approved_review_repairs_name_and_revalidates(client: TestClient) -> None:
     preview = client.post('/api/v1/characters/preview', json={
         'format': 'json', 'content': '{"role":"user"}',
     }).json()
@@ -73,8 +67,7 @@ def test_approved_review_repairs_name_and_revalidates() -> None:
     }).status_code == 201
 
 
-def test_repair_with_no_changes_returns_the_card_unchanged() -> None:
-    client = TestClient(create_app('sqlite://'))
+def test_repair_with_no_changes_returns_the_card_unchanged(client: TestClient) -> None:
     preview = client.post('/api/v1/characters/preview', json={
         'format': 'json', 'content': json.dumps({'name': 'Ari', 'role': 'user', 'description': 'A hero'}),
     }).json()
@@ -85,8 +78,9 @@ def test_repair_with_no_changes_returns_the_card_unchanged() -> None:
     assert response.json() == preview
 
 
-def test_repair_rejects_an_unnamed_character_and_an_overlong_description() -> None:
-    client = TestClient(create_app('sqlite://'))
+def test_repair_rejects_an_unnamed_character_and_an_overlong_description(
+    client: TestClient,
+) -> None:
     preview = client.post('/api/v1/characters/preview', json={
         'format': 'json', 'content': '{"role":"user"}',
     }).json()

@@ -1,6 +1,7 @@
 from app.domain.schemas import (
     CardDiagnostic,
     CharacterCard,
+    CharacterRole,
     DiagnosticCode,
     DiagnosticSeverity,
 )
@@ -19,7 +20,7 @@ class CharacterCardValidator:
                 field_path="character.description",
                 requires_review=True,
             ))
-        if card.character.role.value == "npc" and not card.character.goals:
+        if card.character.role is CharacterRole.NPC and not card.character.goals:
             diagnostics.append(CardDiagnostic(
                 code=DiagnosticCode.MISSING_REQUIRED_FIELD,
                 severity=DiagnosticSeverity.INFO,

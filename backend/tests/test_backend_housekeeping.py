@@ -10,13 +10,12 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from factories import ScriptedProvider, create_campaign, png_chunk, png_file
+from factories import ScriptedProvider, create_campaign, make_app, png_chunk, png_file
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.importers.json_character import JSONCharacterParser
 from app.importers.png_character import PNGCharacterParser
-from app.main import create_app
 from app.resources import sx5
 from app.resources.sx5 import clear_sx5_cache, load_sx5
 from app.storage.turns import TurnRepository
@@ -80,8 +79,7 @@ def test_turn_returns_503_when_sx5_is_unavailable(
     monkeypatch.setenv("AZERPG_SX5_SOURCE_URL", (tmp_path / "missing.txt").as_uri())
     get_settings.cache_clear()
     try:
-        app = create_app("sqlite://")
-        app.state.llm_provider = ScriptedProvider("The tide turns.")
+        app = make_app(ScriptedProvider("The tide turns."))
         client = TestClient(app)
         campaign_id = create_campaign(app, client)
         response = client.post(
@@ -108,8 +106,7 @@ def test_importing_main_creates_no_database(tmp_path: Path) -> None:
 
 
 def test_turn_outcome_ids_are_persisted_and_stable() -> None:
-    app = create_app("sqlite://")
-    app.state.llm_provider = ScriptedProvider("The tide turns.")
+    app = make_app(ScriptedProvider("The tide turns."))
     client = TestClient(app)
     campaign_id = create_campaign(app, client)
     response = client.post(

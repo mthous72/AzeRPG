@@ -5,18 +5,17 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from factories import ScriptedProvider, completed_turn_id, create_campaign
+from factories import ScriptedProvider, completed_turn_id, create_campaign, make_app
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.domain.schemas import BeatStatus, Turn
-from app.main import create_app
 from app.storage.turns import TurnRepository
 
 
 @pytest.fixture
 def api() -> tuple[FastAPI, TestClient]:
-    app = create_app("sqlite://")
+    app = make_app()
     # raise_server_exceptions=False so a regression shows up as a 500, not a crash.
     return app, TestClient(app, raise_server_exceptions=False)
 
