@@ -1,42 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaign_prompt_settings.dart';
+import '../services/local_repositories.dart';
+
+export '../services/campaign_prompt_settings.dart';
+
+/// Edits the default prompt settings that new campaigns copy when created.
 class CampaignSettingsPage extends StatefulWidget {
-  const CampaignSettingsPage({super.key, this.onSave});
+  const CampaignSettingsPage({super.key, this.onSave, this.settingsRepository});
 
   final ValueChanged<CampaignPromptSettings>? onSave;
 
+  /// Where the defaults are stored. Without one, settings are only passed to
+  /// [onSave].
+  final SettingsRepository? settingsRepository;
+
   @override
   State<CampaignSettingsPage> createState() => _CampaignSettingsPageState();
-}
-
-class CampaignModelSettings {
-  const CampaignModelSettings({
-    this.model = 'openai/gpt-4o-mini',
-    this.temperature = 0.7,
-    this.maxOutputTokens = 2048,
-  });
-
-  final String model;
-  final double temperature;
-  final int maxOutputTokens;
-}
-
-class CampaignPromptSettings {
-  const CampaignPromptSettings({
-    this.storyTone = '',
-    this.worldRules = '',
-    this.customInstructions = '',
-    this.contentBoundaries = '',
-    this.modelSettings = const CampaignModelSettings(),
-    this.promptVersion = 1,
-  });
-
-  final String storyTone;
-  final String worldRules;
-  final String customInstructions;
-  final String contentBoundaries;
-  final CampaignModelSettings modelSettings;
-  final int promptVersion;
 }
 
 class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
@@ -47,6 +27,42 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _modelController = TextEditingController(text: 'openai/gpt-4o-mini');
   final _temperatureController = TextEditingController(text: '0.7');
   final _maxTokensController = TextEditingController(text: '2048');
+
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.settingsRepository != null) {
+      _loading = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final stored = await widget.settingsRepository!
+          .read<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+      if (stored != null && mounted) {
+        _fill(CampaignPromptSettings.fromJson(stored));
+      }
+    } catch (_) {
+      _showMessage('Could not load saved campaign settings');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _fill(CampaignPromptSettings settings) {
+    _toneController.text = settings.storyTone;
+    _worldRulesController.text = settings.worldRules;
+    _instructionsController.text = settings.customInstructions;
+    _boundariesController.text = settings.contentBoundaries;
+    _modelController.text = settings.modelSettings.model;
+    _temperatureController.text = settings.modelSettings.temperature.toString();
+    _maxTokensController.text =
+        settings.modelSettings.maxOutputTokens.toString();
+  }
 
   @override
   void dispose() {
@@ -74,17 +90,53 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         model: _modelController.text.trim().isEmpty
             ? 'openai/gpt-4o-mini'
             : _modelController.text.trim(),
-        temperature: double.tryParse(_temperatureController.text) ?? 0.7,
-        maxOutputTokens: int.tryParse(_maxTokensController.text) ?? 2048,
+        temperature: double.tryParse(_temperatureController.text.trim()) ?? 0.7,
+        maxOutputTokens: int.tryParse(_maxTokensController.text.trim()) ?? 2048,
       ),
     );
   }
 
-  void _save() {
-    widget.onSave?.call(_settings());
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Campaign settings saved')),
-    );
+  /// Returns an error message, or null when the model settings are valid.
+  String? _validate() {
+    final temperature = double.tryParse(_temperatureController.text.trim());
+    if (temperature == null ||
+        temperature < minTemperature ||
+        temperature > maxTemperature) {
+      return 'Temperature must be a number from 0 to 2';
+    }
+    final tokens = int.tryParse(_maxTokensController.text.trim());
+    if (tokens == null ||
+        tokens < minOutputTokens ||
+        tokens > maxOutputTokensLimit) {
+      return 'Maximum output tokens must be a whole number from '
+          '$minOutputTokens to $maxOutputTokensLimit';
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    final error = _validate();
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+    final settings = _settings();
+    try {
+      await widget.settingsRepository
+          ?.save(defaultCampaignPromptSettingsKey, settings.toJson());
+    } catch (_) {
+      _showMessage('Could not save campaign settings');
+      return;
+    }
+    widget.onSave?.call(settings);
+    _showMessage('Campaign settings saved. New campaigns will use them.');
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _reset() {
@@ -128,13 +180,19 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Campaign settings')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Campaign settings')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Customize the campaign while protected engine and safety instructions remain active.',
+            'Default settings for new campaigns. Protected engine and safety instructions remain active.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),

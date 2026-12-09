@@ -62,7 +62,9 @@ class CampaignsPage extends StatelessWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => CampaignSettingsPage(
-                        onSave: (_) {},
+                        settingsRepository: localDatabase == null
+                            ? null
+                            : LocalSettingsRepository(localDatabase!),
                       ),
                     ),
                   );
