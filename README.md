@@ -75,11 +75,15 @@ For a local backend run:
 
 ```bash
 cd backend
-uvicorn app.main:app --reload
+uvicorn app.main:create_app --factory --reload
 ```
 
-Production startup validates its boundary: backend mode requires `AZERPG_OPENROUTER_API_KEY`, and
-all production modes require `AZERPG_SX5_SOURCE_URL` plus its pinned `AZERPG_SX5_SHA256`.
+Production startup requires `AZERPG_SX5_SOURCE_URL` plus its pinned `AZERPG_SX5_SHA256`.
+Backend mode needs no server-side OpenRouter key: each turn request carries the user's key in the
+`X-OpenRouter-Key` header, and the backend uses it only for that request. In production, backend
+mode refuses turn requests that did not arrive over HTTPS. Behind a reverse proxy that terminates
+TLS, let uvicorn trust the proxy's `X-Forwarded-Proto` header, for example
+`uvicorn app.main:create_app --factory --proxy-headers --forwarded-allow-ips <proxy-ip>`.
 Never commit `backend/.env` or place user BYOK keys in deployment configuration for direct mode.
 
 ### Diagnostics

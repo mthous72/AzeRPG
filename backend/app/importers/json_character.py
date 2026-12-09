@@ -140,7 +140,13 @@ class JSONCharacterParser:
             "motivations", "personality", "traits", "mechanical", "stats", "system",
             "data",
         }
-        extensions = {key: value for key, value in payload.items() if key not in known}
+        # Unmapped card fields (first_mes, scenario, extensions, ...) live in
+        # `data` for V2/V3 cards; keep them, plus wrapper fields like `spec`.
+        extensions = {key: value for key, value in source.items() if key not in known}
+        if source is not payload:
+            for key, value in payload.items():
+                if key not in known:
+                    extensions.setdefault(key, value)
         character = Character(
             name=name,
             role=role,

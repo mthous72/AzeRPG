@@ -1,8 +1,15 @@
+import threading
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.parse import urlparse
+from urllib.request import url2pathname, urlopen
+
+# A failed load is remembered for this long so an unreachable source is not
+# fetched again on every turn.
+FAILURE_RETRY_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
@@ -29,7 +36,10 @@ DEFAULT_SX5 = SX5Framework(
 )
 
 
-@lru_cache(maxsize=8)
+_failures: dict[tuple[str | None, str | None], tuple[float, Exception]] = {}
+_failures_lock = threading.Lock()
+
+
 def load_sx5(
     source_url: str | None = None,
     expected_sha256: str | None = None,
@@ -38,11 +48,50 @@ def load_sx5(
 
     A missing source uses the deterministic fixture for local tests. Production
     deployments should configure the Hugging Face raw-file URL and hash.
+    Successful loads are cached for the life of the process; failures are
+    cached for ``FAILURE_RETRY_SECONDS``. The first load of a remote source
+    blocks, so async callers should run it in a worker thread.
     """
+    key = (source_url, expected_sha256)
+    with _failures_lock:
+        failure = _failures.get(key)
+    if failure is not None and time.monotonic() - failure[0] < FAILURE_RETRY_SECONDS:
+        raise failure[1]
+    try:
+        framework = _load_sx5_uncached_failures(source_url, expected_sha256)
+    except (OSError, ValueError) as exc:
+        with _failures_lock:
+            _failures[key] = (time.monotonic(), exc)
+        raise
+    with _failures_lock:
+        _failures.pop(key, None)
+    return framework
+
+
+def clear_sx5_cache() -> None:
+    _load_sx5_uncached_failures.cache_clear()
+    with _failures_lock:
+        _failures.clear()
+
+
+def _file_url_path(source_url: str) -> Path:
+    """Convert a file:// URL to a path, including Windows drives and %-escapes."""
+    parsed = urlparse(source_url)
+    path = url2pathname(parsed.path)
+    if parsed.netloc and parsed.netloc != "localhost":
+        path = f"//{parsed.netloc}{path}"
+    return Path(path)
+
+
+@lru_cache(maxsize=8)
+def _load_sx5_uncached_failures(
+    source_url: str | None,
+    expected_sha256: str | None,
+) -> SX5Framework:
     if not source_url:
         return DEFAULT_SX5
     if source_url.startswith("file://"):
-        content = Path(source_url.removeprefix("file://")).read_bytes()
+        content = _file_url_path(source_url).read_bytes()
     else:
         with urlopen(source_url, timeout=10) as response:
             content = response.read()
