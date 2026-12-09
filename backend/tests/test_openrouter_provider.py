@@ -225,3 +225,56 @@ async def test_truncated_reply_is_rejected() -> None:
     assert chunks == ["The envoy begins to"]
     assert isinstance(error, OpenRouterProviderError)
     assert "cut off" in str(error)
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "retried"),
+    [
+        (400, "provider_rejected", False),
+        (401, "provider_auth", False),
+        (403, "provider_auth", False),
+        (402, "provider_payment_required", False),
+        (408, "provider_timeout", False),
+        (429, "provider_rate_limited", True),
+        (500, "provider_unavailable", True),
+        (503, "provider_unavailable", True),
+    ],
+)
+@pytest.mark.asyncio
+async def test_each_error_status_maps_to_one_code(status: int, code: str, retried: bool) -> None:
+    calls = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(status, text="upstream body with test-key")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        provider = OpenRouterLLMProvider("test-key", client=client, retries=1)
+        provider._backoff = _no_backoff  # type: ignore[method-assign]
+        with pytest.raises(OpenRouterProviderError) as error:
+            _ = [chunk async for chunk in provider.stream("hello")]
+    assert error.value.code == code
+    assert error.value.http_status == status
+    assert "test-key" not in str(error.value)
+    assert calls == (2 if retried else 1)
+
+
+async def _no_backoff(attempt: int) -> None:
+    return None
+
+
+def test_model_defaults_are_defined_once() -> None:
+    from app.config import Settings
+    from app.domain.schemas import ModelSettings
+
+    provider = OpenRouterLLMProvider("test-key")
+    settings = Settings()
+    model = ModelSettings()
+    assert provider.model == settings.openrouter_model == model.model
+    assert provider.temperature == settings.openrouter_temperature == model.temperature
+    assert (
+        provider.max_output_tokens
+        == settings.openrouter_max_output_tokens
+        == model.max_output_tokens
+    )

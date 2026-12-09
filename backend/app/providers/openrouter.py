@@ -2,20 +2,58 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import aclosing
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
 from app.config import Settings
+from app.domain.schemas import DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_MODEL, DEFAULT_TEMPERATURE
 from app.observability import log_event
 from app.providers.protocol import ProviderError, TurnPrompt
 
 logger = logging.getLogger("azerpg.provider")
 
+# HTTP error statuses: (stable code, what the player sees and what to do).
+# Fixed text only: OpenRouter's response body can quote the key or prompt.
+_STATUS_ERRORS: dict[int, tuple[str, str]] = {
+    401: ("provider_auth", "OpenRouter rejected the key. Check it in OpenRouter settings."),
+    403: ("provider_auth", "OpenRouter rejected the key. Check it in OpenRouter settings."),
+    402: (
+        "provider_payment_required",
+        "Your OpenRouter account is out of credit. Add credit and try again.",
+    ),
+    408: ("provider_timeout", "OpenRouter did not respond in time. Try again shortly."),
+    429: (
+        "provider_rate_limited",
+        "OpenRouter is limiting requests. Wait a moment and try again.",
+    ),
+}
+_SERVER_ERROR = ("provider_unavailable", "OpenRouter is unavailable. Try again shortly.")
+_CONNECTION_ERRORS = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
+
 
 class OpenRouterProviderError(ProviderError):
     """Raised when OpenRouter cannot produce a complete response."""
+
+
+class _Retryable(Exception):
+    """An attempt failed before sending any text; `error` is raised if no retry is left."""
+
+    def __init__(self, error: OpenRouterProviderError) -> None:
+        super().__init__(error.code)
+        self.error = error
+
+
+@dataclass
+class _RequestStats:
+    """What the `provider_request` log event reports about one stream() call."""
+
+    attempt: int = 0
+    http_status: int | None = None
+    chunks: int = 0
 
 
 class OpenRouterLLMProvider:
@@ -24,9 +62,9 @@ class OpenRouterLLMProvider:
         api_key: str,
         *,
         base_url: str = "https://openrouter.ai/api/v1",
-        model: str = "openai/gpt-4o-mini",
-        temperature: float = 0.7,
-        max_output_tokens: int = 2048,
+        model: str = DEFAULT_MODEL,
+        temperature: float = DEFAULT_TEMPERATURE,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
         timeout: float = 30.0,
         retries: int = 2,
         client: httpx.AsyncClient | None = None,
@@ -100,85 +138,25 @@ class OpenRouterLLMProvider:
         """
         body = self.request_body(prompt)
         started = time.perf_counter()
-        attempt = 0
-        http_status: int | None = None
-        chunk_count = 0
+        stats = _RequestStats()
         outcome = "cancelled"
         error_code: str | None = None
         owns_client = self._client is None
         client = self._client or httpx.AsyncClient(timeout=self.timeout)
-        # Once text has been yielded the caller has shown it to the player, so
-        # a retry would repeat it: only failures before the first chunk retry.
-        sent_any = False
         try:
             for attempt in range(self.retries + 1):
+                stats.attempt = attempt
                 try:
-                    async with client.stream(
-                        "POST",
-                        f"{self.base_url}/chat/completions",
-                        headers={
-                            "Authorization": f"Bearer {self.api_key}",
-                            "Content-Type": "application/json",
-                        },
-                        json=body,
-                    ) as response:
-                        http_status = response.status_code
-                        if response.status_code >= 400:
-                            await response.aread()
-                            if self._retryable_status(response.status_code) and attempt < self.retries:
-                                await self._backoff(attempt)
-                                continue
-                            raise OpenRouterProviderError(
-                                self._status_message(response.status_code),
-                                code=self._status_code(response.status_code),
-                                http_status=response.status_code,
-                            )
-                        finish_reason: str | None = None
-                        async for line in response.aiter_lines():
-                            event = self._parse_sse_line(line)
-                            if event is None:
-                                continue
-                            content, reason = event
-                            if reason is not None:
-                                finish_reason = reason
-                            if content:
-                                sent_any = True
-                                chunk_count += 1
-                                yield content
-                        if not sent_any:
-                            raise OpenRouterProviderError(
-                                "OpenRouter returned an empty reply. Try again.",
-                                code="provider_empty_stream",
-                            )
-                        if finish_reason == "length":
-                            raise OpenRouterProviderError(
-                                "The reply was cut off at the output token limit. "
-                                "Raise the campaign's max output tokens, or try again.",
-                                code="provider_truncated",
-                            )
-                        if finish_reason == "error":
-                            raise OpenRouterProviderError(
-                                "OpenRouter reported an error during the stream. Try again.",
-                                code="provider_stream_error",
-                            )
-                        outcome = "ok"
-                        return
-                except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError) as exc:
-                    if sent_any:
-                        raise OpenRouterProviderError(
-                            "The connection to OpenRouter was lost mid-reply. Try again.",
-                            code="provider_disconnected",
-                        ) from exc
+                    async with aclosing(self._attempt(client, body, stats)) as chunks:
+                        async for chunk in chunks:
+                            yield chunk
+                except _Retryable as retry:
                     if attempt >= self.retries:
-                        timed_out = isinstance(exc, httpx.TimeoutException)
-                        raise OpenRouterProviderError(
-                            "OpenRouter did not respond in time. Try again shortly."
-                            if timed_out
-                            else "Could not reach OpenRouter. Check the server's connection "
-                            "and try again.",
-                            code="provider_timeout" if timed_out else "provider_network",
-                        ) from exc
+                        raise retry.error from retry.__cause__
                     await self._backoff(attempt)
+                    continue
+                outcome = "ok"
+                return
         except ProviderError as exc:
             outcome = "error"
             error_code = exc.code
@@ -202,44 +180,103 @@ class OpenRouterLLMProvider:
                 model=str(body.get("model", "")),
                 outcome=outcome,
                 error_code=error_code,
-                http_status=http_status,
-                retry_count=attempt,
-                chunks=chunk_count,
+                http_status=stats.http_status,
+                retry_count=stats.attempt,
+                chunks=stats.chunks,
                 duration_ms=round((time.perf_counter() - started) * 1000, 1),
             )
 
-    @staticmethod
-    def _status_message(status_code: int) -> str:
-        """What the player sees for an HTTP error status: what happened and what to do.
+    async def _attempt(
+        self, client: httpx.AsyncClient, body: dict[str, Any], stats: _RequestStats
+    ) -> AsyncGenerator[str, None]:
+        """One request: yield its text, or raise.
 
-        Fixed text only: OpenRouter's response body can quote the key or prompt.
+        Raises _Retryable for a failure before any text was sent. Once text has
+        been yielded the caller has shown it to the player, so a retry would
+        repeat it: later failures raise OpenRouterProviderError directly.
         """
-        if status_code in {401, 403}:
-            return "OpenRouter rejected the key. Check it in OpenRouter settings."
-        if status_code == 402:
-            return "Your OpenRouter account is out of credit. Add credit and try again."
-        if status_code == 408:
-            return "OpenRouter did not respond in time. Try again shortly."
-        if status_code == 429:
-            return "OpenRouter is limiting requests. Wait a moment and try again."
-        if status_code >= 500:
-            return "OpenRouter is unavailable. Try again shortly."
-        return f"OpenRouter refused the request (HTTP {status_code}). Check the campaign's model settings."
+        sent_any = False
+        try:
+            async with client.stream(
+                "POST",
+                f"{self.base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=body,
+            ) as response:
+                stats.http_status = response.status_code
+                if response.status_code >= 400:
+                    await response.aread()
+                    error = self._status_error(response.status_code)
+                    if self._retryable_status(response.status_code):
+                        raise _Retryable(error)
+                    raise error
+                finish_reason: str | None = None
+                async for line in response.aiter_lines():
+                    event = self._parse_sse_line(line)
+                    if event is None:
+                        continue
+                    content, reason = event
+                    if reason is not None:
+                        finish_reason = reason
+                    if content:
+                        sent_any = True
+                        stats.chunks += 1
+                        yield content
+        except _CONNECTION_ERRORS as exc:
+            if sent_any:
+                raise OpenRouterProviderError(
+                    "The connection to OpenRouter was lost mid-reply. Try again.",
+                    code="provider_disconnected",
+                ) from exc
+            timed_out = isinstance(exc, httpx.TimeoutException)
+            raise _Retryable(
+                OpenRouterProviderError(
+                    "OpenRouter did not respond in time. Try again shortly."
+                    if timed_out
+                    else "Could not reach OpenRouter. Check the server's connection "
+                    "and try again.",
+                    code="provider_timeout" if timed_out else "provider_network",
+                )
+            ) from exc
+        self._check_finish(sent_any, finish_reason)
 
     @staticmethod
-    def _status_code(status_code: int) -> str:
-        """The stable error code for an HTTP error status."""
-        if status_code in {401, 403}:
-            return "provider_auth"
-        if status_code == 402:
-            return "provider_payment_required"
-        if status_code == 408:
-            return "provider_timeout"
-        if status_code == 429:
-            return "provider_rate_limited"
-        if status_code >= 500:
-            return "provider_unavailable"
-        return "provider_rejected"
+    def _check_finish(sent_any: bool, finish_reason: str | None) -> None:
+        """Raise if a stream that ended normally did not give a complete reply."""
+        if not sent_any:
+            raise OpenRouterProviderError(
+                "OpenRouter returned an empty reply. Try again.",
+                code="provider_empty_stream",
+            )
+        if finish_reason == "length":
+            raise OpenRouterProviderError(
+                "The reply was cut off at the output token limit. "
+                "Raise the campaign's max output tokens, or try again.",
+                code="provider_truncated",
+            )
+        if finish_reason == "error":
+            raise OpenRouterProviderError(
+                "OpenRouter reported an error during the stream. Try again.",
+                code="provider_stream_error",
+            )
+
+    @staticmethod
+    def _status_error(status_code: int) -> OpenRouterProviderError:
+        """The error for an HTTP error status: a stable code and what the player should do."""
+        if status_code in _STATUS_ERRORS:
+            code, message = _STATUS_ERRORS[status_code]
+        elif status_code >= 500:
+            code, message = _SERVER_ERROR
+        else:
+            code = "provider_rejected"
+            message = (
+                f"OpenRouter refused the request (HTTP {status_code}). "
+                "Check the campaign's model settings."
+            )
+        return OpenRouterProviderError(message, code=code, http_status=status_code)
 
     @staticmethod
     def _retryable_status(status_code: int) -> bool:

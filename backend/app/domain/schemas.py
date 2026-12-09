@@ -81,10 +81,16 @@ class PromptLayer(DomainModel):
     version: int = Field(default=1, ge=1)
 
 
+# The model settings used when neither the server nor the campaign sets them.
+DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_TEMPERATURE = 0.7
+DEFAULT_MAX_OUTPUT_TOKENS = 2048
+
+
 class ModelSettings(DomainModel):
-    model: str = Field(default="openai/gpt-4o-mini", min_length=1, max_length=200)
-    temperature: float = Field(default=0.7, ge=0, le=2)
-    max_output_tokens: int = Field(default=2048, ge=128, le=32768)
+    model: str = Field(default=DEFAULT_MODEL, min_length=1, max_length=200)
+    temperature: float = Field(default=DEFAULT_TEMPERATURE, ge=0, le=2)
+    max_output_tokens: int = Field(default=DEFAULT_MAX_OUTPUT_TOKENS, ge=128, le=32768)
 
 
 class CampaignPromptSettings(DomainModel):
