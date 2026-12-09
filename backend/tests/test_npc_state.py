@@ -61,7 +61,7 @@ def test_pending_proposals_and_invalid_ranges_are_rejected() -> None:
 
 def test_context_excludes_private_memory_and_preserves_public_memory() -> None:
     from app.domain.schemas import Campaign, Character, CharacterRole
-    from app.engine.context import ContextAssembler
+    from app.engine.context import ContextAssembler, ProtectedInstructions
 
     campaign = Campaign(
         title="Ash Coast",
@@ -76,15 +76,18 @@ def test_context_excludes_private_memory_and_preserves_public_memory() -> None:
             Memory(content="Secret betrayal", visibility=Visibility.DIRECTOR),
         ],
     )
-    context = ContextAssembler().assemble(
+    campaign.primary_npc_state = state
+    context = ContextAssembler(
+        ProtectedInstructions(
+            engine="engine",
+            sx5="sx5",
+            rules="rules",
+            safety="safety",
+        )
+    ).assemble(
         campaign,
         Character(name="Ari", role=CharacterRole.USER),
         Character(name="Mara", role=CharacterRole.NPC),
-        npc_state=state,
-        engine_instructions="engine",
-        sx5_instructions="sx5",
-        rules_instructions="rules",
-        safety_instructions="safety",
     )
 
     assert "Public promise" in context.text

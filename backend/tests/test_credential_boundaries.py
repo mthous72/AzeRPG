@@ -121,9 +121,9 @@ def backend(
         class RecordingProvider(main.OpenRouterLLMProvider):
             """The real provider, talking to the in-process fake of OpenRouter."""
 
-            def __init__(self, api_key: str, **kwargs: Any) -> None:
+            def __init__(self, api_key: str, *args: Any, **kwargs: Any) -> None:
                 client = httpx.AsyncClient(transport=httpx.MockTransport(recording))
-                super().__init__(api_key, client=client, **kwargs)
+                super().__init__(api_key, *args, client=client, **kwargs)
 
         # Turns build the per-player provider; the app builds the server one.
         monkeypatch.setattr(turns, "OpenRouterLLMProvider", RecordingProvider)
