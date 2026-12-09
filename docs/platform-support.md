@@ -8,6 +8,23 @@
 | Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
 | Windows desktop | Planned validation | Generate with `flutter create --platforms=windows .`, then `flutter build windows --release` |
 | macOS desktop | Planned validation | Generate with `flutter create --platforms=macos .`, then `flutter build macos --release` |
+| Web (Chrome) | `backend` mode only | CI builds `flutter build web --release`; see below |
+
+## Provider modes
+
+Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
+
+| Mode | Campaigns and characters | Turns | Platforms |
+| --- | --- | --- | --- |
+| `offline` (default) | Local database | Deterministic offline narration | Android, desktop |
+| `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings** | Android, desktop |
+| `backend` | AzeRPG backend at `AZERPG_API_URL` | Streamed from the backend; a stored OpenRouter key is sent per request, only over HTTPS or to a loopback server | Android, desktop, web |
+
+The web build has no local database. In `offline` or `direct` mode it shows a notice and disables
+campaign creation and resume; build it with `AZERPG_PROVIDER_MODE=backend`. Direct mode sends a
+plain narration prompt (director instructions and content boundaries as the system prompt; campaign,
+characters, the last 8 turns and the player action as user content). SX-5 context and NPC state
+proposals are backend features.
 
 The Android APK is the supported standalone release target today. Desktop targets share
 the same offline-first client and are kept portable by avoiding platform-specific storage

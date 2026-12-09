@@ -12,4 +12,4 @@ for _ in {1..50}; do
   sleep 0.1
 done
 cd "$repo_root/client"
-flutter run -d chrome --web-port "${AZERPG_WEB_PORT:-8080}" --dart-define=AZERPG_API_URL="http://${AZERPG_HOST:-127.0.0.1}:${AZERPG_PORT:-8000}"
+flutter run -d chrome --web-port "${AZERPG_WEB_PORT:-8080}" --dart-define=AZERPG_PROVIDER_MODE=backend --dart-define=AZERPG_API_URL="http://${AZERPG_HOST:-127.0.0.1}:${AZERPG_PORT:-8000}"

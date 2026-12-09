@@ -98,9 +98,15 @@ class OpenRouterClient {
   /// The key is loaded when the stream is created and is never included in
   /// the returned events. Cancelling the subscription cancels consumption of
   /// the underlying HTTP stream.
+  ///
+  /// [model], [temperature] and [maxOutputTokens] override this client's
+  /// defaults for one request, for example with a campaign's model settings.
   Stream<String> streamGenerate({
     required String systemPrompt,
     required String userMessage,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
   }) async* {
     final key = await _readKey();
     late http.StreamedResponse response;
@@ -113,13 +119,13 @@ class OpenRouterClient {
                 'Content-Type': 'application/json',
               })
               ..body = jsonEncode({
-                'model': model,
+                'model': model ?? this.model,
                 'messages': [
                   {'role': 'system', 'content': systemPrompt},
                   {'role': 'user', 'content': userMessage},
                 ],
-                'temperature': temperature,
-                'max_tokens': maxOutputTokens,
+                'temperature': temperature ?? this.temperature,
+                'max_tokens': maxOutputTokens ?? this.maxOutputTokens,
                 'stream': true,
               }),
           )
@@ -161,6 +167,11 @@ class OpenRouterClient {
           );
         }
         final firstChoice = choices.first;
+        if (firstChoice is Map<String, dynamic> &&
+            firstChoice['finish_reason'] == 'length') {
+          throw const OpenRouterException(
+              'The reply was cut off at the output token limit');
+        }
         final delta =
             firstChoice is Map<String, dynamic> ? firstChoice['delta'] : null;
         final content = delta is Map<String, dynamic> ? delta['content'] : null;

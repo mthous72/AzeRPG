@@ -109,12 +109,19 @@ Client:
 ```bash
 cd client
 flutter pub get
-flutter run -d chrome --dart-define=AZERPG_API_URL=http://localhost:8000
+flutter run -d chrome --dart-define=AZERPG_PROVIDER_MODE=backend --dart-define=AZERPG_API_URL=http://localhost:8000
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 flutter build web --release
 ```
+
+The client's provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
+`offline` (default; local storage, deterministic turns, no network), `backend` (campaigns,
+characters and turns on the backend at `AZERPG_API_URL`; a stored OpenRouter key is forwarded
+per request over HTTPS or to a loopback server), or `direct` (local storage; turns stream straight
+from OpenRouter with the key saved in **OpenRouter settings**). Browsers have no local database, so
+the web build supports `backend` mode only. See `docs/platform-support.md`.
 
 The New campaign screen supports creating or importing a player character and primary NPC from JSON, Markdown, or PNG cards. Review imported diagnostics before attaching a card. Apply reviewed name or description edits explicitly, or attach a valid card without changes. The backend must be running for character setup and campaign creation. Set `AZERPG_API_URL` to the backend origin when using a different port. Development mode allows local browser origins.
 

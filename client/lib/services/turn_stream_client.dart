@@ -4,7 +4,9 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 
 import 'diagnostic_logger.dart';
+import 'direct_turn_prompt.dart';
 import 'local_database.dart';
+import 'openrouter_client.dart';
 import 'secure_key_store.dart';
 
 class TurnStreamException implements Exception {
@@ -20,13 +22,15 @@ class TurnStreamClient {
     required this.baseUrl,
     http.Client? httpClient,
     DiagnosticLogger? logger,
-    this.providerMode = 'direct',
+    this.providerMode = 'backend',
     SecureKeyStore? keyStore,
     LocalDatabase? localDatabase,
+    OpenRouterClient? openRouterClient,
     this.offlineSeed,
   })  : _httpClient = httpClient ?? http.Client(),
         _logger = logger ?? const DiagnosticLogger(),
         _keyStore = keyStore,
+        _openRouterClient = openRouterClient,
         _localDatabase = localDatabase ?? LocalDatabase.current;
 
   final String baseUrl;
@@ -34,9 +38,13 @@ class TurnStreamClient {
   final DiagnosticLogger _logger;
   final String providerMode;
   final SecureKeyStore? _keyStore;
+  final OpenRouterClient? _openRouterClient;
   final LocalDatabase? _localDatabase;
   final int? offlineSeed;
   String? lastRequestId;
+
+  /// Offline and direct modes keep turns in the local database.
+  bool get _isLocal => providerMode == 'offline' || providerMode == 'direct';
 
   Stream<String> streamTurn({
     required String campaignId,
@@ -45,6 +53,11 @@ class TurnStreamClient {
   }) async* {
     if (providerMode == 'offline') {
       yield* _streamOfflineTurn(
+          campaignId: campaignId, playerInput: playerInput, turnId: turnId);
+      return;
+    }
+    if (providerMode == 'direct') {
+      yield* _streamDirectTurn(
           campaignId: campaignId, playerInput: playerInput, turnId: turnId);
       return;
     }
@@ -63,17 +76,15 @@ class TurnStreamClient {
           if (turnId != null) 'turn_id': turnId
         });
       if (providerMode == 'backend') {
-        final uri = Uri.parse(baseUrl);
-        if (uri.scheme != 'https') {
-          throw const TurnStreamException(
-              'Backend provider mode requires HTTPS');
+        final key = await _keyStore?.readOpenRouterKey();
+        if (key != null && key.trim().isNotEmpty) {
+          // The key is sent only over HTTPS, or to a server on this machine.
+          if (!_isSecureOrLoopback(Uri.parse(baseUrl))) {
+            throw const TurnStreamException(
+                'Backend provider mode requires HTTPS');
+          }
+          request.headers['X-OpenRouter-Key'] = key.trim();
         }
-        final key =
-            await (_keyStore ?? FlutterSecureKeyStore()).readOpenRouterKey();
-        if (key == null || key.trim().isEmpty) {
-          throw const TurnStreamException('OpenRouter key is not configured');
-        }
-        request.headers['X-OpenRouter-Key'] = key.trim();
       }
       response = await _httpClient.send(request);
     } on TurnStreamException {
@@ -85,11 +96,16 @@ class TurnStreamClient {
     }
     if (response.statusCode != 200) {
       await response.stream.drain();
-      final message = response.statusCode == 409
-          ? 'This action conflicts with a saved turn. Reload the campaign.'
-          : response.statusCode == 503
-              ? 'The campaign provider is unavailable. Check its configuration and retry.'
-              : 'The campaign server could not complete the turn (HTTP ${response.statusCode}).';
+      final message = switch (response.statusCode) {
+        401 => 'The campaign server needs your OpenRouter key. '
+            'Add it in OpenRouter settings.',
+        404 => 'The campaign server does not know this campaign.',
+        409 => 'This action conflicts with a saved turn. Reload the campaign.',
+        503 =>
+          'The campaign provider is unavailable. Check its configuration and retry.',
+        _ =>
+          'The campaign server could not complete the turn (HTTP ${response.statusCode}).',
+      };
       throw TurnStreamException(message,
           requestId: response.headers['x-request-id'] ?? lastRequestId);
     }
@@ -133,7 +149,7 @@ class TurnStreamClient {
   }
 
   Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
-    if (providerMode == 'offline') {
+    if (_isLocal) {
       final rows =
           await (_localDatabase?.listCampaignItems('turns', campaignId) ??
               Future.value(const <Map<String, dynamic>>[]));
@@ -150,10 +166,11 @@ class TurnStreamClient {
   }
 
   Future<String> loadRecap(String campaignId) async {
-    if (providerMode == 'offline') {
+    if (_isLocal) {
       final turns = await loadTurns(campaignId);
       if (turns.isEmpty) return 'No turns have been played yet.';
-      return 'Offline recap: ${turns.length} turn${turns.length == 1 ? '' : 's'} recorded.';
+      final label = providerMode == 'offline' ? 'Offline recap' : 'Recap';
+      return '$label: ${turns.length} turn${turns.length == 1 ? '' : 's'} recorded.';
     }
     final response = await _httpClient
         .post(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/recap'),
@@ -167,6 +184,114 @@ class TurnStreamClient {
   }
 
   String _requestId() => DateTime.now().microsecondsSinceEpoch.toString();
+
+  static bool _isSecureOrLoopback(Uri uri) =>
+      uri.scheme == 'https' ||
+      const {'localhost', '127.0.0.1', '::1'}.contains(uri.host);
+
+  /// Direct mode: stream from OpenRouter with the stored key, then save the
+  /// turn locally. A failed or cut-off reply saves nothing.
+  Stream<String> _streamDirectTurn({
+    required String campaignId,
+    required String playerInput,
+    String? turnId,
+  }) async* {
+    final database = _localDatabase;
+    if (database == null) {
+      throw const TurnStreamException('Local storage is not available');
+    }
+    final openRouter = _openRouterClient ??
+        (_keyStore == null ? null : OpenRouterClient(keyStore: _keyStore));
+    if (openRouter == null) {
+      throw const TurnStreamException('Direct mode is not configured');
+    }
+    final existing = await database.listCampaignItems('turns', campaignId);
+    if (turnId != null) {
+      // A retry of a turn that already finished replays it instead of
+      // generating (and paying for) a second reply.
+      for (final turn in existing) {
+        if (turn['id'] == turnId) {
+          lastRequestId = turnId;
+          yield turn['narration'] as String? ?? '';
+          return;
+        }
+      }
+    }
+    final campaign =
+        _findById(await database.list('campaigns'), campaignId) ?? const {};
+    final characters = await database.list('characters');
+    final prompt = DirectTurnPrompt.build(
+      campaign: campaign,
+      userCharacter: _findById(characters, campaign['user_character_id']),
+      primaryNpc: _findById(characters, campaign['primary_npc_id']),
+      history: existing,
+      playerInput: playerInput,
+    );
+    final narration = StringBuffer();
+    try {
+      await for (final chunk in openRouter.streamGenerate(
+        systemPrompt: prompt.systemPrompt,
+        userMessage: prompt.userMessage,
+        model: prompt.model,
+        temperature: prompt.temperature,
+        maxOutputTokens: prompt.maxOutputTokens,
+      )) {
+        narration.write(chunk);
+        yield chunk;
+      }
+    } on OpenRouterException catch (error) {
+      _logger.error('direct turn failed: ${error.message}');
+      throw TurnStreamException(error.message);
+    }
+    if (narration.isEmpty) {
+      throw const TurnStreamException('OpenRouter returned no narration');
+    }
+    final id = turnId ?? _requestId();
+    await _saveLocalTurn(
+      database,
+      campaignId: campaignId,
+      id: id,
+      sequence: existing.length + 1,
+      playerInput: playerInput,
+      narration: narration.toString(),
+      recap: 'Recap: ${existing.length + 1} '
+          'turn${existing.isEmpty ? '' : 's'} recorded.',
+    );
+    lastRequestId = id;
+  }
+
+  static Map<String, dynamic>? _findById(
+      List<Map<String, dynamic>> rows, Object? id) {
+    for (final row in rows) {
+      if (row['id'] == id) return row;
+    }
+    return null;
+  }
+
+  Future<void> _saveLocalTurn(
+    LocalDatabase database, {
+    required String campaignId,
+    required String id,
+    required int sequence,
+    required String playerInput,
+    required String narration,
+    required String recap,
+  }) async {
+    await database.put('turns', id, {
+      'id': id,
+      'campaign_id': campaignId,
+      'sequence': sequence,
+      'player_input': playerInput,
+      'narration': narration,
+      'recap': recap,
+    });
+    await database.put('snapshots', 'snapshot-$id', {
+      'id': 'snapshot-$id',
+      'campaign_id': campaignId,
+      'sequence': sequence,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
 
   Stream<String> _streamOfflineTurn({
     required String campaignId,
@@ -187,21 +312,16 @@ class TurnStreamClient {
     ];
     final narration =
         'Offline turn ${existing.length + 1}: ${responses[random.nextInt(responses.length)]} to "$playerInput".';
-    await database.put('turns', id, {
-      'id': id,
-      'campaign_id': campaignId,
-      'sequence': existing.length + 1,
-      'player_input': playerInput,
-      'narration': narration,
-      'recap':
-          'Offline recap: ${existing.length + 1} turn${existing.isEmpty ? '' : 's'} recorded.',
-    });
-    await database.put('snapshots', 'snapshot-$id', {
-      'id': 'snapshot-$id',
-      'campaign_id': campaignId,
-      'sequence': existing.length + 1,
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    await _saveLocalTurn(
+      database,
+      campaignId: campaignId,
+      id: id,
+      sequence: existing.length + 1,
+      playerInput: playerInput,
+      narration: narration,
+      recap: 'Offline recap: ${existing.length + 1} '
+          'turn${existing.isEmpty ? '' : 's'} recorded.',
+    );
     lastRequestId = id;
     for (final chunk in [
       narration.substring(0, narration.length ~/ 2),
