@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 import pytest
-from factories import create_campaign, openrouter_stream, user_prompt
+from factories import create_campaign, make_app, openrouter_stream, user_prompt
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -128,7 +128,7 @@ def backend(
         # Turns build the per-player provider; the app builds the server one.
         monkeypatch.setattr(turns, "OpenRouterLLMProvider", RecordingProvider)
         monkeypatch.setattr(main, "OpenRouterLLMProvider", RecordingProvider)
-        app = main.create_app("sqlite://")
+        app = make_app()
         # create_app resets the root logger, so listen after it, at every level.
         root = logging.getLogger()
         root.addHandler(logs)
@@ -373,8 +373,7 @@ def test_replay_needs_no_key_and_makes_no_request(backend: Callable[..., Backend
 # --- The mock provider ---------------------------------------------------------
 
 
-def test_mock_provider_is_the_default_for_tests() -> None:
-    app = main.create_app("sqlite://")
+def test_mock_provider_is_the_default_for_tests(app: FastAPI) -> None:
 
     assert isinstance(app.state.llm_provider, MockLLMProvider)
     assert get_settings().openrouter_api_key in (None, "")

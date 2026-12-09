@@ -262,58 +262,9 @@ def run(workdir: Path) -> Report:
         backend.start()
         player = Player(backend)
         campaign_id = player.setup_campaign()
-
-        for scenario, code, advice in FAILURES:
-            secret = key(scenario)
-            used_keys.append(secret)
-            result = player.turn(campaign_id, secret)
-            error = result.error or {}
-            report.check(f"{scenario}: turn fails", not result.completed and bool(error),
-                         f"status {result.status}: {result.text[:200]}")
-            report.check(f"{scenario}: code {code}", error.get("code") == code, str(error))
-            report.check(f"{scenario}: actionable message", advice in str(error.get("error")),
-                         str(error.get("error")))
-            _safe(report, scenario, result, secret)
-        report.check("failed turns are not saved", player.saved_turns(campaign_id) == [],
-                     "a failed turn was saved")
-
-        flaky = key("flaky")
-        used_keys.append(flaky)
-        result = player.turn(campaign_id, flaky)
-        report.check("retry: a transient 503 is retried and the turn completes",
-                     result.completed and fake.requests["flaky"] == 2,
-                     f"requests={fake.requests['flaky']} {result.text[:200]}")
-        _safe(report, "retry", result, flaky)
-
-        ok = key("ok")
-        used_keys.append(ok)
-        result = player.turn(campaign_id, ok)
-        report.check("recovery: after the failures a normal turn completes",
-                     result.completed and "the gate opens" in result.narration, result.text[:200])
-
-        # Restart: the backend dies while a turn is streaming.
-        turn_id = str(uuid.uuid4())
-        hang = key("hang")
-        used_keys.append(hang)
-        interrupted = player.turn(campaign_id, hang, turn_id, on_first_text=backend.kill)
-        fake.release_hang.set()
-        report.check("restart: the interrupted turn did not complete", not interrupted.completed,
-                     interrupted.text[:200])
-        backend.start()
-        report.check("restart: campaign and earlier turns survive",
-                     len(player.saved_turns(campaign_id)) == 2,
-                     str(len(player.saved_turns(campaign_id))))
-        retried = player.turn(campaign_id, ok, turn_id)
-        report.check("restart: retrying the interrupted turn completes it", retried.completed,
-                     retried.text[:200])
-        replay = player.turn(campaign_id, None, turn_id)
-        report.check("restart: retrying again replays the saved turn without a key",
-                     replay.completed and replay.narration == retried.narration,
-                     replay.text[:200])
-        turns = player.saved_turns(campaign_id)
-        report.check("restart: the interrupted turn is saved exactly once",
-                     [t["id"] for t in turns].count(turn_id) == 1 and len(turns) == 3,
-                     str([t["id"] for t in turns]))
+        _check_failures(report, player, campaign_id, used_keys)
+        ok = _check_retry_and_recovery(report, player, fake, campaign_id, used_keys)
+        _check_restart(report, player, backend, fake, campaign_id, ok, used_keys)
     except Exception as exc:  # noqa: BLE001 - report any harness failure as a check
         report.check("smoke run finished", False, f"{type(exc).__name__}: {exc}")
     finally:
@@ -321,7 +272,92 @@ def run(workdir: Path) -> Report:
         fake.release_hang.set()
         fake.shutdown()
         fake.server_close()
+    _check_logs(report, backend, used_keys)
+    return report
 
+
+def _check_failures(
+    report: Report, player: Player, campaign_id: str, used_keys: list[str]
+) -> None:
+    """Each provider failure fails the turn with its code and a safe message."""
+    for scenario, code, advice in FAILURES:
+        secret = key(scenario)
+        used_keys.append(secret)
+        result = player.turn(campaign_id, secret)
+        error = result.error or {}
+        report.check(f"{scenario}: turn fails", not result.completed and bool(error),
+                     f"status {result.status}: {result.text[:200]}")
+        report.check(f"{scenario}: code {code}", error.get("code") == code, str(error))
+        report.check(f"{scenario}: actionable message", advice in str(error.get("error")),
+                     str(error.get("error")))
+        _safe(report, scenario, result, secret)
+    report.check("failed turns are not saved", player.saved_turns(campaign_id) == [],
+                 "a failed turn was saved")
+
+
+def _check_retry_and_recovery(
+    report: Report,
+    player: Player,
+    fake: fake_openrouter.FakeOpenRouter,
+    campaign_id: str,
+    used_keys: list[str],
+) -> str:
+    """A transient 503 is retried, and a normal turn completes after the failures.
+
+    Returns the working key, for the restart checks.
+    """
+    flaky = key("flaky")
+    used_keys.append(flaky)
+    result = player.turn(campaign_id, flaky)
+    report.check("retry: a transient 503 is retried and the turn completes",
+                 result.completed and fake.requests["flaky"] == 2,
+                 f"requests={fake.requests['flaky']} {result.text[:200]}")
+    _safe(report, "retry", result, flaky)
+
+    ok = key("ok")
+    used_keys.append(ok)
+    result = player.turn(campaign_id, ok)
+    report.check("recovery: after the failures a normal turn completes",
+                 result.completed and "the gate opens" in result.narration, result.text[:200])
+    return ok
+
+
+def _check_restart(
+    report: Report,
+    player: Player,
+    backend: Backend,
+    fake: fake_openrouter.FakeOpenRouter,
+    campaign_id: str,
+    ok: str,
+    used_keys: list[str],
+) -> None:
+    """The backend dies while a turn is streaming; retrying recovers the turn once."""
+    turn_id = str(uuid.uuid4())
+    hang = key("hang")
+    used_keys.append(hang)
+    interrupted = player.turn(campaign_id, hang, turn_id, on_first_text=backend.kill)
+    fake.release_hang.set()
+    report.check("restart: the interrupted turn did not complete", not interrupted.completed,
+                 interrupted.text[:200])
+    backend.start()
+    report.check("restart: campaign and earlier turns survive",
+                 len(player.saved_turns(campaign_id)) == 2,
+                 str(len(player.saved_turns(campaign_id))))
+    retried = player.turn(campaign_id, ok, turn_id)
+    report.check("restart: retrying the interrupted turn completes it", retried.completed,
+                 retried.text[:200])
+    replay = player.turn(campaign_id, None, turn_id)
+    report.check("restart: retrying again replays the saved turn without a key",
+                 replay.completed and replay.narration == retried.narration,
+                 replay.text[:200])
+    turns = player.saved_turns(campaign_id)
+    report.check("restart: the interrupted turn is saved exactly once",
+                 [t["id"] for t in turns].count(turn_id) == 1 and len(turns) == 3,
+                 str([t["id"] for t in turns]))
+
+
+def _check_logs(report: Report, backend: Backend, used_keys: list[str]) -> None:
+    """The backend log holds no key or player input, and logs failures by code."""
     logs = backend.logs() if backend.log_path.exists() else ""
     report.check("backend logs: no key", not any(k in logs for k in used_keys),
                  "a key appeared in the backend log")
@@ -329,7 +365,6 @@ def run(workdir: Path) -> Report:
                  "player input appeared in the backend log")
     report.check("backend logs: provider failures were logged with codes",
                  '"error_code": "provider_auth"' in logs, "no provider_request event found")
-    return report
 
 
 @contextmanager

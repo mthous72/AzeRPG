@@ -2,9 +2,9 @@ from uuid import UUID
 
 import pytest
 from factories import create_campaign
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app import main
 from app.domain.schemas import OutlineChange, OutlineDraft
 from app.storage.repositories import OutlineRepository, OutlineVersionConflict
 
@@ -20,9 +20,10 @@ def _change(source: str) -> OutlineChange:
     return OutlineChange(source=source, reason="A second request.", version=1)
 
 
-def test_creating_a_taken_version_raises_and_keeps_the_first() -> None:
-    app = main.create_app("sqlite://")
-    client = TestClient(app)
+def test_creating_a_taken_version_raises_and_keeps_the_first(
+    app: FastAPI,
+    client: TestClient,
+) -> None:
     campaign_id = create_campaign(app, client)
     first = client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST).json()
 
@@ -41,9 +42,9 @@ def test_creating_a_taken_version_raises_and_keeps_the_first() -> None:
 
 def test_concurrent_generation_does_not_overwrite_a_draft(
     monkeypatch: pytest.MonkeyPatch,
+    app: FastAPI,
+    client: TestClient,
 ) -> None:
-    app = main.create_app("sqlite://")
-    client = TestClient(app)
     campaign_id = create_campaign(app, client)
     original_create = OutlineRepository.create
     raced = False
@@ -76,9 +77,7 @@ def test_concurrent_generation_does_not_overwrite_a_draft(
     assert retried.json()["previous_version"] == 1
 
 
-def test_updating_a_missing_version_is_refused() -> None:
-    app = main.create_app("sqlite://")
-    client = TestClient(app)
+def test_updating_a_missing_version_is_refused(app: FastAPI, client: TestClient) -> None:
     campaign_id = create_campaign(app, client)
     draft = OutlineDraft.model_validate(
         client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST).json()
@@ -90,9 +89,10 @@ def test_updating_a_missing_version_is_refused() -> None:
         assert OutlineRepository(session).get(draft.campaign_id, 5) is None
 
 
-def test_with_change_applies_updates_and_records_the_change() -> None:
-    app = main.create_app("sqlite://")
-    client = TestClient(app)
+def test_with_change_applies_updates_and_records_the_change(
+    app: FastAPI,
+    client: TestClient,
+) -> None:
     campaign_id = create_campaign(app, client)
     draft = OutlineDraft.model_validate(
         client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST).json()
@@ -106,9 +106,7 @@ def test_with_change_applies_updates_and_records_the_change() -> None:
     assert changed.change_history[-1].version == draft.version
 
 
-def test_create_next_follows_the_highest_stored_version() -> None:
-    app = main.create_app("sqlite://")
-    client = TestClient(app)
+def test_create_next_follows_the_highest_stored_version(app: FastAPI, client: TestClient) -> None:
     campaign_id = create_campaign(app, client)
     first = OutlineDraft.model_validate(
         client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST).json()

@@ -12,7 +12,6 @@ from app.domain.schemas import DiagnosticCode
 from app.importers.json_character import MAX_NESTING_DEPTH, JSONCharacterParser
 from app.importers.markdown_character import MarkdownCharacterParser
 from app.importers.png_character import MAX_TEXT_BYTES, MAX_TEXT_CHUNKS, PNGCharacterParser
-from app.main import create_app
 
 # A generous ceiling: these inputs take well under a second when parsing is
 # linear and minutes when it is quadratic, so a slow or busy machine does not
@@ -126,8 +125,9 @@ def test_json_nesting_at_the_limit_is_accepted() -> None:
     assert not card.diagnostics
 
 
-def test_preview_endpoint_returns_200_with_diagnostics_for_attack_inputs() -> None:
-    client = TestClient(create_app())
+def test_preview_endpoint_returns_200_with_diagnostics_for_attack_inputs(
+    client: TestClient,
+) -> None:
     for body in (
         {"format": "json", "content": '{"name":"A","stats":{"hp":1e999}}'},
         {"format": "json", "content": "[" * 100_000 + "]" * 100_000},

@@ -39,8 +39,9 @@ import re
 import threading
 import time
 from collections import Counter
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import Any, NamedTuple
 
 REPLY = ("The harbour bell ", "rings twice, ", "and the gate opens.")
 _SCENARIO = re.compile(r"Bearer sk-smoke-([a-z_]+)")
@@ -101,37 +102,12 @@ class _Handler(BaseHTTPRequestHandler):
             return
         authorization = self.headers.get("Authorization", "")
         scenario = scenario_for(authorization)
-        attempt = self.server.count(scenario, authorization)
-        prompt = " ".join(str(m.get("content", "")) for m in body.get("messages", []))
-
-        if scenario == "auth":
-            # Real providers sometimes quote what they were sent. The backend
-            # must never pass this body on.
-            self._json(401, {"error": {"message": f"Invalid key {authorization} for {prompt}"}})
-        elif scenario == "payment":
-            self._json(402, {"error": {"message": "Insufficient credits"}})
-        elif scenario == "rate_limit":
-            self._json(429, {"error": {"message": "Rate limited"}})
-        elif scenario == "unavailable" or (scenario == "flaky" and attempt == 1):
-            self._json(503, {"error": {"message": "Upstream unavailable"}})
-        elif scenario == "timeout":
-            time.sleep(self.server.slow_seconds)
-            self._json(504, {"error": {"message": "too late"}})
-        elif scenario == "malformed":
-            self._stream([b"data: {this is not json\n\n"])
-        elif scenario == "disconnect":
-            self._stream([_delta(REPLY[0])], finish=False)
-        elif scenario == "cut":
-            self._stream([_delta(REPLY[0]), _delta(REPLY[1], "length"), b"data: [DONE]\n\n"])
-        elif scenario == "hang":
-            self._stream([_delta(REPLY[0])], finish=False, hold=True)
-        else:
-            self._stream([
-                _delta(REPLY[0]),
-                _delta(REPLY[1]),
-                _delta(REPLY[2], "stop"),
-                b"data: [DONE]\n\n",
-            ])
+        call = _Call(
+            authorization=authorization,
+            prompt=" ".join(str(m.get("content", "")) for m in body.get("messages", [])),
+            attempt=self.server.count(scenario, authorization),
+        )
+        _SCENARIOS.get(scenario, _reply_ok)(self, call)
 
     def _json(self, status: int, payload: object) -> None:
         data = json.dumps(payload).encode()
@@ -156,6 +132,67 @@ class _Handler(BaseHTTPRequestHandler):
         # Without the final empty chunk, closing the socket is a broken
         # transfer, not a normal end of stream.
         self.close_connection = True
+
+
+class _Call(NamedTuple):
+    """What a scenario needs to know about the request."""
+
+    authorization: str
+    prompt: str
+    attempt: int  # 1 for this key's first request.
+
+
+def _error(status: int, message: str) -> Callable[[_Handler, _Call], None]:
+    return lambda handler, _call: handler._json(status, {"error": {"message": message}})
+
+
+def _reply_ok(handler: _Handler, _call: _Call) -> None:
+    handler._stream([
+        _delta(REPLY[0]),
+        _delta(REPLY[1]),
+        _delta(REPLY[2], "stop"),
+        _DONE,
+    ])
+
+
+def _reply_auth(handler: _Handler, call: _Call) -> None:
+    # Real providers sometimes quote what they were sent. The backend must
+    # never pass this body on.
+    message = f"Invalid key {call.authorization} for {call.prompt}"
+    handler._json(401, {"error": {"message": message}})
+
+
+def _reply_flaky(handler: _Handler, call: _Call) -> None:
+    if call.attempt == 1:
+        _error(503, "Upstream unavailable")(handler, call)
+    else:
+        _reply_ok(handler, call)
+
+
+def _reply_timeout(handler: _Handler, call: _Call) -> None:
+    time.sleep(handler.server.slow_seconds)
+    _error(504, "too late")(handler, call)
+
+
+_DONE = b"data: [DONE]\n\n"
+
+# How each scenario answers; any other scenario gets _reply_ok.
+_SCENARIOS: dict[str, Callable[[_Handler, _Call], None]] = {
+    "auth": _reply_auth,
+    "payment": _error(402, "Insufficient credits"),
+    "rate_limit": _error(429, "Rate limited"),
+    "unavailable": _error(503, "Upstream unavailable"),
+    "flaky": _reply_flaky,
+    "timeout": _reply_timeout,
+    "malformed": lambda handler, _call: handler._stream([b"data: {this is not json\n\n"]),
+    "disconnect": lambda handler, _call: handler._stream([_delta(REPLY[0])], finish=False),
+    "cut": lambda handler, _call: handler._stream(
+        [_delta(REPLY[0]), _delta(REPLY[1], "length"), _DONE]
+    ),
+    "hang": lambda handler, _call: handler._stream(
+        [_delta(REPLY[0])], finish=False, hold=True
+    ),
+}
 
 
 def _delta(text: str, finish_reason: str | None = None) -> bytes:

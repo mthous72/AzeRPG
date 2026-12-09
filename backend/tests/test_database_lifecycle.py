@@ -2,14 +2,13 @@
 
 from pathlib import Path
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.main import create_app
 from app.storage.database import Database
 
 
-def test_shutting_down_the_app_closes_its_database(tmp_path: Path) -> None:
-    app = create_app(f"sqlite:///{tmp_path / 'app.db'}")
+def test_shutting_down_the_app_closes_its_database(app: FastAPI) -> None:
     database: Database = app.state.database
     closed: list[bool] = []
     original_close = database.close

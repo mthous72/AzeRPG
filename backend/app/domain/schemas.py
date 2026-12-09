@@ -505,28 +505,36 @@ class OutlineDraft(DomainModel):
 
     @model_validator(mode="after")
     def validate_hierarchy_and_version(self) -> "OutlineDraft":
+        self._check_version_link()
+        self._check_references()
+        return self
+
+    def _check_version_link(self) -> None:
         if self.version == 1 and self.previous_version is not None:
             raise ValueError("version 1 cannot have a previous_version")
         if self.version > 1 and self.previous_version != self.version - 1:
             raise ValueError("outline versions must link to the immediately previous version")
 
-        acts = {act.id: act for act in self.acts}
-        scenes = {scene.id: scene for scene in self.scenes}
-        beats = {beat.id: beat for beat in self.beats}
-        if len(acts) != len(self.acts) or len(scenes) != len(self.scenes) or len(beats) != len(self.beats):
+    def _check_references(self) -> None:
+        """IDs are unique, and every act, scene and parent beat they name exists."""
+        scenes = {scene.id for scene in self.scenes}
+        beats = {beat.id for beat in self.beats}
+        acts = {act.id for act in self.acts}
+        if (len(acts), len(scenes), len(beats)) != (
+            len(self.acts),
+            len(self.scenes),
+            len(self.beats),
+        ):
             raise ValueError("outline IDs must be unique")
-        for act in self.acts:
-            if any(scene_id not in scenes for scene_id in act.scene_ids):
-                raise ValueError("act references a missing scene")
-        for scene in self.scenes:
-            if any(beat_id not in beats for beat_id in scene.beat_ids):
-                raise ValueError("scene references a missing beat")
+        if any(not scenes.issuperset(act.scene_ids) for act in self.acts):
+            raise ValueError("act references a missing scene")
+        if any(not beats.issuperset(scene.beat_ids) for scene in self.scenes):
+            raise ValueError("scene references a missing beat")
         for beat in self.beats:
             if beat.parent_beat_id is not None and beat.parent_beat_id not in beats:
                 raise ValueError("beat parent_beat_id must reference a beat in the outline")
             if beat.parent_beat_id == beat.id:
                 raise ValueError("beat cannot be its own parent")
-        return self
 
 
 class Campaign(VersionedEntity):
