@@ -1,0 +1,89 @@
+/// Which campaign slot a character fills.
+enum CharacterRole {
+  user('Player character', 'Use as player character'),
+  npc('Primary NPC', 'Use as primary NPC');
+
+  const CharacterRole(this.label, this.confirmLabel);
+
+  /// The slot's name, such as "Player character".
+  final String label;
+
+  /// The checkbox that confirms an ambiguous card fills this slot.
+  final String confirmLabel;
+
+  /// The value stored in a character's `role` field.
+  String get wire => name;
+}
+
+/// One problem found in a character card.
+class CardDiagnostic {
+  const CardDiagnostic(this.json);
+
+  factory CardDiagnostic.fromJson(Object? json) => CardDiagnostic(json is Map
+      ? Map<String, dynamic>.from(json)
+      : const <String, dynamic>{});
+
+  /// The diagnostic as the parser or backend sent it, kept whole so it goes
+  /// back unchanged when the card is repaired.
+  final Map<String, dynamic> json;
+
+  String? get code => json['code'] as String?;
+  String? get severity => json['severity'] as String?;
+  String? get message => json['message'] as String?;
+  String? get fieldPath => json['field_path'] as String?;
+
+  bool get isError => severity == 'error';
+  bool get isAmbiguousRole => code == 'ambiguous_role';
+
+  /// A missing name: the player can fix it by entering one.
+  bool get isMissingName =>
+      code == 'missing_required_field' && fieldPath == 'character.name';
+
+  /// An error the player cannot fix by editing the name; the source card
+  /// must be corrected and imported again.
+  bool get blocksAttach => isError && !isMissingName;
+}
+
+/// A character with the problems found while reading it.
+class CharacterCard {
+  CharacterCard(
+      {required this.character,
+      this.diagnostics = const [],
+      Map<String, dynamic> extra = const {}})
+      : _extra = extra;
+
+  /// A card read from `{'character': …, 'diagnostics': […]}`. Other fields
+  /// the backend sends are kept and sent back by [toJson].
+  factory CharacterCard.fromJson(Map<String, dynamic> json) => CharacterCard(
+        character: Map<String, dynamic>.from(
+            json['character'] as Map? ?? const <String, dynamic>{}),
+        diagnostics: [
+          for (final item in json['diagnostics'] as List<dynamic>? ?? const [])
+            CardDiagnostic.fromJson(item),
+        ],
+        extra: {
+          for (final entry in json.entries)
+            if (entry.key != 'character' && entry.key != 'diagnostics')
+              entry.key: entry.value,
+        },
+      );
+
+  final Map<String, dynamic> character;
+  final List<CardDiagnostic> diagnostics;
+  final Map<String, dynamic> _extra;
+
+  String get name => (character['name'] ?? '').toString();
+  String get description => (character['description'] ?? '').toString();
+  String? get role => character['role'] as String?;
+  Map<String, dynamic>? get provenance =>
+      character['provenance'] as Map<String, dynamic>?;
+  Object? get mechanical => character['mechanical'];
+
+  bool get hasAmbiguousRole => diagnostics.any((d) => d.isAmbiguousRole);
+
+  Map<String, dynamic> toJson() => {
+        ..._extra,
+        'character': character,
+        'diagnostics': [for (final d in diagnostics) d.json],
+      };
+}

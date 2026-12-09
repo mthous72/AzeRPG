@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'characters/character_import_service.dart';
 import 'openrouter_client.dart';
 
 /// Writes a character from a short concept with a language model.
@@ -29,11 +30,8 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
       userMessage:
           'Create a $role character from this concept: ${concept.trim()}',
     );
-    final normalized = raw
-        .replaceFirst(RegExp(r'^```(?:json)?\s*'), '')
-        .replaceFirst(RegExp(r'\s*```$'), '')
-        .trim();
-    final generated = jsonDecode(normalized) as Map<String, dynamic>;
+    final generated = jsonDecode(CharacterImportService.stripCodeFence(raw))
+        as Map<String, dynamic>;
     generated['role'] = role;
     generated['provenance'] = {
       'source_format': 'generated',

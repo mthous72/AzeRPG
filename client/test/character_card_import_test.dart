@@ -55,7 +55,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
         api: CampaignApiClient(baseUrl: '', localDatabase: database),
-        role: 'npc',
+        role: CharacterRole.npc,
         pickFile: () async => file,
       )));
       await tester.tap(find.text('Import character card'));

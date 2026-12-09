@@ -73,8 +73,8 @@ void main() {
         httpClient: MockClient((_) async => http.Response('', 404)));
 
     testWidgets('hides Generate with LLM without a generator', (tester) async {
-      await tester.pumpWidget(
-          MaterialApp(home: CharacterSetupPage(api: api(), role: 'npc')));
+      await tester.pumpWidget(MaterialApp(
+          home: CharacterSetupPage(api: api(), role: CharacterRole.npc)));
 
       expect(find.text('Generate with LLM'), findsNothing);
       expect(find.text('Randomize'), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
       final generator = _FakeGenerator();
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
-              api: api(), role: 'npc', generator: generator)));
+              api: api(), role: CharacterRole.npc, generator: generator)));
 
       await tester.enterText(
           find.widgetWithText(TextField, 'Description'), 'keeps the light');

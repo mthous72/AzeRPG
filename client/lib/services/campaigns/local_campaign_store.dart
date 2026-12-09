@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../card_import/local_card_parser.dart';
+import '../characters/character_card.dart';
 import '../local_database.dart';
 import 'campaign_store.dart';
 
@@ -105,8 +106,7 @@ class LocalCampaignStore implements CampaignStore {
       for (final d in (card['diagnostics'] as List<dynamic>? ?? const []))
         if (!(name.trim().isNotEmpty &&
             d is Map &&
-            d['code'] == 'missing_required_field' &&
-            d['field_path'] == 'character.name'))
+            CardDiagnostic.fromJson(d).isMissingName))
           d,
     ];
     return result;
