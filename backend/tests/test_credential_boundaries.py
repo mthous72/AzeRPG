@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import main
+from app.api import turns
 from app.config import get_settings
 from app.observability import StructuredFormatter
 from app.providers.mock import MockLLMProvider
@@ -124,6 +125,8 @@ def backend(
                 client = httpx.AsyncClient(transport=httpx.MockTransport(recording))
                 super().__init__(api_key, client=client, **kwargs)
 
+        # Turns build the per-player provider; the app builds the server one.
+        monkeypatch.setattr(turns, "OpenRouterLLMProvider", RecordingProvider)
         monkeypatch.setattr(main, "OpenRouterLLMProvider", RecordingProvider)
         app = main.create_app("sqlite://")
         # create_app resets the root logger, so listen after it, at every level.
