@@ -55,7 +55,9 @@ class CampaignApiClient {
       CharacterRepository? characterRepository,
       SettingsRepository? settingsRepository})
       : _httpClient = httpClient ?? http.Client(),
-        _localDatabase = localDatabase ?? LocalDatabase.current,
+        // No fallback to LocalDatabase.current: in backend mode the app passes
+        // no database, and every call must then go to the backend.
+        _localDatabase = localDatabase,
         _campaignRepository = campaignRepository ??
             (localDatabase == null
                 ? null

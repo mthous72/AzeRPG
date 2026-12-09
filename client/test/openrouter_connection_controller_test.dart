@@ -158,6 +158,9 @@ class FakeOpenRouterClient implements OpenRouterClient {
   Stream<String> streamGenerate({
     required String systemPrompt,
     required String userMessage,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
   }) async* {}
 
   @override

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/campaign_settings_page.dart';
@@ -13,11 +14,13 @@ import 'services/turn_stream_client.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_client.dart';
 import 'services/openrouter_connection_controller.dart';
+import 'services/provider_mode.dart';
 import 'services/secure_key_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final localDatabase = await LocalDatabase.open();
+  // The web build has no local database (see docs/platform-support.md).
+  final localDatabase = kIsWeb ? null : await LocalDatabase.open();
   runApp(AzeRpgApp(localDatabase: localDatabase));
 }
 
@@ -44,9 +47,42 @@ class AzeRpgApp extends StatelessWidget {
 }
 
 class CampaignsPage extends StatelessWidget {
-  const CampaignsPage({this.localDatabase, super.key});
+  const CampaignsPage({
+    this.localDatabase,
+    this.mode,
+    this.baseUrl = configuredApiUrl,
+    super.key,
+  });
 
   final LocalDatabase? localDatabase;
+  final ProviderMode? mode;
+  final String baseUrl;
+
+  ProviderMode get _mode => mode ?? ProviderMode.parse(configuredProviderMode);
+
+  /// The database campaigns, characters and turns are stored in, or null when
+  /// they live on the backend.
+  LocalDatabase? get _campaignStorage =>
+      _mode.storesLocally ? localDatabase : null;
+
+  /// Offline and direct modes need local storage, which the web build lacks.
+  bool get _unsupported => _mode.storesLocally && localDatabase == null;
+
+  CampaignApiClient _apiClient() =>
+      CampaignApiClient(baseUrl: baseUrl, localDatabase: _campaignStorage);
+
+  TurnStreamClient _streamClient() {
+    final keyStore = FlutterSecureKeyStore();
+    return TurnStreamClient(
+      baseUrl: baseUrl,
+      providerMode: _mode.name,
+      keyStore: keyStore,
+      localDatabase: _campaignStorage,
+      openRouterClient: _mode == ProviderMode.direct
+          ? OpenRouterClient(keyStore: keyStore)
+          : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +93,17 @@ class CampaignsPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_unsupported)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'This build uses ${_mode.name} mode, which needs local '
+                    'storage. In a browser, build with '
+                    'AZERPG_PROVIDER_MODE=backend.',
+                    key: const Key('unsupported-mode-banner'),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               FilledButton(
                 onPressed: () {
                   Navigator.of(context).push(
@@ -73,63 +120,45 @@ class CampaignsPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => CampaignCreationPage(
-                        apiClient: CampaignApiClient(
-                          baseUrl: const String.fromEnvironment(
-                              'AZERPG_API_URL',
-                              defaultValue: 'http://localhost:8000'),
-                          localDatabase: localDatabase,
-                        ),
-                        onCreated: (campaign) {
-                          unawaited(rememberCampaign(campaign));
-                          Navigator.of(context).pop();
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => ConversationPage(
-                                campaignId: campaign.id,
-                                localDatabase: localDatabase,
-                                streamClient: TurnStreamClient(
-                                  baseUrl: const String.fromEnvironment(
-                                      'AZERPG_API_URL',
-                                      defaultValue: 'http://localhost:8000'),
-                                  providerMode: const String.fromEnvironment(
-                                      'AZERPG_PROVIDER_MODE',
-                                      defaultValue: 'offline'),
-                                  keyStore: FlutterSecureKeyStore(),
-                                ),
-                              ),
+                onPressed: _unsupported
+                    ? null
+                    : () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => CampaignCreationPage(
+                              apiClient: _apiClient(),
+                              onCreated: (campaign) {
+                                unawaited(rememberCampaign(campaign));
+                                Navigator.of(context).pop();
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ConversationPage(
+                                      campaignId: campaign.id,
+                                      localDatabase: localDatabase,
+                                      streamClient: _streamClient(),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
-                    ),
-                  );
-                },
+                          ),
+                        );
+                      },
                 child: const Text('New campaign'),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () {
-                  const baseUrl = String.fromEnvironment('AZERPG_API_URL',
-                      defaultValue: 'http://localhost:8000');
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => ResumeCampaignPage(
-                      apiClient: CampaignApiClient(
-                          baseUrl: baseUrl, localDatabase: localDatabase),
-                      localDatabase: localDatabase,
-                      streamClient: TurnStreamClient(
-                        baseUrl: baseUrl,
-                        providerMode: const String.fromEnvironment(
-                            'AZERPG_PROVIDER_MODE',
-                            defaultValue: 'offline'),
-                        keyStore: FlutterSecureKeyStore(),
-                      ),
-                    ),
-                  ));
-                },
+                onPressed: _unsupported
+                    ? null
+                    : () {
+                        Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => ResumeCampaignPage(
+                            apiClient: _apiClient(),
+                            localDatabase: localDatabase,
+                            streamClient: _streamClient(),
+                          ),
+                        ));
+                      },
                 child: const Text('Resume campaign'),
               ),
               OutlinedButton(
@@ -240,10 +269,7 @@ class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
   @override
   Widget build(BuildContext context) => OpenRouterSettingsPage(
         controller: _controller,
-        sendsKeyToBackend: const String.fromEnvironment(
-              'AZERPG_PROVIDER_MODE',
-              defaultValue: 'offline',
-            ) ==
-            'backend',
+        sendsKeyToBackend:
+            ProviderMode.parse(configuredProviderMode) == ProviderMode.backend,
       );
 }
