@@ -6,9 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import campaigns, health, outlines, rules, turns
-from .api.characters import character_router
-from .api.deps import get_session
+from .api import campaigns, characters, health, outlines, rules, turns
 from .api.errors import register_error_handlers
 from .config import Environment, ProviderMode, get_settings
 from .observability import RequestLoggingMiddleware, configure_logging
@@ -53,7 +51,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     )
 
     app.include_router(health.router)
-    app.include_router(character_router(get_session))
+    app.include_router(characters.router)
     app.include_router(campaigns.router)
     app.include_router(outlines.router)
     app.include_router(turns.router)

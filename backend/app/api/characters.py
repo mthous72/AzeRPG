@@ -1,44 +1,53 @@
+"""Characters: preview an imported card, apply the player's edits, save."""
+
 import base64
 import binascii
-from typing import Annotated, Literal
+from collections.abc import Callable
+from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy.orm import Session
 
+from app.api.deps import SessionDep
 from app.domain.errors import ConflictError, InvalidInputError
-from app.domain.schemas import (
-    CardDiagnostic,
-    Character,
-    CharacterCard,
-    CharacterRole,
-    RepairProposal,
-    RepairProposalStatus,
-)
+from app.domain.schemas import Character, CharacterCard, CharacterRole
 from app.importers.common import is_unnamed
 from app.importers.json_character import JSONCharacterParser
 from app.importers.markdown_character import MarkdownCharacterParser
 from app.importers.png_character import PNGCharacterParser
-from app.repair.character_repair import CharacterRepairService
+from app.repair.user_edit import apply_user_edit
 from app.storage.repositories import CharacterRepository
 from app.validation.character_card import CharacterCardValidator
 
-
-class UserRepairProvider:
-    def __init__(self, proposals: list[RepairProposal]) -> None:
-        self.proposals = proposals
-
-    async def propose(self, card: CharacterCard, diagnostics: list[CardDiagnostic]) -> list[RepairProposal]:
-        return self.proposals
-
+router = APIRouter(prefix="/api/v1/characters", tags=["characters"])
 
 # The longest card text a preview accepts. A PNG arrives base64-encoded, so this
 # allows an image of about 6 MB.
 PREVIEW_CONTENT_MAX_LENGTH = 8_000_000
 
+# The longest description the player can save from the card editor.
+DESCRIPTION_MAX_LENGTH = 20_000
+
+CardFormat = Literal["json", "markdown", "png"]
+
+
+def _parse_png(content: str, source_name: str | None) -> CharacterCard:
+    return PNGCharacterParser().parse(
+        base64.b64decode(content, validate=True), source_name=source_name
+    )
+
+
+_PARSERS: dict[str, Callable[[str, str | None], CharacterCard]] = {
+    "json": lambda content, source: JSONCharacterParser().parse(content, source_name=source),
+    "markdown": lambda content, source: MarkdownCharacterParser().parse(
+        content, source_name=source
+    ),
+    "png": _parse_png,
+}
+
 
 class PreviewRequest(BaseModel):
-    format: Literal['json', 'markdown', 'png']
+    format: CardFormat
     content: str = Field(max_length=PREVIEW_CONTENT_MAX_LENGTH)
     source_name: str | None = Field(default=None, max_length=300)
 
@@ -46,7 +55,7 @@ class PreviewRequest(BaseModel):
 class RepairRequest(BaseModel):
     card: CharacterCard
     name: str = Field(min_length=1, max_length=200)
-    description: str
+    description: str = Field(max_length=DESCRIPTION_MAX_LENGTH)
 
 
 class SaveCharacterRequest(BaseModel):
@@ -54,66 +63,30 @@ class SaveCharacterRequest(BaseModel):
     expected_role: CharacterRole
 
 
-def character_router(get_session: object) -> APIRouter:
-    router = APIRouter(prefix='/api/v1/characters', tags=['characters'])
+@router.post("/preview", response_model=CharacterCard)
+def preview(request: PreviewRequest) -> CharacterCard:
+    try:
+        card = _PARSERS[request.format](request.content, request.source_name)
+    except (ValueError, binascii.Error, ValidationError) as error:
+        raise InvalidInputError("Invalid character card") from error
+    card.diagnostics = CharacterCardValidator().validate(card)
+    card.raw_content = ""
+    return card
 
-    @router.post('/preview', response_model=CharacterCard)
-    def preview(request: PreviewRequest) -> CharacterCard:
-        try:
-            if request.format == 'json':
-                card = JSONCharacterParser().parse(request.content, source_name=request.source_name)
-            elif request.format == 'markdown':
-                card = MarkdownCharacterParser().parse(request.content, source_name=request.source_name)
-            else:
-                data = base64.b64decode(request.content, validate=True)
-                card = PNGCharacterParser().parse(data, source_name=request.source_name)
-        except (ValueError, binascii.Error, ValidationError) as error:
-            raise InvalidInputError('Invalid character card') from error
-        card.diagnostics = CharacterCardValidator().validate(card)
-        card.raw_content = ''
-        return card
 
-    @router.post('/repair', response_model=CharacterCard)
-    async def repair(request: RepairRequest) -> CharacterCard:
-        name = request.name.strip()
-        if is_unnamed(name):
-            raise InvalidInputError('Character name is required')
-        card = request.card
-        proposals = []
-        for field, value in (('name', name), ('description', request.description.strip())):
-            original = getattr(card.character, field)
-            if original != value:
-                proposals.append(RepairProposal(
-                    field_path=f'character.{field}', original_value=original,
-                    proposed_value=value, reason='Change reviewed by the user', confidence=1,
-                ))
-        if not proposals:
-            return card
-        # Parser diagnostics describe the original input; remove only diagnostics
-        # that the approved edit actually resolves before revalidating the card.
-        resolved_fields = {
-            proposal.field_path for proposal in proposals
-            if proposal.field_path in {'character.name', 'character.description'}
-        }
-        card = card.model_copy(update={'diagnostics': [
-            item for item in card.diagnostics
-            if not (item.code.value == 'missing_required_field'
-                    and item.field_path in resolved_fields)
-        ]})
-        service = CharacterRepairService(UserRepairProvider(proposals))
-        card = await service.propose(card)
-        approvals = {str(p.id): RepairProposalStatus.APPROVED for p in proposals}
-        return service.apply(card, approvals)
+@router.post("/repair", response_model=CharacterCard)
+async def repair(request: RepairRequest) -> CharacterCard:
+    return await apply_user_edit(request.card, name=request.name, description=request.description)
 
-    @router.post('', response_model=Character, status_code=201)
-    def save(request: SaveCharacterRequest, session: Annotated[Session, Depends(get_session)]) -> Character:
-        character = request.character
-        if character.role != request.expected_role:
-            raise InvalidInputError('Character role does not match the selected slot')
-        if is_unnamed(character.name):
-            raise InvalidInputError('Character name is required')
-        if CharacterRepository(session).get(character.id) is not None:
-            raise ConflictError('Character already exists')
-        return CharacterRepository(session).save(character)
 
-    return router
+@router.post("", response_model=Character, status_code=201)
+def save(request: SaveCharacterRequest, session: SessionDep) -> Character:
+    character = request.character
+    if character.role != request.expected_role:
+        raise InvalidInputError("Character role does not match the selected slot")
+    if is_unnamed(character.name):
+        raise InvalidInputError("Character name is required")
+    repository = CharacterRepository(session)
+    if repository.get(character.id) is not None:
+        raise ConflictError("Character already exists")
+    return repository.save(character)
