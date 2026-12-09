@@ -120,15 +120,32 @@ void main() {
       expect(() => reader.read(badMethod), failsWith(PngCardError.malformed));
     });
 
-    test('invalid Base64 and non-object JSON payloads', () {
+    test('skips chunks that hold no JSON, as the backend does', () {
       for (final text in [
         'not base64 !!!',
         base64Encode(utf8.encode('not json')),
-        base64Encode(utf8.encode('[1, 2]')),
       ]) {
         final png = (PngBuilder()..tEXt('chara', text)).build();
-        expect(() => reader.read(png), failsWith(PngCardError.invalidPayload));
+        expect(() => reader.read(png), failsWith(PngCardError.missingMetadata));
       }
+    });
+
+    test('falls back to any text chunk that holds JSON', () {
+      final png = (PngBuilder()
+            ..tEXt('chara', 'not base64 !!!')
+            ..tEXt('Comment', 'Made with a paint program')
+            ..tEXt('Character', '{"name":"Ari"}'))
+          .build();
+      final payload = reader.read(png);
+      expect(payload.keyword, 'character');
+      expect(payload.json, '{"name":"Ari"}');
+    });
+
+    test('returns JSON that is not an object, for the parser to report', () {
+      final png = (PngBuilder()
+            ..tEXt('chara', base64Encode(utf8.encode('[1, 2]'))))
+          .build();
+      expect(reader.read(png).json, '[1, 2]');
     });
 
     test('oversized files and text chunks', () {

@@ -1,0 +1,8 @@
+{
+  "name": "Ilse",
+  "role": "user",
+  "stats": {
+    "hit_points_current": 30,
+    "hit_points_maximum": 20
+  }
+}

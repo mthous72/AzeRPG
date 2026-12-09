@@ -8,8 +8,10 @@ import 'png_card_reader.dart';
 /// Parses character cards on-device into the same preview shape the backend
 /// returns: `{'character': {...}, 'diagnostics': [...]}`.
 ///
-/// Problems are reported as diagnostics instead of exceptions, so the review
-/// screen can show them and block saving on errors.
+/// It follows the backend importers (`backend/app/importers/`), and both run
+/// the shared fixtures in `fixtures/character_cards/`. Problems are reported
+/// as diagnostics instead of exceptions, so the review screen can show them
+/// and block saving on errors.
 class LocalCardParser {
   LocalCardParser(
       {PngCardReader pngReader = const PngCardReader(),
@@ -29,9 +31,9 @@ class LocalCardParser {
     'non player character'
   };
 
-  /// Fields mapped onto the normalized character. Everything else in the card
-  /// is preserved under `extensions.unmapped_fields`.
-  static const _mappedKeys = {
+  /// Keys mapped onto the character. Every other key of a JSON card is kept
+  /// in `extensions` as it is.
+  static const _knownKeys = {
     ..._nameKeys,
     ..._roleKeys,
     'description',
@@ -44,20 +46,32 @@ class LocalCardParser {
     'personality',
     'traits',
     ..._mechanicalKeys,
-    'extensions',
+    'data',
   };
 
   /// Where a card keeps its mechanics, in the order they are looked for.
   static const _mechanicalKeys = ['mechanical', 'stats', 'system'];
 
-  /// The mechanics read from a card, with the names each may have. Other
-  /// mechanics in the card are not imported, as in the backend importer.
+  /// The mechanics read from a JSON card, with the names each may have.
+  /// Other mechanics in the card are not imported.
   static const _statAliases = {
     'level': ['level'],
     'armor_class': ['armor_class', 'armorClass', 'ac'],
     'hit_points_current': ['hit_points_current', 'current_hp', 'hp'],
     'hit_points_maximum': ['hit_points_maximum', 'max_hp', 'hp_max'],
     'speed': ['speed'],
+  };
+
+  /// The mechanics read from a Markdown card's stats, by line label.
+  static const _markdownStats = {
+    'hp': 'hit_points_current',
+    'hit points': 'hit_points_current',
+    'max hp': 'hit_points_maximum',
+    'maximum hit points': 'hit_points_maximum',
+    'ac': 'armor_class',
+    'armor class': 'armor_class',
+    'level': 'level',
+    'speed': 'speed',
   };
 
   static const _abilities = [
@@ -88,66 +102,30 @@ class LocalCardParser {
       );
     }
     return _parseJson(payload.json,
-        sourceName: sourceName,
-        sourceFormat: 'png',
-        provenance: {'png_keyword': payload.keyword});
-  }
-
-  Map<String, dynamic> parseMarkdown(String content,
-      {required String sourceName}) {
-    final fields = <String, String>{};
-    for (final line in const LineSplitter().convert(content)) {
-      final match = RegExp(r'^\s*#?\s*([^:]+):\s*(.*)$').firstMatch(line);
-      if (match != null) {
-        fields.putIfAbsent(
-            match.group(1)!.trim().toLowerCase(), () => match.group(2)!.trim());
-      }
-    }
-    final diagnostics = <Map<String, dynamic>>[];
-    var name = fields['name'] ?? fields['character'] ?? '';
-    if (name.isEmpty) {
-      diagnostics.add(_missingName());
-      name = unnamedCharacter;
-    }
-    final role = _role((fields['role'] ?? '').toLowerCase(), diagnostics);
-    return _card(
-      character: {
-        'name': name,
-        'role': role,
-        'description': content,
-        'aliases': <String>[],
-        'goals': <String>[],
-        'personality': <String>[],
-        'extensions': <String, dynamic>{},
-      },
-      sourceName: sourceName,
-      sourceFormat: 'markdown',
-      diagnostics: diagnostics,
-    );
+        sourceName: sourceName, sourceFormat: 'png');
   }
 
   Map<String, dynamic> _parseJson(
     String content, {
     required String sourceName,
     required String sourceFormat,
-    Map<String, dynamic> provenance = const {},
   }) {
     final Object? payload;
     try {
       payload = jsonDecode(content);
-    } on FormatException {
+    } on FormatException catch (error) {
       return _invalid(
           sourceName: sourceName,
           sourceFormat: sourceFormat,
           code: 'invalid_json',
-          message: 'Invalid JSON character card.');
+          message: 'Invalid JSON character card: ${error.message}');
     }
     if (payload is! Map<String, dynamic>) {
       return _invalid(
           sourceName: sourceName,
           sourceFormat: sourceFormat,
           code: 'unsupported_field',
-          message: 'JSON character card must contain an object.');
+          message: 'JSON character card must contain an object');
     }
     // Chara Card v2/v3 nest the character under `data`.
     final nested = payload['data'] is Map<String, dynamic>;
@@ -155,55 +133,232 @@ class LocalCardParser {
     final diagnostics = <Map<String, dynamic>>[];
     _reportConflicts(source, _nameKeys, 'character.name', diagnostics);
     _reportConflicts(source, _roleKeys, 'character.role', diagnostics);
+    final name = _name(_string(source, _nameKeys), diagnostics);
+    final role = _role(_string(source, _roleKeys), diagnostics);
+    final mechanical = _jsonMechanical(source, diagnostics);
 
-    var name = _string(source, _nameKeys);
-    if (name.isEmpty) {
-      diagnostics.add(_missingName());
-      name = unnamedCharacter;
-    }
-    final role = _role(_string(source, _roleKeys).toLowerCase(), diagnostics);
-    final mechanical = _mechanical(source, diagnostics);
-
-    final unmapped = <String, dynamic>{
-      for (final entry in source.entries)
-        if (!_mappedKeys.contains(entry.key)) entry.key: entry.value,
-    };
+    // Unmapped card fields (first_mes, scenario, extensions, ...) live in
+    // `data` for v2/v3 cards; keep them, and wrapper fields such as `spec`.
     final extensions = <String, dynamic>{
-      if (source['extensions'] is Map<String, dynamic>)
-        ...source['extensions'] as Map<String, dynamic>,
-      if (unmapped.isNotEmpty) 'unmapped_fields': unmapped,
+      for (final entry in source.entries)
+        if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     };
-    final spec = nested ? payload['spec'] : null;
+    if (nested) {
+      for (final entry in payload.entries) {
+        if (!_knownKeys.contains(entry.key)) {
+          extensions.putIfAbsent(entry.key, () => entry.value);
+        }
+      }
+    }
     return _card(
       character: {
         'name': name,
         'role': role,
         'description':
             _string(source, const ['description', 'bio', 'backstory']),
-        'aliases': _strings(source['aliases'] ?? source['nicknames']),
-        'goals': _strings(source['goals'] ?? source['motivations']),
-        'personality': _strings(source['personality'] ?? source['traits']),
+        'aliases': _strings(_first(source, const ['aliases', 'nicknames'])),
+        'goals': _strings(_first(source, const ['goals', 'motivations'])),
+        'personality':
+            _strings(_first(source, const ['personality', 'traits'])),
         if (mechanical != null) 'mechanical': mechanical,
         'extensions': extensions,
       },
       sourceName: sourceName,
       sourceFormat: sourceFormat,
       diagnostics: diagnostics,
-      provenance: {
-        ...provenance,
-        if (spec is String) 'spec': spec,
-        if (nested && payload['spec_version'] is String)
-          'spec_version': payload['spec_version'],
-      },
     );
   }
+
+  /// Reads a card written as `#` heading sections: name, role, description,
+  /// lists and stats. Sections it does not know are kept under
+  /// `extensions.markdown_sections`.
+  Map<String, dynamic> parseMarkdown(String content,
+      {required String sourceName}) {
+    final values = <String, String>{};
+    final lists = <String, List<String>>{};
+    final unknown = <String, String>{};
+    final diagnostics = <Map<String, dynamic>>[];
+
+    void assign(String key, String value, String heading) {
+      final current = values[key];
+      if (current != null && current != value) {
+        diagnostics.add(_conflict('character.$key', sourceSection: heading));
+      } else {
+        values[key] = value;
+      }
+    }
+
+    for (final (heading, body) in _sections(content)) {
+      switch (_normalize(heading)) {
+        case 'name' || 'character name' || 'full name':
+          assign('name', _firstLine(body), heading);
+        case 'role' || 'type':
+          assign('role', _firstLine(body).toLowerCase(), heading);
+        case 'description' || 'appearance' || 'backstory':
+          assign('description', body, heading);
+        case final key
+            when const {
+              'personality',
+              'traits',
+              'goals',
+              'aliases',
+              'inventory',
+              'languages'
+            }.contains(key):
+          lists[key] = _items(body);
+        case 'stats' || 'abilities' || 'ability scores' || 'mechanics':
+          for (final MapEntry(:key, :value) in _statFields(body).entries) {
+            assign(key, value, heading);
+          }
+        default:
+          unknown[heading] = body;
+          diagnostics.add({
+            'code': 'unsupported_field',
+            'severity': 'warning',
+            'message': 'Unsupported section: $heading',
+            'source_section': heading,
+            'requires_review': false,
+          });
+      }
+    }
+    final name = _name(values['name'] ?? '', diagnostics);
+    final role = _role(values['role'] ?? '', diagnostics);
+    final mechanical = _markdownMechanical(values, diagnostics);
+    return _card(
+      character: {
+        'name': name,
+        'role': role,
+        'description': values['description'] ?? '',
+        'aliases': lists['aliases'] ?? <String>[],
+        'goals': lists['goals'] ?? <String>[],
+        'personality': lists['personality'] ?? <String>[],
+        if (mechanical != null) 'mechanical': mechanical,
+        'extensions': <String, dynamic>{
+          if (unknown.isNotEmpty) 'markdown_sections': unknown,
+        },
+      },
+      sourceName: sourceName,
+      sourceFormat: 'markdown',
+      diagnostics: diagnostics,
+    );
+  }
+
+  static final _heading = RegExp(r'#{1,6}\s');
+  static final _listMarker = RegExp(r'^\s*(?:[-*+]\s+|\d+[.)]\s+)');
+
+  /// The card's (heading, body) sections. Text before the first heading is
+  /// not part of any section.
+  static List<(String, String)> _sections(String markdown) {
+    final sections = <(String, String)>[];
+    String? heading;
+    var body = <String>[];
+    for (final line in const LineSplitter().convert(markdown)) {
+      final match = _heading.matchAsPrefix(line);
+      final title = match == null ? '' : line.substring(match.end).trim();
+      if (title.isNotEmpty) {
+        if (heading != null) sections.add((heading, body.join('\n').trim()));
+        heading = title;
+        body = [];
+      } else if (heading != null) {
+        body.add(line);
+      }
+    }
+    if (heading != null) sections.add((heading, body.join('\n').trim()));
+    return sections;
+  }
+
+  static String _normalize(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), '').trim();
+
+  static String _firstLine(String value) => const LineSplitter()
+      .convert(value)
+      .map((line) => line.trim())
+      .firstWhere((line) => line.isNotEmpty, orElse: () => '');
+
+  static List<String> _items(String value) => [
+        for (final line in const LineSplitter().convert(value))
+          if (line.replaceFirst(_listMarker, '').trim() case final item
+              when item.isNotEmpty)
+            item,
+      ];
+
+  /// The `label: value` lines of a stats section, by normalized label.
+  static Map<String, String> _statFields(String value) {
+    final fields = <String, String>{};
+    for (final line in const LineSplitter().convert(value)) {
+      var text = line.trim();
+      if (text.startsWith('-') || text.startsWith('*')) {
+        text = text.substring(1).trimLeft();
+      }
+      final colon = text.indexOf(':');
+      if (colon <= 0) continue;
+      fields[_normalize(text.substring(0, colon))] =
+          text.substring(colon + 1).trim();
+    }
+    return fields;
+  }
+
+  Map<String, dynamic>? _markdownMechanical(
+      Map<String, String> values, List<Map<String, dynamic>> diagnostics) {
+    final parsed = <String, dynamic>{};
+    for (final MapEntry(key: label, value: target) in _markdownStats.entries) {
+      final text = values[label];
+      if (text == null) continue;
+      final number = _firstInteger(text, signed: true);
+      if (number == null) {
+        diagnostics.add(_error('invalid_numeric_value',
+            'Invalid numeric stat: $label', 'character.mechanical.$target'));
+      } else {
+        parsed[target] = number;
+      }
+    }
+    final abilities = <String, int>{};
+    for (final ability in _abilities) {
+      final text = values[ability];
+      if (text == null) continue;
+      final number = _firstInteger(text, signed: false);
+      if (number == null) {
+        diagnostics.add(_error(
+            'invalid_numeric_value',
+            'Invalid ability score: $ability',
+            'character.mechanical.ability_scores.$ability'));
+      } else {
+        abilities[ability] = number;
+      }
+    }
+    if (abilities.isNotEmpty) {
+      if (abilities.length < _abilities.length) {
+        diagnostics.add(_warning(
+            'incomplete_ability_scores',
+            'Incomplete ability scores',
+            'character.mechanical.ability_scores'));
+      } else if (abilities.values.every(_validAbility)) {
+        parsed['ability_scores'] = abilities;
+      } else {
+        diagnostics.add(_error(
+            'out_of_range_ability_score',
+            'Ability scores are outside the supported range',
+            'character.mechanical.ability_scores'));
+      }
+    }
+    if (parsed.isEmpty) return null;
+    return _validated(parsed, diagnostics);
+  }
+
+  /// The first whole number in [text], as the backend's `\d+` search reads it.
+  static int? _firstInteger(String text, {required bool signed}) {
+    final match = RegExp(signed ? r'-?\d+' : r'\d+').firstMatch(text);
+    return match == null ? null : int.tryParse(match.group(0)!);
+  }
+
+  static bool _validAbility(int? score) =>
+      score != null && score >= 1 && score <= 30;
 
   Map<String, dynamic> _card({
     required Map<String, dynamic> character,
     required String sourceName,
     required String sourceFormat,
     required List<Map<String, dynamic>> diagnostics,
-    Map<String, dynamic> provenance = const {},
   }) {
     final now = _clock().toUtc();
     return {
@@ -215,7 +370,6 @@ class LocalCardParser {
           'source_name': sourceName,
           'imported_at': now.toIso8601String(),
           'repair_status': diagnostics.isEmpty ? 'original' : 'needs_review',
-          ...provenance,
         },
       },
       'diagnostics': diagnostics,
@@ -250,25 +404,32 @@ class LocalCardParser {
         ],
       );
 
-  String _role(String value, List<Map<String, dynamic>> diagnostics) {
-    if (_userRoles.contains(value)) return 'user';
-    if (_npcRoles.contains(value)) return 'npc';
-    diagnostics.add({
-      'code': 'ambiguous_role',
-      'severity': 'warning',
-      'message': 'Role is missing or ambiguous; confirm the selected role.',
-      'field_path': 'character.role',
-      'requires_review': true,
-    });
+  /// The card's name, or the placeholder with a diagnostic when it has none.
+  static String _name(String value, List<Map<String, dynamic>> diagnostics) {
+    final name = value.trim();
+    if (name.isNotEmpty) return name;
+    diagnostics.add(_error(
+        'missing_required_field', 'Missing character name', 'character.name'));
+    return unnamedCharacter;
+  }
+
+  /// The card's role; anything unrecognised becomes an NPC for review.
+  static String _role(String value, List<Map<String, dynamic>> diagnostics) {
+    final normalized = value.trim().toLowerCase();
+    if (_userRoles.contains(normalized)) return 'user';
+    if (!_npcRoles.contains(normalized)) {
+      diagnostics.add(_warning('ambiguous_role',
+          'Role is missing or ambiguous; defaulted to npc', 'character.role'));
+    }
     return 'npc';
   }
 
-  Map<String, dynamic> _missingName() => {
-        'code': 'missing_required_field',
-        'severity': 'error',
-        'message': 'Missing character name.',
-        'field_path': 'character.name',
-        'requires_review': true,
+  static Map<String, dynamic> _conflict(String fieldPath,
+          {String? sourceSection}) =>
+      {
+        ..._error('conflicting_field',
+            'Conflicting values provided for $fieldPath', fieldPath),
+        if (sourceSection != null) 'source_section': sourceSection,
       };
 
   void _reportConflicts(Map<String, dynamic> source, List<String> keys,
@@ -280,45 +441,33 @@ class LocalCardParser {
         if (source[key] is String && (source[key] as String).trim().isNotEmpty)
           (source[key] as String).trim(),
     };
-    if (values.length > 1) {
-      diagnostics.add({
-        'code': 'conflicting_field',
-        'severity': 'error',
-        'message': 'Conflicting values provided for $fieldPath.',
-        'field_path': fieldPath,
-        'requires_review': true,
-      });
-    }
+    if (values.length > 1) diagnostics.add(_conflict(fieldPath));
   }
 
-  /// The card's mechanics in the normalized shape, read as the backend's
-  /// JSON importer reads them. Null when the card has none or they are not
-  /// valid, with a diagnostic for each problem.
-  Map<String, dynamic>? _mechanical(
+  /// The card's mechanics in the normalized shape. Null when the card has
+  /// none or they are not valid, with a diagnostic for each problem.
+  Map<String, dynamic>? _jsonMechanical(
       Map<String, dynamic> source, List<Map<String, dynamic>> diagnostics) {
-    final key = _mechanicalKeys.firstWhere(source.containsKey,
-        orElse: () => _mechanicalKeys.first);
-    final raw = source[key];
+    final raw = _first(source, _mechanicalKeys);
     if (raw == null) return null;
     if (raw is! Map<String, dynamic>) {
       diagnostics.add(_error('unsupported_field',
-          'Mechanical stats must be an object.', 'character.mechanical'));
+          'Mechanical stats must be an object', 'character.mechanical'));
       return null;
     }
     final values = <String, dynamic>{};
     for (final MapEntry(key: target, value: aliases) in _statAliases.entries) {
-      final alias = aliases.where(raw.containsKey).firstOrNull;
-      final value = alias == null ? null : raw[alias];
+      final value = _first(raw, aliases);
       if (value == null) continue;
       final number = _integer(value);
       if (number == null) {
         diagnostics.add(_error('invalid_numeric_value',
-            'Invalid numeric stat: $target.', 'character.mechanical.$target'));
+            'Invalid numeric stat: $target', 'character.mechanical.$target'));
       } else {
         values[target] = number;
       }
     }
-    final abilities = raw['ability_scores'] ?? raw['abilities'];
+    final abilities = _first(raw, const ['ability_scores', 'abilities']);
     if (abilities is Map<String, dynamic>) {
       final scores = {
         for (final ability in _abilities)
@@ -326,28 +475,22 @@ class LocalCardParser {
             ability: _integer(abilities[ability]),
       };
       if (scores.length == _abilities.length &&
-          scores.values.every((s) => s != null && s >= 1 && s <= 30)) {
+          scores.values.every(_validAbility)) {
         values['ability_scores'] = scores;
       } else {
-        diagnostics.add({
-          'code': 'incomplete_ability_scores',
-          'severity': 'warning',
-          'message': 'Ability scores are incomplete or invalid.',
-          'field_path': 'character.mechanical.ability_scores',
-          'requires_review': true,
-        });
+        diagnostics.add(_warning(
+            'incomplete_ability_scores',
+            'Ability scores are incomplete or invalid',
+            'character.mechanical.ability_scores'));
       }
     }
-    if (!_validMechanics(values)) {
-      diagnostics.add(_error('invalid_numeric_value',
-          'Mechanical stats failed validation.', 'character.mechanical'));
-      return null;
-    }
-    return values;
+    return _validated(values, diagnostics);
   }
 
-  /// The backend's limits on the mechanics a card can set.
-  static bool _validMechanics(Map<String, dynamic> values) {
+  /// [values], or null with a diagnostic when they break the backend's
+  /// limits on mechanics.
+  static Map<String, dynamic>? _validated(
+      Map<String, dynamic> values, List<Map<String, dynamic>> diagnostics) {
     bool within(String key, int min, [int? max]) {
       final value = values[key] as int?;
       return value == null || (value >= min && (max == null || value <= max));
@@ -355,12 +498,16 @@ class LocalCardParser {
 
     final current = values['hit_points_current'] as int?;
     final maximum = values['hit_points_maximum'] as int?;
-    return within('level', 1, 20) &&
+    final valid = within('level', 1, 20) &&
         within('armor_class', 0) &&
         within('hit_points_current', 0) &&
         within('hit_points_maximum', 0) &&
         within('speed', 0) &&
         (current == null || maximum == null || current <= maximum);
+    if (valid) return values;
+    diagnostics.add(_error('invalid_numeric_value',
+        'Mechanical stats failed validation', 'character.mechanical'));
+    return null;
   }
 
   /// [value] as a whole number, as Python's `int()` converts it: numbers
@@ -375,15 +522,32 @@ class LocalCardParser {
 
   static Map<String, dynamic> _error(
           String code, String message, String fieldPath) =>
+      _diagnostic(code, 'error', message, fieldPath);
+
+  static Map<String, dynamic> _warning(
+          String code, String message, String fieldPath) =>
+      _diagnostic(code, 'warning', message, fieldPath);
+
+  static Map<String, dynamic> _diagnostic(
+          String code, String severity, String message, String fieldPath) =>
       {
         'code': code,
-        'severity': 'error',
+        'severity': severity,
         'message': message,
         'field_path': fieldPath,
         'requires_review': true,
       };
 
-  String _string(Map<String, dynamic> source, List<String> keys) {
+  /// The value of the first of [keys] that [source] has, even when it is
+  /// null, as Python's `dict.get(key, fallback)` chains read it.
+  static Object? _first(Map<String, dynamic> source, List<String> keys) {
+    for (final key in keys) {
+      if (source.containsKey(key)) return source[key];
+    }
+    return null;
+  }
+
+  static String _string(Map<String, dynamic> source, List<String> keys) {
     for (final key in keys) {
       final value = source[key];
       if (value is String && value.trim().isNotEmpty) return value.trim();
@@ -393,7 +557,7 @@ class LocalCardParser {
 
   /// Accepts a list of strings or a single string (as Chara Card v2 stores
   /// `personality`).
-  List<String> _strings(Object? value) {
+  static List<String> _strings(Object? value) {
     if (value is String) {
       return value.trim().isEmpty ? <String>[] : [value.trim()];
     }

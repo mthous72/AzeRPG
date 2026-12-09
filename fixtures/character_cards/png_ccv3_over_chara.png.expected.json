@@ -1,0 +1,15 @@
+{
+  "character": {
+    "name": "Mara",
+    "role": "npc",
+    "extensions": {
+      "spec": "chara_card_v3",
+      "spec_version": "3.0"
+    },
+    "provenance": {
+      "source_format": "png",
+      "source_name": "png_ccv3_over_chara.png",
+      "repair_status": "original"
+    }
+  }
+}

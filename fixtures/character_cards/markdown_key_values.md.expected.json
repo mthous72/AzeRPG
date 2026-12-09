@@ -1,0 +1,27 @@
+{
+  "character": {
+    "name": "Unnamed character",
+    "role": "npc",
+    "provenance": {
+      "source_format": "markdown",
+      "source_name": "markdown_key_values.md",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "missing_required_field",
+      "severity": "error",
+      "message": "Missing character name",
+      "field_path": "character.name",
+      "requires_review": true
+    },
+    {
+      "code": "ambiguous_role",
+      "severity": "warning",
+      "message": "Role is missing or ambiguous; defaulted to npc",
+      "field_path": "character.role",
+      "requires_review": true
+    }
+  ]
+}

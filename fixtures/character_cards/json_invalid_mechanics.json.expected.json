@@ -1,0 +1,20 @@
+{
+  "character": {
+    "name": "Ilse",
+    "role": "user",
+    "provenance": {
+      "source_format": "json",
+      "source_name": "json_invalid_mechanics.json",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "invalid_numeric_value",
+      "severity": "error",
+      "message": "Mechanical stats failed validation",
+      "field_path": "character.mechanical",
+      "requires_review": true
+    }
+  ]
+}

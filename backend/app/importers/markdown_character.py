@@ -2,6 +2,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydantic import ValidationError
+
 from app.domain.schemas import (
     AbilityScores,
     CardDiagnostic,
@@ -177,4 +179,19 @@ class MarkdownCharacterParser:
                     parsed["ability_scores"] = AbilityScores(**abilities)
                 except ValueError:
                     diagnostics.append(diagnostic(DiagnosticCode.OUT_OF_RANGE_ABILITY_SCORE, DiagnosticSeverity.ERROR, "Ability scores are outside the supported range", "character.mechanical.ability_scores"))
-        return MechanicalState(**parsed) if parsed else None
+        if not parsed:
+            return None
+        try:
+            return MechanicalState(**parsed)
+        except ValidationError:
+            # A stat outside its range (level 25, current HP above maximum)
+            # is reported, as the JSON importer reports it, not raised.
+            diagnostics.append(
+                diagnostic(
+                    DiagnosticCode.INVALID_NUMERIC_VALUE,
+                    DiagnosticSeverity.ERROR,
+                    "Mechanical stats failed validation",
+                    "character.mechanical",
+                )
+            )
+            return None

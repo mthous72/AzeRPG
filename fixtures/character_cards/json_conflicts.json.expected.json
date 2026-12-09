@@ -1,0 +1,27 @@
+{
+  "character": {
+    "name": "Mara",
+    "role": "npc",
+    "provenance": {
+      "source_format": "json",
+      "source_name": "json_conflicts.json",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "conflicting_field",
+      "severity": "error",
+      "message": "Conflicting values provided for character.name",
+      "field_path": "character.name",
+      "requires_review": true
+    },
+    {
+      "code": "ambiguous_role",
+      "severity": "warning",
+      "message": "Role is missing or ambiguous; defaulted to npc",
+      "field_path": "character.role",
+      "requires_review": true
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "character": {
+    "name": "Unnamed character",
+    "role": "npc",
+    "provenance": {
+      "source_format": "png",
+      "source_name": "png_unreadable_chara.png",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "missing_required_field",
+      "severity": "error",
+      "message": "PNG has no embedded JSON character metadata",
+      "requires_review": true
+    }
+  ]
+}

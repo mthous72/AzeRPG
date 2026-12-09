@@ -1,0 +1,40 @@
+{
+  "character": {
+    "name": "Oren",
+    "role": "npc",
+    "description": "A retired soldier who keeps the lighthouse.",
+    "aliases": [
+      "Old Oren"
+    ],
+    "goals": [
+      "Keep the light burning"
+    ],
+    "personality": [
+      "stubborn",
+      "kind"
+    ],
+    "mechanical": {
+      "ability_scores": {
+        "strength": 14,
+        "dexterity": 10,
+        "constitution": 13,
+        "intelligence": 9,
+        "wisdom": 12,
+        "charisma": 8
+      },
+      "armor_class": 15,
+      "hit_points_current": 18,
+      "hit_points_maximum": 24,
+      "level": 3,
+      "speed": 30
+    },
+    "extensions": {
+      "voice": "gravelly"
+    },
+    "provenance": {
+      "source_format": "json",
+      "source_name": "json_flat_mechanics.json",
+      "repair_status": "original"
+    }
+  }
+}

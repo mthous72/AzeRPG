@@ -1,0 +1,21 @@
+{
+  "character": {
+    "name": "Unnamed character",
+    "role": "npc",
+    "description": "No one knows.",
+    "provenance": {
+      "source_format": "json",
+      "source_name": "json_missing_name.json",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "missing_required_field",
+      "severity": "error",
+      "message": "Missing character name",
+      "field_path": "character.name",
+      "requires_review": true
+    }
+  ]
+}

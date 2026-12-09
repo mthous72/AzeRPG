@@ -1,0 +1,19 @@
+{
+  "character": {
+    "name": "Unnamed character",
+    "role": "npc",
+    "provenance": {
+      "source_format": "json",
+      "source_name": "json_not_object.json",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "unsupported_field",
+      "severity": "error",
+      "message": "JSON character card must contain an object",
+      "requires_review": true
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "character": {
+    "name": "Ari",
+    "role": "user",
+    "provenance": {
+      "source_format": "png",
+      "source_name": "png_any_json_chunk.png",
+      "repair_status": "original"
+    }
+  }
+}

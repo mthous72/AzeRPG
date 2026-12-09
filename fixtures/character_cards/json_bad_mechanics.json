@@ -1,0 +1,12 @@
+{
+  "name": "Ilse",
+  "role": "pc",
+  "mechanical": {
+    "level": "high",
+    "speed": 30,
+    "ability_scores": {
+      "strength": 10,
+      "dexterity": 40
+    }
+  }
+}

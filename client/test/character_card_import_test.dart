@@ -43,8 +43,7 @@ void main() {
 
     expect(reloaded['name'], name);
     expect(reloaded['provenance']['source_format'], 'png');
-    expect(reloaded['extensions']['unmapped_fields']['first_mes'],
-        'Mara looks up from her maps.');
+    expect(reloaded['extensions']['first_mes'], 'Mara looks up from her maps.');
   });
 
   group('character setup screen', () {
@@ -86,7 +85,7 @@ void main() {
       await pumpSetup(
           tester, PlatformFile(name: 'bad.png', size: png.length, bytes: png));
 
-      expect(find.text('Character card metadata is not valid Base64.'),
+      expect(find.text('PNG has no embedded JSON character metadata'),
           findsOneWidget);
       // Naming the character and saving the edit must not clear the
       // source-card error.
@@ -95,7 +94,7 @@ void main() {
       await tester.ensureVisible(find.text('Save changes'));
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
-      expect(find.text('Character card metadata is not valid Base64.'),
+      expect(find.text('PNG has no embedded JSON character metadata'),
           findsOneWidget);
       await tester.ensureVisible(find.text('Attach character'));
       await tester.tap(find.text('Attach character'));
