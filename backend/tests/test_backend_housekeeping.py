@@ -3,25 +3,22 @@
 import base64
 import json
 import os
-import struct
 import subprocess
 import sys
-import zlib
 from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID
 
 import pytest
+from factories import ScriptedProvider, create_campaign, png_chunk, png_file
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
-from app.domain.schemas import Character, CharacterRole
 from app.importers.json_character import JSONCharacterParser
 from app.importers.png_character import PNGCharacterParser
 from app.main import create_app
 from app.resources import sx5
 from app.resources.sx5 import clear_sx5_cache, load_sx5
-from app.storage.characters import CharacterRepository
 from app.storage.turns import TurnRepository
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -77,32 +74,6 @@ def test_sx5_failures_are_cached_then_retried(
         assert calls == 2
 
 
-def _campaign(client: TestClient, app_state: object) -> str:
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app_state.database.session_factory() as session:  # type: ignore[attr-defined]
-        characters = CharacterRepository(session)
-        characters.save(user)
-        characters.save(npc)
-    response = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Ash Coast",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    )
-    assert response.status_code == 201
-    campaign_id: str = response.json()["id"]
-    return campaign_id
-
-
-class _Provider:
-    async def stream(self, prompt: str):  # type: ignore[no-untyped-def]
-        del prompt
-        yield "The tide turns."
-
-
 def test_turn_returns_503_when_sx5_is_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -110,9 +81,9 @@ def test_turn_returns_503_when_sx5_is_unavailable(
     get_settings.cache_clear()
     try:
         app = create_app("sqlite://")
-        app.state.llm_provider = _Provider()
+        app.state.llm_provider = ScriptedProvider("The tide turns.")
         client = TestClient(app)
-        campaign_id = _campaign(client, app.state)
+        campaign_id = create_campaign(app, client)
         response = client.post(
             f"/api/v1/campaigns/{campaign_id}/turns/stream", json={"player_input": "look"}
         )
@@ -138,9 +109,9 @@ def test_importing_main_creates_no_database(tmp_path: Path) -> None:
 
 def test_turn_outcome_ids_are_persisted_and_stable() -> None:
     app = create_app("sqlite://")
-    app.state.llm_provider = _Provider()
+    app.state.llm_provider = ScriptedProvider("The tide turns.")
     client = TestClient(app)
-    campaign_id = _campaign(client, app.state)
+    campaign_id = create_campaign(app, client)
     response = client.post(
         f"/api/v1/campaigns/{campaign_id}/turns/stream",
         json={
@@ -188,37 +159,28 @@ def test_v2_card_keeps_data_level_extensions() -> None:
     assert "data" not in extensions
 
 
-def _chunk(chunk_type: bytes, data: bytes) -> bytes:
-    crc = zlib.crc32(chunk_type + data)
-    return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
-
-
-def _png(*chunks: bytes) -> bytes:
-    return b"\x89PNG\r\n\x1a\n" + b"".join(chunks) + _chunk(b"IEND", b"")
-
-
 def _b64(card: dict[str, object]) -> bytes:
     return base64.b64encode(json.dumps(card).encode())
 
 
 def test_png_reads_base64_chara_card() -> None:
-    card = PNGCharacterParser().parse(_png(_chunk(b"tEXt", b"chara\x00" + _b64(V2_CARD))))
+    card = PNGCharacterParser().parse(png_file(png_chunk(b"tEXt", b"chara\x00" + _b64(V2_CARD))))
     assert card.character.name == "Mara"
     assert card.character.extensions["first_mes"] == "Mind the tide."
 
 
 def test_png_prefers_ccv3_over_chara() -> None:
     v3 = {"spec": "chara_card_v3", "data": {"name": "Mara V3"}}
-    content = _png(
-        _chunk(b"tEXt", b"chara\x00" + _b64(V2_CARD)),
-        _chunk(b"tEXt", b"ccv3\x00" + _b64(v3)),
+    content = png_file(
+        png_chunk(b"tEXt", b"chara\x00" + _b64(V2_CARD)),
+        png_chunk(b"tEXt", b"ccv3\x00" + _b64(v3)),
     )
     assert PNGCharacterParser().parse(content).character.name == "Mara V3"
 
 
 def test_png_skips_unrelated_text_chunks() -> None:
-    content = _png(
-        _chunk(b"tEXt", b"Comment\x00made with an editor"),
-        _chunk(b"tEXt", b"chara\x00" + _b64(V2_CARD)),
+    content = png_file(
+        png_chunk(b"tEXt", b"Comment\x00made with an editor"),
+        png_chunk(b"tEXt", b"chara\x00" + _b64(V2_CARD)),
     )
     assert PNGCharacterParser().parse(content).character.name == "Mara"

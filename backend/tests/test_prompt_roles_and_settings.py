@@ -8,15 +8,14 @@ from uuid import UUID
 
 import httpx
 import pytest
+from factories import ScriptedProvider, campaign_api
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.domain.schemas import Character, CharacterRole, NPCState
-from app.main import create_app
 from app.providers.openrouter import OpenRouterLLMProvider
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
 from app.resources.sx5 import clear_sx5_cache
-from app.storage.characters import CharacterRepository
 from app.storage.repositories import CampaignRepository
 
 CUSTOM = "Always speak in rhyming couplets."
@@ -32,35 +31,17 @@ def _fresh_caches() -> Iterator[None]:
     clear_sx5_cache()
 
 
-class _Capture:
-    def __init__(self) -> None:
-        self.prompts: list[str | TurnPrompt] = []
-
-    async def stream(self, prompt: str | TurnPrompt):  # type: ignore[no-untyped-def]
-        self.prompts.append(prompt)
-        yield "The gate creaks."
-
-
 def _setup(
     model_settings: dict[str, object] | None = None,
-) -> tuple[TestClient, str, _Capture]:
-    app = create_app("sqlite://")
-    provider = _Capture()
-    app.state.llm_provider = provider
-    client = TestClient(app)
-    user = Character(name="Ari", role=CharacterRole.USER, description="A tide-reader.")
+) -> tuple[TestClient, str, ScriptedProvider]:
+    provider = ScriptedProvider("The gate creaks.")
     npc = Character(name="Edrin", role=CharacterRole.NPC, description="The harbor master.")
-    with app.state.database.session_factory() as session:
-        CharacterRepository(session).save(user)
-        CharacterRepository(session).save(npc)
-    campaign_id: str = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Ash Coast",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    ).json()["id"]
+    api = campaign_api(
+        provider,
+        user=Character(name="Ari", role=CharacterRole.USER, description="A tide-reader."),
+        npc=npc,
+    )
+    app, client, campaign_id = api.app, api.client, api.id
     patch: dict[str, object] = {"custom_instructions": CUSTOM, "content_boundaries": "No gore."}
     if model_settings is not None:
         patch["model_settings"] = model_settings
@@ -75,7 +56,7 @@ def _setup(
     return client, campaign_id, provider
 
 
-def _turn_prompt(client: TestClient, campaign_id: str, provider: _Capture) -> TurnPrompt:
+def _turn_prompt(client: TestClient, campaign_id: str, provider: ScriptedProvider) -> TurnPrompt:
     response = client.post(
         f"/api/v1/campaigns/{campaign_id}/turns/stream", json={"player_input": ACTION}
     )

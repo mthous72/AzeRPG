@@ -33,6 +33,21 @@ characters, NPC continuity state, a versioned outline, an authoritative turn, an
 snapshot, a mock provider, and an isolated FastAPI client. Prefer these fixtures for integration
 tests so IDs, visibility, and authority relationships stay consistent across test cases.
 
+Route tests build their setup with `backend/tests/factories.py` instead of repeating it:
+
+- `campaign_api(provider, **fields)` creates an app, saves a player character and primary NPC, and
+  creates a campaign through the API. It returns `api.app`, `api.client` and `api.id`, plus
+  `api.stream_turn(...)` and `api.saved_turns()`. `make_app`, `save_characters` and
+  `create_campaign` are the separate steps, for tests that need only some of them.
+- `ScriptedProvider(*chunks, error=...)` replies with fixed chunks, optionally fails afterwards, and
+  records every prompt. `BarrierProvider` makes concurrent requests overlap for certain.
+- `parse_sse`, `streamed_narration` and `completed_turn_id` read the turn stream;
+  `openrouter_delta`/`openrouter_stream` build OpenRouter replies; `png_chunk`/`png_file` build PNG
+  cards.
+
+The tools in `backend/tools/` run as standalone scripts and keep their own copies of the SSE
+helpers.
+
 Client tests that touch the local database call `useIsolatedAppStorage()` from
 `client/test/support/app_storage.dart` at the top of `main()`. It points `path_provider` at a new
 temp folder for that file, then closes the shared `LocalDatabase` and deletes the folder.

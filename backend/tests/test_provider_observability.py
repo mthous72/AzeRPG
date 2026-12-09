@@ -7,14 +7,12 @@ from typing import Any
 
 import httpx
 import pytest
+from factories import campaign_api, openrouter_delta
 from fastapi.testclient import TestClient
 
-from app.domain.schemas import Character, CharacterRole
-from app.main import create_app
 from app.observability import StructuredFormatter, redact
 from app.providers.mock import MockLLMProvider
 from app.providers.openrouter import OpenRouterLLMProvider, OpenRouterProviderError
-from app.storage.characters import CharacterRepository
 
 KEY = "sk-or-v1-0123456789abcdef0123456789abcdef"
 PROMPT_MARKER = "PROMPT-MARKER-lantern"
@@ -77,13 +75,6 @@ def _sse(*events: bytes) -> httpx.Response:
     return httpx.Response(200, content=b"".join(events) + b"data: [DONE]\n\n")
 
 
-def _chunk(text: str, finish_reason: str | None = None) -> bytes:
-    choice: dict[str, Any] = {"delta": {"content": text}}
-    if finish_reason:
-        choice["finish_reason"] = finish_reason
-    return f"data: {json.dumps({'choices': [choice]})}\n\n".encode()
-
-
 def _status(code: int) -> Handler:
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(code, text=f"upstream said {KEY} and {PROMPT_MARKER}")
@@ -107,7 +98,7 @@ def _responds(response: httpx.Response) -> Handler:
 
 class _DropsMidReply(httpx.AsyncByteStream):
     async def __aiter__(self):  # type: ignore[no-untyped-def]
-        yield _chunk(REPLY_MARKER)
+        yield openrouter_delta(REPLY_MARKER)
         raise httpx.ReadError("connection reset")
 
 
@@ -126,7 +117,7 @@ class _DropsMidReply(httpx.AsyncByteStream):
         (_responds(httpx.Response(200, content=b"data: {not json\n\n")),
          "provider_malformed_stream", 200),
         (_responds(_sse()), "provider_empty_stream", 200),
-        (_responds(_sse(_chunk(REPLY_MARKER, "length"))), "provider_truncated", 200),
+        (_responds(_sse(openrouter_delta(REPLY_MARKER, "length"))), "provider_truncated", 200),
         (_responds(_sse(b'data: {"error": {"message": "x"}}\n\n')), "provider_stream_error", 200),
         (_responds(httpx.Response(200, stream=_DropsMidReply())), "provider_disconnected", 200),
     ],
@@ -158,7 +149,7 @@ async def test_success_event_counts_retries(logs: _Capture) -> None:
         attempts += 1
         if attempts == 1:
             return httpx.Response(503)
-        return _sse(_chunk("A "), _chunk(REPLY_MARKER))
+        return _sse(openrouter_delta("A "), openrouter_delta(REPLY_MARKER))
 
     chunks, error = await _run(handler, retries=2)
 
@@ -177,7 +168,7 @@ async def test_success_event_counts_retries(logs: _Capture) -> None:
 @pytest.mark.asyncio
 async def test_provider_logs_hold_no_key_prompt_or_reply(logs: _Capture) -> None:
     await _run(_status(401))
-    await _run(_responds(_sse(_chunk(REPLY_MARKER))))
+    await _run(_responds(_sse(openrouter_delta(REPLY_MARKER))))
     await _run(_responds(httpx.Response(200, stream=_DropsMidReply())))
 
     output = "\n".join(logs.lines)
@@ -237,24 +228,12 @@ def test_formatter_drops_exception_messages_and_bounds_text() -> None:
 
 
 def _client(provider: object) -> tuple[TestClient, str]:
-    app = create_app("sqlite://")
-    app.state.llm_provider = provider
-    client = TestClient(app)
-    user = Character(name="Mara", role=CharacterRole.USER)
-    npc = Character(name="Edrin", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        CharacterRepository(session).save(user)
-        CharacterRepository(session).save(npc)
-    campaign_id: str = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "CAMPAIGN-MARKER-reef",
-            "premise": "A premise with CAMPAIGN-MARKER-tide.",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    ).json()["id"]
-    return client, campaign_id
+    api = campaign_api(
+        provider,
+        title="CAMPAIGN-MARKER-reef",
+        premise="A premise with CAMPAIGN-MARKER-tide.",
+    )
+    return api.client, api.id
 
 
 def _attach(capture: _Capture) -> None:
