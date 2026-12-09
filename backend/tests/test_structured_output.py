@@ -5,7 +5,11 @@ import json
 import pytest
 from factories import campaign_api, streamed_narration
 
-from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT, NarrationStream
+from app.engine.turn_output import (
+    STRUCTURED_OUTPUT_CONTRACT,
+    NarrationStream,
+    parse_provider_response,
+)
 
 STRUCTURED = json.dumps(
     {
@@ -46,6 +50,25 @@ def test_plain_reply_passes_through_unchanged(size: int) -> None:
     out, stream = _stream(text, size)
     assert out == text
     assert not stream.structured
+
+
+TRICKY_REPLIES = [
+    '{"proposals": [], "narration": "Narration after proposals."}',
+    '{"proposals": [{"reason": "narration", "updates": {"narration": "no"}}], "narration": "Yes."}',
+    '{"note": "a \\"narration\\" key", "narration": "Escaped key text."}',
+    '{"note": "x", "narration" : "Spaced colon.", "proposals": []}',
+    r'{"narration":"Tight.\nTwo lines é \\ done","proposals":[]}',
+    '{"list": [{"narration": "nested"}, "narration"], "narration": "Top level."}',
+]
+
+
+@pytest.mark.parametrize("reply", TRICKY_REPLIES)
+@pytest.mark.parametrize("size", [1, 3, 10_000])
+def test_streamed_narration_matches_the_parsed_reply(reply: str, size: int) -> None:
+    out, stream = _stream(reply, size)
+    narration, _ = parse_provider_response(reply)
+    assert out == narration
+    assert stream.emitted == narration
 
 
 def test_json_string_reply_is_plain_text() -> None:

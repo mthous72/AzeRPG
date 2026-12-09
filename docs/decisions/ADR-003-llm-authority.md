@@ -16,7 +16,7 @@ Narrative output cannot directly mutate mechanical state, and structured extract
 
 Structured turn proposals, such as `npc_state` updates, are applied automatically once the backend has validated them. Backend validation is the approval step: there is no separate user review.
 
-- The model receives an explicit output contract (`STRUCTURED_OUTPUT_CONTRACT` in `backend/app/engine/turns.py`): one JSON object with `narration` and `proposals`.
+- The model receives an explicit output contract (`STRUCTURED_OUTPUT_CONTRACT` in `backend/app/engine/turn_output.py`): one JSON object with `narration` and `proposals`.
 - Only `narration` is streamed to the player. Proposals are parsed separately and never shown.
 - `NPCStateEngine` checks each proposal against the allowed fields and value ranges. A proposal that fails validation rejects the whole turn, and nothing is saved.
 - Applied proposals keep their ids in `Turn.applied_update_ids` and in the NPC's `update_history`, so every change can be traced to the turn that caused it.

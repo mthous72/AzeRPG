@@ -18,7 +18,7 @@ from app.domain.schemas import (
     RepairProposal,
     RepairProposalStatus,
 )
-from app.engine.turns import TurnContextError
+from app.engine.turn_errors import TurnContextError
 from app.repair.character_repair import CharacterRepairService
 from app.repair.mock import MockRepairProvider
 

@@ -4,7 +4,7 @@ import pytest
 
 from app.domain.schemas import Campaign, Character, CharacterRole, Memory, NPCState, Visibility
 from app.engine.campaign_context import CampaignContextLoader
-from app.engine.turns import TurnContextError
+from app.engine.turn_errors import TurnContextError
 from app.storage.characters import CharacterRepository
 from app.storage.database import Database
 

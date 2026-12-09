@@ -20,7 +20,7 @@ from app.domain.schemas import (
 )
 from app.engine.npc_state import NPCStateEngine
 from app.engine.rules import NarrativeCheckEngine
-from app.engine.turns import TurnGenerationError, invalid_update
+from app.engine.turn_errors import TurnGenerationError, invalid_update
 
 from .models import CampaignRecord
 from .repositories import CampaignRepository
