@@ -120,7 +120,7 @@ The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=
 
 Browsers have no local database, so the web build supports `backend` mode only. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
 
-The **Play**, **Characters** and **Journal** buttons on the home screen are still placeholders. Play a campaign from **New campaign** or **Resume campaign**.
+Play a campaign from **New campaign** or **Resume campaign** on the home screen.
 
 ## Configuration
 

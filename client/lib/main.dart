@@ -7,7 +7,6 @@ import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
 import 'screens/openrouter_settings_page.dart';
-import 'screens/outline_review_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'services/app_services.dart';
 import 'services/local_cache.dart';
@@ -19,6 +18,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await startApp();
 }
+
+const appTitle = 'AzeRPG';
+
+/// The theme shared by the app and its startup error screen.
+ThemeData appTheme() =>
+    ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true);
 
 /// Opens local storage and runs the app, or shows [StartupErrorApp] when
 /// storage cannot be opened.
@@ -45,10 +50,10 @@ class StartupErrorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AzeRPG',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+      title: appTitle,
+      theme: appTheme(),
       home: Scaffold(
-        appBar: AppBar(title: const Text('AzeRPG')),
+        appBar: AppBar(title: const Text(appTitle)),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -102,14 +107,11 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AzeRPG',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+      title: appTitle,
+      theme: appTheme(),
       home: CampaignsPage(services: _services),
       routes: {
         '/campaigns': (_) => CampaignsPage(services: _services),
-        '/play': (_) => const ShellPlaceholderPage(title: 'Play'),
-        '/characters': (_) => const ShellPlaceholderPage(title: 'Characters'),
-        '/journal': (_) => const ShellPlaceholderPage(title: 'Journal'),
         '/settings': (_) => _OpenRouterSettingsRoute(services: _services),
       },
     );
@@ -134,16 +136,60 @@ class CampaignsPage extends StatelessWidget {
 
   final AppServices services;
 
+  void _openCampaignSettings(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CampaignSettingsPage(
+        settingsRepository: services.settingsRepository,
+      ),
+    ));
+  }
+
+  void _openNewCampaign(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CampaignCreationPage(
+        apiClient: services.campaignApi,
+        characterGenerator: services.characterGenerator,
+        onCreated: (campaign) {
+          unawaited(CampaignListCache(services.cache).remember(campaign));
+          Navigator.of(context).pop();
+          _openConversation(context, campaign.id);
+        },
+      ),
+    ));
+  }
+
+  void _openConversation(BuildContext context, String campaignId) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ConversationPage(
+        campaignId: campaignId,
+        cache: services.cache,
+        streamClient: services.turnStream,
+      ),
+    ));
+  }
+
+  void _openResume(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ResumeCampaignPage(
+        apiClient: services.campaignApi,
+        cache: services.cache,
+        streamClient: services.turnStream,
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Creating and resuming campaigns need local storage.
+    final canStore = !services.storageUnavailable;
     return Scaffold(
-      appBar: AppBar(title: const Text('AzeRPG')),
+      appBar: AppBar(title: const Text(appTitle)),
       body: SingleChildScrollView(
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (services.storageUnavailable)
+              if (!canStore)
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
@@ -155,134 +201,27 @@ class CampaignsPage extends StatelessWidget {
                   ),
                 ),
               FilledButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => CampaignSettingsPage(
-                        settingsRepository: services.settingsRepository,
-                      ),
-                    ),
-                  );
-                },
+                onPressed: () => _openCampaignSettings(context),
                 child: const Text('Campaign settings'),
               ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: services.storageUnavailable
-                    ? null
-                    : () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => CampaignCreationPage(
-                              apiClient: services.campaignApi,
-                              characterGenerator: services.characterGenerator,
-                              onCreated: (campaign) {
-                                unawaited(CampaignListCache(services.cache)
-                                    .remember(campaign));
-                                Navigator.of(context).pop();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => ConversationPage(
-                                      campaignId: campaign.id,
-                                      cache: services.cache,
-                                      streamClient: services.turnStream,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        );
-                      },
+                onPressed: canStore ? () => _openNewCampaign(context) : null,
                 child: const Text('New campaign'),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: services.storageUnavailable
-                    ? null
-                    : () {
-                        Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => ResumeCampaignPage(
-                            apiClient: services.campaignApi,
-                            cache: services.cache,
-                            streamClient: services.turnStream,
-                          ),
-                        ));
-                      },
+                onPressed: canStore ? () => _openResume(context) : null,
                 child: const Text('Resume campaign'),
-              ),
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.of(context).pushNamed('/play');
-                },
-                child: const Text('Play'),
-              ),
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).pushNamed('/characters'),
-                child: const Text('Characters'),
-              ),
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).pushNamed('/journal'),
-                child: const Text('Journal'),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => OutlineReviewPage(
-                        acts: [
-                          OutlineAct(
-                            title: 'Example Act',
-                            purpose: 'Review a generated campaign outline.',
-                            scenes: [
-                              OutlineScene(
-                                title: 'First scene',
-                                objective: 'Establish the opening situation.',
-                                beats: [
-                                  OutlineBeat(
-                                    title: 'The first choice',
-                                    objective: 'Make a meaningful decision.',
-                                    playerSummary:
-                                        'A meaningful decision awaits.',
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
-                        onApprove: () {},
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('Review outline'),
-              ),
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.of(context).pushNamed('/settings');
-                },
+                onPressed: () => Navigator.of(context).pushNamed('/settings'),
                 child: const Text('OpenRouter settings'),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class ShellPlaceholderPage extends StatelessWidget {
-  const ShellPlaceholderPage({required this.title, super.key});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Text('$title is ready for the next implementation sprint.'),
       ),
     );
   }
