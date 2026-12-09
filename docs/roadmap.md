@@ -14,15 +14,15 @@ Markdown, JSON, and PNG import; validation; repair; provenance; NPC management.
 
 ## M3 — Living Campaign
 
-Campaign briefs, Acts, scenes, beats, outline review, adaptive progression, and pacing prompts.
+Campaign briefs, Acts, scenes, beats, outline review, adaptive progression, and pacing prompts, built in the client's engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). It starts with the engine port, local schema v4 and bundle format v2.
 
 ## M4 — Narrative Rules and Continuity
 
-Narrative checks, NPC state, memories, relationships, journal, timeline, recaps, and continuity warnings.
+Narrative checks, NPC state, memories, relationships, journal, timeline, recaps, and continuity warnings, built in the client's engine.
 
 ## M5 — Android Beta
 
-Offline read-only cache, reconnect handling, crash reporting, performance validation, staging deployment, and Android internal testing.
+Reconnect handling, crash reporting, performance validation, and Android internal testing. Local-first storage replaced the offline read-only cache; a staging deployment is needed only for the web build.
 
 ## M6 — MVP Release
 

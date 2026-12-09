@@ -26,7 +26,12 @@ settings are kept in the local database in every mode and sent with each new cam
 web build they cannot be saved and new campaigns use the engine defaults. Direct mode sends a
 plain narration prompt (director instructions and content boundaries as the system prompt; campaign,
 characters, the last 8 turns and the player action as user content). SX-5 context and NPC state
-proposals are backend features.
+proposals are backend features today.
+
+The campaign engine is moving to the device ([ADR-009](decisions/ADR-009-engine-on-device.md)).
+Once it is ported, `offline` mode runs the whole engine except model-written outlines and NPC
+proposals, `direct` mode runs all of it, and the Android and desktop apps drop `backend` mode. The
+web build keeps `backend` mode with the backend's engine as it stands.
 
 The Android APK is the supported standalone release target today. Desktop targets share
 the same offline-first client and are kept portable by avoiding platform-specific storage

@@ -15,3 +15,7 @@ Flutter provides a shared cross-platform UI while allowing Android-first polish.
 ## Consequences
 
 The backend must expose stable versioned APIs, and the client must handle streaming and offline read-only states explicitly.
+
+## Amendment: the engine runs on the device (2026-12-09)
+
+FastAPI remains the backend, but it now hosts the engine for the web build only. The Flutter client owns the campaign engine for Android and desktop, and those apps ship `offline` and `direct` modes only. See [ADR-009](ADR-009-engine-on-device.md).

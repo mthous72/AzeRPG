@@ -4,7 +4,7 @@ AzeRPG is an Android-first, AI-directed tabletop roleplaying app. A Flutter clie
 
 ## Current status
 
-The client plays complete campaigns in three provider modes, with local storage on Android and desktop. The backend runs campaigns, streamed turns, outlines, mechanics and NPC state. Both are covered by automated tests.
+The client plays complete campaigns in three provider modes, with local storage on Android and desktop. The backend runs campaigns, streamed turns, outlines, mechanics and NPC state. Both are covered by automated tests. The campaign engine is moving into the client, and the backend will serve only the web build ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)).
 
 GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK, Linux and web builds.
 
