@@ -167,7 +167,7 @@ class CharacterCardEditor extends ChangeNotifier {
   Map<CardField, String> get errors {
     final result = <CardField, String>{};
     final name = text(CardField.name).trim();
-    if (name.isEmpty || name == 'Unnamed character') {
+    if (isUnnamedCharacter(name)) {
       result[CardField.name] = 'Enter a character name.';
     } else if (name.length > 200) {
       result[CardField.name] = 'Use 200 characters or fewer.';
@@ -312,7 +312,7 @@ class CharacterCardEditor extends ChangeNotifier {
     final name = card.name;
     return (
       fields: {
-        CardField.name: name == 'Unnamed character' ? '' : name,
+        CardField.name: name == unnamedCharacter ? '' : name,
         CardField.description: card.description,
         for (final field in [
           CardField.aliases,
