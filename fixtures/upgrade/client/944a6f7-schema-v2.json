@@ -1,0 +1,38 @@
+{
+  "commit": "944a6f7",
+  "schema_version": 2,
+  "campaign_id": "1796844730228024",
+  "title": "The Sea Gate",
+  "character_ids": [
+    "1796844730212975",
+    "1796844730224025"
+  ],
+  "turns": [
+    {
+      "id": "1796844730234546",
+      "player_input": "I climb the lighthouse."
+    },
+    {
+      "id": "1796844730245353",
+      "player_input": "I ask Edrin about the ship."
+    },
+    {
+      "id": "1796844730251353",
+      "player_input": "I row out past the sea gate."
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "snapshot-1796844730234546",
+      "sequence": 1
+    },
+    {
+      "id": "snapshot-1796844730245353",
+      "sequence": 2
+    },
+    {
+      "id": "snapshot-1796844730251353",
+      "sequence": 3
+    }
+  ]
+}

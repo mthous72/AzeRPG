@@ -4,7 +4,7 @@
 Local → CI → Development → Staging → Android internal testing → Beta → Production
 ```
 
-Use separate configuration and data stores for each environment. AzeRPG does not own or deploy an OpenRouter credential; every user supplies their own key. Apply versioned migrations before application rollout and verify backups before production changes.
+Use separate configuration and data stores for each environment. AzeRPG does not own or deploy an OpenRouter credential; every user supplies their own key. Apply versioned migrations before application rollout and verify backups before production changes. Each release candidate adds its backend database, device database and campaign export to `fixtures/upgrade`, and the upgrade tests check that data from every earlier fixture still loads, restores and plays (see [fixtures/upgrade/README.md](../../fixtures/upgrade/README.md)).
 
 ## First-session release gate
 
