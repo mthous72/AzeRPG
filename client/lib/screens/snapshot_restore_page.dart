@@ -59,16 +59,26 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
         snapshotId: snapshot.id,
       );
       if (mounted) {
-        setState(() => _message = 'Snapshot restored successfully.');
+        setState(() {
+          _message = 'Restored to turn ${snapshot.sequence}.';
+          // Snapshots after the restored turn are gone; reload the list.
+          _snapshots = widget.apiClient.listSnapshots(widget.campaignId);
+        });
       }
-    } on CampaignApiException catch (error) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _message = 'Restore failed: ${error.message}');
+        setState(() => _message = 'Restore failed: ${_describe(error)}');
       }
     } finally {
       if (mounted) setState(() => _isRestoring = false);
     }
   }
+
+  /// A message safe to show the player: API errors carry their own text;
+  /// anything else (database, network, timeout) gets a generic one.
+  String _describe(Object? error) => error is CampaignApiException
+      ? error.message
+      : 'Something went wrong. Try again.';
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +92,9 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
           }
           if (snapshot.hasError) {
             return Center(
-              child: Text('Unable to load snapshots: ${snapshot.error}'),
+              child: Text(
+                'Unable to load snapshots: ${_describe(snapshot.error)}',
+              ),
             );
           }
           final snapshots = snapshot.data ?? const <CampaignSnapshot>[];

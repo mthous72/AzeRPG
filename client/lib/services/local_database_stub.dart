@@ -20,6 +20,5 @@ class LocalDatabase {
 
   Future<T?> getSetting<T>(String key) async => null;
 
-  Future<void> deleteCampaignItemsAfter(
-      String table, String campaignId, int sequence) async {}
+  Future<void> restoreCampaignTo(String campaignId, int sequence) async {}
 }
