@@ -1,7 +1,7 @@
 import pytest
 
 from app.domain.schemas import MechanicalChangeType, MechanicalState
-from app.engine.mechanics import MechanicalStateEngine
+from app.engine.mechanics import MechanicalChange, MechanicalStateEngine
 
 
 def state() -> MechanicalState:
@@ -80,3 +80,33 @@ def test_empty_metadata_and_original_state_are_safe() -> None:
     assert original.hit_points_current == 8
     assert not original.audit_history
     assert updated.hit_points_current == 7
+
+
+@pytest.mark.parametrize(
+    ("change", "hit_points", "conditions"),
+    [
+        (MechanicalChange(MechanicalChangeType.DAMAGE, "trap", "Spikes.", amount=3), 5, []),
+        (MechanicalChange(MechanicalChangeType.HEALING, "spell", "Cure.", amount=5), 10, []),
+        (
+            MechanicalChange(
+                MechanicalChangeType.CONDITION_ADDED, "npc", "Venom.", condition="poisoned"
+            ),
+            8,
+            ["poisoned"],
+        ),
+    ],
+)
+def test_apply_handles_every_change_type(
+    change: MechanicalChange, hit_points: int, conditions: list[str]
+) -> None:
+    result = MechanicalStateEngine().apply(state(), change)
+
+    assert result.hit_points_current == hit_points
+    assert result.conditions == conditions
+    assert result.audit_history[-1].change_type == change.change_type
+
+
+def test_apply_rejects_a_condition_change_without_a_condition() -> None:
+    change = MechanicalChange(MechanicalChangeType.CONDITION_REMOVED, "npc", "Cured.")
+    with pytest.raises(ValueError, match="condition is required"):
+        MechanicalStateEngine().apply(state(), change)

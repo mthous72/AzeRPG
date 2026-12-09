@@ -1,13 +1,12 @@
 import json
 import logging
-import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import UUID, uuid4
 
 from app.domain.errors import ConflictError, DomainError, UnavailableError
 from app.domain.schemas import Campaign, NPCStateUpdates, Turn, TurnProposal
-from app.observability import log_event
+from app.observability import logged_outcome
 from app.providers.protocol import LLMProvider, ProviderError, TurnPrompt
 
 logger = logging.getLogger("azerpg.turns")
@@ -282,30 +281,16 @@ class TurnGenerator:
         Logs one ``turn_generation`` event when the turn ends, with its
         outcome, error code and duration, and nothing the player or model wrote.
         """
-        started = time.perf_counter()
-        outcome = "cancelled"
-        error_code: str | None = None
-        try:
+        with logged_outcome(
+            logger,
+            "turn_generation",
+            coded=TurnGenerationError,
+            unexpected_code="turn_unexpected",
+            operation="turn",
+            provider=type(self.provider).__name__,
+        ):
             async for text in self._generate(campaign, player_input, turn_id):
                 yield text
-            outcome = "ok"
-        except TurnGenerationError as exc:
-            outcome, error_code = "error", exc.code
-            raise
-        except Exception:
-            outcome, error_code = "error", "turn_unexpected"
-            raise
-        finally:
-            log_event(
-                logger,
-                "turn_generation",
-                level=logging.INFO if outcome == "ok" else logging.WARNING,
-                operation="turn",
-                provider=type(self.provider).__name__,
-                outcome=outcome,
-                error_code=error_code,
-                duration_ms=round((time.perf_counter() - started) * 1000, 1),
-            )
 
     async def _generate(
         self, campaign: Campaign, player_input: str, turn_id: UUID | None

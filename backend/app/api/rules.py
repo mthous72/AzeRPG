@@ -2,7 +2,6 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from app.domain.errors import InvalidInputError
 from app.domain.schemas import (
     MechanicalChangeType,
     MechanicalState,
@@ -11,7 +10,7 @@ from app.domain.schemas import (
     RuleCheckResult,
     Source,
 )
-from app.engine.mechanics import MechanicalStateEngine
+from app.engine.mechanics import MechanicalChange, MechanicalStateEngine
 from app.engine.rules import NarrativeCheckEngine
 
 
@@ -31,37 +30,15 @@ router = APIRouter(tags=["rules"])
 async def apply_mechanical_change(
     request: MechanicalChangeRequest,
 ) -> MechanicalState:
-    engine = MechanicalStateEngine()
-    # The engine's InvalidInputError for an impossible change is a 422.
-    if request.change_type == MechanicalChangeType.DAMAGE:
-        return engine.damage(
-            request.state,
-            request.amount,
-            source=request.source,
-            reason=request.reason,
-        )
-    if request.change_type == MechanicalChangeType.HEALING:
-        return engine.heal(
-            request.state,
-            request.amount,
-            source=request.source,
-            reason=request.reason,
-        )
-    if request.condition is None:
-        raise InvalidInputError("condition is required for condition changes")
-    if request.change_type == MechanicalChangeType.CONDITION_ADDED:
-        return engine.add_condition(
-            request.state,
-            request.condition,
-            source=request.source,
-            reason=request.reason,
-        )
-    return engine.remove_condition(
-        request.state,
-        request.condition,
+    change = MechanicalChange(
+        change_type=request.change_type,
         source=request.source,
         reason=request.reason,
+        amount=request.amount,
+        condition=request.condition,
     )
+    # The engine's InvalidInputError for an impossible change is a 422.
+    return MechanicalStateEngine().apply(request.state, change)
 
 
 @router.post("/api/v1/rules/check", response_model=RuleCheckResult)

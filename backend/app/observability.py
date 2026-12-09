@@ -17,6 +17,8 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 from uuid import uuid4
@@ -93,6 +95,47 @@ def log_event(
     """Log a structured event. Pass only numbers and fixed identifiers as fields."""
 
     logger.log(level, event, extra={"event_fields": {"event": event, **fields}})
+
+
+@contextmanager
+def logged_outcome(
+    logger: logging.Logger,
+    event: str,
+    *,
+    coded: type[Exception],
+    unexpected_code: str,
+    details: Callable[[], dict[str, Any]] | None = None,
+    **fields: Any,
+) -> Iterator[None]:
+    """Log one `event` when the block ends, with its outcome, error code and duration.
+
+    The outcome is "ok", "error" or, when the block is closed or cancelled
+    before it finishes, "cancelled". An error of type `coded` reports its own
+    ``code``; any other error reports `unexpected_code`. `details` is called
+    at the end for fields that are only known then. Errors are re-raised.
+    """
+    started = time.perf_counter()
+    outcome = "cancelled"
+    error_code: str | None = None
+    try:
+        yield
+        outcome = "ok"
+    except Exception as exc:
+        outcome = "error"
+        error_code = getattr(exc, "code", None) if isinstance(exc, coded) else None
+        error_code = error_code or unexpected_code
+        raise
+    finally:
+        log_event(
+            logger,
+            event,
+            level=logging.INFO if outcome == "ok" else logging.WARNING,
+            **fields,
+            **(details() if details else {}),
+            outcome=outcome,
+            error_code=error_code,
+            duration_ms=round((time.perf_counter() - started) * 1000, 1),
+        )
 
 
 def configure_logging(level: str) -> None:
