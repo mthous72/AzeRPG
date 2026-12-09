@@ -1,0 +1,125 @@
+// AppServices builds each client once and decides per mode what the pages
+// get (#152).
+import 'dart:convert';
+
+import 'package:azerpg_client/main.dart';
+import 'package:azerpg_client/screens/campaign_creation_page.dart';
+import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/campaign_api_client.dart';
+import 'package:azerpg_client/services/character_generator.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/secure_key_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _FakeGenerator implements CharacterGenerator {
+  final concepts = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> generate(
+      {required String role, required String concept}) async {
+    concepts.add(concept);
+    return {
+      'name': 'Ilse',
+      'description': 'A lighthouse keeper.',
+      'role': role
+    };
+  }
+}
+
+AppServices _services(ProviderMode mode) =>
+    AppServices(mode: mode, keyStore: InMemorySecureKeyStore());
+
+void main() {
+  group('AppServices', () {
+    test('builds each client once', () {
+      final services = _services(ProviderMode.direct);
+
+      expect(identical(services.campaignApi, services.campaignApi), isTrue);
+      expect(identical(services.turnStream, services.turnStream), isTrue);
+      expect(identical(services.openRouterClient, services.openRouterClient),
+          isTrue);
+      services.close();
+    });
+
+    test('offers character generation only when a provider is used', () {
+      expect(_services(ProviderMode.offline).characterGenerator, isNull);
+      expect(_services(ProviderMode.direct).characterGenerator, isNotNull);
+      expect(_services(ProviderMode.backend).characterGenerator, isNotNull);
+    });
+
+    test('local modes without a database report storage as unavailable', () {
+      expect(_services(ProviderMode.offline).storageUnavailable, isTrue);
+      expect(_services(ProviderMode.backend).storageUnavailable, isFalse);
+      expect(_services(ProviderMode.backend).campaignStorage, isNull);
+    });
+  });
+
+  testWidgets('the app hands its services to the home page', (tester) async {
+    final services = _services(ProviderMode.backend);
+
+    await tester.pumpWidget(AzeRpgApp(services: services));
+
+    final page = tester.widget<CampaignsPage>(find.byType(CampaignsPage));
+    expect(identical(page.services, services), isTrue);
+  });
+
+  group('CharacterSetupPage', () {
+    CampaignApiClient api() => CampaignApiClient(
+        baseUrl: 'http://test',
+        httpClient: MockClient((_) async => http.Response('', 404)));
+
+    testWidgets('hides Generate with LLM without a generator', (tester) async {
+      await tester.pumpWidget(
+          MaterialApp(home: CharacterSetupPage(api: api(), role: 'npc')));
+
+      expect(find.text('Generate with LLM'), findsNothing);
+      expect(find.text('Randomize'), findsOneWidget);
+    });
+
+    testWidgets('generates through the given generator', (tester) async {
+      final generator = _FakeGenerator();
+      await tester.pumpWidget(MaterialApp(
+          home: CharacterSetupPage(
+              api: api(), role: 'npc', generator: generator)));
+
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Description'), 'keeps the light');
+      await tester.tap(find.text('Generate with LLM'));
+      await tester.pumpAndSettle();
+
+      expect(generator.concepts, ['keeps the light']);
+      expect(find.widgetWithText(TextField, 'Ilse'), findsOneWidget);
+    });
+  });
+
+  test('OpenRouterCharacterGenerator reads a fenced JSON reply', () async {
+    final keyStore = InMemorySecureKeyStore();
+    await keyStore.writeOpenRouterKey('sk-or-v1-test');
+    final client = OpenRouterClient(
+      keyStore: keyStore,
+      httpClient: MockClient((_) async => http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': '```json\n{"name": "Ilse", "role": "user"}\n```'
+                }
+              }
+            ]
+          }),
+          200)),
+    );
+
+    final character = await OpenRouterCharacterGenerator(client)
+        .generate(role: 'npc', concept: 'keeps the light');
+
+    expect(character['name'], 'Ilse');
+    expect(character['role'], 'npc');
+    expect(character['provenance'],
+        {'source_format': 'generated', 'generator': 'openrouter_direct'});
+  });
+}
