@@ -201,16 +201,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.llm_provider = (
         MockLLMProvider("The shrine glows.", chunk_size=12)
         if settings.provider_mode == "mock"
-        else OpenRouterLLMProvider(
-            settings.openrouter_api_key,
-            base_url=settings.openrouter_base_url,
-            model=settings.openrouter_model,
-            temperature=settings.openrouter_temperature,
-            max_output_tokens=settings.openrouter_max_output_tokens,
-            timeout=settings.openrouter_timeout,
-            retries=settings.openrouter_retries,
-            mode=settings.provider_mode,
-        )
+        else OpenRouterLLMProvider.from_settings(settings, settings.openrouter_api_key)
         if settings.openrouter_api_key
         else None
     )
@@ -224,11 +215,43 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
     app.include_router(character_router(get_session))
 
+    SessionDep = Annotated[Session, Depends(get_session)]
+
     def find_campaign(campaign_id: UUID, session: Session) -> Campaign:
         campaign = CampaignRepository(session).get(campaign_id)
         if campaign is None:
             raise HTTPException(status_code=404, detail="campaign not found")
         return campaign
+
+    def campaign_or_404(campaign_id: UUID, session: SessionDep) -> Campaign:
+        return find_campaign(campaign_id, session)
+
+    # The campaign named in the path, or a 404 before the route body runs.
+    CampaignDep = Annotated[Campaign, Depends(campaign_or_404)]
+
+    def outline_or_404(session: Session, campaign_id: UUID, version: int) -> OutlineDraft:
+        draft = OutlineRepository(session).get(campaign_id, version)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="outline version not found")
+        return draft
+
+    async def ensure_sx5() -> None:
+        """Load (and cache) the SX-5 framework, or answer 503.
+
+        The first fetch of a remote source is blocking I/O, so it runs in a
+        worker thread instead of stalling the event loop.
+        """
+        try:
+            await asyncio.to_thread(load_sx5, settings.sx5_source_url, settings.sx5_sha256)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail="SX-5 framework is unavailable") from exc
+
+    def bump_prompt_version(campaign: Campaign, settings_update: CampaignPromptSettings) -> Campaign:
+        """Save `settings_update` as the campaign's next prompt-settings version."""
+        next_settings = settings_update.model_copy(
+            update={"prompt_version": campaign.prompt_settings.prompt_version + 1}
+        )
+        return campaign.model_copy(update={"prompt_settings": next_settings})
 
     @app.get("/api/v1/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
@@ -237,7 +260,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     @app.post("/api/v1/campaigns", response_model=Campaign, status_code=201)
     async def create_campaign(
         request: CreateCampaignRequest,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
     ) -> Campaign:
         characters = CharacterRepository(session)
         user_character = characters.get(request.user_character_id)
@@ -263,7 +286,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
     @app.get("/api/v1/campaigns", response_model=list[CampaignSummaryResponse])
     async def list_campaigns(
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
     ) -> list[CampaignSummaryResponse]:
         return [
             CampaignSummaryResponse(id=campaign.id, title=campaign.title)
@@ -271,11 +294,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
         ]
 
     @app.get("/api/v1/campaigns/{campaign_id}", response_model=Campaign)
-    async def get_campaign(
-        campaign_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
-    ) -> Campaign:
-        return find_campaign(campaign_id, session)
+    async def get_campaign(campaign: CampaignDep) -> Campaign:
+        return campaign
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/snapshots",
@@ -284,9 +304,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     )
     async def create_snapshot(
         campaign_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        campaign: CampaignDep,
     ) -> Snapshot:
-        campaign = find_campaign(campaign_id, session)
         turns = TurnRepository(session).list_for_campaign(campaign_id)
         # The campaign record carries NPC state; outlines carry beat status.
         state = {
@@ -311,9 +331,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     )
     async def list_snapshots(
         campaign_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> list[Snapshot]:
-        find_campaign(campaign_id, session)
         return SnapshotRepository(session).list_for_campaign(campaign_id)
 
     @app.post(
@@ -323,9 +343,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def restore_snapshot(
         campaign_id: UUID,
         snapshot_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> Campaign:
-        find_campaign(campaign_id, session)
         snapshot = SnapshotRepository(session).get(snapshot_id)
         if snapshot is None or snapshot.campaign_id != campaign_id:
             raise HTTPException(status_code=404, detail="snapshot not found")
@@ -340,13 +360,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def update_prompt_settings(
         campaign_id: UUID,
         settings_update: CampaignPromptSettings,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        campaign: CampaignDep,
     ) -> Campaign:
-        campaign = find_campaign(campaign_id, session)
-        next_settings = settings_update.model_copy(
-            update={"prompt_version": campaign.prompt_settings.prompt_version + 1}
-        )
-        updated = campaign.model_copy(update={"prompt_settings": next_settings})
+        updated = bump_prompt_version(campaign, settings_update)
         CampaignRepository(session).save(updated)
         return updated
 
@@ -357,15 +374,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def preview_prompt(
         campaign_id: UUID,
         request: PromptPreviewRequest,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        campaign: CampaignDep,
     ) -> PromptPreviewResponse:
-        campaign = find_campaign(campaign_id, session)
-        try:
-            await asyncio.to_thread(load_sx5, settings.sx5_source_url, settings.sx5_sha256)
-        except (OSError, ValueError) as exc:
-            raise HTTPException(
-                status_code=503, detail="SX-5 framework is unavailable"
-            ) from exc
+        await ensure_sx5()
         try:
             context = CampaignContextLoader(CharacterRepository(session)).load(
                 campaign, request.scene, request.beat
@@ -403,9 +415,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     @app.get("/api/v1/campaigns/{campaign_id}/turns", response_model=list[TurnHistoryResponse])
     async def list_turns(
         campaign_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> list[TurnHistoryResponse]:
-        find_campaign(campaign_id, session)
         return [
             TurnHistoryResponse(id=turn.id, player_input=turn.player_input, narration=turn.narration)
             for turn in TurnRepository(session).list_for_campaign(campaign_id)
@@ -418,9 +430,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def generate_recap(
         campaign_id: UUID,
         request: RecapRequest,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        campaign: CampaignDep,
     ) -> SessionRecap:
-        campaign = find_campaign(campaign_id, session)
         authoritative_turns = TurnRepository(session).list_for_campaign(campaign_id)
         return ContinuityGenerator().generate(
             campaign,
@@ -435,9 +447,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     )
     async def list_rule_outcomes(
         campaign_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> list[RuleCheckResult]:
-        find_campaign(campaign_id, session)
         return TurnRepository(session).list_rule_outcomes(campaign_id)
 
     @app.post(
@@ -447,9 +459,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def update_primary_npc_state(
         campaign_id: UUID,
         proposal: NPCStateUpdateProposal,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        campaign: CampaignDep,
     ) -> Campaign:
-        campaign = find_campaign(campaign_id, session)
         current = campaign.primary_npc_state or NPCState(
             character_id=campaign.primary_npc_id
         )
@@ -510,7 +522,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         campaign_id: UUID,
         request: TurnRequest,
         http_request: Request,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
     ) -> StreamingResponse:
         campaign = find_campaign(campaign_id, session)
         request_body = await http_request.json()
@@ -536,18 +548,11 @@ def create_app(database_url: str | None = None) -> FastAPI:
                     yield f"event: complete\ndata: {json.dumps({'turn_id': str(stored.id)})}\n\n"
 
                 return StreamingResponse(replay(), media_type="text/event-stream")
-        try:
-            # Warm the SX-5 cache in a worker thread: the first fetch of a remote
-            # source is blocking I/O and must not stall the event loop. The
-            # prompt builder below then reads the cached framework.
-            await asyncio.to_thread(load_sx5, settings.sx5_source_url, settings.sx5_sha256)
-        except (OSError, ValueError) as exc:
-            raise HTTPException(
-                status_code=503, detail="SX-5 framework is unavailable"
-            ) from exc
+        # Warm the SX-5 cache; the prompt builder below reads the cached framework.
+        await ensure_sx5()
         provider: LLMProvider | None = app.state.llm_provider
         if settings.provider_mode == "backend":
-            if settings.environment in {"production", "prod"} and http_request.url.scheme != "https":
+            if settings.is_production and http_request.url.scheme != "https":
                 raise HTTPException(status_code=400, detail="Backend provider mode requires TLS")
             user_key = http_request.headers.get("X-OpenRouter-Key", "").strip()
             if not user_key:
@@ -555,16 +560,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             if not OPENROUTER_KEY_SHAPE.fullmatch(user_key):
                 # Never echo the value: it may still be a real key, mistyped.
                 raise HTTPException(status_code=400, detail="OpenRouter key is malformed")
-            provider = OpenRouterLLMProvider(
-                user_key,
-                base_url=settings.openrouter_base_url,
-                model=settings.openrouter_model,
-                temperature=settings.openrouter_temperature,
-                max_output_tokens=settings.openrouter_max_output_tokens,
-                timeout=settings.openrouter_timeout,
-                retries=settings.openrouter_retries,
-                mode=settings.provider_mode,
-            )
+            provider = OpenRouterLLMProvider.from_settings(settings, user_key)
         if provider is None:
             raise HTTPException(status_code=503, detail="OpenRouter is not configured")
 
@@ -710,9 +706,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def pacing_suggestion(
         campaign_id: UUID,
         request: PacingSuggestionRequest,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> PacingSuggestion | None:
-        find_campaign(campaign_id, session)
         return PacingSuggestionEngine().suggest(request.scene, request.beat)
 
     @app.post(
@@ -722,9 +718,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def generate_outline(
         campaign_id: UUID,
         request: OutlineGenerationRequest,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        campaign: CampaignDep,
     ) -> OutlineDraft:
-        campaign = find_campaign(campaign_id, session)
         outline_request = OutlineRequest(
             campaign_id=campaign_id,
             mode=request.mode,
@@ -768,9 +764,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     )
     async def list_outlines(
         campaign_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> list[OutlineDraft]:
-        find_campaign(campaign_id, session)
         return OutlineRepository(session).list_for_campaign(campaign_id)
 
     @app.get(
@@ -780,13 +776,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def get_outline(
         campaign_id: UUID,
         version: int,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> OutlineDraft:
-        find_campaign(campaign_id, session)
-        draft = OutlineRepository(session).get(campaign_id, version)
-        if draft is None:
-            raise HTTPException(status_code=404, detail="outline version not found")
-        return draft
+        return outline_or_404(session, campaign_id, version)
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/outlines/{version}/review",
@@ -796,13 +789,11 @@ def create_app(database_url: str | None = None) -> FastAPI:
         campaign_id: UUID,
         version: int,
         request: OutlineReviewRequest,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> OutlineDraft:
-        find_campaign(campaign_id, session)
         repository = OutlineRepository(session)
-        draft = repository.get(campaign_id, version)
-        if draft is None:
-            raise HTTPException(status_code=404, detail="outline version not found")
+        draft = outline_or_404(session, campaign_id, version)
         if request.status not in {OutlineReviewStatus.ACCEPTED, OutlineReviewStatus.REJECTED}:
             raise HTTPException(status_code=422, detail="review must accept or reject a draft")
         reviewed = draft.model_copy(
@@ -829,13 +820,11 @@ def create_app(database_url: str | None = None) -> FastAPI:
         version: int,
         beat_id: UUID,
         request: BeatTransitionRequest,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        _campaign: CampaignDep,
     ) -> OutlineDraft:
-        find_campaign(campaign_id, session)
         repository = OutlineRepository(session)
-        draft = repository.get(campaign_id, version)
-        if draft is None:
-            raise HTTPException(status_code=404, detail="outline version not found")
+        draft = outline_or_404(session, campaign_id, version)
         beat = next((item for item in draft.beats if item.id == beat_id), None)
         if beat is None:
             raise HTTPException(status_code=404, detail="beat not found")
@@ -867,13 +856,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
     )
     async def reset_prompt_settings(
         campaign_id: UUID,
-        session: Annotated[Session, Depends(get_session)],
+        session: SessionDep,
+        campaign: CampaignDep,
     ) -> Campaign:
-        campaign = find_campaign(campaign_id, session)
-        reset = CampaignPromptSettings(
-            prompt_version=campaign.prompt_settings.prompt_version + 1,
-        )
-        updated = campaign.model_copy(update={"prompt_settings": reset})
+        updated = bump_prompt_version(campaign, CampaignPromptSettings())
         CampaignRepository(session).save(updated)
         return updated
 

@@ -25,14 +25,15 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @property
+    def is_production(self) -> bool:
+        return self.environment in {"production", "prod"}
+
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
         if self.provider_mode not in {"direct", "backend", "mock"}:
             raise ValueError("AZERPG_PROVIDER_MODE must be 'direct', 'backend', or 'mock'")
-        if (
-            self.environment in {"production", "prod"}
-            and (not self.sx5_source_url or not self.sx5_sha256)
-        ):
+        if self.is_production and (not self.sx5_source_url or not self.sx5_sha256):
             raise ValueError(
                 "AZERPG_SX5_SOURCE_URL and AZERPG_SX5_SHA256 are required in production"
             )
