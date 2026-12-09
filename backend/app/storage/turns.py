@@ -24,6 +24,10 @@ class TurnRepository:
             self.session.commit()
         return turn
 
+    def get(self, turn_id: UUID) -> Turn | None:
+        record = self.session.get(TurnRecord, str(turn_id))
+        return None if record is None else Turn.model_validate(record.payload)
+
     @staticmethod
     def records_for(turn: Turn) -> list[TurnRecord | RuleOutcomeRecord]:
         """Build the turn row and one rule-outcome row per rules result."""

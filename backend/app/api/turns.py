@@ -1,7 +1,5 @@
 """Turns: the streamed turn, turn history, recaps and rule outcomes."""
 
-import hashlib
-import json
 import logging
 import re
 from collections.abc import AsyncIterator
@@ -10,8 +8,6 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import update
-from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import (
     CampaignDep,
@@ -20,29 +16,26 @@ from app.api.deps import (
     ensure_sx5,
     find_campaign,
 )
+from app.api.sse import complete_event, error_event, state_event, text_event
+from app.config import Settings
 from app.domain.schemas import (
     Beat,
     NarrativeCheckRequest,
-    NPCProposalStatus,
-    NPCState,
-    NPCStateUpdateProposal,
     RuleCheckResult,
     Scene,
     SessionRecap,
     Turn,
-    TurnOutcome,
 )
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.continuity import ContinuityGenerator
-from app.engine.npc_state import NPCStateEngine
-from app.engine.rules import NarrativeCheckEngine
 from app.engine.turns import TurnGenerationError, TurnGenerator
 from app.providers.openrouter import OpenRouterLLMProvider
 from app.providers.protocol import LLMProvider
 from app.storage.characters import CharacterRepository
-from app.storage.models import CampaignRecord, TurnRecord
-from app.storage.repositories import (
-    CampaignRepository,
+from app.storage.turn_application import (
+    TurnApplicationService,
+    is_same_request,
+    request_fingerprint,
 )
 from app.storage.turns import TurnRepository
 
@@ -118,6 +111,40 @@ async def list_rule_outcomes(
     return TurnRepository(session).list_rule_outcomes(campaign_id)
 
 
+def select_provider(http_request: Request, settings: Settings) -> LLMProvider:
+    """The provider for this turn: the player's own OpenRouter key in backend
+    mode, otherwise the server's configured provider."""
+    if settings.provider_mode != "backend":
+        provider: LLMProvider | None = http_request.app.state.llm_provider
+        if provider is None:
+            raise HTTPException(status_code=503, detail="OpenRouter is not configured")
+        return provider
+    if settings.is_production and http_request.url.scheme != "https":
+        raise HTTPException(status_code=400, detail="Backend provider mode requires TLS")
+    user_key = http_request.headers.get("X-OpenRouter-Key", "").strip()
+    if not user_key:
+        raise HTTPException(status_code=401, detail="OpenRouter key is required")
+    if not OPENROUTER_KEY_SHAPE.fullmatch(user_key):
+        # Never echo the value: it may still be a real key, mistyped.
+        raise HTTPException(status_code=400, detail="OpenRouter key is malformed")
+    return OpenRouterLLMProvider.from_settings(settings, user_key)
+
+
+def outcome_summary(turn: Turn) -> list[str]:
+    """What the turn changed, in words the player sees after the narration."""
+    outcomes: list[str] = []
+    if turn.applied_update_ids:
+        outcomes.append(f"Applied state updates: {len(turn.applied_update_ids)}")
+    if turn.rules_results:
+        outcomes.append(f"Resolved deterministic rules: {len(turn.rules_results)}")
+    return outcomes
+
+
+async def replay(turn: Turn) -> AsyncIterator[str]:
+    yield text_event(turn.narration)
+    yield complete_event(turn.id)
+
+
 @router.post("/api/v1/campaigns/{campaign_id}/turns/stream")
 async def stream_turn(
     campaign_id: UUID,
@@ -127,132 +154,31 @@ async def stream_turn(
     settings: SettingsDep,
 ) -> StreamingResponse:
     campaign = find_campaign(campaign_id, session)
-    request_body = await http_request.json()
-    request_body.pop("turn_id", None)
-    request_fingerprint = hashlib.sha256(
-        json.dumps(request_body, sort_keys=True).encode()
-    ).hexdigest()
+    fingerprint = request_fingerprint(await http_request.json())
+    turns = TurnRepository(session)
     if request.turn_id is not None:
-        existing = session.get(TurnRecord, str(request.turn_id))
-        if existing is not None:
-            stored = Turn.model_validate(existing.payload)
-            if (
-                stored.campaign_id != campaign_id
-                or (stored.request_fingerprint is not None
-                    and stored.request_fingerprint != request_fingerprint)
-                or (stored.request_fingerprint is None
-                    and stored.player_input != request.player_input.strip())
-            ):
-                raise HTTPException(status_code=409, detail="Turn ID was already used for a different action")
-
-            async def replay() -> AsyncIterator[str]:
-                yield f"data: {json.dumps({'text': stored.narration})}\n\n"
-                yield f"event: complete\ndata: {json.dumps({'turn_id': str(stored.id)})}\n\n"
-
-            return StreamingResponse(replay(), media_type="text/event-stream")
+        stored = turns.get(request.turn_id)
+        if stored is not None:
+            if not is_same_request(stored, campaign_id, fingerprint, request.player_input):
+                raise HTTPException(
+                    status_code=409, detail="Turn ID was already used for a different action"
+                )
+            return StreamingResponse(replay(stored), media_type="text/event-stream")
     # Warm the SX-5 cache; the prompt builder below reads the cached framework.
     await ensure_sx5(settings)
-    provider: LLMProvider | None = http_request.app.state.llm_provider
-    if settings.provider_mode == "backend":
-        if settings.is_production and http_request.url.scheme != "https":
-            raise HTTPException(status_code=400, detail="Backend provider mode requires TLS")
-        user_key = http_request.headers.get("X-OpenRouter-Key", "").strip()
-        if not user_key:
-            raise HTTPException(status_code=401, detail="OpenRouter key is required")
-        if not OPENROUTER_KEY_SHAPE.fullmatch(user_key):
-            # Never echo the value: it may still be a real key, mistyped.
-            raise HTTPException(status_code=400, detail="OpenRouter key is malformed")
-        provider = OpenRouterLLMProvider.from_settings(settings, user_key)
-    if provider is None:
-        raise HTTPException(status_code=503, detail="OpenRouter is not configured")
+    provider = select_provider(http_request, settings)
 
-    def apply_turn(turn: Turn) -> Turn:
-        # apply_turn_locked holds the campaign write lock; release it on
-        # every failure so a bad proposal cannot block later turns.
-        try:
-            return apply_turn_locked(turn)
-        except BaseException:
-            session.rollback()
-            raise
-
-    def apply_turn_locked(turn: Turn) -> Turn:
-        # Acquire a write lock before reading state, so concurrent turns
-        # apply to the latest campaign and commit together with their turn.
-        session.execute(
-            update(CampaignRecord)
-            .where(CampaignRecord.id == str(campaign_id))
-            .values(id=CampaignRecord.id)
-        )
-        session.expire_all()
-        existing_turn = session.get(TurnRecord, str(turn.id))
-        if existing_turn is not None:
-            stored = Turn.model_validate(existing_turn.payload)
-            if (stored.campaign_id != campaign_id
-                    or stored.request_fingerprint != request_fingerprint):
-                session.rollback()
-                raise TurnGenerationError(
-                    "Turn ID was already used for a different action",
-                    code="turn_id_conflict",
-                )
-            session.rollback()
-            return stored
-        current_campaign = find_campaign(campaign_id, session)
-        current_state = current_campaign.primary_npc_state or NPCState(
-            character_id=current_campaign.primary_npc_id
-        )
-        next_state = current_state
-        applied_update_ids: list[UUID] = []
-        for turn_proposal in turn.proposed_updates:
-            if turn_proposal.type != "npc_state":
-                continue
-            npc_proposal = NPCStateUpdateProposal(
-                updates=turn_proposal.payload,
-                source=turn_proposal.source,
-                reason=turn_proposal.reason or "accepted turn outcome",
-                status=NPCProposalStatus.APPROVED,
-            )
-            next_state = NPCStateEngine().apply(next_state, npc_proposal)
-            applied_update_ids.append(npc_proposal.id)
-        rule_results = [
-            NarrativeCheckEngine().resolve(check) for check in request.rule_checks
-        ]
-        finalized_turn = turn.model_copy(
-            update={
-                "applied_update_ids": applied_update_ids,
-                "request_fingerprint": request_fingerprint,
-                "rules_results": rule_results,
-                # Validated models, so each outcome gets its id once and the
-                # id is persisted; raw dicts would get a new id on every load.
-                "outcomes": [
-                    TurnOutcome(
-                        kind="rule_check",
-                        payload=result.model_dump(mode="json"),
-                    )
-                    for result in rule_results
-                ],
-            }
-        )
-        try:
-            # Insert first so a duplicate id cannot commit campaign changes.
-            TurnRepository(session).save(finalized_turn, commit=False)
-            session.flush()
-            CampaignRepository(session).save(
-                current_campaign.model_copy(update={"primary_npc_state": next_state}),
-                commit=False,
-            )
-            session.commit()
-        except (IntegrityError, ValueError) as exc:
-            session.rollback()
-            raise TurnGenerationError(
-                "This turn is already being processed; reload to recover",
-                code="turn_in_progress",
-            ) from exc
-        return finalized_turn
-
+    application = TurnApplicationService(
+        session,
+        campaign_id,
+        fingerprint=fingerprint,
+        player_input=request.player_input,
+        rule_checks=request.rule_checks,
+    )
     generator = TurnGenerator(
         provider,
-        lambda turn: TurnRepository(session).save(turn),
-        apply_turn=apply_turn,
+        turns.save,
+        apply_turn=application.apply,
         prompt_builder=lambda campaign, player_input: (
             CampaignContextLoader(CharacterRepository(session))
             .load(campaign, request.scene, request.beat)
@@ -267,33 +193,20 @@ async def stream_turn(
     async def events() -> AsyncIterator[str]:
         try:
             async for chunk in generator.stream(campaign, request.player_input, turn_id):
-                yield f"data: {json.dumps({'text': chunk})}\n\n"
-            turns = TurnRepository(session).list_for_campaign(campaign_id)
-            turn = next((item for item in turns if item.id == turn_id), None)
-            if turn is not None:
-                outcomes: list[str] = []
-                if turn.applied_update_ids:
-                    outcomes.append(
-                        f"Applied state updates: {len(turn.applied_update_ids)}"
-                    )
-                if turn.rules_results:
-                    outcomes.append(
-                        f"Resolved deterministic rules: {len(turn.rules_results)}"
-                    )
-                if outcomes:
-                    yield f"data: {json.dumps({'text': '__AZERPG_STATE__:' + '; '.join(outcomes)})}\n\n"
-            yield f"event: complete\ndata: {json.dumps({'turn_id': str(turn_id)})}\n\n"
+                yield text_event(chunk)
+            saved = turns.get(turn_id)
+            if saved is not None and (outcomes := outcome_summary(saved)):
+                yield state_event(outcomes)
+            yield complete_event(turn_id)
         except TurnGenerationError as exc:
             session.rollback()
-            yield generator.error_event(str(exc), exc.code)
+            yield error_event(str(exc), exc.code)
         except Exception:
             # Never end the stream silently: the client needs an error
             # event to recover. Details stay in the server log.
             session.rollback()
             logger.exception("turn stream failed unexpectedly")
-            yield generator.error_event(
-                "The turn could not be completed; try again", "turn_unexpected"
-            )
+            yield error_event("The turn could not be completed; try again", "turn_unexpected")
 
     return StreamingResponse(
         events(),

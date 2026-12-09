@@ -338,8 +338,3 @@ class TurnGenerator:
             raise TurnGenerationError(
                 "The model returned an invalid turn update", code="model_invalid_update"
             ) from exc
-
-    @staticmethod
-    def error_event(message: str, code: str | None = None) -> str:
-        payload = {"error": message} if code is None else {"error": message, "code": code}
-        return f"event: error\ndata: {json.dumps(payload)}\n\n"

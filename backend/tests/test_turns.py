@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 from factories import ScriptedProvider
 
+from app.api.sse import error_event
 from app.domain.schemas import Campaign
 from app.engine.turns import TurnGenerationError, TurnGenerator, parse_provider_response
 
@@ -44,7 +45,7 @@ async def test_turn_generator_does_not_persist_failed_generation() -> None:
 
 
 def test_error_event_is_client_readable() -> None:
-    event = TurnGenerator.error_event("turn generation failed")
+    event = error_event("turn generation failed")
     assert event.startswith("event: error")
     assert json.loads(event.split("data: ", 1)[1].strip())["error"]
 
