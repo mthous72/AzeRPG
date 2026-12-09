@@ -98,8 +98,8 @@ void main() {
           'charisma': 8,
         },
       });
-      expect(character(card)['extensions'], isNot(contains('unmapped_fields')),
-          reason: 'stats are mapped, not kept as unmapped fields');
+      expect(character(card)['extensions'], isNot(contains('stats')),
+          reason: 'stats are mapped, not kept as extensions');
     });
 
     test('are read from mechanical before stats and system', () {

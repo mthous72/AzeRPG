@@ -1,0 +1,27 @@
+{
+  "character": {
+    "name": "Ilse",
+    "role": "npc",
+    "provenance": {
+      "source_format": "markdown",
+      "source_name": "markdown_out_of_range.md",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "out_of_range_ability_score",
+      "severity": "error",
+      "message": "Ability scores are outside the supported range",
+      "field_path": "character.mechanical.ability_scores",
+      "requires_review": true
+    },
+    {
+      "code": "invalid_numeric_value",
+      "severity": "error",
+      "message": "Mechanical stats failed validation",
+      "field_path": "character.mechanical",
+      "requires_review": true
+    }
+  ]
+}

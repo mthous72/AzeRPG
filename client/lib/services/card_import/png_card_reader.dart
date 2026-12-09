@@ -14,11 +14,8 @@ enum PngCardError {
   /// The file, a text chunk, or its decompressed text exceeds a safety limit.
   tooLarge,
 
-  /// No `ccv3` or `chara` text chunk is present.
+  /// No text chunk holds JSON.
   missingMetadata,
-
-  /// The card text is not Base64-encoded (or raw) JSON describing an object.
-  invalidPayload,
 }
 
 class PngCardException implements Exception {
@@ -40,18 +37,18 @@ class PngCardPayload {
   /// The decoded JSON object, as text.
   final String json;
 
-  /// `ccv3` or `chara`.
+  /// The keyword of the text chunk it came from, such as `ccv3` or `chara`.
   final String keyword;
 }
 
 /// Reads character-card metadata from PNG text chunks entirely offline.
 ///
-/// Supports `tEXt`, `zTXt`, and `iTXt` (compressed or not). Card payloads are
-/// looked up by keyword, preferring `ccv3` over `chara`, and are expected to be
-/// Base64-encoded UTF-8 JSON. Raw JSON text is also accepted for compatibility
-/// with the backend importer. Every input is treated as untrusted: sizes are
-/// bounded before allocation, decompression stops at [maxTextBytes], and text
-/// chunks must pass their CRC.
+/// Supports `tEXt`, `zTXt`, and `iTXt` (compressed or not). As in the backend
+/// importer, the card is the first text chunk that holds JSON, either raw or
+/// Base64-encoded: `ccv3` first, then `chara`, then any other keyword in file
+/// order. Every input is treated as untrusted: sizes are bounded before
+/// allocation, decompression stops at [maxTextBytes], and text chunks must
+/// pass their CRC.
 class PngCardReader {
   const PngCardReader({
     this.maxFileBytes = 20 * 1024 * 1024,
@@ -77,15 +74,19 @@ class PngCardReader {
       throw const PngCardException(
           PngCardError.notPng, 'File is not a PNG image.');
     }
-    final text = _readTextChunks(bytes);
-    for (final keyword in _cardKeywords) {
-      final value = text[keyword];
-      if (value != null) {
-        return PngCardPayload(json: _decodePayload(value), keyword: keyword);
+    final chunks = _readTextChunks(bytes);
+    final candidates = [
+      for (final keyword in _cardKeywords)
+        ...chunks.where((chunk) => chunk.key == keyword),
+      ...chunks.where((chunk) => !_cardKeywords.contains(chunk.key)),
+    ];
+    for (final MapEntry(key: keyword, value: text) in candidates) {
+      if (_cardJson(text) case final json?) {
+        return PngCardPayload(json: json, keyword: keyword);
       }
     }
     throw const PngCardException(PngCardError.missingMetadata,
-        'PNG has no embedded character card (chara or ccv3 metadata).');
+        'PNG has no embedded JSON character metadata');
   }
 
   bool _matchesSignature(Uint8List bytes) {
@@ -95,10 +96,10 @@ class PngCardReader {
     return true;
   }
 
-  /// Returns lower-cased keyword -> text for every text chunk, first wins.
-  Map<String, String> _readTextChunks(Uint8List bytes) {
+  /// (lower-cased keyword, text) for every text chunk, in file order.
+  List<MapEntry<String, String>> _readTextChunks(Uint8List bytes) {
     final view = ByteData.sublistView(bytes);
-    final text = <String, String>{};
+    final text = <MapEntry<String, String>>[];
     var textChunks = 0;
     var offset = _signature.length;
     while (true) {
@@ -139,7 +140,7 @@ class PngCardReader {
           'zTXt' => _readZTXt(data),
           _ => _readITXt(data),
         };
-        text.putIfAbsent(entry.key.toLowerCase(), () => entry.value);
+        text.add(MapEntry(entry.key.toLowerCase(), entry.value));
       }
       offset = dataEnd + 4;
     }
@@ -222,8 +223,11 @@ class PngCardReader {
     }
   }
 
-  String _decodePayload(String value) {
-    final trimmed = value.trim();
+  /// The JSON in a chunk's [text], raw or Base64-encoded, or null when it
+  /// holds none. JSON that is not an object is returned, for the parser to
+  /// report.
+  static String? _cardJson(String text) {
+    final trimmed = text.trim();
     String decoded;
     if (trimmed.startsWith('{')) {
       decoded = trimmed;
@@ -232,20 +236,13 @@ class PngCardReader {
         decoded = utf8.decode(base64
             .decode(base64.normalize(trimmed.replaceAll(RegExp(r'\s'), ''))));
       } on FormatException {
-        throw const PngCardException(PngCardError.invalidPayload,
-            'Character card metadata is not valid Base64.');
+        return null;
       }
     }
-    final Object? parsed;
     try {
-      parsed = jsonDecode(decoded);
+      jsonDecode(decoded);
     } on FormatException {
-      throw const PngCardException(PngCardError.invalidPayload,
-          'Character card metadata is not valid JSON.');
-    }
-    if (parsed is! Map<String, dynamic>) {
-      throw const PngCardException(PngCardError.invalidPayload,
-          'Character card metadata must be a JSON object.');
+      return null;
     }
     return decoded;
   }

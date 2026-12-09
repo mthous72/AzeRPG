@@ -1,0 +1,52 @@
+{
+  "character": {
+    "name": "Mara Vell",
+    "role": "user",
+    "description": "A wandering cartographer.\n\nShe maps the storm coast.",
+    "aliases": [
+      "The Mapmaker"
+    ],
+    "goals": [
+      "Chart the drowned isles",
+      "Find her brother"
+    ],
+    "personality": [
+      "Curious",
+      "Guarded"
+    ],
+    "mechanical": {
+      "ability_scores": {
+        "strength": 10,
+        "dexterity": 16,
+        "constitution": 12,
+        "intelligence": 14,
+        "wisdom": 11,
+        "charisma": 8
+      },
+      "armor_class": 15,
+      "hit_points_current": 18,
+      "hit_points_maximum": 24,
+      "level": 3,
+      "speed": 30
+    },
+    "extensions": {
+      "markdown_sections": {
+        "Secrets": "Owes the harbor master money."
+      }
+    },
+    "provenance": {
+      "source_format": "markdown",
+      "source_name": "markdown_full.md",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "unsupported_field",
+      "severity": "warning",
+      "message": "Unsupported section: Secrets",
+      "source_section": "Secrets",
+      "requires_review": false
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:azerpg_client/services/card_import/local_card_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,19 +29,21 @@ void main() {
       expect(card['diagnostics'], isEmpty);
     });
 
-    test('preserves extensions and unmapped card fields', () {
+    test('keeps unmapped card fields and the card spec in extensions', () {
       final c = character(
           parser.parseJson(jsonEncode(charaCardV2()), sourceName: 'mara.json'));
       final extensions = c['extensions'] as Map<String, dynamic>;
-      expect(extensions['depth_prompt'],
-          {'prompt': 'Stay in character', 'depth': 4});
-      final unmapped = extensions['unmapped_fields'] as Map<String, dynamic>;
-      expect(unmapped['scenario'], 'A storm traps travelers at an inn.');
-      expect(unmapped['first_mes'], 'Mara looks up from her maps.');
-      expect(unmapped['tags'], ['explorer']);
+      expect(extensions['extensions'], {
+        'depth_prompt': {'prompt': 'Stay in character', 'depth': 4},
+      });
+      expect(extensions['scenario'], 'A storm traps travelers at an inn.');
+      expect(extensions['first_mes'], 'Mara looks up from her maps.');
+      expect(extensions['tags'], ['explorer']);
+      expect(extensions['spec'], 'chara_card_v2');
+      expect(extensions['spec_version'], '2.0');
     });
 
-    test('records provenance including the card spec', () {
+    test('records provenance', () {
       final c = character(
           parser.parseJson(jsonEncode(charaCardV2()), sourceName: 'mara.json'));
       expect(c['provenance'], {
@@ -48,8 +51,6 @@ void main() {
         'source_name': 'mara.json',
         'imported_at': '2026-12-08T12:00:00.000Z',
         'repair_status': 'needs_review', // role is ambiguous
-        'spec': 'chara_card_v2',
-        'spec_version': '2.0',
       });
     });
 
@@ -85,18 +86,16 @@ void main() {
       expect(c['name'], 'Mara');
       expect(c['role'], 'npc');
       expect(c['provenance']['source_format'], 'png');
-      expect(c['provenance']['png_keyword'], 'chara');
       expect(card['diagnostics'], isEmpty);
     });
 
     test('turns reader failures into user-safe error diagnostics', () {
-      final card = parser.parsePng(
-          (PngBuilder()..tEXt('chara', 'not base64 !!!')).build(),
+      final card = parser.parsePng(Uint8List.fromList(utf8.encode('not a png')),
           sourceName: 'bad.png');
       final diagnostic = (card['diagnostics'] as List).single;
       expect(diagnostic['code'], 'unsupported_field');
       expect(diagnostic['severity'], 'error');
-      expect(diagnostic['message'], contains('Base64'));
+      expect(diagnostic['message'], 'File is not a PNG image.');
 
       final missing = parser.parsePng((PngBuilder()..image()).build(),
           sourceName: 'plain.png');
@@ -104,11 +103,13 @@ void main() {
     });
   });
 
-  test('Markdown keeps the existing field mapping', () {
-    final card = parser.parseMarkdown('Name: Ari\nRole: player\n\nBold.',
+  test('Markdown is read by heading sections', () {
+    final card = parser.parseMarkdown(
+        '# Name\nAri\n\n## Role\nplayer\n\n## Description\nBold.',
         sourceName: 'ari.md');
     expect(character(card)['name'], 'Ari');
     expect(character(card)['role'], 'user');
+    expect(character(card)['description'], 'Bold.');
     expect(character(card)['provenance']['source_format'], 'markdown');
     expect(card['diagnostics'], isEmpty);
   });

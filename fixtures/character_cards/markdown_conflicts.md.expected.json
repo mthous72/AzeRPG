@@ -1,0 +1,42 @@
+{
+  "character": {
+    "name": "Mara",
+    "role": "npc",
+    "provenance": {
+      "source_format": "markdown",
+      "source_name": "markdown_conflicts.md",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "conflicting_field",
+      "severity": "error",
+      "message": "Conflicting values provided for character.name",
+      "field_path": "character.name",
+      "source_section": "Character Name",
+      "requires_review": true
+    },
+    {
+      "code": "ambiguous_role",
+      "severity": "warning",
+      "message": "Role is missing or ambiguous; defaulted to npc",
+      "field_path": "character.role",
+      "requires_review": true
+    },
+    {
+      "code": "invalid_numeric_value",
+      "severity": "error",
+      "message": "Invalid numeric stat: speed",
+      "field_path": "character.mechanical.speed",
+      "requires_review": true
+    },
+    {
+      "code": "incomplete_ability_scores",
+      "severity": "warning",
+      "message": "Incomplete ability scores",
+      "field_path": "character.mechanical.ability_scores",
+      "requires_review": true
+    }
+  ]
+}

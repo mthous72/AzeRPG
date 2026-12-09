@@ -1,0 +1,30 @@
+{
+  "character": {
+    "name": "Ilse",
+    "role": "user",
+    "mechanical": {
+      "speed": 30
+    },
+    "provenance": {
+      "source_format": "json",
+      "source_name": "json_bad_mechanics.json",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "invalid_numeric_value",
+      "severity": "error",
+      "message": "Invalid numeric stat: level",
+      "field_path": "character.mechanical.level",
+      "requires_review": true
+    },
+    {
+      "code": "incomplete_ability_scores",
+      "severity": "warning",
+      "message": "Ability scores are incomplete or invalid",
+      "field_path": "character.mechanical.ability_scores",
+      "requires_review": true
+    }
+  ]
+}

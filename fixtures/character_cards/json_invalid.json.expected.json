@@ -1,0 +1,18 @@
+{
+  "character": {
+    "name": "Unnamed character",
+    "role": "npc",
+    "provenance": {
+      "source_format": "json",
+      "source_name": "json_invalid.json",
+      "repair_status": "needs_review"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "invalid_json",
+      "severity": "error",
+      "requires_review": true
+    }
+  ]
+}
