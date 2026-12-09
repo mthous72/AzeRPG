@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.domain.schemas import Campaign, Turn, TurnProposal
+from app.domain.schemas import Campaign, NPCStateUpdates, Turn, TurnProposal
 from app.observability import log_event
 from app.providers.protocol import LLMProvider, ProviderError, TurnPrompt
 
@@ -39,16 +39,20 @@ class TurnContextError(ValueError):
         self.code = code
 
 
+# The fields a proposal may update, from the model that validates them.
+_UPDATE_FIELDS = "\n".join(
+    f'- "{name}": {field.description}' for name, field in NPCStateUpdates.model_fields.items()
+)
+
 # Appended to every turn prompt so models know how to return state proposals.
-STRUCTURED_OUTPUT_CONTRACT = """\
+STRUCTURED_OUTPUT_CONTRACT = f"""\
 Respond with exactly one JSON object and nothing else: no Markdown and no code fences.
 Put "narration" first. It is the only text the player sees.
-{"narration": "<player-visible narration>", "proposals": [<zero or more proposals>]}
+{{"narration": "<player-visible narration>", "proposals": [<zero or more proposals>]}}
 Each proposal changes the primary NPC's state and is checked by the backend before it is applied:
-{"type": "npc_state", "updates": {...}, "reason": "<why the scene justifies it>"}
-Allowed "updates" fields: "emotions" and "relationships" (objects mapping a name to a number
-from -1.0 to 1.0), "goals", "knowledge" and "private_notes" (lists of non-empty strings), and
-"memory" ({"content": "<what the NPC remembers>", "visibility": "player" or "director"}).
+{{"type": "npc_state", "updates": {{...}}, "reason": "<why the scene justifies it>"}}
+Allowed "updates" fields, each optional:
+{_UPDATE_FIELDS}
 Never put director-only information in "narration". Use "proposals": [] when nothing changes."""
 
 INVALID_OUTPUT = "model_invalid_output"
