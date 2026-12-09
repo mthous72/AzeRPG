@@ -30,6 +30,7 @@ from app.domain.schemas import (
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.continuity import ContinuityGenerator
 from app.engine.turn_errors import TurnGenerationError
+from app.engine.turn_history import TurnHistory
 from app.engine.turns import TurnGenerator
 from app.providers.openrouter import OpenRouterLLMProvider
 from app.providers.protocol import LLMProvider
@@ -189,7 +190,11 @@ async def stream_turn(
         prompt_builder=lambda campaign, player_input: (
             CampaignContextLoader(CharacterRepository(session))
             .load(campaign, request.scene, request.beat)
-            .turn_prompt(player_input, effective_model_settings(campaign, settings))
+            .turn_prompt(
+                player_input,
+                effective_model_settings(campaign, settings),
+                TurnHistory.from_turns(campaign, turns.list_for_campaign(campaign.id)),
+            )
         ),
     )
 
