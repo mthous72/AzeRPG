@@ -27,6 +27,13 @@ class MemoryDatabase implements LocalDatabaseApi {
       [for (final row in (tables[table] ?? const {}).values) _copy(row)];
 
   @override
+  Future<Map<String, dynamic>?> get(String table, String id) async =>
+      switch (tables[table]?[id]) {
+        final row? => _copy(row),
+        null => null,
+      };
+
+  @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
       String table, String campaignId) async {
     final rows = [

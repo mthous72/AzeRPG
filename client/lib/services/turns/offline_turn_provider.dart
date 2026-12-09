@@ -34,17 +34,11 @@ class OfflineTurnProvider implements TurnProvider {
           code: 'storage_unavailable');
     }
     final existing = await store.listTurns(campaignId);
-    if (turnId != null) {
-      // The turn is saved before it streams, so a retry after an interruption
-      // finds it here and replays it instead of saving it a second time.
-      final saved = LocalTurnStore.findById(existing, turnId);
-      if (saved != null) {
-        trace
-          ..savedTurnId = turnId
-          ..replayed = true;
-        yield TurnEvent.narration(saved['narration'] as String? ?? '');
-        return;
-      }
+    // The turn is saved before it streams, so a retry after an interruption
+    // finds it here and replays it instead of saving it a second time.
+    if (store.replay(trace, existing, turnId) case final saved?) {
+      yield saved;
+      return;
     }
     final id = turnId ?? newRequestId();
     final random = Random(seed + existing.length);

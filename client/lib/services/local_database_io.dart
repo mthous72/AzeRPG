@@ -187,6 +187,15 @@ class LocalDatabase implements LocalDatabaseApi {
   }
 
   @override
+  Future<Map<String, dynamic>?> get(String table, String id) async {
+    final rows = await database.query(table,
+        columns: ['payload'], where: 'id = ?', whereArgs: [id], limit: 1);
+    if (rows.isEmpty) return null;
+    return jsonDecode(rows.single['payload']! as String)
+        as Map<String, dynamic>;
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
       String table, String campaignId) async {
     final rows = await database.query(table,

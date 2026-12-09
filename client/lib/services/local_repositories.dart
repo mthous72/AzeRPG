@@ -17,7 +17,7 @@ abstract interface class SettingsRepository {
 
 class LocalCharacterRepository implements CharacterRepository {
   LocalCharacterRepository(this.database);
-  final LocalDatabase database;
+  final LocalDatabaseApi database;
 
   @override
   Future<void> save(Map<String, dynamic> character) =>
@@ -29,7 +29,7 @@ class LocalCharacterRepository implements CharacterRepository {
 
 class LocalCampaignRepository implements CampaignRepository {
   LocalCampaignRepository(this.database);
-  final LocalDatabase database;
+  final LocalDatabaseApi database;
 
   @override
   Future<void> save(Map<String, dynamic> campaign) =>
@@ -41,7 +41,7 @@ class LocalCampaignRepository implements CampaignRepository {
 
 class LocalSettingsRepository implements SettingsRepository {
   LocalSettingsRepository(this.database);
-  final LocalDatabase database;
+  final LocalDatabaseApi database;
 
   @override
   Future<void> save(String key, Object value) =>
@@ -91,7 +91,7 @@ abstract interface class RecapRepository {
 
 class LocalTurnRepository implements TurnRepository {
   LocalTurnRepository(this.database);
-  final LocalDatabase database;
+  final LocalDatabaseApi database;
 
   @override
   Future<void> save(Map<String, dynamic> turn) =>
@@ -104,7 +104,7 @@ class LocalTurnRepository implements TurnRepository {
 
 class LocalSnapshotRepository implements SnapshotRepository {
   LocalSnapshotRepository(this.database);
-  final LocalDatabase database;
+  final LocalDatabaseApi database;
 
   @override
   Future<void> save(Map<String, dynamic> snapshot) =>
@@ -121,16 +121,19 @@ class LocalSnapshotRepository implements SnapshotRepository {
 
 class LocalRecapRepository implements RecapRepository {
   LocalRecapRepository(this.database);
-  final LocalDatabase database;
+  final LocalDatabaseApi database;
 
   @override
   Future<void> save(String campaignId, StoredRecap recap) =>
       // One row per campaign, keyed by its id.
-      database.put('recaps', campaignId, {
+      database.put('recaps', campaignId, payload(campaignId, recap));
+
+  /// The stored row of [recap].
+  static Map<String, dynamic> payload(String campaignId, StoredRecap recap) => {
         'campaign_id': campaignId,
         'summary': recap.summary,
         'through_sequence': recap.throughSequence,
-      });
+      };
 
   @override
   Future<StoredRecap?> read(String campaignId) async {

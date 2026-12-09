@@ -33,26 +33,17 @@ class DirectTurnProvider implements TurnProvider {
           requestId: trace.requestId, code: 'direct_not_configured');
     }
     final existing = await store.listTurns(campaignId);
-    if (turnId != null) {
-      // A retry of a turn that already finished replays it instead of
-      // generating (and paying for) a second reply.
-      final saved = LocalTurnStore.findById(existing, turnId);
-      if (saved != null) {
-        trace
-          ..savedTurnId = turnId
-          ..replayed = true;
-        yield TurnEvent.narration(saved['narration'] as String? ?? '');
-        return;
-      }
+    // A retry of a turn that already finished replays it instead of
+    // generating (and paying for) a second reply.
+    if (store.replay(trace, existing, turnId) case final saved?) {
+      yield saved;
+      return;
     }
     final campaign = await store.campaign(campaignId) ?? const {};
-    final characters = await store.characters();
     final prompt = DirectTurnPrompt.build(
       campaign: campaign,
-      userCharacter:
-          LocalTurnStore.findById(characters, campaign['user_character_id']),
-      primaryNpc:
-          LocalTurnStore.findById(characters, campaign['primary_npc_id']),
+      userCharacter: await store.character(campaign['user_character_id']),
+      primaryNpc: await store.character(campaign['primary_npc_id']),
       history: existing,
       playerInput: playerInput,
     );
