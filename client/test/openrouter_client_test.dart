@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -104,7 +105,7 @@ void main() {
     final client = OpenRouterClient(
       keyStore: _FakeKeyStore('sk-or-v1-test'),
       httpClient: MockClient(
-        (_) async => http.Response('secret provider details', 401),
+        (_) async => http.Response('secret provider details', 500),
       ),
     );
 
@@ -117,6 +118,65 @@ void main() {
               !error.message.contains('secret provider details'),
         ),
       ),
+    );
+  });
+
+  test('tests the key against the authenticated key endpoint', () async {
+    late http.BaseRequest sent;
+    final client = OpenRouterClient(
+      keyStore: _FakeKeyStore('sk-or-v1-test'),
+      baseUrl: 'https://example.test/api/v1',
+      httpClient: MockClient((request) async {
+        sent = request;
+        return http.Response('{"data":{}}', 200);
+      }),
+    );
+
+    expect(await client.testConnection(), isTrue);
+    expect(sent.url.toString(), 'https://example.test/api/v1/key');
+    expect(sent.headers['authorization'], 'Bearer sk-or-v1-test');
+  });
+
+  test('reports a rejected key as false, not as an outage', () async {
+    for (final status in [401, 403]) {
+      final client = OpenRouterClient(
+        keyStore: _FakeKeyStore('sk-or-v1-wrong'),
+        httpClient: MockClient((_) async => http.Response('{}', status)),
+      );
+      expect(await client.testConnection(), isFalse);
+    }
+  });
+
+  test('throws when OpenRouter cannot be reached', () async {
+    final client = OpenRouterClient(
+      keyStore: _FakeKeyStore('sk-or-v1-test'),
+      httpClient: MockClient(
+        (_) async => throw http.ClientException('connection refused'),
+      ),
+    );
+
+    expect(
+      () => client.testConnection(),
+      throwsA(
+        isA<OpenRouterException>().having(
+          (error) => error.message,
+          'message',
+          'Unable to reach OpenRouter',
+        ),
+      ),
+    );
+  });
+
+  test('times out a key test that never answers', () async {
+    final client = OpenRouterClient(
+      keyStore: _FakeKeyStore('sk-or-v1-test'),
+      timeout: const Duration(milliseconds: 10),
+      httpClient: MockClient((_) => Completer<http.Response>().future),
+    );
+
+    expect(
+      () => client.testConnection(),
+      throwsA(isA<OpenRouterException>()),
     );
   });
 }

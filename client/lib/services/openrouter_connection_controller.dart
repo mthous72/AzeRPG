@@ -9,7 +9,11 @@ enum OpenRouterKeyStatus {
   testing,
   invalid,
   unavailable,
+  storageError,
 }
+
+const _storageErrorMessage =
+    'Secure key storage is not available on this device';
 
 class OpenRouterConnectionController extends ChangeNotifier {
   OpenRouterConnectionController({
@@ -22,60 +26,102 @@ class OpenRouterConnectionController extends ChangeNotifier {
   final OpenRouterClient _client;
   OpenRouterKeyStatus _status = OpenRouterKeyStatus.unconfigured;
   String? _errorMessage;
+  bool _hasStoredKey = false;
+  bool _disposed = false;
 
   OpenRouterKeyStatus get status => _status;
   String? get errorMessage => _errorMessage;
-  bool get hasKey => _status == OpenRouterKeyStatus.configured;
+
+  /// Whether a key is in storage. Stays true after a failed test, so the user
+  /// can still retest, replace, or delete the stored key.
+  bool get hasKey => _hasStoredKey;
 
   Future<void> load() async {
-    final key = await _keyStore.readOpenRouterKey();
-    _status = key == null
-        ? OpenRouterKeyStatus.unconfigured
-        : OpenRouterKeyStatus.configured;
-    _errorMessage = null;
-    notifyListeners();
+    try {
+      final key = await _keyStore.readOpenRouterKey();
+      _hasStoredKey = key != null && key.isNotEmpty;
+      _status = _hasStoredKey
+          ? OpenRouterKeyStatus.configured
+          : OpenRouterKeyStatus.unconfigured;
+      _errorMessage = null;
+    } catch (_) {
+      _setStorageError();
+    }
+    _notify();
   }
 
-  Future<void> saveKey(String key) async {
+  /// Stores [key]. Returns false and sets [errorMessage] when the key is empty
+  /// or secure storage fails; the previously stored key is left in place.
+  Future<bool> saveKey(String key) async {
     try {
       await _keyStore.writeOpenRouterKey(key);
+      _hasStoredKey = true;
       _status = OpenRouterKeyStatus.configured;
       _errorMessage = null;
-    } on ArgumentError catch (error) {
-      _status = OpenRouterKeyStatus.invalid;
-      _errorMessage = error.message?.toString() ?? 'Invalid OpenRouter key';
-      rethrow;
+      return true;
+    } on ArgumentError {
+      _errorMessage = 'Enter a non-empty OpenRouter key';
+      return false;
+    } catch (_) {
+      _setStorageError();
+      return false;
+    } finally {
+      _notify();
     }
-    notifyListeners();
   }
 
-  Future<void> deleteKey() async {
-    await _keyStore.deleteOpenRouterKey();
-    _status = OpenRouterKeyStatus.unconfigured;
-    _errorMessage = null;
-    notifyListeners();
+  Future<bool> deleteKey() async {
+    try {
+      await _keyStore.deleteOpenRouterKey();
+      _hasStoredKey = false;
+      _status = OpenRouterKeyStatus.unconfigured;
+      _errorMessage = null;
+      return true;
+    } catch (_) {
+      _setStorageError();
+      return false;
+    } finally {
+      _notify();
+    }
   }
 
   Future<bool> testConnection() async {
     _status = OpenRouterKeyStatus.testing;
     _errorMessage = null;
-    notifyListeners();
+    _notify();
 
     try {
       final connected = await _client.testConnection();
       _status = connected
           ? OpenRouterKeyStatus.configured
           : OpenRouterKeyStatus.invalid;
-      if (!connected) {
-        _errorMessage = 'OpenRouter rejected the key';
-      }
-      notifyListeners();
+      _errorMessage = connected ? null : 'OpenRouter rejected the key';
       return connected;
     } on OpenRouterException catch (error) {
-      _status = OpenRouterKeyStatus.invalid;
+      _status = OpenRouterKeyStatus.unavailable;
       _errorMessage = error.message;
-      notifyListeners();
       return false;
+    } catch (_) {
+      // Reading the key from secure storage failed.
+      _setStorageError();
+      return false;
+    } finally {
+      _notify();
     }
+  }
+
+  void _setStorageError() {
+    _status = OpenRouterKeyStatus.storageError;
+    _errorMessage = _storageErrorMessage;
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

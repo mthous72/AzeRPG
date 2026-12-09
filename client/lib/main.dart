@@ -236,6 +236,12 @@ class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      OpenRouterSettingsPage(controller: _controller);
+  Widget build(BuildContext context) => OpenRouterSettingsPage(
+        controller: _controller,
+        sendsKeyToBackend: const String.fromEnvironment(
+              'AZERPG_PROVIDER_MODE',
+              defaultValue: 'offline',
+            ) ==
+            'backend',
+      );
 }
