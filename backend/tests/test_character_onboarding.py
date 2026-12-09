@@ -71,3 +71,31 @@ def test_approved_review_repairs_name_and_revalidates() -> None:
     assert client.post('/api/v1/characters', json={
         'character': repaired['character'], 'expected_role': 'user',
     }).status_code == 201
+
+
+def test_repair_with_no_changes_returns_the_card_unchanged() -> None:
+    client = TestClient(create_app('sqlite://'))
+    preview = client.post('/api/v1/characters/preview', json={
+        'format': 'json', 'content': json.dumps({'name': 'Ari', 'role': 'user', 'description': 'A hero'}),
+    }).json()
+    response = client.post('/api/v1/characters/repair', json={
+        'card': preview, 'name': ' Ari ', 'description': 'A hero',
+    })
+    assert response.status_code == 200
+    assert response.json() == preview
+
+
+def test_repair_rejects_an_unnamed_character_and_an_overlong_description() -> None:
+    client = TestClient(create_app('sqlite://'))
+    preview = client.post('/api/v1/characters/preview', json={
+        'format': 'json', 'content': '{"role":"user"}',
+    }).json()
+    unnamed = client.post('/api/v1/characters/repair', json={
+        'card': preview, 'name': '   ', 'description': '',
+    })
+    assert unnamed.status_code == 422
+    assert unnamed.json()['detail'] == 'Character name is required'
+    too_long = client.post('/api/v1/characters/repair', json={
+        'card': preview, 'name': 'Ari', 'description': 'x' * 20_001,
+    })
+    assert too_long.status_code == 422
