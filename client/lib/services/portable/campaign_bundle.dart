@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
 
 /// A portable campaign bundle: one or more campaigns with everything needed
@@ -24,8 +25,9 @@ class CampaignBundle {
   static const format = 'azerpg-campaign-bundle';
 
   /// The bundle format this app writes. Older versions are upgraded when
-  /// read; newer ones are refused.
-  static const formatVersion = 1;
+  /// read; newer ones are refused. Version 2 added each campaign's engine
+  /// state.
+  static const formatVersion = 2;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -55,7 +57,7 @@ class CampaignBundle {
       'sha256:${sha256.convert(utf8.encode(canonicalJson(content)))}';
 
   /// The bundle as file bytes.
-  Uint8List encode({int databaseSchema = 3}) {
+  Uint8List encode({int databaseSchema = 4}) {
     final document = {
       'format': format,
       'format_version': formatVersion,
@@ -119,6 +121,10 @@ class CampaignBundle {
   /// [content] written in bundle format [from], brought up to
   /// [formatVersion]. Each format change adds a step here.
   ///
+  /// Version 1 has no engine state. Nothing is added for it: a campaign
+  /// with no `engine_state` is read as having none, as it had on the
+  /// device that exported it.
+  ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
   /// key from before #159, which are converted.
@@ -155,7 +161,11 @@ class CampaignBundle {
       if (!campaignIds.add(campaign.id)) {
         problems.add('Campaign ${campaign.id} appears more than once.');
       }
-      for (final row in [...campaign.turns, ...campaign.snapshots]) {
+      for (final row in [
+        ...campaign.turns,
+        ...campaign.snapshots,
+        ...campaign.engineState.rows,
+      ]) {
         if (!rowIds.add('${row['id']}')) {
           problems.add('ID ${row['id']} is used more than once.');
         }
@@ -181,8 +191,136 @@ class CampaignBundle {
   }
 }
 
+/// A campaign's engine state in a bundle (format 2): the rows of the
+/// engine's tables, as the local database stores them.
+class BundledEngineState {
+  const BundledEngineState({
+    this.outlines = const [],
+    this.npcStates = const [],
+    this.mechanicalStates = const [],
+    this.journalEntries = const [],
+  });
+
+  /// Every outline version, oldest first: `{id, campaign_id, version,
+  /// outline}`.
+  final List<Map<String, dynamic>> outlines;
+
+  /// `{id, campaign_id, character_id, state}`, sorted by ID.
+  final List<Map<String, dynamic>> npcStates;
+
+  /// `{id, campaign_id, character_id, state}`, sorted by ID.
+  final List<Map<String, dynamic>> mechanicalStates;
+
+  /// The journal, oldest entry first.
+  final List<Map<String, dynamic>> journalEntries;
+
+  /// Every row, whatever its table.
+  List<Map<String, dynamic>> get rows =>
+      [...outlines, ...npcStates, ...mechanicalStates, ...journalEntries];
+
+  bool get isEmpty => rows.isEmpty;
+
+  Map<String, dynamic> toJson() => {
+        'outlines': outlines,
+        'npc_states': npcStates,
+        'mechanical_states': mechanicalStates,
+        'journal_entries': journalEntries,
+      };
+
+  /// Reads and checks a campaign's `engine_state`. Every row must belong
+  /// to campaign [id] and hold a model the engine can read, so that a file
+  /// which imports is a file which plays.
+  static BundledEngineState _read(Object? raw, String id, Set<Object?> turnIds,
+      void Function(String) problem) {
+    if (raw == null) return const BundledEngineState();
+    if (raw is! Map<String, dynamic>) {
+      problem('its engine state is not readable.');
+      return const BundledEngineState();
+    }
+    List<Map<String, dynamic>> rows(String key, String name) {
+      final rows = BundledCampaign._maps(raw[key], name, problem);
+      final seen = <Object?>{};
+      for (final row in rows) {
+        final rowId = row['id'];
+        if (rowId is! String || rowId.isEmpty || row['campaign_id'] != id) {
+          problem('has $name that do not belong to it.');
+          return const [];
+        }
+        if (!seen.add(rowId)) {
+          problem('lists one of its $name more than once.');
+          return const [];
+        }
+      }
+      return rows;
+    }
+
+    /// Whether the engine reads [value] as the model [validate] is for.
+    bool reads(Object? value, void Function(Object?) validate) {
+      try {
+        validate(value);
+        return true;
+      } on engine.ValidationError {
+        return false;
+      }
+    }
+
+    final outlines = rows('outlines', 'outlines');
+    final versions = <Object?>{};
+    for (final row in outlines) {
+      final outline = row['outline'];
+      if (!reads(outline, engine.OutlineDraft.validate) ||
+          row['version'] != (outline as Map)['version'] ||
+          outline['campaign_id'] != id ||
+          !versions.add(row['version'])) {
+        problem('has an outline that cannot be read.');
+        break;
+      }
+    }
+    List<Map<String, dynamic>> states(
+        String key, String name, void Function(Object?) validate) {
+      final states = rows(key, name);
+      for (final row in states) {
+        if (row['character_id'] is! String || !reads(row['state'], validate)) {
+          problem('has $name that cannot be read.');
+          break;
+        }
+      }
+      return states;
+    }
+
+    final npcStates =
+        states('npc_states', 'NPC states', engine.NpcState.validate);
+    for (final row in npcStates) {
+      final state = row['state'];
+      if (state is Map && state['character_id'] != row['character_id']) {
+        problem('has NPC states that cannot be read.');
+        break;
+      }
+    }
+    final mechanicalStates = states('mechanical_states', 'mechanical states',
+        engine.MechanicalState.validate);
+    final journalEntries = rows('journal_entries', 'journal entries');
+    for (final entry in journalEntries) {
+      if (!reads(entry, engine.JournalEntry.validate)) {
+        problem('has journal entries that cannot be read.');
+        break;
+      }
+      if (!turnIds.contains(entry['turn_id'])) {
+        problem('has a journal entry of a turn it does not have.');
+        break;
+      }
+    }
+    return BundledEngineState(
+      outlines: outlines,
+      npcStates: npcStates,
+      mechanicalStates: mechanicalStates,
+      journalEntries: journalEntries,
+    );
+  }
+}
+
 /// One campaign in a bundle: the campaign, its two characters, its turns
-/// and snapshots in sequence order, and its latest recap.
+/// and snapshots in sequence order, its latest recap and its engine state.
 class BundledCampaign {
   BundledCampaign({
     required this.campaign,
@@ -190,6 +328,7 @@ class BundledCampaign {
     this.turns = const [],
     this.snapshots = const [],
     this.recap,
+    this.engineState = const BundledEngineState(),
   });
 
   final Map<String, dynamic> campaign;
@@ -201,6 +340,10 @@ class BundledCampaign {
   /// rebuilt from the turns when needed).
   final Map<String, dynamic>? recap;
 
+  /// The outline, NPC state, mechanical state and journal. Empty for a
+  /// campaign that has none, and for every campaign of a format 1 bundle.
+  final BundledEngineState engineState;
+
   String get id => campaign['id'] as String;
   String get title => campaign['title'] as String;
 
@@ -210,6 +353,7 @@ class BundledCampaign {
         'turns': turns,
         'snapshots': snapshots,
         'recap': recap,
+        'engine_state': engineState.toJson(),
       };
 
   static BundledCampaign? _read(
@@ -305,6 +449,8 @@ class BundledCampaign {
         problem('has a recap that does not match its turns.');
       }
     }
+    final engineState = BundledEngineState._read(raw['engine_state'], id,
+        {for (final turn in turns) turn['id']}, problem);
     if (problems.length > before) return null;
     return BundledCampaign(
       campaign: campaign,
@@ -312,6 +458,7 @@ class BundledCampaign {
       turns: turns,
       snapshots: snapshots,
       recap: recap as Map<String, dynamic>?,
+      engineState: engineState,
     );
   }
 

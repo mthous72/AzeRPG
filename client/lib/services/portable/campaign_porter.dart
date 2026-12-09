@@ -105,8 +105,8 @@ class CampaignPorter {
   static const databaseSchema = 4;
 
   /// A bundle of the campaigns with [campaignIds], in that order, with their
-  /// characters, turns, snapshots and recaps and the default campaign
-  /// settings. Throws a [BundleException] when one is not on this device.
+  /// characters, turns, snapshots, recaps and engine state and the default
+  /// campaign settings. Throws a [BundleException] when one is not on this device.
   Future<Uint8List> export(List<String> campaignIds) async =>
       (await bundle(campaignIds)).encode(databaseSchema: databaseSchema);
 
@@ -146,6 +146,7 @@ class CampaignPorter {
                 'summary': recaps.first['summary'],
                 'through_sequence': recaps.first['through_sequence'],
               },
+        engineState: await _engineState(id),
       ));
     }
     return CampaignBundle(
@@ -155,6 +156,32 @@ class CampaignPorter {
           defaultCampaignPromptSettingsKey: settings,
       },
       exportedAt: _clock(),
+    );
+  }
+
+  /// A campaign's engine rows, each list in an order that does not depend
+  /// on when the rows were saved.
+  Future<BundledEngineState> _engineState(String campaignId) async {
+    Future<List<Map<String, dynamic>>> rows(
+            String table,
+            int Function(Map<String, dynamic>, Map<String, dynamic>)
+                order) async =>
+        (await _database.listCampaignItems(table, campaignId))..sort(order);
+    int byKey(String key, Map<String, dynamic> a, Map<String, dynamic> b) {
+      final first = a[key], second = b[key];
+      final order = first is int && second is int
+          ? first.compareTo(second)
+          : '$first'.compareTo('$second');
+      return order != 0 ? order : _compareIds(a, b);
+    }
+
+    return BundledEngineState(
+      outlines:
+          await rows(EngineTables.outlines, (a, b) => byKey('version', a, b)),
+      npcStates: await rows(EngineTables.npcStates, _compareIds),
+      mechanicalStates: await rows(EngineTables.mechanicalStates, _compareIds),
+      journalEntries: await rows(
+          EngineTables.journalEntries, (a, b) => byKey('created_at', a, b)),
     );
   }
 
@@ -193,6 +220,8 @@ class CampaignPorter {
     final localCharacters = _byId(await _database.list('characters'));
     final localTurns = _byId(await _database.list('turns'));
     final localSnapshots = _byId(await _database.list('snapshots'));
+    final localJournal =
+        _byId(await _database.list(EngineTables.journalEntries));
     final cleared = <String>{};
     final rows = <LocalRow>[];
     final titles = <String>[];
@@ -259,22 +288,54 @@ class CampaignPorter {
         rows.add((table: 'campaigns', id: campaignId, payload: campaign));
         if (choice == ImportChoice.replace) cleared.add(campaignId);
       }
+      // Every ID this import changes. Engine state names the campaign, its
+      // characters and its turns, so it is rewritten with these.
+      final ids = <String, String>{
+        if (campaignId != source.id) source.id: campaignId,
+        for (final MapEntry(:key, :value) in characterIds.entries)
+          if (key != value) key: value,
+      };
       for (final turn in source.turns.skip(firstTurn)) {
         final id = rowId(localTurns, turn['id']);
+        if (id != turn['id']) ids[turn['id'] as String] = id;
         rows.add((
           table: 'turns',
           id: id,
           payload: {...turn, 'id': id, 'campaign_id': campaignId},
         ));
       }
+      // A merge that adds no turns keeps the device's engine state, as it
+      // keeps its recap. Otherwise the imported state is the later one.
+      final engineState = merge && planned.newTurns <= 0
+          ? const BundledEngineState()
+          : source.engineState;
+      for (final entry in engineState.journalEntries) {
+        final id = rowId(localJournal, entry['id']);
+        if (id != entry['id']) ids[entry['id'] as String] = id;
+      }
+      Map<String, dynamic> renamed(Map<String, dynamic> row) =>
+          ids.isEmpty ? row : _withIds(row, ids) as Map<String, dynamic>;
       for (final snapshot in source.snapshots) {
         if ((snapshot['sequence'] as int) <= firstTurn) continue;
         final id = rowId(localSnapshots, snapshot['id']);
         rows.add((
           table: 'snapshots',
           id: id,
-          payload: {...snapshot, 'id': id, 'campaign_id': campaignId},
+          // The engine state a snapshot keeps is renamed with the rest.
+          payload: {...renamed(snapshot), 'id': id, 'campaign_id': campaignId},
         ));
+      }
+      for (final (table, engineRows) in [
+        (EngineTables.outlines, engineState.outlines),
+        (EngineTables.npcStates, engineState.npcStates),
+        (EngineTables.mechanicalStates, engineState.mechanicalStates),
+        (EngineTables.journalEntries, engineState.journalEntries),
+      ]) {
+        for (final row in engineRows) {
+          final payload = renamed(row);
+          rows.add(
+              (table: table, id: payload['id'] as String, payload: payload));
+        }
       }
       // A merge that adds no turns keeps the device's recap.
       if (source.recap case final recap? when !merge || planned.newTurns > 0) {
@@ -312,6 +373,30 @@ class CampaignPorter {
     final legacy = await _database
         .getSetting<Map<String, dynamic>>(legacyCampaignPromptSettingsKey);
     return legacy == null ? null : unsetLegacyModelDefaults(legacy);
+  }
+
+  /// [value] with the IDs in [ids] replaced wherever they stand: as a
+  /// value, as a key, or as either half of a row ID such as
+  /// `<campaign>:<character>`.
+  static Object? _withIds(Object? value, Map<String, String> ids) =>
+      switch (value) {
+        String() => _withId(value, ids),
+        Map() => <String, dynamic>{
+            for (final MapEntry(:key, value: item) in value.entries)
+              _withId('$key', ids): _withIds(item, ids),
+          },
+        List() => [for (final item in value) _withIds(item, ids)],
+        _ => value,
+      };
+
+  static String _withId(String text, Map<String, String> ids) {
+    final whole = ids[text];
+    if (whole != null) return whole;
+    final colon = text.indexOf(':');
+    if (colon < 0) return text;
+    final head = text.substring(0, colon);
+    final tail = text.substring(colon + 1);
+    return '${ids[head] ?? head}:${ids[tail] ?? tail}';
   }
 
   static Map<String, Map<String, dynamic>> _byId(

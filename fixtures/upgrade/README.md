@@ -24,7 +24,7 @@ For each database, after the current build has opened and migrated it:
 - an earlier snapshot restores, with the engine state it kept;
 - a new turn can be played.
 
-For each export, the tests check that it imports with its turns and snapshots.
+For each export, the tests check that it imports with its turns and snapshots. From format 2 they also check that the engine state comes with it and that an earlier snapshot restores what it kept; a format 1 export must import with none.
 
 ## Adding fixtures for a release
 

@@ -190,6 +190,37 @@ void main() {
             [for (final t in manifest['turns']) t['player_input']]);
         final snapshots = await store.listSnapshots(campaignId);
         expect(snapshots, hasLength((manifest['snapshots'] as List).length));
+
+        final engine = EngineStateStore(database);
+        final expected = manifest['engine_state'] as Map<String, dynamic>?;
+        if (expected == null) {
+          // Format 1 carried no engine state.
+          for (final table in EngineTables.all) {
+            expect(await database.listCampaignItems(table, campaignId), isEmpty,
+                reason: table);
+          }
+          return;
+        }
+        // The engine state came with the campaign, and each snapshot still
+        // restores what it kept.
+        expect(await _engineState(engine, campaignId, expected), {
+          'npc_goals': expected['npc_goals'],
+          'hit_points_current': expected['hit_points_current'],
+          'journal_titles': expected['journal_titles'],
+        });
+        expect([
+          for (final outline in await engine.outlines(campaignId))
+            outline.version
+        ], expected['outline_versions']);
+        final first =
+            snapshots.reduce((a, b) => a.sequence < b.sequence ? a : b);
+        await store.restoreSnapshot(
+            campaignId: campaignId, snapshotId: first.id);
+        final kept = (expected['at_snapshot'] as List)
+            .cast<Map<String, dynamic>>()
+            .singleWhere((step) => step['sequence'] == first.sequence);
+        expect(await _engineState(engine, campaignId, expected),
+            {...kept}..remove('sequence'));
       } finally {
         await database.close();
       }
