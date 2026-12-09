@@ -22,10 +22,42 @@ mid-stream provider failure, `timeout=True` for timeout behavior, and `delay_sec
 Use it by assigning an instance to `app.state.llm_provider` in API tests. This keeps provider
 behavior reproducible in local, web, and CI test runs.
 
+It is also the default. An autouse fixture in `backend/tests/conftest.py` sets
+`AZERPG_PROVIDER_MODE=mock` and an empty `AZERPG_OPENROUTER_API_KEY` for every test. Environment
+variables take precedence over `.env`, so a real key in a developer's `.env` never reaches a test
+or the network. A test that needs another mode sets the variable itself and calls
+`get_settings.cache_clear()`.
+
 Shared pytest fixtures live in `backend/tests/conftest.py`. They provide a campaign, user/NPC
 characters, NPC continuity state, a versioned outline, an authoritative turn, an integrity-checked
 snapshot, a mock provider, and an isolated FastAPI client. Prefer these fixtures for integration
 tests so IDs, visibility, and authority relationships stay consistent across test cases.
+
+## Credential and transport boundaries
+
+These tests prove the OpenRouter key goes only where it should: to OpenRouter, as an
+`Authorization` header, from the server in backend mode or from the device in direct mode.
+
+| Suite | Covers |
+|---|---|
+| `backend/tests/test_credential_boundaries.py` | Backend mode: missing, blank and malformed keys (rejected before any request, never echoed); TLS required in production; OpenRouter errors and transport exceptions that quote the key; timeouts and retries; two players' keys used at the same time; replaying a finished turn without a key; the mock provider as a deterministic default. |
+| `client/test/credential_boundaries_test.dart` | The key stored trimmed in platform secure storage; backend mode sending it only over HTTPS or to this machine; no key header when none is stored; offline mode never reading the key or using the network; direct mode sending it only as the `Authorization` header; safe messages for failures that quote the key; a missing key failing before any request. |
+| `backend/tests/test_provider_observability.py`, `client/test/client_diagnostics_test.dart` | Redaction and the log events themselves. |
+
+Each backend test checks that the key is absent from response bodies and headers, a dump of the
+database, and every log line at every level. The client tests check the diagnostic output and the
+raw bytes of the local SQLite file and its side files. They use an in-process fake of OpenRouter
+(`httpx.MockTransport` and `MockClient`), so no network or real key is involved.
+
+Run them with the rest of the suites:
+
+```sh
+cd backend && python -m pytest -q tests/test_credential_boundaries.py
+cd client && flutter test test/credential_boundaries_test.dart
+```
+
+They produce no files to keep. The `quality` workflow runs them as part of `pytest` and
+`flutter test`. While GitHub Actions is turned off, run those two commands locally before merging.
 
 ## Definition of done
 

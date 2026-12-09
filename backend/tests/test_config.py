@@ -4,6 +4,13 @@ from pydantic import ValidationError
 from app.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def _no_settings_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests check the class defaults, not the test-wide mock settings."""
+    for name in ("AZERPG_ENVIRONMENT", "AZERPG_PROVIDER_MODE", "AZERPG_OPENROUTER_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def test_development_defaults_are_safe_for_local_testing() -> None:
     settings = Settings(_env_file=None)
 
