@@ -1,12 +1,21 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/campaign_api_client.dart';
 import '../services/local_cache.dart';
+import '../services/portable/campaign_bundle.dart';
+import '../services/portable/campaign_porter.dart';
 import '../services/turn_stream_client.dart';
 import '../services/local_database.dart';
 import 'conversation_page.dart';
 import 'snapshot_restore_page.dart';
+
+/// Saves [bytes] as a file the player chooses, suggesting [fileName].
+/// Returns false when the player cancels.
+typedef SaveBundle = Future<bool> Function(String fileName, Uint8List bytes);
 
 class ResumeCampaignPage extends StatefulWidget {
   const ResumeCampaignPage(
@@ -15,6 +24,9 @@ class ResumeCampaignPage extends StatefulWidget {
       this.cache,
       this.localDatabase,
       this.storage,
+      this.porter,
+      this.pickBundle,
+      this.saveBundle,
       super.key});
   final CampaignApiClient apiClient;
   final TurnStreamClient streamClient;
@@ -24,6 +36,16 @@ class ResumeCampaignPage extends StatefulWidget {
   final LocalCacheStore? cache;
   final LocalDatabase? localDatabase;
   final FlutterSecureStorage? storage;
+
+  /// Exports and imports campaigns. Null when campaigns are not kept on
+  /// this device (backend mode and the web build), which hides both.
+  final CampaignPorter? porter;
+
+  /// Chooses a file to import; the platform file picker by default.
+  final Future<PlatformFile?> Function()? pickBundle;
+
+  /// Saves an export; the platform save dialog by default.
+  final SaveBundle? saveBundle;
 
   @override
   State<ResumeCampaignPage> createState() => _ResumeCampaignPageState();
@@ -37,6 +59,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
   List<CampaignSummary> _campaigns = [];
   bool _loading = true;
   bool _offline = false;
+  bool _working = false;
 
   @override
   void initState() {
@@ -65,45 +88,283 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     }
   }
 
+  void _show(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  Future<T> _whileWorking<T>(Future<T> Function() action) async {
+    setState(() => _working = true);
+    try {
+      return await action();
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  /// A file name from [title]: letters, digits and dashes.
+  static String fileNameFor(String title) {
+    final slug = title
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return '${slug.isEmpty ? 'campaign' : slug}${CampaignBundle.fileExtension}';
+  }
+
+  Future<bool> _save(String fileName, Uint8List bytes) async {
+    if (widget.saveBundle case final save?) return save(fileName, bytes);
+    // Desktop writes the bytes to the chosen path; Android and iOS write
+    // them through the system's document picker.
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Export campaign',
+      fileName: fileName,
+      bytes: bytes,
+    );
+    return path != null;
+  }
+
+  Future<PlatformFile?> _pick() async {
+    if (widget.pickBundle case final pick?) return pick();
+    // Any file type: Android does not filter by a custom extension.
+    final result = await FilePicker.platform.pickFiles(withData: true);
+    return result?.files.single;
+  }
+
+  Future<void> _export(List<CampaignSummary> campaigns) async {
+    final porter = widget.porter;
+    if (porter == null || campaigns.isEmpty) return;
+    await _whileWorking(() async {
+      try {
+        final bytes = await porter.export([for (final c in campaigns) c.id]);
+        final name = campaigns.length == 1
+            ? fileNameFor(campaigns.single.title)
+            : fileNameFor('azerpg-campaigns');
+        if (!await _save(name, bytes)) return;
+        if (mounted) {
+          _show(campaigns.length == 1
+              ? 'Exported "${campaigns.single.title}".'
+              : 'Exported ${campaigns.length} campaigns.');
+        }
+      } on BundleException catch (error) {
+        if (mounted) _show(error.message);
+      } catch (_) {
+        if (mounted) {
+          _show('Could not export. Check where it was being saved '
+              'and try again.');
+        }
+      }
+    });
+  }
+
+  Future<void> _import() async {
+    final porter = widget.porter;
+    if (porter == null) return;
+    final plan = await _whileWorking(() async {
+      try {
+        final file = await _pick();
+        if (file == null) return null;
+        if (file.size > CampaignBundle.maxBytes) {
+          throw const BundleException(
+              'This file is too large to be an AzeRPG campaign export.');
+        }
+        final bytes = file.bytes ??
+            (throw const BundleException('This file could not be read.'));
+        return await porter.plan(CampaignBundle.decode(bytes));
+      } on BundleException catch (error) {
+        if (mounted) _show(error.message);
+      } catch (_) {
+        if (mounted) _show('This file could not be read. Try again.');
+      }
+      return null;
+    });
+    if (plan == null || !mounted) return;
+    // Nothing is working while the player chooses.
+    final choices = plan.conflicts.isEmpty
+        ? const <String, ImportChoice>{}
+        : await showDialog<Map<String, ImportChoice>>(
+            context: context, builder: (_) => ImportConflictDialog(plan: plan));
+    if (choices == null || !mounted) return;
+    final imported = await _whileWorking(() async {
+      try {
+        final result = await porter.apply(plan, choices: choices);
+        if (mounted) {
+          _show([
+            result.titles.length == 1
+                ? 'Imported "${result.titles.single}".'
+                : 'Imported ${result.titles.length} campaigns.',
+            if (result.settingsImported)
+              'Its default campaign settings were saved.',
+          ].join(' '));
+        }
+        return true;
+      } catch (_) {
+        if (mounted) {
+          _show('The import failed and nothing was changed. Try again.');
+        }
+        return false;
+      }
+    });
+    if (imported && mounted) await _load();
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Resume campaign'), actions: [
+  Widget build(BuildContext context) {
+    final portable = widget.porter != null;
+    final idle = !_loading && !_working;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Resume campaign'),
+        bottom: _working
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(
+                    semanticsLabel: 'Exporting or importing'))
+            : null,
+        actions: [
+          if (portable) ...[
+            IconButton(
+                onPressed: idle ? _import : null,
+                tooltip: 'Import campaigns',
+                icon: const Icon(Icons.file_open_outlined)),
+            IconButton(
+                onPressed: idle && _campaigns.isNotEmpty
+                    ? () => _export(_campaigns)
+                    : null,
+                tooltip: 'Export all campaigns',
+                icon: const Icon(Icons.save_alt)),
+          ],
           IconButton(
-              onPressed: _loading ? null : _load,
+              onPressed: idle ? _load : null,
               tooltip: 'Refresh campaigns',
-              icon: const Icon(Icons.refresh))
-        ]),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(children: [
-                if (_offline) const Text('Offline — showing saved campaigns'),
-                Expanded(
-                    child: _campaigns.isEmpty
-                        ? const Center(child: Text('No saved campaigns found.'))
-                        : ListView.builder(
-                            itemCount: _campaigns.length,
-                            itemBuilder: (context, index) {
-                              final campaign = _campaigns[index];
-                              return ListTile(
-                                  title: Text(campaign.title),
-                                  trailing: IconButton(
-                                      tooltip: 'Restore snapshot',
-                                      icon: const Icon(Icons.history),
-                                      onPressed: () => Navigator.of(context)
-                                          .push(MaterialPageRoute<void>(
-                                              builder: (_) =>
-                                                  SnapshotRestorePage(
-                                                      campaignId: campaign.id,
-                                                      apiClient:
-                                                          widget.apiClient)))),
-                                  onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                          builder: (_) => ConversationPage(
-                                              campaignId: campaign.id,
-                                              streamClient: widget.streamClient,
-                                              cache: _cache))));
-                            },
-                          )),
-              ]),
-      );
+              icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(children: [
+              if (_offline) const Text('Offline — showing saved campaigns'),
+              Expanded(
+                  child: _campaigns.isEmpty
+                      ? Center(
+                          child: Text(portable
+                              ? 'No saved campaigns found. Import one to '
+                                  'continue it here.'
+                              : 'No saved campaigns found.'))
+                      : ListView.builder(
+                          itemCount: _campaigns.length,
+                          itemBuilder: (context, index) =>
+                              _tile(_campaigns[index], idle),
+                        )),
+            ]),
+    );
+  }
+
+  Widget _tile(CampaignSummary campaign, bool idle) => ListTile(
+      title: Text(campaign.title),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (widget.porter != null)
+          IconButton(
+              tooltip: 'Export ${campaign.title}',
+              icon: const Icon(Icons.save_alt),
+              onPressed: idle ? () => _export([campaign]) : null),
+        IconButton(
+            tooltip: 'Restore snapshot',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SnapshotRestorePage(
+                    campaignId: campaign.id, apiClient: widget.apiClient)))),
+      ]),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ConversationPage(
+              campaignId: campaign.id,
+              streamClient: widget.streamClient,
+              cache: _cache))));
+}
+
+/// Asks what to do with each imported campaign that is already on this
+/// device. Pops the choices by campaign ID, or null when cancelled.
+class ImportConflictDialog extends StatefulWidget {
+  const ImportConflictDialog({required this.plan, super.key});
+
+  final ImportPlan plan;
+
+  @override
+  State<ImportConflictDialog> createState() => _ImportConflictDialogState();
+}
+
+class _ImportConflictDialogState extends State<ImportConflictDialog> {
+  late final Map<String, ImportChoice> _choices = {
+    for (final c in widget.plan.conflicts) c.campaign.id: c.suggested!,
+  };
+
+  static String _explain(PlannedCampaign planned, ImportChoice choice) =>
+      switch (choice) {
+        ImportChoice.merge => planned.newTurns == 0
+            ? 'This device already has every turn; nothing changes.'
+            : 'Adds ${planned.newTurns} newer '
+                '${planned.newTurns == 1 ? 'turn' : 'turns'} to the campaign '
+                'on this device.',
+        ImportChoice.newCopy =>
+          'Imports a separate copy. The campaign on this device is unchanged.',
+        ImportChoice.replace => 'Replaces the campaign on this device, and its '
+            '${planned.localTurns} ${planned.localTurns == 1 ? 'turn' : 'turns'}, '
+            'with the imported one.',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = widget.plan.campaigns.length;
+    return AlertDialog(
+      title: const Text('Campaigns already on this device'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(total == 1
+                  ? 'Choose what to do with this campaign.'
+                  : 'This file has $total campaigns. Choose what to do with '
+                      'the ones this device already has; the rest are added.'),
+              for (final planned in widget.plan.conflicts) ...[
+                const SizedBox(height: 16),
+                Semantics(
+                    header: true,
+                    child: Text(planned.campaign.title,
+                        style: theme.textTheme.titleSmall)),
+                if (!planned.canMerge)
+                  Text(
+                      'Merge is not available: the two copies have different '
+                      'turns.',
+                      style: theme.textTheme.bodySmall),
+                const SizedBox(height: 8),
+                SegmentedButton<ImportChoice>(
+                  key: Key('import-choice-${planned.campaign.id}'),
+                  segments: [
+                    for (final choice in planned.choices)
+                      ButtonSegment(value: choice, label: Text(choice.label)),
+                  ],
+                  selected: {_choices[planned.campaign.id]!},
+                  onSelectionChanged: (selected) => setState(
+                      () => _choices[planned.campaign.id] = selected.single),
+                ),
+                const SizedBox(height: 4),
+                Text(_explain(planned, _choices[planned.campaign.id]!),
+                    style: theme.textTheme.bodySmall),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel')),
+        FilledButton(
+            onPressed: () => Navigator.of(context).pop(Map.of(_choices)),
+            child: const Text('Import')),
+      ],
+    );
+  }
 }
