@@ -2,7 +2,7 @@ import hashlib
 import json
 from collections.abc import AsyncIterator, Generator
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -88,7 +88,7 @@ class TurnRequest(BaseModel):
 
 
 class OutlineGenerationRequest(BaseModel):
-    mode: str
+    mode: OutlineMode
     brief: str = Field(min_length=1, max_length=10000)
     act_count: int = Field(default=1, ge=1, le=6)
     scenes_per_act: int = Field(default=2, ge=1, le=8)
@@ -418,7 +418,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
         current = campaign.primary_npc_state or NPCState(
             character_id=campaign.primary_npc_id
         )
-        updated_state = NPCStateEngine().apply(current, proposal)
+        try:
+            updated_state = NPCStateEngine().apply(current, proposal)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         updated = campaign.model_copy(update={"primary_npc_state": updated_state})
         CampaignRepository(session).save(updated)
         return updated
@@ -428,38 +431,38 @@ def create_app(database_url: str | None = None) -> FastAPI:
         request: MechanicalChangeRequest,
     ) -> MechanicalState:
         engine = MechanicalStateEngine()
-        if request.change_type == MechanicalChangeType.DAMAGE:
-            return engine.damage(
-                request.state,
-                request.amount,
-                source=request.source,
-                reason=request.reason,
-            )
-        if request.change_type == MechanicalChangeType.HEALING:
-            return engine.heal(
-                request.state,
-                request.amount,
-                source=request.source,
-                reason=request.reason,
-            )
-        if request.condition is None:
-            raise HTTPException(
-                status_code=422,
-                detail="condition is required for condition changes",
-            )
-        if request.change_type == MechanicalChangeType.CONDITION_ADDED:
-            return engine.add_condition(
+        try:
+            if request.change_type == MechanicalChangeType.DAMAGE:
+                return engine.damage(
+                    request.state,
+                    request.amount,
+                    source=request.source,
+                    reason=request.reason,
+                )
+            if request.change_type == MechanicalChangeType.HEALING:
+                return engine.heal(
+                    request.state,
+                    request.amount,
+                    source=request.source,
+                    reason=request.reason,
+                )
+            if request.condition is None:
+                raise ValueError("condition is required for condition changes")
+            if request.change_type == MechanicalChangeType.CONDITION_ADDED:
+                return engine.add_condition(
+                    request.state,
+                    request.condition,
+                    source=request.source,
+                    reason=request.reason,
+                )
+            return engine.remove_condition(
                 request.state,
                 request.condition,
                 source=request.source,
                 reason=request.reason,
             )
-        return engine.remove_condition(
-            request.state,
-            request.condition,
-            source=request.source,
-            reason=request.reason,
-        )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/rules/check", response_model=RuleCheckResult)
     async def resolve_narrative_check(
@@ -595,16 +598,17 @@ def create_app(database_url: str | None = None) -> FastAPI:
             ),
         )
 
+        # Fix the id up front so `complete` and the outcome summary refer to this
+        # turn, never to another turn of the campaign that finished meanwhile.
+        turn_id = request.turn_id or uuid4()
+
         async def events() -> AsyncIterator[str]:
             try:
-                async for chunk in generator.stream(campaign, request.player_input, request.turn_id):
+                async for chunk in generator.stream(campaign, request.player_input, turn_id):
                     yield f"data: {json.dumps({'text': chunk})}\n\n"
                 turns = TurnRepository(session).list_for_campaign(campaign_id)
-                if turns:
-                    turn = next(
-                        (item for item in turns if item.id == request.turn_id),
-                        turns[-1],
-                    )
+                turn = next((item for item in turns if item.id == turn_id), None)
+                if turn is not None:
                     outcomes: list[str] = []
                     if turn.applied_update_ids:
                         outcomes.append(
@@ -616,7 +620,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
                         )
                     if outcomes:
                         yield f"data: {json.dumps({'text': '__AZERPG_STATE__:' + '; '.join(outcomes)})}\n\n"
-                yield f"event: complete\ndata: {json.dumps({'turn_id': str(request.turn_id) if request.turn_id else None})}\n\n"
+                yield f"event: complete\ndata: {json.dumps({'turn_id': str(turn_id)})}\n\n"
             except TurnGenerationError as exc:
                 yield generator.error_event(str(exc))
 
@@ -650,7 +654,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         campaign = find_campaign(campaign_id, session)
         outline_request = OutlineRequest(
             campaign_id=campaign_id,
-            mode=OutlineMode(request.mode),
+            mode=request.mode,
             brief=request.brief,
             act_count=request.act_count,
             scenes_per_act=request.scenes_per_act,
@@ -755,13 +759,17 @@ def create_app(database_url: str | None = None) -> FastAPI:
         beat = next((item for item in draft.beats if item.id == beat_id), None)
         if beat is None:
             raise HTTPException(status_code=404, detail="beat not found")
-        updated_beat = BeatTransitionEngine().transition(
-            beat,
-            request.target_status,
-            source=request.source,
-            reason=request.reason,
-            outline_version=draft.version,
-        )
+        try:
+            updated_beat = BeatTransitionEngine().transition(
+                beat,
+                request.target_status,
+                source=request.source,
+                reason=request.reason,
+                outline_version=draft.version,
+            )
+        except ValueError as exc:
+            # The beat's current status does not allow this transition.
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         updated = draft.model_copy(
             update={
                 "beats": [updated_beat if item.id == beat_id else item for item in draft.beats],
