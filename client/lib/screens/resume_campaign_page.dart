@@ -1,34 +1,27 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/campaign_api_client.dart';
+import '../services/local_cache.dart';
 import '../services/turn_stream_client.dart';
 import '../services/local_database.dart';
 import 'conversation_page.dart';
 import 'snapshot_restore_page.dart';
 
-Future<void> rememberCampaign(CampaignSummary campaign) async {
-  const storage = FlutterSecureStorage();
-  try {
-    final raw = await storage.read(key: 'campaign_list');
-    final items = raw == null ? <dynamic>[] : jsonDecode(raw) as List<dynamic>;
-    items.removeWhere((item) => item['id'] == campaign.id);
-    items.insert(0, {'id': campaign.id, 'title': campaign.title});
-    await storage.write(key: 'campaign_list', value: jsonEncode(items));
-  } catch (_) {/* Campaign creation does not depend on local storage. */}
-}
-
 class ResumeCampaignPage extends StatefulWidget {
   const ResumeCampaignPage(
       {required this.apiClient,
       required this.streamClient,
+      this.cache,
       this.localDatabase,
       this.storage,
       super.key});
   final CampaignApiClient apiClient;
   final TurnStreamClient streamClient;
+
+  /// Where the campaign list and conversations are cached. Without it, the
+  /// cache is [localDatabase], or [storage] when there is no database.
+  final LocalCacheStore? cache;
   final LocalDatabase? localDatabase;
   final FlutterSecureStorage? storage;
 
@@ -37,7 +30,10 @@ class ResumeCampaignPage extends StatefulWidget {
 }
 
 class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
-  late final FlutterSecureStorage _storage;
+  late final LocalCacheStore _cache = widget.cache ??
+      LocalCacheStore.forDevice(
+          database: widget.localDatabase, storage: widget.storage);
+  late final _campaignList = CampaignListCache(_cache);
   List<CampaignSummary> _campaigns = [];
   bool _loading = true;
   bool _offline = false;
@@ -45,7 +41,6 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
   @override
   void initState() {
     super.initState();
-    _storage = widget.storage ?? const FlutterSecureStorage();
     _load();
   }
 
@@ -54,10 +49,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     try {
       final campaigns = await widget.apiClient.listCampaigns();
       try {
-        await _storage.write(
-            key: 'campaign_list',
-            value: jsonEncode(
-                campaigns.map((c) => {'id': c.id, 'title': c.title}).toList()));
+        await _campaignList.save(campaigns);
       } catch (_) {/* Server data remains available. */}
       if (mounted) {
         setState(() {
@@ -66,16 +58,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         });
       }
     } catch (_) {
-      try {
-        final raw = await _storage.read(key: 'campaign_list');
-        if (raw != null) {
-          final items = jsonDecode(raw) as List<dynamic>;
-          _campaigns = items
-              .map((item) =>
-                  CampaignSummary.fromJson(item as Map<String, dynamic>))
-              .toList();
-        }
-      } catch (_) {/* No offline list is available. */}
+      _campaigns = await _campaignList.load();
       if (mounted) setState(() => _offline = true);
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -118,9 +101,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                                           builder: (_) => ConversationPage(
                                               campaignId: campaign.id,
                                               streamClient: widget.streamClient,
-                                              localDatabase:
-                                                  widget.localDatabase,
-                                              storage: widget.storage))));
+                                              cache: _cache))));
                             },
                           )),
               ]),

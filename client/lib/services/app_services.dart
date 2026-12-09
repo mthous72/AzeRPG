@@ -4,6 +4,7 @@ import 'campaign_api_client.dart';
 import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
+import 'local_cache.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
 import 'provider_mode.dart';
@@ -61,6 +62,11 @@ class AppServices {
     final database? => LocalSettingsRepository(database),
     null => null,
   };
+
+  /// The campaign list, conversation history and pending turns kept for
+  /// offline use: in the database, or secure storage on the web build.
+  late final LocalCacheStore cache =
+      LocalCacheStore.forDevice(database: localDatabase);
 
   /// OpenRouter with the stored key, for direct turns, the connection test
   /// and character generation.

@@ -22,6 +22,8 @@ class CampaignSummary {
       title: json['title'] as String,
     );
   }
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title};
 }
 
 class CampaignSnapshot {
