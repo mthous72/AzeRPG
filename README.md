@@ -46,12 +46,12 @@ GitHub Actions is turned off for now. Run the checks under [Development and test
 ## Architecture
 
 - `backend/app/main.py`: the app factory (settings, middleware, routers)
-- `backend/app/api`: one router per resource (campaigns, characters, outlines, turns, rules, health) and shared dependencies in `deps.py`
+- `backend/app/api`: one router per resource (campaigns, characters, outlines, turns, rules, health) shared dependencies in `deps.py` and the turn stream's event framing in `sse.py`
 - `backend/app/domain`: typed domain schemas
 - `backend/app/engine`: turns, prompts, outlines, beat transitions, rules, mechanics, NPC state and continuity
 - `backend/app/providers`: the OpenRouter provider and a deterministic mock
 - `backend/app/importers`, `repair`, `validation`: character-card import, repair and diagnostics
-- `backend/app/storage`: persistence and versioned migrations
+- `backend/app/storage`: persistence, versioned migrations, and applying a turn to its campaign exactly once (`turn_application.py`)
 - `backend/app/observability.py`: structured, redacted logging
 - `backend/tools`: the fake OpenRouter and the release recovery smoke run
 - `client/lib/screens`: Flutter screens; `client/lib/services`: storage, providers, streaming and diagnostics
