@@ -15,24 +15,10 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/app_storage.dart';
+import 'support/sse.dart';
 
 String _uid(String prefix) =>
     '$prefix-${DateTime.now().microsecondsSinceEpoch}';
-
-http.StreamedResponse _sse(List<String> lines, {int status = 200}) =>
-    http.StreamedResponse(
-      Stream.value(utf8.encode(lines.map((line) => '$line\n\n').join())),
-      status,
-    );
-
-String _delta(String content, {String? finishReason}) => 'data: ${jsonEncode({
-          'choices': [
-            {
-              'delta': {'content': content},
-              if (finishReason != null) 'finish_reason': finishReason,
-            }
-          ],
-        })}';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -63,7 +49,7 @@ void main() {
             201,
           );
         }
-        return _sse([
+        return sseResponse([
           'data: {"text":"The gate creaks."}',
           // One event: the backend sends the type and its data together.
           'event: complete\ndata: {"turn_id":"t1"}',
@@ -107,7 +93,7 @@ void main() {
         keyStore: InMemorySecureKeyStore(),
         httpClient: MockClient.streaming((request, _) async {
           sent = request;
-          return _sse(['data: {"detail":"key"}'], status: 401);
+          return sseResponse(['data: {"detail":"key"}'], status: 401);
         }),
       );
 
@@ -130,7 +116,7 @@ void main() {
         keyStore: keyStore,
         httpClient: MockClient.streaming((_, __) async {
           called = true;
-          return _sse([]);
+          return sseResponse([]);
         }),
       );
 
@@ -189,9 +175,9 @@ void main() {
           headers.add(request.headers);
           bodies.add(jsonDecode(await utf8.decoder.bind(body).join())
               as Map<String, dynamic>);
-          return _sse([
-            _delta('Edrin raises '),
-            _delta('the gate.', finishReason: 'stop'),
+          return sseResponse([
+            openRouterDelta('Edrin raises '),
+            openRouterDelta('the gate.', finishReason: 'stop'),
             'data: [DONE]',
           ]);
         }),
@@ -235,8 +221,8 @@ void main() {
         localDatabase: database,
         openRouterClient: OpenRouterClient(
           keyStore: keyStore,
-          httpClient: MockClient.streaming((_, __) async =>
-              _sse([_delta('Edrin begins to', finishReason: 'length')])),
+          httpClient: MockClient.streaming((_, __) async => sseResponse(
+              [openRouterDelta('Edrin begins to', finishReason: 'length')])),
         ),
       );
 

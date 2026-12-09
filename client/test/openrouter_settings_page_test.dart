@@ -5,8 +5,7 @@ import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'openrouter_connection_controller_test.dart'
-    show FailingKeyStore, FakeOpenRouterClient;
+import 'support/fakes.dart';
 
 void main() {
   testWidgets('Save key enables as a key is typed and saves it',
@@ -102,7 +101,7 @@ void main() {
   testWidgets('a secure storage failure shows an error, not a spinner',
       (tester) async {
     final controller = OpenRouterConnectionController(
-      keyStore: FailingKeyStore(),
+      keyStore: FakeKeyStore.failing(),
       client: FakeOpenRouterClient(),
     );
     addTearDown(controller.dispose);

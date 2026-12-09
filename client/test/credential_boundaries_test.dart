@@ -15,24 +15,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'support/app_storage.dart';
+import 'support/fakes.dart';
+import 'support/sse.dart';
 
 const _key = 'sk-or-v1-clientboundary0123456789abcdef01';
 
-class _ThrowingKeyStore implements SecureKeyStore {
-  @override
-  Future<String?> readOpenRouterKey() =>
-      throw StateError('the key must not be read');
-  @override
-  Future<void> writeOpenRouterKey(String key) async {}
-  @override
-  Future<void> deleteOpenRouterKey() async {}
-}
-
-http.StreamedResponse _completeTurn() => http.StreamedResponse(
-      Stream.value(utf8.encode('data: {"text": "Calm."}\n\n'
-          'event: complete\ndata: {"turn_id": "t"}\n\n')),
-      200,
-    );
+http.StreamedResponse _completeTurn() =>
+    sseResponse([turnText('Calm.'), turnComplete()]);
 
 Future<InMemorySecureKeyStore> _storedKey() async =>
     InMemorySecureKeyStore()..writeOpenRouterKey(_key);
@@ -150,12 +139,14 @@ void main() {
     test('plays a turn without reading the key or using the network', () async {
       final database = await LocalDatabase.open();
       addTearDown(database.close);
+      final keyStore =
+          FakeKeyStore(readError: StateError('the key must not be read'));
       final client = TurnStreamClient(
         baseUrl: 'https://campaigns.example.test',
         providerMode: 'offline',
         localDatabase: database,
         offlineSeed: 7,
-        keyStore: _ThrowingKeyStore(),
+        keyStore: keyStore,
         httpClient: MockClient((_) => throw StateError('no network offline')),
       );
 
@@ -164,6 +155,7 @@ void main() {
           .join();
 
       expect(narration, startsWith('Offline turn'));
+      expect(keyStore.reads, 0);
     });
   });
 
@@ -220,11 +212,7 @@ void main() {
           httpClient: MockClient.streaming((request, body) async {
             requests.add(request);
             bodies.add(await utf8.decoder.bind(body).join());
-            return http.StreamedResponse(
-                Stream.value(utf8.encode(
-                    'data: {"choices":[{"delta":{"content":"Calm."}}]}\n\n'
-                    'data: [DONE]\n\n')),
-                200);
+            return sseResponse([openRouterDelta('Calm.'), openRouterDone]);
           }),
         ),
       );

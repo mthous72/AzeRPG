@@ -40,6 +40,11 @@ temp folder for that file, then closes the shared `LocalDatabase` and deletes th
 lock another file's SQLite database. Pass `perTest: true` for a fresh folder per test, and use
 `pointPathProviderAt` when a test needs separate documents and app-support folders.
 
+Test doubles that more than one client test file needs live in `client/test/support/fakes.dart`
+(memory repositories and storage, `FakeKeyStore`, `FakeOpenRouterClient`, `RecoveryClient`), and
+SSE bodies are built with `client/test/support/sse.dart`. Test files import from `support/`, never
+from another test file.
+
 ## Credential and transport boundaries
 
 These tests prove the OpenRouter key goes only where it should: to OpenRouter, as an
