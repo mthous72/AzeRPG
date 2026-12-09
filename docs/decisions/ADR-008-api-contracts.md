@@ -19,3 +19,7 @@ LLM output is narration plus proposals and is never applied without deterministi
 - OpenAPI generation is the source for transport shapes; the glossary documents semantic meaning.
 - Database migrations will be introduced before persistent schema version changes are deployed.
 - Direct BYOK remains the default provider mode; backend-mediated access is opt-in deployment behavior.
+
+## Amendment: the engine runs on the device (2026-12-09)
+
+"The backend is authoritative" applies to campaigns stored on the backend, which the web build plays. Campaigns stored on a device are governed by the client's engine. See [ADR-009](ADR-009-engine-on-device.md).

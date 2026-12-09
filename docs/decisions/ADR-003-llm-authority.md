@@ -22,3 +22,7 @@ Structured turn proposals, such as `npc_state` updates, are applied automaticall
 - Applied proposals keep their ids in `Turn.applied_update_ids` and in the NPC's `update_history`, so every change can be traced to the turn that caused it.
 
 **Why:** a review step would interrupt play after every turn, and the client has no review screen. The authority boundary stays the same: the model proposes, deterministic backend code decides. If a user-facing review step is needed later, proposals can be stored as pending at the point where they are applied now.
+
+## Amendment: the engine runs on the device (2026-12-09)
+
+The engine owns mechanical resolution and authoritative state wherever the campaign is stored: on the device for Android and desktop, on the backend for the web build. The model still only proposes; deterministic engine code validates and applies. See [ADR-009](ADR-009-engine-on-device.md).

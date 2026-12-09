@@ -1,13 +1,18 @@
 # LLM Orchestration
 
+The engine runs on the device for Android and desktop, and on the backend for the web build
+([ADR-009](../decisions/ADR-009-engine-on-device.md)). The turn flow is the same in both places.
+Offline mode runs every step that needs no model, with templated narration.
+
 Default quality-oriented turn flow:
 
 1. Retrieve active scene, relevant NPCs, memories, world facts, and current beat.
 2. Assemble protected engine, SX-5, campaign, character, scene, rules, and safety context layers within the token budget.
 3. Retrieve the device-local OpenRouter key only at request time.
 4. Determine whether a mechanical check is required.
-5. Resolve mechanics through the backend rules service.
-6. Generate NPC decisions and scene narration directly through OpenRouter.
+5. Resolve mechanics through the engine's rules service.
+6. Generate NPC decisions and scene narration through OpenRouter (directly from the device, or
+   from the backend for the web build).
 7. Extract proposed state changes.
 8. Validate proposals against authoritative state.
 9. Apply accepted updates.
@@ -19,4 +24,6 @@ In backend mode a turn's prompt holds, in order: the protected layers as a syste
 
 Prompt layers are labeled, ordered, versioned, and independently testable. Campaign custom instructions are additive by default and cannot replace protected engine, rules, or safety layers.
 
-OpenRouter requests are made with the user's device-local key. The key is never sent to the AzeRPG backend, database, logs, analytics, exports, or crash reports. The provider adapter supports streaming, retries, timeouts, model configuration, usage metadata, and deterministic mocks for tests. A combined-call mode may be added later for latency or cost-sensitive campaigns.
+OpenRouter requests are made with the user's device-local key. The key is never sent to the AzeRPG backend, database, logs, analytics, exports, or crash reports, except that the web build's `backend` mode sends it with each turn request, for that request only (ADR-007).
+
+The SX-5 layer's text is downloaded from its configured URL on first use, checked against its pinned hash and cached on the device; the backend loads it the same way. The provider adapter supports streaming, retries, timeouts, model configuration, usage metadata, and deterministic mocks for tests. A combined-call mode may be added later for latency or cost-sensitive campaigns.

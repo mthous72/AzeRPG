@@ -32,3 +32,7 @@ The backend receives campaign state, generation results, and non-secret usage me
 - Generation is unavailable when no valid key is configured.
 - Browser clients cannot claim the same protection as hardware-backed native storage.
 - Provider integrations must be mockable without real credentials.
+
+## Amendment: the engine runs on the device (2026-12-09)
+
+The web build's `backend` mode sends the stored key with each turn request, used for that request only and never stored. It is the only path that does, and the Android and desktop apps drop that mode. See [ADR-009](ADR-009-engine-on-device.md).
