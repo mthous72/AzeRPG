@@ -117,13 +117,14 @@ def backend(
             state["backend"].requests.append(request)
             return await handler(request)
 
-        real_provider = main.OpenRouterLLMProvider
+        class RecordingProvider(main.OpenRouterLLMProvider):
+            """The real provider, talking to the in-process fake of OpenRouter."""
 
-        def provider(api_key: str, **kwargs: Any) -> main.OpenRouterLLMProvider:
-            client = httpx.AsyncClient(transport=httpx.MockTransport(recording))
-            return real_provider(api_key, client=client, **kwargs)
+            def __init__(self, api_key: str, **kwargs: Any) -> None:
+                client = httpx.AsyncClient(transport=httpx.MockTransport(recording))
+                super().__init__(api_key, client=client, **kwargs)
 
-        monkeypatch.setattr(main, "OpenRouterLLMProvider", provider)
+        monkeypatch.setattr(main, "OpenRouterLLMProvider", RecordingProvider)
         app = main.create_app("sqlite://")
         # create_app resets the root logger, so listen after it, at every level.
         root = logging.getLogger()
