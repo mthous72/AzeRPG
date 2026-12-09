@@ -14,17 +14,48 @@ class TurnGenerationError(RuntimeError):
     """Raised when a turn cannot be completed."""
 
 
+# Appended to every turn prompt so models know how to return state proposals.
+STRUCTURED_OUTPUT_CONTRACT = """\
+Respond with exactly one JSON object and nothing else: no Markdown and no code fences.
+Put "narration" first. It is the only text the player sees.
+{"narration": "<player-visible narration>", "proposals": [<zero or more proposals>]}
+Each proposal changes the primary NPC's state and is checked by the backend before it is applied:
+{"type": "npc_state", "updates": {...}, "reason": "<why the scene justifies it>"}
+Allowed "updates" fields: "emotions" and "relationships" (objects mapping a name to a number
+from -1.0 to 1.0), "goals", "knowledge" and "private_notes" (lists of non-empty strings), and
+"memory" ({"content": "<what the NPC remembers>", "visibility": "player" or "director"}).
+Never put director-only information in "narration". Use "proposals": [] when nothing changes."""
+
+_FENCE = "```"
+
+
+def _strip_code_fence(text: str) -> str:
+    """Remove one Markdown code fence wrapped around the whole response, if any."""
+    stripped = text.strip()
+    if not stripped.startswith(_FENCE):
+        return stripped
+    _, _, body = stripped.partition("\n")
+    body = body.rstrip()
+    body = body.removesuffix(_FENCE)
+    return body.strip()
+
+
 def parse_provider_response(raw: str) -> tuple[str, list[dict[str, Any]]]:
     """Extract narration and structured proposals from a provider response.
 
-    Plain text remains a valid provider response for compatibility with existing
-    providers. Structured responses use an object with a required ``narration``
-    string and an optional ``proposals`` list.
+    A response whose first non-space character is ``{`` (optionally inside a
+    code fence) is structured: an object with a required ``narration`` string
+    and an optional ``proposals`` list. Anything else, including JSON that is
+    not an object, is plain narration and is kept exactly as received, so the
+    saved narration always matches what was streamed to the player.
     """
-    try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError:
+    body = _strip_code_fence(raw)
+    if not body.startswith("{"):
         return raw, []
+    try:
+        payload = json.loads(body, strict=False)
+    except (json.JSONDecodeError, RecursionError) as exc:
+        raise TurnGenerationError("The model returned an invalid structured response") from exc
     if not isinstance(payload, dict):
         raise TurnGenerationError("structured provider response must be an object")
     narration = payload.get("narration")
@@ -34,6 +65,153 @@ def parse_provider_response(raw: str) -> tuple[str, list[dict[str, Any]]]:
     if not isinstance(proposals, list) or not all(isinstance(item, dict) for item in proposals):
         raise TurnGenerationError("structured provider proposals must be objects")
     return narration, proposals
+
+
+class NarrationStream:
+    """Turn provider chunks into player-visible text as they arrive.
+
+    Plain-text responses pass through unchanged. For a structured response only
+    the decoded value of the top-level ``narration`` string is emitted; proposals
+    and any other fields are never sent to the player.
+    """
+
+    # Longest escape that can be cut off at a chunk boundary: a surrogate pair.
+    _MAX_PARTIAL_ESCAPE = len(r"\uD83D\uDE0")
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._mode: str | None = None  # "plain" or "structured"
+        self._scan = 0
+        self._depth = 0
+        self._in_string = False
+        self._escape = False
+        self._string_start = 0
+        self._expect_key = False
+        self._awaiting_narration = False
+        self._seen_colon = False
+        self._value_start: int | None = None
+        self._closed = False
+        self.emitted = ""
+
+    @property
+    def structured(self) -> bool:
+        return self._mode == "structured"
+
+    def feed(self, chunk: str) -> str:
+        self._buffer += chunk
+        if self._mode is None:
+            self._decide_mode()
+            if self._mode is None:
+                return ""
+            if self._mode == "plain":
+                return self._emit_plain(self._buffer)
+        elif self._mode == "plain":
+            return self._emit_plain(chunk)
+        return self._advance()
+
+    def finish(self) -> str:
+        """Flush anything held back while the response format was undecided."""
+        if self._mode is None:
+            self._mode = "plain"
+            return self._emit_plain(self._buffer)
+        return ""
+
+    def _emit_plain(self, text: str) -> str:
+        self.emitted += text
+        return text
+
+    def _decide_mode(self) -> None:
+        stripped = self._buffer.lstrip()
+        if not stripped:
+            return
+        offset = len(self._buffer) - len(stripped)
+        if stripped.startswith("{"):
+            self._start_structured(offset)
+        elif stripped.startswith(_FENCE) or _FENCE.startswith(stripped):
+            if len(stripped) < len(_FENCE) or "\n" not in stripped:
+                return  # Wait for the whole fence line.
+            after_fence = stripped.index("\n") + 1
+            body = stripped[after_fence:].lstrip()
+            if not body:
+                return
+            if body.startswith("{"):
+                self._start_structured(len(self._buffer) - len(body))
+            else:
+                self._mode = "plain"
+        else:
+            self._mode = "plain"
+
+    def _start_structured(self, index: int) -> None:
+        self._mode = "structured"
+        self._scan = index
+
+    def _advance(self) -> str:
+        buffer = self._buffer
+        index = self._scan
+        while index < len(buffer) and not self._closed:
+            char = buffer[index]
+            if self._value_start is not None:
+                if self._escape:
+                    self._escape = False
+                elif char == "\\":
+                    self._escape = True
+                elif char == '"':
+                    self._closed = True
+                    self._scan = index
+                    return self._emit_narration(buffer[self._value_start : index], final=True)
+            elif self._in_string:
+                if self._escape:
+                    self._escape = False
+                elif char == "\\":
+                    self._escape = True
+                elif char == '"':
+                    self._in_string = False
+                    if self._depth == 1 and self._expect_key:
+                        self._expect_key = False
+                        key = buffer[self._string_start : index]
+                        self._awaiting_narration = key == "narration"
+                        self._seen_colon = False
+            elif char == '"':
+                if self._awaiting_narration and self._seen_colon and self._depth == 1:
+                    self._value_start = index + 1
+                else:
+                    self._in_string = True
+                    self._string_start = index + 1
+                self._awaiting_narration = False
+            elif char == ":" and self._awaiting_narration:
+                self._seen_colon = True
+            elif not char.isspace():
+                self._awaiting_narration = False
+                if char in "{[":
+                    self._depth += 1
+                    self._expect_key = char == "{" and self._depth == 1
+                elif char in "}]":
+                    self._depth -= 1
+                elif char == "," and self._depth == 1:
+                    self._expect_key = True
+            index += 1
+        self._scan = index
+        if self._value_start is not None and not self._closed:
+            return self._emit_narration(buffer[self._value_start : index], final=False)
+        return ""
+
+    def _emit_narration(self, raw: str, *, final: bool) -> str:
+        # A chunk can end inside an escape sequence: decode the longest prefix
+        # that is complete. Invalid escapes are left for the final parse to reject.
+        decoded: str | None = None
+        for cut in range(1 if final else self._MAX_PARTIAL_ESCAPE + 1):
+            try:
+                decoded = json.loads(f'"{raw[: len(raw) - cut]}"', strict=False)
+                break
+            except json.JSONDecodeError:
+                continue
+        if decoded is None:
+            return ""
+        if not final and decoded and "\ud800" <= decoded[-1] <= "\udbff":
+            decoded = decoded[:-1]  # Wait for the low surrogate.
+        delta = decoded[len(self.emitted) :]
+        self.emitted = decoded
+        return delta
 
 
 class TurnGenerator:
@@ -55,23 +233,36 @@ class TurnGenerator:
             f"Campaign: {campaign.title}\n"
             f"Premise: {campaign.premise}\n"
             f"Player action: {player_input}\n"
-            "Continue the scene as the director. Do not decide the player's actions."
+            "Continue the scene as the director. Do not decide the player's actions.\n\n"
+            f"{STRUCTURED_OUTPUT_CONTRACT}"
         )
 
     async def stream(
         self, campaign: Campaign, player_input: str, turn_id: UUID | None = None
     ) -> AsyncIterator[str]:
         chunks: list[str] = []
+        visible = NarrationStream()
         try:
             async for chunk in self.provider.stream(self.prompt_builder(campaign, player_input)):
                 chunks.append(chunk)
-                yield chunk
+                text = visible.feed(chunk)
+                if text:
+                    yield text
         except Exception as exc:
             raise TurnGenerationError("turn generation failed") from exc
+        tail = visible.finish()
+        if tail:
+            yield tail
         if not chunks:
             raise TurnGenerationError("turn generation returned no narration")
         try:
             narration, proposals = parse_provider_response("".join(chunks))
+            if narration != visible.emitted:
+                # For example a duplicated "narration" key: never save text
+                # that differs from what the player was shown.
+                raise TurnGenerationError(
+                    "The model returned an invalid structured response"
+                )
             self.apply_turn(
                 Turn(
                     id=turn_id or uuid4(),

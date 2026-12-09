@@ -549,7 +549,7 @@ class RuleCheckResult(DomainModel):
 
 
 class TurnProposal(DomainModel):
-    """An LLM suggestion that has not become authoritative state."""
+    """An LLM suggestion. It becomes authoritative state only after backend validation (ADR-003)."""
 
     id: UUID = Field(default_factory=uuid4)
     type: str = Field(min_length=1, max_length=100)
