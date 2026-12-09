@@ -1,12 +1,20 @@
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.schemas import Campaign, OutlineDraft, Snapshot, Turn
 from app.engine.snapshots import state_digest
 
-from .models import CampaignRecord, OutlineRecord, SnapshotRecord, TurnRecord
+from .models import (
+    CampaignRecord,
+    OutlineRecord,
+    RuleOutcomeRecord,
+    SnapshotRecord,
+    TurnRecord,
+)
+from .turns import TurnRepository
 
 
 class CampaignRepository:
@@ -103,38 +111,87 @@ class SnapshotRepository:
         return [Snapshot.model_validate(record.payload) for record in records]
 
     def restore(self, snapshot: Snapshot) -> tuple[Campaign, list[Turn]]:
-        campaign_data = snapshot.state.get("campaign")
-        turns_data = snapshot.state.get("turns")
-        if not isinstance(campaign_data, dict) or not isinstance(turns_data, list):
-            raise TypeError("snapshot state is invalid")
-        campaign = Campaign.model_validate(campaign_data)
-        turns = [Turn.model_validate(item) for item in turns_data]
-        if campaign.id != snapshot.campaign_id or any(
-            turn.campaign_id != snapshot.campaign_id for turn in turns
-        ):
-            raise ValueError("snapshot belongs to a different campaign")
-        if state_digest(snapshot.state) != snapshot.integrity_sha256:
-            raise ValueError("snapshot integrity check failed")
-        self.session.merge(
-            CampaignRecord(
-                id=str(campaign.id),
-                schema_version=campaign.schema_version,
-                title=campaign.title,
-                payload=campaign.model_dump(mode="json"),
-            )
-        )
-        self.session.query(TurnRecord).filter(
-            TurnRecord.campaign_id == str(snapshot.campaign_id)
-        ).delete(synchronize_session=False)
-        for turn in turns:
-            self.session.add(
-                TurnRecord(
-                    id=str(turn.id),
-                    campaign_id=str(turn.campaign_id),
-                    player_input=turn.player_input,
-                    narration=turn.narration,
-                    payload=turn.model_dump(mode="json"),
+        """Return the campaign to the snapshot's state in one transaction.
+
+        Replaces the campaign record (including NPC state), its turns and their
+        rule outcomes, and its outlines when the snapshot captured them, then
+        removes snapshots taken after this one. Raises ValueError when the
+        snapshot state is invalid; nothing is changed in that case.
+        """
+        campaign, turns, outlines = self._validated_state(snapshot)
+        campaign_id = str(snapshot.campaign_id)
+        try:
+            self.session.merge(
+                CampaignRecord(
+                    id=campaign_id,
+                    schema_version=campaign.schema_version,
+                    title=campaign.title,
+                    payload=campaign.model_dump(mode="json"),
                 )
             )
-        self.session.commit()
+            for model in (TurnRecord, RuleOutcomeRecord):
+                self.session.query(model).filter(
+                    model.campaign_id == campaign_id
+                ).delete(synchronize_session=False)
+            for turn in turns:
+                self.session.add_all(TurnRepository.records_for(turn))
+            if outlines is not None:
+                self.session.query(OutlineRecord).filter(
+                    OutlineRecord.campaign_id == campaign_id
+                ).delete(synchronize_session=False)
+                for draft in outlines:
+                    self.session.add(
+                        OutlineRecord(
+                            id=f"{draft.campaign_id}:{draft.version}",
+                            campaign_id=campaign_id,
+                            version=draft.version,
+                            payload=draft.model_dump(mode="json"),
+                        )
+                    )
+            # Later snapshots describe a future that no longer exists.
+            self.session.query(SnapshotRecord).filter(
+                SnapshotRecord.campaign_id == campaign_id,
+                SnapshotRecord.sequence > snapshot.sequence,
+            ).delete(synchronize_session=False)
+            self.session.commit()
+        except BaseException:
+            self.session.rollback()
+            raise
+        self.session.expire_all()
         return campaign, turns
+
+    @staticmethod
+    def _validated_state(
+        snapshot: Snapshot,
+    ) -> tuple[Campaign, list[Turn], list[OutlineDraft] | None]:
+        state = snapshot.state
+        campaign_data = state.get("campaign")
+        turns_data = state.get("turns")
+        # Snapshots taken before outlines were captured have no "outlines" key;
+        # restoring them leaves the current outlines unchanged.
+        outlines_data = state.get("outlines")
+        if (
+            not isinstance(campaign_data, dict)
+            or not isinstance(turns_data, list)
+            or (outlines_data is not None and not isinstance(outlines_data, list))
+        ):
+            raise ValueError("snapshot state is invalid")
+        if state_digest(state) != snapshot.integrity_sha256:
+            raise ValueError("snapshot integrity check failed")
+        try:
+            campaign = Campaign.model_validate(campaign_data)
+            turns = [Turn.model_validate(item) for item in turns_data]
+            outlines = (
+                None
+                if outlines_data is None
+                else [OutlineDraft.model_validate(item) for item in outlines_data]
+            )
+        except ValidationError as error:
+            raise ValueError("snapshot state is invalid") from error
+        if (
+            campaign.id != snapshot.campaign_id
+            or any(turn.campaign_id != snapshot.campaign_id for turn in turns)
+            or any(draft.campaign_id != snapshot.campaign_id for draft in outlines or [])
+        ):
+            raise ValueError("snapshot belongs to a different campaign")
+        return campaign, turns, outlines

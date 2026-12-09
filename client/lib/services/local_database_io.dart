@@ -120,11 +120,17 @@ class LocalDatabase {
     return jsonDecode(rows.single['value']! as String) as T?;
   }
 
-  Future<void> deleteCampaignItemsAfter(
-      String table, String campaignId, int sequence) async {
-    await database.delete(table,
-        where: "campaign_id = ? AND json_extract(payload, '\$.sequence') > ?",
-        whereArgs: [campaignId, sequence]);
+  /// Returns a campaign to the point after turn [sequence]: deletes later
+  /// turns and the snapshots taken after them, in one transaction.
+  Future<void> restoreCampaignTo(String campaignId, int sequence) async {
+    await database.transaction((txn) async {
+      for (final table in ['turns', 'snapshots']) {
+        await txn.delete(table,
+            where:
+                "campaign_id = ? AND json_extract(payload, '\$.sequence') > ?",
+            whereArgs: [campaignId, sequence]);
+      }
+    });
   }
 
   Future<void> close() => database.close();

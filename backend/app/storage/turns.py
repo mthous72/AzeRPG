@@ -19,16 +19,25 @@ class TurnRepository:
             if stored.model_dump(mode="json") != turn.model_dump(mode="json"):
                 raise ValueError("persisted turns are immutable")
             return stored
-        record = TurnRecord(
-            id=str(turn.id),
-            campaign_id=str(turn.campaign_id),
-            player_input=turn.player_input,
-            narration=turn.narration,
-            payload=turn.model_dump(mode="json"),
-        )
-        self.session.add(record)
+        self.session.add_all(self.records_for(turn))
+        if commit:
+            self.session.commit()
+        return turn
+
+    @staticmethod
+    def records_for(turn: Turn) -> list[TurnRecord | RuleOutcomeRecord]:
+        """Build the turn row and one rule-outcome row per rules result."""
+        records: list[TurnRecord | RuleOutcomeRecord] = [
+            TurnRecord(
+                id=str(turn.id),
+                campaign_id=str(turn.campaign_id),
+                player_input=turn.player_input,
+                narration=turn.narration,
+                payload=turn.model_dump(mode="json"),
+            )
+        ]
         for result in turn.rules_results:
-            self.session.add(
+            records.append(
                 RuleOutcomeRecord(
                     id=str(uuid4()),
                     campaign_id=str(turn.campaign_id),
@@ -37,9 +46,7 @@ class TurnRepository:
                     created_at=turn.created_at,
                 )
             )
-        if commit:
-            self.session.commit()
-        return turn
+        return records
 
     def list_for_campaign(self, campaign_id: UUID) -> list[Turn]:
         records = self.session.scalars(

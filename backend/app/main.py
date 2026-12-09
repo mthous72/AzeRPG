@@ -277,9 +277,14 @@ def create_app(database_url: str | None = None) -> FastAPI:
     ) -> Snapshot:
         campaign = find_campaign(campaign_id, session)
         turns = TurnRepository(session).list_for_campaign(campaign_id)
+        # The campaign record carries NPC state; outlines carry beat status.
         state = {
             "campaign": campaign.model_dump(mode="json"),
             "turns": [turn.model_dump(mode="json") for turn in turns],
+            "outlines": [
+                draft.model_dump(mode="json")
+                for draft in OutlineRepository(session).list_for_campaign(campaign_id)
+            ],
         }
         snapshot = Snapshot(
             campaign_id=campaign_id,
