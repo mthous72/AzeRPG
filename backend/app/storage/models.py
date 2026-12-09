@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text
+from sqlalchemy import JSON, DateTime, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -64,6 +64,9 @@ class RuleOutcomeRecord(Base):
 
 class OutlineRecord(Base):
     __tablename__ = "outline_drafts"
+    __table_args__ = (
+        Index("ux_outline_drafts_campaign_version", "campaign_id", "version", unique=True),
+    )
 
     id: Mapped[str] = mapped_column(String(80), primary_key=True)
     campaign_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)

@@ -2,6 +2,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.schemas import Campaign, OutlineDraft, Snapshot, Turn
@@ -48,18 +49,49 @@ class CampaignRepository:
         return Campaign.model_validate(record.payload)
 
 
+class OutlineVersionConflict(Exception):
+    """Raised when a new outline version number is already taken."""
+
+    def __init__(self, version: int) -> None:
+        super().__init__(f"outline version {version} already exists")
+        self.version = version
+
+
 class OutlineRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def save(self, draft: OutlineDraft) -> OutlineDraft:
-        record = OutlineRecord(
+    @staticmethod
+    def _record(draft: OutlineDraft) -> OutlineRecord:
+        return OutlineRecord(
             id=f"{draft.campaign_id}:{draft.version}",
             campaign_id=str(draft.campaign_id),
             version=draft.version,
             payload=draft.model_dump(mode="json"),
         )
-        self.session.merge(record)
+
+    def create(self, draft: OutlineDraft) -> OutlineDraft:
+        """Store a new version; raise OutlineVersionConflict if it is taken.
+
+        Two generations that start together both pick the same next version.
+        The insert of the second one fails here instead of replacing the first.
+        """
+
+        self.session.add(self._record(draft))
+        try:
+            self.session.commit()
+        except IntegrityError as exc:
+            self.session.rollback()
+            raise OutlineVersionConflict(draft.version) from exc
+        return draft
+
+    def update(self, draft: OutlineDraft) -> OutlineDraft:
+        """Replace a version that already exists, such as after a review."""
+
+        record = self.session.get(OutlineRecord, f"{draft.campaign_id}:{draft.version}")
+        if record is None:
+            raise LookupError(f"outline version {draft.version} not found")
+        record.payload = draft.model_dump(mode="json")
         self.session.commit()
         return draft
 

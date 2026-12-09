@@ -58,7 +58,12 @@ from .resources.sx5 import load_sx5
 from .storage.characters import CharacterRepository
 from .storage.database import Database
 from .storage.models import CampaignRecord, TurnRecord
-from .storage.repositories import CampaignRepository, OutlineRepository, SnapshotRepository
+from .storage.repositories import (
+    CampaignRepository,
+    OutlineRepository,
+    OutlineVersionConflict,
+    SnapshotRepository,
+)
 from .storage.turns import TurnRepository
 
 logger = logging.getLogger("azerpg.turns")
@@ -730,7 +735,14 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 ],
             }
         )
-        return repository.save(draft)
+        try:
+            return repository.create(draft)
+        except OutlineVersionConflict as exc:
+            # Another generation for this campaign saved the same version first.
+            raise HTTPException(
+                status_code=409,
+                detail=f"{exc}; another outline was saved first. Reload and try again.",
+            ) from exc
 
     @app.get(
         "/api/v1/campaigns/{campaign_id}/outlines",
@@ -788,7 +800,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 ],
             }
         )
-        return repository.save(reviewed)
+        return repository.update(reviewed)
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/outlines/{version}/beats/{beat_id}/transition",
@@ -829,7 +841,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 ],
             }
         )
-        return repository.save(updated)
+        return repository.update(updated)
 
     @app.post(
         "/api/v1/campaigns/{campaign_id}/prompt-settings/reset",
