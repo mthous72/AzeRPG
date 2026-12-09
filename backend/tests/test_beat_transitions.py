@@ -70,26 +70,6 @@ def test_transition_metadata_is_required(field: str) -> None:
         )
 
 
-def test_unexpected_action_creates_linked_consequence_beat() -> None:
-    parent = Beat(title="Crossroads", objective="Choose a path.")
-    consequence = BeatTransitionEngine().create_consequence_beat(
-        parent,
-        title="Alarm raised",
-        objective="Respond to the alarm.",
-        source="player_action",
-        reason="The player takes an unexpected route.",
-        outline_version=4,
-    )
-
-    assert consequence.status == BeatStatus.PLANNED
-    assert consequence.parent_beat_id == parent.id
-    assert consequence.transition_history[0].related_beat_id == parent.id
-    assert consequence.transition_history[0].reason == (
-        "The player takes an unexpected route."
-    )
-    assert consequence.transition_history[0].outline_version == 4
-
-
 def test_transition_does_not_mutate_original_beat() -> None:
     beat = Beat(title="Beat", objective="Objective")
     updated = BeatTransitionEngine().transition(

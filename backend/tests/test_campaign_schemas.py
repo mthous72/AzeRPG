@@ -6,7 +6,6 @@ from pydantic import ValidationError
 from app.domain.schemas import (
     Act,
     Beat,
-    Campaign,
     OutlineChange,
     OutlineDraft,
     OutlineMode,
@@ -56,14 +55,4 @@ def test_outline_rejects_missing_hierarchy_references() -> None:
             acts=[act],
             scenes=[scene],
             beats=[beat],
-        )
-
-
-def test_campaign_rejects_active_act_outside_campaign() -> None:
-    with pytest.raises(ValidationError, match="active_act_id"):
-        Campaign(
-            title="Ash Coast",
-            user_character_id=uuid4(),
-            primary_npc_id=uuid4(),
-            active_act_id=uuid4(),
         )

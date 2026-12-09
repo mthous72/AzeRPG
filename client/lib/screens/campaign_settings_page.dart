@@ -37,9 +37,11 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _worldRulesController = TextEditingController();
   final _instructionsController = TextEditingController();
   final _boundariesController = TextEditingController();
-  final _modelController = TextEditingController(text: 'openai/gpt-4o-mini');
-  final _temperatureController = TextEditingController(text: '0.7');
-  final _maxTokensController = TextEditingController(text: '2048');
+  final _modelController = TextEditingController(text: defaultModel);
+  final _temperatureController =
+      TextEditingController(text: defaultTemperature.toString());
+  final _maxTokensController =
+      TextEditingController(text: defaultMaxOutputTokens.toString());
 
   bool _loading = false;
 
@@ -104,10 +106,12 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       contentBoundaries: _boundariesController.text.trim(),
       modelSettings: CampaignModelSettings(
         model: _modelController.text.trim().isEmpty
-            ? 'openai/gpt-4o-mini'
+            ? defaultModel
             : _modelController.text.trim(),
-        temperature: double.tryParse(_temperatureController.text.trim()) ?? 0.7,
-        maxOutputTokens: int.tryParse(_maxTokensController.text.trim()) ?? 2048,
+        temperature: double.tryParse(_temperatureController.text.trim()) ??
+            defaultTemperature,
+        maxOutputTokens: int.tryParse(_maxTokensController.text.trim()) ??
+            defaultMaxOutputTokens,
       ),
     );
   }
@@ -164,15 +168,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   }
 
   void _reset() {
-    setState(() {
-      _toneController.clear();
-      _worldRulesController.clear();
-      _instructionsController.clear();
-      _boundariesController.clear();
-      _modelController.text = 'openai/gpt-4o-mini';
-      _temperatureController.text = '0.7';
-      _maxTokensController.text = '2048';
-    });
+    setState(() => _fill(const CampaignPromptSettings()));
   }
 
   Future<void> _randomize() async {
@@ -216,19 +212,21 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
 
   void _preview() {
     final settings = _settings();
+    final layer = 'Story: ${settings.storyTone}\n'
+        'World: ${settings.worldRules}\n'
+        'Instructions: ${settings.customInstructions}\n'
+        'Boundaries: ${settings.contentBoundaries}';
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Director prompt preview'),
         content: SingleChildScrollView(
           child: Text(
-            'Campaign layer\n'
-            'Story: ${settings.storyTone}\n'
-            'World: ${settings.worldRules}\n'
-            'Instructions: ${settings.customInstructions}\n'
-            'Boundaries: ${settings.contentBoundaries}\n\n'
+            'Campaign layer\n$layer\n\n'
             'Model: ${settings.modelSettings.model}\n'
-            'Estimated tokens: approximately 100',
+            // The campaign layer only; the full prompt also holds the
+            // engine, SX-5, character and scene layers.
+            'Estimated tokens for this layer: about ${estimateTokens(layer)}',
           ),
         ),
         actions: [

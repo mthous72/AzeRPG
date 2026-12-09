@@ -2,6 +2,14 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+# A rough size for display: about four characters per token for English text.
+CHARS_PER_TOKEN = 4
+
+
+def estimate_tokens(text: str) -> int:
+    """An approximate token count for `text`, at least 1."""
+    return max(1, len(text) // CHARS_PER_TOKEN)
+
 
 class ProviderError(RuntimeError):
     """A provider failure whose message is safe to show the player.

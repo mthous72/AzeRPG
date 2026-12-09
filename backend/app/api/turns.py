@@ -46,7 +46,8 @@ OPENROUTER_KEY_SHAPE = re.compile(r"[\x21-\x7e]{8,256}")
 
 
 class RecapRequest(BaseModel):
-    turns: list[Turn] = Field(default_factory=list, max_length=50)
+    # The recap is built from the saved turns; older clients that still send
+    # a `turns` list have it ignored.
     active_beat: Beat | None = None
 
 

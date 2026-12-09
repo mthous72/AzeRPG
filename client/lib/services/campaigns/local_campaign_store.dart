@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
+import '../ids.dart';
 import '../local_database.dart';
 import 'campaign_store.dart';
 
@@ -59,7 +60,7 @@ class LocalCampaignStore implements CampaignStore {
     required String primaryNpcId,
   }) async {
     final promptSettings = await readDefaultPromptSettings(_settings);
-    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final id = newLocalId();
     final payload = {
       'id': id,
       'title': title,
@@ -117,8 +118,7 @@ class LocalCampaignStore implements CampaignStore {
     required Map<String, dynamic> character,
     required String expectedRole,
   }) async {
-    final id = character['id'] as String? ??
-        DateTime.now().microsecondsSinceEpoch.toString();
+    final id = character['id'] as String? ?? newLocalId();
     final saved = Map<String, dynamic>.from(character)..['id'] = id;
     await _characterStore.save(saved);
     return saved;

@@ -6,7 +6,7 @@ from app.engine.context import ContextAssembler
 from app.resources.sx5 import load_sx5
 
 
-def test_sx5_is_loaded_automatically_and_deterministically() -> None:
+def test_sx5_layer_is_protected_and_deterministic() -> None:
     campaign = Campaign(
         title="Ash Coast",
         premise="A storm is coming.",
@@ -21,6 +21,7 @@ def test_sx5_is_loaded_automatically_and_deterministically() -> None:
         user,
         npc,
         engine_instructions="engine",
+        sx5_instructions=load_sx5().instructions,
         rules_instructions="rules",
         safety_instructions="safety",
     )
@@ -29,6 +30,7 @@ def test_sx5_is_loaded_automatically_and_deterministically() -> None:
         user,
         npc,
         engine_instructions="engine",
+        sx5_instructions=load_sx5().instructions,
         rules_instructions="rules",
         safety_instructions="safety",
     )
@@ -59,6 +61,7 @@ def test_context_excludes_director_private_npc_memories() -> None:
         Character(name="Mara", role=CharacterRole.NPC),
         npc_state=state,
         engine_instructions="engine",
+        sx5_instructions=load_sx5().instructions,
         rules_instructions="rules",
         safety_instructions="safety",
     )

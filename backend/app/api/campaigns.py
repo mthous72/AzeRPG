@@ -24,6 +24,7 @@ from app.domain.schemas import (
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.npc_state import NPCStateEngine
 from app.engine.snapshots import state_digest
+from app.providers.protocol import estimate_tokens
 from app.storage.repositories import (
     CampaignRepository,
     CharacterRepository,
@@ -236,7 +237,7 @@ async def preview_prompt(
             "temperature": model.temperature,
             "max_output_tokens": model.max_output_tokens,
         },
-        estimated_tokens=max(1, len(prompt.text) // 4),
+        estimated_tokens=estimate_tokens(prompt.text),
         layers=layers,
         messages=[
             PromptMessagePreview(role=message.role, content=message.content)

@@ -8,12 +8,10 @@ from app.domain.schemas import (
     Beat,
     BeatStatus,
     Campaign,
-    CampaignBoundaryProfile,
     CardDiagnostic,
     Character,
     CharacterCard,
     CharacterRole,
-    CharacterSourceDocument,
     MechanicalState,
     Provenance,
     RepairStatus,
@@ -47,7 +45,7 @@ def test_campaign_requires_user_and_primary_npc() -> None:
         primary_npc_id=uuid4(),
     )
 
-    assert campaign.act_ids == []
+    assert campaign.primary_npc_state is None
 
 
 def test_extra_domain_fields_are_rejected() -> None:
@@ -101,16 +99,30 @@ def test_character_supports_import_provenance_and_optional_dnd_mechanics() -> No
     assert character.aliases == ["The Lantern"]
 
 
-def test_source_document_and_boundaries_are_versioned() -> None:
-    source = CharacterSourceDocument(
-        format=SourceFormat.JSON,
-        content='{"name":"Ari"}',
-        content_sha256="a" * 64,
+def test_payloads_with_retired_fields_still_load() -> None:
+    # Campaigns and characters saved before #158 carry fields that were never
+    # read. They load without them, and are saved without them.
+    campaign = Campaign.model_validate({
+        "title": "Ash Coast",
+        "user_character_id": str(uuid4()),
+        "primary_npc_id": str(uuid4()),
+        "boundaries": {"schema_version": 1, "rating": "teen"},
+        "act_ids": [],
+        "location_ids": [],
+        "active_act_id": None,
+        "active_scene_id": None,
+    })
+    character = Character.model_validate(
+        {"name": "Ari", "role": "user", "source_document_id": None}
     )
-    boundaries = CampaignBoundaryProfile(excluded_topics=["gore"], rating="teen")
 
-    assert source.schema_version == 1
-    assert boundaries.schema_version == 1
+    assert "boundaries" not in campaign.model_dump()
+    assert "source_document_id" not in character.model_dump()
+
+
+def test_unknown_fields_are_still_rejected_alongside_retired_ones() -> None:
+    with pytest.raises(ValidationError):
+        Character.model_validate({"name": "Ari", "role": "user", "nickname": "A"})
 
 
 def test_character_card_preserves_raw_source_and_diagnostics() -> None:
@@ -122,7 +134,7 @@ def test_character_card_preserves_raw_source_and_diagnostics() -> None:
     )
 
     assert card.raw_content == "# Ari"
-    assert card.diagnostic_messages == ["Missing class"]
+    assert [item.message for item in card.diagnostics] == ["Missing class"]
 
 
 def test_mechanical_state_rejects_invalid_level_and_confidence() -> None:

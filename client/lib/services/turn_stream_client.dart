@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import 'diagnostic_logger.dart';
+import 'ids.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
 import 'provider_mode.dart';

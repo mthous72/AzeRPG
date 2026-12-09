@@ -8,6 +8,9 @@ from app.domain.schemas import (
     Turn,
 )
 
+# A recap covers at most this many of the campaign's latest turns.
+RECAP_TURN_LIMIT = 50
+
 
 class ContinuityGenerator:
     def generate(
@@ -18,7 +21,7 @@ class ContinuityGenerator:
         active_beat: Beat | None = None,
         npc_state: NPCState | None = None,
     ) -> SessionRecap:
-        bounded_turns = turns[-50:]
+        bounded_turns = turns[-RECAP_TURN_LIMIT:]
         if any(turn.campaign_id != campaign.id for turn in bounded_turns):
             raise ValueError("all turns must belong to the campaign")
         entries = [
