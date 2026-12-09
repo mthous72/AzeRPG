@@ -17,8 +17,9 @@ from app.api.deps import (
     find_campaign,
 )
 from app.api.sse import complete_event, error_event, state_event, text_event
-from app.config import Settings
+from app.config import ProviderMode, Settings
 from app.domain.schemas import (
+    PLAYER_INPUT_MAX_LENGTH,
     Beat,
     NarrativeCheckRequest,
     RuleCheckResult,
@@ -54,7 +55,7 @@ class RecapRequest(BaseModel):
 class PlayerAction(BaseModel):
     """What the player did, and where in the story."""
 
-    player_input: str = Field(min_length=1, max_length=10000)
+    player_input: str = Field(min_length=1, max_length=PLAYER_INPUT_MAX_LENGTH)
     scene: Scene | None = None
     beat: Beat | None = None
 
@@ -119,7 +120,7 @@ async def list_rule_outcomes(
 def select_provider(http_request: Request, settings: Settings) -> LLMProvider:
     """The provider for this turn: the player's own OpenRouter key in backend
     mode, otherwise the server's configured provider."""
-    if settings.provider_mode != "backend":
+    if settings.provider_mode is not ProviderMode.BACKEND:
         provider: LLMProvider | None = http_request.app.state.llm_provider
         if provider is None:
             raise HTTPException(status_code=503, detail="OpenRouter is not configured")

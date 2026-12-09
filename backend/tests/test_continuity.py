@@ -3,6 +3,9 @@ from uuid import UUID
 import pytest
 
 from app.domain.schemas import (
+    JOURNAL_SUMMARY_MAX_LENGTH,
+    JOURNAL_TITLE_MAX_LENGTH,
+    PLAYER_INPUT_MAX_LENGTH,
     Beat,
     BeatStatus,
     Campaign,
@@ -86,3 +89,17 @@ def test_recap_rejects_foreign_turns_and_is_bounded() -> None:
     ]
     recap = ContinuityGenerator().generate(current, turns)
     assert len(recap.turn_ids) == 50
+
+
+def test_journal_entries_fit_the_schema_limits() -> None:
+    current = campaign()
+    turn = Turn(
+        campaign_id=current.id,
+        player_input="x" * PLAYER_INPUT_MAX_LENGTH,
+        narration="y" * (JOURNAL_SUMMARY_MAX_LENGTH + 1),
+    )
+    entry = ContinuityGenerator().generate(current, [turn]).journal_entries[0]
+
+    assert entry.title.startswith("Turn: x")
+    assert len(entry.title) == JOURNAL_TITLE_MAX_LENGTH
+    assert len(entry.summary) == JOURNAL_SUMMARY_MAX_LENGTH

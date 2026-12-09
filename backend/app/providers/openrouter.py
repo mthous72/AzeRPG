@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from app.config import OpenRouterOptions, Settings
+from app.config import OpenRouterOptions, ProviderMode, Settings
 from app.observability import log_event
 from app.providers.protocol import ProviderError, TurnPrompt
 
@@ -62,7 +62,7 @@ class OpenRouterLLMProvider:
         options: OpenRouterOptions | None = None,
         *,
         client: httpx.AsyncClient | None = None,
-        mode: str = "direct",
+        mode: ProviderMode = ProviderMode.DIRECT,
     ) -> None:
         if not api_key.strip():
             raise ValueError("OpenRouter API key is required")
