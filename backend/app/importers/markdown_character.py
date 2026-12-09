@@ -1,139 +1,91 @@
 import re
-from datetime import UTC, datetime
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.domain.schemas import (
     AbilityScores,
     CardDiagnostic,
-    Character,
     CharacterCard,
-    CharacterRole,
     DiagnosticCode,
     DiagnosticSeverity,
     MechanicalState,
-    Provenance,
-    RepairStatus,
     SourceFormat,
 )
+
+from .common import build_card, conflicting_field, diagnostic, resolve_name, resolve_role
 
 # Untrusted input: avoid regexes with overlapping quantifiers, which backtrack
 # quadratically on long lines. Match only the heading marker; trim with str.strip.
 _HEADING = re.compile(r"#{1,6}\s")
 
 
+@dataclass
+class _Sections:
+    """What the card's sections said, sorted by kind."""
+
+    values: dict[str, str] = field(default_factory=dict)
+    lists: dict[str, list[str]] = field(default_factory=dict)
+    unknown: dict[str, str] = field(default_factory=dict)
+    diagnostics: list[CardDiagnostic] = field(default_factory=list)
+
+
 class MarkdownCharacterParser:
     """Parse common character-card Markdown without discarding source content."""
 
     def parse(self, markdown: str, *, source_name: str | None = None) -> CharacterCard:
-        sections = self._sections(markdown)
-        diagnostics: list[CardDiagnostic] = []
-        values: dict[str, str] = {}
-        lists: dict[str, list[str]] = {}
-        unknown: dict[str, str] = {}
-
-        for heading, body in sections:
-            key = self._normalize(heading)
-            if key in {"name", "character name", "full name"}:
-                self._assign_value(values, "name", self._first_line(body), heading, diagnostics)
-            elif key in {"role", "type"}:
-                self._assign_value(values, "role", self._first_line(body).lower(), heading, diagnostics)
-            elif key in {"description", "appearance", "backstory"}:
-                self._assign_value(values, "description", body.strip(), heading, diagnostics)
-            elif key in {"personality", "traits", "goals", "aliases", "inventory", "languages"}:
-                lists[key] = self._items(body)
-            elif key in {"stats", "abilities", "ability scores", "mechanics"}:
-                for field, value in self._stat_fields(body).items():
-                    self._assign_value(values, field, value, heading, diagnostics)
-            else:
-                unknown[heading.strip()] = body.strip()
-                diagnostics.append(CardDiagnostic(
-                    code=DiagnosticCode.UNSUPPORTED_FIELD,
-                    severity=DiagnosticSeverity.WARNING,
-                    message=f"Unsupported section: {heading.strip()}",
-                    source_section=heading.strip(),
-                    requires_review=False,
-                ))
-
-        name = values.get("name", "").strip()
-        if not name:
-            diagnostics.append(CardDiagnostic(
-                code=DiagnosticCode.MISSING_REQUIRED_FIELD,
-                severity=DiagnosticSeverity.ERROR,
-                message="Missing character name",
-                field_path="character.name",
-                requires_review=True,
-            ))
-            name = "Unnamed character"
-
-        role_value = values.get("role", "")
-        if role_value in {"user", "player", "protagonist"}:
-            role = CharacterRole.USER
-        elif role_value in {"npc", "non-player character", "non player character"}:
-            role = CharacterRole.NPC
-        else:
-            role = CharacterRole.NPC
-            diagnostics.append(CardDiagnostic(
-                code=DiagnosticCode.AMBIGUOUS_ROLE,
-                severity=DiagnosticSeverity.WARNING,
-                message="Role is missing or ambiguous; defaulted to npc",
-                field_path="character.role",
-                requires_review=True,
-            ))
-            diagnostics.append(CardDiagnostic(
-                code=DiagnosticCode.INFERRED_VALUE,
-                severity=DiagnosticSeverity.INFO,
-                message="Inferred role as npc",
-                field_path="character.role",
-                requires_review=True,
-            ))
-
-        mechanical = self._mechanical(values, diagnostics)
-        character = Character(
+        found = self._read_sections(markdown)
+        diagnostics = found.diagnostics
+        name = resolve_name(found.values.get("name", ""), diagnostics)
+        role = resolve_role(found.values.get("role", ""), diagnostics)
+        mechanical = self._mechanical(found.values, diagnostics)
+        return build_card(
+            SourceFormat.MARKDOWN,
+            markdown,
+            source_name=source_name,
+            diagnostics=diagnostics,
             name=name,
             role=role,
-            description=values.get("description", ""),
-            aliases=lists.get("aliases", []),
-            goals=lists.get("goals", []),
-            personality=lists.get("personality", []),
+            description=found.values.get("description", ""),
+            aliases=found.lists.get("aliases", []),
+            goals=found.lists.get("goals", []),
+            personality=found.lists.get("personality", []),
             mechanical=mechanical,
-            provenance=Provenance(
-                source_format=SourceFormat.MARKDOWN,
-                source_name=source_name,
-                imported_at=datetime.now(UTC),
-                repair_status=(
-                    RepairStatus.NEEDS_REVIEW if diagnostics else RepairStatus.ORIGINAL
-                ),
-            ),
-            extensions={"markdown_sections": unknown} if unknown else {},
-        )
-        return CharacterCard(
-            character=character,
-            raw_content=markdown,
-            diagnostics=diagnostics,
-            source_format=SourceFormat.MARKDOWN,
+            extensions={"markdown_sections": found.unknown} if found.unknown else {},
         )
 
-    def _assign_value(
-        self,
-        values: dict[str, str],
-        field: str,
-        value: str,
-        heading: str,
-        diagnostics: list[CardDiagnostic],
-    ) -> None:
-        if field in values and values[field] != value:
-            diagnostics.append(
-                CardDiagnostic(
-                    code=DiagnosticCode.CONFLICTING_FIELD,
-                    severity=DiagnosticSeverity.ERROR,
-                    message=f"Conflicting values provided for character.{field}",
-                    field_path=f"character.{field}",
-                    source_section=heading.strip(),
-                    requires_review=True,
+    def _read_sections(self, markdown: str) -> _Sections:
+        found = _Sections()
+        for heading, body in self._sections(markdown):
+            key = self._normalize(heading)
+            if key in {"name", "character name", "full name"}:
+                self._assign_value(found, "name", self._first_line(body), heading)
+            elif key in {"role", "type"}:
+                self._assign_value(found, "role", self._first_line(body).lower(), heading)
+            elif key in {"description", "appearance", "backstory"}:
+                self._assign_value(found, "description", body.strip(), heading)
+            elif key in {"personality", "traits", "goals", "aliases", "inventory", "languages"}:
+                found.lists[key] = self._items(body)
+            elif key in {"stats", "abilities", "ability scores", "mechanics"}:
+                for stat, value in self._stat_fields(body).items():
+                    self._assign_value(found, stat, value, heading)
+            else:
+                found.unknown[heading.strip()] = body.strip()
+                found.diagnostics.append(
+                    diagnostic(
+                        DiagnosticCode.UNSUPPORTED_FIELD,
+                        DiagnosticSeverity.WARNING,
+                        f"Unsupported section: {heading.strip()}",
+                        source_section=heading.strip(),
+                        requires_review=False,
+                    )
                 )
-            )
+        return found
+
+    def _assign_value(self, found: _Sections, key: str, value: str, heading: str) -> None:
+        if key in found.values and found.values[key] != value:
+            found.diagnostics.append(conflicting_field(f"character.{key}", heading.strip()))
             return
-        values[field] = value
+        found.values[key] = value
 
     def _sections(self, markdown: str) -> list[tuple[str, str]]:
         sections: list[tuple[str, str]] = []
@@ -206,7 +158,7 @@ class MarkdownCharacterParser:
             if source in values:
                 match = re.search(r"-?\d+", values[source])
                 if match is None:
-                    diagnostics.append(CardDiagnostic(code=DiagnosticCode.INVALID_NUMERIC_VALUE, severity=DiagnosticSeverity.ERROR, message=f"Invalid numeric stat: {source}", field_path=f"character.mechanical.{target}", requires_review=True))
+                    diagnostics.append(diagnostic(DiagnosticCode.INVALID_NUMERIC_VALUE, DiagnosticSeverity.ERROR, f"Invalid numeric stat: {source}", f"character.mechanical.{target}"))
                 else:
                     parsed[target] = int(match.group())
         abilities = {}
@@ -214,15 +166,15 @@ class MarkdownCharacterParser:
             if name in values:
                 match = re.search(r"\d+", values[name])
                 if match is None:
-                    diagnostics.append(CardDiagnostic(code=DiagnosticCode.INVALID_NUMERIC_VALUE, severity=DiagnosticSeverity.ERROR, message=f"Invalid ability score: {name}", field_path=f"character.mechanical.ability_scores.{name}", requires_review=True))
+                    diagnostics.append(diagnostic(DiagnosticCode.INVALID_NUMERIC_VALUE, DiagnosticSeverity.ERROR, f"Invalid ability score: {name}", f"character.mechanical.ability_scores.{name}"))
                 else:
                     abilities[name] = int(match.group())
         if abilities:
             if len(abilities) < 6:
-                diagnostics.append(CardDiagnostic(code=DiagnosticCode.INCOMPLETE_ABILITY_SCORES, severity=DiagnosticSeverity.WARNING, message="Incomplete ability scores", field_path="character.mechanical.ability_scores", requires_review=True))
+                diagnostics.append(diagnostic(DiagnosticCode.INCOMPLETE_ABILITY_SCORES, DiagnosticSeverity.WARNING, "Incomplete ability scores", "character.mechanical.ability_scores"))
             else:
                 try:
                     parsed["ability_scores"] = AbilityScores(**abilities)
                 except ValueError:
-                    diagnostics.append(CardDiagnostic(code=DiagnosticCode.OUT_OF_RANGE_ABILITY_SCORE, severity=DiagnosticSeverity.ERROR, message="Ability scores are outside the supported range", field_path="character.mechanical.ability_scores", requires_review=True))
+                    diagnostics.append(diagnostic(DiagnosticCode.OUT_OF_RANGE_ABILITY_SCORE, DiagnosticSeverity.ERROR, "Ability scores are outside the supported range", "character.mechanical.ability_scores"))
         return MechanicalState(**parsed) if parsed else None

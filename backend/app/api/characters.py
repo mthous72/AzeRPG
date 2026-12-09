@@ -14,6 +14,7 @@ from app.domain.schemas import (
     RepairProposal,
     RepairProposalStatus,
 )
+from app.importers.common import is_unnamed
 from app.importers.json_character import JSONCharacterParser
 from app.importers.markdown_character import MarkdownCharacterParser
 from app.importers.png_character import PNGCharacterParser
@@ -69,7 +70,7 @@ def character_router(get_session: object) -> APIRouter:
     @router.post('/repair', response_model=CharacterCard)
     async def repair(request: RepairRequest) -> CharacterCard:
         name = request.name.strip()
-        if not name or name == 'Unnamed character':
+        if is_unnamed(name):
             raise HTTPException(status_code=422, detail='Character name is required')
         card = request.card
         proposals = []
@@ -103,7 +104,7 @@ def character_router(get_session: object) -> APIRouter:
         character = request.character
         if character.role != request.expected_role:
             raise HTTPException(status_code=422, detail='Character role does not match the selected slot')
-        if not character.name.strip() or character.name == 'Unnamed character':
+        if is_unnamed(character.name):
             raise HTTPException(status_code=422, detail='Character name is required')
         if CharacterRepository(session).get(character.id) is not None:
             raise HTTPException(status_code=409, detail='Character already exists')
