@@ -140,7 +140,7 @@ In backend mode, a failure the backend reported in the stream keeps the backend'
 | Category | Meaning |
 |---|---|
 | `server_unreachable` | The campaign server could not be reached. |
-| `server_timeout` | The campaign server did not start the stream in time. |
+| `server_timeout` | The campaign server did not start the stream, or answer a request, in time. |
 | `server_key_required` | 401: the server needs the player's OpenRouter key. |
 | `campaign_not_found` | 404: the server doesn't know the campaign. |
 | `turn_conflict` | 409: the action conflicts with a saved turn. |
@@ -148,11 +148,13 @@ In backend mode, a failure the backend reported in the stream keeps the backend'
 | `server_error` | Any other HTTP error from the campaign server. |
 | `server_reported_error` | The stream reported an error without a usable code. |
 | `stream_malformed` | The stream was not valid JSON events. |
+| `response_malformed` | The turn list or recap was not the JSON the client expects. |
 | `stream_disconnected` | The stream ended before the turn completed. |
 | `stream_idle_timeout` | Nothing arrived for longer than the idle timeout. |
 | `insecure_transport` | Backend mode refused to send the key over plain HTTP to a remote server. |
 | `provider_key_missing` | Direct mode has no stored OpenRouter key. |
 | `provider_empty_stream` | Direct mode: OpenRouter returned no text. |
+| `provider_malformed_response` | Direct mode: a non-streaming OpenRouter reply was not JSON. |
 | `direct_not_configured` | Direct mode has no OpenRouter client. |
 | `storage_unavailable` | Offline or direct mode has no local database. |
 | `client_unexpected` | Anything else: a bug. `error_type` names the exception. |

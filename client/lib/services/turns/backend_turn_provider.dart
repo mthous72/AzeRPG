@@ -147,33 +147,48 @@ class BackendTurnProvider implements TurnProvider {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
-    final response = await _httpClient
-        .get(_routes.turns(campaignId))
-        .timeout(timeouts.request);
-    if (response.statusCode != 200) {
-      throw const TurnStreamException('Unable to reload the campaign');
-    }
-    return (jsonDecode(response.body) as List<dynamic>)
-        .cast<Map<String, dynamic>>();
-  }
+  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) =>
+      requestJson(
+        () => _httpClient.get(_routes.turns(campaignId)),
+        timeout: timeouts.request,
+        accept: (status) => status == 200,
+        anyError: true,
+        read: jsonObjectList,
+        onFailure: (failure) =>
+            _loadFailure('Unable to reload the campaign', failure),
+      );
 
   @override
-  Future<String> loadRecap(String campaignId) async {
-    final response = await _httpClient
-        .post(_routes.recap(campaignId),
-            headers: {'Content-Type': 'application/json'}, body: '{}')
-        .timeout(timeouts.recap);
-    if (response.statusCode != 200) {
-      throw const TurnStreamException('Unable to load the recap');
-    }
-    final decoded = jsonDecode(response.body);
-    final summary = decoded is Map<String, dynamic> ? decoded['summary'] : null;
-    if (summary is! String) {
-      throw const TurnStreamException('Unable to load the recap');
-    }
-    return summary;
-  }
+  Future<String> loadRecap(String campaignId) => requestJson(
+        () => _httpClient.post(_routes.recap(campaignId),
+            headers: {'Content-Type': 'application/json'}, body: '{}'),
+        timeout: timeouts.recap,
+        accept: (status) => status == 200,
+        anyError: true,
+        read: (json) => switch (jsonObject(json)['summary']) {
+          final String summary => summary,
+          _ => throw const FormatException('The recap has no summary'),
+        },
+        onFailure: (failure) =>
+            _loadFailure('Unable to load the recap', failure),
+      );
+
+  /// The error for a failed load: [message] when the server answered, and
+  /// the reason when it did not.
+  static TurnStreamException _loadFailure(
+          String message, FailedRequest failure) =>
+      switch (failure.reason) {
+        RequestFailure.timeout => const TurnStreamException(
+            'The campaign server did not respond in time',
+            code: 'server_timeout'),
+        RequestFailure.unreachable => const TurnStreamException(
+            'Unable to reach the campaign server',
+            code: 'server_unreachable'),
+        RequestFailure.status => TurnStreamException(message,
+            code: 'server_error', httpStatus: failure.statusCode),
+        RequestFailure.malformed =>
+          TurnStreamException(message, code: 'response_malformed'),
+      };
 
   static final _codePattern = RegExp(r'^[a-z][a-z0-9_]{0,63}$');
 

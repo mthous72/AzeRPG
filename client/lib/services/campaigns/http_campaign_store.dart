@@ -37,11 +37,8 @@ class HttpCampaignStore implements CampaignStore {
 
   @override
   Future<List<CampaignSummary>> listCampaigns() async {
-    final response = await _send(() => _httpClient.get(_routes.campaigns()));
-    _expect(response, 200);
-    return (jsonDecode(response.body) as List<dynamic>)
-        .map((item) => CampaignSummary.fromJson(item as Map<String, dynamic>))
-        .toList();
+    return _request(() => _httpClient.get(_routes.campaigns()), 200,
+        (json) => jsonObjectList(json).map(CampaignSummary.fromJson).toList());
   }
 
   @override
@@ -52,20 +49,20 @@ class HttpCampaignStore implements CampaignStore {
     required String primaryNpcId,
   }) async {
     final promptSettings = await _defaults?.forNewCampaign();
-    final response = await _send(() => _httpClient.post(
-          _routes.campaigns(),
-          headers: _json,
-          body: jsonEncode({
-            'title': title,
-            'premise': premise,
-            'user_character_id': userCharacterId,
-            'primary_npc_id': primaryNpcId,
-            if (promptSettings != null) 'prompt_settings': promptSettings,
-          }),
-        ));
-    _expect(response, 201);
-    return CampaignSummary.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
+    return _request(
+      () => _httpClient.post(
+        _routes.campaigns(),
+        headers: _json,
+        body: jsonEncode({
+          'title': title,
+          'premise': premise,
+          'user_character_id': userCharacterId,
+          'primary_npc_id': primaryNpcId,
+          if (promptSettings != null) 'prompt_settings': promptSettings,
+        }),
+      ),
+      201,
+      (json) => CampaignSummary.fromJson(jsonObject(json)),
     );
   }
 
@@ -91,12 +88,8 @@ class HttpCampaignStore implements CampaignStore {
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
-    final response =
-        await _send(() => _httpClient.get(_routes.snapshots(campaignId)));
-    _expect(response, 200);
-    return (jsonDecode(response.body) as List<dynamic>)
-        .map((item) => CampaignSnapshot.fromJson(item as Map<String, dynamic>))
-        .toList();
+    return _request(() => _httpClient.get(_routes.snapshots(campaignId)), 200,
+        (json) => jsonObjectList(json).map(CampaignSnapshot.fromJson).toList());
   }
 
   @override
@@ -104,36 +97,45 @@ class HttpCampaignStore implements CampaignStore {
     required String campaignId,
     required String snapshotId,
   }) async {
-    final response = await _send(() =>
-        _httpClient.post(_routes.restoreSnapshot(campaignId, snapshotId)));
-    _expect(response, 200);
+    await sendChecked(
+      () => _httpClient.post(_routes.restoreSnapshot(campaignId, snapshotId)),
+      timeout: timeout,
+      onFailure: _failure,
+      accept: (status) => status == 200,
+      anyError: true,
+    );
   }
 
   Future<Map<String, dynamic>> _postJson(
-      String path, int expected, Map<String, Object?> body) async {
-    final response = await _send(() => _httpClient.post(_routes.api(path),
-        headers: _json, body: jsonEncode(body)));
-    _expect(response, expected);
-    return jsonDecode(response.body) as Map<String, dynamic>;
-  }
-
-  /// Sends one request with [timeout], turning a timeout or a network
-  /// failure into a [CampaignApiException] the screens can show.
-  Future<http.Response> _send(Future<http.Response> Function() request) =>
-      sendWithTimeout(
-        request,
-        timeout: timeout,
-        onFailure: (failure) => CampaignApiException(switch (failure) {
-          HttpFailure.timeout => 'The campaign server did not respond in time',
-          HttpFailure.unreachable => 'Unable to reach the campaign server',
-        }),
+          String path, int expected, Map<String, Object?> body) =>
+      _request(
+        () => _httpClient.post(_routes.api(path),
+            headers: _json, body: jsonEncode(body)),
+        expected,
+        jsonObject,
       );
 
-  static void _expect(http.Response response, int status) {
-    if (response.statusCode != status) {
-      throw CampaignApiException(_message(response));
-    }
-  }
+  /// Sends one request with [timeout] and reads its body with [read]. Every
+  /// failure is a [CampaignApiException] the screens can show.
+  Future<T> _request<T>(Future<http.Response> Function() request, int expected,
+          T Function(Object? json) read) =>
+      requestJson(
+        request,
+        timeout: timeout,
+        onFailure: _failure,
+        read: read,
+        accept: (status) => status == expected,
+        anyError: true,
+      );
+
+  static CampaignApiException _failure(FailedRequest failure) =>
+      CampaignApiException(switch (failure.reason) {
+        RequestFailure.timeout => 'The campaign server did not respond in time',
+        RequestFailure.unreachable => 'Unable to reach the campaign server',
+        RequestFailure.status => _message(failure.response!),
+        RequestFailure.malformed =>
+          'The campaign server sent an unreadable reply',
+      });
 
   /// The backend's `detail`, or a generic message.
   static String _message(http.Response response) {
