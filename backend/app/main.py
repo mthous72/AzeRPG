@@ -204,6 +204,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             max_output_tokens=settings.openrouter_max_output_tokens,
             timeout=settings.openrouter_timeout,
             retries=settings.openrouter_retries,
+            mode=settings.provider_mode,
         )
         if settings.openrouter_api_key
         else None
@@ -554,6 +555,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 max_output_tokens=settings.openrouter_max_output_tokens,
                 timeout=settings.openrouter_timeout,
                 retries=settings.openrouter_retries,
+                mode=settings.provider_mode,
             )
         if provider is None:
             raise HTTPException(status_code=503, detail="OpenRouter is not configured")
@@ -582,7 +584,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 if (stored.campaign_id != campaign_id
                         or stored.request_fingerprint != request_fingerprint):
                     session.rollback()
-                    raise TurnGenerationError("Turn ID was already used for a different action")
+                    raise TurnGenerationError(
+                        "Turn ID was already used for a different action",
+                        code="turn_id_conflict",
+                    )
                 session.rollback()
                 return stored
             current_campaign = find_campaign(campaign_id, session)
@@ -632,7 +637,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 session.commit()
             except (IntegrityError, ValueError) as exc:
                 session.rollback()
-                raise TurnGenerationError("This turn is already being processed; reload to recover") from exc
+                raise TurnGenerationError(
+                    "This turn is already being processed; reload to recover",
+                    code="turn_in_progress",
+                ) from exc
             return finalized_turn
 
         generator = TurnGenerator(
@@ -671,13 +679,15 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 yield f"event: complete\ndata: {json.dumps({'turn_id': str(turn_id)})}\n\n"
             except TurnGenerationError as exc:
                 session.rollback()
-                yield generator.error_event(str(exc))
+                yield generator.error_event(str(exc), exc.code)
             except Exception:
                 # Never end the stream silently: the client needs an error
                 # event to recover. Details stay in the server log.
                 session.rollback()
                 logger.exception("turn stream failed unexpectedly")
-                yield generator.error_event("The turn could not be completed; try again")
+                yield generator.error_event(
+                    "The turn could not be completed; try again", "turn_unexpected"
+                )
 
         return StreamingResponse(
             events(),

@@ -1,17 +1,27 @@
 import json
 import logging
+import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import UUID, uuid4
 
 from app.domain.schemas import Campaign, Turn, TurnProposal
+from app.observability import log_event
 from app.providers.protocol import LLMProvider, ProviderError, TurnPrompt
 
 logger = logging.getLogger("azerpg.turns")
 
 
 class TurnGenerationError(RuntimeError):
-    """Raised when a turn cannot be completed."""
+    """Raised when a turn cannot be completed.
+
+    The message is shown to the player. ``code`` is a stable identifier for
+    logs (see docs/operations/observability.md).
+    """
+
+    def __init__(self, message: str, *, code: str = "turn_failed") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 # Appended to every turn prompt so models know how to return state proposals.
@@ -25,6 +35,8 @@ Allowed "updates" fields: "emotions" and "relationships" (objects mapping a name
 from -1.0 to 1.0), "goals", "knowledge" and "private_notes" (lists of non-empty strings), and
 "memory" ({"content": "<what the NPC remembers>", "visibility": "player" or "director"}).
 Never put director-only information in "narration". Use "proposals": [] when nothing changes."""
+
+INVALID_OUTPUT = "model_invalid_output"
 
 _FENCE = "```"
 
@@ -55,15 +67,17 @@ def parse_provider_response(raw: str) -> tuple[str, list[dict[str, Any]]]:
     try:
         payload = json.loads(body, strict=False)
     except (json.JSONDecodeError, RecursionError) as exc:
-        raise TurnGenerationError("The model returned an invalid structured response") from exc
+        raise TurnGenerationError(
+            "The model returned an invalid structured response", code=INVALID_OUTPUT
+        ) from exc
     if not isinstance(payload, dict):
-        raise TurnGenerationError("structured provider response must be an object")
+        raise TurnGenerationError("structured provider response must be an object", code=INVALID_OUTPUT)
     narration = payload.get("narration")
     proposals = payload.get("proposals", [])
     if not isinstance(narration, str) or not narration.strip():
-        raise TurnGenerationError("structured provider response needs narration")
+        raise TurnGenerationError("structured provider response needs narration", code=INVALID_OUTPUT)
     if not isinstance(proposals, list) or not all(isinstance(item, dict) for item in proposals):
-        raise TurnGenerationError("structured provider proposals must be objects")
+        raise TurnGenerationError("structured provider proposals must be objects", code=INVALID_OUTPUT)
     return narration, proposals
 
 
@@ -240,6 +254,39 @@ class TurnGenerator:
     async def stream(
         self, campaign: Campaign, player_input: str, turn_id: UUID | None = None
     ) -> AsyncIterator[str]:
+        """Yield narration for the player, then save the turn.
+
+        Logs one ``turn_generation`` event when the turn ends, with its
+        outcome, error code and duration, and nothing the player or model wrote.
+        """
+        started = time.perf_counter()
+        outcome = "cancelled"
+        error_code: str | None = None
+        try:
+            async for text in self._generate(campaign, player_input, turn_id):
+                yield text
+            outcome = "ok"
+        except TurnGenerationError as exc:
+            outcome, error_code = "error", exc.code
+            raise
+        except Exception:
+            outcome, error_code = "error", "turn_unexpected"
+            raise
+        finally:
+            log_event(
+                logger,
+                "turn_generation",
+                level=logging.INFO if outcome == "ok" else logging.WARNING,
+                operation="turn",
+                provider=type(self.provider).__name__,
+                outcome=outcome,
+                error_code=error_code,
+                duration_ms=round((time.perf_counter() - started) * 1000, 1),
+            )
+
+    async def _generate(
+        self, campaign: Campaign, player_input: str, turn_id: UUID | None
+    ) -> AsyncIterator[str]:
         chunks: list[str] = []
         visible = NarrationStream()
         try:
@@ -249,21 +296,27 @@ class TurnGenerator:
                 if text:
                     yield text
         except ProviderError as exc:
-            raise TurnGenerationError(str(exc)) from exc
+            raise TurnGenerationError(str(exc), code=exc.code) from exc
+        except TimeoutError as exc:
+            raise TurnGenerationError(
+                "turn generation timed out", code="provider_timeout"
+            ) from exc
         except Exception as exc:
-            raise TurnGenerationError("turn generation failed") from exc
+            raise TurnGenerationError("turn generation failed", code="provider_failed") from exc
         tail = visible.finish()
         if tail:
             yield tail
         if not chunks:
-            raise TurnGenerationError("turn generation returned no narration")
+            raise TurnGenerationError(
+                "turn generation returned no narration", code="model_empty_reply"
+            )
         try:
             narration, proposals = parse_provider_response("".join(chunks))
             if narration != visible.emitted:
                 # For example a duplicated "narration" key: never save text
                 # that differs from what the player was shown.
                 raise TurnGenerationError(
-                    "The model returned an invalid structured response"
+                    "The model returned an invalid structured response", code=INVALID_OUTPUT
                 )
             self.apply_turn(
                 Turn(
@@ -282,8 +335,11 @@ class TurnGenerator:
             # Includes pydantic ValidationError. The message can quote model
             # output, so it is logged by type only and never sent to the client.
             logger.warning("turn rejected: invalid model proposal (%s)", type(exc).__name__)
-            raise TurnGenerationError("The model returned an invalid turn update") from exc
+            raise TurnGenerationError(
+                "The model returned an invalid turn update", code="model_invalid_update"
+            ) from exc
 
     @staticmethod
-    def error_event(message: str) -> str:
-        return f"event: error\ndata: {json.dumps({'error': message})}\n\n"
+    def error_event(message: str, code: str | None = None) -> str:
+        payload = {"error": message} if code is None else {"error": message, "code": code}
+        return f"event: error\ndata: {json.dumps(payload)}\n\n"

@@ -16,4 +16,4 @@ require an Android build.
 
 Native clients use OS-backed secure storage. Android uses Android Keystore-backed storage. Desktop uses the platform credential vault where available. Web storage is explicitly labeled lower security and must not claim hardware-backed protection.
 
-Monitor generation latency, token usage, provider failures, state-validation failures, reconnects, crashes, key-validation failures, and snapshot restore failures. Redact authorization headers and key-like values from all logs and telemetry. Production releases require a rollback procedure and a tested recovery path.
+Monitor generation latency, token usage, provider failures, state-validation failures, reconnects, crashes, key-validation failures, and snapshot restore failures. Redact authorization headers and key-like values from all logs and telemetry. Backend events, error codes, retention and the review checklist are in [observability.md](observability.md). Production releases require a rollback procedure and a tested recovery path.
