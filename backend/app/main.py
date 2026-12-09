@@ -51,7 +51,7 @@ from .engine.outline import DeterministicOutlineProvider, OutlineGenerator
 from .engine.pacing import PacingSuggestionEngine
 from .engine.rules import NarrativeCheckEngine
 from .engine.snapshots import state_digest
-from .engine.turns import TurnGenerationError, TurnGenerator
+from .engine.turns import STRUCTURED_OUTPUT_CONTRACT, TurnGenerationError, TurnGenerator
 from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.mock import MockLLMProvider
 from .providers.openrouter import OpenRouterLLMProvider
@@ -621,6 +621,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 .load(campaign, request.scene, request.beat)
                 .prompt
                 + f"\nPlayer action: {player_input}\nContinue the scene without deciding the player's actions."
+                + f"\n\n{STRUCTURED_OUTPUT_CONTRACT}"
             ),
         )
 

@@ -11,3 +11,14 @@ The backend owns mechanical resolution and authoritative state. The LLM interpre
 ## Consequences
 
 Narrative output cannot directly mutate mechanical state, and structured extraction must be tested independently from prose generation.
+
+## Amendment: approval of turn proposals (2026-12-08)
+
+Structured turn proposals, such as `npc_state` updates, are applied automatically once the backend has validated them. Backend validation is the approval step: there is no separate user review.
+
+- The model receives an explicit output contract (`STRUCTURED_OUTPUT_CONTRACT` in `backend/app/engine/turns.py`): one JSON object with `narration` and `proposals`.
+- Only `narration` is streamed to the player. Proposals are parsed separately and never shown.
+- `NPCStateEngine` checks each proposal against the allowed fields and value ranges. A proposal that fails validation rejects the whole turn, and nothing is saved.
+- Applied proposals keep their ids in `Turn.applied_update_ids` and in the NPC's `update_history`, so every change can be traced to the turn that caused it.
+
+**Why:** a review step would interrupt play after every turn, and the client has no review screen. The authority boundary stays the same: the model proposes, deterministic backend code decides. If a user-facing review step is needed later, proposals can be stored as pending at the point where they are applied now.

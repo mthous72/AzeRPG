@@ -389,16 +389,19 @@ def test_malformed_proposal_shape_emits_error_and_saves_nothing() -> None:
     assert client.get(f'/api/v1/campaigns/{campaign_id}/turns').json() == []
 
 
-def test_non_object_json_reply_emits_error_and_saves_nothing() -> None:
+def test_non_object_json_reply_is_saved_as_shown() -> None:
+    # Only a reply starting with "{" is structured (#107); anything else,
+    # including a JSON string, is plain narration saved exactly as streamed.
     _, client, campaign_id = _campaign_with_provider(_FixedProvider('"Quoted narration."'))
 
     response = client.post(
         f'/api/v1/campaigns/{campaign_id}/turns/stream', json={'player_input': 'look'},
     )
 
-    assert 'event: error' in response.text
-    assert 'event: complete' not in response.text
-    assert client.get(f'/api/v1/campaigns/{campaign_id}/turns').json() == []
+    assert 'event: error' not in response.text
+    assert 'event: complete' in response.text
+    turns = client.get(f'/api/v1/campaigns/{campaign_id}/turns').json()
+    assert [turn['narration'] for turn in turns] == ['"Quoted narration."']
 
 
 def test_unexpected_persistence_failure_emits_error(monkeypatch) -> None:
