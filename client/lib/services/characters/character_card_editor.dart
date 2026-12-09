@@ -160,6 +160,14 @@ class CharacterCardEditor extends ChangeNotifier {
         CardField.values.any((f) => text(f) != (saved.fields[f] ?? ''));
   }
 
+  /// The draft differs from the original card in a field other than
+  /// [except], so replacing the card would lose the player's work.
+  bool hasEditsExcept(Set<CardField> except) {
+    final original = _draftOf(_original).fields;
+    return CardField.values
+        .any((f) => !except.contains(f) && text(f) != (original[f] ?? ''));
+  }
+
   /// The saved card differs from the original.
   bool get hasSavedEdits => !_sameJson(_saved.character, _original.character);
 
