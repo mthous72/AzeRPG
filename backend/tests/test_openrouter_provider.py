@@ -1,5 +1,6 @@
 import httpx
 import pytest
+from factories import openrouter_delta
 
 from app.providers.openrouter import OpenRouterLLMProvider, OpenRouterProviderError
 
@@ -134,13 +135,6 @@ class _BrokenStream(httpx.AsyncByteStream):
         raise httpx.ReadError("connection reset")
 
 
-def _sse(content: str, finish_reason: str | None = None) -> bytes:
-    choice: dict[str, object] = {"delta": {"content": content}}
-    if finish_reason is not None:
-        choice["finish_reason"] = finish_reason
-    return b"data: " + __import__("json").dumps({"choices": [choice]}).encode() + b"\n\n"
-
-
 async def _collect(handler, retries: int = 2) -> tuple[list[str], Exception | None]:  # type: ignore[no-untyped-def]
     chunks: list[str] = []
     error: Exception | None = None
@@ -163,7 +157,7 @@ async def test_disconnect_after_first_chunk_fails_without_retrying() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
-        return httpx.Response(200, stream=_BrokenStream([_sse("The tide ")]))
+        return httpx.Response(200, stream=_BrokenStream([openrouter_delta("The tide ")]))
 
     chunks, error = await _collect(handler)
 
@@ -182,7 +176,7 @@ async def test_disconnect_before_any_text_is_retried() -> None:
         calls += 1
         if calls == 1:
             return httpx.Response(200, stream=_BrokenStream([b": OPENROUTER PROCESSING\n\n"]))
-        return httpx.Response(200, content=_sse("Whole reply.", "stop") + b"data: [DONE]\n\n")
+        return httpx.Response(200, content=openrouter_delta("Whole reply.", "stop") + b"data: [DONE]\n\n")
 
     chunks, error = await _collect(handler)
 
@@ -196,7 +190,7 @@ async def test_in_stream_error_object_raises() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
-            content=_sse("Partial ")
+            content=openrouter_delta("Partial ")
             + b'data: {"error":{"code":502,"message":"upstream secret detail"}}\n\n',
         )
 
@@ -211,7 +205,7 @@ async def test_in_stream_error_object_raises() -> None:
 @pytest.mark.asyncio
 async def test_error_finish_reason_raises() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=_sse("Partial", "error") + b"data: [DONE]\n\n")
+        return httpx.Response(200, content=openrouter_delta("Partial", "error") + b"data: [DONE]\n\n")
 
     _, error = await _collect(handler)
 
@@ -223,7 +217,7 @@ async def test_error_finish_reason_raises() -> None:
 async def test_truncated_reply_is_rejected() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
-            200, content=_sse("The envoy begins to", "length") + b"data: [DONE]\n\n"
+            200, content=openrouter_delta("The envoy begins to", "length") + b"data: [DONE]\n\n"
         )
 
     chunks, error = await _collect(handler)

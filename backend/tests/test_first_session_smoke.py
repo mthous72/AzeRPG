@@ -1,35 +1,22 @@
 from uuid import UUID
 
+from factories import ScriptedProvider, make_app, save_characters
 from fastapi.testclient import TestClient
 
 from app.domain.schemas import Character, CharacterRole
-from app.main import create_app
-from app.storage.characters import CharacterRepository
 from app.storage.turns import TurnRepository
-
-
-class SmokeProvider:
-    def __init__(self) -> None:
-        self.last_prompt: str | None = None
-
-    async def stream(self, prompt: str):
-        self.last_prompt = prompt
-        yield "The shrine "
-        yield "glows."
 
 
 def test_first_session_smoke_covers_setup_context_streaming_and_persistence() -> None:
     """The no-credential release smoke path for the first playable session."""
-    app = create_app("sqlite://")
-    provider = SmokeProvider()
-    app.state.llm_provider = provider
+    provider = ScriptedProvider("The shrine ", "glows.")
+    app = make_app(provider)
     client = TestClient(app)
-
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        CharacterRepository(session).save(user)
-        CharacterRepository(session).save(npc)
+    user, npc = save_characters(
+        app,
+        Character(name="Ari", role=CharacterRole.USER),
+        Character(name="Mara", role=CharacterRole.NPC),
+    )
 
     campaign_response = client.post(
         "/api/v1/campaigns",

@@ -2,23 +2,10 @@ import json
 from uuid import UUID
 
 import pytest
+from factories import ScriptedProvider
 
 from app.domain.schemas import Campaign
 from app.engine.turns import TurnGenerationError, TurnGenerator, parse_provider_response
-
-
-class Provider:
-    async def stream(self, prompt: str):
-        assert "Player action: open the gate." in prompt
-        yield "The gate opens."
-        yield " A bell rings."
-
-
-class FailingProvider:
-    async def stream(self, prompt: str):
-        del prompt
-        yield "Partial."
-        raise TimeoutError("timed out")
 
 
 @pytest.mark.asyncio
@@ -29,12 +16,14 @@ async def test_turn_generator_persists_only_after_success() -> None:
         primary_npc_id=UUID(int=2),
     )
     saved = []
+    provider = ScriptedProvider("The gate opens.", " A bell rings.")
     chunks = [
         chunk
         async for chunk in TurnGenerator(
-            Provider(), lambda turn: saved.append(turn) or turn
+            provider, lambda turn: saved.append(turn) or turn
         ).stream(campaign, "open the gate.")
     ]
+    assert "Player action: open the gate." in str(provider.last_prompt)
     assert "".join(chunks) == "The gate opens. A bell rings."
     assert len(saved) == 1
     assert saved[0].narration == "".join(chunks)
@@ -48,7 +37,7 @@ async def test_turn_generator_does_not_persist_failed_generation() -> None:
         primary_npc_id=UUID(int=2),
     )
     saved = []
-    generator = TurnGenerator(FailingProvider(), lambda turn: saved.append(turn) or turn)
+    generator = TurnGenerator(ScriptedProvider("Partial.", error=TimeoutError("timed out")), lambda turn: saved.append(turn) or turn)
     with pytest.raises(TurnGenerationError):
         _ = [chunk async for chunk in generator.stream(campaign, "open the gate.")]
     assert len(saved) == 0

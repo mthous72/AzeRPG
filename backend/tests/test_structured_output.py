@@ -1,17 +1,11 @@
 """Only narration reaches the player; proposals are parsed separately (#107)."""
 
 import json
-from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
+from factories import campaign_api, streamed_narration
 
-from app.domain.schemas import Character, CharacterRole
 from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT, NarrationStream
-from app.main import create_app
-from app.storage.characters import CharacterRepository
-from app.storage.turns import TurnRepository
 
 STRUCTURED = json.dumps(
     {
@@ -98,40 +92,10 @@ class _Provider:
             yield self.reply[i : i + self.chunk_size]
 
 
-def _client(provider: _Provider) -> tuple[TestClient, str, FastAPI]:
-    app = create_app("sqlite://")
-    app.state.llm_provider = provider
-    client = TestClient(app)
-    user = Character(name="Mara", role=CharacterRole.USER)
-    npc = Character(name="Edrin", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        CharacterRepository(session).save(user)
-        CharacterRepository(session).save(npc)
-    campaign_id: str = client.post(
-        "/api/v1/campaigns",
-        json={"title": "Ash Coast", "user_character_id": str(user.id), "primary_npc_id": str(npc.id)},
-    ).json()["id"]
-    return client, campaign_id, app
-
-
-def _saved_turns(app: FastAPI, campaign_id: str) -> list:  # type: ignore[type-arg]
-    with app.state.database.session_factory() as session:
-        return TurnRepository(session).list_for_campaign(UUID(campaign_id))
-
-
-def _streamed_text(body: str) -> str:
-    texts = []
-    for line in body.splitlines():
-        if line.startswith("data: "):
-            payload = json.loads(line.removeprefix("data: "))
-            if "text" in payload and not payload["text"].startswith("__AZERPG_STATE__:"):
-                texts.append(payload["text"])
-    return "".join(texts)
-
-
 def test_api_streams_narration_and_applies_proposals_separately() -> None:
     provider = _Provider(STRUCTURED)
-    client, campaign_id, app = _client(provider)
+    api = campaign_api(provider)
+    client, campaign_id = api.client, api.id
 
     response = client.post(
         f"/api/v1/campaigns/{campaign_id}/turns/stream", json={"player_input": "parley"}
@@ -139,10 +103,10 @@ def test_api_streams_narration_and_applies_proposals_separately() -> None:
 
     assert response.status_code == 200
     assert "event: complete" in response.text
-    assert _streamed_text(response.text) == NARRATION
+    assert streamed_narration(response.text) == NARRATION
     assert "proposals" not in response.text
     assert "smugglers" not in response.text
-    [turn] = _saved_turns(app, campaign_id)
+    [turn] = api.saved_turns()
     assert turn.narration == NARRATION
     assert len(turn.proposed_updates) == 1
     assert len(turn.applied_update_ids) == 1
@@ -151,14 +115,15 @@ def test_api_streams_narration_and_applies_proposals_separately() -> None:
 
 
 def test_api_plain_text_reply_is_saved_as_streamed() -> None:
-    client, campaign_id, app = _client(_Provider("The shrine glows. A door opens."))
+    api = campaign_api(_Provider("The shrine glows. A door opens."))
+    client, campaign_id = api.client, api.id
 
     response = client.post(
         f"/api/v1/campaigns/{campaign_id}/turns/stream", json={"player_input": "look"}
     )
 
-    assert _streamed_text(response.text) == "The shrine glows. A door opens."
-    [turn] = _saved_turns(app, campaign_id)
+    assert streamed_narration(response.text) == "The shrine glows. A door opens."
+    [turn] = api.saved_turns()
     assert turn.narration == "The shrine glows. A door opens."
     assert turn.proposed_updates == []
 
@@ -172,7 +137,8 @@ def test_api_plain_text_reply_is_saved_as_streamed() -> None:
     ],
 )
 def test_api_invalid_structured_reply_errors_and_saves_nothing(reply: str) -> None:
-    client, campaign_id, _ = _client(_Provider(reply))
+    api = campaign_api(_Provider(reply))
+    client, campaign_id = api.client, api.id
 
     response = client.post(
         f"/api/v1/campaigns/{campaign_id}/turns/stream", json={"player_input": "look"}
@@ -185,6 +151,7 @@ def test_api_invalid_structured_reply_errors_and_saves_nothing(reply: str) -> No
 
 def test_prompt_states_the_output_contract() -> None:
     provider = _Provider("Plain.")
-    client, campaign_id, _ = _client(provider)
+    api = campaign_api(provider)
+    client, campaign_id = api.client, api.id
     client.post(f"/api/v1/campaigns/{campaign_id}/turns/stream", json={"player_input": "look"})
     assert STRUCTURED_OUTPUT_CONTRACT in provider.prompts[0]

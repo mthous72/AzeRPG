@@ -1,11 +1,11 @@
 """Untrusted cards must fail fast with a diagnostic, not stall or crash (#105)."""
 
-import struct
 import time
 import zlib
 from collections.abc import Callable
 from typing import Any, TypeVar
 
+from factories import png_chunk, png_file
 from fastapi.testclient import TestClient
 
 from app.domain.schemas import DiagnosticCode
@@ -16,16 +16,6 @@ from app.main import create_app
 
 TIME_LIMIT_SECONDS = 2.0
 T = TypeVar("T")
-
-
-def _chunk(chunk_type: bytes, data: bytes, crc: int | None = None) -> bytes:
-    if crc is None:
-        crc = zlib.crc32(chunk_type + data)
-    return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
-
-
-def _png(*chunks: bytes) -> bytes:
-    return b"\x89PNG\r\n\x1a\n" + b"".join(chunks) + _chunk(b"IEND", b"")
 
 
 def _codes(card: object) -> set[DiagnosticCode]:
@@ -62,7 +52,7 @@ def test_markdown_still_trims_headings_and_fields() -> None:
 
 def test_png_zlib_bomb_is_rejected_without_inflating_it() -> None:
     bomb = zlib.compress(b" " * (MAX_TEXT_BYTES * 4), 9)
-    content = _png(_chunk(b"zTXt", b"chara\x00\x00" + bomb))
+    content = png_file(png_chunk(b"zTXt", b"chara\x00\x00" + bomb))
     card = _timed(PNGCharacterParser().parse, content)
     assert DiagnosticCode.UNSUPPORTED_FIELD in _codes(card)
     assert "too large" in card.diagnostics[0].message
@@ -70,23 +60,23 @@ def test_png_zlib_bomb_is_rejected_without_inflating_it() -> None:
 
 def test_png_text_budget_is_shared_across_chunks() -> None:
     half = zlib.compress(b"x" * (MAX_TEXT_BYTES // 2 + 1))
-    content = _png(
-        _chunk(b"zTXt", b"a\x00\x00" + half),
-        _chunk(b"zTXt", b"b\x00\x00" + half),
+    content = png_file(
+        png_chunk(b"zTXt", b"a\x00\x00" + half),
+        png_chunk(b"zTXt", b"b\x00\x00" + half),
     )
     card = PNGCharacterParser().parse(content)
     assert "too large" in card.diagnostics[0].message
 
 
 def test_png_rejects_too_many_text_chunks() -> None:
-    chunks = [_chunk(b"tEXt", b"k\x00v") for _ in range(MAX_TEXT_CHUNKS + 1)]
-    card = PNGCharacterParser().parse(_png(*chunks))
+    chunks = [png_chunk(b"tEXt", b"k\x00v") for _ in range(MAX_TEXT_CHUNKS + 1)]
+    card = PNGCharacterParser().parse(png_file(*chunks))
     assert "text chunks" in card.diagnostics[0].message
 
 
 def test_png_rejects_text_chunk_with_bad_crc() -> None:
     payload = b'chara\x00{"name":"Mara","role":"npc"}'
-    card = PNGCharacterParser().parse(_png(_chunk(b"tEXt", payload, crc=0)))
+    card = PNGCharacterParser().parse(png_file(png_chunk(b"tEXt", payload, crc=0)))
     assert card.character.name == "Unnamed character"
     assert "CRC" in card.diagnostics[0].message
 
@@ -106,7 +96,7 @@ def test_json_integers_beyond_the_digit_limit_return_a_diagnostic() -> None:
 
 def test_png_with_hostile_json_returns_a_diagnostic() -> None:
     for payload in ('{"name":"A","level":1e999}', "[" * 100_000 + "]" * 100_000):
-        content = _png(_chunk(b"tEXt", b"chara\x00" + payload.encode()))
+        content = png_file(png_chunk(b"tEXt", b"chara\x00" + payload.encode()))
         card = _timed(PNGCharacterParser().parse, content)
         assert card.diagnostics
 

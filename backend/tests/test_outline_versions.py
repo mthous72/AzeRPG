@@ -2,12 +2,11 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
+from factories import create_campaign
 from fastapi.testclient import TestClient
 
 from app import main
-from app.domain.schemas import Character, CharacterRole, OutlineChange, OutlineDraft
-from app.storage.characters import CharacterRepository
+from app.domain.schemas import OutlineChange, OutlineDraft
 from app.storage.repositories import OutlineRepository, OutlineVersionConflict
 
 OUTLINE_REQUEST = {
@@ -22,29 +21,10 @@ def _change(source: str) -> OutlineChange:
     return OutlineChange(source=source, reason="A second request.", version=1)
 
 
-def _campaign(app: FastAPI, client: TestClient) -> str:
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        CharacterRepository(session).save(user)
-        CharacterRepository(session).save(npc)
-    response = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Ash Coast",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    )
-    assert response.status_code == 201
-    campaign_id: str = response.json()["id"]
-    return campaign_id
-
-
 def test_creating_a_taken_version_raises_and_keeps_the_first() -> None:
     app = main.create_app("sqlite://")
     client = TestClient(app)
-    campaign_id = _campaign(app, client)
+    campaign_id = create_campaign(app, client)
     first = client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST).json()
 
     with app.state.database.session_factory() as session:
@@ -65,7 +45,7 @@ def test_concurrent_generation_does_not_overwrite_a_draft(
 ) -> None:
     app = main.create_app("sqlite://")
     client = TestClient(app)
-    campaign_id = _campaign(app, client)
+    campaign_id = create_campaign(app, client)
     original_generate = main.OutlineGenerator.generate
 
     async def racing_generate(self: Any, campaign: Any, request: Any) -> OutlineDraft:
@@ -97,7 +77,7 @@ def test_concurrent_generation_does_not_overwrite_a_draft(
 def test_updating_a_missing_version_is_refused() -> None:
     app = main.create_app("sqlite://")
     client = TestClient(app)
-    campaign_id = _campaign(app, client)
+    campaign_id = create_campaign(app, client)
     draft = OutlineDraft.model_validate(
         client.post(f"/api/v1/campaigns/{campaign_id}/outline", json=OUTLINE_REQUEST).json()
     )

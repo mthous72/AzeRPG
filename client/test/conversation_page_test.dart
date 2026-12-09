@@ -3,34 +3,9 @@ import 'dart:async';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class MemoryStorage extends FlutterSecureStorage {
-  final Map<String, String> values = {};
-  @override
-  Future<String?> read(
-          {required String key,
-          IOSOptions? iOptions,
-          AndroidOptions? aOptions,
-          LinuxOptions? lOptions,
-          WebOptions? webOptions,
-          MacOsOptions? mOptions,
-          WindowsOptions? wOptions}) async =>
-      values[key];
-  @override
-  Future<void> write(
-      {required String key,
-      required String? value,
-      IOSOptions? iOptions,
-      AndroidOptions? aOptions,
-      LinuxOptions? lOptions,
-      WebOptions? webOptions,
-      MacOsOptions? mOptions,
-      WindowsOptions? wOptions}) async {
-    if (value != null) values[key] = value;
-  }
-}
+import 'support/fakes.dart';
 
 class FakeTurnStreamClient extends TurnStreamClient {
   FakeTurnStreamClient() : super(baseUrl: 'http://test');
@@ -71,37 +46,6 @@ class FailingTurnStreamClient extends TurnStreamClient {
     String? turnId,
   }) async* {
     throw const TurnStreamException('The turn stream disconnected');
-  }
-}
-
-class RecoveryClient extends TurnStreamClient {
-  RecoveryClient({this.offline = false}) : super(baseUrl: 'http://test');
-  bool offline;
-  final ids = <String?>[];
-  @override
-  Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
-    if (offline) throw const TurnStreamException('offline');
-    if (ids.length > 1) {
-      return [
-        {'id': ids.last, 'player_input': 'look', 'narration': 'Recovered'}
-      ];
-    }
-    return [];
-  }
-
-  @override
-  Future<String> loadRecap(String campaignId) async => '';
-  @override
-  Stream<String> streamTurn(
-      {required String campaignId,
-      required String playerInput,
-      String? turnId}) async* {
-    ids.add(turnId);
-    if (ids.length == 1) {
-      yield 'partial';
-      throw const TurnStreamException('Disconnected', requestId: 'req-1');
-    }
-    yield 'Recovered';
   }
 }
 
