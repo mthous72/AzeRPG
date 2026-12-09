@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../ids.dart';
 import 'png_card_reader.dart';
 
 /// Parses character cards on-device into the same preview shape the backend
@@ -181,7 +182,7 @@ class LocalCardParser {
     final now = _clock().toUtc();
     return {
       'character': {
-        'id': now.microsecondsSinceEpoch.toString(),
+        'id': newLocalId(now),
         ...character,
         'provenance': {
           'source_format': sourceFormat,

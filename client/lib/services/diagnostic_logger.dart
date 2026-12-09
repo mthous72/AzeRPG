@@ -5,7 +5,7 @@ import 'dart:developer' as developer;
 class DiagnosticRecord {
   const DiagnosticRecord(this.level, this.fields);
 
-  /// `debug`, `info`, `warning` or `error`.
+  /// `info`, `warning` or `error`.
   final String level;
 
   /// The JSON object that is written, already redacted.
@@ -27,22 +27,12 @@ typedef DiagnosticSink = void Function(DiagnosticRecord record);
 /// Never pass keys, prompts, player input, generated text or campaign data.
 /// [redact] is a second line of defence, not a licence to log content.
 class DiagnosticLogger {
-  const DiagnosticLogger({this.verbose = false, this.sink});
-
-  final bool verbose;
+  const DiagnosticLogger({this.sink});
 
   /// Where records go. Defaults to `dart:developer`'s log.
   final DiagnosticSink? sink;
 
   static const _maxText = 300;
-
-  void debug(String message, {String? requestId}) {
-    if (verbose) _message('debug', message, requestId);
-  }
-
-  void warning(String message, {String? requestId}) {
-    _message('warning', message, requestId);
-  }
 
   void error(String message, {String? requestId}) {
     _message('error', message, requestId);

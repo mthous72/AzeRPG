@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from app.config import Settings, get_settings
-from app.domain.schemas import Beat, Campaign, Character, CharacterRole, ModelSettings, Scene
+from app.domain.schemas import Beat, Campaign, CharacterRole, ModelSettings, Scene
 from app.engine.context import ContextAssembler, ContextAssembly
 from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
@@ -17,10 +17,7 @@ RULES_INSTRUCTIONS = "Use authoritative rules results; do not invent mechanical 
 
 @dataclass(frozen=True)
 class LoadedCampaignContext:
-    prompt: str
     sx5: SX5Framework
-    user_character: Character
-    primary_npc: Character
     assembly: ContextAssembly
 
     def turn_prompt(self, player_input: str, model: ModelOverrides | None = None) -> TurnPrompt:
@@ -85,4 +82,4 @@ class CampaignContextLoader:
             safety_instructions=campaign.prompt_settings.content_boundaries,
             scene_context=scene_context,
         )
-        return LoadedCampaignContext(assembly.text, sx5, user, npc, assembly)
+        return LoadedCampaignContext(sx5, assembly)

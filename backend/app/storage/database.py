@@ -4,13 +4,16 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+# Used when no database URL is configured: a SQLite file in the working directory.
+DEFAULT_DATABASE_URL = "sqlite:///./azerpg.db"
+
 
 class Base(DeclarativeBase):
     pass
 
 
 class Database:
-    def __init__(self, url: str = "sqlite:///./azerpg.db") -> None:
+    def __init__(self, url: str = DEFAULT_DATABASE_URL) -> None:
         connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
         engine_options: dict[str, object] = {"connect_args": connect_args}
         if url == "sqlite://":

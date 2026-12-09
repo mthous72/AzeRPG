@@ -10,13 +10,13 @@ from .config import get_settings
 from .observability import RequestLoggingMiddleware, configure_logging
 from .providers.mock import MockLLMProvider
 from .providers.openrouter import OpenRouterLLMProvider
-from .storage.database import Database
+from .storage.database import DEFAULT_DATABASE_URL, Database
 
 
 def create_app(database_url: str | None = None) -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
-    database = Database(database_url or "sqlite:///./azerpg.db")
+    database = Database(database_url or DEFAULT_DATABASE_URL)
     database.create_schema()
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.add_middleware(RequestLoggingMiddleware)

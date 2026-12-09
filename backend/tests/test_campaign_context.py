@@ -29,11 +29,11 @@ def test_first_turn_context_contains_sx5_characters_and_filters_private_memory()
         repository.save(Character(id=npc_id, name="Mara", role=CharacterRole.NPC))
         context = CampaignContextLoader(repository).load(campaign)
 
-    assert "SX-5 roleplay framework v1." in context.prompt
-    assert "User character: Ari" in context.prompt
-    assert "Primary NPC: Mara" in context.prompt
-    assert "Public greeting" in context.prompt
-    assert "Private secret" not in context.prompt
+    assert "SX-5 roleplay framework v1." in context.assembly.text
+    assert "User character: Ari" in context.assembly.text
+    assert "Primary NPC: Mara" in context.assembly.text
+    assert "Public greeting" in context.assembly.text
+    assert "Private secret" not in context.assembly.text
 
 
 def test_missing_campaign_character_is_rejected() -> None:

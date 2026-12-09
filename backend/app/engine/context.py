@@ -7,8 +7,8 @@ from app.domain.schemas import (
     NPCState,
     PromptLayer,
     PromptLayerName,
+    Visibility,
 )
-from app.resources.sx5 import load_sx5
 
 
 @dataclass(frozen=True)
@@ -45,13 +45,12 @@ class ContextAssembler:
         npc_state: NPCState | None = None,
         *,
         engine_instructions: str,
-        sx5_instructions: str | None = None,
+        sx5_instructions: str,
         rules_instructions: str,
         safety_instructions: str,
         scene_context: str = "",
     ) -> ContextAssembly:
         settings = campaign.prompt_settings
-        sx5_instructions = sx5_instructions or load_sx5().instructions
         layers = (
             PromptLayer(
                 name=PromptLayerName.ENGINE,
@@ -79,25 +78,7 @@ class ContextAssembler:
             ),
             PromptLayer(
                 name=PromptLayerName.CHARACTER,
-                content=(
-                    f"User character: {user_character.name}\n"
-                    f"{user_character.description}\n"
-                    f"Primary NPC: {primary_npc.name}\n"
-                    f"{primary_npc.description}"
-                    if npc_state is None
-                    else (
-                        f"User character: {user_character.name}\n"
-                        f"{user_character.description}\n"
-                        f"Primary NPC: {primary_npc.name}\n"
-                        f"{primary_npc.description}\n"
-                        f"NPC public goals: {', '.join(npc_state.goals)}\n"
-                        f"NPC public knowledge: {', '.join(npc_state.knowledge)}\n"
-                        f"NPC emotions: {npc_state.emotions}\n"
-                        f"NPC memories: {chr(10).join(memory.content for memory in npc_state.memories if memory.visibility.value == 'player')}\n"
-                        f"Public relationships: {chr(10).join(f'{item.label}: {item.value}' for item in npc_state.relationship_records if item.visibility.value == 'player')}\n"
-                        f"Public world facts: {chr(10).join(fact.statement for fact in npc_state.world_facts if fact.visibility.value == 'player')}"
-                    )
-                ),
+                content=self._character_layer(user_character, primary_npc, npc_state),
             ),
             PromptLayer(name=PromptLayerName.SCENE, content=scene_context),
             PromptLayer(
@@ -112,3 +93,41 @@ class ContextAssembler:
             ),
         )
         return ContextAssembly(layers=layers)
+
+    @staticmethod
+    def _character_layer(
+        user_character: Character, primary_npc: Character, npc_state: NPCState | None
+    ) -> str:
+        """The two characters, plus only what the player may know of the NPC's state."""
+        text = (
+            f"User character: {user_character.name}\n"
+            f"{user_character.description}\n"
+            f"Primary NPC: {primary_npc.name}\n"
+            f"{primary_npc.description}"
+        )
+        if npc_state is None:
+            return text
+        memories = "\n".join(
+            memory.content
+            for memory in npc_state.memories
+            if memory.visibility == Visibility.PLAYER
+        )
+        relationships = "\n".join(
+            f"{item.label}: {item.value}"
+            for item in npc_state.relationship_records
+            if item.visibility == Visibility.PLAYER
+        )
+        facts = "\n".join(
+            fact.statement
+            for fact in npc_state.world_facts
+            if fact.visibility == Visibility.PLAYER
+        )
+        return (
+            f"{text}\n"
+            f"NPC public goals: {', '.join(npc_state.goals)}\n"
+            f"NPC public knowledge: {', '.join(npc_state.knowledge)}\n"
+            f"NPC emotions: {npc_state.emotions}\n"
+            f"NPC memories: {memories}\n"
+            f"Public relationships: {relationships}\n"
+            f"Public world facts: {facts}"
+        )

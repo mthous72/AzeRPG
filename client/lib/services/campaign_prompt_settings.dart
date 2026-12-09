@@ -7,7 +7,14 @@ library;
 /// Settings key for the defaults in the local settings table.
 const defaultCampaignPromptSettingsKey = 'default_campaign_prompt_settings';
 
-// Limits mirror the backend's ModelSettings validation.
+// Defaults and limits mirror the backend's ModelSettings.
+const defaultModel = 'openai/gpt-4o-mini';
+const defaultTemperature = 0.7;
+const defaultMaxOutputTokens = 2048;
+
+/// A rough token count for display, about four characters per token, as the
+/// backend's prompt preview estimates it.
+int estimateTokens(String text) => text.length ~/ 4 < 1 ? 1 : text.length ~/ 4;
 const minTemperature = 0.0;
 const maxTemperature = 2.0;
 const minOutputTokens = 128;
@@ -15,9 +22,9 @@ const maxOutputTokensLimit = 32768;
 
 class CampaignModelSettings {
   const CampaignModelSettings({
-    this.model = 'openai/gpt-4o-mini',
-    this.temperature = 0.7,
-    this.maxOutputTokens = 2048,
+    this.model = defaultModel,
+    this.temperature = defaultTemperature,
+    this.maxOutputTokens = defaultMaxOutputTokens,
   });
 
   factory CampaignModelSettings.fromJson(Map<String, dynamic> json) {

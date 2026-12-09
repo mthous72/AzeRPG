@@ -65,7 +65,7 @@ def test_structured_turn_applies_and_persists_npc_proposal() -> None:
     turns = api.saved_turns()
     assert campaign["primary_npc_state"]["emotions"] == {"trust": 0.5}
     assert len(turns[0].applied_update_ids) == 1
-    assert turns[0].proposed_updates[0]["type"] == "npc_state"
+    assert turns[0].proposed_updates[0].type == "npc_state"
 
 
 def test_retry_replays_completed_turn_without_applying_twice() -> None:
