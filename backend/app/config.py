@@ -3,6 +3,8 @@ from functools import lru_cache
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.domain.schemas import DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_MODEL, DEFAULT_TEMPERATURE
+
 
 class Settings(BaseSettings):
     app_name: str = "AzeRPG API"
@@ -11,9 +13,9 @@ class Settings(BaseSettings):
     provider_mode: str = "direct"
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_model: str = "openai/gpt-4o-mini"
-    openrouter_temperature: float = 0.7
-    openrouter_max_output_tokens: int = 2048
+    openrouter_model: str = DEFAULT_MODEL
+    openrouter_temperature: float = DEFAULT_TEMPERATURE
+    openrouter_max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS
     openrouter_timeout: float = 30.0
     openrouter_retries: int = 2
     sx5_source_url: str | None = None
