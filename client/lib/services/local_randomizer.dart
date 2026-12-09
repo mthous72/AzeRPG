@@ -27,18 +27,21 @@ class LocalCharacterRandomizer {
     'restless'
   ];
 
+  /// A random character for [role]. The name is always generated; a
+  /// [description] the player wrote is kept, and an empty one is generated.
   Map<String, dynamic> generate(
-      {int? seed, String role = 'user', String concept = ''}) {
+      {int? seed, String role = 'user', String description = ''}) {
     final random = Random(seed);
     final selectedRole = _roles.contains(role) ? role : 'user';
     final name = _firstNames[random.nextInt(_firstNames.length)];
     final archetype = _archetypes[random.nextInt(_archetypes.length)];
     final trait = _traits[random.nextInt(_traits.length)];
-    final conceptText = concept.trim();
+    final written = description.trim();
     return {
-      'name': conceptText.isEmpty ? '$name the $archetype' : conceptText,
+      'name': '$name the $archetype',
       'role': selectedRole,
-      'description': 'A $archetype shaped by a $trait nature.',
+      'description':
+          written.isEmpty ? 'A $archetype shaped by a $trait nature.' : written,
       'aliases': <String>[],
       'goals': ['Discover what lies beyond the familiar.'],
       'personality': [trait],
