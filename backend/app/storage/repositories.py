@@ -5,7 +5,7 @@ Character and turn repositories live in their own modules and are re-exported he
 from uuid import UUID
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -106,6 +106,28 @@ class OutlineRepository:
             raise OutlineVersionConflict(draft.version) from exc
         return draft
 
+    def create_next(self, draft: OutlineDraft, *, source: str, reason: str) -> OutlineDraft:
+        """Store ``draft`` as the campaign's next outline version.
+
+        The version follows the highest one stored, links back to it, and starts
+        a fresh change history with this change. Raises OutlineVersionConflict
+        when another outline took that version first.
+        """
+        latest = self.session.scalar(
+            select(func.max(OutlineRecord.version)).where(
+                OutlineRecord.campaign_id == str(draft.campaign_id)
+            )
+        )
+        return self.create(
+            draft.with_change(
+                source=source,
+                reason=reason,
+                version=(latest or 0) + 1,
+                previous_version=latest,
+                change_history=[],
+            )
+        )
+
     def update(self, draft: OutlineDraft, *, commit: bool = True) -> OutlineDraft | None:
         """Replace a version that already exists, such as after a review.
 
@@ -155,6 +177,27 @@ class SnapshotRepository:
         if commit:
             self.session.commit()
         return snapshot
+
+    def capture(self, campaign: Campaign) -> Snapshot:
+        """Save a snapshot of the campaign, its turns and its outlines.
+
+        The campaign record carries NPC state; outlines carry beat status.
+        """
+        turns = TurnRepository(self.session).list_for_campaign(campaign.id)
+        outlines = OutlineRepository(self.session).list_for_campaign(campaign.id)
+        state = {
+            "campaign": campaign.model_dump(mode="json"),
+            "turns": [turn.model_dump(mode="json") for turn in turns],
+            "outlines": [draft.model_dump(mode="json") for draft in outlines],
+        }
+        return self.save(
+            Snapshot(
+                campaign_id=campaign.id,
+                sequence=len(turns),
+                state=state,
+                integrity_sha256=state_digest(state),
+            )
+        )
 
     def get(self, snapshot_id: UUID) -> Snapshot | None:
         record = self.session.get(SnapshotRecord, str(snapshot_id))

@@ -24,14 +24,11 @@ from app.domain.schemas import (
 )
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.npc_state import NPCStateEngine
-from app.engine.snapshots import state_digest
 from app.providers.protocol import estimate_tokens
 from app.storage.repositories import (
     CampaignRepository,
     CharacterRepository,
-    OutlineRepository,
     SnapshotRepository,
-    TurnRepository,
 )
 
 
@@ -131,28 +128,8 @@ async def get_campaign(campaign: CampaignDep) -> Campaign:
     response_model=Snapshot,
     status_code=201,
 )
-async def create_snapshot(
-    campaign_id: UUID,
-    session: SessionDep,
-    campaign: CampaignDep,
-) -> Snapshot:
-    turns = TurnRepository(session).list_for_campaign(campaign_id)
-    # The campaign record carries NPC state; outlines carry beat status.
-    state = {
-        "campaign": campaign.model_dump(mode="json"),
-        "turns": [turn.model_dump(mode="json") for turn in turns],
-        "outlines": [
-            draft.model_dump(mode="json")
-            for draft in OutlineRepository(session).list_for_campaign(campaign_id)
-        ],
-    }
-    snapshot = Snapshot(
-        campaign_id=campaign_id,
-        sequence=len(turns),
-        state=state,
-        integrity_sha256=state_digest(state),
-    )
-    return SnapshotRepository(session).save(snapshot)
+async def create_snapshot(session: SessionDep, campaign: CampaignDep) -> Snapshot:
+    return SnapshotRepository(session).capture(campaign)
 
 
 @router.get(

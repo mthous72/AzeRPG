@@ -13,7 +13,6 @@ from app.domain.errors import InvalidInputError, NotFoundError
 from app.domain.schemas import (
     Beat,
     BeatStatus,
-    OutlineChange,
     OutlineDraft,
     OutlineParameters,
     OutlineRequest,
@@ -94,25 +93,14 @@ async def generate_outline(
         campaign_id=campaign_id,
         **request.model_dump(include=set(OutlineParameters.model_fields)),
     )
-    repository = OutlineRepository(session)
-    previous = repository.list_for_campaign(campaign_id)
-    previous_version = previous[-1].version if previous else None
     generated = await OutlineGenerator(DeterministicOutlineProvider()).generate(
         campaign, outline_request
     )
-    version = (previous_version or 0) + 1
-    draft = generated.model_copy(
-        update={
-            "version": version,
-            "previous_version": previous_version,
-            "change_history": [
-                OutlineChange(source=request.source, reason=request.reason, version=version)
-            ],
-        }
-    )
     # Raises OutlineVersionConflict (a 409) when another generation for this
     # campaign saved the same version first.
-    return repository.create(draft)
+    return OutlineRepository(session).create_next(
+        generated, source=request.source, reason=request.reason
+    )
 
 
 @router.get(
@@ -155,14 +143,8 @@ async def review_outline(
     draft = outline_or_404(session, campaign_id, version)
     if request.status not in {OutlineReviewStatus.ACCEPTED, OutlineReviewStatus.REJECTED}:
         raise InvalidInputError("review must accept or reject a draft")
-    reviewed = draft.model_copy(
-        update={
-            "review_status": request.status,
-            "change_history": [
-                *draft.change_history,
-                OutlineChange(source="review", reason=request.reason, version=draft.version),
-            ],
-        }
+    reviewed = draft.with_change(
+        source="review", reason=request.reason, review_status=request.status
     )
     return updated_or_404(repository, reviewed)
 
@@ -192,15 +174,9 @@ async def transition_outline_beat(
         reason=request.reason,
         outline_version=draft.version,
     )
-    updated = draft.model_copy(
-        update={
-            "beats": [updated_beat if item.id == beat_id else item for item in draft.beats],
-            "change_history": [
-                *draft.change_history,
-                OutlineChange(
-                    source=request.source, reason=request.reason, version=draft.version
-                ),
-            ],
-        }
+    updated = draft.with_change(
+        source=request.source,
+        reason=request.reason,
+        beats=[updated_beat if item.id == beat_id else item for item in draft.beats],
     )
     return updated_or_404(repository, updated)
