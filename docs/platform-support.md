@@ -46,6 +46,13 @@ Run this checklist against a release build with no backend or provider configure
 6. Confirm the turn, recap, snapshots, and restore flow are available.
 7. Interrupt a turn, relaunch, and confirm retry/recovery uses the saved turn ID.
 
+8. On **Resume campaign**, export a campaign, then import the file. Choose **Keep both** and
+   confirm the copy opens with the same turns.
+
+Campaigns move between devices as a portable bundle, exported and imported from **Resume
+campaign** in `offline` and `direct` modes. See
+[architecture/portable-bundle.md](architecture/portable-bundle.md).
+
 On Android, run the device procedure in `docs/android-device-smoke.md` to verify the file
 picker can read a selected card and that app data remains available after force-stop/relaunch.
 The app stores its SQLite database (`azerpg.sqlite3`) in a directory chosen by platform:

@@ -1,0 +1,360 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+
+import '../campaign_prompt_settings.dart';
+
+/// A portable campaign bundle: one or more campaigns with everything needed
+/// to play them on another device. The format is documented in
+/// docs/architecture/portable-bundle.md.
+///
+/// A bundle is canonical JSON (object keys sorted, no spaces) in UTF-8. Its
+/// `checksum` is the SHA-256 of the canonical encoding of `content`, so the
+/// same campaigns always give the same content and checksum, and any change
+/// to the content is detected.
+class CampaignBundle {
+  CampaignBundle({
+    required this.campaigns,
+    this.settings = const {},
+    this.exportedAt,
+  });
+
+  /// Identifies the file as an AzeRPG bundle.
+  static const format = 'azerpg-campaign-bundle';
+
+  /// The bundle format this app writes. Older versions are upgraded when
+  /// read; newer ones are refused.
+  static const formatVersion = 1;
+
+  /// The suggested file-name ending.
+  static const fileExtension = '.azerpg.json';
+
+  /// Larger files are refused before they are read.
+  static const maxBytes = 64 * 1024 * 1024;
+
+  /// The settings a bundle may carry. Anything else in the settings table
+  /// (cached campaign lists, conversation history, pending turns) belongs
+  /// to the device and is never exported or imported.
+  static const portableSettings = {defaultCampaignPromptSettingsKey};
+
+  final List<BundledCampaign> campaigns;
+  final Map<String, Map<String, dynamic>> settings;
+  final DateTime? exportedAt;
+
+  /// The `content` object the checksum covers.
+  Map<String, dynamic> get content => {
+        'campaigns': [for (final c in campaigns) c.toJson()],
+        'settings': settings,
+      };
+
+  /// The checksum of [content], as `sha256:<hex>`.
+  String get checksum => checksumOf(content);
+
+  static String checksumOf(Object? content) =>
+      'sha256:${sha256.convert(utf8.encode(canonicalJson(content)))}';
+
+  /// The bundle as file bytes.
+  Uint8List encode({int databaseSchema = 3}) {
+    final document = {
+      'format': format,
+      'format_version': formatVersion,
+      'database_schema': databaseSchema,
+      if (exportedAt case final at?)
+        'exported_at': at.toUtc().toIso8601String(),
+      'checksum': checksum,
+      'content': content,
+    };
+    return Uint8List.fromList(utf8.encode(canonicalJson(document)));
+  }
+
+  /// Reads and checks a whole bundle. Throws a [BundleException] naming
+  /// the problems when the file is not a complete, valid bundle; nothing
+  /// is returned for a bundle that is only partly valid.
+  static CampaignBundle decode(List<int> bytes) {
+    if (bytes.length > maxBytes) {
+      throw const BundleException(
+          'This file is too large to be an AzeRPG campaign export.');
+    }
+    final Object? document;
+    try {
+      document = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      throw const BundleException(
+          'This file is not an AzeRPG campaign export, or it is damaged.');
+    }
+    if (document is! Map<String, dynamic> || document['format'] != format) {
+      throw const BundleException(
+          'This file is not an AzeRPG campaign export.');
+    }
+    final version = document['format_version'];
+    if (version is! int || version < 1) {
+      throw const BundleException(
+          'This campaign export has no valid format version.');
+    }
+    if (version > formatVersion) {
+      throw const BundleException('This campaign export was made by a newer '
+          'version of AzeRPG. Update the app to import it.');
+    }
+    final content = document['content'];
+    if (content is! Map<String, dynamic>) {
+      throw const BundleException('This campaign export is incomplete.');
+    }
+    if (document['checksum'] != checksumOf(content)) {
+      throw const BundleException('This campaign export is damaged or was '
+          'changed after it was exported (its checksum does not match).');
+    }
+    final upgraded = upgrade(content, from: version);
+    final problems = <String>[];
+    final bundle = _read(upgraded, problems);
+    if (problems.isNotEmpty) throw BundleException.invalid(problems);
+    final exportedAt = document['exported_at'];
+    return CampaignBundle(
+      campaigns: bundle.campaigns,
+      settings: bundle.settings,
+      exportedAt: exportedAt is String ? DateTime.tryParse(exportedAt) : null,
+    );
+  }
+
+  /// [content] written in bundle format [from], brought up to
+  /// [formatVersion]. Each format change adds a step here.
+  ///
+  /// Every version also accepts content from older databases: campaigns
+  /// without a recap (database schema 2) and default settings under their
+  /// key from before #159, which are converted.
+  static Map<String, dynamic> upgrade(Map<String, dynamic> content,
+      {required int from}) {
+    final upgraded = Map<String, dynamic>.from(content);
+    final settings = upgraded['settings'];
+    if (settings is Map<String, dynamic> &&
+        !settings.containsKey(defaultCampaignPromptSettingsKey) &&
+        settings[legacyCampaignPromptSettingsKey] is Map<String, dynamic>) {
+      final legacy =
+          settings[legacyCampaignPromptSettingsKey] as Map<String, dynamic>;
+      upgraded['settings'] = {
+        ...settings,
+        defaultCampaignPromptSettingsKey: unsetLegacyModelDefaults(legacy),
+      };
+    }
+    return upgraded;
+  }
+
+  static CampaignBundle _read(
+      Map<String, dynamic> content, List<String> problems) {
+    final rawCampaigns = content['campaigns'];
+    if (rawCampaigns is! List || rawCampaigns.isEmpty) {
+      problems.add('It has no campaigns.');
+      return CampaignBundle(campaigns: const []);
+    }
+    final campaigns = <BundledCampaign>[];
+    final campaignIds = <String>{};
+    final rowIds = <String>{};
+    for (final (index, raw) in rawCampaigns.indexed) {
+      final campaign = BundledCampaign._read(raw, index + 1, problems);
+      if (campaign == null) continue;
+      if (!campaignIds.add(campaign.id)) {
+        problems.add('Campaign ${campaign.id} appears more than once.');
+      }
+      for (final row in [...campaign.turns, ...campaign.snapshots]) {
+        if (!rowIds.add('${row['id']}')) {
+          problems.add('ID ${row['id']} is used more than once.');
+        }
+      }
+      campaigns.add(campaign);
+    }
+    final settings = <String, Map<String, dynamic>>{};
+    final rawSettings = content['settings'] ?? const <String, dynamic>{};
+    if (rawSettings is! Map<String, dynamic>) {
+      problems.add('Its settings are not readable.');
+    } else {
+      for (final key in portableSettings) {
+        final value = rawSettings[key];
+        if (value == null) continue;
+        if (value is Map<String, dynamic>) {
+          settings[key] = value;
+        } else {
+          problems.add('Setting $key is not readable.');
+        }
+      }
+    }
+    return CampaignBundle(campaigns: campaigns, settings: settings);
+  }
+}
+
+/// One campaign in a bundle: the campaign, its two characters, its turns
+/// and snapshots in sequence order, and its latest recap.
+class BundledCampaign {
+  BundledCampaign({
+    required this.campaign,
+    required this.characters,
+    this.turns = const [],
+    this.snapshots = const [],
+    this.recap,
+  });
+
+  final Map<String, dynamic> campaign;
+  final List<Map<String, dynamic>> characters;
+  final List<Map<String, dynamic>> turns;
+  final List<Map<String, dynamic>> snapshots;
+
+  /// `summary` and `through_sequence`, or null when none is stored (it is
+  /// rebuilt from the turns when needed).
+  final Map<String, dynamic>? recap;
+
+  String get id => campaign['id'] as String;
+  String get title => campaign['title'] as String;
+
+  Map<String, dynamic> toJson() => {
+        'campaign': campaign,
+        'characters': characters,
+        'turns': turns,
+        'snapshots': snapshots,
+        'recap': recap,
+      };
+
+  static BundledCampaign? _read(
+      Object? raw, int position, List<String> problems) {
+    var label = 'Campaign $position';
+    void problem(String text) => problems.add('$label: $text');
+    if (raw is! Map<String, dynamic>) {
+      problem('is not readable.');
+      return null;
+    }
+    final campaign = raw['campaign'];
+    if (campaign is! Map<String, dynamic>) {
+      problem('has no campaign details.');
+      return null;
+    }
+    final id = campaign['id'];
+    final title = campaign['title'];
+    if (id is! String || id.isEmpty) {
+      problem('has no ID.');
+      return null;
+    }
+    if (title is String && title.trim().isNotEmpty) label = '"$title"';
+    final before = problems.length;
+    if (title is! String || title.trim().isEmpty) problem('has no title.');
+
+    final characters = _maps(raw['characters'], 'characters', problem);
+    final byId = <String, Map<String, dynamic>>{};
+    for (final character in characters) {
+      final characterId = character['id'];
+      final name = character['name'];
+      if (characterId is! String || characterId.isEmpty) {
+        problem('has a character with no ID.');
+      } else if (byId.containsKey(characterId)) {
+        problem('lists character $characterId more than once.');
+      } else {
+        byId[characterId] = character;
+      }
+      if (name is! String || name.trim().isEmpty) {
+        problem('has a character with no name.');
+      }
+    }
+    for (final (key, role) in const [
+      ('user_character_id', 'user'),
+      ('primary_npc_id', 'npc'),
+    ]) {
+      final characterId = campaign[key];
+      final character = byId[characterId];
+      if (characterId is! String || character == null) {
+        problem(
+            'is missing its ${role == 'user' ? 'player character' : 'primary NPC'}.');
+      } else if (character['role'] case final String r when r != role) {
+        problem('character ${character['name']} has the wrong role.');
+      }
+    }
+
+    final turns = _maps(raw['turns'], 'turns', problem);
+    for (final (index, turn) in turns.indexed) {
+      final expected = index + 1;
+      if (turn['id'] is! String || (turn['id'] as String).isEmpty) {
+        problem('turn $expected has no ID.');
+      }
+      if (turn['campaign_id'] != id) {
+        problem('turn $expected belongs to another campaign.');
+      }
+      if (turn['sequence'] != expected) {
+        problem('its turns are not numbered 1 to ${turns.length} in order.');
+        break;
+      }
+      if (turn['player_input'] is! String || turn['narration'] is! String) {
+        problem('turn $expected is missing its text.');
+      }
+    }
+    final snapshots = _maps(raw['snapshots'], 'snapshots', problem);
+    for (final snapshot in snapshots) {
+      final sequence = snapshot['sequence'];
+      if (snapshot['id'] is! String || snapshot['campaign_id'] != id) {
+        problem('has a snapshot that does not belong to it.');
+      } else if (sequence is! int || sequence < 1 || sequence > turns.length) {
+        problem('has a snapshot of a turn it does not have.');
+      } else if (snapshot['created_at'] is! String ||
+          DateTime.tryParse(snapshot['created_at'] as String) == null) {
+        problem('has a snapshot with no time.');
+      }
+    }
+    final recap = raw['recap'];
+    if (recap != null) {
+      final through = recap is Map ? recap['through_sequence'] : null;
+      if (recap is! Map<String, dynamic> ||
+          recap['summary'] is! String ||
+          through is! int ||
+          through < 1 ||
+          through > turns.length) {
+        problem('has a recap that does not match its turns.');
+      }
+    }
+    if (problems.length > before) return null;
+    return BundledCampaign(
+      campaign: campaign,
+      characters: characters,
+      turns: turns,
+      snapshots: snapshots,
+      recap: recap as Map<String, dynamic>?,
+    );
+  }
+
+  static List<Map<String, dynamic>> _maps(
+      Object? raw, String name, void Function(String) problem) {
+    if (raw == null) return const [];
+    if (raw is! List || raw.any((item) => item is! Map<String, dynamic>)) {
+      problem('its $name are not readable.');
+      return const [];
+    }
+    return raw.cast<Map<String, dynamic>>();
+  }
+}
+
+/// A file that is not a complete, valid bundle. [message] is shown to the
+/// player.
+class BundleException implements Exception {
+  const BundleException(this.message);
+
+  /// A bundle with [problems]; the first few are named.
+  factory BundleException.invalid(List<String> problems) {
+    const shown = 3;
+    final more = problems.length - shown;
+    return BundleException('This campaign export cannot be imported. '
+        '${problems.take(shown).join(' ')}'
+        '${more > 0 ? ' ($more more problems.)' : ''}');
+  }
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// [value] as JSON with object keys sorted and no spaces, so equal values
+/// always give the same text.
+String canonicalJson(Object? value) => jsonEncode(_sorted(value));
+
+Object? _sorted(Object? value) => switch (value) {
+      Map() => {
+          for (final key in (value.keys.map((k) => '$k').toList()..sort()))
+            key: _sorted(value[key]),
+        },
+      List() => [for (final item in value) _sorted(item)],
+      _ => value,
+    };

@@ -174,6 +174,7 @@ class CampaignsPage extends StatelessWidget {
         apiClient: services.campaignApi,
         cache: services.cache,
         streamClient: services.turnStream,
+        porter: services.campaignPorter,
       ),
     ));
   }

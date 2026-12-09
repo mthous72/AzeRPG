@@ -1,0 +1,119 @@
+# Portable campaign bundle
+
+A campaign bundle moves campaigns kept on one device (offline and direct modes) to another, for
+example from Android to a desktop. **Resume campaign** exports one campaign, or all of them, and
+imports a bundle. Backend campaigns live on the server and are not exported; the web build has no
+local database, so it offers neither action.
+
+The code is in `client/lib/services/portable/`: `campaign_bundle.dart` reads and writes the format,
+and `campaign_porter.dart` exports from and imports into the local database.
+
+## File
+
+A bundle is a UTF-8 JSON file named `<campaign-title>.azerpg.json`. It is written as canonical
+JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
+
+```json
+{
+  "checksum": "sha256:<hex>",
+  "content": {
+    "campaigns": [
+      {
+        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "prompt_settings": { } },
+        "characters": [ { "id": "...", "name": "...", "role": "user", "provenance": { }, "extensions": { } } ],
+        "turns": [ { "id": "...", "campaign_id": "...", "sequence": 1, "player_input": "...", "narration": "...", "recap": "..." } ],
+        "snapshots": [ { "id": "...", "campaign_id": "...", "sequence": 1, "created_at": "..." } ],
+        "recap": { "summary": "...", "through_sequence": 1 }
+      }
+    ],
+    "settings": { "default_campaign_prompt_settings_v2": { } }
+  },
+  "database_schema": 3,
+  "exported_at": "2026-12-09T12:00:00.000Z",
+  "format": "azerpg-campaign-bundle",
+  "format_version": 1
+}
+```
+
+- **Rows** are the payloads stored in the local database, unchanged. Characters keep their
+  provenance and extension data, and campaigns keep their own prompt settings.
+- **Characters** are only the two each campaign uses. Other characters on the device are left out.
+- **Turns** and **snapshots** are in sequence order. Characters are sorted by ID.
+- **`recap`** is null when none is stored. A missing recap is rebuilt from the turns when needed.
+- **`settings`** holds only the default campaign settings.
+
+### What is never exported
+
+Data that belongs to the device stays there:
+
+- the cached campaign list;
+- conversation history and pending turns (`campaign_history_*`, `campaign_pending_*`);
+- the OpenRouter key, which is in secure storage, not the database;
+- diagnostic logs.
+
+An import ignores any other settings a file carries.
+
+### Verifying a bundle
+
+`checksum` is the SHA-256 of the canonical encoding of `content`. Exporting the same campaigns
+twice gives the same `content` and checksum. Only `exported_at` changes. To verify a file:
+
+1. Re-encode `content` canonically.
+2. Hash the result with SHA-256.
+3. Compare the hash with `checksum`.
+
+A file whose checksum does not match was damaged or edited, and an import refuses it.
+
+## Versions
+
+`format_version` is the bundle format, currently 1. A file from a newer version is refused with a
+request to update the app. An older version is brought up to date before it is checked, with one
+step in `CampaignBundle.upgrade` for each format change.
+
+The importer also reads content from older databases:
+
+- **Database schema 2:** campaigns without a stored recap are accepted.
+- **Settings saved before #159:** default settings under `default_campaign_prompt_settings` are
+  converted. Model settings that equal the old defaults become unset.
+
+`database_schema` records the schema of the database that exported the file, for diagnosis.
+
+## Import
+
+An import runs in three steps. Nothing is written until the last one.
+
+1. **Check.** The whole file is read and checked: its format, version and checksum, and every
+   campaign. Each campaign needs:
+   - an ID and a title;
+   - both characters, each with a name and its expected role;
+   - turns numbered 1 to *n*, each belonging to the campaign;
+   - snapshots and a recap only of turns the campaign has.
+
+   A file with any problem is refused, and the first problems are named.
+2. **Plan.** Each campaign is compared with this device. A campaign already here needs a choice:
+
+   | Choice | Effect | Offered |
+   | --- | --- | --- |
+   | Merge | Adds the imported turns, snapshots and recap that come after the device's turns. The device's campaign details and characters are kept. | Only when the device's turns are the first turns of the import (same IDs, in order) |
+   | Keep both | Imports a separate copy, titled "… (imported)", with new IDs for the campaign, characters, turns and snapshots | Always |
+   | Replace | Deletes the device's turns, snapshots and recap for the campaign, then saves the imported campaign, characters and rows | Always |
+
+   Merge is suggested when it is offered, and Keep both otherwise.
+3. **Apply.** All writes run in one database transaction (`LocalDatabaseApi.applyChanges`). If any
+   write fails, none are kept.
+
+### Rules that protect the device's data
+
+- A character whose ID is already on the device with different content is imported under a new
+  ID. Only Replace overwrites it.
+- A turn or snapshot ID that another campaign on the device already uses is given a new ID.
+- The default campaign settings are imported only when the device has none.
+
+## Platforms
+
+| Platform | Export | Import |
+| --- | --- | --- |
+| Android | The system "save to" document picker (Files, Drive, and other providers) | The system file picker |
+| Windows, macOS, Linux | Native save dialog | Native open dialog |
+
+Android's share sheet is not used. The saved file can be shared from the Files app.

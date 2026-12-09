@@ -163,19 +163,23 @@ class LocalDatabase implements LocalDatabaseApi {
   }
 
   @override
-  Future<void> put(
-      String table, String id, Map<String, dynamic> payload) async {
-    await database.insert(
-        table,
-        {
-          'id': id,
-          if (payload['campaign_id'] is String)
-            'campaign_id': payload['campaign_id'],
-          'payload': jsonEncode(payload),
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace);
-  }
+  Future<void> put(String table, String id, Map<String, dynamic> payload) =>
+      database.insert(table, _row(id, payload),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+
+  static Map<String, Object?> _row(String id, Map<String, dynamic> payload) => {
+        'id': id,
+        if (payload['campaign_id'] is String)
+          'campaign_id': payload['campaign_id'],
+        'payload': jsonEncode(payload),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+
+  static Map<String, Object?> _setting(String key, Object value) => {
+        'key': key,
+        'value': jsonEncode(value),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
 
   @override
   Future<List<Map<String, dynamic>>> list(String table) async {
@@ -202,16 +206,9 @@ class LocalDatabase implements LocalDatabaseApi {
   }
 
   @override
-  Future<void> putSetting(String key, Object value) async {
-    await database.insert(
-        'settings',
-        {
-          'key': key,
-          'value': jsonEncode(value),
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace);
-  }
+  Future<void> putSetting(String key, Object value) =>
+      database.insert('settings', _setting(key, value),
+          conflictAlgorithm: ConflictAlgorithm.replace);
 
   @override
   Future<T?> getSetting<T>(String key) async {
@@ -235,6 +232,27 @@ class LocalDatabase implements LocalDatabaseApi {
       }
       await txn
           .delete('recaps', where: 'campaign_id = ?', whereArgs: [campaignId]);
+    });
+  }
+
+  @override
+  Future<void> applyChanges(LocalChanges changes) async {
+    if (changes.isEmpty) return;
+    await database.transaction((txn) async {
+      for (final campaignId in changes.clearedCampaigns) {
+        for (final table in const ['turns', 'snapshots', 'recaps']) {
+          await txn
+              .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
+        }
+      }
+      for (final row in changes.rows) {
+        await txn.insert(row.table, _row(row.id, row.payload),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final MapEntry(:key, :value) in changes.settings.entries) {
+        await txn.insert('settings', _setting(key, value),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
     });
   }
 
