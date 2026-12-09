@@ -1,24 +1,18 @@
 from copy import deepcopy
 from uuid import uuid4
 
+from factories import campaign_api, create_campaign, make_app, save_characters
 from fastapi.testclient import TestClient
 
 from app.domain.schemas import BeatStatus, Character, CharacterRole, Turn
-from app.main import create_app
-from app.storage.characters import CharacterRepository
 from app.storage.models import SnapshotRecord
 from app.storage.turns import TurnRepository
 
 
 def test_create_and_get_campaign() -> None:
-    app = create_app("sqlite://")
+    app = make_app()
     client = TestClient(app)
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        characters = CharacterRepository(session)
-        characters.save(user)
-        characters.save(npc)
+    user, npc = save_characters(app)
     user_id, npc_id = str(user.id), str(npc.id)
 
     response = client.post(
@@ -41,7 +35,7 @@ def test_create_and_get_campaign() -> None:
 
 
 def test_get_missing_campaign_returns_404() -> None:
-    client = TestClient(create_app("sqlite://"))
+    client = TestClient(make_app())
 
     response = client.get(f"/api/v1/campaigns/{uuid4()}")
 
@@ -49,30 +43,19 @@ def test_get_missing_campaign_returns_404() -> None:
 
 
 def test_campaign_creation_persists_prompt_settings() -> None:
-    app = create_app("sqlite://")
+    app = make_app()
     client = TestClient(app)
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        characters = CharacterRepository(session)
-        characters.save(user)
-        characters.save(npc)
-    response = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Quiet Roads",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-            "prompt_settings": {
-                "story_tone": "quiet and atmospheric",
-                "content_boundaries": "fade to black",
-                "custom_instructions": "Keep the mystery unresolved.",
-            },
+    campaign_id = create_campaign(
+        app,
+        client,
+        title="Quiet Roads",
+        prompt_settings={
+            "story_tone": "quiet and atmospheric",
+            "content_boundaries": "fade to black",
+            "custom_instructions": "Keep the mystery unresolved.",
         },
     )
 
-    assert response.status_code == 201
-    campaign_id = response.json()["id"]
     restored = client.get(f"/api/v1/campaigns/{campaign_id}").json()
     assert restored["prompt_settings"]["story_tone"] == "quiet and atmospheric"
     assert restored["prompt_settings"]["content_boundaries"] == "fade to black"
@@ -82,7 +65,7 @@ def test_campaign_creation_persists_prompt_settings() -> None:
 
 
 def test_campaign_creation_rejects_same_user_and_npc_id() -> None:
-    client = TestClient(create_app("sqlite://"))
+    client = TestClient(make_app())
     character_id = str(uuid4())
     response = client.post(
         "/api/v1/campaigns",
@@ -97,7 +80,7 @@ def test_campaign_creation_rejects_same_user_and_npc_id() -> None:
 
 
 def test_campaign_creation_rejects_missing_characters() -> None:
-    client = TestClient(create_app("sqlite://"))
+    client = TestClient(make_app())
     response = client.post(
         "/api/v1/campaigns",
         json={
@@ -110,14 +93,14 @@ def test_campaign_creation_rejects_missing_characters() -> None:
 
 
 def test_campaign_creation_rejects_mismatched_character_roles() -> None:
-    app = create_app("sqlite://")
+    app = make_app()
     client = TestClient(app)
-    first = Character(name="One", role=CharacterRole.NPC)
-    second = Character(name="Two", role=CharacterRole.USER)
-    with app.state.database.session_factory() as session:
-        characters = CharacterRepository(session)
-        characters.save(first)
-        characters.save(second)
+    # Swapped: the "player" is an NPC and the "NPC" a player character.
+    first, second = save_characters(
+        app,
+        Character(name="One", role=CharacterRole.NPC),
+        Character(name="Two", role=CharacterRole.USER),
+    )
     response = client.post(
         "/api/v1/campaigns",
         json={
@@ -130,7 +113,7 @@ def test_campaign_creation_rejects_mismatched_character_roles() -> None:
 
 
 def test_campaign_creation_rejects_invalid_uuid() -> None:
-    client = TestClient(create_app("sqlite://"))
+    client = TestClient(make_app())
     response = client.post(
         "/api/v1/campaigns",
         json={
@@ -144,22 +127,8 @@ def test_campaign_creation_rejects_invalid_uuid() -> None:
 
 
 def test_outline_review_and_beat_transition_are_persisted() -> None:
-    app = create_app("sqlite://")
-    client = TestClient(app)
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        characters = CharacterRepository(session)
-        characters.save(user)
-        characters.save(npc)
-    campaign = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Ash Coast",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    ).json()
+    api = campaign_api()
+    client, campaign = api.client, {"id": api.id}
 
     generated = client.post(
         f"/api/v1/campaigns/{campaign['id']}/outline",
@@ -198,23 +167,8 @@ def test_outline_review_and_beat_transition_are_persisted() -> None:
 
 
 def test_snapshot_lists_position_and_restores_campaign_and_turns() -> None:
-    app = create_app("sqlite://")
-    client = TestClient(app)
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        characters = CharacterRepository(session)
-        characters.save(user)
-        characters.save(npc)
-    campaign = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Ash Coast",
-            "premise": "A storm is coming.",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    ).json()
+    api = campaign_api(premise="A storm is coming.")
+    app, client, campaign = api.app, api.client, {"id": api.id}
     turn = Turn(
         campaign_id=campaign["id"],
         player_input="Open the old gate.",
@@ -244,29 +198,14 @@ def test_snapshot_lists_position_and_restores_campaign_and_turns() -> None:
 
 
 def test_snapshot_restore_rejects_wrong_campaign_without_mutation() -> None:
-    app = create_app("sqlite://")
-    client = TestClient(app)
+    client = TestClient(make_app())
     response = client.post(f"/api/v1/campaigns/{uuid4()}/snapshots/{uuid4()}/restore")
     assert response.status_code == 404
 
 
 def test_snapshot_integrity_failure_leaves_campaign_unchanged() -> None:
-    app = create_app("sqlite://")
-    client = TestClient(app)
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        characters = CharacterRepository(session)
-        characters.save(user)
-        characters.save(npc)
-    campaign = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Stable",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    ).json()
+    api = campaign_api(title="Stable")
+    app, client, campaign = api.app, api.client, {"id": api.id}
     snapshot = client.post(f"/api/v1/campaigns/{campaign['id']}/snapshots").json()
     with app.state.database.session_factory() as session:
         record = session.get(SnapshotRecord, snapshot["id"])

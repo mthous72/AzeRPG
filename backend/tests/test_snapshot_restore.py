@@ -1,12 +1,11 @@
 from typing import Any
 from uuid import UUID
 
+from factories import campaign_api
 from fastapi.testclient import TestClient
 
 from app.domain.schemas import (
     BeatStatus,
-    Character,
-    CharacterRole,
     CheckKind,
     NarrativeCheckRequest,
     Snapshot,
@@ -14,29 +13,13 @@ from app.domain.schemas import (
 )
 from app.engine.rules import NarrativeCheckEngine
 from app.engine.snapshots import state_digest
-from app.main import create_app
-from app.storage.characters import CharacterRepository
 from app.storage.repositories import SnapshotRepository
 from app.storage.turns import TurnRepository
 
 
 def _setup() -> tuple[Any, TestClient, str]:
-    app = create_app("sqlite://")
-    client = TestClient(app)
-    user = Character(name="Ari", role=CharacterRole.USER)
-    npc = Character(name="Mara", role=CharacterRole.NPC)
-    with app.state.database.session_factory() as session:
-        CharacterRepository(session).save(user)
-        CharacterRepository(session).save(npc)
-    campaign = client.post(
-        "/api/v1/campaigns",
-        json={
-            "title": "Ash Coast",
-            "user_character_id": str(user.id),
-            "primary_npc_id": str(npc.id),
-        },
-    ).json()
-    campaign_id = campaign["id"]
+    api = campaign_api()
+    app, client, campaign_id = api.app, api.client, api.id
     assert client.post(
         f"/api/v1/campaigns/{campaign_id}/outline",
         json={

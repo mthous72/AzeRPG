@@ -18,15 +18,14 @@ from typing import Any
 
 import httpx
 import pytest
+from factories import create_campaign, openrouter_stream
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import main
 from app.config import get_settings
-from app.domain.schemas import Character, CharacterRole
 from app.observability import StructuredFormatter
 from app.providers.mock import MockLLMProvider
-from app.storage.characters import CharacterRepository
 
 KEY = "sk-or-v1-boundary0123456789abcdef0123456789"
 OTHER_KEY = "sk-or-v1-otherplayer9876543210fedcba98765"
@@ -34,8 +33,7 @@ Handler = Callable[[httpx.Request], Awaitable[httpx.Response]]
 
 
 def _reply(text: str) -> httpx.Response:
-    chunk = {"choices": [{"delta": {"content": text}}]}
-    return httpx.Response(200, content=f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n".encode())
+    return httpx.Response(200, content=openrouter_stream(text))
 
 
 class _Logs(logging.Handler):
@@ -58,18 +56,7 @@ class Backend:
         self.requests: list[httpx.Request] = []
 
     def campaign(self, title: str = "Key boundary") -> str:
-        user = Character(name="Ari", role=CharacterRole.USER)
-        npc = Character(name="Mara", role=CharacterRole.NPC)
-        with self.app.state.database.session_factory() as session:
-            CharacterRepository(session).save(user)
-            CharacterRepository(session).save(npc)
-        response = self.client.post(
-            "/api/v1/campaigns",
-            json={"title": title, "user_character_id": str(user.id), "primary_npc_id": str(npc.id)},
-        )
-        assert response.status_code == 201
-        campaign_id: str = response.json()["id"]
-        return campaign_id
+        return create_campaign(self.app, self.client, title=title)
 
     def turn(
         self, campaign_id: str, key: str | None = KEY, *, turn_id: str | None = None
