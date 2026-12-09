@@ -247,24 +247,18 @@ class TurnGenerator:
     def __init__(
         self,
         provider: LLMProvider,
-        save_turn: Callable[[Turn], Turn],
-        apply_turn: Callable[[Turn], Turn] | None = None,
-        prompt_builder: Callable[[Campaign, str], str | TurnPrompt] | None = None,
+        *,
+        apply_turn: Callable[[Turn], Turn],
+        prompt_builder: Callable[[Campaign, str], TurnPrompt],
     ) -> None:
-        self.provider = provider
-        self.save_turn = save_turn
-        self.apply_turn = apply_turn or save_turn
-        self.prompt_builder = prompt_builder or self.build_prompt
+        """Streams turns from ``provider``.
 
-    @staticmethod
-    def build_prompt(campaign: Campaign, player_input: str) -> str:
-        return (
-            f"Campaign: {campaign.title}\n"
-            f"Premise: {campaign.premise}\n"
-            f"Player action: {player_input}\n"
-            "Continue the scene as the director. Do not decide the player's actions.\n\n"
-            f"{STRUCTURED_OUTPUT_CONTRACT}"
-        )
+        ``prompt_builder`` builds each turn's prompt from the campaign's
+        context; ``apply_turn`` saves a finished turn with its state changes.
+        """
+        self.provider = provider
+        self.apply_turn = apply_turn
+        self.prompt_builder = prompt_builder
 
     async def stream(
         self, campaign: Campaign, player_input: str, turn_id: UUID | None = None

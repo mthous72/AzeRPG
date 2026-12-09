@@ -5,7 +5,7 @@ from app.domain.schemas import Beat, Campaign, CharacterRole, Scene
 from app.engine.context import ContextAssembler, ContextAssembly
 from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT, TurnContextError
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
-from app.resources.sx5 import SX5Framework, load_sx5
+from app.resources.sx5 import load_sx5
 from app.storage.characters import CharacterRepository
 
 ENGINE_INSTRUCTIONS = (
@@ -17,7 +17,6 @@ RULES_INSTRUCTIONS = "Use authoritative rules results; do not invent mechanical 
 
 @dataclass(frozen=True)
 class LoadedCampaignContext:
-    sx5: SX5Framework
     assembly: ContextAssembly
 
     def turn_prompt(self, player_input: str, model: ModelOverrides | None = None) -> TurnPrompt:
@@ -90,4 +89,4 @@ class CampaignContextLoader:
             safety_instructions=campaign.prompt_settings.content_boundaries,
             scene_context=scene_context,
         )
-        return LoadedCampaignContext(sx5, assembly)
+        return LoadedCampaignContext(assembly)
