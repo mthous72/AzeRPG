@@ -82,7 +82,7 @@ These codes are stable: dashboards and the client may depend on them.
 | `provider_unexpected` | An unclassified error inside the OpenRouter provider. | A bug; check `error_type`. |
 | `provider_failed` | A non-OpenRouter provider raised an unclassified error. | A bug, or a test provider. |
 | `context_character_missing` | The campaign's player character or primary NPC could not be loaded. The provider was not called. | The character was deleted, or its role changed. The prompt preview answers 409. |
-| `context_sx5_unavailable` | The SX-5 framework could not be loaded while building the prompt. The provider was not called. | Framework source unreachable or its checksum changed. The prompt preview answers 503. |
+| `context_sx5_unavailable` | The SX-5 framework could not be loaded while building the prompt. The provider was not called. | Framework source unreachable or its checksum changed. The prompt preview answers 503. In direct mode the client reports the same code when its own download fails or does not match the pinned hash; nothing is sent to OpenRouter. |
 | `model_empty_reply` | The provider returned no text at all. | Upstream fault. |
 | `model_invalid_output` | The reply looked like JSON but was not a valid turn. | The model ignored the output contract. |
 | `model_invalid_update` | A proposed state update failed validation. | The model proposed an invalid NPC change. |
