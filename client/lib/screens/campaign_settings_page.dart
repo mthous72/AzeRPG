@@ -6,6 +6,7 @@ import '../services/campaigns/campaign_store.dart'
     show loadDefaultPromptSettings;
 import '../services/local_repositories.dart';
 import 'randomize_settings_dialog.dart';
+import 'widgets/messages.dart';
 
 export '../services/campaign_prompt_settings.dart';
 
@@ -166,10 +167,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) context.showMessage(message);
   }
 
   void _reset() {
@@ -196,13 +194,10 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       _toneController.text = result.storyTone;
       _worldRulesController.text = result.worldRules;
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Randomized settings applied (seed ${result.seed}). '
-            'Save to keep them.'),
-        action: SnackBarAction(label: 'Undo', onPressed: _undoRandomize),
-      ));
+    context.showMessage(
+      'Randomized settings applied (seed ${result.seed}). Save to keep them.',
+      action: SnackBarAction(label: 'Undo', onPressed: _undoRandomize),
+    );
   }
 
   void _undoRandomize() {
@@ -263,10 +258,9 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           ),
           if (!_canStore) ...[
             const SizedBox(height: 8),
-            Text(
+            const ErrorText(
               _notStoredMessage,
-              key: const Key('settings-not-stored'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              key: Key('settings-not-stored'),
             ),
           ],
           const SizedBox(height: 8),

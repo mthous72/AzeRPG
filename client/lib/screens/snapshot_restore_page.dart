@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_api_client.dart';
+import '../services/user_messages.dart';
 
 class SnapshotRestorePage extends StatefulWidget {
   const SnapshotRestorePage({
@@ -67,18 +68,12 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _message = 'Restore failed: ${_describe(error)}');
+        setState(() => _message = describeFailure('Restore failed', error));
       }
     } finally {
       if (mounted) setState(() => _isRestoring = false);
     }
   }
-
-  /// A message safe to show the player: API errors carry their own text;
-  /// anything else (database, network, timeout) gets a generic one.
-  String _describe(Object? error) => error is CampaignApiException
-      ? error.message
-      : 'Something went wrong. Try again.';
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +88,7 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Unable to load snapshots: ${_describe(snapshot.error)}',
+                describeFailure('Unable to load snapshots', snapshot.error!),
               ),
             );
           }

@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../ids.dart';
+import '../provider_mode.dart';
 import '../turn_stream_client.dart';
+import '../user_messages.dart';
 import 'conversation_cache.dart';
 
 enum TurnStatus {
@@ -143,7 +145,7 @@ class ConversationController extends ChangeNotifier {
       }
       _loadingHistory = false;
       _notify();
-    } catch (_) {
+    } catch (error) {
       final cached = await _cache.readHistory();
       if (cached != null) {
         _messages
@@ -155,8 +157,12 @@ class ConversationController extends ChangeNotifier {
       }
       _loadingHistory = false;
       _status = TurnStatus.offline;
-      _errorMessage =
-          'Unable to reach the campaign server. Showing saved history.';
+      // Only backend mode has a server; the other modes read the device.
+      final reason = playerMessage(error) ??
+          (_client.mode == ProviderMode.backend
+              ? 'Unable to reach the campaign server'
+              : 'Unable to load this campaign from the device');
+      _errorMessage = '$reason. Showing saved history.';
       _notify();
     }
   }
