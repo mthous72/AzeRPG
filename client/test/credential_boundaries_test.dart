@@ -9,6 +9,7 @@ import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -143,7 +144,7 @@ void main() {
           FakeKeyStore(readError: StateError('the key must not be read'));
       final client = TurnStreamClient(
         baseUrl: 'https://campaigns.example.test',
-        providerMode: 'offline',
+        mode: ProviderMode.offline,
         localDatabase: database,
         offlineSeed: 7,
         keyStore: keyStore,
@@ -204,7 +205,7 @@ void main() {
       final records = <DiagnosticRecord>[];
       final client = TurnStreamClient(
         baseUrl: '',
-        providerMode: 'direct',
+        mode: ProviderMode.direct,
         localDatabase: database,
         logger: DiagnosticLogger(sink: records.add),
         openRouterClient: OpenRouterClient(
@@ -235,7 +236,7 @@ void main() {
       final records = <DiagnosticRecord>[];
       final client = TurnStreamClient(
         baseUrl: '',
-        providerMode: 'direct',
+        mode: ProviderMode.direct,
         localDatabase: database,
         logger: DiagnosticLogger(sink: records.add),
         openRouterClient: OpenRouterClient(
@@ -282,7 +283,7 @@ void main() {
       var requests = 0;
       final client = TurnStreamClient(
         baseUrl: '',
-        providerMode: 'direct',
+        mode: ProviderMode.direct,
         localDatabase: database,
         openRouterClient: OpenRouterClient(
           keyStore: InMemorySecureKeyStore(),

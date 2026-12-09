@@ -192,15 +192,15 @@ class RecoveryClient extends TurnStreamClient {
   @override
   Future<String> loadRecap(String campaignId) async => '';
   @override
-  Stream<String> streamTurn(
+  Stream<TurnEvent> streamTurnEvents(
       {required String campaignId,
       required String playerInput,
       String? turnId}) async* {
     ids.add(turnId);
     if (ids.length == 1) {
-      yield 'partial';
+      yield const TurnEvent.narration('partial');
       throw const TurnStreamException('Disconnected', requestId: 'req-1');
     }
-    yield 'Recovered';
+    yield const TurnEvent.narration('Recovered');
   }
 }

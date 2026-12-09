@@ -5,6 +5,7 @@ import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -30,7 +31,7 @@ void main() {
     final database = await LocalDatabase.open();
     final api = CampaignApiClient(baseUrl: '', localDatabase: database);
     final turns = TurnStreamClient(
-        baseUrl: '', providerMode: 'offline', localDatabase: database);
+        baseUrl: '', mode: ProviderMode.offline, localDatabase: database);
 
     // 5. Resume the campaign saved by the first launch.
     await tester.pumpWidget(AzeRpgApp(localDatabase: database));

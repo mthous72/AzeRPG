@@ -68,7 +68,7 @@ void main() {
       final turns = TurnStreamClient(
         baseUrl: 'http://localhost:8000',
         httpClient: httpClient,
-        providerMode: 'backend',
+        mode: ProviderMode.backend,
         keyStore: keyStore,
       );
 
@@ -89,7 +89,7 @@ void main() {
       http.BaseRequest? sent;
       final turns = TurnStreamClient(
         baseUrl: 'http://localhost:8000',
-        providerMode: 'backend',
+        mode: ProviderMode.backend,
         keyStore: InMemorySecureKeyStore(),
         httpClient: MockClient.streaming((request, _) async {
           sent = request;
@@ -112,7 +112,7 @@ void main() {
       var called = false;
       final turns = TurnStreamClient(
         baseUrl: 'http://campaigns.example.com',
-        providerMode: 'backend',
+        mode: ProviderMode.backend,
         keyStore: keyStore,
         httpClient: MockClient.streaming((_, __) async {
           called = true;
@@ -184,7 +184,7 @@ void main() {
       );
       final turns = TurnStreamClient(
         baseUrl: '',
-        providerMode: 'direct',
+        mode: ProviderMode.direct,
         localDatabase: database,
         openRouterClient: openRouter,
       );
@@ -217,7 +217,7 @@ void main() {
       final campaignId = await createLocalCampaign();
       final turns = TurnStreamClient(
         baseUrl: '',
-        providerMode: 'direct',
+        mode: ProviderMode.direct,
         localDatabase: database,
         openRouterClient: OpenRouterClient(
           keyStore: keyStore,
@@ -238,7 +238,7 @@ void main() {
       final campaignId = await createLocalCampaign();
       final turns = TurnStreamClient(
         baseUrl: '',
-        providerMode: 'direct',
+        mode: ProviderMode.direct,
         localDatabase: database,
         openRouterClient: OpenRouterClient(keyStore: InMemorySecureKeyStore()),
       );

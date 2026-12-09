@@ -11,6 +11,7 @@ import 'package:azerpg_client/services/campaign_settings_randomizer.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_randomizer.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -49,7 +50,7 @@ void main() {
     final database = await LocalDatabase.open();
     final api = CampaignApiClient(baseUrl: '', localDatabase: database);
     final turns = TurnStreamClient(
-        baseUrl: '', providerMode: 'offline', localDatabase: database);
+        baseUrl: '', mode: ProviderMode.offline, localDatabase: database);
 
     // 1. The campaign settings randomizer reproduces a proposal from its seed.
     const randomizer = CampaignSettingsRandomizer();
