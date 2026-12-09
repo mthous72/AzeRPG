@@ -9,11 +9,12 @@ import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'support/app_storage.dart';
 
 const _key = 'sk-or-v1-clientboundary0123456789abcdef01';
 
@@ -36,17 +37,9 @@ http.StreamedResponse _completeTurn() => http.StreamedResponse(
 Future<InMemorySecureKeyStore> _storedKey() async =>
     InMemorySecureKeyStore()..writeOpenRouterKey(_key);
 
-/// This file's own folder for the local database, so test files running in
-/// parallel never share (and lock) one SQLite file.
-final _storage = Directory.systemTemp.createTempSync('azerpg-credentials-');
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => _storage.path,
-  );
+  final storage = useIsolatedAppStorage();
 
   group('secure key loading', () {
     setUp(() => FlutterSecureStorage.setMockInitialValues({}));
@@ -201,7 +194,7 @@ void main() {
     /// Every byte the local database has on disk: the file and its side
     /// files, including freed pages.
     Future<String> everythingStored() async {
-      final base = '${_storage.path}${Platform.pathSeparator}azerpg.sqlite3';
+      final base = storage.databasePath;
       final bytes = <int>[];
       for (final suffix in ['', '-wal', '-journal', '-shm']) {
         final file = File('$base$suffix');

@@ -1,14 +1,11 @@
-import 'dart:io';
-
 import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_recap.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+import 'support/app_storage.dart';
 
 Map<String, dynamic> _turn(int sequence, String input, String narration) => {
       'id': 't$sequence',
@@ -21,31 +18,15 @@ Map<String, dynamic> _turn(int sequence, String input, String narration) => {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Directory dir;
-  late String file;
-
-  setUp(() async {
-    dir = await Directory.systemTemp.createTemp('azerpg-recaps');
-    file = '${dir.path}/azerpg.sqlite3';
-    // Documents and app-support are the same folder, so no move happens.
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_pathProvider, (call) async => dir.path);
-  });
-
-  tearDown(() async {
-    await LocalDatabase.current?.close();
-    LocalDatabase.current = null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_pathProvider, null);
-    await dir.delete(recursive: true);
-  });
+  // Documents and app-support are the same folder, so no move happens.
+  final storage = useIsolatedAppStorage(perTest: true, prefix: 'azerpg-recaps');
 
   /// The schema version stored in the database file, read through a
   /// separate connection.
   Future<int> userVersion() async {
     sqfliteFfiInit();
     // Not the shared instance: closing it must leave the app's connection open.
-    final db = await databaseFactoryFfi.openDatabase(file,
+    final db = await databaseFactoryFfi.openDatabase(storage.databasePath,
         options: OpenDatabaseOptions(singleInstance: false, readOnly: true));
     try {
       final rows = await db.rawQuery('PRAGMA user_version');
@@ -78,7 +59,7 @@ void main() {
     test('upgrading a version 2 database keeps its data and adds recaps',
         () async {
       sqfliteFfiInit();
-      final v2 = await databaseFactoryFfi.openDatabase(file,
+      final v2 = await databaseFactoryFfi.openDatabase(storage.databasePath,
           options: OpenDatabaseOptions(
               version: 2,
               onCreate: (db, _) async {
