@@ -40,6 +40,40 @@ void main() {
     expect(await client.loadTurns(campaignId), hasLength(1));
     await database.close();
   });
+  test('retrying a saved offline turn replays it without saving it again',
+      () async {
+    final database = await LocalDatabase.open();
+    final campaignId = 'replay-test-${DateTime.now().microsecondsSinceEpoch}';
+    final client = TurnStreamClient(
+      baseUrl: '',
+      providerMode: 'offline',
+      localDatabase: database,
+      offlineSeed: 3,
+    );
+
+    // Stop listening after the first chunk, as an interrupted turn would.
+    await client
+        .streamTurn(
+            campaignId: campaignId,
+            playerInput: 'open the gate',
+            turnId: 'turn-1')
+        .first;
+    final retried = await client
+        .streamTurn(
+            campaignId: campaignId,
+            playerInput: 'open the gate',
+            turnId: 'turn-1')
+        .join();
+    final turns = await client.loadTurns(campaignId);
+
+    expect(turns, hasLength(1));
+    expect(turns.single['id'], 'turn-1');
+    expect(turns.single['sequence'], 1);
+    expect(retried, turns.single['narration']);
+    expect(await database.listCampaignItems('snapshots', campaignId),
+        hasLength(1));
+    await database.close();
+  });
   test('playing after a restore lists one snapshot per turn', () async {
     final database = await LocalDatabase.open();
     final campaignId = 'restore-test-${DateTime.now().microsecondsSinceEpoch}';
