@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import time
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -10,7 +9,7 @@ from typing import Any
 import httpx
 
 from app.config import OpenRouterOptions, ProviderMode, Settings
-from app.observability import log_event
+from app.observability import logged_outcome
 from app.providers.protocol import ProviderError, TurnPrompt
 
 logger = logging.getLogger("azerpg.provider")
@@ -101,54 +100,54 @@ class OpenRouterLLMProvider:
         reply and no key.
         """
         body = self.request_body(prompt)
-        started = time.perf_counter()
         stats = _RequestStats()
-        outcome = "cancelled"
-        error_code: str | None = None
         owns_client = self._client is None
         client = self._client or httpx.AsyncClient(timeout=self.options.timeout)
-        try:
-            for attempt in range(self.options.retries + 1):
-                stats.attempt = attempt
-                try:
-                    async with aclosing(self._attempt(client, body, stats)) as chunks:
-                        async for chunk in chunks:
-                            yield chunk
-                except _Retryable as retry:
-                    if attempt >= self.options.retries:
-                        raise retry.error from retry.__cause__
-                    await self._backoff(attempt)
-                    continue
-                outcome = "ok"
-                return
-        except ProviderError as exc:
-            outcome = "error"
-            error_code = exc.code
-            raise
-        except Exception as exc:
-            outcome = "error"
-            error_code = "provider_unexpected"
-            raise OpenRouterProviderError(
-                "OpenRouter request failed", code="provider_unexpected"
-            ) from exc
-        finally:
-            if owns_client:
-                await client.aclose()
-            log_event(
-                logger,
-                "provider_request",
-                level=logging.INFO if outcome == "ok" else logging.WARNING,
-                operation="chat_stream",
-                provider="openrouter",
-                provider_mode=self.mode,
-                model=str(body.get("model", "")),
-                outcome=outcome,
-                error_code=error_code,
-                http_status=stats.http_status,
-                retry_count=stats.attempt,
-                chunks=stats.chunks,
-                duration_ms=round((time.perf_counter() - started) * 1000, 1),
-            )
+        with logged_outcome(
+            logger,
+            "provider_request",
+            coded=ProviderError,
+            unexpected_code="provider_unexpected",
+            details=lambda: {
+                "http_status": stats.http_status,
+                "retry_count": stats.attempt,
+                "chunks": stats.chunks,
+            },
+            operation="chat_stream",
+            provider="openrouter",
+            provider_mode=self.mode,
+            model=str(body.get("model", "")),
+        ):
+            try:
+                async with aclosing(self._attempts(client, body, stats)) as chunks:
+                    async for chunk in chunks:
+                        yield chunk
+            except ProviderError:
+                raise
+            except Exception as exc:
+                raise OpenRouterProviderError(
+                    "OpenRouter request failed", code="provider_unexpected"
+                ) from exc
+            finally:
+                if owns_client:
+                    await client.aclose()
+
+    async def _attempts(
+        self, client: httpx.AsyncClient, body: dict[str, Any], stats: _RequestStats
+    ) -> AsyncGenerator[str, None]:
+        """Yield the reply, retrying a failure that happened before any text was sent."""
+        for attempt in range(self.options.retries + 1):
+            stats.attempt = attempt
+            try:
+                async with aclosing(self._attempt(client, body, stats)) as chunks:
+                    async for chunk in chunks:
+                        yield chunk
+            except _Retryable as retry:
+                if attempt >= self.options.retries:
+                    raise retry.error from retry.__cause__
+                await self._backoff(attempt)
+                continue
+            return
 
     async def _attempt(
         self, client: httpx.AsyncClient, body: dict[str, Any], stats: _RequestStats
