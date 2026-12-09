@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from app.config import Settings, get_settings
 from app.domain.schemas import Beat, Campaign, CharacterRole, Scene
 from app.engine.context import ContextAssembler, ContextAssembly
-from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT
+from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT, TurnContextError
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
 from app.resources.sx5 import SX5Framework, load_sx5
 from app.storage.characters import CharacterRepository
@@ -57,11 +57,20 @@ class CampaignContextLoader:
         user = self.characters.get(campaign.user_character_id)
         npc = self.characters.get(campaign.primary_npc_id)
         if user is None or user.role != CharacterRole.USER:
-            raise ValueError("campaign user character is missing")
+            raise TurnContextError(
+                "campaign user character is missing", code=TurnContextError.CHARACTER_MISSING
+            )
         if npc is None or npc.role != CharacterRole.NPC:
-            raise ValueError("campaign primary NPC is missing")
+            raise TurnContextError(
+                "campaign primary NPC is missing", code=TurnContextError.CHARACTER_MISSING
+            )
         settings = get_settings()
-        sx5 = load_sx5(settings.sx5_source_url, settings.sx5_sha256)
+        try:
+            sx5 = load_sx5(settings.sx5_source_url, settings.sx5_sha256)
+        except (OSError, ValueError) as exc:
+            raise TurnContextError(
+                "SX-5 framework is unavailable", code=TurnContextError.SX5_UNAVAILABLE
+            ) from exc
         scene_context = "\n".join(
             part
             for part in (

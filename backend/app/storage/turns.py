@@ -8,6 +8,10 @@ from app.domain.schemas import RuleCheckResult, Turn
 from .models import RuleOutcomeRecord, TurnRecord
 
 
+class TurnImmutableError(ValueError):
+    """A different turn is already saved under this ID."""
+
+
 class TurnRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
@@ -17,7 +21,7 @@ class TurnRepository:
         if existing is not None:
             stored = Turn.model_validate(existing.payload)
             if stored.model_dump(mode="json") != turn.model_dump(mode="json"):
-                raise ValueError("persisted turns are immutable")
+                raise TurnImmutableError("persisted turns are immutable")
             return stored
         self.session.add_all(self.records_for(turn))
         if commit:
