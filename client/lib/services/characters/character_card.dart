@@ -1,3 +1,13 @@
+/// The name an importer gives a card with no usable name. The player must
+/// replace it before the character can be saved.
+const unnamedCharacter = 'Unnamed character';
+
+/// Whether [name] is blank or still the importer's placeholder.
+bool isUnnamedCharacter(String name) {
+  final trimmed = name.trim();
+  return trimmed.isEmpty || trimmed == unnamedCharacter;
+}
+
 /// Which campaign slot a character fills.
 enum CharacterRole {
   user('Player character'),

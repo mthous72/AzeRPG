@@ -64,8 +64,7 @@ abstract final class CharacterImportService {
     required CharacterCard card,
     required CharacterRole role,
   }) {
-    final name = card.name.trim();
-    if (name.isEmpty || name == 'Unnamed character') {
+    if (isUnnamedCharacter(card.name)) {
       return const AttachBlocked('Enter a character name.');
     }
     if (card.hasAmbiguousRole) {
