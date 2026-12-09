@@ -34,15 +34,30 @@ class OpenRouterClient {
   final int maxOutputTokens;
   final Duration timeout;
 
+  /// Checks the stored key against OpenRouter's authenticated `/key` endpoint.
+  ///
+  /// Returns false when OpenRouter rejects the key (401/403). Throws
+  /// [OpenRouterException] when OpenRouter cannot be reached or fails, so
+  /// callers can tell a bad key apart from a temporary outage.
   Future<bool> testConnection() async {
     final key = await _readKey();
-    final response = await _send(
-      () => _httpClient.get(
-        Uri.parse('$baseUrl/models'),
-        headers: _headers(key),
-      ),
-    );
-    return response.statusCode == 200;
+    final http.Response response;
+    try {
+      response = await _httpClient
+          .get(Uri.parse('$baseUrl/key'), headers: _headers(key))
+          .timeout(timeout);
+    } catch (_) {
+      throw const OpenRouterException('Unable to reach OpenRouter');
+    }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      return false;
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw const OpenRouterException(
+        'OpenRouter is unavailable; try again later',
+      );
+    }
+    return true;
   }
 
   Future<String> generate({
@@ -185,7 +200,7 @@ class OpenRouterClient {
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     try {
-      final response = await request();
+      final response = await request().timeout(timeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw const OpenRouterException('OpenRouter request failed');
       }

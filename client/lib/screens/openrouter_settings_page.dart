@@ -6,9 +6,14 @@ class OpenRouterSettingsPage extends StatefulWidget {
   const OpenRouterSettingsPage({
     super.key,
     required this.controller,
+    this.sendsKeyToBackend = false,
   });
 
   final OpenRouterConnectionController controller;
+
+  /// True in backend provider mode, where each turn sends the key to the
+  /// AzeRPG backend, which forwards it to OpenRouter.
+  final bool sendsKeyToBackend;
 
   @override
   State<OpenRouterSettingsPage> createState() => _OpenRouterSettingsPageState();
@@ -47,12 +52,11 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
   }
 
   Future<void> _save() async {
-    try {
-      await widget.controller.saveKey(_keyController.text);
+    if (await widget.controller.saveKey(_keyController.text)) {
       _keyController.clear();
       _showMessage('OpenRouter key saved securely on this device');
-    } on ArgumentError {
-      _showMessage('Enter a non-empty OpenRouter key');
+    } else {
+      _showMessage(widget.controller.errorMessage ?? 'Could not save the key');
     }
   }
 
@@ -60,21 +64,37 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
     final connected = await widget.controller.testConnection();
     _showMessage(
       connected
-          ? 'OpenRouter connection succeeded'
-          : 'OpenRouter connection failed',
+          ? 'OpenRouter accepted the key'
+          : widget.controller.errorMessage ?? 'OpenRouter connection failed',
     );
+  }
+
+  Future<void> _delete() async {
+    if (await widget.controller.deleteKey()) {
+      _showMessage('OpenRouter key deleted from this device');
+    } else {
+      _showMessage(
+        widget.controller.errorMessage ?? 'Could not delete the key',
+      );
+    }
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
+    // Replace any earlier message so the result of the latest action shows
+    // immediately instead of queueing behind it.
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_loaded) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: AppBar(title: const Text('OpenRouter settings')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
 
     final isTesting = widget.controller.status == OpenRouterKeyStatus.testing;
@@ -85,8 +105,13 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Your key is stored using platform secure storage and is never sent to the AzeRPG backend.',
+          Text(
+            widget.sendsKeyToBackend
+                ? 'Your key is stored on this device using platform secure storage. '
+                    'In backend mode it is sent with each turn to the AzeRPG backend, '
+                    'which forwards it to OpenRouter.'
+                : 'Your key is stored on this device using platform secure storage '
+                    'and is sent only to OpenRouter.',
           ),
           const SizedBox(height: 16),
           TextField(
@@ -126,8 +151,7 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
                 : const Text('Test connection'),
           ),
           TextButton(
-            onPressed:
-                !isConfigured || isTesting ? null : widget.controller.deleteKey,
+            onPressed: !isConfigured || isTesting ? null : _delete,
             child: const Text('Delete key'),
           ),
           if (widget.controller.errorMessage != null)
