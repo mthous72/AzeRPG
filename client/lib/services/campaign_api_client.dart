@@ -58,6 +58,7 @@ class CampaignApiClient {
       CampaignRepository? campaignRepository,
       CharacterRepository? characterRepository,
       SettingsRepository? settingsRepository,
+      SnapshotRepository? snapshotRepository,
       this.timeout = const Duration(seconds: 15)})
       : _httpClient = httpClient ?? http.Client(),
         // No fallback to LocalDatabase.current: in backend mode the app passes
@@ -71,6 +72,10 @@ class CampaignApiClient {
             (localDatabase == null
                 ? null
                 : LocalCharacterRepository(localDatabase)),
+        _snapshotRepository = snapshotRepository ??
+            (localDatabase == null
+                ? null
+                : LocalSnapshotRepository(localDatabase)),
         _settingsRepository = settingsRepository ??
             (localDatabase == null
                 ? null
@@ -86,6 +91,7 @@ class CampaignApiClient {
   final CampaignRepository? _campaignRepository;
   final CharacterRepository? _characterRepository;
   final SettingsRepository? _settingsRepository;
+  final SnapshotRepository? _snapshotRepository;
 
   /// The saved default prompt settings, in the backend's JSON shape, or null
   /// when none are saved or they cannot be read.
@@ -246,9 +252,9 @@ class CampaignApiClient {
   }
 
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
-    if (_localDatabase != null) {
-      final rows =
-          await _localDatabase.listCampaignItems('snapshots', campaignId);
+    final snapshots = _snapshotRepository;
+    if (snapshots != null) {
+      final rows = await snapshots.listForCampaign(campaignId);
       return rows.map(CampaignSnapshot.fromJson).toList();
     }
     final response = await _send(() => _httpClient.get(
@@ -267,9 +273,9 @@ class CampaignApiClient {
     required String campaignId,
     required String snapshotId,
   }) async {
-    if (_localDatabase != null) {
-      final snapshots =
-          await _localDatabase.listCampaignItems('snapshots', campaignId);
+    final repository = _snapshotRepository;
+    if (repository != null) {
+      final snapshots = await repository.listForCampaign(campaignId);
       final snapshot = snapshots.firstWhere((item) => item['id'] == snapshotId,
           orElse: () => <String, dynamic>{});
       final sequence = snapshot['sequence'];
@@ -278,7 +284,7 @@ class CampaignApiClient {
       }
       // Offline, a campaign's state is its turns, so removing later turns
       // (and the snapshots taken after them) restores it.
-      await _localDatabase.restoreCampaignTo(campaignId, sequence);
+      await repository.restoreTo(campaignId, sequence);
       return;
     }
     final response = await _send(() => _httpClient.post(
