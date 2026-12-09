@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, ClassVar
 from uuid import UUID, uuid4
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -29,6 +29,17 @@ Reason = Annotated[str, Field(min_length=1, max_length=2000)]
 
 class DomainModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    # Fields a model no longer has. Stored payloads written before a field was
+    # retired still contain it; drop it on load instead of rejecting the payload.
+    retired_fields: ClassVar[frozenset[str]] = frozenset()
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_retired_fields(cls, value: Any) -> Any:
+        if cls.retired_fields and isinstance(value, dict):
+            return {key: item for key, item in value.items() if key not in cls.retired_fields}
+        return value
 
 
 class VersionedEntity(DomainModel):
@@ -78,19 +89,23 @@ class PromptLayer(DomainModel):
     content: str = ""
     visible_to_player: bool = False
     protected: bool = False
-    version: int = Field(default=1, ge=1)
+
+    retired_fields = frozenset({"version"})
 
 
-# The model settings used when neither the server nor the campaign sets them.
+# The server's model settings when its configuration does not set them.
 DEFAULT_MODEL = "openai/gpt-4o-mini"
 DEFAULT_TEMPERATURE = 0.7
 DEFAULT_MAX_OUTPUT_TOKENS = 2048
 
 
 class ModelSettings(DomainModel):
-    model: str = Field(default=DEFAULT_MODEL, min_length=1, max_length=200)
-    temperature: float = Field(default=DEFAULT_TEMPERATURE, ge=0, le=2)
-    max_output_tokens: int = Field(default=DEFAULT_MAX_OUTPUT_TOKENS, ge=128, le=32768)
+    """A campaign's model choices. None means "use the server's setting"; any
+    value, including one equal to the server's default, is the player's choice."""
+
+    model: str | None = Field(default=None, min_length=1, max_length=200)
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_output_tokens: int | None = Field(default=None, ge=128, le=32768)
 
 
 class CampaignPromptSettings(DomainModel):
@@ -134,24 +149,8 @@ class Provenance(DomainModel):
     confidence: float | None = Field(default=None, ge=0, le=1)
 
 
-class CharacterSourceDocument(VersionedEntity):
-    """The immutable input from which a normalized character was created."""
-
-    format: SourceFormat
-    name: str | None = Field(default=None, max_length=300)
-    content: str = ""
-    content_sha256: str = Field(min_length=64, max_length=64)
-    imported_at: UtcDateTime = Field(default_factory=utc_now)
 
 
-class CampaignBoundaryProfile(DomainModel):
-    """Campaign-level safety and content boundaries kept separate from story text."""
-
-    schema_version: int = SCHEMA_VERSION
-    allowed_topics: list[str] = Field(default_factory=list)
-    excluded_topics: list[str] = Field(default_factory=list)
-    rating: str = Field(default="teen", min_length=1, max_length=50)
-    custom_instructions: str = Field(default="", max_length=10000)
 
 
 class MechanicalChangeType(StrEnum):
@@ -210,15 +209,11 @@ class Character(VersionedEntity):
     personality: list[str] = Field(default_factory=list)
     mechanical: MechanicalState | None = None
     provenance: Provenance = Field(default_factory=Provenance)
-    source_document_id: UUID | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
 
+    retired_fields = frozenset({"source_document_id"})
 
-class Location(VersionedEntity):
-    name: str = Field(min_length=1, max_length=200)
-    description: str = ""
-    parent_location_id: UUID | None = None
-    director_notes: str = ""
+
 
 
 class DiagnosticSeverity(StrEnum):
@@ -273,10 +268,6 @@ class CharacterCard(DomainModel):
     diagnostics: list[CardDiagnostic] = Field(default_factory=list)
     repair_proposals: list[RepairProposal] = Field(default_factory=list)
     source_format: SourceFormat = SourceFormat.GENERATED
-
-    @property
-    def diagnostic_messages(self) -> list[str]:
-        return [diagnostic.message for diagnostic in self.diagnostics]
 
 
 class NPCProposalStatus(StrEnum):
@@ -489,36 +480,16 @@ class Campaign(VersionedEntity):
     primary_npc_id: UUID
     primary_npc_state: NPCState | None = None
     prompt_settings: CampaignPromptSettings = Field(default_factory=CampaignPromptSettings)
-    boundaries: CampaignBoundaryProfile = Field(default_factory=CampaignBoundaryProfile)
-    act_ids: list[UUID] = Field(default_factory=list)
-    location_ids: list[UUID] = Field(default_factory=list)
-    active_act_id: UUID | None = None
-    active_scene_id: UUID | None = None
 
-    @model_validator(mode="after")
-    def validate_campaign_references(self) -> "Campaign":
-        if len(self.act_ids) != len(set(self.act_ids)):
-            raise ValueError("campaign act_ids must be unique")
-        if self.active_act_id is not None and self.active_act_id not in self.act_ids:
-            raise ValueError("active_act_id must reference a campaign act")
-        if len(self.location_ids) != len(set(self.location_ids)):
-            raise ValueError("campaign location_ids must be unique")
-        return self
+    # Content boundaries live in prompt_settings.content_boundaries; the act,
+    # location and active-scene references were never read.
+    retired_fields = frozenset({
+        "boundaries", "act_ids", "location_ids", "active_act_id", "active_scene_id",
+    })
 
 
-class GenerationRequest(VersionedEntity):
-    campaign_id: UUID
-    provider: str = Field(min_length=1, max_length=100)
-    model: str = Field(min_length=1, max_length=200)
-    prompt_version: int = Field(default=1, ge=1)
-    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
-class GenerationResult(VersionedEntity):
-    request_id: UUID
-    output: str = ""
-    structured_payload: dict[str, Any] = Field(default_factory=dict)
-    created_at: UtcDateTime = Field(default_factory=utc_now)
 
 
 class CheckKind(StrEnum):
@@ -575,12 +546,6 @@ class TurnProposal(DomainModel):
     payload: dict[str, Any] = Field(default_factory=dict)
     source: str = Field(default="llm", min_length=1, max_length=100)
     reason: str = Field(default="", max_length=1000)
-
-    def __getitem__(self, key: str) -> Any:
-        """Keep legacy read access working while exposing a typed proposal."""
-        if key == "updates":
-            return self.payload
-        return getattr(self, key)
 
     @model_validator(mode="before")
     @classmethod

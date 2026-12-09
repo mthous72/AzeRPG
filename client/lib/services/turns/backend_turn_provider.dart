@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../api_routes.dart';
 import '../json_http.dart';
 import '../secure_key_store.dart';
 import '../sse_parser.dart';
@@ -22,6 +23,7 @@ class BackendTurnProvider implements TurnProvider {
         _keyStore = keyStore;
 
   final String baseUrl;
+  late final ApiRoutes _routes = ApiRoutes(baseUrl);
   final http.Client _httpClient;
 
   /// The player's OpenRouter key, sent with each turn when one is stored.
@@ -52,7 +54,7 @@ class BackendTurnProvider implements TurnProvider {
   }) async* {
     final request = http.Request(
       'POST',
-      Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/turns/stream'),
+      _routes.turnStream(campaignId),
     )
       ..headers['Content-Type'] = 'application/json'
       ..headers['X-Request-ID'] = trace.requestId
@@ -159,7 +161,7 @@ class BackendTurnProvider implements TurnProvider {
   @override
   Future<List<Map<String, dynamic>>> loadTurns(String campaignId) async {
     final response = await _httpClient
-        .get(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/turns'))
+        .get(_routes.turns(campaignId))
         .timeout(requestTimeout);
     if (response.statusCode != 200) {
       throw const TurnStreamException('Unable to reload the campaign');
@@ -171,7 +173,7 @@ class BackendTurnProvider implements TurnProvider {
   @override
   Future<String> loadRecap(String campaignId) async {
     final response = await _httpClient
-        .post(Uri.parse('$baseUrl/api/v1/campaigns/$campaignId/recap'),
+        .post(_routes.recap(campaignId),
             headers: {'Content-Type': 'application/json'}, body: '{}')
         .timeout(recapTimeout);
     if (response.statusCode != 200) {

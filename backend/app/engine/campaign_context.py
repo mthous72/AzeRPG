@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from app.config import Settings, get_settings
-from app.domain.schemas import Beat, Campaign, Character, CharacterRole, ModelSettings, Scene
+from app.domain.schemas import Beat, Campaign, CharacterRole, Scene
 from app.engine.context import ContextAssembler, ContextAssembly
 from app.engine.turns import STRUCTURED_OUTPUT_CONTRACT
 from app.providers.protocol import ChatMessage, ModelOverrides, TurnPrompt
@@ -17,10 +17,7 @@ RULES_INSTRUCTIONS = "Use authoritative rules results; do not invent mechanical 
 
 @dataclass(frozen=True)
 class LoadedCampaignContext:
-    prompt: str
     sx5: SX5Framework
-    user_character: Character
-    primary_npc: Character
     assembly: ContextAssembly
 
     def turn_prompt(self, player_input: str, model: ModelOverrides | None = None) -> TurnPrompt:
@@ -33,19 +30,18 @@ class LoadedCampaignContext:
 
 
 def effective_model_settings(campaign: Campaign, settings: Settings) -> ModelOverrides:
-    """Use the campaign's model settings; a field left at its default uses the server's."""
+    """Use the campaign's model settings; a field the campaign leaves unset uses the server's."""
     chosen = campaign.prompt_settings.model_settings
-    default = ModelSettings()
     return ModelOverrides(
-        model=chosen.model if chosen.model != default.model else settings.openrouter_model,
+        model=chosen.model if chosen.model is not None else settings.openrouter_model,
         temperature=(
             chosen.temperature
-            if chosen.temperature != default.temperature
+            if chosen.temperature is not None
             else settings.openrouter_temperature
         ),
         max_output_tokens=(
             chosen.max_output_tokens
-            if chosen.max_output_tokens != default.max_output_tokens
+            if chosen.max_output_tokens is not None
             else settings.openrouter_max_output_tokens
         ),
     )
@@ -85,4 +81,4 @@ class CampaignContextLoader:
             safety_instructions=campaign.prompt_settings.content_boundaries,
             scene_context=scene_context,
         )
-        return LoadedCampaignContext(assembly.text, sx5, user, npc, assembly)
+        return LoadedCampaignContext(sx5, assembly)

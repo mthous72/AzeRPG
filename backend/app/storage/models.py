@@ -1,5 +1,4 @@
 from datetime import datetime
-from uuid import UUID
 
 from sqlalchemy import JSON, DateTime, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -21,9 +20,6 @@ class CampaignRecord(Base):
         default=utc_now,
         nullable=False,
     )
-
-    def identifier(self) -> UUID:
-        return UUID(self.id)
 
 
 class CharacterRecord(Base):

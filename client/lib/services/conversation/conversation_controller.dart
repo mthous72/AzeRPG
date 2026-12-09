@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../ids.dart';
 import '../turn_stream_client.dart';
 import 'conversation_cache.dart';
 
@@ -30,7 +31,7 @@ class ConversationController extends ChangeNotifier {
         _cache = cache,
         _newTurnId = newTurnId ?? _defaultTurnId;
 
-  static String _defaultTurnId() => newTurnId();
+  static String _defaultTurnId() => newUuid();
 
   final String campaignId;
   final TurnStreamClient _client;

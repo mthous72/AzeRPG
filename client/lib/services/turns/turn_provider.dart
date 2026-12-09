@@ -1,13 +1,3 @@
-import 'dart:math';
-
-final _random = Random();
-
-/// A short, unique ID the backend accepts as `X-Request-ID`. Local providers
-/// use one as a new turn's ID.
-String newRequestId() =>
-    '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
-    '${_random.nextInt(1 << 32).toRadixString(36)}';
-
 /// What a turn stream sends: narration text, or a summary of the state
 /// changes the turn made.
 sealed class TurnEvent {

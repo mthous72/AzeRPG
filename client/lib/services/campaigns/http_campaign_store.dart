@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../api_routes.dart';
 import '../json_http.dart';
 import '../local_database.dart';
 import 'campaign_store.dart';
@@ -14,10 +15,12 @@ class HttpCampaignStore implements CampaignStore {
     SettingsRepository? settings,
     this.timeout = const Duration(seconds: 15),
   })  : _httpClient = httpClient,
+        _routes = ApiRoutes(baseUrl),
         _settings = settings;
 
   final String baseUrl;
   final http.Client _httpClient;
+  final ApiRoutes _routes;
 
   /// Default campaign settings, kept on the device and sent with each new
   /// campaign.
@@ -28,11 +31,9 @@ class HttpCampaignStore implements CampaignStore {
 
   static const _json = {'Content-Type': 'application/json'};
 
-  Uri _uri(String path) => Uri.parse('$baseUrl/api/v1/$path');
-
   @override
   Future<List<CampaignSummary>> listCampaigns() async {
-    final response = await _send(() => _httpClient.get(_uri('campaigns')));
+    final response = await _send(() => _httpClient.get(_routes.campaigns()));
     _expect(response, 200);
     return (jsonDecode(response.body) as List<dynamic>)
         .map((item) => CampaignSummary.fromJson(item as Map<String, dynamic>))
@@ -48,7 +49,7 @@ class HttpCampaignStore implements CampaignStore {
   }) async {
     final promptSettings = await readDefaultPromptSettings(_settings);
     final response = await _send(() => _httpClient.post(
-          _uri('campaigns'),
+          _routes.campaigns(),
           headers: _json,
           body: jsonEncode({
             'title': title,
@@ -95,8 +96,8 @@ class HttpCampaignStore implements CampaignStore {
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
-    final response = await _send(
-        () => _httpClient.get(_uri('campaigns/$campaignId/snapshots')));
+    final response =
+        await _send(() => _httpClient.get(_routes.snapshots(campaignId)));
     _expect(response, 200);
     return (jsonDecode(response.body) as List<dynamic>)
         .map((item) => CampaignSnapshot.fromJson(item as Map<String, dynamic>))
@@ -108,15 +109,15 @@ class HttpCampaignStore implements CampaignStore {
     required String campaignId,
     required String snapshotId,
   }) async {
-    final response = await _send(() => _httpClient
-        .post(_uri('campaigns/$campaignId/snapshots/$snapshotId/restore')));
+    final response = await _send(() =>
+        _httpClient.post(_routes.restoreSnapshot(campaignId, snapshotId)));
     _expect(response, 200);
   }
 
   Future<Map<String, dynamic>> _postJson(
       String path, int expected, Map<String, Object?> body) async {
-    final response = await _send(() =>
-        _httpClient.post(_uri(path), headers: _json, body: jsonEncode(body)));
+    final response = await _send(() => _httpClient.post(_routes.api(path),
+        headers: _json, body: jsonEncode(body)));
     _expect(response, expected);
     return jsonDecode(response.body) as Map<String, dynamic>;
   }

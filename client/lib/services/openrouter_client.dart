@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'campaign_prompt_settings.dart'
+    show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'json_http.dart';
 import 'secure_key_store.dart';
 import 'sse_parser.dart';
@@ -30,9 +32,9 @@ class OpenRouterClient {
     required SecureKeyStore keyStore,
     http.Client? httpClient,
     this.baseUrl = 'https://openrouter.ai/api/v1',
-    this.model = 'openai/gpt-4o-mini',
-    this.temperature = 0.7,
-    this.maxOutputTokens = 2048,
+    this.model = defaultModel,
+    this.temperature = defaultTemperature,
+    this.maxOutputTokens = defaultMaxOutputTokens,
     this.timeout = const Duration(seconds: 30),
   })  : _keyStore = keyStore,
         _ownsHttpClient = httpClient == null,
@@ -81,7 +83,7 @@ class OpenRouterClient {
     final response = await _send(
       () => _httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
-        headers: {..._headers(key), 'Content-Type': 'application/json'},
+        headers: _headers(key),
         body: jsonEncode({
           'model': model,
           'messages': [
@@ -127,10 +129,7 @@ class OpenRouterClient {
       response = await _httpClient
           .send(
             http.Request('POST', Uri.parse('$baseUrl/chat/completions'))
-              ..headers.addAll({
-                ..._headers(key),
-                'Content-Type': 'application/json',
-              })
+              ..headers.addAll(_headers(key))
               ..body = jsonEncode({
                 'model': model ?? this.model,
                 'messages': [

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_prompt_settings.dart';
 import '../services/campaign_settings_randomizer.dart';
+import '../services/campaigns/campaign_store.dart'
+    show loadDefaultPromptSettings;
 import '../services/local_repositories.dart';
 import 'randomize_settings_dialog.dart';
 
@@ -37,9 +39,10 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _worldRulesController = TextEditingController();
   final _instructionsController = TextEditingController();
   final _boundariesController = TextEditingController();
-  final _modelController = TextEditingController(text: 'openai/gpt-4o-mini');
-  final _temperatureController = TextEditingController(text: '0.7');
-  final _maxTokensController = TextEditingController(text: '2048');
+  // Blank model fields mean "use the default": the server's in backend mode.
+  final _modelController = TextEditingController();
+  final _temperatureController = TextEditingController();
+  final _maxTokensController = TextEditingController();
 
   bool _loading = false;
 
@@ -57,8 +60,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
 
   Future<void> _load() async {
     try {
-      final stored = await widget.settingsRepository!
-          .read<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+      final stored = await loadDefaultPromptSettings(widget.settingsRepository);
       if (stored != null && mounted) {
         _fill(CampaignPromptSettings.fromJson(stored));
       }
@@ -74,10 +76,11 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     _worldRulesController.text = settings.worldRules;
     _instructionsController.text = settings.customInstructions;
     _boundariesController.text = settings.contentBoundaries;
-    _modelController.text = settings.modelSettings.model;
-    _temperatureController.text = settings.modelSettings.temperature.toString();
+    _modelController.text = settings.modelSettings.model ?? '';
+    _temperatureController.text =
+        settings.modelSettings.temperature?.toString() ?? '';
     _maxTokensController.text =
-        settings.modelSettings.maxOutputTokens.toString();
+        settings.modelSettings.maxOutputTokens?.toString() ?? '';
   }
 
   @override
@@ -103,27 +106,33 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       customInstructions: _instructionsController.text.trim(),
       contentBoundaries: _boundariesController.text.trim(),
       modelSettings: CampaignModelSettings(
-        model: _modelController.text.trim().isEmpty
-            ? 'openai/gpt-4o-mini'
-            : _modelController.text.trim(),
-        temperature: double.tryParse(_temperatureController.text.trim()) ?? 0.7,
-        maxOutputTokens: int.tryParse(_maxTokensController.text.trim()) ?? 2048,
+        model: _blankToNull(_modelController.text),
+        temperature: double.tryParse(_temperatureController.text.trim()),
+        maxOutputTokens: int.tryParse(_maxTokensController.text.trim()),
       ),
     );
   }
 
+  static String? _blankToNull(String text) =>
+      text.trim().isEmpty ? null : text.trim();
+
   /// Returns an error message, or null when the model settings are valid.
+  /// A blank field is valid: it uses the default.
   String? _validate() {
-    final temperature = double.tryParse(_temperatureController.text.trim());
-    if (temperature == null ||
-        temperature < minTemperature ||
-        temperature > maxTemperature) {
+    final temperatureText = _temperatureController.text.trim();
+    final temperature = double.tryParse(temperatureText);
+    if (temperatureText.isNotEmpty &&
+        (temperature == null ||
+            temperature < minTemperature ||
+            temperature > maxTemperature)) {
       return 'Temperature must be a number from 0 to 2';
     }
-    final tokens = int.tryParse(_maxTokensController.text.trim());
-    if (tokens == null ||
-        tokens < minOutputTokens ||
-        tokens > maxOutputTokensLimit) {
+    final tokensText = _maxTokensController.text.trim();
+    final tokens = int.tryParse(tokensText);
+    if (tokensText.isNotEmpty &&
+        (tokens == null ||
+            tokens < minOutputTokens ||
+            tokens > maxOutputTokensLimit)) {
       return 'Maximum output tokens must be a whole number from '
           '$minOutputTokens to $maxOutputTokensLimit';
     }
@@ -164,15 +173,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   }
 
   void _reset() {
-    setState(() {
-      _toneController.clear();
-      _worldRulesController.clear();
-      _instructionsController.clear();
-      _boundariesController.clear();
-      _modelController.text = 'openai/gpt-4o-mini';
-      _temperatureController.text = '0.7';
-      _maxTokensController.text = '2048';
-    });
+    setState(() => _fill(const CampaignPromptSettings()));
   }
 
   Future<void> _randomize() async {
@@ -216,19 +217,21 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
 
   void _preview() {
     final settings = _settings();
+    final layer = 'Story: ${settings.storyTone}\n'
+        'World: ${settings.worldRules}\n'
+        'Instructions: ${settings.customInstructions}\n'
+        'Boundaries: ${settings.contentBoundaries}';
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Director prompt preview'),
         content: SingleChildScrollView(
           child: Text(
-            'Campaign layer\n'
-            'Story: ${settings.storyTone}\n'
-            'World: ${settings.worldRules}\n'
-            'Instructions: ${settings.customInstructions}\n'
-            'Boundaries: ${settings.contentBoundaries}\n\n'
-            'Model: ${settings.modelSettings.model}\n'
-            'Estimated tokens: approximately 100',
+            'Campaign layer\n$layer\n\n'
+            'Model: ${settings.modelSettings.model ?? 'default'}\n'
+            // The campaign layer only; the full prompt also holds the
+            // engine, SX-5, character and scene layers.
+            'Estimated tokens for this layer: about ${estimateTokens(layer)}',
           ),
         ),
         actions: [
@@ -321,13 +324,21 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           const SizedBox(height: 12),
           TextField(
             controller: _modelController,
-            decoration: const InputDecoration(labelText: 'OpenRouter model'),
+            decoration: const InputDecoration(
+              labelText: 'OpenRouter model',
+              hintText: 'Default ($defaultModel)',
+              helperText: 'Leave a model field blank to use the default. '
+                  'In backend mode the server sets the default.',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _temperatureController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Temperature (0–2)'),
+            decoration: const InputDecoration(
+              labelText: 'Temperature (0–2)',
+              hintText: 'Default ($defaultTemperature)',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(

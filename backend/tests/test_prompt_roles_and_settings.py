@@ -94,19 +94,35 @@ def test_campaign_model_settings_are_used() -> None:
     assert prompt.model == ModelOverrides("test/campaign-model", 0.2, 4000)
 
 
-def test_default_campaign_model_settings_fall_back_to_server_settings(
+def test_unset_campaign_model_settings_fall_back_to_server_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("AZERPG_OPENROUTER_MODEL", "server/model")
     monkeypatch.setenv("AZERPG_OPENROUTER_MAX_OUTPUT_TOKENS", "3000")
     get_settings.cache_clear()
     client, campaign_id, provider = _setup(
-        {"model": "openai/gpt-4o-mini", "temperature": 0.9, "max_output_tokens": 2048}
+        {"model": None, "temperature": 0.9, "max_output_tokens": None}
     )
     prompt = _turn_prompt(client, campaign_id, provider)
 
-    # Fields left at the default use the server's; changed fields use the campaign's.
+    # Unset fields use the server's; set fields use the campaign's.
     assert prompt.model == ModelOverrides("server/model", 0.9, 3000)
+
+
+def test_a_campaign_can_choose_the_default_values_explicitly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #159: a value equal to the built-in default is still the player's choice.
+    monkeypatch.setenv("AZERPG_OPENROUTER_MODEL", "server/model")
+    monkeypatch.setenv("AZERPG_OPENROUTER_TEMPERATURE", "1.2")
+    monkeypatch.setenv("AZERPG_OPENROUTER_MAX_OUTPUT_TOKENS", "3000")
+    get_settings.cache_clear()
+    client, campaign_id, provider = _setup(
+        {"model": "openai/gpt-4o-mini", "temperature": 0.7, "max_output_tokens": 2048}
+    )
+    prompt = _turn_prompt(client, campaign_id, provider)
+
+    assert prompt.model == ModelOverrides("openai/gpt-4o-mini", 0.7, 2048)
 
 
 def test_preview_is_the_real_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

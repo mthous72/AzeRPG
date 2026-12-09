@@ -6,8 +6,10 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'local_database_api.dart';
+
 /// The versioned local persistence boundary used by standalone builds.
-class LocalDatabase {
+class LocalDatabase implements LocalDatabaseApi {
   LocalDatabase._(this.database);
 
   static LocalDatabase? current;
@@ -160,6 +162,7 @@ class LocalDatabase {
     }
   }
 
+  @override
   Future<void> put(
       String table, String id, Map<String, dynamic> payload) async {
     await database.insert(
@@ -174,6 +177,7 @@ class LocalDatabase {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  @override
   Future<List<Map<String, dynamic>>> list(String table) async {
     final rows = await database.query(table, orderBy: 'updated_at DESC');
     return rows
@@ -182,6 +186,7 @@ class LocalDatabase {
         .toList();
   }
 
+  @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
       String table, String campaignId) async {
     final rows = await database.query(table,
@@ -196,6 +201,7 @@ class LocalDatabase {
         .toList();
   }
 
+  @override
   Future<void> putSetting(String key, Object value) async {
     await database.insert(
         'settings',
@@ -207,6 +213,7 @@ class LocalDatabase {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  @override
   Future<T?> getSetting<T>(String key) async {
     final rows = await database.query('settings',
         columns: ['value'], where: 'key = ?', whereArgs: [key], limit: 1);
@@ -217,6 +224,7 @@ class LocalDatabase {
   /// Returns a campaign to the point after turn [sequence]: deletes later
   /// turns, the snapshots taken after them and the campaign's recap, which
   /// described the removed turns, in one transaction.
+  @override
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {
     await database.transaction((txn) async {
       for (final table in ['turns', 'snapshots']) {
@@ -230,6 +238,7 @@ class LocalDatabase {
     });
   }
 
+  @override
   Future<void> close() => database.close();
 }
 

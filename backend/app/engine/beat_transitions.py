@@ -62,32 +62,3 @@ class BeatTransitionEngine:
                 "revision_reason": reason,
             }
         )
-
-    def create_consequence_beat(
-        self,
-        parent: Beat,
-        *,
-        title: str,
-        objective: str,
-        source: str,
-        reason: str,
-        outline_version: int = 1,
-    ) -> Beat:
-        if not source.strip():
-            raise ValueError("transition source is required")
-        if not reason.strip():
-            raise ValueError("transition reason is required")
-        event = BeatTransition(
-            from_status=BeatStatus.PLANNED,
-            to_status=BeatStatus.PLANNED,
-            source=source,
-            reason=reason,
-            outline_version=outline_version,
-            related_beat_id=parent.id,
-        )
-        return Beat(
-            title=title,
-            objective=objective,
-            parent_beat_id=parent.id,
-            transition_history=[event],
-        )

@@ -266,15 +266,25 @@ async def _no_backoff(attempt: int) -> None:
 
 def test_model_defaults_are_defined_once() -> None:
     from app.config import Settings
-    from app.domain.schemas import ModelSettings
+    from app.domain.schemas import (
+        DEFAULT_MAX_OUTPUT_TOKENS,
+        DEFAULT_MODEL,
+        DEFAULT_TEMPERATURE,
+        ModelSettings,
+    )
 
     provider = OpenRouterLLMProvider("test-key")
     settings = Settings()
-    model = ModelSettings()
-    assert provider.model == settings.openrouter_model == model.model
-    assert provider.temperature == settings.openrouter_temperature == model.temperature
+    assert provider.model == settings.openrouter_model == DEFAULT_MODEL
+    assert provider.temperature == settings.openrouter_temperature == DEFAULT_TEMPERATURE
     assert (
         provider.max_output_tokens
         == settings.openrouter_max_output_tokens
-        == model.max_output_tokens
+        == DEFAULT_MAX_OUTPUT_TOKENS
     )
+    # A campaign sets nothing until the player chooses: the server decides.
+    assert ModelSettings().model_dump() == {
+        "model": None,
+        "temperature": None,
+        "max_output_tokens": None,
+    }
