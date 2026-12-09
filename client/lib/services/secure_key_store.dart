@@ -34,24 +34,3 @@ class FlutterSecureKeyStore implements SecureKeyStore {
     return _storage.delete(key: _openRouterKey);
   }
 }
-
-class InMemorySecureKeyStore implements SecureKeyStore {
-  String? _key;
-
-  @override
-  Future<void> writeOpenRouterKey(String key) async {
-    final normalized = key.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError.value(key, 'key', 'OpenRouter key cannot be empty');
-    }
-    _key = normalized;
-  }
-
-  @override
-  Future<String?> readOpenRouterKey() async => _key;
-
-  @override
-  Future<void> deleteOpenRouterKey() async {
-    _key = null;
-  }
-}

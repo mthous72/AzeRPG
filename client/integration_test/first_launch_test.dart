@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/main.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/campaign_settings_randomizer.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_randomizer.dart';
@@ -16,8 +15,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/desktop_smoke.dart';
+import '../test/support/turn_stream.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -48,7 +49,7 @@ void main() {
     }
     useSmokeDirectory();
     final database = await LocalDatabase.open();
-    final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+    final api = LocalCampaignStore.fromDatabase(database);
     final turns = TurnStreamClient(
         baseUrl: '', mode: ProviderMode.offline, localDatabase: database);
 

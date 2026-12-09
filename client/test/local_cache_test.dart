@@ -1,16 +1,16 @@
 // Offline caches live in the database; secure storage only without one (#156).
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
 
-class _ListedCampaigns extends CampaignApiClient {
-  _ListedCampaigns() : super(baseUrl: 'http://test');
+class _ListedCampaigns extends FakeCampaignStore {
+  _ListedCampaigns();
 
   @override
   Future<List<CampaignSummary>> listCampaigns() async =>
@@ -70,10 +70,9 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
-      apiClient: _ListedCampaigns(),
+      campaignStore: _ListedCampaigns(),
       streamClient: RecoveryClient(),
-      localDatabase: database,
-      storage: storage,
+      cache: DatabaseCacheStore(database),
     )));
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 200)));

@@ -1,5 +1,5 @@
-import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/fakes.dart';
 
 void main() {
   test('stores and reads a normalized key', () async {

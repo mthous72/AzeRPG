@@ -4,8 +4,6 @@ import 'local_database_api.dart';
 class LocalDatabase implements LocalDatabaseApi {
   const LocalDatabase._();
 
-  static LocalDatabase? current;
-
   static Future<LocalDatabase> open() async => const LocalDatabase._();
 
   @override

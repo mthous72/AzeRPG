@@ -3,14 +3,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/services/app_services.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/json_http.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
-import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
@@ -28,31 +29,25 @@ void main() {
   group('choosing a store', () {
     test('a campaign repository alone keeps every call local', () async {
       final campaigns = MemoryCampaignRepository();
-      final client = CampaignApiClient(
-        baseUrl: 'http://test',
-        httpClient: _noRequests,
-        campaignRepository: campaigns,
+      final client = LocalCampaignStore(
+        campaigns: campaigns,
       );
 
       final card = await client.previewCharacter(
           format: 'json', content: _card, sourceName: 'mara.json');
-      final repaired = await client.repairCharacter(
-          card: card, name: 'Mara Vell', description: 'Maps the coast.');
       await client.createCampaign(
           title: 'Ash Coast',
           premise: '',
           userCharacterId: 'u',
           primaryNpcId: 'n');
 
-      expect((repaired['character'] as Map)['name'], 'Mara Vell');
+      expect((card['character'] as Map)['name'], 'Mara');
       expect(campaigns.saved, hasLength(1));
     });
 
     test('a local call that needs a repository it was not given fails',
         () async {
-      final client = CampaignApiClient(
-          baseUrl: 'http://test',
-          campaignRepository: MemoryCampaignRepository());
+      final client = LocalCampaignStore(campaigns: MemoryCampaignRepository());
 
       await expectLater(
           client
@@ -62,21 +57,23 @@ void main() {
 
     test('without local storage every call goes to the backend', () async {
       final paths = <String>[];
-      final client = CampaignApiClient(
+      final client = HttpCampaignStore(
         baseUrl: 'http://test',
-        settingsRepository: MemorySettingsRepository(),
+        settings: MemorySettingsRepository(),
         httpClient: MockClient((request) async {
           paths.add(request.url.path);
-          return http.Response(jsonEncode({'character': {}}), 200);
+          final saving = request.url.path.endsWith('/characters');
+          return http.Response(
+              jsonEncode({'character': {}}), saving ? 201 : 200);
         }),
       );
 
       await client.previewCharacter(
           format: 'json', content: _card, sourceName: 'mara.json');
-      await client.repairCharacter(card: {}, name: 'Mara', description: '');
+      await client.saveCharacter(
+          character: {'name': 'Mara', 'role': 'user'}, expectedRole: 'user');
 
-      expect(
-          paths, ['/api/v1/characters/preview', '/api/v1/characters/repair']);
+      expect(paths, ['/api/v1/characters/preview', '/api/v1/characters']);
     });
 
     test('AppServices uses the database in local modes and HTTP in backend',
@@ -88,12 +85,12 @@ void main() {
         keyStore: InMemorySecureKeyStore(),
         httpClient: _noRequests,
       );
-      await local.campaignApi.createCampaign(
+      await local.campaignStore.createCampaign(
           title: 'Ash Coast',
           premise: '',
           userCharacterId: 'u',
           primaryNpcId: 'n');
-      expect(await local.campaignApi.listCampaigns(), hasLength(1));
+      expect(await local.campaignStore.listCampaigns(), hasLength(1));
 
       var requests = 0;
       final backend = AppServices(
@@ -105,14 +102,14 @@ void main() {
           return http.Response('[]', 200);
         }),
       );
-      expect(await backend.campaignApi.listCampaigns(), isEmpty);
+      expect(await backend.campaignStore.listCampaigns(), isEmpty);
       expect(requests, 1);
     });
   });
 
   group('backend error messages', () {
     Future<String> messageFor(String body, int status) async {
-      final client = CampaignApiClient(
+      final client = HttpCampaignStore(
           baseUrl: 'http://test',
           httpClient: MockClient((_) async => http.Response(body, status)));
       try {

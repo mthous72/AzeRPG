@@ -65,13 +65,6 @@ abstract interface class CampaignStore {
     required String sourceName,
   });
 
-  /// Applies the player's reviewed name and description to a previewed card.
-  Future<Map<String, dynamic>> repairCharacter({
-    required Map<String, dynamic> card,
-    required String name,
-    required String description,
-  });
-
   Future<Map<String, dynamic>> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,

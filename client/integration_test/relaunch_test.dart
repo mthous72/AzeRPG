@@ -2,15 +2,16 @@
 // this launch checks that its campaign survived the app ending, then removes
 // the smoke data.
 import 'package:azerpg_client/main.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/desktop_smoke.dart';
+import '../test/support/turn_stream.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,7 @@ void main() {
         reason: 'Run first_launch_test.dart first');
     useSmokeDirectory();
     final database = await LocalDatabase.open();
-    final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+    final api = LocalCampaignStore.fromDatabase(database);
     final turns = TurnStreamClient(
         baseUrl: '', mode: ProviderMode.offline, localDatabase: database);
 
@@ -69,7 +70,6 @@ void main() {
     expect(await turns.loadRecap(campaign.id), contains('1 turn'));
 
     await database.close();
-    LocalDatabase.current = null;
     await smokeDirectory.delete(recursive: true);
   });
 }

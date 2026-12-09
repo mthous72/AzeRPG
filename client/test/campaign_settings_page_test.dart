@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 
 import 'support/fakes.dart';
 
@@ -120,10 +121,9 @@ void main() {
     final settings = MemorySettingsRepository()
       ..values[defaultCampaignPromptSettingsKey] =
           const CampaignPromptSettings(storyTone: 'Grim').toJson();
-    final client = CampaignApiClient(
-      baseUrl: 'http://test',
-      campaignRepository: campaigns,
-      settingsRepository: settings,
+    final client = LocalCampaignStore(
+      campaigns: campaigns,
+      settings: settings,
     );
 
     await client.createCampaign(
@@ -141,9 +141,9 @@ void main() {
   test('backend campaigns send the saved defaults as prompt_settings',
       () async {
     Map<String, dynamic>? body;
-    final client = CampaignApiClient(
+    final client = HttpCampaignStore(
       baseUrl: 'http://test',
-      settingsRepository: MemorySettingsRepository()
+      settings: MemorySettingsRepository()
         ..values[defaultCampaignPromptSettingsKey] =
             const CampaignPromptSettings(worldRules: 'Magic costs blood')
                 .toJson(),
@@ -213,10 +213,9 @@ void main() {
 
   test('campaigns are created without settings when none are saved', () async {
     final campaigns = MemoryCampaignRepository();
-    await CampaignApiClient(
-      baseUrl: 'http://test',
-      campaignRepository: campaigns,
-      settingsRepository: MemorySettingsRepository(),
+    await LocalCampaignStore(
+      campaigns: campaigns,
+      settings: MemorySettingsRepository(),
     ).createCampaign(
       title: 'Ash Coast',
       premise: '',

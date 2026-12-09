@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 // The io library directly: these tests cover its recovery helpers.
 import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -15,9 +14,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/turn_stream.dart';
 
 /// Parses [chunks] (sent as separate network reads) into events.
 Future<List<SseEvent>> _parse(List<String> chunks) =>
@@ -186,7 +189,7 @@ void main() {
   });
 
   test('campaign API calls time out with a readable error', () async {
-    final client = CampaignApiClient(
+    final client = HttpCampaignStore(
       baseUrl: 'http://test',
       timeout: const Duration(milliseconds: 20),
       httpClient: MockClient((_) => Completer<http.Response>().future),
@@ -282,7 +285,7 @@ void main() {
       home: ConversationPage(
         campaignId: 'c',
         streamClient: _RecapFailingClient(),
-        storage: MemoryStorage(),
+        cache: SecureStorageCacheStore(MemoryStorage()),
       ),
     ));
     await tester.pumpAndSettle();

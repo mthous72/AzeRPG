@@ -12,8 +12,6 @@ import 'local_database_api.dart';
 class LocalDatabase implements LocalDatabaseApi {
   LocalDatabase._(this.database);
 
-  static LocalDatabase? current;
-
   final Database database;
 
   static Future<LocalDatabase> open() async {
@@ -70,9 +68,7 @@ class LocalDatabase implements LocalDatabaseApi {
       await setAside(file, DateTime.now().millisecondsSinceEpoch);
       database = await openStore();
     }
-    final local = LocalDatabase._(database);
-    current = local;
-    return local;
+    return LocalDatabase._(database);
   }
 
   /// The schema version. 2 added snapshots; 3 added recaps.

@@ -1,14 +1,15 @@
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/fakes.dart';
 
-class OfflineCampaignApi extends CampaignApiClient {
-  OfflineCampaignApi() : super(baseUrl: 'http://test');
+class OfflineCampaignApi extends FakeCampaignStore {
+  OfflineCampaignApi();
   @override
   Future<List<CampaignSummary>> listCampaigns() async =>
       throw const CampaignApiException('offline');
@@ -26,9 +27,9 @@ void main() {
         '{"messages":[{"text":"Saved narration","player":false}],"recap":"Earlier"}';
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
-      apiClient: OfflineCampaignApi(),
+      campaignStore: OfflineCampaignApi(),
       streamClient: RecoveryClient(offline: true),
-      storage: storage,
+      cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
     expect(find.text('Offline — showing saved campaigns'), findsOneWidget);
@@ -46,9 +47,9 @@ void main() {
         '[{"id":"campaign","title":"Saved campaign"}]';
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
-      apiClient: OfflineCampaignApi(),
+      campaignStore: OfflineCampaignApi(),
       streamClient: RecoveryClient(offline: true, mode: ProviderMode.offline),
-      storage: storage,
+      cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
     expect(find.textContaining('Offline'), findsNothing);
@@ -66,9 +67,9 @@ void main() {
         '[{"id":"campaign-7","title":"Saved campaign"}]';
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
-      apiClient: OfflineCampaignApi(),
+      campaignStore: OfflineCampaignApi(),
       streamClient: RecoveryClient(offline: true),
-      storage: storage,
+      cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Restore snapshot'));

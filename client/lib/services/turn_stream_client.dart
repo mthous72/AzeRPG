@@ -90,17 +90,6 @@ class TurnStreamClient {
   /// Attempts per turn ID in this session, so a retry shows up as one.
   final Map<String, int> _attempts = {};
 
-  /// Streams one turn's narration, without its state outcomes.
-  Stream<String> streamTurn({
-    required String campaignId,
-    required String playerInput,
-    String? turnId,
-  }) =>
-      streamTurnEvents(
-              campaignId: campaignId, playerInput: playerInput, turnId: turnId)
-          .where((event) => event is TurnNarration)
-          .map((event) => (event as TurnNarration).text);
-
   /// Streams one turn: its narration and the state outcomes it reports.
   ///
   /// Logs one `turn_stream` diagnostic event when the turn ends, however it

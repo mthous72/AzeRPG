@@ -82,15 +82,6 @@ class HttpCampaignStore implements CampaignStore {
       });
 
   @override
-  Future<Map<String, dynamic>> repairCharacter({
-    required Map<String, dynamic> card,
-    required String name,
-    required String description,
-  }) =>
-      _postJson('characters/repair', 200,
-          {'card': card, 'name': name, 'description': description});
-
-  @override
   Future<Map<String, dynamic>> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,

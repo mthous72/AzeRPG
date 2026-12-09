@@ -3,18 +3,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
-import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
+import 'support/turn_stream.dart';
+import 'support/fakes.dart';
 
 const _key = 'sk-or-v1-0123456789abcdef0123456789abcdef';
 const _input = 'INPUT-MARKER-oar';
@@ -273,7 +274,7 @@ void main() {
     tearDown(() => database.close());
 
     Future<String> campaign() async {
-      final api = CampaignApiClient(baseUrl: '', localDatabase: database);
+      final api = LocalCampaignStore.fromDatabase(database);
       final stamp = DateTime.now().microsecondsSinceEpoch;
       final user = await api.saveCharacter(
           character: {'id': 'u-$stamp', 'name': 'Ari', 'role': 'user'},

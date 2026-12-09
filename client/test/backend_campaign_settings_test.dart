@@ -38,7 +38,7 @@ void main() {
       baseUrl: 'http://backend.test',
       httpClient: httpClient,
     );
-    final campaign = await services.campaignApi.createCampaign(
+    final campaign = await services.campaignStore.createCampaign(
       title: 'Ash Coast',
       premise: '',
       userCharacterId: 'user',

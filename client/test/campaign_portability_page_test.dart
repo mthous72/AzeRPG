@@ -2,20 +2,21 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
-import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/local_cache.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign;
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 
 /// Lists the campaigns in [database], as the local store does.
-class DatabaseCampaignApi extends CampaignApiClient {
-  DatabaseCampaignApi(this.database) : super(baseUrl: 'http://test');
+class DatabaseCampaignApi extends FakeCampaignStore {
+  DatabaseCampaignApi(this.database);
   final MemoryDatabase database;
 
   @override
@@ -47,9 +48,9 @@ void main() {
   Future<void> open(WidgetTester tester, {bool portable = true}) async {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
-      apiClient: DatabaseCampaignApi(device),
+      campaignStore: DatabaseCampaignApi(device),
       streamClient: RecoveryClient(offline: true),
-      storage: MemoryStorage(),
+      cache: SecureStorageCacheStore(MemoryStorage()),
       porter: portable ? CampaignPorter(device) : null,
       pickBundle: () async => picked,
       saveBundle: (name, bytes) async {

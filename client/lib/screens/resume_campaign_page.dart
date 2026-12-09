@@ -2,14 +2,12 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../services/campaign_api_client.dart';
+import '../services/campaigns/campaign_store.dart';
 import '../services/local_cache.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/turn_stream_client.dart';
-import '../services/local_database.dart';
 import 'conversation_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/messages.dart';
@@ -20,23 +18,18 @@ typedef SaveBundle = Future<bool> Function(String fileName, Uint8List bytes);
 
 class ResumeCampaignPage extends StatefulWidget {
   const ResumeCampaignPage(
-      {required this.apiClient,
+      {required this.campaignStore,
       required this.streamClient,
-      this.cache,
-      this.localDatabase,
-      this.storage,
+      required this.cache,
       this.porter,
       this.pickBundle,
       this.saveBundle,
       super.key});
-  final CampaignApiClient apiClient;
+  final CampaignStore campaignStore;
   final TurnStreamClient streamClient;
 
-  /// Where the campaign list and conversations are cached. Without it, the
-  /// cache is [localDatabase], or [storage] when there is no database.
-  final LocalCacheStore? cache;
-  final LocalDatabase? localDatabase;
-  final FlutterSecureStorage? storage;
+  /// Where the campaign list and conversations are cached.
+  final LocalCacheStore cache;
 
   /// Exports and imports campaigns. Null when campaigns are not kept on
   /// this device (backend mode and the web build), which hides both.
@@ -53,9 +46,7 @@ class ResumeCampaignPage extends StatefulWidget {
 }
 
 class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
-  late final LocalCacheStore _cache = widget.cache ??
-      LocalCacheStore.forDevice(
-          database: widget.localDatabase, storage: widget.storage);
+  LocalCacheStore get _cache => widget.cache;
   late final _campaignList = CampaignListCache(_cache);
   List<CampaignSummary> _campaigns = [];
   bool _loading = true;
@@ -71,7 +62,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final campaigns = await widget.apiClient.listCampaigns();
+      final campaigns = await widget.campaignStore.listCampaigns();
       try {
         await _campaignList.save(campaigns);
       } catch (_) {/* Server data remains available. */}
@@ -282,7 +273,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
             icon: const Icon(Icons.history),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => SnapshotRestorePage(
-                    campaignId: campaign.id, apiClient: widget.apiClient)))),
+                    campaignId: campaign.id,
+                    campaignStore: widget.campaignStore)))),
       ]),
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => ConversationPage(

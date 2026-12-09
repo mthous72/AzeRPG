@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/campaign_api_client.dart';
+import '../services/campaigns/campaign_store.dart';
 import '../services/character_generator.dart';
 import '../services/characters/character_card.dart';
 import '../services/user_messages.dart';
@@ -12,12 +12,12 @@ export 'character_setup_page.dart';
 
 class CampaignCreationPage extends StatefulWidget {
   const CampaignCreationPage(
-      {required this.apiClient,
+      {required this.campaignStore,
       required this.onCreated,
       this.characterGenerator,
       super.key});
 
-  final CampaignApiClient apiClient;
+  final CampaignStore campaignStore;
   final ValueChanged<CampaignSummary> onCreated;
 
   /// Passed to each [CharacterSetupPage]; null hides "Generate with LLM".
@@ -45,7 +45,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final character = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
           builder: (_) => CharacterSetupPage(
-              api: widget.apiClient,
+              campaignStore: widget.campaignStore,
               role: role,
               generator: widget.characterGenerator)),
     );
@@ -64,7 +64,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _error = null;
     });
     try {
-      final campaign = await widget.apiClient.createCampaign(
+      final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
         premise: _premise.text.trim(),
         userCharacterId: _characters[CharacterRole.user]!['id'] as String,
