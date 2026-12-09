@@ -9,10 +9,11 @@ import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'support/app_storage.dart';
 
 const _key = 'sk-or-v1-0123456789abcdef0123456789abcdef';
 const _input = 'INPUT-MARKER-oar';
@@ -64,11 +65,7 @@ Stream<String> _turn(TurnStreamClient client, {String? turnId}) => client
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => Directory.systemTemp.path,
-  );
+  useIsolatedAppStorage();
 
   group('backend mode', () {
     test('a completed turn logs its request ID, status and chunks', () async {

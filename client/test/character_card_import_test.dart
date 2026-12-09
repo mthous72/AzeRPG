@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
@@ -9,15 +8,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/app_storage.dart';
+
 import 'support/png_fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => Directory.systemTemp.path,
-  );
+  useIsolatedAppStorage();
 
   Uint8List cardPng(String name) => (PngBuilder()
         ..image()

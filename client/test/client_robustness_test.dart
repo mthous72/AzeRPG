@@ -11,12 +11,13 @@ import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/sse_parser.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/app_storage.dart';
 
 import 'conversation_page_test.dart' show MemoryStorage;
 
@@ -51,11 +52,7 @@ class _RecapFailingClient extends TurnStreamClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => Directory.systemTemp.path,
-  );
+  useIsolatedAppStorage();
 
   group('SseParser', () {
     test('accepts data with and without the space after the colon', () async {

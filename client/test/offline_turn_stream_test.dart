@@ -1,19 +1,14 @@
-import 'dart:io';
-
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 
+import 'support/app_storage.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => Directory.systemTemp.path,
-  );
+  useIsolatedAppStorage();
 
   test('offline provider persists deterministic turns and recap', () async {
     final database = await LocalDatabase.open();

@@ -1,6 +1,5 @@
 // Creating a campaign and playing one turn in each provider mode (#111).
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/services/campaign_api_client.dart';
@@ -10,11 +9,12 @@ import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/app_storage.dart';
 
 String _uid(String prefix) =>
     '$prefix-${DateTime.now().microsecondsSinceEpoch}';
@@ -36,11 +36,7 @@ String _delta(String content, {String? finishReason}) => 'data: ${jsonEncode({
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => Directory.systemTemp.path,
-  );
+  useIsolatedAppStorage();
 
   test('provider mode parsing defaults to offline', () {
     expect(ProviderMode.parse('backend'), ProviderMode.backend);

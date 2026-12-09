@@ -33,6 +33,13 @@ characters, NPC continuity state, a versioned outline, an authoritative turn, an
 snapshot, a mock provider, and an isolated FastAPI client. Prefer these fixtures for integration
 tests so IDs, visibility, and authority relationships stay consistent across test cases.
 
+Client tests that touch the local database call `useIsolatedAppStorage()` from
+`client/test/support/app_storage.dart` at the top of `main()`. It points `path_provider` at a new
+temp folder for that file, then closes the shared `LocalDatabase` and deletes the folder.
+`flutter test` runs files in parallel, so a file that used the shared system temp folder could
+lock another file's SQLite database. Pass `perTest: true` for a fresh folder per test, and use
+`pointPathProviderAt` when a test needs separate documents and app-support folders.
+
 ## Credential and transport boundaries
 
 These tests prove the OpenRouter key goes only where it should: to OpenRouter, as an

@@ -1,39 +1,31 @@
 import 'dart:io';
 
 import 'package:azerpg_client/services/local_database_io.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+import 'support/app_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  final storage =
+      useIsolatedAppStorage(perTest: true, prefix: 'azerpg-location');
   late Directory root;
   late Directory documents;
   late Directory support;
 
-  setUp(() async {
-    root = await Directory.systemTemp.createTemp('azerpg-location');
+  setUp(() {
+    root = storage.dir;
     documents = Directory('${root.path}/Documents')..createSync();
     // Not created: a fresh install has no app-support folder yet.
     support = Directory('${root.path}/Support/AzeRPG');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_pathProvider, (call) async {
+    storage.pointPathProviderAt((call) async {
       return switch (call.method) {
         'getApplicationDocumentsDirectory' => documents.path,
         'getApplicationSupportDirectory' => support.path,
         _ => null,
       };
     });
-  });
-
-  tearDown(() async {
-    await LocalDatabase.current?.close();
-    LocalDatabase.current = null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_pathProvider, null);
-    await root.delete(recursive: true);
   });
 
   test('a fresh desktop install uses the app-support folder', () async {
@@ -46,17 +38,14 @@ void main() {
 
   test('moves a database left in Documents and keeps its data', () async {
     // An older build writes to Documents.
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-            _pathProvider, (call) async => documents.path);
+    storage.pointPathProviderAt((call) async => documents.path);
     final old = await LocalDatabase.open();
     await old.put('campaigns', 'c1', {'id': 'c1', 'title': 'Ash Coast'});
     await old.close();
     LocalDatabase.current = null;
 
     // The new build looks in the app-support folder.
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_pathProvider, (call) async {
+    storage.pointPathProviderAt((call) async {
       return call.method == 'getApplicationSupportDirectory'
           ? support.path
           : documents.path;

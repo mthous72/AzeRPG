@@ -1,38 +1,22 @@
 // Default campaign settings reach backend campaigns, and a build that cannot
 // store them says so instead of reporting a save (#140).
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+import 'support/app_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Directory dir;
-
-  setUp(() async {
-    dir = await Directory.systemTemp.createTemp('azerpg-backend-settings');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_pathProvider, (call) async => dir.path);
-  });
-
-  tearDown(() async {
-    await LocalDatabase.current?.close();
-    LocalDatabase.current = null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_pathProvider, null);
-    await dir.delete(recursive: true);
-  });
+  useIsolatedAppStorage(perTest: true);
 
   test('backend campaigns are created with the saved default settings',
       () async {
