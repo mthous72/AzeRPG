@@ -1,0 +1,57 @@
+# Upgrade fixtures
+
+These fixtures hold data saved by earlier builds of AzeRPG. Tests upgrade it with the current build and check that it still loads, restores and plays.
+
+| Folder | What it holds | Tested by |
+|---|---|---|
+| `backend/` | Backend databases, as SQL (`<commit>-schema-v<N>.sql`) | `backend/tests/test_upgrade_fixtures.py` |
+| `client/` | Device databases, as SQLite files (`<commit>-schema-v<N>.sqlite3`) | `client/test/upgrade_fixtures_test.dart` |
+| `bundles/` | Campaign exports (`<commit>-format-v<N>.azerpg.json`) | `client/test/upgrade_fixtures_test.dart` |
+
+The name is the commit that wrote the fixture and the schema or format version it was written at.
+
+Each fixture has a `.json` manifest beside it. The manifest records what the campaign held: its ID, title and characters, its turns, its snapshots and, on the backend, its outline versions. The tests compare the upgraded data with it.
+
+Device databases are kept as SQLite files, not SQL. The client's schema version is stored in the file's `user_version`, which a SQL dump would lose.
+
+## What the tests check
+
+For each database, after the current build has opened and migrated it:
+
+- the schema is at the current version;
+- the campaign, its characters, turns and outlines load;
+- an earlier snapshot restores;
+- a new turn can be played.
+
+For each export, the tests check that it imports with its turns and snapshots.
+
+## Adding fixtures for a release
+
+Do this for each release candidate, so the next release is tested against the data it writes. Run from a checkout of the release candidate, and replace `<commit>` with its short commit hash:
+
+```sh
+cd backend
+python tools/make_upgrade_fixture.py ../fixtures/upgrade/backend/<commit>-schema-v<N>
+
+cd ../client
+FIXTURE_OUT=../fixtures/upgrade FIXTURE_LABEL=<commit> \
+  flutter test test/upgrade_fixture_writer_test.dart
+```
+
+`<N>` is the backend's `LATEST_VERSION` in `backend/app/storage/migrations.py`. The client writer names its own files.
+
+Both writers build a short campaign with the mock or offline provider and use no network. Commit the new files with the release. Never edit or regenerate an existing fixture: it stands for data that players already have.
+
+## The fixtures so far
+
+| Fixture | Written by |
+|---|---|
+| `backend/83f7e8c-schema-v1` | The backend before versioned migrations were recorded (#121). |
+| `backend/3d4549c-schema-v2` | The backend before migration 3 (#159), with the old model-setting defaults saved. |
+| `backend/b66c506-schema-v3` | The backend at #237. |
+| `client/944a6f7-schema-v2` | The client before recaps were stored (#101). |
+| `client/b66c506-schema-v3` | The client at #237. |
+| `bundles/6901e86-format-v1` | The first build with campaign export (#85). It exports the `944a6f7` campaign after upgrading it. |
+| `bundles/b66c506-format-v1` | The client at #237. |
+
+The older fixtures were written by checking out the commit and running the same steps through that build's own API. The client writer was copied into the older checkout to do this.
