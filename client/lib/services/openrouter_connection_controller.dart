@@ -15,6 +15,8 @@ enum OpenRouterKeyStatus {
 const _storageErrorMessage =
     'Secure key storage is not available on this device';
 
+const _noKeyMessage = 'No OpenRouter key is saved. Save a key, then test it.';
+
 class OpenRouterConnectionController extends ChangeNotifier {
   OpenRouterConnectionController({
     required SecureKeyStore keyStore,
@@ -98,8 +100,15 @@ class OpenRouterConnectionController extends ChangeNotifier {
       _errorMessage = connected ? null : 'OpenRouter rejected the key';
       return connected;
     } on OpenRouterException catch (error) {
-      _status = OpenRouterKeyStatus.unavailable;
-      _errorMessage = error.message;
+      if (error.code == OpenRouterException.keyMissing) {
+        // The key was removed since it was loaded: nothing was sent.
+        _hasStoredKey = false;
+        _status = OpenRouterKeyStatus.unconfigured;
+        _errorMessage = _noKeyMessage;
+      } else {
+        _status = OpenRouterKeyStatus.unavailable;
+        _errorMessage = error.message;
+      }
       return false;
     } catch (_) {
       // Reading the key from secure storage failed.

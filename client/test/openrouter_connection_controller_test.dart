@@ -1,6 +1,8 @@
+import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_connection_controller.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 
 import 'support/fakes.dart';
 
@@ -68,6 +70,42 @@ void main() {
       expect(controller.hasKey, isTrue);
     },
   );
+
+  group('with no key saved', () {
+    // The real client, which reads the key itself; nothing may be sent.
+    OpenRouterClient clientOn(InMemorySecureKeyStore store) => OpenRouterClient(
+          keyStore: store,
+          httpClient: MockClient(
+              (request) async => fail('unexpected request to ${request.url}')),
+        );
+
+    test('testing reports unconfigured, not unavailable', () async {
+      final store = InMemorySecureKeyStore();
+      final controller = OpenRouterConnectionController(
+          keyStore: store, client: clientOn(store));
+      await controller.load();
+
+      expect(await controller.testConnection(), isFalse);
+      expect(controller.status, OpenRouterKeyStatus.unconfigured);
+      expect(controller.hasKey, isFalse);
+      expect(controller.errorMessage,
+          'No OpenRouter key is saved. Save a key, then test it.');
+    });
+
+    test('a key deleted since loading is reported the same way', () async {
+      final store = InMemorySecureKeyStore()..writeOpenRouterKey('sk-or-v1-x');
+      final controller = OpenRouterConnectionController(
+          keyStore: store, client: clientOn(store));
+      await controller.load();
+      expect(controller.hasKey, isTrue);
+      await store.deleteOpenRouterKey();
+
+      expect(await controller.testConnection(), isFalse);
+      expect(controller.status, OpenRouterKeyStatus.unconfigured);
+      expect(controller.hasKey, isFalse,
+          reason: 'the page disables Test and Delete again');
+    });
+  });
 
   test('secure storage failures set an error instead of escaping', () async {
     final controller = OpenRouterConnectionController(
