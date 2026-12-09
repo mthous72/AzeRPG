@@ -7,6 +7,9 @@ import 'randomize_settings_dialog.dart';
 
 export '../services/campaign_prompt_settings.dart';
 
+const _notStoredMessage = 'This build has no local storage, so campaign '
+    'settings cannot be saved. New campaigns use the engine defaults.';
+
 /// Edits the default prompt settings that new campaigns copy when created.
 class CampaignSettingsPage extends StatefulWidget {
   const CampaignSettingsPage({
@@ -127,7 +130,15 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     return null;
   }
 
+  /// False when nothing keeps the settings, as in a browser build.
+  bool get _canStore =>
+      widget.settingsRepository != null || widget.onSave != null;
+
   Future<void> _save() async {
+    if (!_canStore) {
+      _showMessage(_notStoredMessage);
+      return;
+    }
     final error = _validate();
     if (error != null) {
       _showMessage(error);
@@ -247,6 +258,14 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             'Default settings for new campaigns. Protected engine and safety instructions remain active.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+          if (!_canStore) ...[
+            const SizedBox(height: 8),
+            Text(
+              _notStoredMessage,
+              key: const Key('settings-not-stored'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
