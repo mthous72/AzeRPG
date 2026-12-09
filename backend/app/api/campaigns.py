@@ -24,6 +24,7 @@ from app.domain.schemas import (
 from app.engine.campaign_context import CampaignContextLoader, effective_model_settings
 from app.engine.npc_state import NPCStateEngine
 from app.engine.snapshots import state_digest
+from app.engine.turns import TurnContextError
 from app.providers.protocol import estimate_tokens
 from app.storage.repositories import (
     CampaignRepository,
@@ -216,8 +217,11 @@ async def preview_prompt(
         context = CampaignContextLoader(CharacterRepository(session)).load(
             campaign, request.scene, request.beat
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except TurnContextError as exc:
+        # As for a turn: an unavailable framework is a 503, as ensure_sx5
+        # answers; a missing character is the campaign's state, a 409.
+        status = 503 if exc.code == TurnContextError.SX5_UNAVAILABLE else 409
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
     model = effective_model_settings(campaign, settings)
     prompt = context.turn_prompt(request.player_input, model)
     assembly = context.assembly
