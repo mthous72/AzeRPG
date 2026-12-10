@@ -89,7 +89,8 @@ hand, imported, or kept from "Build map from the story so far" is never deleted 
 place that is kept but whose parent or link target the restore removed loses that parent or link,
 so the places still fit together. A snapshot taken before v6 has no `locations`: restoring it
 removes the places from play and keeps the rest. Migrating from v5 adds the empty `locations`
-table.
+table. A hand edit (#351) takes the places it removes, or makes the player's, out of every
+snapshot of the campaign, so no restore undoes it.
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
 
@@ -130,6 +131,10 @@ A direct turn writes the places it proposes (#346) in its own transaction. A pla
 it. A turn that changes a place from another source, such as revealing it or adding an alias,
 keeps that source, so a restore does not undo the change.
 
+A hand edit (#351) makes the place the player edits `player`: a new place, an edited place, a
+merge's kept place and the place that holds an added, changed or removed route. A place that a
+merge or remove only re-points keeps its source.
+
 ### Positions
 
 `layOutMap` (`client/lib/engine/src/map_layout.dart`) gives a position to every place that has
@@ -148,5 +153,7 @@ A spot that is taken pushes the new place out: further along its link first, the
 free spot. A place that has a position keeps it, so adding a place moves no other. A change that
 adds a place or a link (a turn, #346; a hand edit, #351; an import, #356 and #357) runs the layout
 before it saves, in the same transaction. A turn also saves any older place the layout gave a
-position to, such as an imported place that had none. A restore needs none: it puts places back
-as they were stored, positions included.
+position to, such as an imported place that had none. A hand edit that joins a place to the map
+for the first time (it had no parent, no routes and nothing inside it) clears that place's
+position first, so the layout moves it beside its new neighbour. A restore needs none: it puts
+places back as they were stored, positions included.

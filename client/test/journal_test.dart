@@ -2,12 +2,14 @@
 // entry that names where in the outline it was played, a restore removes
 // the entries of the turns it removes, and the journal screen shows the
 // campaign's turns in order as its timeline.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/journal_page.dart';
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
+import 'package:azerpg_client/screens/widgets/director_mode.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/journal/journal_service.dart';
@@ -22,6 +24,8 @@ import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -659,6 +663,149 @@ void main() {
     });
   });
 
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+
+    void useSize(WidgetTester tester, Size size) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Finder on(Key page, Finder finder) =>
+        find.descendant(of: find.byKey(page), matching: finder);
+
+    /// Plays [inputs] as direct turns; the first finishes its beat.
+    Future<List<Map<String, dynamic>>> playTurns(
+            WidgetTester tester, List<String> inputs) async =>
+        (await tester.runAsync(() async {
+          await approve();
+          final provider = direct([
+            for (final (index, input) in inputs.indexed)
+              reply('Result of $input.', [if (index == 0) finishBeat]),
+          ]);
+          for (final input in inputs) {
+            await play(provider, input);
+          }
+          return store.listTurns(campaignId);
+        }))!;
+
+    Future<void> open(WidgetTester tester, {ThemeData? theme}) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        home: JournalPage(campaignId: campaignId, journal: journal),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a wide window continues the entries onto the right page',
+        (tester) async {
+      useSize(tester, const Size(1280, 800));
+      final turns =
+          await playTurns(tester, ['first', 'second', 'third', 'fourth']);
+      await open(tester);
+
+      for (final (index, turn) in turns.indexed) {
+        final page = index < 2 ? page0 : page1;
+        expect(on(page, find.byKey(Key('journal-entry-${turn['id']}'))),
+            findsOneWidget,
+            reason: 'entry $index');
+        final heading = find.byKey(Key('journal-scene-${turn['id']}'));
+        if (heading.evaluate().isNotEmpty) {
+          expect(on(page, heading), findsOneWidget, reason: 'heading $index');
+        }
+      }
+      expect(
+          find.byKey(Key('journal-scene-${turns[1]['id']}')), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byTooltip('Reload journal'), findsOneWidget);
+    });
+
+    testWidgets('scene headings are chapter headings in the book face',
+        (tester) async {
+      useSize(tester, const Size(1280, 800));
+      final turns = await playTurns(tester, ['first']);
+      await open(tester, theme: storybookTheme());
+
+      final heading = find.byKey(Key('journal-scene-${turns[0]['id']}'));
+      final family = tester.widget<Text>(heading).style?.fontFamily;
+      expect(family, StorybookFonts.heading);
+      expect(family,
+          Theme.of(tester.element(heading)).textTheme.titleLarge?.fontFamily);
+    });
+
+    testWidgets('a phone at large text shows one page', (tester) async {
+      useSize(tester, const Size(412, 915));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final turns = await playTurns(tester, ['first', 'second', 'third']);
+      await tester
+          .runAsync(() => journal.directorMode.set(campaignId, on: true));
+      await open(tester, theme: storybookTheme());
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      final last = find.byKey(Key('journal-director-${turns.last['id']}'));
+      await tester.scrollUntilVisible(last, 200,
+          maxScrolls: 200,
+          scrollable: on(page0, find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      expect(last, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final marked = find.descendant(
+          of: find.descendant(of: last, matching: find.byType(DirectorOnly)),
+          matching: find.byType(Text));
+      expect(marked, findsWidgets);
+      for (final text in tester.widgetList<Text>(marked)) {
+        expect(text.style?.color, storybookColors.tertiary);
+      }
+    });
+
+    testWidgets('shows a spinner in the book while loading', (tester) async {
+      final gate = Completer<void>();
+      await tester.pumpWidget(MaterialApp(
+        home: JournalPage(
+            campaignId: campaignId, journal: _GatedJournal(database, gate)),
+      ));
+      await tester.pump();
+
+      final book = find.byType(OpenBook);
+      expect(find.descendant(of: book, matching: find.text('Journal')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: book, matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const Key('journal-empty')), findsOneWidget);
+    });
+
+    testWidgets('the ribbon goes back', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) =>
+                    JournalPage(campaignId: campaignId, journal: journal))),
+            child: const Text('Open'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalPage), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalPage), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+  });
+
   group('ways in', () {
     Future<void> openPlay(WidgetTester tester,
         {JournalService? journal}) async {
@@ -725,4 +872,18 @@ void main() {
       expect(find.byTooltip('Restore snapshot'), findsOneWidget);
     });
   });
+}
+
+/// A journal service whose loads wait for [gate].
+class _GatedJournal extends JournalService {
+  _GatedJournal(super.database, this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<List<JournalItem>> load(String campaignId,
+      {bool director = false}) async {
+    await gate.future;
+    return super.load(campaignId, director: director);
+  }
 }

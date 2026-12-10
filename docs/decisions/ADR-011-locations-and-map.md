@@ -89,6 +89,26 @@ coordinates.
     - The play screen, the journal and the prompt name the current place only when the player may
       know it. The prompt orders its place lists around it, and falls back to the place changed
       last when there is none.
+12. **The player corrects the map by hand (#351).** From the Places pages the player can add a
+    place, edit one (name, other names, kind, building type, description, parent), add, change or
+    remove a route, merge one place into another, and remove a place
+    (`client/lib/engine/src/location_edits.dart`, `PlaceEditor`).
+    - The player owns what they edit. A place whose own fields the player changes, a merge's kept
+      place and a route's holder become `player`. A place only re-pointed by a merge or remove
+      keeps its source. A new place is `player`, player-visible and `heard_of`.
+    - Touched places leave every snapshot. Each place an edit removes, or makes the player's when
+      it was from play, is taken out of every snapshot of the campaign, in the same transaction.
+      So no restore, the latest included, brings back an old copy, and the restore code is
+      unchanged.
+    - A merge keeps the page's place. The merged place's name and other names become other names
+      of the kept place. Turns, places inside it, routes and the scenes of the latest outline and
+      the outline in play move to the kept place.
+    - A remove clears `location_id` on the turns that ended there. Their text stays.
+    - An edit may not add a problem the places did not already have. On a map that fits, the
+      result must fit; on one that does not, the player can repair it one edit at a time.
+    - An edit that adds a place, a route or a parent runs the layout and saves the positions. As
+      an exception to decision 9, a place the edit joins for the first time (no parent, no routes,
+      nothing inside it) loses its position first, so it moves beside its new neighbour.
 
 ## Consequences
 
@@ -114,3 +134,7 @@ coordinates.
 - #346: turns propose new and updated locations. Done: decision 10.
 - #347: store the current place on each turn. Done: decision 11.
 - #348: lay out the map from relative positions.
+- #349: the Places list and place pages.
+- #350: the map view. Done: it reads positions saved by #348 and lays out unsaved places in
+  memory, never saving them.
+- #351: correct the map by hand. Done: decision 12.

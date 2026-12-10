@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show LocationDiscovery;
+import '../services/places/place_editor.dart';
 import '../services/places/places_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -8,7 +9,9 @@ import '../theme/storybook_theme.dart';
 import 'place_details_page.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
+import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
+import 'widgets/places_view_switch.dart';
 
 /// The places a campaign's story has reached or heard of (#349), each
 /// under the nearest known place it is inside, with the current place
@@ -28,6 +31,7 @@ class _PlacesPageState extends State<PlacesPage> {
   PlacesView? _view;
   bool _director = false;
   bool _loading = true;
+  bool _saving = false;
   String? _error;
 
   @override
@@ -72,12 +76,41 @@ class _PlacesPageState extends State<PlacesPage> {
     if (mounted) await _load();
   }
 
-  void _open(String placeId) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  Future<void> _open(String placeId) async {
+    await Navigator.of(context).push(MaterialPageRoute<bool>(
         builder: (_) => PlaceDetailsPage(
             campaignId: widget.campaignId,
             placeId: placeId,
             places: widget.places)));
+    // The place may have been edited, merged or removed there.
+    if (mounted) await _load();
+  }
+
+  /// Adds a place by hand (#351), then opens it.
+  Future<void> _add() async {
+    final shown = [
+      for (final item in _view?.places ?? const <PlaceListItem>[]) item.place
+    ];
+    final result = await showDialog<PlaceEditResult>(
+        context: context, builder: (_) => PlaceEditDialog(places: shown));
+    if (result == null || !mounted) return;
+    setState(() => _saving = true);
+    final String placeId;
+    try {
+      placeId = await widget.places.editor
+          .add(widget.campaignId, result.fields, route: result.route);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(error is PlaceEditException
+          ? error.message
+          : describeFailure('That did not work', error));
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!mounted) return;
+    await _load();
+    if (mounted) await _open(placeId);
   }
 
   @override
@@ -87,11 +120,21 @@ class _PlacesPageState extends State<PlacesPage> {
       title: 'Places',
       actions: [
         IconButton(
+            key: const Key('places-add'),
+            onPressed: _loading || _saving || view == null ? null : _add,
+            tooltip: 'Add place',
+            icon: const Icon(Icons.add_location_alt)),
+        IconButton(
             onPressed: _loading ? null : _load,
             tooltip: 'Reload places',
             icon: const Icon(Icons.refresh)),
       ],
       left: [
+        PlacesViewSwitch(
+            selected: PlacesViewKind.places,
+            campaignId: widget.campaignId,
+            places: widget.places),
+        const SizedBox(height: StorybookSpacing.medium),
         const Text('The places your story has reached or heard of. Open one '
             'to read about it, its routes and the turns played there.'),
         const SizedBox(height: StorybookSpacing.medium),
@@ -104,7 +147,7 @@ class _PlacesPageState extends State<PlacesPage> {
           const SizedBox(height: StorybookSpacing.medium),
           const Text(
               'Some places do not fit together, so they are listed without '
-              'grouping or routes.',
+              'grouping or routes. Remove or merge a place to fix this.',
               key: Key('places-ungrouped')),
         ],
         // Separates the intro from the list when they share one page.
@@ -126,9 +169,8 @@ class _PlacesPageState extends State<PlacesPage> {
               : [
                   if (view.places.isEmpty)
                     const Text(
-                        'No places yet. Places are added as you play: when '
-                        'the story names a place or moves to one, it appears '
-                        'here.',
+                        'No places yet. Places are added as you play, or add '
+                        'one with Add place.',
                         key: Key('places-empty')),
                   for (final item in view.places) _tile(item),
                 ],

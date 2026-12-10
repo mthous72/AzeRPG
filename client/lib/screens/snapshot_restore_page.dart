@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
 import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 
 class SnapshotRestorePage extends StatefulWidget {
   const SnapshotRestorePage({
@@ -75,59 +77,78 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
     }
   }
 
+  /// [time] in the reader's own words: "Monday, December 7, 2026 · 7:00 AM".
+  static String _when(BuildContext context, DateTime time) {
+    final local = time.toLocal();
+    final words = MaterialLocalizations.of(context);
+    final clock = words.formatTimeOfDay(TimeOfDay.fromDateTime(local),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+    return '${words.formatFullDate(local)} · $clock';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Restore snapshot')),
-      body: FutureBuilder<List<CampaignSnapshot>>(
-        future: _snapshots,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                describeFailure('Unable to load snapshots', snapshot.error!),
-              ),
-            );
-          }
-          final snapshots = snapshot.data ?? const <CampaignSnapshot>[];
-          if (snapshots.isEmpty) {
-            return const Center(
-              child: Text('No snapshots have been created yet.'),
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: snapshots.length,
-            itemBuilder: (context, index) {
-              final item = snapshots[index];
-              return Card(
-                child: ListTile(
-                  title: Text('Turn ${item.sequence}'),
-                  subtitle: Text(item.createdAt.toLocal().toString()),
-                  trailing: FilledButton(
-                    onPressed: _isRestoring ? null : () => _restore(item),
-                    child: const Text('Restore'),
+    final colors = Theme.of(context).colorScheme;
+    return FutureBuilder<List<CampaignSnapshot>>(
+      future: _snapshots,
+      builder: (context, snapshot) => OpenBook.pages(
+        title: 'Restore snapshot',
+        left: [
+          Text(
+              'Every turn leaves a bookmark. Restoring one puts the campaign '
+              'back as it was at that turn; the bookmarks after it are '
+              'removed.',
+              style: Theme.of(context).textTheme.bodyMedium),
+          // Separates the intro from the bookmarks when they share one page.
+          const SizedBox(height: StorybookSpacing.medium),
+        ],
+        right: _bookmarks(context, snapshot, colors),
+        footer: _message == null
+            ? null
+            : Semantics(
+                liveRegion: true,
+                child: Material(
+                  color: colors.secondaryContainer,
+                  borderRadius: const BorderRadius.all(StorybookRadii.small),
+                  child: Padding(
+                    padding: const EdgeInsets.all(StorybookSpacing.medium),
+                    child: Text(_message!,
+                        style: TextStyle(color: colors.onSecondaryContainer)),
                   ),
                 ),
-              );
-            },
-          );
-        },
-      ),
-      bottomSheet: _message == null
-          ? null
-          : Material(
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(_message!),
-                ),
               ),
-            ),
+      ),
     );
+  }
+
+  /// One bookmark per snapshot, or what stands in for them.
+  List<Widget> _bookmarks(BuildContext context,
+      AsyncSnapshot<List<CampaignSnapshot>> snapshot, ColorScheme colors) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const [Center(child: CircularProgressIndicator())];
+    }
+    if (snapshot.hasError) {
+      return [
+        Text(describeFailure('Unable to load snapshots', snapshot.error!)),
+      ];
+    }
+    final snapshots = snapshot.data ?? const <CampaignSnapshot>[];
+    if (snapshots.isEmpty) {
+      return const [Text('No snapshots have been created yet.')];
+    }
+    return [
+      for (final item in snapshots)
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.bookmark, color: colors.primary),
+            title: Text('Turn ${item.sequence}'),
+            subtitle: Text(_when(context, item.createdAt)),
+            trailing: FilledButton(
+              onPressed: _isRestoring ? null : () => _restore(item),
+              child: const Text('Restore'),
+            ),
+          ),
+        ),
+    ];
   }
 }

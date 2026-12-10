@@ -67,7 +67,9 @@ cd client && flutter test test/credential_boundaries_test.dart
 ```
 
 They produce no files to keep. `tools/check.ps1` runs them as part of `flutter test`; run it
-before merging.
+before merging. It runs `flutter test` with `APPDATA` and `XDG_DATA_HOME` pointed at a stand-in
+folder holding decoys of the data earlier builds kept, and fails if a test moved or changed one
+(#391).
 
 ## Release recovery smoke
 

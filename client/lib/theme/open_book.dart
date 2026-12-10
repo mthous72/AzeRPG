@@ -171,8 +171,25 @@ class OpenBook extends StatefulWidget {
     required this.left,
     this.right = const [],
     this.actions = const [],
+    this.footer,
     super.key,
-  });
+  }) : canvas = null;
+
+  /// A page that holds [canvas], a widget that fills it and handles its own
+  /// gestures (such as a map), outside any scroll view.
+  ///
+  /// In a spread, the left page scrolls as usual with the heading and
+  /// [left], and [canvas] fills the right page. On one page, the heading
+  /// and [left] sit above [canvas]; [left] scrolls on its own when it is
+  /// taller than [maxLeftShare] of the page.
+  const OpenBook.canvas({
+    required this.title,
+    required Widget this.canvas,
+    this.left = const [],
+    this.actions = const [],
+    super.key,
+  })  : right = const [],
+        footer = null;
 
   /// One column that continues from the left page onto the right page,
   /// starting the right page at [splitAt] (default: half the children,
@@ -182,12 +199,14 @@ class OpenBook extends StatefulWidget {
     required List<Widget> children,
     int? splitAt,
     List<Widget> actions = const [],
+    Widget? footer,
     Key? key,
   }) : this.pages(
           title: title,
           left: children.sublist(0, _split(children.length, splitAt)),
           right: children.sublist(_split(children.length, splitAt)),
           actions: actions,
+          footer: footer,
           key: key,
         );
 
@@ -202,6 +221,19 @@ class OpenBook extends StatefulWidget {
   /// Small controls (usually IconButtons with tooltips) at the top of the
   /// last page.
   final List<Widget> actions;
+
+  /// A strip pinned at the bottom of the last page, under its scrolling
+  /// content: a status message or a progress bar. It does not scroll. Null
+  /// for none.
+  final Widget? footer;
+
+  /// A widget that fills a page and is never put in a scroll view, or
+  /// null. See [OpenBook.canvas].
+  final Widget? canvas;
+
+  /// On one page, the most of the page the heading and [left] take above
+  /// [canvas] before they scroll.
+  static const double maxLeftShare = 0.4;
 
   /// The layout of the nearest OpenBook, so page content can adapt.
   /// [BookLayout.single] outside a book.
@@ -293,6 +325,7 @@ class _OpenBookState extends State<OpenBook> {
         );
         final spread = geometry.layout == BookLayout.spread;
         final heading = _PageHeading(title: widget.title);
+        final canvas = widget.canvas;
         final contents = spread
             ? [
                 [heading, ...widget.left],
@@ -328,12 +361,32 @@ class _OpenBookState extends State<OpenBook> {
                   child: Semantics(
                     container: true,
                     sortKey: OrdinalSortKey(index + 1.0),
-                    child: _Page(
-                      key: Key('open-book-page-$index'),
-                      controller: _controllers[index],
-                      hasChrome: hasChrome,
-                      children: contents[index],
-                    ),
+                    child: canvas != null && index == geometry.pages.length - 1
+                        ? _CanvasPage(
+                            key: Key('open-book-page-$index'),
+                            controller: _controllers[index],
+                            hasChrome: hasChrome,
+                            above: spread ? const [] : contents[index],
+                            canvas: canvas,
+                          )
+                        : Column(children: [
+                            Expanded(
+                              child: _Page(
+                                key: Key('open-book-page-$index'),
+                                controller: _controllers[index],
+                                hasChrome: hasChrome,
+                                children: contents[index],
+                              ),
+                            ),
+                            if (index == geometry.pages.length - 1 &&
+                                widget.footer != null)
+                              _Footer(
+                                key: const Key('open-book-footer'),
+                                maxHeight:
+                                    _belowChrome(page, hasChrome).height / 3,
+                                child: widget.footer!,
+                              ),
+                          ]),
                   ),
                 ),
               if (widget.actions.isNotEmpty)
@@ -525,6 +578,87 @@ class _Page extends StatelessWidget {
                 margin, hasChrome ? 0 : margin, margin, margin),
             children: children,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The footer strip: page margins at the sides and bottom, at most a third
+/// of the page tall, scrolling on its own if its content is taller (large
+/// text).
+class _Footer extends StatelessWidget {
+  const _Footer({required this.maxHeight, required this.child, super.key});
+
+  final double maxHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            StorybookSpacing.page,
+            StorybookSpacing.small,
+            StorybookSpacing.page,
+            StorybookSpacing.page),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(primary: false, child: child),
+        ),
+      );
+}
+
+/// A page that [OpenBook.canvas] fills with its canvas, under [above] (the
+/// heading and notes, on one page only). The canvas is clipped to the page
+/// and is never inside a scroll view, so it can take drags itself.
+class _CanvasPage extends StatelessWidget {
+  const _CanvasPage({
+    required this.controller,
+    required this.hasChrome,
+    required this.above,
+    required this.canvas,
+    super.key,
+  });
+
+  final ScrollController controller;
+  final bool hasChrome;
+  final List<Widget> above;
+  final Widget canvas;
+
+  @override
+  Widget build(BuildContext context) {
+    const margin = StorybookSpacing.page;
+    return FocusTraversalGroup(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+              margin, hasChrome ? 0 : margin, margin, margin),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final clipped = ClipRect(child: canvas);
+            if (above.isEmpty) return SizedBox.expand(child: clipped);
+            final maxAbove =
+                math.max(0.0, constraints.maxHeight * OpenBook.maxLeftShare);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxAbove),
+                  child: Scrollbar(
+                    controller: controller,
+                    child: ListView(
+                      controller: controller,
+                      primary: false,
+                      shrinkWrap: true,
+                      padding: EdgeInsets.zero,
+                      children: above,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: StorybookSpacing.small),
+                Expanded(child: clipped),
+              ],
+            );
+          }),
         ),
       ),
     );

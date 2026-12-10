@@ -134,6 +134,13 @@ first and last visit as turn numbers, and the turns that ended there. Director m
 hidden places and their director notes. When the stored places do not fit together, the list is
 flat and has no routes.
 
+The map shows the same places at their laid-out positions, each with its marker and name, and the
+routes between them. It opens fitted to the page and centred on the current place. Drag to move
+it, and pinch, scroll or use the zoom buttons to zoom. The current place has a ring and
+`You are here`. Places only heard of are faded. Director mode also shows hidden places. Tap a
+place to open its page. Open the map from the play screen's `Map` button or the `Map | Places`
+switch.
+
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character
@@ -615,15 +622,6 @@ same way, and on Windows moves the saved key with it. The key is encrypted for t
 user, not for the folder, so it still opens after the move. A database older than the one
 moved, in the oldest folder, is left where it is.
 
-This move runs only when the app-support folder is the real per-user one, inside `%APPDATA%`
-on Windows or the data folder on Linux. A test or smoke folder elsewhere never reaches the old
-folders (#389). The key is copied first and removed from the old folder only after the
-database has moved. A move that cannot finish, for example because an older AzeRPG is still
-open and holds its database, is undone: the key, the database and its side files all stay in
-the old folder, and the app shows "AzeRPG could not open its saved data" until the older copy
-is closed. A key alone in an old folder, with no database to move, is copied into the new
-folder when that folder has no key yet.
-
 ## Android project
 
 The repository keeps the Android project in `client/android/` (#368), so its settings last
@@ -722,7 +720,7 @@ flutter test integration_test -d windows
 ```
 
 - `first_launch_test.dart` checks the app-support folder is the per-user data folder, writes a
-  value to secure storage and reads it back, reproduces a campaign settings proposal from its
+  value to secure storage in the smoke folder and reads it back, reproduces a campaign settings proposal from its
   seed (step 1), imports a JSON character card (2), generates a character with the
   deterministic randomizer (3), saves a campaign and plays a turn (4), then starts a second
   turn and ends the app after its first chunk (7). It also starts the app on that database.
@@ -730,29 +728,12 @@ flutter test integration_test -d windows
   the campaign (5), retries the interrupted turn by its ID and checks it is replayed, not saved
   twice (7), and checks the recap, snapshots and a restore (6). It then deletes its data.
 
-The smoke keeps both its database and its secure-storage probe in a temporary
-`azerpg-desktop-smoke` folder (`%TEMP%\azerpg-desktop-smoke` on Windows), so it never touches
-a player's campaigns or saved OpenRouter key. It never migrates or changes data under
-`%APPDATA%`: before it opens its database it checks that the legacy-folder migration is off for
-the smoke folder, and at the end of each launch it fails if a file it saw in the player's data
-folders at the start has disappeared (#389). `tools/check.ps1 -Release` runs it after the
-Windows build; run that before every release.
-
-To run the smoke against seeded legacy data without risking real data, point `APPDATA` at a
-scratch folder first. `path_provider` still finds the real app-support folder through Windows,
-but the legacy migration reads `APPDATA`. Filter out the "real app-support folder" test, which
-expects that folder under `APPDATA`:
-
-```powershell
-$scratch = Join-Path $env:TEMP 'azerpg-389-appdata'
-New-Item -ItemType Directory -Force "$scratch\com.example\AzeRPG" | Out-Null
-Set-Content "$scratch\com.example\AzeRPG\azerpg.sqlite3" 'seed-db'
-Set-Content "$scratch\com.example\AzeRPG\flutter_secure_storage.dat" 'seed-key'
-$env:APPDATA = $scratch
-flutter test integration_test/first_launch_test.dart -d windows --plain-name "plays offline"
-flutter test integration_test/relaunch_test.dart -d windows --plain-name "resumes"
-Get-ChildItem "$scratch\com.example\AzeRPG"   # both seed files are still there
-```
+The smoke keeps its database and its secure-storage entry in a temporary `azerpg-desktop-smoke`
+folder, so it never reads, replaces or deletes a player's saved OpenRouter key (#391). It opens the
+database as the real app does, but the legacy-folder migration runs only when the app-support
+folder is inside `%APPDATA%`, so data a build before #369 left in `%APPDATA%\com.example` stays
+where it is (#389). `tools/check.ps1 -Release` runs it after the Windows build; run that before
+every release.
 
 Two checks need a person: the native file picker dialog (**New campaign → Import character
 card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build
