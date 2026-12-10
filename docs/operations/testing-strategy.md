@@ -66,8 +66,8 @@ Run them on their own with:
 cd client && flutter test test/credential_boundaries_test.dart
 ```
 
-They produce no files to keep. The `quality` workflow runs them as part of `flutter test`. While
-GitHub Actions is turned off, run `flutter test` locally before merging.
+They produce no files to keep. `tools/check.ps1` runs them as part of `flutter test`; run it
+before merging.
 
 ## Release recovery smoke
 

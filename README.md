@@ -6,7 +6,7 @@ AzeRPG is an Android-first, AI-directed tabletop roleplaying app. The Flutter ap
 
 The client plays complete campaigns with local storage on Android and desktop, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend it was ported from was removed in #304; it is in the git history before that.
 
-GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK and the Linux and desktop builds.
+GitHub Actions is turned off. Checks and release builds run on a developer's computer with `tools/check.ps1`; see [Local checks](#local-checks).
 
 ## Download
 
@@ -67,6 +67,21 @@ flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux
 ```
 
 Run `flutter pub get` before `dart format`: the format check depends on the SDK version in `pubspec.yaml`.
+
+### Local checks
+
+GitHub Actions is turned off, so checks and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7):
+
+```powershell
+pwsh tools/check.ps1            # quality gate: pub get, format, analyze, test
+pwsh tools/check.ps1 -Release   # the gate, then the Windows, Android and Linux release builds
+```
+
+- **Quality gate:** what the `quality` workflow ran on every pull request. It stops at the first failure and ends with a table of the steps. Run it before merging, and say in the pull request what ran.
+- **Release builds:** built from a commit (`-Ref`, default `HEAD`) in a separate worktree, `C:\azerpg-build` (`-BuildRoot`), so your checkout is not touched and uncommitted changes are not built. Windows is built and its integration tests run; then the Android APK; then Linux inside WSL. Each build is copied to `C:\azerpg-build\artifacts` with the commit's short hash in its name, and earlier builds stay there. The Linux build is skipped with a warning when WSL cannot start; pass `-RequireLinux` to make that a failure.
+- **Pre-push hook:** run `git config core.hooksPath tools/git-hooks` once per clone, and `git push` runs the quality gate first. It is skipped when the same commit already passed it.
+
+The release builds need the Windows prerequisites in [docs/platform-support.md](docs/platform-support.md#desktop-builds), the Android SDK (Android Studio), and for Linux a WSL distro with Flutter and the packages listed in `tools/build_linux.sh`. The workflows in `.github/workflows/` are kept for reference and are not run.
 
 The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 

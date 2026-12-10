@@ -1,7 +1,7 @@
 # Android standalone smoke procedure
 
 This is the device-level check for issue #89. Run it on a physical Android device
-with the release APK from the `azerpg-release-apk` CI artifact.
+with the release APK that `tools/check.ps1 -Release` writes to `C:\azerpg-build\artifacts`.
 
 ```bash
 adb install -r app-release.apk
