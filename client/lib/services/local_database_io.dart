@@ -123,10 +123,16 @@ class LocalDatabase implements LocalDatabaseApi {
   /// The side files SQLite keeps beside a database, which move with it.
   static const _sideSuffixes = ['-wal', '-shm', '-journal'];
 
+  /// The file `flutter_secure_storage` keeps the saved keys in on Windows,
+  /// beside the database. It is encrypted for the Windows user, not for the
+  /// folder, so it can move with the database.
+  static const _keysFileName = 'flutter_secure_storage.dat';
+
   /// The database path. Mobile keeps it in the app's documents directory,
   /// which is private there. Desktop keeps it in the app-support directory,
-  /// not the user's Documents folder, and moves a database left in Documents
-  /// by an older version the first time it starts.
+  /// not the user's Documents folder. The first time it starts, it moves the
+  /// data an older version left in an earlier app-support folder or in
+  /// Documents.
   static Future<String> _databaseFile() async {
     if (Platform.isAndroid || Platform.isIOS) {
       final documents = await getApplicationDocumentsDirectory();
@@ -135,10 +141,66 @@ class LocalDatabase implements LocalDatabaseApi {
     final support = await getApplicationSupportDirectory();
     await support.create(recursive: true);
     final file = path.join(support.path, _fileName);
+    for (final folder in legacySupportFolders(
+        os: Platform.operatingSystem, environment: Platform.environment)) {
+      if (await migrateLegacyFolder(from: folder, to: support.path)) break;
+    }
     final documents = await getApplicationDocumentsDirectory();
     await migrateLegacyDatabase(
         from: path.join(documents.path, _fileName), to: file);
     return file;
+  }
+
+  /// The app-support folders earlier builds used on [os], newest first.
+  ///
+  /// Builds before #369 used Flutter's default organization, `com.example`.
+  /// On Windows the folder is `%APPDATA%\<CompanyName>\<ProductName>`, read
+  /// from the exe: `com.example\AzeRPG` since #321 named the app, and
+  /// `com.example\azerpg_client` before. On Linux it is
+  /// `$XDG_DATA_HOME/<application id>`.
+  @visibleForTesting
+  static List<String> legacySupportFolders(
+      {required String os, required Map<String, String> environment}) {
+    switch (os) {
+      case 'windows':
+        final appData = environment['APPDATA'];
+        if (appData == null || appData.isEmpty) return const [];
+        return [
+          path.windows.join(appData, 'com.example', 'AzeRPG'),
+          path.windows.join(appData, 'com.example', 'azerpg_client'),
+        ];
+      case 'linux':
+        final home = environment['HOME'];
+        final dataHome = environment['XDG_DATA_HOME'] ??
+            (home == null ? null : path.posix.join(home, '.local', 'share'));
+        if (dataHome == null || dataHome.isEmpty) return const [];
+        return [path.posix.join(dataHome, 'com.example.azerpg_client')];
+    }
+    return const [];
+  }
+
+  /// Moves the database in folder [from], with its side files and the saved
+  /// keys, to folder [to]. Does nothing when [from] holds no database or [to]
+  /// already holds one. Returns whether it moved one.
+  ///
+  /// The keys move before the database, so if the move stops part way the
+  /// database is still in [from] and the next start finishes it. Keys
+  /// already in [to] are kept.
+  @visibleForTesting
+  static Future<bool> migrateLegacyFolder(
+      {required String from, required String to}) async {
+    if (path.equals(from, to)) return false;
+    final source = path.join(from, _fileName);
+    final target = path.join(to, _fileName);
+    if (await File(target).exists() || !await File(source).exists()) {
+      return false;
+    }
+    final keys = File(path.join(from, _keysFileName));
+    final keysTarget = path.join(to, _keysFileName);
+    if (await keys.exists() && !await File(keysTarget).exists()) {
+      await _move(keys, keysTarget);
+    }
+    return migrateLegacyDatabase(from: source, to: target);
   }
 
   /// Moves the database at [from], with its side files, to [to]. Does

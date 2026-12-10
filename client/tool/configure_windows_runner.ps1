@@ -1,21 +1,26 @@
 <#
 .SYNOPSIS
-Names the Windows app "AzeRPG" in the runner that `flutter create --platforms=windows .`
-generates (#321).
+Names the Windows app "AzeRPG" and gives it its organization in the runner that
+`flutter create --platforms=windows .` generates (#321, #369).
 
 .DESCRIPTION
 Run it from client/ after generating windows/. It sets:
 
   - the window title, in windows/runner/main.cpp;
   - FileDescription and ProductName, in windows/runner/Runner.rc, which Task Manager and the
-    file's properties show.
+    file's properties show;
+  - CompanyName and the company in LegalCopyright, in windows/runner/Runner.rc.
+
+CompanyName and ProductName also name the app's data folder,
+%APPDATA%\<CompanyName>\<ProductName>, so changing either moves the player's data. The app
+moves data from the earlier folders when it starts (LocalDatabase.legacySupportFolders).
 
 The exe keeps its name, azerpg_client.exe, which the installer and the docs use. Running it
 again changes nothing. It fails if the generated files no longer look as expected, so a
 change in Flutter's template is noticed.
 #>
 [CmdletBinding()]
-param([string]$Title = 'AzeRPG')
+param([string]$Title = 'AzeRPG', [string]$Company = 'io.github.mthous72')
 
 $ErrorActionPreference = 'Stop'
 $runner = Join-Path (Get-Location) 'windows\runner'
@@ -40,4 +45,6 @@ function Set-RunnerValue([string]$File, [string]$Pattern, [string]$Value) {
 Set-RunnerValue 'main.cpp' 'window\.Create\(L"([^"]*)"' $Title
 Set-RunnerValue 'Runner.rc' 'VALUE "FileDescription", "([^"]*)"' $Title
 Set-RunnerValue 'Runner.rc' 'VALUE "ProductName", "([^"]*)"' $Title
-Write-Host "Windows runner named '$Title'."
+Set-RunnerValue 'Runner.rc' 'VALUE "CompanyName", "([^"]*)"' $Company
+Set-RunnerValue 'Runner.rc' 'VALUE "LegalCopyright", "Copyright \(C\) \d+ (.+?)\. All rights reserved\.' $Company
+Write-Host "Windows runner named '$Title' for '$Company'."

@@ -32,7 +32,14 @@ find "$work/client" -mindepth 1 -maxdepth 1 ! -name linux ! -name build ! -name 
 tar -xf "$src" -C "$work"
 
 cd "$work/client"
-[ -d linux ] || flutter create --platforms=linux .
+[ -d linux ] || flutter create --org io.github.mthous72 --platforms=linux .
+# The application ID names the data folder, ~/.local/share/<id> (#369). Set it also in a linux/
+# folder generated before it; the app moves data from the earlier folder when it starts.
+sed -i 's/^set(APPLICATION_ID "[^"]*")/set(APPLICATION_ID "io.github.mthous72.azerpg")/' linux/CMakeLists.txt
+grep -q '^set(APPLICATION_ID "io.github.mthous72.azerpg")' linux/CMakeLists.txt || {
+    echo "linux/CMakeLists.txt has no APPLICATION_ID line; Flutter's Linux template may have changed" >&2
+    exit 1
+}
 flutter pub get
 flutter build linux --release "--dart-define=AZERPG_PROVIDER_MODE=$mode"
 tar -czf "$out" -C build/linux/x64/release bundle
