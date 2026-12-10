@@ -1,15 +1,21 @@
-import '../direct_turn_prompt.dart';
+import '../../engine/engine.dart';
 import '../ids.dart';
 import '../local_recap.dart';
 import '../openrouter_client.dart';
 import '../sx5/sx5_loader.dart';
+import 'device_turn_engine.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
 
-/// Turns streamed straight from OpenRouter with the stored key and kept in
-/// the local database. A failed or cut-off reply saves nothing. Every turn
-/// carries the SX-5 framework: when it cannot be loaded, the turn fails and
-/// nothing is sent.
+/// Turns streamed straight from OpenRouter with the stored key, run through
+/// the engine on this device and kept in the local database.
+///
+/// The prompt is the engine's: its protected layers, the SX-5 framework,
+/// the campaign and the active scene and beat. The model replies with
+/// narration and NPC state proposals; only the narration is streamed to the
+/// player, and the proposals are validated and applied with the turn. A
+/// failed, cut-off or unreadable reply saves nothing. When SX-5 cannot be
+/// loaded the turn fails and nothing is sent.
 class DirectTurnProvider implements TurnProvider {
   DirectTurnProvider({
     LocalTurnStore? store,
@@ -47,6 +53,8 @@ class DirectTurnProvider implements TurnProvider {
       yield saved;
       return;
     }
+    final engine = DeviceTurnEngine(store);
+    final campaign = await engine.loadCampaign(campaignId, trace);
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();
@@ -54,26 +62,30 @@ class DirectTurnProvider implements TurnProvider {
       throw TurnStreamException(error.message,
           requestId: trace.requestId, code: Sx5Exception.code);
     }
-    final campaign = await store.campaign(campaignId) ?? const {};
-    final prompt = DirectTurnPrompt.build(
+    final prompt = await engine.prompt(
       campaign: campaign,
-      userCharacter: await store.character(campaign['user_character_id']),
-      primaryNpc: await store.character(campaign['primary_npc_id']),
-      history: [for (final turn in existing) TurnRecord.fromJson(turn)],
+      existing: existing,
       playerInput: playerInput,
       sx5Instructions: sx5.instructions,
+      defaults: ModelOverrides(
+        model: openRouter.model,
+        temperature: openRouter.temperature,
+        maxOutputTokens: openRouter.maxOutputTokens,
+      ),
+      trace: trace,
     );
-    final narration = StringBuffer();
+    final raw = StringBuffer();
+    final narration = NarrationStream();
     try {
-      await for (final chunk in openRouter.streamGenerate(
-        systemPrompt: prompt.systemPrompt,
-        userMessage: prompt.userMessage,
-        model: prompt.model,
-        temperature: prompt.temperature,
-        maxOutputTokens: prompt.maxOutputTokens,
+      await for (final chunk in openRouter.streamChat(
+        messages: [for (final message in prompt.messages) message.toJson()],
+        model: prompt.model?.model,
+        temperature: prompt.model?.temperature,
+        maxOutputTokens: prompt.model?.maxOutputTokens,
       )) {
-        narration.write(chunk);
-        yield TurnEvent.narration(chunk);
+        raw.write(chunk);
+        final text = narration.feed(chunk);
+        if (text.isNotEmpty) yield TurnEvent.narration(text);
       }
     } on OpenRouterException catch (error) {
       throw TurnStreamException(error.message,
@@ -81,19 +93,27 @@ class DirectTurnProvider implements TurnProvider {
           code: error.code,
           httpStatus: error.httpStatus);
     }
-    if (narration.isEmpty) {
+    if (raw.isEmpty) {
       throw TurnStreamException('OpenRouter returned no narration',
           requestId: trace.requestId, code: 'provider_empty_stream');
     }
+    // A short reply is held back until its format is known.
+    final rest = narration.finish();
+    if (rest.isNotEmpty) yield TurnEvent.narration(rest);
     final id = turnId ?? newRequestId();
-    await store.saveTurn(
-      campaignId: campaignId,
+    final applied = await engine.save(
+      campaign: campaign,
       existing: existing,
       id: id,
       playerInput: playerInput,
-      narration: narration.toString(),
+      raw: raw.toString(),
+      shown: narration.emitted,
+      trace: trace,
     );
     trace.savedTurnId = id;
+    if (DeviceTurnEngine.outcomeSummary(applied) case final summary?) {
+      yield TurnEvent.stateOutcome(summary);
+    }
   }
 
   @override

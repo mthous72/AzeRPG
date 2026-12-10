@@ -14,7 +14,7 @@ GitHub Actions is turned off for now. Run the checks under [Development and test
 
 - Three provider modes:
   - **offline:** local, deterministic, no network;
-  - **direct:** the device streams from OpenRouter with the player's key;
+  - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes;
   - **backend:** the campaign engine does the work.
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
@@ -116,7 +116,7 @@ The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=
 | Mode | Campaigns, characters and turns | Turns come from |
 |---|---|---|
 | `offline` (default) | The local database | Deterministic local generation; no network |
-| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings** |
+| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device |
 | `backend` | The backend at `AZERPG_API_URL` | The backend. A stored key is sent with each turn, only over HTTPS or to a server on the same machine |
 
 In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used.

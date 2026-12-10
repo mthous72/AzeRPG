@@ -166,6 +166,14 @@ class FakeOpenRouterClient implements OpenRouterClient {
   }) async* {}
 
   @override
+  Stream<String> streamChat({
+    required List<Map<String, String>> messages,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+  }) async* {}
+
+  @override
   Future<bool> testConnection() async {
     await Future<void>.delayed(delay);
     if (unreachable) {

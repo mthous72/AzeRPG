@@ -26,6 +26,9 @@ class LocalTurnStore {
   final RecapRepository _recaps;
   final DiagnosticLogger _logger;
 
+  /// The campaigns' engine state in the same database.
+  EngineStateStore get engineState => EngineStateStore(_database);
+
   Future<List<Map<String, dynamic>>> listTurns(String campaignId) =>
       _turns.listForCampaign(campaignId);
 
@@ -61,7 +64,8 @@ class LocalTurnStore {
   /// [engineRows] are the engine state the turn changed (rows of
   /// [EngineTables], built by [EngineStateStore]). They are saved in the
   /// same transaction, and the snapshot keeps the campaign's engine state
-  /// as it is after them.
+  /// as it is after them. [engineTurn] holds what else the engine recorded
+  /// for the turn, such as its proposals; it is kept on the turn.
   Future<void> saveTurn({
     required String campaignId,
     required List<Map<String, dynamic>> existing,
@@ -69,9 +73,11 @@ class LocalTurnStore {
     required String playerInput,
     required String narration,
     List<LocalRow> engineRows = const [],
+    Map<String, dynamic> engineTurn = const {},
   }) async {
     final sequence = existing.length + 1;
     final turn = <String, dynamic>{
+      ...engineTurn,
       'id': id,
       'campaign_id': campaignId,
       'sequence': sequence,
@@ -80,8 +86,8 @@ class LocalTurnStore {
     };
     final recap = LocalRecap.build([...existing, turn],
         label: recapLabel, seed: recapSeed);
-    final state = await EngineStateStore(_database)
-        .snapshotState(campaignId, pending: engineRows);
+    final state =
+        await engineState.snapshotState(campaignId, pending: engineRows);
     await _database.applyChanges(LocalChanges(rows: [
       ...engineRows,
       (table: 'turns', id: id, payload: {...turn, 'recap': recap}),

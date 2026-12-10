@@ -124,6 +124,24 @@ class OpenRouterClient {
     String? model,
     double? temperature,
     int? maxOutputTokens,
+  }) =>
+      streamChat(
+        messages: [
+          {'role': 'system', 'content': systemPrompt},
+          {'role': 'user', 'content': userMessage},
+        ],
+        model: model,
+        temperature: temperature,
+        maxOutputTokens: maxOutputTokens,
+      );
+
+  /// As [streamGenerate], for a prompt of several [messages], each a
+  /// `role` (`system` or `user`) and its `content`, sent in order.
+  Stream<String> streamChat({
+    required List<Map<String, String>> messages,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
   }) async* {
     final key = await _readKey();
     final response = await sendWithTimeout(
@@ -132,10 +150,7 @@ class OpenRouterClient {
           ..headers.addAll(_headers(key))
           ..body = jsonEncode({
             'model': model ?? this.model,
-            'messages': [
-              {'role': 'system', 'content': systemPrompt},
-              {'role': 'user', 'content': userMessage},
-            ],
+            'messages': messages,
             'temperature': temperature ?? this.temperature,
             'max_tokens': maxOutputTokens ?? this.maxOutputTokens,
             'stream': true,

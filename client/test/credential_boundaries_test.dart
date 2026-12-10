@@ -15,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'support/app_storage.dart';
+import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/sse.dart';
 import 'support/turn_stream.dart';
@@ -150,6 +151,8 @@ void main() {
         keyStore: keyStore,
         httpClient: MockClient((_) => throw StateError('no network offline')),
       );
+
+      await saveCampaignRows(database, 'offline-91');
 
       final narration = await client
           .streamTurn(campaignId: 'offline-91', playerInput: 'look')

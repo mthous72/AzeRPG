@@ -16,17 +16,40 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 
 | Mode | Campaigns and characters | Turns | Platforms |
 | --- | --- | --- | --- |
-| `offline` (default) | Local database | Deterministic offline narration | Android, desktop |
-| `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings** | Android, desktop |
+| `offline` (default) | Local database | Deterministic offline narration, run through the device engine | Android, desktop |
+| `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings**, run through the device engine | Android, desktop |
 | `backend` | AzeRPG backend at `AZERPG_API_URL` | Streamed from the backend; a stored OpenRouter key is sent per request, only over HTTPS or to a loopback server | Android, desktop, web |
 
 The web build has no local database. In `offline` or `direct` mode it shows a notice and disables
 campaign creation and resume; build it with `AZERPG_PROVIDER_MODE=backend`. Default campaign
 settings are kept in the local database in every mode and sent with each new campaign, so on the
-web build they cannot be saved and new campaigns use the engine defaults. Direct mode sends a
-plain narration prompt (director instructions and content boundaries as the system prompt; campaign,
-characters, the last 8 turns and the player action as user content). NPC state proposals are a
-backend feature today.
+web build they cannot be saved and new campaigns use the engine defaults.
+
+### Turns on the device
+
+Direct and offline turns run through the campaign engine on the device
+(`client/lib/services/turns/device_turn_engine.dart`), as backend turns run through the backend's.
+
+A direct turn sends the engine's prompt. The protected layers (engine instructions with the
+output contract, SX-5, rules, and the campaign's content boundaries) are the system message. The
+campaign, the two characters with what the player may know of the NPC's state, and the active
+scene and beat are user content, followed by the earlier turns and the player's action. The
+active beat is the first active beat of the campaign's latest outline, or else its first planned
+one; a campaign with no outline, or a rejected one, has no scene layer.
+
+The model replies with narration and NPC state proposals. Only the narration is streamed to the
+player. When the reply ends, the engine validates the proposals and applies them to the primary
+NPC's state, and the turn, its snapshot, the recap and the new state are saved in one
+transaction. The player sees `Applied state updates: N` when N proposals changed the state. A
+reply that cannot be read (`model_invalid_output`) or proposes a change the engine refuses
+(`model_invalid_update`) fails the turn and saves nothing. A reply in plain text is still
+accepted as narration with no proposals.
+
+An offline turn runs the same steps with a templated narration in place of a model's reply. It
+carries no proposals, so it leaves the engine state as it is.
+
+A turn needs its campaign to be stored on the device (`campaign_not_found` otherwise), and a
+direct turn needs both of its characters (`context_character_missing`).
 
 ### SX-5 framework in direct mode
 
@@ -45,10 +68,9 @@ download fails, or the text does not match the hash, the turn fails with a messa
 (`context_sx5_unavailable`), nothing is sent to OpenRouter and nothing is saved. Offline mode does
 not use SX-5.
 
-The campaign engine is moving to the device ([ADR-009](decisions/ADR-009-engine-on-device.md)).
-Once it is ported, `offline` mode runs the whole engine except model-written outlines and NPC
-proposals, `direct` mode runs all of it, and the Android and desktop apps drop `backend` mode. The
-web build keeps `backend` mode with the backend's engine as it stands.
+The campaign engine is on the device ([ADR-009](decisions/ADR-009-engine-on-device.md)): turns
+run through it in `offline` and `direct` mode. Next, the Android and desktop apps drop `backend`
+mode (#267). The web build keeps `backend` mode with the backend's engine as it stands.
 
 The Android APK is the supported standalone release target today. Desktop targets share
 the same offline-first client and are kept portable by avoiding platform-specific storage

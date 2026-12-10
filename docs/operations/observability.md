@@ -135,14 +135,16 @@ When a turn fails, the player sees a fixed, safe message followed by `(Request <
 
 ### Client categories
 
-In backend mode, a failure the backend reported in the stream keeps the backend's [error code](#error-codes), such as `provider_rate_limited`. In direct mode, OpenRouter failures use the same `provider_*` codes as the backend. The client adds these:
+In backend mode, a failure the backend reported in the stream keeps the backend's [error code](#error-codes), such as `provider_rate_limited`. In direct mode, OpenRouter failures use the same `provider_*` codes as the backend, and the device engine uses the backend's `context_character_missing`, `context_sx5_unavailable`, `model_invalid_output` and `model_invalid_update`. The client adds these:
 
 | Category | Meaning |
 |---|---|
 | `server_unreachable` | The campaign server could not be reached. |
 | `server_timeout` | The campaign server did not start the stream, or answer a request, in time. |
 | `server_key_required` | 401: the server needs the player's OpenRouter key. |
-| `campaign_not_found` | 404: the server doesn't know the campaign. |
+| `campaign_not_found` | 404: the server doesn't know the campaign. In offline or direct mode, the campaign is not in the local database. |
+| `campaign_invalid` | Offline or direct mode: the stored campaign, a character or its engine state is not in a form the engine can read. Nothing was sent. |
+| `turn_invalid` | Offline or direct mode: the engine refused the turn itself, such as an empty action. Nothing was saved. |
 | `turn_conflict` | 409: the action conflicts with a saved turn. |
 | `server_unavailable` | 503: for example, the SX-5 framework or the provider is not configured. |
 | `server_error` | Any other HTTP error from the campaign server. |

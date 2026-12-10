@@ -6,6 +6,7 @@ import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
+import 'support/campaign_rows.dart';
 import 'support/turn_stream.dart';
 
 void main() {
@@ -15,6 +16,7 @@ void main() {
   test('offline provider persists deterministic turns and recap', () async {
     final database = await LocalDatabase.open();
     final campaignId = 'offline-test-${DateTime.now().microsecondsSinceEpoch}';
+    await saveCampaignRows(database, campaignId);
     final client = TurnStreamClient(
       baseUrl: '',
       mode: ProviderMode.offline,
@@ -46,6 +48,7 @@ void main() {
       () async {
     final database = await LocalDatabase.open();
     final campaignId = 'replay-test-${DateTime.now().microsecondsSinceEpoch}';
+    await saveCampaignRows(database, campaignId);
     final client = TurnStreamClient(
       baseUrl: '',
       mode: ProviderMode.offline,
@@ -79,6 +82,7 @@ void main() {
   test('playing after a restore lists one snapshot per turn', () async {
     final database = await LocalDatabase.open();
     final campaignId = 'restore-test-${DateTime.now().microsecondsSinceEpoch}';
+    await saveCampaignRows(database, campaignId);
     final client = TurnStreamClient(
       baseUrl: '',
       mode: ProviderMode.offline,
