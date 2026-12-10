@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:azerpg_client/screens/openrouter_settings_page.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_connection_controller.dart';
+import 'package:azerpg_client/services/secure_key_store.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,4 +111,141 @@ void main() {
     expect(find.text('Secure key storage is not available on this device'),
         findsOneWidget);
   });
+
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+    const storageNote = 'Browser storage provides weaker protection than '
+        'Android Keystore or native credential vaults.';
+
+    OpenRouterConnectionController newController([SecureKeyStore? keyStore]) {
+      final store = keyStore ?? InMemorySecureKeyStore();
+      final controller = OpenRouterConnectionController(
+        keyStore: store,
+        client: FakeOpenRouterClient(),
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    void useSize(WidgetTester tester, Size size) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('a wide window shows the key form left, the note right',
+        (tester) async {
+      useSize(tester, const Size(1280, 800));
+      await tester.pumpWidget(MaterialApp(
+          home: OpenRouterSettingsPage(controller: newController())));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.descendant(
+              of: find.byKey(page0), matching: find.byType(TextField)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(page0), matching: find.text('Save key')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(page1), matching: find.text(storageNote)),
+          findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('OpenRouter settings'), findsOneWidget);
+    });
+
+    testWidgets('a phone at large text shows one page', (tester) async {
+      useSize(tester, const Size(412, 915));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: OpenRouterSettingsPage(controller: newController()),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      final page = find
+          .descendant(of: find.byKey(page0), matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(find.byTooltip('Reveal key'), 200,
+          maxScrolls: 200, scrollable: page);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Reveal key'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Hide key'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text(storageNote), 200,
+          maxScrolls: 200, scrollable: page);
+      await tester.pumpAndSettle();
+      expect(find.text(storageNote), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows a spinner in the book while loading', (tester) async {
+      final keyStore = _GatedKeyStore();
+      await tester.pumpWidget(MaterialApp(
+          home: OpenRouterSettingsPage(controller: newController(keyStore))));
+      await tester.pump();
+
+      final book = find.byType(OpenBook);
+      expect(book, findsOneWidget);
+      expect(
+          find.descendant(of: book, matching: find.text('OpenRouter settings')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: book, matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+
+      keyStore.open();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('the ribbon goes back', (tester) async {
+      final controller = newController();
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) =>
+                      OpenRouterSettingsPage(controller: controller))),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OpenRouterSettingsPage), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+  });
+}
+
+/// A key store whose reads wait until [open] is called.
+class _GatedKeyStore extends InMemorySecureKeyStore {
+  final _gate = Completer<void>();
+
+  void open() => _gate.complete();
+
+  @override
+  Future<String?> readOpenRouterKey() async {
+    await _gate.future;
+    return super.readOpenRouterKey();
+  }
 }

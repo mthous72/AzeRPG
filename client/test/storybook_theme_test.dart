@@ -204,6 +204,52 @@ void main() {
     }
   });
 
+  group('fields', () {
+    final themes = {
+      'storybookTheme': storybookTheme(),
+      'candlelightTheme': candlelightTheme(),
+    };
+
+    for (final MapEntry(key: name, value: theme) in themes.entries) {
+      test('$name outlines text fields with small corners', () {
+        final fields = theme.inputDecorationTheme;
+        final border = fields.border;
+        expect(border, isA<OutlineInputBorder>());
+        expect((border! as OutlineInputBorder).borderRadius,
+            const BorderRadius.all(StorybookRadii.small));
+        expect(fields.alignLabelWithHint, isTrue);
+        expect(fields.filled, isFalse);
+      });
+
+      testWidgets('$name draws fields with labels and errors', (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+            body: Column(
+              children: [
+                TextField(
+                  decoration:
+                      InputDecoration(labelText: 'Name', errorText: 'Required'),
+                ),
+                TextField(maxLines: 4),
+                InputDecorator(
+                  decoration: InputDecoration(labelText: 'Model'),
+                  child: Text('x'),
+                ),
+              ],
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Name'), findsOneWidget);
+        expect(find.text('Required'), findsOneWidget);
+        expect(find.text('Model'), findsOneWidget);
+      });
+    }
+  });
+
   group('shape', () {
     final themes = {
       'storybookTheme': storybookTheme(),

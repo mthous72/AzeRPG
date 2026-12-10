@@ -5,6 +5,8 @@ import '../services/campaign_settings_randomizer.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/settings/campaign_settings_form.dart';
 import '../services/settings/default_prompt_settings_store.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'randomize_settings_dialog.dart';
 import 'widgets/campaign_model_fields.dart';
 import 'widgets/messages.dart';
@@ -133,101 +135,102 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    const title = 'Campaign settings';
     if (_loading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Campaign settings')),
-        body: const Center(child: CircularProgressIndicator()),
+      return const OpenBook.pages(
+        title: title,
+        left: [Center(child: CircularProgressIndicator())],
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text('Campaign settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Default settings for new campaigns. Protected engine and safety instructions remain active.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          if (!_canStore) ...[
-            const SizedBox(height: 8),
-            const ErrorText(
-              _notStoredMessage,
-              key: Key('settings-not-stored'),
-            ),
-          ],
-          const SizedBox(height: 8),
-          ListenableBuilder(
-            listenable: _form,
-            builder: (context, _) => Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _randomize,
-                  icon: const Icon(Icons.casino_outlined),
-                  label: const Text('Randomize settings'),
-                ),
-                if (_form.canUndoRandomize)
-                  TextButton(
-                    onPressed: _form.undoRandomize,
-                    child: const Text('Undo randomize'),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _form.storyTone,
-            decoration: const InputDecoration(
-              labelText: 'Story and tone',
-              hintText: 'Quiet, adventurous, dramatic...',
-            ),
-            maxLines: 3,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _form.worldRules,
-            decoration: const InputDecoration(
-              labelText: 'World rules',
-              hintText: 'Magic has a cost...',
-            ),
-            maxLines: 4,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _form.customInstructions,
-            decoration: const InputDecoration(
-              labelText: 'Custom system instructions',
-              hintText: 'Favor meaningful NPC reactions...',
-            ),
-            maxLines: 5,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _form.contentBoundaries,
-            decoration: const InputDecoration(
-              labelText: 'Content boundaries',
-              hintText: 'Themes to avoid or handle carefully...',
-            ),
-            maxLines: 4,
-          ),
-          const SizedBox(height: 12),
-          CampaignModelFields(form: _form, catalog: widget.models),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.save),
-            label: const Text('Save settings'),
-          ),
-          OutlinedButton(
-            onPressed: _preview,
-            child: const Text('Preview director context'),
-          ),
-          TextButton(
-            onPressed: _form.reset,
-            child: const Text('Reset campaign settings'),
+    return OpenBook.pages(
+      title: title,
+      left: [
+        Text(
+          'Default settings for new campaigns. Protected engine and safety instructions remain active.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        if (!_canStore) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          const ErrorText(
+            _notStoredMessage,
+            key: Key('settings-not-stored'),
           ),
         ],
-      ),
+        const SizedBox(height: StorybookSpacing.small),
+        ListenableBuilder(
+          listenable: _form,
+          builder: (context, _) => Wrap(
+            spacing: StorybookSpacing.small,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _randomize,
+                icon: const Icon(Icons.casino_outlined),
+                label: const Text('Randomize settings'),
+              ),
+              if (_form.canUndoRandomize)
+                TextButton(
+                  onPressed: _form.undoRandomize,
+                  child: const Text('Undo randomize'),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: StorybookSpacing.page),
+        TextField(
+          controller: _form.storyTone,
+          decoration: const InputDecoration(
+            labelText: 'Story and tone',
+            hintText: 'Quiet, adventurous, dramatic...',
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: StorybookSpacing.medium),
+        TextField(
+          controller: _form.worldRules,
+          decoration: const InputDecoration(
+            labelText: 'World rules',
+            hintText: 'Magic has a cost...',
+          ),
+          maxLines: 4,
+        ),
+        const SizedBox(height: StorybookSpacing.medium),
+        TextField(
+          controller: _form.customInstructions,
+          decoration: const InputDecoration(
+            labelText: 'Custom system instructions',
+            hintText: 'Favor meaningful NPC reactions...',
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: StorybookSpacing.medium),
+        TextField(
+          controller: _form.contentBoundaries,
+          decoration: const InputDecoration(
+            labelText: 'Content boundaries',
+            hintText: 'Themes to avoid or handle carefully...',
+          ),
+          maxLines: 4,
+        ),
+        // Separates the prompts from the model when they share one page.
+        const SizedBox(height: StorybookSpacing.medium),
+      ],
+      right: [
+        CampaignModelFields(form: _form, catalog: widget.models),
+        const SizedBox(height: StorybookSpacing.large),
+        FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.save),
+          label: const Text('Save settings'),
+        ),
+        OutlinedButton(
+          onPressed: _preview,
+          child: const Text('Preview director context'),
+        ),
+        TextButton(
+          onPressed: _form.reset,
+          child: const Text('Reset campaign settings'),
+        ),
+      ],
     );
   }
 }

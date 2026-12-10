@@ -2,6 +2,7 @@
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/services/campaign_settings_randomizer.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -330,6 +331,46 @@ void main() {
       expect(stored.worldRules, expected.worldRules);
       expect(stored.contentBoundaries, 'No horror.');
       expect(stored.customInstructions, 'Keep it short.');
+    });
+  });
+
+  group('slip', () {
+    testWidgets('the randomize dialog fits a phone at large text',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: CampaignSettingsPage(onSave: (_) {}, newSeed: () => 101),
+      ));
+      await tester.pumpAndSettle();
+
+      final randomize = find.text('Randomize settings');
+      await tester.scrollUntilVisible(randomize, 200,
+          maxScrolls: 200,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('open-book-page-0')),
+                  matching: find.byType(Scrollable))
+              .first);
+      await tester.pumpAndSettle();
+      await tester.tap(randomize);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Randomize campaign settings'), findsOneWidget);
+
+      final apply = find.text('Apply');
+      await tester.ensureVisible(apply);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(apply);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Randomize campaign settings'), findsNothing);
+      expect(find.textContaining('seed 101'), findsOneWidget);
     });
   });
 }

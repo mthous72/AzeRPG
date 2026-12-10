@@ -84,6 +84,14 @@ ThemeData _theme(ColorScheme colors, StorybookArt art) => ThemeData(
           side: BorderSide(color: colors.outlineVariant),
         ),
       ),
+      // Fields are inked boxes on the page (#340). Colours come from the
+      // scheme: outline, primary when focused, error.
+      inputDecorationTheme: const InputDecorationThemeData(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(StorybookRadii.small),
+        ),
+        alignLabelWithHint: true,
+      ),
       extensions: [art],
     );
 

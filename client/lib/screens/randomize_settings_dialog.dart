@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_settings_randomizer.dart';
+import '../theme/storybook_theme.dart';
 import 'widgets/messages.dart';
 
 /// Proposes randomized campaign settings for review.
@@ -125,7 +126,7 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
                 'boundaries and custom instructions are never changed, and '
                 'options that touch your boundaries are skipped.',
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: StorybookSpacing.small),
               for (final section in RandomizerSection.values)
                 CheckboxListTile(
                   key: Key('randomize-section-${section.name}'),
@@ -136,7 +137,7 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
                 ),
               if (nothingSelected)
                 const ErrorText('Choose at least one section.'),
-              const SizedBox(height: 8),
+              const SizedBox(height: StorybookSpacing.small),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -154,14 +155,14 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
                       onSubmitted: (_) => _useSeed(),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: StorybookSpacing.small),
                   TextButton(
                     onPressed: nothingSelected ? null : _useSeed,
                     child: const Text('Use seed'),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: StorybookSpacing.page),
               TextField(
                 key: const Key('randomize-story'),
                 controller: _storyController,
@@ -169,7 +170,7 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
                 decoration: const InputDecoration(labelText: 'Story and tone'),
                 maxLines: 6,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: StorybookSpacing.medium),
               TextField(
                 key: const Key('randomize-world'),
                 controller: _worldController,

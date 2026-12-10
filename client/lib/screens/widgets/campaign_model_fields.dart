@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/campaign_prompt_settings.dart';
 import '../../services/openrouter_model_catalog.dart';
 import '../../services/settings/campaign_settings_form.dart';
+import '../../theme/storybook_theme.dart';
 import 'model_picker.dart';
 
 /// A campaign's model, temperature and maximum output tokens, in [form]'s
@@ -37,7 +38,7 @@ class CampaignModelFields extends StatelessWidget {
                 helperText: 'Leave a model field blank to use the default.',
               ),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: StorybookSpacing.medium),
           TextField(
             controller: form.temperature,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -46,7 +47,7 @@ class CampaignModelFields extends StatelessWidget {
               hintText: 'Default ($defaultTemperature)',
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: StorybookSpacing.medium),
           TextField(
             controller: form.maxOutputTokens,
             keyboardType: TextInputType.number,

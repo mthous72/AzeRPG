@@ -4,6 +4,7 @@ import '../../services/campaign_prompt_settings.dart';
 import '../../services/openrouter_client.dart';
 import '../../services/openrouter_model_catalog.dart';
 import '../../services/openrouter_models.dart';
+import '../../theme/storybook_theme.dart';
 import 'messages.dart';
 
 const _noKeyMessage =
@@ -137,13 +138,13 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
           ),
         if (_loading)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.symmetric(vertical: StorybookSpacing.small),
             child: Text("Loading OpenRouter's model list..."),
           ),
         if (_error case final error?) ErrorText(error),
-        const SizedBox(height: 8),
+        const SizedBox(height: StorybookSpacing.small),
         Wrap(
-          spacing: 8,
+          spacing: StorybookSpacing.small,
           children: [
             OutlinedButton.icon(
               onPressed: list == null || _loading ? null : _choose,
@@ -225,68 +226,93 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(
+              StorybookSpacing.page,
+              StorybookSpacing.page,
+              StorybookSpacing.page,
+              StorybookSpacing.small),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Choose a model', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('model-search'),
-                controller: _query,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Search models',
-                  prefixIcon: Icon(Icons.search),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${_list.models.length} models, updated $fetched. '
-                      'Prices are per million tokens.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: _refreshing ? null : _refresh,
-                    icon: const Icon(Icons.refresh),
-                    label: Text(_refreshing ? 'Refreshing...' : 'Refresh list'),
-                  ),
-                ],
-              ),
-              if (_error case final error?) ErrorText(error),
+              // The heading, search and note scroll with the list, so the
+              // picker fits a phone at large text (#340); the list stays
+              // lazy.
               Flexible(
-                child: ListView.builder(
+                child: CustomScrollView(
                   shrinkWrap: true,
-                  itemCount: matches.length + 1,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return ListTile(
-                        title: const Text('Use the default model'),
-                        subtitle: const Text(defaultModel),
-                        selected: widget.selected == null,
-                        onTap: () => Navigator.of(context).pop(''),
-                      );
-                    }
-                    final model = matches[index - 1];
-                    return _ModelTile(
-                      model: model,
-                      selected: model.id == widget.selected,
-                      expensive:
-                          model.isExpensive(outputTokens: widget.outputTokens),
-                      onTap: () => Navigator.of(context).pop(model.id),
-                    );
-                  },
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Choose a model',
+                              style: theme.textTheme.titleLarge),
+                          const SizedBox(height: StorybookSpacing.medium),
+                          TextField(
+                            key: const Key('model-search'),
+                            controller: _query,
+                            onChanged: (_) => setState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Search models',
+                              prefixIcon: Icon(Icons.search),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          // Wraps, so Refresh drops below the note when the
+                          // two do not fit on one line.
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${_list.models.length} models, updated '
+                                '$fetched. Prices are per million tokens.',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              TextButton.icon(
+                                onPressed: _refreshing ? null : _refresh,
+                                icon: const Icon(Icons.refresh),
+                                label: Text(_refreshing
+                                    ? 'Refreshing...'
+                                    : 'Refresh list'),
+                              ),
+                            ],
+                          ),
+                          if (_error case final error?) ErrorText(error),
+                        ],
+                      ),
+                    ),
+                    SliverList.builder(
+                      itemCount: matches.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return ListTile(
+                            title: const Text('Use the default model'),
+                            subtitle: const Text(defaultModel),
+                            selected: widget.selected == null,
+                            onTap: () => Navigator.of(context).pop(''),
+                          );
+                        }
+                        final model = matches[index - 1];
+                        return _ModelTile(
+                          model: model,
+                          selected: model.id == widget.selected,
+                          expensive: model.isExpensive(
+                              outputTokens: widget.outputTokens),
+                          onTap: () => Navigator.of(context).pop(model.id),
+                        );
+                      },
+                    ),
+                    if (matches.isEmpty)
+                      const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.all(StorybookSpacing.small),
+                          child: Text('No models match the search.'),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (matches.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text('No models match the search.'),
-                ),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
@@ -318,19 +344,27 @@ class _ModelTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tag = model.isFree
+        ? _Tag('Free', color: colors.primary)
+        : expensive
+            ? _Tag('Expensive', color: colors.error, icon: Icons.warning_amber)
+            : null;
     return ListTile(
       key: Key('model-${model.id}'),
       title: Text(model.name),
-      subtitle: Text('${model.id}\n${priceLine(model)}'),
+      // The tag follows the price line, not the trailing slot, so a wide
+      // tag at large text flows onto its own line (#340).
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${model.id}\n${priceLine(model)}'),
+          if (tag != null) Wrap(children: [tag]),
+        ],
+      ),
       isThreeLine: true,
       selected: selected,
       onTap: onTap,
-      trailing: model.isFree
-          ? _Tag('Free', color: colors.primary)
-          : expensive
-              ? _Tag('Expensive',
-                  color: colors.error, icon: Icons.warning_amber)
-              : null,
     );
   }
 }
@@ -350,7 +384,9 @@ class _Tag extends StatelessWidget {
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 4),
           ],
-          Text(label, style: TextStyle(color: color)),
+          // Flexible lets the label wrap at large text sizes instead of
+          // running past the row.
+          Flexible(child: Text(label, style: TextStyle(color: color))),
         ],
       );
 }

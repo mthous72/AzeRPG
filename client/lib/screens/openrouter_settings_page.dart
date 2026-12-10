@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/openrouter_connection_controller.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'widgets/messages.dart';
 
 class OpenRouterSettingsPage extends StatefulWidget {
@@ -81,74 +83,73 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    const title = 'OpenRouter settings';
     if (!_loaded) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('OpenRouter settings')),
-        body: const Center(child: CircularProgressIndicator()),
+      return const OpenBook.pages(
+        title: title,
+        left: [Center(child: CircularProgressIndicator())],
       );
     }
 
     final isTesting = widget.controller.status == OpenRouterKeyStatus.testing;
     final isConfigured = widget.controller.hasKey;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('OpenRouter settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Your key is stored on this device using platform secure storage '
-            'and is sent only to OpenRouter.',
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _keyController,
-            obscureText: _obscureKey,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: InputDecoration(
-              labelText: isConfigured
-                  ? 'Replace OpenRouter key'
-                  : 'OpenRouter API key',
-              suffixIcon: IconButton(
-                tooltip: _obscureKey ? 'Reveal key' : 'Hide key',
-                icon: Icon(
-                  _obscureKey ? Icons.visibility : Icons.visibility_off,
-                ),
-                onPressed: () => setState(() => _obscureKey = !_obscureKey),
+    return OpenBook.pages(
+      title: title,
+      left: [
+        const Text(
+          'Your key is stored on this device using platform secure storage '
+          'and is sent only to OpenRouter.',
+        ),
+        const SizedBox(height: StorybookSpacing.page),
+        TextField(
+          controller: _keyController,
+          obscureText: _obscureKey,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            labelText:
+                isConfigured ? 'Replace OpenRouter key' : 'OpenRouter API key',
+            suffixIcon: IconButton(
+              tooltip: _obscureKey ? 'Reveal key' : 'Hide key',
+              icon: Icon(
+                _obscureKey ? Icons.visibility : Icons.visibility_off,
               ),
+              onPressed: () => setState(() => _obscureKey = !_obscureKey),
             ),
           ),
-          const SizedBox(height: 12),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _keyController,
-            builder: (context, value, _) => FilledButton(
-              onPressed: value.text.trim().isEmpty ? null : _save,
-              child: const Text('Save key'),
-            ),
+        ),
+        const SizedBox(height: StorybookSpacing.medium),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _keyController,
+          builder: (context, value, _) => FilledButton(
+            onPressed: value.text.trim().isEmpty ? null : _save,
+            child: const Text('Save key'),
           ),
-          OutlinedButton(
-            onPressed: !isConfigured || isTesting ? null : _test,
-            child: isTesting
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Test connection'),
-          ),
-          TextButton(
-            onPressed: !isConfigured || isTesting ? null : _delete,
-            child: const Text('Delete key'),
-          ),
-          if (widget.controller.errorMessage case final error?)
-            ErrorText(error),
-          const SizedBox(height: 16),
-          const Text(
-            'Browser storage provides weaker protection than Android Keystore or native credential vaults.',
-          ),
-        ],
-      ),
+        ),
+        OutlinedButton(
+          onPressed: !isConfigured || isTesting ? null : _test,
+          child: isTesting
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Test connection'),
+        ),
+        TextButton(
+          onPressed: !isConfigured || isTesting ? null : _delete,
+          child: const Text('Delete key'),
+        ),
+        if (widget.controller.errorMessage case final error?) ErrorText(error),
+        // Separates the form from the storage note when they share one page.
+        const SizedBox(height: StorybookSpacing.page),
+      ],
+      right: const [
+        Text(
+          'Browser storage provides weaker protection than Android Keystore or native credential vaults.',
+        ),
+      ],
     );
   }
 }
