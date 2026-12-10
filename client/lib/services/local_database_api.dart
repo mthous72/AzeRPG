@@ -72,14 +72,18 @@ abstract final class EngineTables {
 }
 
 /// The engine state a snapshot keeps, so that a restore can put it back:
-/// the latest outline, and every NPC's and character's state. Journal
-/// entries are not copied; a restore removes those of the turns it removes.
+/// the latest outline, the outline in play when that is an earlier
+/// version, and every NPC's and character's state. Journal entries are not
+/// copied; a restore removes those of the turns it removes.
 ///
-/// Earlier outline versions are not copied either. They are history and do
-/// not change, so a restore only removes the versions made afterwards.
+/// Other outline versions are not copied. They are history and do not
+/// change, so a restore only removes the versions made afterwards. The
+/// outline in play does change, as turns finish its beats, and a newer
+/// draft does not stop that: so it is kept as well.
 class SnapshotState {
   const SnapshotState({
     this.outline,
+    this.approvedOutline,
     this.npcStates = const [],
     this.mechanicalStates = const [],
   });
@@ -96,12 +100,13 @@ class SnapshotState {
               if (row is Map && row['id'] is String)
                 Map<String, dynamic>.from(row),
         ];
-    final outline = state['outline'];
+    Map<String, dynamic>? outline(Object? row) =>
+        row is Map && row['id'] is String && row['version'] is int
+            ? Map<String, dynamic>.from(row)
+            : null;
     return SnapshotState(
-      outline:
-          outline is Map && outline['id'] is String && outline['version'] is int
-              ? Map<String, dynamic>.from(outline)
-              : null,
+      outline: outline(state['outline']),
+      approvedOutline: outline(state['approved_outline']),
       npcStates: rows(state['npc_states']),
       mechanicalStates: rows(state['mechanical_states']),
     );
@@ -109,6 +114,17 @@ class SnapshotState {
 
   /// The row of the latest outline, or null when there is no outline.
   final Map<String, dynamic>? outline;
+
+  /// The row of the outline in play (the latest accepted version) when it
+  /// is not [outline], or else null. A snapshot taken before turns could
+  /// move an outline has none.
+  final Map<String, dynamic>? approvedOutline;
+
+  /// The outline rows a restore puts back.
+  List<Map<String, dynamic>> get outlines => [
+        if (approvedOutline case final row?) row,
+        if (outline case final row?) row,
+      ];
 
   /// The rows of `npc_states`.
   final List<Map<String, dynamic>> npcStates;
@@ -122,6 +138,7 @@ class SnapshotState {
   /// The value of a snapshot's `state`.
   Map<String, dynamic> toJson() => {
         'outline': outline,
+        'approved_outline': approvedOutline,
         'npc_states': npcStates,
         'mechanical_states': mechanicalStates,
       };

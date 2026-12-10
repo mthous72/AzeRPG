@@ -52,8 +52,10 @@ also holds what the engine recorded for it: `proposed_updates` (the model's prop
 an `id`), `applied_update_ids` (those that changed the NPC's state) and `created_at`. A turn that
 applies a proposal writes the NPC's `npc_states` row in the same transaction.
 
-A snapshot keeps the engine state as its turn left it, in `state`: the latest outline and every
-NPC and mechanical state row. Restoring a snapshot removes the later turns, their snapshots and
+A snapshot keeps the engine state as its turn left it, in `state`: the latest outline
+(`outline`), the approved outline when it is an earlier version (`approved_outline`), and every
+NPC and mechanical state row. A direct turn that finishes a beat writes the approved outline's
+row in the turn's own transaction, so the snapshot holds the outline as that turn left it. Restoring a snapshot removes the later turns, their snapshots and
 journal entries, and the outline versions made since, and puts the kept rows back. A snapshot
 taken before v4 has no `state`: the campaign had no engine state then, so restoring it clears
 the engine state. Migrating from v3 adds the tables and changes no existing row.

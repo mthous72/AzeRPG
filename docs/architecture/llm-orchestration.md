@@ -22,6 +22,8 @@ Default quality-oriented turn flow:
 
 In backend mode a turn's prompt holds, in order: the protected layers as a system message; the campaign and character context; the earlier turns; and the player's action. The last three are separate user messages. The earlier turns are the latest 8 quoted in full, and a recap of older ones, within a budget of about 3,000 tokens (`backend/app/engine/turn_history.py`). The prompt preview shows the same messages.
 
+Step 10 runs on the device in direct mode: the model proposes that the active beat is finished, and the engine checks the proposal, finishes the beat and activates the next one (`client/lib/engine/src/outline_progress.dart`; see [Turns on the device](../platform-support.md#turns-on-the-device)). The backend does not move the outline.
+
 An outline is generated in one request, apart from the turn flow. On the device, direct mode sends the outline instructions and reply format as the system message and the campaign and brief as user content, then the engine checks the reply and builds the outline from it (`client/lib/engine/src/outline_reply.dart`; see [Outlines on the device](../platform-support.md#outlines-on-the-device)). Offline mode and the backend use the template outline.
 
 Prompt layers are labeled, ordered, versioned, and independently testable. Campaign custom instructions are additive by default and cannot replace protected engine, rules, or safety layers.

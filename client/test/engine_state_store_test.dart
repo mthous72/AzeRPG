@@ -247,6 +247,67 @@ void main() {
             (await state.npcState(otherCampaign, npcId))?.goals, ['Untouched']);
       });
 
+      test('a snapshot keeps the outline in play under a newer draft',
+          () async {
+        final accepted = outline().copyWith({'review_status': 'accepted'});
+        await state.saveOutline(accepted);
+        await play(1);
+        expect(
+            SnapshotState.of(
+                    (await database.listCampaignItems('snapshots', campaignId))
+                        .single)
+                .approvedOutline,
+            isNull,
+            reason: 'the latest outline is the one in play');
+
+        await state.saveOutline(outline(version: 2, brief: 'A draft.'));
+        await play(2);
+        // Turns move the outline in play on after the snapshot is taken.
+        await play(3, engineRows: [
+          EngineStateStore.outlineRow(
+              accepted.copyWith({'brief': 'Moved on by a turn.'})),
+        ]);
+        final kept = SnapshotState.of(
+            (await database.listCampaignItems('snapshots', campaignId))[1]);
+        expect(kept.outlineVersion, 2);
+        expect(kept.approvedOutline?['version'], 1);
+
+        await restoreTo(2);
+
+        final versions = await state.outlines(campaignId);
+        expect([for (final draft in versions) draft.version], [1, 2]);
+        expect(versions.first.json, accepted.json);
+        expect(versions.last.brief, 'A draft.');
+        expect((await state.approvedOutline(campaignId))?.json, accepted.json);
+      });
+
+      test('a snapshot from before turns moved outlines is still restored',
+          () async {
+        final accepted = outline().copyWith({'review_status': 'accepted'});
+        await state.saveOutline(accepted);
+        await state.saveOutline(outline(version: 2));
+        await play(1);
+        // As the app wrote it before: a state with no `approved_outline`.
+        final snapshot =
+            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final old = Map<String, dynamic>.from(snapshot['state'] as Map)
+          ..remove('approved_outline');
+        await database.put(
+            'snapshots', snapshot['id'] as String, {...snapshot, 'state': old});
+        await play(2,
+            engineRows: [EngineStateStore.outlineRow(outline(version: 3))]);
+
+        await restoreTo(1);
+
+        expect([
+          for (final draft in await state.outlines(campaignId)) draft.version
+        ], [
+          1,
+          2
+        ]);
+        expect((await state.approvedOutline(campaignId))?.json, accepted.json);
+      });
+
       test('a restore keeps earlier outline versions', () async {
         await state.saveOutline(outline());
         await state.saveOutline(outline(version: 2));
@@ -329,6 +390,10 @@ void main() {
       'text',
       <String, dynamic>{},
       {'outline': 'x', 'npc_states': 5, 'mechanical_states': null},
+      {'approved_outline': 'x'},
+      {
+        'approved_outline': {'id': 'c:1'},
+      },
       {
         'outline': {'id': 'c:1'},
         'npc_states': [
@@ -339,12 +404,15 @@ void main() {
     ]) {
       final read = SnapshotState.of({'state': state});
       expect(read.outline, isNull);
+      expect(read.approvedOutline, isNull);
+      expect(read.outlines, isEmpty);
       expect(read.outlineVersion, 0);
       expect(read.npcStates, isEmpty);
       expect(read.mechanicalStates, isEmpty);
     }
     expect(SnapshotState.of(null).toJson(), {
       'outline': null,
+      'approved_outline': null,
       'npc_states': <Object>[],
       'mechanical_states': <Object>[],
     });

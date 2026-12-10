@@ -17,6 +17,19 @@ export '../engine_campaign.dart' show enginePromptSettings;
 /// A turn is played in three steps: [loadCampaign], then for a turn that
 /// calls a model [prompt], then [save] with the whole reply.
 class DeviceTurnEngine {
+  /// What the player is told when a turn finished [finished] and play
+  /// moved to [next], or to the end of the outline when [next] is null.
+  static String beatSummary(Beat finished, OutlinePosition? next) {
+    final what = switch (finished.status) {
+      BeatStatus.completed => 'Beat completed',
+      BeatStatus.skipped => 'Beat skipped',
+      _ => 'Beat no longer possible',
+    };
+    final then =
+        next == null ? 'The outline is finished.' : 'Next: ${next.beat.title}';
+    return '$what: ${finished.title}. $then';
+  }
+
   DeviceTurnEngine(this._store, {this.env = const EngineEnv()});
 
   /// The campaign is not in the local database.
@@ -55,12 +68,14 @@ class DeviceTurnEngine {
   /// campaign and its two characters, the active scene and beat, the
   /// earlier turns and [playerInput]. The scene and beat are where the
   /// campaign's approved outline is (see `outlinePosition`); a campaign
-  /// with no approved outline has none.
+  /// with no approved outline has none. When a beat is active the prompt
+  /// also asks the model to say when the beat is finished, and the result
+  /// names that beat: pass it to [save].
   ///
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
   /// gone, [campaignInvalid] when stored data cannot be read.
-  Future<TurnPrompt> prompt({
+  Future<DeviceTurnPrompt> prompt({
     required Campaign campaign,
     required List<Map<String, dynamic>> existing,
     required String playerInput,
@@ -80,29 +95,39 @@ class DeviceTurnEngine {
             sx5Instructions: sx5Instructions,
             scene: position?.scene,
             beat: position?.beat,
+            beatProgress: true,
             env: env,
           );
         } on TurnContextError catch (error) {
           throw TurnStreamException(error.message,
               requestId: trace.requestId, code: error.code);
         }
-        return context.turnPrompt(
+        final prompt = context.turnPrompt(
           playerInput,
           model: effectiveModelSettings(campaign, defaults: defaults),
           history: TurnHistory.fromTurns(campaign, _history(campaign, existing),
               env: env),
         );
+        final beat = position?.beat;
+        return DeviceTurnPrompt(prompt.messages, prompt.model,
+            beatId: beat?.status == BeatStatus.active ? beat?.id : null);
       });
 
   /// Saves the turn [id] of [campaign] from the model's whole reply, [raw],
   /// of which the player saw [shown]. The reply's NPC state proposals are
   /// validated and applied, and the new state is saved in the turn's own
-  /// transaction. Returns how many proposals were applied.
+  /// transaction.
+  ///
+  /// [beatId] is the active beat the turn's prompt named
+  /// ([DeviceTurnPrompt.beatId]). A proposal to finish it moves the
+  /// approved outline on (see `advanceOutline`), saved in the same
+  /// transaction. A beat proposal that may not be applied is left out and
+  /// the turn is still saved: the story the player read stands either way.
   ///
   /// Throws a [TurnStreamException] and saves nothing when the reply cannot
-  /// be read (`model_invalid_output`), a proposal may not be applied
+  /// be read (`model_invalid_output`), an NPC proposal may not be applied
   /// (`model_invalid_update`) or the turn is not acceptable ([turnInvalid]).
-  Future<int> save({
+  Future<SavedTurn> save({
     required Campaign campaign,
     required List<Map<String, dynamic>> existing,
     required String id,
@@ -110,6 +135,7 @@ class DeviceTurnEngine {
     required String raw,
     required String shown,
     required TurnTrace trace,
+    String? beatId,
   }) async {
     final AppliedTurn applied;
     try {
@@ -133,11 +159,18 @@ class DeviceTurnEngine {
           requestId: trace.requestId, code: turnInvalid);
     }
     final turn = applied.turn;
-    final appliedIds = turn.appliedUpdateIds;
+    final npcIds = turn.appliedUpdateIds;
+    final advance = await _advance(turn, beatId);
+    final appliedIds = [
+      ...npcIds,
+      if (advance?.appliedId case final id?) id,
+    ];
     final engineRows = <LocalRow>[
-      if (appliedIds.isNotEmpty)
+      if (npcIds.isNotEmpty)
         EngineStateStore.npcStateRow(
             campaign.id, applied.campaign.primaryNpcState!),
+      if (advance != null && advance.changed)
+        EngineStateStore.outlineRow(advance.outline),
     ];
     final engineTurn = <String, dynamic>{
       'proposed_updates': [
@@ -163,7 +196,35 @@ class DeviceTurnEngine {
       engineRows: engineRows,
       engineTurn: engineTurn,
     );
-    return appliedIds.length;
+    trace.beatAdvanced = advance?.changed ?? false;
+    trace.beatProposalsRejected = advance?.rejected.length ?? 0;
+    return SavedTurn(
+      stateUpdates: npcIds.length,
+      finishedBeat: advance?.finished,
+      next: advance?.next,
+      rejectedBeatProposals: [
+        for (final rejected in advance?.rejected ?? const []) rejected.problem,
+      ],
+    );
+  }
+
+  /// What [turn]'s beat proposals do to the approved outline, or null when
+  /// it has none or there is no outline to move.
+  Future<OutlineAdvance?> _advance(Turn turn, String? beatId) async {
+    if (!turn.proposedUpdates
+        .any((proposal) => proposal.type == beatTransitionProposal)) {
+      return null;
+    }
+    final OutlineDraft? outline;
+    try {
+      outline = await _store.engineState.approvedOutline(turn.campaignId);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+    if (outline == null) return null;
+    return advanceOutline(outline, turn, offeredBeatId: beatId, env: env);
   }
 
   /// Where [campaignId] is in its approved outline, as the player is shown
@@ -239,3 +300,42 @@ class DeviceTurnEngine {
 
 /// [value] as stored text, or ''.
 String _text(Object? value) => value is String ? value : '';
+
+/// A turn's prompt, and the active beat it asked the model about.
+class DeviceTurnPrompt extends TurnPrompt {
+  const DeviceTurnPrompt(super.messages, super.model, {this.beatId});
+
+  /// The beat the prompt named as active and asked the model to say is
+  /// finished, or null when the campaign has no active beat.
+  final String? beatId;
+}
+
+/// What saving a turn changed.
+class SavedTurn {
+  const SavedTurn({
+    this.stateUpdates = 0,
+    this.finishedBeat,
+    this.next,
+    this.rejectedBeatProposals = const [],
+  });
+
+  /// How many proposals changed the NPC's state.
+  final int stateUpdates;
+
+  /// The beat the turn finished, in its new status, or null.
+  final Beat? finishedBeat;
+
+  /// Where play goes after [finishedBeat], or null at the outline's end.
+  final OutlinePosition? next;
+
+  /// Why each beat proposal that was left out was refused.
+  final List<String> rejectedBeatProposals;
+
+  /// What the player is told the turn changed.
+  List<String> get summaries => [
+        if (DeviceTurnEngine.outcomeSummary(stateUpdates) case final summary?)
+          summary,
+        if (finishedBeat case final beat?)
+          DeviceTurnEngine.beatSummary(beat, next),
+      ];
+}

@@ -164,6 +164,8 @@ class TurnStreamClient {
           'retry': attempt > 1,
           'replayed': trace.replayed,
           'chunks': trace.events,
+          'beat_advanced': trace.beatAdvanced,
+          'beat_proposals_rejected': trace.beatProposalsRejected,
           'duration_ms': stopwatch.elapsedMilliseconds,
           if (errorType != null) 'error_type': errorType,
         },

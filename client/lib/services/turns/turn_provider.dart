@@ -78,6 +78,12 @@ class TurnTrace {
   int? httpStatus;
   int events = 0;
   bool replayed = false;
+
+  /// Whether the turn finished the campaign's active beat.
+  bool beatAdvanced = false;
+
+  /// How many of the model's beat proposals the engine refused.
+  int beatProposalsRejected = 0;
 }
 
 /// Where one provider mode's turns are generated and kept.
