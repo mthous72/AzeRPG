@@ -1,0 +1,268 @@
+/// Hit points and conditions changed by turns: the model proposes damage,
+/// healing or a condition for a character, and the engine checks the
+/// proposal and applies it with `MechanicalStateEngine`, which records it
+/// in the character's audit history.
+///
+/// The backend applies no mechanical change in a turn (ADR-009: new engine
+/// features are built here), so this has no parity fixtures.
+library;
+
+import 'errors.dart';
+import 'mechanics.dart';
+import 'models.dart';
+import 'py_text.dart';
+import 'schema.dart';
+
+/// The proposal type that changes a character's hit points or conditions.
+const mechanicalChangeProposal = 'mechanical_change';
+
+/// Who a mechanical proposal names: the player's character or the
+/// campaign's primary NPC.
+abstract final class MechanicalTarget {
+  static const player = 'player';
+  static const npc = 'npc';
+  static const values = [player, npc];
+}
+
+/// The most hit points one proposal may take or give.
+const maxHitPointChange = 1000;
+
+/// The longest condition a proposal may name.
+const maxConditionLength = 100;
+
+/// The most mechanical proposals one turn may apply. Any after them are
+/// left out.
+const maxMechanicalChanges = 8;
+
+/// The reason recorded for a proposal that gives none.
+const defaultMechanicalReason = 'accepted turn outcome';
+
+/// One character's mechanical state as a turn sees it.
+class MechanicalCharacter {
+  const MechanicalCharacter({
+    required this.characterId,
+    required this.name,
+    required this.state,
+  });
+
+  final String characterId;
+  final String name;
+  final MechanicalState state;
+
+  MechanicalCharacter withState(MechanicalState state) =>
+      MechanicalCharacter(characterId: characterId, name: name, state: state);
+
+  /// The character's hit points and conditions in a few words, such as
+  /// `7 of 10 hit points; poisoned`, or `no hit points recorded`.
+  String get summary {
+    final current = state.hitPointsCurrent;
+    final maximum = state.hitPointsMaximum;
+    final hitPoints = current == null
+        ? 'no hit points recorded'
+        : maximum == null
+            ? '$current hit points'
+            : '$current of $maximum hit points';
+    final conditions = state.conditions;
+    return conditions.isEmpty
+        ? '$hitPoints; no conditions'
+        : '$hitPoints; ${conditions.join(', ')}';
+  }
+}
+
+/// Added to the engine's instructions so the model knows each character's
+/// hit points and conditions, and how to change them.
+String mechanicsInstructions({
+  required MechanicalCharacter player,
+  required MechanicalCharacter npc,
+}) =>
+    'Current state, kept by the engine:\n'
+    '- ${player.name} (the player character): ${player.summary}\n'
+    '- ${npc.name} (the NPC): ${npc.summary}\n'
+    'When this turn\'s narration hurts, heals or changes the condition of either of them, add one proposal for each change:\n'
+    '{"type": "mechanical_change", "updates": {"character": "player" or "npc", "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
+    '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
+    'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
+    'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.';
+
+/// A mechanical proposal the engine did not apply, and why.
+class RejectedMechanicalProposal {
+  const RejectedMechanicalProposal(this.proposal, this.problem);
+
+  final TurnProposal proposal;
+
+  /// For logs: it never holds the model's own text.
+  final String problem;
+}
+
+/// One change a turn made, in words the player is shown.
+class MechanicalOutcome {
+  const MechanicalOutcome(this.target, this.summary);
+
+  /// One of [MechanicalTarget.values].
+  final String target;
+  final String summary;
+}
+
+/// What a turn's mechanical proposals did.
+class MechanicalResult {
+  const MechanicalResult({
+    required this.characters,
+    this.changed = const {},
+    this.appliedIds = const [],
+    this.outcomes = const [],
+    this.rejected = const [],
+  });
+
+  /// Each character after the turn, by [MechanicalTarget].
+  final Map<String, MechanicalCharacter> characters;
+
+  /// The targets whose state the turn changed.
+  final Set<String> changed;
+
+  /// The IDs of the proposals that changed a state, in order.
+  final List<String> appliedIds;
+
+  final List<MechanicalOutcome> outcomes;
+  final List<RejectedMechanicalProposal> rejected;
+}
+
+/// The characters after [turn]'s mechanical proposals.
+///
+/// [characters] holds each character by [MechanicalTarget]. Each proposal
+/// is checked and applied in order, recorded in the character's audit
+/// history with its source and reason. A proposal that may not be applied
+/// is returned in [MechanicalResult.rejected] and the others still apply:
+/// this never throws for a bad proposal, so the turn can still be saved.
+/// A proposal that changes nothing, such as adding a condition the
+/// character already has, is neither applied nor rejected. Proposals of
+/// other types are ignored.
+MechanicalResult applyMechanicalProposals(
+  Turn turn,
+  Map<String, MechanicalCharacter> characters, {
+  EngineEnv env = const EngineEnv(),
+}) {
+  final current = Map.of(characters);
+  final changed = <String>{};
+  final applied = <String>[];
+  final outcomes = <MechanicalOutcome>[];
+  final rejected = <RejectedMechanicalProposal>[];
+  for (final proposal in turn.proposedUpdates) {
+    if (proposal.type != mechanicalChangeProposal) continue;
+    if (applied.length >= maxMechanicalChanges) {
+      rejected.add(RejectedMechanicalProposal(proposal, 'too many in a turn'));
+      continue;
+    }
+    try {
+      final (target, change) = _read(proposal, current);
+      final before = current[target]!;
+      final after = MechanicalStateEngine(env: env).apply(before.state, change);
+      // Healing at full health, damage at 0, or a condition already so.
+      final unchanged = change.condition == null
+          ? after.hitPointsCurrent == before.state.hitPointsCurrent
+          : (after.json['audit_history'] as List).length ==
+              (before.state.json['audit_history'] as List).length;
+      if (unchanged) continue;
+      current[target] = before.withState(after);
+      changed.add(target);
+      applied.add(proposal.id);
+      outcomes.add(MechanicalOutcome(target, _describe(before, after, change)));
+    } on _Rejection catch (rejection) {
+      rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
+    } on EngineValueError {
+      rejected.add(RejectedMechanicalProposal(proposal, 'not a valid change'));
+    }
+  }
+  return MechanicalResult(
+    characters: current,
+    changed: changed,
+    appliedIds: applied,
+    outcomes: outcomes,
+    rejected: rejected,
+  );
+}
+
+class _Rejection implements Exception {
+  const _Rejection(this.problem);
+
+  final String problem;
+}
+
+const _allowedKeys = {'character', 'change', 'amount', 'condition'};
+
+(String, MechanicalChange) _read(
+    TurnProposal proposal, Map<String, MechanicalCharacter> characters) {
+  final payload = proposal.payload;
+  if (payload.keys.any((key) => !_allowedKeys.contains(key))) {
+    throw const _Rejection('it has fields a change does not have');
+  }
+  final target = payload['character'];
+  if (target is! String || !characters.containsKey(target)) {
+    throw const _Rejection('it names no character of the campaign');
+  }
+  final type = payload['change'];
+  if (type is! String || !MechanicalChangeType.values.contains(type)) {
+    throw const _Rejection('its change is not one the engine knows');
+  }
+  final reason = pyStrip(proposal.reason).isEmpty
+      ? defaultMechanicalReason
+      : proposal.reason;
+  final state = characters[target]!.state;
+  switch (type) {
+    case MechanicalChangeType.damage || MechanicalChangeType.healing:
+      final amount = payload['amount'];
+      if (payload.containsKey('condition') ||
+          amount is! int ||
+          amount < 1 ||
+          amount > maxHitPointChange) {
+        throw const _Rejection('its amount is not a whole number in range');
+      }
+      if (state.hitPointsCurrent == null ||
+          (type == MechanicalChangeType.healing &&
+              state.hitPointsMaximum == null)) {
+        throw const _Rejection('the character has no hit points recorded');
+      }
+      return (
+        target,
+        MechanicalChange(type,
+            source: proposal.source, reason: reason, amount: amount)
+      );
+    default:
+      final named = payload['condition'];
+      if (payload.containsKey('amount') ||
+          named is! String ||
+          pyStrip(named).isEmpty ||
+          pyStrip(named).length > maxConditionLength) {
+        throw const _Rejection('its condition is missing or too long');
+      }
+      final condition = pyStrip(named).toLowerCase();
+      // A condition is matched without regard to case, and a stored one
+      // keeps its own spelling.
+      final stored = state.conditions
+          .where((item) => item.toLowerCase() == condition)
+          .firstOrNull;
+      return (
+        target,
+        MechanicalChange(type,
+            source: proposal.source,
+            reason: reason,
+            condition: stored ?? condition)
+      );
+  }
+}
+
+String _describe(MechanicalCharacter before, MechanicalState after,
+    MechanicalChange change) {
+  final name = before.name;
+  final current = after.hitPointsCurrent;
+  final maximum = after.hitPointsMaximum;
+  final now = maximum == null ? '$current' : '$current/$maximum';
+  return switch (change.changeType) {
+    MechanicalChangeType.damage => current == 0
+        ? '$name takes ${change.amount} damage and falls (0/${maximum ?? 0} hit points).'
+        : '$name takes ${change.amount} damage ($now hit points).',
+    MechanicalChangeType.healing =>
+      '$name recovers ${(current ?? 0) - (before.state.hitPointsCurrent ?? 0)} hit points ($now).',
+    MechanicalChangeType.conditionAdded => '$name is now ${change.condition}.',
+    _ => '$name is no longer ${change.condition}.',
+  };
+}

@@ -169,4 +169,10 @@ class DirectTurnProvider implements TurnProvider {
         final store? => DeviceTurnEngine(store).currentScene(campaignId),
         null => null,
       };
+
+  @override
+  Future<List<String>> loadStatus(String campaignId) async => switch (_store) {
+        final store? => DeviceTurnEngine(store).status(campaignId),
+        null => const [],
+      };
 }
