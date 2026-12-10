@@ -171,6 +171,12 @@ class TurnStreamClient {
           'fact_proposals_rejected': trace.factProposalsRejected,
           'continuity_warnings': trace.continuityWarnings,
           'continuity_warnings_rejected': trace.continuityWarningsRejected,
+          // Counts only: a place's name may come from the model.
+          'places_created': trace.placesCreated,
+          'places_updated': trace.placesUpdated,
+          'location_proposals_rejected': trace.locationProposalsRejected,
+          'location_parts_dropped': trace.locationPartsDropped,
+          'location_contradictions': trace.locationContradictions,
           'check_rolled': trace.checkRolled,
           'mechanical_applied': trace.mechanicalApplied,
           'mechanical_rejected': trace.mechanicalRejected,

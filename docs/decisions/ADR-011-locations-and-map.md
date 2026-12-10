@@ -56,6 +56,25 @@ coordinates.
    randomness. A saved position is kept, so the map does not reshuffle between turns, and a map
    that play has drawn badly is corrected by hand (#351, #353), not by laying it out again.
 
+10. **Turns propose places (#346).** In direct mode a reply may hold `location` proposals, and the
+    engine applies at most 3 a turn (`client/lib/engine/src/location_proposals.dart`).
+    - A proposal names its place. When a known place has that name or alias, the proposal updates
+      it. Otherwise it creates a place with `source: play` and the turn's ID.
+    - An update of a place from play may change its kind, building type and description, and give
+      it a parent when it has none. A place from another source keeps its own details. Any place
+      may gain aliases and links, be revealed and be marked visited. No proposal renames a place.
+    - A reveal goes one way: `director` to `player`, never back. `visited` is never set back to
+      `heard_of`.
+    - A new link is held by the place from play when one side is, so a restore takes it away with
+      the turn.
+    - A link more than one compass step (45°) from the map's contradicts it. The link is left out
+      and the map is kept. When the player knows both places, this is a continuity warning. A
+      contradiction with a hidden place gives no warning; it is only counted in the log.
+    - The turn lays out its new places before it saves them, and saves them in its own
+      transaction, with any older place the layout gave a position to.
+    - The prompt lists the places the player knows in the scene context. Hidden places are listed
+      only in the protected engine instructions (ADR-006).
+
 ## Consequences
 
 - The parent field keeps map layers (world, region, settlement) possible later with no schema
@@ -63,8 +82,12 @@ coordinates.
 - A location does not name its campaign. The stored row does (#345), as with campaign facts.
 - Code that changes places builds the changed list and makes a new `LocationMap` from it, so every
   edit passes the same checks.
-- A model that proposes an alias another place already has must have it dropped or the proposal
-  refused; #346 decides which.
+- An alias that another place already has is dropped, not the proposal (the owner's decision,
+  2026-12-10). The place keeps its other details. The drop is logged as a count, never with the
+  model's text. A proposal whose name matches a place updates that place; it is refused only when
+  the change does not fit the map.
+- A turn that changes a place from another source keeps that source, so a snapshot restore does
+  not undo a reveal, a visit or an alias it added.
 - `Scene.location_id` is not yet checked against a campaign's locations. Outline scenes name their
   places in #352.
 
@@ -73,5 +96,7 @@ coordinates.
 - #345: store locations on the device and in bundles. Done: the `locations` table (database
   schema 6) and bundle format 5. A snapshot keeps only the places from play, and a restore removes
   any parent or link that points at a place it removed.
-- #346: turns propose new and updated locations.
+- #346: turns propose new and updated locations. Done: decision 10.
+- #347: store the current place on each turn. Until then, the place changed last only orders the
+  prompt's lists of places; #347 replaces it with the current place.
 - #348: lay out the map from relative positions.
