@@ -176,6 +176,7 @@ class CampaignsPage extends StatelessWidget {
         cast: services.campaignCastService,
         playStyle: services.playStyleService,
         contentLimits: services.contentLimitsService,
+        keyStore: services.keyStore,
       ),
     ));
   }
@@ -205,6 +206,7 @@ class CampaignsPage extends StatelessWidget {
         cast: services.campaignCastService,
         playStyle: services.playStyleService,
         contentLimits: services.contentLimitsService,
+        keyStore: services.keyStore,
       ),
     ));
   }

@@ -19,6 +19,10 @@ not built:
   - Linux: flutter build linux --release, inside WSL. Skipped when WSL cannot start, unless
     -RequireLinux is set.
 
+Release builds play through OpenRouter (provider mode `direct`, #323). -ProviderMode offline
+builds the offline test build instead, whose turns are placeholder text; its files are named
+with `-offline`. The Windows integration tests always run in offline mode.
+
 Each build is copied to <BuildRoot>\artifacts with the commit's short hash in its name.
 Earlier builds are kept there, so the previous release is always at hand for a rollback.
 
@@ -42,6 +46,8 @@ param(
     [string]$BuildRoot = 'C:\azerpg-build',
     [string]$WslDistro = '',
     [switch]$RequireLinux,
+    [ValidateSet('direct', 'offline')]
+    [string]$ProviderMode = 'direct',
     # ISCC.exe; found on the PATH or in Inno Setup 6's install folders when not given.
     [string]$InnoSetup = '',
     [switch]$RequireInstaller,
@@ -145,6 +151,9 @@ if (-not $SkipQuality) {
 if ($Release -and -not $script:failed) {
     $sha = (git -C $repo rev-parse --verify "$Ref^{commit}").Trim()
     $short = $sha.Substring(0, 7)
+    $modeDefine = "--dart-define=AZERPG_PROVIDER_MODE=$ProviderMode"
+    # Names an artifact: the commit's short hash, marked when it is the offline test build.
+    $tag = if ($ProviderMode -eq 'offline') { "offline-$short" } else { $short }
     $artifacts = Join-Path $BuildRoot 'artifacts'
     $client = Join-Path $BuildRoot 'client'
     if ($Ref -eq 'HEAD' -and -not (Test-CleanTree)) {
@@ -181,13 +190,13 @@ if ($Release -and -not $script:failed) {
     try {
         $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
         Invoke-Step 'Windows release build' {
-            Invoke-Native flutter build windows --release
+            Invoke-Native flutter build windows --release $modeDefine
             # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
             # starts on a PC that does not have it installed.
             foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
                 Copy-Item (Join-Path $env:WINDIR "System32\$dll") $windowsRelease -Force
             }
-            $zip = Join-Path $artifacts "azerpg-windows-$short.zip"
+            $zip = Join-Path $artifacts "azerpg-windows-$tag.zip"
             Compress-Archive -Path "$windowsRelease\*" -DestinationPath $zip -Force
             $zip
         }
@@ -203,7 +212,7 @@ if ($Release -and -not $script:failed) {
         if ($iscc) {
             Invoke-Step 'Windows installer' {
                 $version = (Select-String -Path 'pubspec.yaml' -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
-                $name = "azerpg-windows-setup-$short"
+                $name = "azerpg-windows-setup-$tag"
                 Invoke-Native $iscc /Q "/DSourceDir=$windowsRelease" "/DAppVersion=$version" "/DOutputDir=$artifacts" "/DOutputName=$name" (Join-Path $PSScriptRoot 'windows_installer.iss')
                 Join-Path $artifacts "$name.exe"
             }
@@ -220,8 +229,8 @@ if ($Release -and -not $script:failed) {
         }
         Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows }
         Invoke-Step 'Android release APK' {
-            Invoke-Native flutter build apk --release
-            $apk = Join-Path $artifacts "azerpg-android-$short.apk"
+            Invoke-Native flutter build apk --release $modeDefine
+            $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
             Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
             $apk
         }
@@ -246,8 +255,8 @@ if ($Release -and -not $script:failed) {
     else {
         Invoke-Step 'Linux release build (WSL)' {
             Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
-            Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$short.tar.gz"
-            Join-Path $artifacts "azerpg-linux-$short.tar.gz"
+            Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode
+            Join-Path $artifacts "azerpg-linux-$tag.tar.gz"
         }
     }
 }

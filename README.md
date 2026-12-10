@@ -81,14 +81,24 @@ pwsh tools/check.ps1 -Release   # the gate, then the Windows, Android and Linux 
 - **Release builds:** built from a commit (`-Ref`, default `HEAD`) in a separate worktree, `C:\azerpg-build` (`-BuildRoot`), so your checkout is not touched and uncommitted changes are not built. Windows is built, zipped and packaged as an installer (with Inno Setup 6, if installed) and its integration tests run; then the Android APK; then Linux inside WSL. Each build is copied to `C:\azerpg-build\artifacts` with the commit's short hash in its name, and earlier builds stay there. The Linux build is skipped with a warning when WSL cannot start; pass `-RequireLinux` to make that a failure.
 - **Pre-push hook:** run `git config core.hooksPath tools/git-hooks` once per clone, and `git push` runs the quality gate first. It is skipped when the same commit already passed it.
 
-The release builds need the Windows prerequisites in [docs/platform-support.md](docs/platform-support.md#desktop-builds), the Android SDK (Android Studio), and for Linux a WSL distro with Flutter and the packages listed in `tools/build_linux.sh`. The workflows in `.github/workflows/` are kept for reference and are not run.
+The release builds need the Windows prerequisites in [docs/platform-support.md](docs/platform-support.md#desktop-builds), the Android SDK (Android Studio), and for Linux a WSL distro with its own Linux install of Flutter (the Windows one, reached through `/mnt/c`, cannot build Linux) and the packages listed in `tools/build_linux.sh`. For Ubuntu:
+
+```bash
+sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev git curl unzip xz-utils
+git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git ~/flutter
+echo 'export PATH="$HOME/flutter/bin:$PATH"' >> ~/.profile
+```
+
+`tools/build_linux.sh` stops with a message naming what is missing. The workflows in `.github/workflows/` are kept for reference and are not run.
 
 The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 
 | Mode | Campaigns, characters and turns | Turns come from | Builds |
 |---|---|---|---|
-| `offline` (default) | The local database | Deterministic local generation; no network | Android, desktop |
-| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device | Android, desktop |
+| `offline` (default) | The local database | Placeholder text from deterministic local generation; no network. For tests and development | Android, desktop |
+| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device. Release builds use it | Android, desktop |
+
+`tools/check.ps1 -Release` builds in `direct` mode; `-ProviderMode offline` builds the offline test build, whose files are named with `-offline`. In `direct` mode, until a key is saved, the play screen says play needs OpenRouter, links to **OpenRouter settings** and disables sending. An `offline` build says on the play screen that its turns are placeholder text.
 
 In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used. Set `--dart-define=AZERPG_OPENROUTER_BASE_URL=<url>` to point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
 

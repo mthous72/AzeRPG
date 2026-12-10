@@ -13,6 +13,7 @@ import '../services/npc_state/npc_state_service.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
+import '../services/secure_key_store.dart';
 import '../services/turn_stream_client.dart';
 import 'conversation_page.dart';
 import 'journal_page.dart';
@@ -36,6 +37,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.cast,
       this.playStyle,
       this.contentLimits,
+      this.keyStore,
       this.pickBundle,
       this.saveBundle,
       super.key});
@@ -66,6 +68,9 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Passed to the play screen, where the campaign's content limits change.
   final ContentLimitsService? contentLimits;
+
+  /// Passed to the play screen, which checks an OpenRouter key is saved.
+  final SecureKeyStore? keyStore;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -332,7 +337,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               journal: widget.journal,
               cast: widget.cast,
               playStyle: widget.playStyle,
-              contentLimits: widget.contentLimits))));
+              contentLimits: widget.contentLimits,
+              keyStore: widget.keyStore))));
 }
 
 /// Asks what to do with each imported campaign that is already on this

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux release inside WSL or on Linux (#250). tools/check.ps1 -Release runs it.
 #
-#   bash -l tools/build_linux.sh <source.tar> <output.tar.gz>
+#   bash -l tools/build_linux.sh <source.tar> <output.tar.gz> [direct|offline]
 #
 # <source.tar> is `git archive` of client/. The build runs in ~/azerpg-linux, on the Linux
 # file system, so its .dart_tool and generated linux/ folder never mix with the Windows
@@ -11,9 +11,20 @@ set -euo pipefail
 
 src=$(realpath "$1")
 out=$(realpath -m "$2")
+mode="${3:-direct}"
 work="$HOME/azerpg-linux"
 
-command -v flutter >/dev/null || { echo "flutter is not on the PATH in this Linux shell" >&2; exit 1; }
+flutter_path=$(command -v flutter || true)
+case "$flutter_path" in
+"") echo "flutter is not on the PATH in this Linux shell; install Flutter for Linux (see README, Local checks)" >&2; exit 1 ;;
+/mnt/*) echo "the flutter on the PATH is the Windows one ($flutter_path); install Flutter for Linux in this distro and put it first on the PATH (see README, Local checks)" >&2; exit 1 ;;
+esac
+missing=""
+for tool in clang cmake ninja pkg-config; do command -v "$tool" >/dev/null || missing="$missing $tool"; done
+if [ -n "$missing" ]; then
+    echo "missing Linux build tools:$missing. Run: sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev" >&2
+    exit 1
+fi
 
 mkdir -p "$work/client"
 # Replace the sources but keep the generated linux/ folder and the build caches.
@@ -23,6 +34,6 @@ tar -xf "$src" -C "$work"
 cd "$work/client"
 [ -d linux ] || flutter create --platforms=linux .
 flutter pub get
-flutter build linux --release
+flutter build linux --release "--dart-define=AZERPG_PROVIDER_MODE=$mode"
 tar -czf "$out" -C build/linux/x64/release bundle
 echo "Linux release: $out"

@@ -9,6 +9,8 @@ import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/outlines/outline_service.dart';
+import '../services/provider_mode.dart';
+import '../services/secure_key_store.dart';
 import '../services/turn_stream_client.dart';
 import 'campaign_cast_page.dart';
 import 'journal_page.dart';
@@ -34,6 +36,7 @@ class ConversationPage extends StatefulWidget {
       this.cast,
       this.playStyle,
       this.contentLimits,
+      this.keyStore,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -61,6 +64,10 @@ class ConversationPage extends StatefulWidget {
 
   /// Where history and a pending turn are cached.
   final LocalCacheStore cache;
+
+  /// Where the OpenRouter key is saved. In direct mode the screen checks
+  /// one is saved before play (#323). Null skips the check.
+  final SecureKeyStore? keyStore;
   @override
   State<ConversationPage> createState() => _ConversationPageState();
 }
@@ -73,14 +80,54 @@ class _ConversationPageState extends State<ConversationPage> {
     cache: ConversationCache(widget.cache, widget.campaignId),
   );
 
+  /// Whether an OpenRouter key is saved, in direct mode: null while it is
+  /// checked or when there is nothing to check.
+  bool? _connected;
+  bool _hadError = false;
+
+  bool get _direct => widget.streamClient.mode == ProviderMode.direct;
+
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_recheckAfterFailure);
+    _checkConnection();
     _controller.reload();
+  }
+
+  /// Reads whether a key is saved. A key that cannot be read counts as
+  /// missing: no turn could be played with it.
+  Future<void> _checkConnection() async {
+    final keyStore = widget.keyStore;
+    if (!_direct || keyStore == null) return;
+    bool connected;
+    try {
+      final key = await keyStore.readOpenRouterKey();
+      connected = key != null && key.trim().isNotEmpty;
+    } catch (_) {
+      connected = false;
+    }
+    if (mounted && connected != _connected) {
+      setState(() => _connected = connected);
+    }
+  }
+
+  /// A failed turn may mean the key was deleted since the screen opened.
+  void _recheckAfterFailure() {
+    final hasError = _controller.errorMessage != null;
+    if (hasError && !_hadError) _checkConnection();
+    _hadError = hasError;
+  }
+
+  /// Opens OpenRouter settings, then checks for a key again.
+  Future<void> _openSettings() async {
+    await Navigator.of(context).pushNamed('/settings');
+    await _checkConnection();
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_recheckAfterFailure);
     _controller.dispose();
     _input.dispose();
     super.dispose();
@@ -167,6 +214,7 @@ class _ConversationPageState extends State<ConversationPage> {
   }
 
   void _send() {
+    if (_connected == false) return;
     if (_controller.send(_input.text)) _input.clear();
   }
 
@@ -222,6 +270,7 @@ class _ConversationPageState extends State<ConversationPage> {
                   icon: const Icon(Icons.refresh))
             ]),
             body: Column(children: [
+              if (!_direct) const _OfflineNotice(),
               if (controller.recap.isNotEmpty)
                 Padding(
                     padding: const EdgeInsets.all(12),
@@ -261,10 +310,14 @@ class _ConversationPageState extends State<ConversationPage> {
               if (controller.canCancel)
                 TextButton(
                     onPressed: controller.cancel, child: const Text('Cancel')),
-              if (controller.errorMessage != null)
+              if (_connected == false)
+                _ConnectBanner(onOpenSettings: _openSettings)
+              else if (controller.errorMessage != null)
                 _TurnErrorBanner(controller: controller),
               _Composer(
-                  input: _input, enabled: controller.canSend, onSend: _send),
+                  input: _input,
+                  enabled: controller.canSend && _connected != false,
+                  onSend: _send),
             ]),
           );
         },
@@ -415,6 +468,46 @@ class _ContentLimitsDialogState extends State<_ContentLimitsDialog> {
               onPressed: () => Navigator.of(context).pop(_limits),
               child: const Text('Save')),
         ],
+      );
+}
+
+/// Says play needs OpenRouter, in direct mode with no key saved (#323).
+class _ConnectBanner extends StatelessWidget {
+  const _ConnectBanner({required this.onOpenSettings});
+
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) => MaterialBanner(
+        key: const Key('connect-openrouter'),
+        leading: const Icon(Icons.link_off),
+        content: const Text(
+            'AzeRPG plays through OpenRouter, and no OpenRouter key is saved. '
+            'Nothing can happen in the story until you connect: save your '
+            'key in OpenRouter settings.'),
+        actions: [
+          TextButton(
+              key: const Key('connect-openrouter-settings'),
+              onPressed: onOpenSettings,
+              child: const Text('OpenRouter settings')),
+        ],
+      );
+}
+
+/// Says an offline build's narration is a placeholder (#323).
+class _OfflineNotice extends StatelessWidget {
+  const _OfflineNotice();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
+        child: Row(key: Key('offline-notice'), children: [
+          Icon(Icons.cloud_off, size: 16),
+          SizedBox(width: 6),
+          Expanded(
+              child: Text('Offline test build: turns are placeholder text, '
+                  'not a story. Release builds play through OpenRouter.')),
+        ]),
       );
 }
 
