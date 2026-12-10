@@ -6,6 +6,7 @@ The four original layouts are in [concepts](concepts/). The reusable WebP pieces
 | --- | --- |
 | `desk-walnut` | Repeat in both directions behind the books. |
 | `cover-oxblood` | Transparent front cover for #338. Pivot on the left edge. Preserve the outer 50 logical pixels when resizing the cover for the portrait menu. |
+| `cover-oxblood-closed` | Closed oxblood menu book, composed from the cover, spine, and page block. Use this for the static menu state; keep `cover-oxblood` for the opening animation. |
 | `campaign-green`, `campaign-brown` | Transparent campaign books for #337. Preserve aspect ratio, place independently, and render the campaign labels as live text. |
 | `frame-nw/ne/sw/se` | Fixed corners, 40 × 34 logical pixels. |
 | `frame-north/south`, `frame-west/east` | Repeat horizontal and vertical edges on their long axis. Clip the final repeat to fit. |
@@ -17,6 +18,13 @@ For #335, reserve 40 logical pixels at the outer sides and 34 at top and bottom,
 For #332, use the same WebPs in candlelight mode. Apply the theme's dark brown tint to the desk and border, use a dim parchment surface for the reading area, and check text and control contrast with the chosen theme colors.
 
 The wide source was upscaled 2× before extracting pieces. The largest sprite variants are 1080 pixels wide and were resampled from the generated atlas. Check sharpness and transitions between pieces in the Flutter compositor before release.
+
+## Rebuilding corrected pieces
+
+Run `python scripts/art/build_storybook_assets.py` from the repository root after changing
+the source sprites. The builder creates a 544 × 192 mirrored desk tile, feathers only the
+page-facing frame/cap joins, composes the closed oxblood menu book, and regenerates matching
+2×/3× variants.
 
 ## Art credits
 
