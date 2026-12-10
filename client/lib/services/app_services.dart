@@ -19,6 +19,7 @@ import 'openrouter_model_catalog.dart';
 import 'npc_state/npc_state_service.dart';
 import 'outlines/outline_service.dart';
 import 'places/places_service.dart';
+import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
@@ -137,8 +138,15 @@ class AppServices {
   /// Reads each campaign's journal.
   late final JournalService journalService = JournalService(database);
 
-  /// Reads each campaign's places.
-  late final PlacesService placesService = PlacesService(database);
+  /// Reads each campaign's places. In direct mode it can also build a map
+  /// from the story so far.
+  late final PlacesService placesService = PlacesService(database,
+      storyMap: mode == ProviderMode.direct
+          ? StoryMapBuilder(
+              database: database,
+              openRouter: openRouterClient,
+              logger: DiagnosticLogger(sink: turnEvents.sink))
+          : null);
 
   /// Exports and imports campaigns.
   late final CampaignPorter campaignPorter = CampaignPorter(database);

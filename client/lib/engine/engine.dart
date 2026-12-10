@@ -43,6 +43,7 @@ export 'src/rules.dart';
 export 'src/schema.dart';
 export 'src/stall.dart';
 export 'src/story_details.dart';
+export 'src/story_map.dart';
 export 'src/timestamp.dart';
 export 'src/turn_history.dart';
 export 'src/turn_mechanics.dart';

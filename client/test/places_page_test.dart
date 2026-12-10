@@ -1,5 +1,7 @@
 // The Places pages (#349): the list of known places, a place's details,
 // one journal entry, and the way in from the play screen.
+import 'dart:convert';
+
 import 'package:azerpg_client/engine/engine.dart'
     show Location, LocationDiscovery, LocationKind, LocationSource;
 import 'package:azerpg_client/screens/conversation_page.dart';
@@ -11,7 +13,9 @@ import 'package:azerpg_client/screens/widgets/director_mode.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/places/places_service.dart';
+import 'package:azerpg_client/services/places/story_map_builder.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -19,11 +23,14 @@ import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/sse.dart';
+import 'support/story_map_reply.dart';
 
 const campaignId = 'c';
 
@@ -491,6 +498,138 @@ void main() {
       expect(find.byTooltip('Places'), findsNothing);
       expect(find.byTooltip('Map'), findsNothing);
       expect(find.byTooltip('Reload campaign'), findsOneWidget);
+    });
+  });
+  group('build map from the story', () {
+    late List<Map<String, dynamic>> requests;
+
+    setUp(() => requests = []);
+
+    /// Places whose story map's model answers with [reply].
+    PlacesService direct({String reply = storyMapReply}) =>
+        PlacesService(database,
+            storyMap: StoryMapBuilder(
+              database: database,
+              openRouter: OpenRouterClient(
+                keyStore: FakeKeyStore(key: 'sk-test'),
+                httpClient: MockClient.streaming((request, body) async {
+                  requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+                      as Map<String, dynamic>);
+                  return sseResponse([openRouterDelta(reply), openRouterDone]);
+                }),
+              ),
+            ));
+
+    Future<void> openDirect(WidgetTester tester, PlacesService service) =>
+        pump(tester, PlacesPage(campaignId: campaignId, places: service));
+
+    /// Taps [finder] in real time: the action started by the request goes
+    /// on outside fake time.
+    Future<void> tapReal(WidgetTester tester, Finder finder) async {
+      await tester.runAsync(() async {
+        await tester.tap(finder);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> build(WidgetTester tester) =>
+        tapReal(tester, find.byKey(const Key('places-build-from-story')));
+
+    testWidgets('is not offered without a story map', (tester) async {
+      await openList(tester);
+
+      expect(find.byKey(const Key('places-build-from-story')), findsNothing);
+    });
+
+    testWidgets('adds the places the player keeps', (tester) async {
+      await saveStoryTurns(database, campaignId, 50);
+      await openDirect(tester, direct());
+      expect(
+          find.text('No places yet. Places are added as you play. Add one '
+              'with Add place, or build them from the story so far.'),
+          findsOneWidget);
+      expect(find.byTooltip('Build map from the story so far'), findsOneWidget);
+
+      await build(tester);
+
+      expect(find.text('Places in the story so far'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNWidgets(8));
+      expect(requests, hasLength(1));
+      expect(find.byKey(const Key('story-map-progress')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('story-map-item-7')));
+      await tester.pumpAndSettle();
+      await tapReal(tester, find.byKey(const Key('story-map-keep')));
+
+      expect(find.text('Added 7 places to the map.'), findsOneWidget);
+      final kept = {
+        for (final place in await state.locations(campaignId))
+          place.name: place,
+      };
+      expect(kept, hasLength(7));
+      expect(kept.containsKey("The King's Road"), isFalse);
+      expect(find.byType(ListTile), findsNWidgets(7));
+      expect(subtitle(tester, kept['The Rusty Anchor']!), 'Inn\nIn Saltmarsh');
+      expect(subtitle(tester, kept["The Anchor's Cellar"]!),
+          'Room\nIn The Rusty Anchor');
+      expect(subtitle(tester, kept['Saltmarsh']!),
+          'Settlement\nIn The Grey Marches');
+    });
+
+    testWidgets('Cancel in the review saves nothing', (tester) async {
+      await saveStoryTurns(database, campaignId, 50);
+      await openDirect(tester, direct());
+
+      await build(tester);
+      await tapReal(tester, find.text('Cancel'));
+
+      expect(find.text('Places in the story so far'), findsNothing);
+      expect(await state.locations(campaignId), isEmpty);
+      expect(find.byKey(const Key('places-empty')), findsOneWidget);
+      expect(
+          tester
+              .widget<IconButton>(
+                  find.byKey(const Key('places-build-from-story')))
+              .onPressed,
+          isNotNull);
+    });
+
+    testWidgets('a failed request says so and saves nothing', (tester) async {
+      await saveStoryTurns(database, campaignId, 50);
+      await openDirect(tester, direct(reply: 'Here are the places.'));
+
+      await build(tester);
+
+      expect(find.byKey(const Key('story-map-progress')), findsNothing);
+      expect(find.text('Places in the story so far'), findsNothing);
+      expect(
+          find.text(
+              'The model returned places that could not be used. Try again.'),
+          findsOneWidget);
+      expect(await state.locations(campaignId), isEmpty);
+      expect(find.byKey(const Key('places-empty')), findsOneWidget);
+    });
+
+    testWidgets('each place in the review is a checkbox named for it',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await saveStoryTurns(database, campaignId, 50);
+      await openDirect(tester, direct());
+
+      await build(tester);
+
+      for (final (index, name) in storyPlaceNames.indexed) {
+        final tile = find.byKey(Key('story-map-item-$index'));
+        expect(tester.getSemantics(tile).label, startsWith(name));
+        expect(tester.getSemantics(tile),
+            isSemantics(hasCheckedState: true, isChecked: true));
+      }
+      await tester.tap(find.byKey(const Key('story-map-item-0')));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(find.byKey(const Key('story-map-item-0'))),
+          isSemantics(hasCheckedState: true, isChecked: false));
+      semantics.dispose();
     });
   });
 }

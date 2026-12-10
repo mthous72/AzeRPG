@@ -59,6 +59,41 @@ One each time the player changes a campaign's model settings from the play scree
 
 It has no request ID and no campaign ID.
 
+## `story_map_proposed`
+
+One each time the player asks to **Build map from the story so far** (#355), when the request ends. It carries counts only, never a place's name or journal text.
+
+| Field | Meaning |
+|---|---|
+| `outcome` | `ok`, or `error` when no places could be shown. |
+| `category` | On an error: one of the categories below, such as `provider_auth` or `story_map_invalid_reply`. |
+| `http_status` | OpenRouter's status, when one arrived. |
+| `model` | The model asked, from the campaign's model settings. |
+| `turns_read` | The turns sent in the request. |
+| `turns_left_out` | The oldest turns left out to fit the request. |
+| `places_proposed` | The places the reply proposed that could be read. |
+| `items_skipped` | The reply's items that were skipped: no name, a repeated name, or past the limit of 40. |
+| `hidden_matches` | Proposed places that match a place hidden from the player, which are not shown. |
+| `proposals_rejected` | Proposed places the engine refused. |
+| `items_shown` | The places shown for review. |
+| `duration_ms` | Time from the start of the request until it ended. |
+
+## `story_map_kept`
+
+One when the player keeps places from the review. It carries counts only.
+
+| Field | Meaning |
+|---|---|
+| `places_kept` | The places the player kept. |
+| `places_created` | The new places saved. |
+| `places_updated` | The places already on the map that changed. |
+| `parts_dropped` | Other names, parents and routes left out. |
+| `location_contradictions` | Routes left out because they point another way than the map's. |
+| `turns_linked` | Turns with no place that were linked to one. |
+| `turns_unclear` | Turns two unrelated places claimed, left with no place. |
+
+Neither event is kept on the Turn events screen.
+
 ## Categories
 
 These names are stable: tests and reports may depend on them.
@@ -98,6 +133,9 @@ These names are stable: tests and reports may depend on them.
 | `outline_invalid_reply` | Direct mode: the model's reply was not a usable outline (not in the format, the wrong number of acts, scenes or beats, or director notes in a player summary). Nothing was saved; asking again can succeed. |
 | `outline_request_invalid` | The outline parameters were refused, such as an empty brief. Nothing was sent. |
 | `outline_edit_refused` | A beat could not be split, replaced or moved as asked, such as a beat that is finished. Nothing was saved. |
+| `story_map_invalid_reply` | Direct mode: the model's reply to **Build map from the story so far** was not a list of places. Nothing was saved; asking again can succeed. |
+| `story_map_no_turns` | The campaign has no turns, so there is no story to read. Nothing was sent. |
+| `story_map_no_places` | The model's reply held no place that could be shown. Nothing was saved. |
 
 **The app**
 

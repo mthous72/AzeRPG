@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/engine.dart' show LocationDiscovery;
 import '../services/places/place_editor.dart';
 import '../services/places/places_service.dart';
+import '../services/places/story_map_builder.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
@@ -12,6 +13,7 @@ import 'widgets/messages.dart';
 import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
 import 'widgets/places_view_switch.dart';
+import 'widgets/story_map_review_dialog.dart';
 
 /// The places a campaign's story has reached or heard of (#349), each
 /// under the nearest known place it is inside, with the current place
@@ -113,12 +115,88 @@ class _PlacesPageState extends State<PlacesPage> {
     if (mounted) await _open(placeId);
   }
 
+  /// Builds the map from the story so far (#355): a model reads the
+  /// journal, the player reviews the places it found, and the ones kept
+  /// are added. Nothing is saved until then.
+  Future<void> _buildFromStory() async {
+    final storyMap = widget.places.storyMap;
+    if (storyMap == null) return;
+    setState(() => _saving = true);
+    // The request cannot be cancelled, so neither can this.
+    final navigator = Navigator.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: AlertDialog(
+          key: Key('story-map-progress'),
+          content: Row(children: [
+            CircularProgressIndicator(),
+            SizedBox(width: StorybookSpacing.page),
+            Expanded(child: Text('Reading the story so far…')),
+          ]),
+        ),
+      ),
+    );
+    final StoryMapDraft draft;
+    try {
+      draft = await storyMap.propose(widget.campaignId);
+    } catch (error) {
+      navigator.pop();
+      if (!mounted) return;
+      setState(() => _saving = false);
+      context.showMessage(error is StoryMapException
+          ? error.message
+          : describeFailure('That did not work', error));
+      return;
+    }
+    navigator.pop();
+    if (!mounted) return;
+    final kept = await showDialog<Set<int>>(
+        context: context,
+        builder: (_) => StoryMapReviewDialog(items: draft.items));
+    if (!mounted) return;
+    if (kept == null) {
+      setState(() => _saving = false);
+      return;
+    }
+    final StoryMapResult result;
+    try {
+      result = await storyMap.keep(widget.campaignId, draft, kept);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(error is StoryMapException
+          ? error.message
+          : describeFailure('That did not work', error));
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!mounted) return;
+    await _load();
+    if (!mounted) return;
+    context.showMessage(switch (result.created) {
+      0 => 'The map already had these places.',
+      1 => 'Added 1 place to the map.',
+      final count => 'Added $count places to the map.',
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = _view;
+    final storyMap = widget.places.storyMap;
     return OpenBook.pages(
       title: 'Places',
       actions: [
+        if (storyMap != null)
+          IconButton(
+              key: const Key('places-build-from-story'),
+              onPressed:
+                  _loading || _saving || view == null ? null : _buildFromStory,
+              tooltip: 'Build map from the story so far',
+              icon: const Icon(Icons.auto_stories)),
         IconButton(
             key: const Key('places-add'),
             onPressed: _loading || _saving || view == null ? null : _add,
@@ -168,10 +246,14 @@ class _PlacesPageState extends State<PlacesPage> {
                 ]
               : [
                   if (view.places.isEmpty)
-                    const Text(
-                        'No places yet. Places are added as you play, or add '
-                        'one with Add place.',
-                        key: Key('places-empty')),
+                    Text(
+                        storyMap == null
+                            ? 'No places yet. Places are added as you play, '
+                                'or add one with Add place.'
+                            : 'No places yet. Places are added as you play. '
+                                'Add one with Add place, or build them from '
+                                'the story so far.',
+                        key: const Key('places-empty')),
                   for (final item in view.places) _tile(item),
                 ],
     );
