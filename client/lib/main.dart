@@ -25,9 +25,23 @@ const appTitle = 'AzeRPG';
 ThemeData appTheme() =>
     ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true);
 
-/// Opens local storage and runs the app, or shows [StartupErrorApp] when
+/// What runs in place of the app when this build's [mode] cannot be used
+/// on its platform, or null when it can.
+Widget? unsupportedBuild(ProviderMode mode, {required bool isWeb}) =>
+    mode.supportedOn(web: isWeb) ? null : UnsupportedModeApp(mode: mode);
+
+/// Opens local storage and runs the app. Shows [UnsupportedModeApp] when
+/// the build's mode cannot be used here, and [StartupErrorApp] when
 /// storage cannot be opened.
 Future<void> startApp() async {
+  final refusal = unsupportedBuild(ProviderMode.parse(configuredProviderMode),
+      isWeb: kIsWeb);
+  if (refusal != null) {
+    // Nothing is opened or read: the saved data stays as it is.
+    debugPrint('this build is set to a provider mode it cannot use');
+    runApp(refusal);
+    return;
+  }
   final LocalDatabase? localDatabase;
   try {
     // The web build has no local database (see docs/platform-support.md).
@@ -39,6 +53,39 @@ Future<void> startApp() async {
   }
   runApp(AzeRpgApp(
       services: AppServices.configured(localDatabase: localDatabase)));
+}
+
+/// Shown instead of the app when it was built with a provider mode its
+/// platform does not have: `backend` mode on Android or desktop.
+class UnsupportedModeApp extends StatelessWidget {
+  const UnsupportedModeApp({required this.mode, super.key});
+
+  final ProviderMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: appTitle,
+      theme: appTheme(),
+      home: Scaffold(
+        appBar: AppBar(title: const Text(appTitle)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'This copy of AzeRPG was built for ${mode.name} mode, which '
+              'only the web build supports. Build the Android and desktop '
+              'apps with AZERPG_PROVIDER_MODE=offline or '
+              'AZERPG_PROVIDER_MODE=direct. Your saved data has not been '
+              'changed.',
+              key: const Key('unsupported-build'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Shown when local storage cannot be opened at startup.

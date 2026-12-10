@@ -3,7 +3,7 @@
 Checks what a release does when OpenRouter fails, disconnects or recovers, and when the backend restarts in the middle of a turn. There are two parts:
 
 - **Automated (backend).** The released backend runs in its own process against a fake OpenRouter. It runs on every `pytest` run and in CI.
-- **Device run (client).** A release build of the app is pointed at the same fake, and a tester follows the steps below.
+- **Browser run (client).** A release build of the web app is pointed at the same fake, and a tester follows the steps below. Only the web build has backend mode; the Android and desktop apps do not start in it.
 
 ## What the player should see
 
@@ -51,9 +51,11 @@ It prints `PASS` or `FAIL` for each check and exits non-zero on any failure. `--
 
 In CI, the `quality` workflow's backend job runs it and uploads `release-smoke.json` as the `release-recovery-smoke` artifact. While GitHub Actions is turned off, the `pytest` run before merging covers it.
 
-## Device run
+## Browser run
 
-This checks the client side: the release build shows these messages, and it recovers an interrupted turn after the app is force-stopped. Run it before a release, on each platform being released.
+This checks the client side: the release build shows these messages, and it recovers an interrupted turn after the app is closed. Run it before a release of the web build.
+
+The Android and desktop apps talk to OpenRouter themselves in direct mode, and the app has no setting that points it at the fake. Their handling of the same failures is covered by the client tests (`client/test/openrouter_client_test.dart`, `client/test/client_robustness_test.dart` and `client/test/user_messages_test.dart`).
 
 ### 1. Start the fake and the backend on a computer
 
@@ -74,24 +76,17 @@ python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
 
 On Windows PowerShell, set each variable with `$env:NAME = "value"` first.
 
-### 2. Build the app in backend mode
+### 2. Run the web build in backend mode
 
-The app sends a key over plain HTTP only to a server on the same machine. The device therefore has to reach the backend as `localhost`, never as the computer's network address.
+The app sends a key over plain HTTP only to a server on the same machine, so run the browser on the computer that runs the backend and reach the backend as `localhost`.
 
-- **Windows, Linux or macOS desktop:**
+```sh
+cd client
+flutter create --platforms=web .
+flutter run -d chrome --release --dart-define=AZERPG_PROVIDER_MODE=backend --dart-define=AZERPG_API_URL=http://localhost:8000
+```
 
-  ```sh
-  cd client
-  flutter build windows --release --dart-define=AZERPG_PROVIDER_MODE=backend --dart-define=AZERPG_API_URL=http://localhost:8000
-  ```
-
-  Use `linux` or `macos` in place of `windows` on those platforms. Run the built app on the same computer.
-- **Android:**
-  1. Forward the device's port to the computer with `adb reverse tcp:8000 tcp:8000`.
-  2. Build with the same two `--dart-define` flags (`flutter build apk --release ...`).
-  3. Android release builds refuse plain HTTP by default. For this smoke build only, allow it for `localhost`: add a network security config that permits cleartext for the `localhost` domain, and reference it from `AndroidManifest.xml`.
-
-  Do not ship that build. The Android steps have not yet been checked on a device; record what you find.
+`flutter create` adds the `web` folder, which the repository does not keep; do not commit what it generates.
 
 ### 3. Play through the scenarios
 
@@ -103,12 +98,12 @@ The app sends a key over plain HTTP only to a server on the same machine. The de
 ### 4. Interrupted turn and app restart
 
 1. Set the key to `sk-smoke-hang-1` and play a turn. Wait for the first words to appear.
-2. Force-stop the app: on Android, `adb shell am force-stop <package>`; on desktop, end the process.
-3. Wait for the backend to give up on the hung reply, about 10 seconds. Then relaunch the app and open the campaign with **Resume campaign**.
+2. Close the browser tab.
+3. Wait for the backend to give up on the hung reply, about 10 seconds. Then open the app again and open the campaign with **Resume campaign**.
 4. The app should say "A previous turn was interrupted. Retry to recover it."
 5. Set the key to `sk-smoke-ok-1` and press **Retry**. The turn should complete once, with no duplicate in the history.
 6. Restart the backend (Ctrl+C, then start it again) and resume the campaign. The history should be unchanged.
 
 ### 5. Record the result
 
-For each platform, record the build command, the device or OS version, and pass or fail for each step. For any failure, record the request ID the app showed and the matching backend log lines (search for that `request_id`). Do not record keys, prompts or campaign text.
+Record the build command, the browser and its version, and pass or fail for each step. For any failure, record the request ID the app showed and the matching backend log lines (search for that `request_id`). Do not record keys, prompts or campaign text.
