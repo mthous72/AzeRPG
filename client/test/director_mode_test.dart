@@ -15,6 +15,7 @@ import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -265,6 +266,26 @@ void main() {
 
       expect(switchValue(tester), isTrue);
       expect(find.byKey(const Key('npc-private-notes')), findsOneWidget);
+    });
+
+    testWidgets('candlelight keeps the director marking in the book',
+        (tester) async {
+      await directorMode.set(campaignId, on: true);
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        theme: candlelightTheme(),
+        home: NpcStatePage(campaignId: campaignId, npcState: service),
+      ));
+      await tester.pumpAndSettle();
+
+      final marked = find.descendant(
+          of: find.byType(DirectorOnly), matching: find.byType(Text));
+      expect(marked, findsNWidgets(5));
+      for (final text in tester.widgetList<Text>(marked)) {
+        expect(text.style?.color, candlelightColors.tertiary,
+            reason: text.data);
+      }
     });
   });
 

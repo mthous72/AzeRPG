@@ -4,6 +4,8 @@ import '../engine/engine.dart' show maxCampaignNpcs;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/characters/character_card.dart';
 import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/messages.dart';
 
@@ -147,79 +149,90 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
   @override
   Widget build(BuildContext context) {
     final view = _view;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Campaign NPCs'), actions: [
+    final (left, right) = _loading
+        ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
+        : view == null
+            ? (
+                [
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    ErrorText(_error ?? 'The NPCs could not be loaded.',
+                        key: const Key('cast-error')),
+                    const SizedBox(height: StorybookSpacing.medium),
+                    FilledButton(
+                        onPressed: _load, child: const Text('Try again')),
+                  ]),
+                ],
+                const <Widget>[],
+              )
+            : _cast(view);
+    return OpenBook.pages(
+      title: 'Campaign NPCs',
+      actions: [
         IconButton(
             onPressed: _loading ? null : _load,
             tooltip: 'Reload NPCs',
             icon: const Icon(Icons.refresh)),
-      ]),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : view == null
-              ? Center(
-                  child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        ErrorText(_error ?? 'The NPCs could not be loaded.',
-                            key: const Key('cast-error')),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                            onPressed: _load, child: const Text('Try again')),
-                      ])))
-              : _cast(view),
+      ],
+      left: left,
+      right: right,
     );
   }
 
-  Widget _cast(CampaignCast view) {
+  /// The intro on the left page; the NPCs and "Add an NPC" on the right.
+  (List<Widget>, List<Widget>) _cast(CampaignCast view) {
     final theme = Theme.of(context);
     final primary = view.primaryNpcName.isEmpty
         ? 'The primary NPC'
         : 'The primary NPC, ${view.primaryNpcName},';
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(
-          '$primary is in every scene. Other NPCs join the story when it '
-          'calls for them; those the current scene names are described to '
-          'the narrator in more detail.',
-          style: theme.textTheme.bodyMedium),
-      const SizedBox(height: 12),
-      if (view.members.isEmpty)
-        const Text('This campaign has no other NPCs yet.',
-            key: Key('cast-empty')),
-      for (final member in view.members)
-        ListTile(
-          key: Key('cast-member-${member.id}'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(member.name),
-          subtitle: member.status == null ? null : Text(member.status!),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-                tooltip: 'Edit ${member.name}',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _edit(member)),
-            IconButton(
-                tooltip: 'Remove ${member.name}',
-                icon: const Icon(Icons.person_remove_outlined),
-                onPressed: () => _remove(member)),
-          ]),
+    return (
+      [
+        Text(
+            '$primary is in every scene. Other NPCs join the story when it '
+            'calls for them; those the current scene names are described to '
+            'the narrator in more detail.',
+            style: theme.textTheme.bodyMedium),
+        // Separates the intro from the NPCs when they share one page.
+        const SizedBox(height: StorybookSpacing.medium),
+      ],
+      [
+        if (view.members.isEmpty)
+          const Text('This campaign has no other NPCs yet.',
+              key: Key('cast-empty')),
+        for (final member in view.members)
+          ListTile(
+            key: Key('cast-member-${member.id}'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(member.name),
+            subtitle: member.status == null ? null : Text(member.status!),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                  tooltip: 'Edit ${member.name}',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _edit(member)),
+              IconButton(
+                  tooltip: 'Remove ${member.name}',
+                  icon: const Icon(Icons.person_remove_outlined),
+                  onPressed: () => _remove(member)),
+            ]),
+          ),
+        const SizedBox(height: StorybookSpacing.medium),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            key: const Key('cast-add'),
+            onPressed: view.isFull ? null : () => _add(view),
+            icon: const Icon(Icons.person_add_alt_outlined),
+            label: const Text('Add an NPC'),
+          ),
         ),
-      const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.icon(
-          key: const Key('cast-add'),
-          onPressed: view.isFull ? null : () => _add(view),
-          icon: const Icon(Icons.person_add_alt_outlined),
-          label: const Text('Add an NPC'),
-        ),
-      ),
-      if (view.isFull)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-              'A campaign can have at most $maxCampaignNpcs other NPCs.',
-              style: theme.textTheme.bodySmall),
-        ),
-    ]);
+        if (view.isFull)
+          Padding(
+            padding: const EdgeInsets.only(top: StorybookSpacing.small),
+            child: Text(
+                'A campaign can have at most $maxCampaignNpcs other NPCs.',
+                style: theme.textTheme.bodySmall),
+          ),
+      ],
+    );
   }
 }

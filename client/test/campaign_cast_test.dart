@@ -2,6 +2,7 @@
 // beside its primary NPC, the prompt describes them, turns may change
 // their hit points, conditions, memories and relationships, and bundles
 // carry them.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -20,6 +21,8 @@ import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -548,4 +551,143 @@ void main() {
       expect(find.byType(CampaignCastPage), findsOneWidget);
     });
   });
+
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+
+    void useSize(WidgetTester tester, Size size) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Finder on(Key page, Finder finder) =>
+        find.descendant(of: find.byKey(page), matching: finder);
+
+    testWidgets('a wide window shows the intro left, the NPCs right',
+        (tester) async {
+      useSize(tester, const Size(1280, 800));
+      final database =
+          (await tester.runAsync(() => seeded(others: [npc('cora', 'Cora')])))!;
+      final cast = _CountingCast(database);
+      await tester.pumpWidget(MaterialApp(
+          home: CampaignCastPage(campaignId: campaignId, cast: cast)));
+      await tester.pumpAndSettle();
+
+      expect(on(page0, find.textContaining('The primary NPC, Edrin,')),
+          findsOneWidget);
+      expect(
+          on(page1, find.byKey(const Key('cast-member-cora'))), findsOneWidget);
+      expect(on(page1, find.byKey(const Key('cast-add'))), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Campaign NPCs'), findsOneWidget);
+
+      final loads = cast.loads;
+      await tester.tap(find.byTooltip('Reload NPCs'));
+      await tester.pumpAndSettle();
+      expect(cast.loads, loads + 1);
+    });
+
+    testWidgets('a phone at large text shows one page', (tester) async {
+      useSize(tester, const Size(412, 915));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final database = (await tester.runAsync(() => seeded(others: [
+            for (var i = 0; i < maxCampaignNpcs; i++)
+              npc('n$i', 'Npc $i with a long name', mechanical: {
+                'hit_points_current': 3,
+                'hit_points_maximum': 8,
+                'conditions': ['prone', 'frightened'],
+              }),
+          ])))!;
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: CampaignCastPage(campaignId: campaignId, cast: service(database)),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      final note = find.textContaining('at most $maxCampaignNpcs');
+      await tester.scrollUntilVisible(note, 200,
+          maxScrolls: 200,
+          scrollable: on(page0, find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final last = 'Npc ${maxCampaignNpcs - 1} with a long name';
+      await tester.scrollUntilVisible(find.byTooltip('Remove $last'), -100,
+          maxScrolls: 200,
+          scrollable: on(page0, find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Remove $last'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove $last?'), findsOneWidget);
+    });
+
+    testWidgets('shows a spinner in the book while loading', (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      final cast = _CountingCast(database)..gate = Completer<void>();
+      await tester.pumpWidget(MaterialApp(
+          home: CampaignCastPage(campaignId: campaignId, cast: cast)));
+      await tester.pump();
+
+      final book = find.byType(OpenBook);
+      expect(find.descendant(of: book, matching: find.text('Campaign NPCs')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: book, matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+
+      cast.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const Key('cast-empty')), findsOneWidget);
+    });
+
+    testWidgets('the ribbon goes back', (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => CampaignCastPage(
+                    campaignId: campaignId, cast: service(database)))),
+            child: const Text('Open'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignCastPage), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignCastPage), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+  });
+}
+
+/// A cast service that counts its loads and can hold one back.
+class _CountingCast extends CampaignCastService {
+  _CountingCast(super.database)
+      : super(
+            characters: LocalCampaignStore(
+          campaigns: LocalCampaignRepository(database),
+          characters: LocalCharacterRepository(database),
+        ));
+
+  int loads = 0;
+  Completer<void>? gate;
+
+  @override
+  Future<CampaignCast> load(String campaignId) async {
+    loads++;
+    await gate?.future;
+    return super.load(campaignId);
+  }
 }

@@ -171,6 +171,7 @@ class OpenBook extends StatefulWidget {
     required this.left,
     this.right = const [],
     this.actions = const [],
+    this.footer,
     super.key,
   }) : canvas = null;
 
@@ -187,7 +188,8 @@ class OpenBook extends StatefulWidget {
     this.left = const [],
     this.actions = const [],
     super.key,
-  }) : right = const [];
+  })  : right = const [],
+        footer = null;
 
   /// One column that continues from the left page onto the right page,
   /// starting the right page at [splitAt] (default: half the children,
@@ -197,12 +199,14 @@ class OpenBook extends StatefulWidget {
     required List<Widget> children,
     int? splitAt,
     List<Widget> actions = const [],
+    Widget? footer,
     Key? key,
   }) : this.pages(
           title: title,
           left: children.sublist(0, _split(children.length, splitAt)),
           right: children.sublist(_split(children.length, splitAt)),
           actions: actions,
+          footer: footer,
           key: key,
         );
 
@@ -217,6 +221,11 @@ class OpenBook extends StatefulWidget {
   /// Small controls (usually IconButtons with tooltips) at the top of the
   /// last page.
   final List<Widget> actions;
+
+  /// A strip pinned at the bottom of the last page, under its scrolling
+  /// content: a status message or a progress bar. It does not scroll. Null
+  /// for none.
+  final Widget? footer;
 
   /// A widget that fills a page and is never put in a scroll view, or
   /// null. See [OpenBook.canvas].
@@ -360,12 +369,24 @@ class _OpenBookState extends State<OpenBook> {
                             above: spread ? const [] : contents[index],
                             canvas: canvas,
                           )
-                        : _Page(
-                            key: Key('open-book-page-$index'),
-                            controller: _controllers[index],
-                            hasChrome: hasChrome,
-                            children: contents[index],
-                          ),
+                        : Column(children: [
+                            Expanded(
+                              child: _Page(
+                                key: Key('open-book-page-$index'),
+                                controller: _controllers[index],
+                                hasChrome: hasChrome,
+                                children: contents[index],
+                              ),
+                            ),
+                            if (index == geometry.pages.length - 1 &&
+                                widget.footer != null)
+                              _Footer(
+                                key: const Key('open-book-footer'),
+                                maxHeight:
+                                    _belowChrome(page, hasChrome).height / 3,
+                                child: widget.footer!,
+                              ),
+                          ]),
                   ),
                 ),
               if (widget.actions.isNotEmpty)
@@ -561,6 +582,29 @@ class _Page extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The footer strip: page margins at the sides and bottom, at most a third
+/// of the page tall, scrolling on its own if its content is taller (large
+/// text).
+class _Footer extends StatelessWidget {
+  const _Footer({required this.maxHeight, required this.child, super.key});
+
+  final double maxHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            StorybookSpacing.page,
+            StorybookSpacing.small,
+            StorybookSpacing.page,
+            StorybookSpacing.page),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(primary: false, child: child),
+        ),
+      );
 }
 
 /// A page that [OpenBook.canvas] fills with its canvas, under [above] (the
