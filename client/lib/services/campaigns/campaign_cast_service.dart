@@ -1,0 +1,194 @@
+import '../../engine/engine.dart'
+    show EngineValueError, MechanicalState, maxCampaignNpcs;
+import '../character_generator.dart';
+import '../characters/character_card.dart';
+import '../engine_campaign.dart';
+import '../engine_state_store.dart';
+import '../json_coerce.dart';
+import '../local_database_api.dart';
+import '../turns/device_turn_engine.dart' show DeviceTurnEngine;
+import 'campaign_store.dart';
+
+export '../engine_campaign.dart' show additionalNpcIds, additionalNpcIdsKey;
+
+/// A change to a campaign's NPCs that cannot be made. [message] is shown
+/// to the player.
+class CastException implements Exception {
+  const CastException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// One of a campaign's other NPCs, with their hit points and conditions in
+/// the campaign when they are worth showing.
+class CastNpc {
+  const CastNpc(this.character, {this.status});
+
+  final SavedCharacter character;
+
+  /// Such as `Bram: 3/8 hit points · prone`, or null when they are
+  /// unhurt and have no condition.
+  final String? status;
+
+  String get id => character.json['id'] as String;
+  String get name => jsonText(character.json['name']);
+}
+
+/// A campaign's NPCs as the cast screen shows them.
+class CampaignCast {
+  const CampaignCast({
+    required this.primaryNpcName,
+    this.members = const [],
+    this.candidates = const [],
+  });
+
+  /// The primary NPC's name, or '' when it cannot be found.
+  final String primaryNpcName;
+
+  /// The other NPCs, in the order the campaign lists them.
+  final List<CastNpc> members;
+
+  /// The saved NPCs that could join: every NPC on this device that is not
+  /// already one of the campaign's, by name.
+  final List<SavedCharacter> candidates;
+
+  bool get isFull => members.length >= maxCampaignNpcs;
+}
+
+/// Reads and changes the other NPCs of campaigns kept on this device. The
+/// NPCs themselves are characters of the device's library, so editing one
+/// changes it in every campaign that has it.
+class CampaignCastService {
+  CampaignCastService(this._database,
+      {required this.characters, this.generator});
+
+  final LocalDatabaseApi _database;
+
+  /// Where a new or edited NPC is saved, as the campaign creation screen
+  /// saves one.
+  final CampaignStore characters;
+
+  /// Writes a new NPC with a language model; null hides it.
+  final CharacterGenerator? generator;
+
+  /// The NPCs of [campaignId]. Throws a [CastException] when it is not on
+  /// this device.
+  Future<CampaignCast> load(String campaignId) async {
+    final campaign = await _campaign(campaignId);
+    final byId = {
+      for (final row in await _database.list('characters'))
+        if (row['id'] case final String id) id: row,
+    };
+    final primary = byId[campaign['primary_npc_id']];
+    final members = <CastNpc>[];
+    for (final id in additionalNpcIds(campaign)) {
+      final row = byId[id];
+      if (row == null || row['role'] != CharacterRole.npc.wire) continue;
+      members.add(CastNpc(SavedCharacter(row),
+          status: await _status(campaignId, id, row)));
+    }
+    final taken = {
+      campaign['user_character_id'],
+      campaign['primary_npc_id'],
+      for (final member in members) member.id,
+    };
+    final candidates = [
+      for (final row in byId.values)
+        if (row['role'] == CharacterRole.npc.wire &&
+            !taken.contains(row['id']) &&
+            !isUnnamedCharacter(jsonText(row['name'])))
+          SavedCharacter(row),
+    ]..sort((a, b) => jsonText(a.json['name'])
+        .toLowerCase()
+        .compareTo(jsonText(b.json['name']).toLowerCase()));
+    return CampaignCast(
+      primaryNpcName: jsonText(primary?['name']),
+      members: members,
+      candidates: candidates,
+    );
+  }
+
+  /// Adds the saved NPC [characterId] to [campaignId]'s other NPCs; one
+  /// already there stays where it is. Throws a [CastException] when it
+  /// cannot join: it is not an NPC, is the primary NPC, has the name of
+  /// another of the campaign's characters, or the campaign is full.
+  Future<void> add(String campaignId, String characterId) async {
+    final campaign = await _campaign(campaignId);
+    final ids = additionalNpcIds(campaign);
+    if (ids.contains(characterId)) return;
+    final character = await _database.get('characters', characterId);
+    if (character == null || character['role'] != CharacterRole.npc.wire) {
+      throw const CastException('Only a saved NPC can join a campaign.');
+    }
+    if (characterId == campaign['primary_npc_id']) {
+      throw const CastException('This is already the campaign\'s primary NPC.');
+    }
+    if (ids.length >= maxCampaignNpcs) {
+      throw const CastException(
+          'A campaign can have at most $maxCampaignNpcs other NPCs.');
+    }
+    final name = jsonText(character['name']).trim().toLowerCase();
+    for (final id in [
+      campaign['user_character_id'],
+      campaign['primary_npc_id'],
+      ...ids,
+    ]) {
+      final other = await _database.get('characters', id);
+      if (jsonText(other?['name']).trim().toLowerCase() == name) {
+        throw CastException('Another character in this campaign is already '
+            'called ${jsonText(character['name']).trim()}. '
+            'Rename one so the story can tell them apart.');
+      }
+    }
+    await _database.put('campaigns', campaignId, {
+      ...campaign,
+      additionalNpcIdsKey: [...ids, characterId]
+    });
+  }
+
+  /// Removes [characterId] from [campaignId]'s other NPCs. The character
+  /// stays on the device, and what the campaign recorded about them, such
+  /// as their hit points and memories, is kept in case they join again.
+  Future<void> remove(String campaignId, String characterId) async {
+    final campaign = await _campaign(campaignId);
+    final ids = additionalNpcIds(campaign);
+    if (!ids.contains(characterId)) return;
+    await _database.put('campaigns', campaignId, {
+      ...campaign,
+      additionalNpcIdsKey: [
+        for (final id in ids)
+          if (id != characterId) id,
+      ],
+    });
+  }
+
+  Future<Map<String, dynamic>> _campaign(String campaignId) async =>
+      await _database.get('campaigns', campaignId) ??
+      (throw const CastException('This campaign is not on this device.'));
+
+  /// [characterId]'s status line in [campaignId], from the state its turns
+  /// left or else the card, or null when there is nothing to show or the
+  /// state cannot be read.
+  Future<String?> _status(String campaignId, String characterId,
+      Map<String, dynamic> character) async {
+    try {
+      final card = character['mechanical'];
+      final state = await EngineStateStore(_database)
+              .mechanicalState(campaignId, characterId) ??
+          (card is Map ? MechanicalState.validate(card) : null);
+      if (state == null) return null;
+      final current = state.hitPointsCurrent;
+      final maximum = state.hitPointsMaximum;
+      final hurt = current != null && (maximum == null || current < maximum);
+      if (!hurt && state.conditions.isEmpty) return null;
+      return DeviceTurnEngine.statusLine(jsonText(character['name']), state);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+}

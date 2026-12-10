@@ -13,16 +13,30 @@ import 'widgets/messages.dart';
 
 /// Creates, imports or generates the character for one campaign slot, lets
 /// the player edit it, and returns the saved character when it is attached.
+/// With [initial], a saved character, it edits that one instead: saving
+/// keeps its ID, so it changes the character wherever it is used.
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage(
       {required this.campaignStore,
       required this.role,
       this.pickFile,
       this.generator,
+      this.initial,
+      this.title,
+      this.attachLabel = 'Attach character',
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
   final Future<PlatformFile?> Function()? pickFile;
+
+  /// The saved character to edit, or null for a new one.
+  final Map<String, dynamic>? initial;
+
+  /// The page title; the slot's name by default.
+  final String? title;
+
+  /// The label of the button that saves and returns the character.
+  final String attachLabel;
 
   /// Writes a character from the description with a language model. Null
   /// hides "Generate with LLM", as in offline mode.
@@ -32,8 +46,12 @@ class CharacterSetupPage extends StatefulWidget {
 }
 
 class _CharacterSetupPageState extends State<CharacterSetupPage> {
-  late final CharacterCardEditor _editor =
-      CharacterCardEditor.blank(widget.role);
+  late final CharacterCardEditor _editor = switch (widget.initial) {
+    final character? => CharacterCardEditor(
+        card: CharacterCard(character: Map<String, dynamic>.from(character)),
+        slot: widget.role),
+    null => CharacterCardEditor.blank(widget.role),
+  };
   bool _busy = false;
   String? _error;
   final _randomizer = LocalCharacterRandomizer();
@@ -227,7 +245,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         },
         child: Scaffold(
           appBar: AppBar(
-            title: Text(widget.role.label),
+            title: Text(widget.title ?? widget.role.label),
             bottom: _busy
                 ? const PreferredSize(
                     preferredSize: Size.fromHeight(4),
@@ -254,7 +272,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       FilledButton(
                           onPressed: _busy ? null : _attach,
-                          child: Text(_busy ? 'Working…' : 'Attach character')),
+                          child: Text(_busy ? 'Working…' : widget.attachLabel)),
                       TextButton(
                           onPressed: _busy
                               ? null

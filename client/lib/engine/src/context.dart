@@ -232,6 +232,8 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// player may know (see `knownFactsText`), ends the scene context. Both
 /// are the device's own, like [beatProgress]. With [continuity], the model
 /// is also asked to report contradictions (see `continuityWarnings`).
+/// [cast], the campaign's other NPCs (see `castText`), goes in the scene
+/// context before the known facts; it is the device's own too.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -242,6 +244,7 @@ LoadedCampaignContext loadCampaignContext({
   bool beatProgress = false,
   String mechanics = '',
   bool campaignFacts = false,
+  String cast = '',
   String knownFacts = '',
   bool continuity = false,
   EngineEnv env = const EngineEnv(),
@@ -257,6 +260,7 @@ LoadedCampaignContext loadCampaignContext({
   final sceneContext = [
     if (scene != null) 'Scene: ${scene.title}\nObjective: ${scene.objective}',
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
+    if (cast.isNotEmpty) cast,
     if (knownFacts.isNotEmpty) knownFacts,
   ].join('\n');
   final instructions = ProtectedInstructions(

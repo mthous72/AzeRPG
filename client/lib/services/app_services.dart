@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 
+import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
@@ -120,6 +121,15 @@ class AppServices {
   /// null when they live on the backend or there is no local storage.
   late final NpcStateService? npcStateService = switch (campaignStorage) {
     final database? => NpcStateService(database),
+    null => null,
+  };
+
+  /// Reads and changes the other NPCs of campaigns kept on this device;
+  /// null when they live on the backend or there is no local storage.
+  late final CampaignCastService? campaignCastService =
+      switch (campaignStorage) {
+    final database? => CampaignCastService(database,
+        characters: campaignStore, generator: characterGenerator),
     null => null,
   };
 
