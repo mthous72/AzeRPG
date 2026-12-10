@@ -1,0 +1,71 @@
+import '../turns/turn_provider.dart';
+
+/// What the model requests made since the play screen opened have cost, as
+/// OpenRouter reported it for the model each one used.
+class SessionCost {
+  const SessionCost({
+    this.cost = 0,
+    this.requests = 0,
+    this.unpriced = 0,
+    this.promptTokens = 0,
+    this.completionTokens = 0,
+    this.model,
+  });
+
+  /// The total in US dollars of the requests that reported a cost.
+  final double cost;
+
+  /// How many requests reported what they used.
+  final int requests;
+
+  /// How many of [requests] reported tokens but no cost, so [cost] leaves
+  /// them out.
+  final int unpriced;
+
+  final int promptTokens;
+  final int completionTokens;
+
+  /// The model the latest request asked for, or null before any.
+  final String? model;
+
+  int get totalTokens => promptTokens + completionTokens;
+
+  SessionCost add(TurnUsage usage) => SessionCost(
+        cost: cost + (usage.cost ?? 0),
+        requests: requests + 1,
+        unpriced: unpriced + (usage.cost == null ? 1 : 0),
+        promptTokens: promptTokens + usage.promptTokens,
+        completionTokens: completionTokens + usage.completionTokens,
+        model: usage.model,
+      );
+
+  /// [dollars] to the precision a small amount needs: four decimals under a
+  /// cent, three under a dollar, then cents.
+  static String formatDollars(double dollars) {
+    final digits = dollars < 0.01
+        ? 4
+        : dollars < 1
+            ? 3
+            : 2;
+    return '\$${dollars.toStringAsFixed(digits)}';
+  }
+
+  /// [tokens] shortened: 950, 12.3k, 1.2M.
+  static String formatTokens(int tokens) {
+    if (tokens < 1000) return '$tokens';
+    if (tokens < 1000000) return '${(tokens / 1000).toStringAsFixed(1)}k';
+    return '${(tokens / 1000000).toStringAsFixed(1)}M';
+  }
+
+  /// The line the play screen shows.
+  String get summary {
+    if (requests == 0) return 'Session cost: \$0.00 so far';
+    final parts = [
+      'Session cost ≈ ${formatDollars(cost)}',
+      '$requests ${requests == 1 ? 'request' : 'requests'}',
+      '${formatTokens(totalTokens)} tokens',
+      if (unpriced > 0) '$unpriced not priced',
+    ];
+    return parts.join(' · ');
+  }
+}

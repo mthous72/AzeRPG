@@ -51,6 +51,7 @@ List<String> pieces(String text, [int size = 7]) => [
 class Played {
   final narration = <String>[];
   final outcomes = <String>[];
+  final usage = <TurnUsage>[];
   final trace = TurnTrace('r');
 }
 
@@ -69,7 +70,7 @@ void main() {
   /// A direct provider whose model sends each of [replies] in turn, cut
   /// into small chunks.
   DirectTurnProvider direct(List<String> replies,
-      {LocalDatabaseApi? on, int chunk = 7}) {
+      {LocalDatabaseApi? on, int chunk = 7, String? usage}) {
     var next = 0;
     final keyStore = FakeKeyStore(key: 'sk-test');
     return DirectTurnProvider(
@@ -83,6 +84,7 @@ void main() {
           return sseResponse([
             for (final piece in pieces(replies[next++], chunk))
               openRouterDelta(piece),
+            if (usage != null) usage,
             openRouterDone,
           ]);
         }),
@@ -100,6 +102,8 @@ void main() {
           played.narration.add(text);
         case TurnStateOutcome(:final summary):
           played.outcomes.add(summary);
+        case final TurnUsage usage:
+          played.usage.add(usage);
       }
     }
     return played;
@@ -115,6 +119,49 @@ void main() {
         for (final message in requests.last['messages'] as List<dynamic>)
           (message as Map<String, dynamic>)['content'] as String,
       ];
+  group('session cost', () {
+    test('asks OpenRouter for usage and reports it with the model', () async {
+      await saveCampaignRows(database, campaignId, campaign: {
+        'prompt_settings': {
+          'model_settings': {'model': 'test/model'},
+        },
+      });
+
+      final played = await play(
+          direct(['The gate opens.'],
+              usage: openRouterUsage(
+                  promptTokens: 1200, completionTokens: 80, cost: 0.0042)),
+          'open the gate');
+
+      expect(requests.single['usage'], {'include': true});
+      expect(played.usage, [
+        const TurnUsage(
+            model: 'test/model',
+            promptTokens: 1200,
+            completionTokens: 80,
+            cost: 0.0042),
+      ]);
+      expect(played.narration.join(), 'The gate opens.');
+    });
+
+    test('reports nothing when OpenRouter sends no usage', () async {
+      final played = await play(direct(['The gate opens.']), 'open the gate');
+
+      expect(played.usage, isEmpty);
+    });
+
+    test('a replayed turn reports no usage: nothing was requested', () async {
+      final provider = direct(['The gate opens.'],
+          usage: openRouterUsage(promptTokens: 10, cost: 0.001));
+      final first = await play(provider, 'open the gate', turnId: 't1');
+      final again = await play(provider, 'open the gate', turnId: 't1');
+
+      expect(first.usage, hasLength(1));
+      expect(again.usage, isEmpty);
+      expect(requests, hasLength(1));
+    });
+  });
+
   group('direct prompt', () {
     test('protected layers are system text; the campaign is user text',
         () async {

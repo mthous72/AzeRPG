@@ -80,6 +80,45 @@ void main() {
     expect(body['temperature'], 0.3);
     expect(body['max_tokens'], 512);
     expect(body['stream'], isTrue);
+    expect(body['usage'], {'include': true});
+  });
+
+  test('reports the usage OpenRouter sends at the end of a stream', () async {
+    final client = OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
+      httpClient: MockClient((_) async => http.Response(
+            sseBody([
+              openRouterDelta('Hello'),
+              openRouterUsage(
+                  promptTokens: 300, completionTokens: 20, cost: 0.00125),
+              openRouterDone,
+            ]),
+            200,
+          )),
+    );
+    final reported = <OpenRouterUsage>[];
+
+    final chunks = await client
+        .streamGenerate(
+            systemPrompt: 'Narrate.',
+            userMessage: 'Look.',
+            onUsage: reported.add)
+        .toList();
+
+    expect(chunks, ['Hello']);
+    expect(reported, hasLength(1));
+    expect(reported.single.promptTokens, 300);
+    expect(reported.single.completionTokens, 20);
+    expect(reported.single.cost, 0.00125);
+  });
+
+  test('usage without a cost is reported with no cost', () {
+    final usage = OpenRouterUsage.fromJson(
+        {'prompt_tokens': 5, 'completion_tokens': 2, 'total_tokens': 7});
+    expect(usage?.cost, isNull);
+    expect(usage?.promptTokens, 5);
+    expect(OpenRouterUsage.fromJson({'total_tokens': 7}), isNull);
+    expect(OpenRouterUsage.fromJson('nope'), isNull);
   });
 
   test('normalizes malformed SSE data without leaking provider details',

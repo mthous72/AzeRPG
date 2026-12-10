@@ -34,5 +34,18 @@ String openRouterDelta(String content, {String? finishReason}) =>
           ],
         })}';
 
+/// OpenRouter's usage-only final chunk: what the request used and cost.
+String openRouterUsage(
+        {int promptTokens = 0, int completionTokens = 0, double? cost}) =>
+    'data: ${jsonEncode({
+          'choices': [],
+          'usage': {
+            'prompt_tokens': promptTokens,
+            'completion_tokens': completionTokens,
+            'total_tokens': promptTokens + completionTokens,
+            if (cost != null) 'cost': cost,
+          },
+        })}';
+
 /// OpenRouter's end-of-stream marker.
 const openRouterDone = 'data: [DONE]';

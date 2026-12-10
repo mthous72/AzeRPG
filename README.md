@@ -23,6 +23,7 @@ Release builds play through OpenRouter with your own key: save it in **OpenRoute
 - Two provider modes:
   - **offline:** local, deterministic placeholder turns with no network, for tests and development;
   - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes.
+- A session cost estimate at the top of the play screen in direct mode: what the turns played since the screen opened have cost, as OpenRouter reported it for the model each request used, with the requests, tokens and model. Your OpenRouter activity page has the amounts billed.
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
 - Campaign outlines of acts, scenes and beats: generate one from a brief (written by a model in direct mode), edit its beats, and approve it. The approved outline's current scene and beat guide each turn and show on the play screen.
