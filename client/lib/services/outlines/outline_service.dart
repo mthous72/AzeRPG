@@ -4,6 +4,7 @@ import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../openrouter_client.dart';
 import '../provider_mode.dart';
+import '../settings/director_mode_store.dart';
 
 /// An outline could not be generated. [message] is safe to show the
 /// player; [code] is the category for diagnostics.
@@ -65,7 +66,12 @@ class OutlineService {
     this.env = const EngineEnv(),
   })  : _database = database,
         _openRouter = openRouter,
-        _state = EngineStateStore(database);
+        _state = EngineStateStore(database),
+        directorMode = DirectorModeStore(database);
+
+  /// Each campaign's director mode: whether the review screen also shows
+  /// the outline's director notes.
+  final DirectorModeStore directorMode;
 
   /// Recorded as the reason a generated outline exists.
   static const generatedReason = 'Generated from campaign setup.';

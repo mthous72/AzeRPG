@@ -188,6 +188,7 @@ class _MessageList extends StatelessWidget {
           ));
         }
         final message = messages[index];
+        if (message.isCheck) return _CheckResult(message.text);
         return Align(
           alignment:
               message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
@@ -200,6 +201,24 @@ class _MessageList extends StatelessWidget {
       },
     );
   }
+}
+
+/// The result of a narrative check, between the action it was rolled for
+/// and the narration that follows from it.
+class _CheckResult extends StatelessWidget {
+  const _CheckResult(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.casino_outlined, size: 18),
+        const SizedBox(width: 8),
+        Flexible(
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
+      ]));
 }
 
 /// The last error, with Retry (or reload when offline) and Dismiss.

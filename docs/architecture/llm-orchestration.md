@@ -22,6 +22,8 @@ Default quality-oriented turn flow:
 
 In backend mode a turn's prompt holds, in order: the protected layers as a system message; the campaign and character context; the earlier turns; and the player's action. The last three are separate user messages. The earlier turns are the latest 8 quoted in full, and a recap of older ones, within a budget of about 3,000 tokens (`backend/app/engine/turn_history.py`). The prompt preview shows the same messages.
 
+Steps 4 and 5 run on the device in direct mode: a short request asks the model whether the action needs a check, the engine sets the target number and rolls, and the narration prompt is given the result as final (`client/lib/engine/src/check_decision.dart`). So a direct turn makes two requests. The backend rolls only the checks a request lists, and the client sends it none.
+
 Step 10 runs on the device in direct mode: the model proposes that the active beat is finished, and the engine checks the proposal, finishes the beat and activates the next one (`client/lib/engine/src/outline_progress.dart`; see [Turns on the device](../platform-support.md#turns-on-the-device)). The backend does not move the outline.
 
 The pacing prompt of step 12 needs no model. On the device the engine offers one when several turns were played on the active beat without it finishing, and the conversation screen shows it as an optional suggestion (`client/lib/engine/src/stall.dart`; see [Outlines on the device](../platform-support.md#outlines-on-the-device)). The backend's pacing route is not called by the client.

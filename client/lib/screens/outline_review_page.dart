@@ -4,13 +4,15 @@ import '../engine/engine.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/provider_mode.dart';
 import '../services/user_messages.dart';
+import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
 
 /// A campaign's outline, for the player to review: its acts, scenes and
 /// beats, with what the player may know of each. The player can edit a
 /// beat's title and summary, approve the outline, or generate a new one.
 ///
-/// Director notes are never shown here.
+/// Director notes are shown only while the campaign's director mode is
+/// on, each marked as director-only. The player turns it on and off here.
 class OutlineReviewPage extends StatefulWidget {
   const OutlineReviewPage(
       {required this.campaignId, required this.outlines, super.key});
@@ -48,6 +50,9 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
 
   CampaignOutlines? _data;
   bool _loading = true;
+
+  /// Whether the campaign's director mode is on.
+  bool _director = false;
   bool _formOpen = false;
 
   /// What is being done, such as "Generating…", or null when idle.
@@ -72,9 +77,12 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     setState(() => _loading = true);
     try {
       final data = await widget.outlines.load(widget.campaignId);
+      final director =
+          await widget.outlines.directorMode.isOn(widget.campaignId);
       if (!mounted) return;
       setState(() {
         _data = data;
+        _director = director;
         _error = null;
       });
     } catch (error) {
@@ -107,6 +115,27 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       if (mounted) setState(() => _working = null);
     }
   }
+
+  Future<void> _setDirector(bool on) async {
+    try {
+      await widget.outlines.directorMode.set(widget.campaignId, on: on);
+      if (mounted) setState(() => _director = on);
+    } catch (error) {
+      if (mounted) setState(() => _error = _describe(error));
+    }
+  }
+
+  /// [notes] marked as director-only, or nothing when director mode is
+  /// off or there are none.
+  List<Widget> _directorNotes(String notes, List<PossibleOutcome> outcomes) => [
+        if (_director) ...[
+          if (notes.trim().isNotEmpty) DirectorOnly(notes.trim()),
+          for (final outcome in outcomes)
+            if (outcome.directorNotes.trim().isNotEmpty)
+              DirectorOnly('if "${outcome.label}": '
+                  '${outcome.directorNotes.trim()}'),
+        ],
+      ];
 
   Future<void> _generate() async {
     if (_brief.text.trim().isEmpty) {
@@ -446,6 +475,11 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       if (_playNote(outline) case final note?)
         Text(note, key: const Key('outline-play-note')),
       const SizedBox(height: 8),
+      DirectorModeSwitch(
+        value: _director,
+        onChanged: busy ? null : _setDirector,
+        reveals: "this outline's director notes",
+      ),
       Text('Brief: ${outline.brief}'),
       for (final act in outline.acts) ...[
         const SizedBox(height: 16),
@@ -463,6 +497,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
               child: Text(scene.title, style: theme.textTheme.titleMedium)),
           if (scene.objective.trim().isNotEmpty)
             Text('Objective: ${scene.objective}'),
+          ..._directorNotes(scene.directorNotes, scene.possibleOutcomes),
           for (final beat in [
             for (final id in scene.beatIds)
               if (beats[id] case final beat?) beat,
@@ -471,11 +506,19 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
               key: Key('beat-${beat.id}'),
               contentPadding: EdgeInsets.zero,
               title: Text(beat.title),
-              subtitle: Text([
-                if (_beatStatus(beat) case final status?) status,
-                if (beat.playerSummary.trim().isNotEmpty) beat.playerSummary,
-                'Objective: ${beat.objective}',
-              ].join('\n')),
+              subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text([
+                      if (_beatStatus(beat) case final status?) status,
+                      if (beat.playerSummary.trim().isNotEmpty)
+                        beat.playerSummary,
+                      'Objective: ${beat.objective}',
+                    ].join('\n')),
+                    ..._directorNotes(
+                        beat.directorNotes, beat.possibleOutcomes),
+                  ]),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 IconButton(
                   tooltip: 'Edit ${beat.title}',
