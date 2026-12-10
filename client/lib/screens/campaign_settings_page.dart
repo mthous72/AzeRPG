@@ -6,8 +6,8 @@ import '../services/openrouter_model_catalog.dart';
 import '../services/settings/campaign_settings_form.dart';
 import '../services/settings/default_prompt_settings_store.dart';
 import 'randomize_settings_dialog.dart';
+import 'widgets/campaign_model_fields.dart';
 import 'widgets/messages.dart';
-import 'widgets/model_picker.dart';
 
 export '../services/campaign_prompt_settings.dart';
 export '../services/settings/default_prompt_settings_store.dart';
@@ -211,37 +211,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             maxLines: 4,
           ),
           const SizedBox(height: 12),
-          if (widget.models case final models?)
-            ModelPickerField(
-              catalog: models,
-              model: _form.model,
-              maxOutputTokens: _form.maxOutputTokens,
-            )
-          else
-            TextField(
-              controller: _form.model,
-              decoration: const InputDecoration(
-                labelText: 'OpenRouter model',
-                hintText: 'Default ($defaultModel)',
-                helperText: 'Leave a model field blank to use the default.',
-              ),
-            ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _form.temperature,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: CampaignSettingsForm.temperatureLabel,
-              hintText: 'Default ($defaultTemperature)',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _form.maxOutputTokens,
-            keyboardType: TextInputType.number,
-            decoration:
-                const InputDecoration(labelText: 'Maximum output tokens'),
-          ),
+          CampaignModelFields(form: _form, catalog: widget.models),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: _save,

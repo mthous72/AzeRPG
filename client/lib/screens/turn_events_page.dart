@@ -59,9 +59,19 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
   }
 
   static String _title(Map<String, Object?> event) {
+    if (event['event'] == campaignModelChangedEvent) {
+      return 'Model changed · ${event['model']}';
+    }
     final outcome = '${event['outcome'] ?? 'unknown'}';
     final category = event['category'];
     return category == null ? outcome : '$outcome · $category';
+  }
+
+  static String _subtitle(Map<String, Object?> event) {
+    final requestId = event['request_id'];
+    return requestId == null
+        ? '${event['time']}'
+        : '${event['time']} · $requestId';
   }
 
   @override
@@ -88,10 +98,10 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
           : ListView(padding: const EdgeInsets.all(16), children: [
               const Text(
                   'AzeRPG keeps a short record of your latest $maxTurnEvents '
-                  'turns on this device: how each turn ended, its request ID '
-                  'and timings, never your keys, characters or story. '
-                  'Nothing is sent: copy them to share with a problem '
-                  'report.'),
+                  'turns and model changes on this device: how each turn '
+                  'ended and which model it asked for, its request ID and '
+                  'timings, never your keys, characters or story. Nothing '
+                  'is sent: copy them to share with a problem report.'),
               const SizedBox(height: 16),
               if (events.isEmpty)
                 const Text('No turn events.', key: Key('turn-events-none')),
@@ -100,7 +110,7 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
                   child: ExpansionTile(
                     key: Key('turn-event-$index'),
                     title: Text(_title(event)),
-                    subtitle: Text('${event['time']} · ${event['request_id']}'),
+                    subtitle: Text(_subtitle(event)),
                     childrenPadding: const EdgeInsets.all(12),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     children: [

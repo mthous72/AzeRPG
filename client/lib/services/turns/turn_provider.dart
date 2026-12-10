@@ -107,6 +107,10 @@ class TurnTrace {
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;
+
+  /// The model the turn's requests asked for, in direct mode. Null offline
+  /// and for a turn replayed without a request.
+  String? model;
 }
 
 /// Where one provider mode's turns are generated and kept.

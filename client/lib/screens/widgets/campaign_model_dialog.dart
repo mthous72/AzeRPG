@@ -1,0 +1,84 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../services/campaign_prompt_settings.dart';
+import '../../services/openrouter_model_catalog.dart';
+import '../../services/settings/campaign_settings_form.dart';
+import 'campaign_model_fields.dart';
+import 'messages.dart';
+
+/// Changes one campaign's model, temperature and maximum output tokens
+/// (#334). Pops the settings chosen, or null when cancelled.
+///
+/// A blank field uses the default. A model that is not in OpenRouter's
+/// list is only a warning, as on the Campaign settings page, so it can be
+/// saved.
+class CampaignModelDialog extends StatefulWidget {
+  const CampaignModelDialog({required this.current, this.catalog, super.key});
+
+  /// The campaign's stored model settings, shown in the fields.
+  final CampaignModelSettings current;
+
+  /// OpenRouter's model list. Without it the model is typed in.
+  final OpenRouterModelCatalog? catalog;
+
+  @override
+  State<CampaignModelDialog> createState() => _CampaignModelDialogState();
+}
+
+class _CampaignModelDialogState extends State<CampaignModelDialog> {
+  final _form = CampaignSettingsForm();
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _form.fill(CampaignPromptSettings(modelSettings: widget.current));
+  }
+
+  @override
+  void dispose() {
+    _form.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final error = _form.validate();
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    Navigator.of(context).pop(_form.settings.modelSettings);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Model'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CampaignModelFields(form: _form, catalog: widget.catalog),
+              const SizedBox(height: 12),
+              if (_error case final error?) ...[
+                ErrorText(error),
+                const SizedBox(height: 12),
+              ],
+              const Text('Applies from the next turn. Turns already played '
+                  'keep the model that wrote them.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('campaign-model-save'),
+            onPressed: _save,
+            child: const Text('Save'),
+          ),
+        ],
+      );
+}
