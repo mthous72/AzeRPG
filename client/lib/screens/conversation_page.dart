@@ -119,6 +119,10 @@ class _ConversationPageState extends State<ConversationPage> {
                     key: const Key('current-scene'),
                   ),
                 ),
+              if (controller.pacingPrompt case final prompt?)
+                _PacingPrompt(
+                    message: prompt.message,
+                    onDismiss: controller.dismissPacingPrompt),
               if (controller.recapNotice case final notice?)
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -230,4 +234,27 @@ class _Composer extends StatelessWidget {
                 tooltip: 'Send',
                 icon: const Icon(Icons.send)),
           ])));
+}
+
+/// A suggestion for a stalled scene. It is advice only: the player may
+/// follow it, ignore it or dismiss it, and it sends nothing by itself.
+class _PacingPrompt extends StatelessWidget {
+  const _PacingPrompt({required this.message, required this.onDismiss});
+
+  final String message;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      key: const Key('pacing-prompt'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(children: [
+        const Icon(Icons.lightbulb_outline),
+        const SizedBox(width: 8),
+        Expanded(child: Text('Suggestion: $message')),
+        TextButton(
+            key: const Key('pacing-dismiss'),
+            onPressed: onDismiss,
+            child: const Text('Dismiss')),
+      ]));
 }

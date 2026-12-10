@@ -55,6 +55,7 @@ class ConversationController extends ChangeNotifier {
   String? _turnId;
   String _recap = '';
   CurrentScene? _scene;
+  String? _dismissedPacingBeat;
   String? _recapNotice;
   String _partial = '';
   bool _loadingHistory = false;
@@ -74,6 +75,24 @@ class ConversationController extends ChangeNotifier {
   /// Where the campaign is in its approved outline, or null when it has
   /// none.
   CurrentScene? get scene => _scene;
+
+  /// A suggestion for a stalled scene, or null when the scene is not
+  /// stalled or the player dismissed the suggestion for this beat.
+  PacingPrompt? get pacingPrompt {
+    final prompt = _scene?.pacing;
+    return prompt == null || prompt.beatId == _dismissedPacingBeat
+        ? null
+        : prompt;
+  }
+
+  /// Hides the pacing suggestion until play reaches another beat. Nothing
+  /// else changes: the story and the outline stay as they are.
+  void dismissPacingPrompt() {
+    final prompt = _scene?.pacing;
+    if (prompt == null) return;
+    _dismissedPacingBeat = prompt.beatId;
+    _notify();
+  }
 
   /// Set when the recap could not be loaded; play continues without it.
   String? get recapNotice => _recapNotice;
