@@ -209,8 +209,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             decoration: const InputDecoration(
               labelText: 'OpenRouter model',
               hintText: 'Default ($defaultModel)',
-              helperText: 'Leave a model field blank to use the default. '
-                  'In backend mode the server sets the default.',
+              helperText: 'Leave a model field blank to use the default.',
             ),
           ),
           const SizedBox(height: 12),

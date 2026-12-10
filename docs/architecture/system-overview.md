@@ -3,8 +3,7 @@
 The campaign engine runs where the campaign is stored ([ADR-009](../decisions/ADR-009-engine-on-device.md)).
 Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)):
 Android and desktop keep campaigns on the device and run the engine there, and no AzeRPG server is
-needed. The web build is dropped and the backend retired; until they are removed (#303, #304) the
-code below the line is still in the repository.
+needed. The backend is retired; until it is removed (#304) its code is still in the repository.
 
 ```
 Flutter client (Android, desktop)
@@ -15,8 +14,7 @@ Flutter client (Android, desktop)
     ├── Secure local OpenRouter key storage
     └── Direct OpenRouter requests (direct mode)
 
-Flutter client (web) ──→ FastAPI backend (frozen engine) ──→ OpenRouter
-                              └── its database (SQLite by default)
+FastAPI backend (retired, #304): the reference the engine was ported from
 ```
 
 The client engine (`client/lib/engine`, pure Dart with no Flutter imports) is a port of
@@ -35,5 +33,4 @@ The backend's HTTP contract is documented in [API and Domain Contracts](api-cont
 routes use `/api/v1`, and persisted domain payloads carry explicit schema versions.
 
 Users supply their own OpenRouter keys. Keys stay on the device, in Keystore-backed secure storage
-on Android. The one exception is the web build's `backend` mode, which sends the key with each turn
-request; browser storage is treated as lower security and must be clearly disclosed (ADR-007).
+on Android, and are sent only to OpenRouter (ADR-007, ADR-010).

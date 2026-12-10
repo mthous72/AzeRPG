@@ -50,8 +50,8 @@ void main() {
     useSmokeDirectory();
     final database = await LocalDatabase.open();
     final api = LocalCampaignStore.fromDatabase(database);
-    final turns = TurnStreamClient(
-        baseUrl: '', mode: ProviderMode.offline, localDatabase: database);
+    final turns =
+        TurnStreamClient(mode: ProviderMode.offline, localDatabase: database);
 
     // 1. The campaign settings randomizer reproduces a proposal from its seed.
     const randomizer = CampaignSettingsRandomizer();

@@ -59,7 +59,7 @@ void main() {
 
     setUp(() {
       server = _Server();
-      store = LocalCacheStore.forDevice(storage: MemoryStorage());
+      store = SecureStorageCacheStore(MemoryStorage());
       ids = 0;
     });
 

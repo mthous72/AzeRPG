@@ -1,32 +1,47 @@
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
+
+import 'support/fakes.dart';
+
+CampaignSnapshot _snapshot(String id, int sequence) => CampaignSnapshot(
+    id: id, sequence: sequence, createdAt: DateTime.utc(2026, 12, 7, 12));
+
+/// A store whose snapshots are [snapshots], and whose restore runs
+/// [onRestore].
+class _SnapshotStore extends FakeCampaignStore {
+  _SnapshotStore(this.snapshots, {this.onRestore, this.listError});
+
+  List<CampaignSnapshot> snapshots;
+  final Object? listError;
+  final void Function(String snapshotId)? onRestore;
+
+  @override
+  Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
+    if (listError case final error?) throw error;
+    return snapshots;
+  }
+
+  @override
+  Future<void> restoreSnapshot({
+    required String campaignId,
+    required String snapshotId,
+  }) async =>
+      onRestore?.call(snapshotId);
+}
 
 void main() {
   testWidgets('lists snapshots and requires confirmation before restore', (
     tester,
   ) async {
     var restoreCalls = 0;
-    final client = HttpCampaignStore(
-      baseUrl: 'https://example.test',
-      httpClient: MockClient((request) async {
-        if (request.method == 'GET') {
-          return http.Response(
-            '[{"id":"snapshot-1","sequence":3,"created_at":"2026-12-07T12:00:00Z"}]',
-            200,
-          );
-        }
-        restoreCalls += 1;
-        return http.Response('{}', 200);
-      }),
-    );
+    final store = _SnapshotStore([_snapshot('snapshot-1', 3)],
+        onRestore: (_) => restoreCalls += 1);
     await tester.pumpWidget(
       MaterialApp(
-        home: SnapshotRestorePage(
-            campaignId: 'campaign-1', campaignStore: client),
+        home:
+            SnapshotRestorePage(campaignId: 'campaign-1', campaignStore: store),
       ),
     );
     await tester.pumpAndSettle();
@@ -46,27 +61,13 @@ void main() {
     expect(restoreCalls, 1);
     expect(find.text('Restored to turn 3.'), findsOneWidget);
   });
+
   testWidgets('refreshes the list after a successful restore', (tester) async {
-    var restored = false;
-    final client = HttpCampaignStore(
-      baseUrl: 'https://example.test',
-      httpClient: MockClient((request) async {
-        if (request.method == 'POST') {
-          restored = true;
-          return http.Response('{}', 200);
-        }
-        return http.Response(
-          restored
-              ? '[{"id":"s1","sequence":1,"created_at":"2026-12-07T12:00:00Z"}]'
-              : '[{"id":"s1","sequence":1,"created_at":"2026-12-07T12:00:00Z"},'
-                  '{"id":"s2","sequence":2,"created_at":"2026-12-07T12:05:00Z"}]',
-          200,
-        );
-      }),
-    );
+    late _SnapshotStore store;
+    store = _SnapshotStore([_snapshot('s1', 1), _snapshot('s2', 2)],
+        onRestore: (_) => store.snapshots = [_snapshot('s1', 1)]);
     await tester.pumpWidget(MaterialApp(
-      home:
-          SnapshotRestorePage(campaignId: 'campaign-1', campaignStore: client),
+      home: SnapshotRestorePage(campaignId: 'campaign-1', campaignStore: store),
     ));
     await tester.pumpAndSettle();
     expect(find.text('Turn 2'), findsOneWidget);
@@ -80,23 +81,13 @@ void main() {
     expect(find.text('Turn 2'), findsNothing);
   });
 
-  testWidgets('shows readable errors for API and non-API failures',
+  testWidgets('shows readable errors for store and other failures',
       (tester) async {
-    final client = HttpCampaignStore(
-      baseUrl: 'https://example.test',
-      httpClient: MockClient((request) async {
-        if (request.method == 'POST') {
-          throw http.ClientException('socket closed');
-        }
-        return http.Response(
-          '[{"id":"s1","sequence":1,"created_at":"2026-12-07T12:00:00Z"}]',
-          200,
-        );
-      }),
-    );
+    final store = _SnapshotStore([_snapshot('s1', 1)],
+        onRestore: (_) => throw const CampaignApiException(
+            'Could not restore this campaign on the device'));
     await tester.pumpWidget(MaterialApp(
-      home:
-          SnapshotRestorePage(campaignId: 'campaign-1', campaignStore: client),
+      home: SnapshotRestorePage(campaignId: 'campaign-1', campaignStore: store),
     ));
     await tester.pumpAndSettle();
 
@@ -105,16 +96,13 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Restore').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Restore failed: Unable to reach the campaign server'),
+    expect(
+        find.text(
+            'Restore failed: Could not restore this campaign on the device'),
         findsOneWidget);
-    expect(find.textContaining('socket closed'), findsNothing);
 
-    final failingList = HttpCampaignStore(
-      baseUrl: 'https://example.test',
-      httpClient: MockClient(
-        (_) async => http.Response('{"detail":"campaign not found"}', 404),
-      ),
-    );
+    final failingList =
+        _SnapshotStore(const [], listError: StateError('database locked'));
     // Start a fresh page so its initState loads the failing list.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(MaterialApp(
@@ -125,7 +113,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Unable to load snapshots:'), findsOneWidget);
+    expect(find.text('Unable to load snapshots. Try again.'), findsOneWidget);
     expect(find.textContaining('Instance of'), findsNothing);
+    expect(find.textContaining('database locked'), findsNothing);
   });
 }

@@ -36,13 +36,12 @@ class CampaignCreationPage extends StatefulWidget {
   /// Passed to each [CharacterSetupPage]; null hides "Suggest fixes".
   final CardRepairer? cardRepairer;
 
-  /// Whether the player chooses the campaign's type and play style. The
-  /// backend has neither, so the web build hides the choices and plays
-  /// adventures with rules.
+  /// Whether the player chooses the campaign's type and play style. The app
+  /// always offers them; false makes an adventure played with rules.
   final bool playStyles;
 
-  /// Whether the player may set the campaign's content limits. The backend
-  /// has none, so the web build hides them.
+  /// Whether the player may set the campaign's content limits. The app
+  /// always offers them.
   final bool contentLimits;
 
   @override

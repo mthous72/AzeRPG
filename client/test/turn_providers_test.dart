@@ -7,26 +7,13 @@ import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
-import 'support/sse.dart';
 import 'support/turn_stream.dart';
-
-TurnStreamClient _backend(List<String> events) => TurnStreamClient(
-      baseUrl: 'http://test',
-      httpClient: MockClient.streaming((_, __) async => sseResponse(events)),
-    );
-
-final _withState = [
-  turnText('The gate opens.'),
-  turnText('__AZERPG_STATE__:Mara is wounded; Gate opened'),
-  turnComplete('t1'),
-];
 
 /// Plays scripted events and saves the turn under [savedId].
 class _ScriptedProvider implements TurnProvider {
@@ -62,27 +49,6 @@ class _ScriptedProvider implements TurnProvider {
 void main() {
   useIsolatedAppStorage();
 
-  group('backend provider', () {
-    test('sends state changes as typed outcome events', () async {
-      final events = await _backend(_withState)
-          .streamTurnEvents(campaignId: 'c', playerInput: 'open')
-          .toList();
-
-      expect(events, const [
-        TurnEvent.narration('The gate opens.'),
-        TurnEvent.stateOutcome('Mara is wounded; Gate opened'),
-      ]);
-    });
-
-    test('streamTurn returns the narration without state outcomes', () async {
-      final narration = await _backend(_withState)
-          .streamTurn(campaignId: 'c', playerInput: 'open')
-          .join();
-
-      expect(narration, 'The gate opens.');
-    });
-  });
-
   test('a client logs its provider mode and reports the saved turn ID',
       () async {
     final records = <DiagnosticRecord>[];
@@ -106,7 +72,6 @@ void main() {
     final database = await LocalDatabase.open();
     final records = <DiagnosticRecord>[];
     final client = TurnStreamClient(
-      baseUrl: '',
       mode: ProviderMode.offline,
       localDatabase: database,
       logger: DiagnosticLogger(sink: records.add),
@@ -136,7 +101,7 @@ void main() {
         TurnEvent.narration('The gate opens.'),
         TurnEvent.stateOutcome('Gate opened'),
       ]),
-      mode: ProviderMode.backend,
+      mode: ProviderMode.direct,
     );
     await tester.pumpWidget(MaterialApp(
         home: ConversationPage(

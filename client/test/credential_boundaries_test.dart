@@ -22,9 +22,6 @@ import 'support/turn_stream.dart';
 
 const _key = 'sk-or-v1-clientboundary0123456789abcdef01';
 
-http.StreamedResponse _completeTurn() =>
-    sseResponse([turnText('Calm.'), turnComplete()]);
-
 Future<InMemorySecureKeyStore> _storedKey() async =>
     InMemorySecureKeyStore()..writeOpenRouterKey(_key);
 
@@ -57,98 +54,14 @@ void main() {
     });
   });
 
-  group('backend mode transport', () {
-    Future<http.BaseRequest?> send(String baseUrl,
-        {SecureKeyStore? keyStore}) async {
-      http.BaseRequest? sent;
-      final client = TurnStreamClient(
-        baseUrl: baseUrl,
-        keyStore: keyStore ?? await _storedKey(),
-        httpClient: MockClient.streaming((request, _) async {
-          sent = request;
-          return _completeTurn();
-        }),
-      );
-      await client
-          .streamTurn(campaignId: 'c', playerInput: 'look')
-          .drain<void>();
-      return sent;
-    }
-
-    test('sends the key over HTTPS', () async {
-      final sent = await send('https://campaigns.example.test');
-      expect(sent!.headers['X-OpenRouter-Key'], _key);
-    });
-
-    test('sends the key over plain HTTP only to this machine', () async {
-      for (final host in ['localhost', '127.0.0.1', '[::1]']) {
-        final sent = await send('http://$host:8000');
-        expect(sent!.headers['X-OpenRouter-Key'], _key, reason: host);
-      }
-    });
-
-    test('refuses to send the key over plain HTTP to another machine',
-        () async {
-      final records = <DiagnosticRecord>[];
-      var requests = 0;
-      final client = TurnStreamClient(
-        baseUrl: 'http://campaigns.example.test',
-        keyStore: await _storedKey(),
-        logger: DiagnosticLogger(sink: records.add),
-        httpClient: MockClient.streaming((_, __) async {
-          requests++;
-          return _completeTurn();
-        }),
-      );
-
-      await expectLater(
-        client.streamTurn(campaignId: 'c', playerInput: 'look').drain<void>(),
-        throwsA(isA<TurnStreamException>()
-            .having((e) => e.code, 'code', 'insecure_transport')
-            .having((e) => e.message, 'message', isNot(contains(_key)))),
-      );
-      expect(requests, 0);
-      expect(records.map((r) => r.toJson()).join(), isNot(contains(_key)));
-    });
-
-    test('without a stored key, sends no key header at all', () async {
-      final sent = await send('http://campaigns.example.test',
-          keyStore: InMemorySecureKeyStore());
-      expect(sent!.headers.keys.map((k) => k.toLowerCase()),
-          isNot(contains('x-openrouter-key')));
-    });
-
-    test('a server that needs a key tells the player where to add it',
-        () async {
-      final client = TurnStreamClient(
-        baseUrl: 'https://campaigns.example.test',
-        keyStore: InMemorySecureKeyStore(),
-        httpClient: MockClient.streaming(
-            (_, __) async => http.StreamedResponse(const Stream.empty(), 401)),
-      );
-
-      await expectLater(
-        client.streamTurn(campaignId: 'c', playerInput: 'look').drain<void>(),
-        throwsA(isA<TurnStreamException>()
-            .having(
-                (e) => e.message, 'message', contains('OpenRouter settings'))
-            .having((e) => e.code, 'code', 'server_key_required')),
-      );
-    });
-  });
-
   group('offline mode', () {
     test('plays a turn without reading the key or using the network', () async {
       final database = await LocalDatabase.open();
       addTearDown(database.close);
-      final keyStore =
-          FakeKeyStore(readError: StateError('the key must not be read'));
       final client = TurnStreamClient(
-        baseUrl: 'https://campaigns.example.test',
         mode: ProviderMode.offline,
         localDatabase: database,
         offlineSeed: 7,
-        keyStore: keyStore,
         httpClient: MockClient((_) => throw StateError('no network offline')),
       );
 
@@ -159,7 +72,6 @@ void main() {
           .join();
 
       expect(narration, startsWith('Offline turn'));
-      expect(keyStore.reads, 0);
     });
   });
 
@@ -191,7 +103,6 @@ void main() {
       final bodies = <String>[];
       final records = <DiagnosticRecord>[];
       final client = TurnStreamClient(
-        baseUrl: '',
         mode: ProviderMode.direct,
         localDatabase: database,
         logger: DiagnosticLogger(sink: records.add),
@@ -222,7 +133,6 @@ void main() {
       final id = await campaign();
       final records = <DiagnosticRecord>[];
       final client = TurnStreamClient(
-        baseUrl: '',
         mode: ProviderMode.direct,
         localDatabase: database,
         logger: DiagnosticLogger(sink: records.add),
@@ -269,7 +179,6 @@ void main() {
       final id = await campaign();
       var requests = 0;
       final client = TurnStreamClient(
-        baseUrl: '',
         mode: ProviderMode.direct,
         localDatabase: database,
         openRouterClient: OpenRouterClient(

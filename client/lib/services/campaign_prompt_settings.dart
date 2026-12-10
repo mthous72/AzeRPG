@@ -36,8 +36,7 @@ Map<String, dynamic> unsetLegacyModelDefaults(Map<String, dynamic> settings) {
 }
 
 // Defaults and limits mirror the backend's. A campaign that leaves a model
-// setting null uses the server's setting in backend mode, and these in
-// direct mode.
+// setting null uses these in direct mode.
 const defaultModel = 'openai/gpt-4o-mini';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;

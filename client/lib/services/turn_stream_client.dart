@@ -8,9 +8,7 @@ import 'local_database.dart';
 import 'network_timeouts.dart';
 import 'openrouter_client.dart';
 import 'provider_mode.dart';
-import 'secure_key_store.dart';
 import 'sx5/sx5_loader.dart';
-import 'turns/backend_turn_provider.dart';
 import 'turns/direct_turn_provider.dart';
 import 'turns/local_turn_store.dart';
 import 'turns/offline_turn_provider.dart';
@@ -28,19 +26,16 @@ export 'network_timeouts.dart' show NetworkTimeouts;
 /// Plays turns through the [TurnProvider] for one [ProviderMode], and logs
 /// one diagnostic event per turn.
 class TurnStreamClient {
-  /// A client for [mode]. Backend mode talks to [baseUrl] and sends the key
-  /// in [keyStore]; offline and direct modes keep turns in [localDatabase];
-  /// direct mode streams from [openRouterClient], and downloads the SX-5
+  /// A client for [mode]. Turns are kept in [localDatabase]; direct mode
+  /// streams from [openRouterClient], and downloads the SX-5
   /// framework with [httpClient] unless [sx5Loader] is given. With
   /// [narrativeChecks], a direct turn first asks the model whether the
   /// action needs a check.
   TurnStreamClient({
-    required String baseUrl,
+    required ProviderMode mode,
     http.Client? httpClient,
     DiagnosticLogger? logger,
-    ProviderMode mode = ProviderMode.backend,
-    SecureKeyStore? keyStore,
-    LocalDatabase? localDatabase,
+    LocalDatabaseApi? localDatabase,
     OpenRouterClient? openRouterClient,
     int? offlineSeed,
     Sx5Loader? sx5Loader,
@@ -48,12 +43,6 @@ class TurnStreamClient {
     NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
           switch (mode) {
-            ProviderMode.backend => BackendTurnProvider(
-                baseUrl: baseUrl,
-                httpClient: httpClient ?? http.Client(),
-                keyStore: keyStore,
-                timeouts: timeouts,
-              ),
             ProviderMode.direct => DirectTurnProvider(
                 store: _store(localDatabase, 'Recap', offlineSeed, logger),
                 openRouter: openRouterClient,
@@ -87,7 +76,7 @@ class TurnStreamClient {
   })  : _provider = provider,
         _logger = logger ?? const DiagnosticLogger();
 
-  static LocalTurnStore? _store(LocalDatabase? database, String recapLabel,
+  static LocalTurnStore? _store(LocalDatabaseApi? database, String recapLabel,
           int? seed, DiagnosticLogger? logger) =>
       database == null
           ? null
@@ -102,8 +91,8 @@ class TurnStreamClient {
   final TurnProvider _provider;
   final DiagnosticLogger _logger;
 
-  /// The reference of the last turn: the backend's request ID, or the ID of
-  /// the turn a local provider saved.
+  /// The reference of the last turn: the ID of the turn that was saved, or
+  /// the request ID when none was.
   String? lastRequestId;
 
   /// Attempts per turn ID in this session, so a retry shows up as one.

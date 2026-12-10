@@ -29,7 +29,7 @@ class LocalCampaignStore implements CampaignStore {
 
   /// A store on [database]. Default settings come from [settings], or from
   /// the same database when it is not given.
-  factory LocalCampaignStore.fromDatabase(LocalDatabase database,
+  factory LocalCampaignStore.fromDatabase(LocalDatabaseApi database,
           {SettingsRepository? settings}) =>
       LocalCampaignStore(
         campaigns: LocalCampaignRepository(database),

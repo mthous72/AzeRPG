@@ -36,10 +36,7 @@ Map<String, dynamic> _manifest(File fixture, String suffix) {
 }
 
 TurnStreamClient _offline(LocalDatabase database) => TurnStreamClient(
-    baseUrl: 'http://unused',
-    mode: ProviderMode.offline,
-    localDatabase: database,
-    offlineSeed: 11);
+    mode: ProviderMode.offline, localDatabase: database, offlineSeed: 11);
 
 List<Map<String, dynamic>> _turnSummaries(List<TurnRecord> turns) => [
       for (final turn in turns)

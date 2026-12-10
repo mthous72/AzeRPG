@@ -53,10 +53,7 @@ void main() {
       primaryNpcId: npc.id,
     );
     final turns = TurnStreamClient(
-        baseUrl: 'http://unused',
-        mode: ProviderMode.offline,
-        localDatabase: database,
-        offlineSeed: 7);
+        mode: ProviderMode.offline, localDatabase: database, offlineSeed: 7);
     // Engine state (schema v4). It changes after each turn, so each
     // snapshot keeps something different.
     final engine = EngineStateStore(database);

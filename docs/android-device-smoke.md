@@ -20,8 +20,7 @@ Verify, with networking disabled or no backend configured:
 6. The saved turn, recap, and recovery state remain available.
 
 The expected permission model is the Android system document-picker grant for the selected
-file only. AzeRPG does not request broad external-storage permission. The Android app has no backend mode; provider failures, reconnects and interrupted-turn recovery
-in backend mode are checked on the web build with
+file only. AzeRPG does not request broad external-storage permission. Provider failures, reconnects and interrupted-turn recovery are checked on a desktop build with
 [the release recovery smoke procedure](operations/release-recovery-smoke.md). If a device test fails,
 capture `adb logcat -s flutter` and the app's request ID/error message without recording card
 contents or credentials.

@@ -181,7 +181,7 @@ The same rules as the backend apply to what is never logged. The client uses the
 The client keeps a report of each uncaught error on the device (`client/lib/services/crash/crash_reports.dart`). From startup, once local storage is open, `CrashReporter` handles Flutter's errors (after showing them as Flutter does) and the platform's uncaught errors (and keeps the app running), and logs a `crash` event at `error` level with `kind` and `error_type`.
 
 - A report holds only the time, where the error was caught (`flutter` or `platform`, with the Flutter library that reported it), the error's type, and its first 20 stack frames. It never holds the error's message, which may quote a prompt, a card or narration. Frames have file paths cut to the file name, so no account name is kept, pass through `redact`, and are cut to 300 characters.
-- The latest 20 reports are kept in the app's local cache (the local database, or secure storage on the web build). A report that cannot be read is skipped.
+- The latest 20 reports are kept in the app's local cache (the local database). A report that cannot be read is skipped.
 - Nothing is sent anywhere, so recording needs no opt-in. The **Crash reports** screen, from the home screen, lists them; the player can read and copy a report to share it, or clear them all.
 - Errors before local storage opens, such as a database that cannot be opened, are not recorded; the startup error screen covers that case.
 

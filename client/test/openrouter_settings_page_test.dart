@@ -73,7 +73,8 @@ void main() {
         find.text('OpenRouter key deleted from this device'), findsOneWidget);
   });
 
-  testWidgets('privacy text matches the provider mode', (tester) async {
+  testWidgets('privacy text says the key goes only to OpenRouter',
+      (tester) async {
     final controller = OpenRouterConnectionController(
       keyStore: InMemorySecureKeyStore(),
       client: FakeOpenRouterClient(),
@@ -85,16 +86,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('is sent only to OpenRouter'), findsOneWidget);
-
-    await tester.pumpWidget(MaterialApp(
-      home: OpenRouterSettingsPage(
-        controller: controller,
-        sendsKeyToBackend: true,
-      ),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('sent with each turn to the AzeRPG backend'),
-        findsOneWidget);
+    expect(find.textContaining('backend'), findsNothing);
   });
 
   testWidgets('a secure storage failure shows an error, not a spinner',

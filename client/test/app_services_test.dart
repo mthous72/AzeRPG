@@ -12,9 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 class _FakeGenerator implements CharacterGenerator {
   final concepts = <String>[];
@@ -31,8 +31,8 @@ class _FakeGenerator implements CharacterGenerator {
   }
 }
 
-AppServices _services(ProviderMode mode) =>
-    AppServices(mode: mode, keyStore: InMemorySecureKeyStore());
+AppServices _services(ProviderMode mode) => AppServices(
+    mode: mode, database: MemoryDatabase(), keyStore: InMemorySecureKeyStore());
 
 void main() {
   group('AppServices', () {
@@ -46,21 +46,16 @@ void main() {
       services.close();
     });
 
-    test('offers character generation only when a provider is used', () {
+    test('offers character and card help with a model only in direct mode', () {
       expect(_services(ProviderMode.offline).characterGenerator, isNull);
       expect(_services(ProviderMode.direct).characterGenerator, isNotNull);
-      expect(_services(ProviderMode.backend).characterGenerator, isNotNull);
-    });
-
-    test('local modes without a database report storage as unavailable', () {
-      expect(_services(ProviderMode.offline).storageUnavailable, isTrue);
-      expect(_services(ProviderMode.backend).storageUnavailable, isFalse);
-      expect(_services(ProviderMode.backend).campaignStorage, isNull);
+      expect(_services(ProviderMode.offline).cardRepairer, isNull);
+      expect(_services(ProviderMode.direct).cardRepairer, isNotNull);
     });
   });
 
   testWidgets('the app hands its services to the home page', (tester) async {
-    final services = _services(ProviderMode.backend);
+    final services = _services(ProviderMode.offline);
 
     await tester.pumpWidget(AzeRpgApp(services: services));
 
@@ -69,9 +64,7 @@ void main() {
   });
 
   group('CharacterSetupPage', () {
-    CampaignStore api() => HttpCampaignStore(
-        baseUrl: 'http://test',
-        httpClient: MockClient((_) async => http.Response('', 404)));
+    CampaignStore api() => FakeCampaignStore();
 
     testWidgets('hides Generate with LLM without a generator', (tester) async {
       await tester.pumpWidget(MaterialApp(

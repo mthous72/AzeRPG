@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../ids.dart';
-import '../provider_mode.dart';
 import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
 import '../user_messages.dart';
@@ -203,11 +202,8 @@ class ConversationController extends ChangeNotifier {
       }
       _loadingHistory = false;
       _status = TurnStatus.offline;
-      // Only backend mode has a server; the other modes read the device.
       final reason = playerMessage(error) ??
-          (_client.mode == ProviderMode.backend
-              ? 'Unable to reach the campaign server'
-              : 'Unable to load this campaign from the device');
+          'Unable to load this campaign from the device';
       _errorMessage = '$reason. Showing saved history.';
       _notify();
     }
