@@ -50,6 +50,9 @@ class _ScriptedProvider implements TurnProvider {
   Future<List<TurnRecord>> loadTurns(String campaignId) async => const [];
 
   @override
+  Future<CurrentScene?> loadScene(String campaignId) async => null;
+
+  @override
   Future<String> loadRecap(String campaignId) async => '';
 }
 

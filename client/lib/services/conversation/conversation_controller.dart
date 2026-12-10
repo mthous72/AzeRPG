@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../ids.dart';
 import '../provider_mode.dart';
 import '../turn_stream_client.dart';
+import '../turns/current_scene.dart';
 import '../user_messages.dart';
 import 'conversation_cache.dart';
 
@@ -53,6 +54,7 @@ class ConversationController extends ChangeNotifier {
   String? _lastInput;
   String? _turnId;
   String _recap = '';
+  CurrentScene? _scene;
   String? _recapNotice;
   String _partial = '';
   bool _loadingHistory = false;
@@ -68,6 +70,10 @@ class ConversationController extends ChangeNotifier {
   TurnStatus get status => _status;
   String? get errorMessage => _errorMessage;
   String get recap => _recap;
+
+  /// Where the campaign is in its approved outline, or null when it has
+  /// none.
+  CurrentScene? get scene => _scene;
 
   /// Set when the recap could not be loaded; play continues without it.
   String? get recapNotice => _recapNotice;
@@ -118,11 +124,19 @@ class ConversationController extends ChangeNotifier {
       } catch (_) {
         recap = null;
       }
+      // Like the recap, the scene is extra: play goes on without it.
+      CurrentScene? scene;
+      try {
+        scene = await _client.loadScene(campaignId);
+      } catch (_) {
+        scene = null;
+      }
       if (_disposed) return;
       _messages
         ..clear()
         ..addAll(_messagesFrom(turns));
       if (recap != null) _recap = recap;
+      _scene = scene;
       _recapNotice = recap == null
           ? 'The recap could not be loaded. You can keep playing.'
           : null;

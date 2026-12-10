@@ -209,6 +209,12 @@ class FakeTurnProvider implements TurnProvider {
   @override
   Future<String> loadRecap(String campaignId) async => recap;
 
+  /// Where the campaign is in its outline, or null.
+  CurrentScene? scene;
+
+  @override
+  Future<CurrentScene?> loadScene(String campaignId) async => scene;
+
   @override
   Stream<TurnEvent> stream(
     TurnTrace trace, {

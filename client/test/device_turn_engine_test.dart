@@ -175,25 +175,66 @@ void main() {
       expect(sent.last, 'Player action: open the gate');
     });
 
-    test('the active scene and beat are part of the context', () async {
-      final draft =
-          const DeterministicOutlineProvider().build(OutlineRequest.validate({
-        'mode': 'guided',
-        'brief': 'Reach the harbour.',
-        'campaign_id': campaignId,
-        'act_count': 1,
-      }));
-      await EngineStateStore(database).saveOutline(draft);
-      final (scene, beat) = activeSceneAndBeat(draft);
+    OutlineDraft draft() =>
+        const DeterministicOutlineProvider().build(OutlineRequest.validate({
+          'mode': 'guided',
+          'brief': 'Reach the harbour.',
+          'campaign_id': campaignId,
+          'act_count': 1,
+        }));
+
+    test('the approved outline\'s scene and beat are part of the context',
+        () async {
+      final accepted = startOutline(draft(), source: 'review', reason: 'Good.')
+          .copyWith({'review_status': OutlineReviewStatus.accepted});
+      await EngineStateStore(database).saveOutline(accepted);
+      final position = outlinePosition(accepted)!;
 
       await play(direct(['The gate opens.']), 'open the gate');
 
-      expect(scene, isNotNull);
+      expect(position.beat.status, BeatStatus.active);
       expect(
           contents()[1],
           contains('[scene]\n'
-              'Scene: ${scene!.title}\nObjective: ${scene.objective}\n'
-              'Beat: ${beat!.title}\nObjective: ${beat.objective}'));
+              'Scene: ${position.scene.title}\n'
+              'Objective: ${position.scene.objective}\n'
+              'Beat: ${position.beat.title}\n'
+              'Objective: ${position.beat.objective}'));
+    });
+
+    test('an outline the player has not accepted does not steer the turn',
+        () async {
+      final state = EngineStateStore(database);
+      await state.saveOutline(draft());
+
+      await play(direct(['The gate opens.']), 'open the gate');
+      expect(contents()[1], isNot(contains('[scene]')));
+
+      await state.saveOutline(
+          draft().copyWith({'review_status': OutlineReviewStatus.rejected}));
+      await play(direct(['The gate opens.']), 'open the gate');
+      expect(contents()[1], isNot(contains('[scene]')));
+    });
+
+    test('a newer draft does not replace the approved outline', () async {
+      final state = EngineStateStore(database);
+      final first = draft();
+      final accepted = first.copyWith({
+        'review_status': OutlineReviewStatus.accepted,
+        'scenes': [
+          for (final scene in first.scenes)
+            {...scene.json, 'title': 'Approved ${scene.title}'},
+        ],
+      });
+      await state.saveOutline(accepted);
+      await state.saveOutline(draft().copyWith({
+        'version': 2,
+        'previous_version': 1,
+      }));
+
+      await play(direct(['The gate opens.']), 'open the gate');
+
+      expect(contents()[1], contains('Scene: Approved '));
     });
 
     test('a campaign without an outline has no scene layer', () async {
@@ -468,103 +509,6 @@ void main() {
     test('missing settings are the defaults', () {
       expect(CampaignPromptSettings.validate(enginePromptSettings(null)).json,
           CampaignPromptSettings.validate(const <String, dynamic>{}).json);
-    });
-  });
-
-  group('active scene and beat', () {
-    OutlineDraft draft() =>
-        const DeterministicOutlineProvider().build(OutlineRequest.validate({
-          'mode': 'guided',
-          'brief': 'Reach the harbour.',
-          'campaign_id': campaignId,
-          'act_count': 2,
-        }));
-
-    OutlineDraft withStatuses(OutlineDraft outline, List<String> statuses) =>
-        outline.copyWith({
-          'beats': [
-            for (final (index, beat) in outline.beats.indexed)
-              {
-                ...beat.json,
-                if (index < statuses.length) 'status': statuses[index],
-              },
-          ],
-        });
-
-    /// The outline's beats in story order.
-    List<Beat> storyOrder(OutlineDraft outline) {
-      final scenes = {for (final scene in outline.scenes) scene.id: scene};
-      final beats = {for (final beat in outline.beats) beat.id: beat};
-      return [
-        for (final act in outline.acts)
-          for (final sceneId in act.sceneIds)
-            for (final beatId in scenes[sceneId]!.beatIds) beats[beatId]!,
-      ];
-    }
-
-    test('no outline gives neither', () {
-      expect(activeSceneAndBeat(null), (null, null));
-    });
-
-    test('a new outline starts at its first beat', () {
-      final outline = draft();
-      final (scene, beat) = activeSceneAndBeat(outline);
-
-      expect(beat!.id, storyOrder(outline).first.id);
-      expect(scene!.beatIds, contains(beat.id));
-    });
-
-    test('an active beat comes before an earlier planned one', () {
-      final outline = draft();
-      final order = storyOrder(outline);
-      expect(order.length, greaterThan(2));
-      final chosen = order[2];
-      final changed = outline.copyWith({
-        'beats': [
-          for (final beat in outline.beats)
-            {
-              ...beat.json,
-              if (beat.id == chosen.id) 'status': BeatStatus.active,
-            },
-        ],
-      });
-
-      final (scene, beat) = activeSceneAndBeat(changed);
-
-      expect(beat!.id, chosen.id);
-      expect(scene!.beatIds, contains(chosen.id));
-    });
-
-    test('finished beats are passed over', () {
-      final outline = draft();
-      final order = storyOrder(outline);
-      final done = order.first.id;
-      final changed = outline.copyWith({
-        'beats': [
-          for (final beat in outline.beats)
-            {
-              ...beat.json,
-              if (beat.id == done) 'status': BeatStatus.completed,
-            },
-        ],
-      });
-
-      expect(activeSceneAndBeat(changed).$2!.id, order[1].id);
-    });
-
-    test('an outline with every beat finished gives neither', () {
-      final outline = draft();
-      final finished = withStatuses(
-          outline, List.filled(outline.beats.length, BeatStatus.completed));
-
-      expect(activeSceneAndBeat(finished), (null, null));
-    });
-
-    test('a rejected outline gives neither', () {
-      final rejected =
-          draft().copyWith({'review_status': OutlineReviewStatus.rejected});
-
-      expect(activeSceneAndBeat(rejected), (null, null));
     });
   });
 

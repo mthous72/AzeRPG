@@ -1,5 +1,7 @@
+import 'current_scene.dart';
 import 'turn_record.dart';
 
+export 'current_scene.dart';
 export 'turn_record.dart';
 
 /// What a turn stream sends: narration text, or a summary of the state
@@ -92,4 +94,8 @@ abstract interface class TurnProvider {
   Future<List<TurnRecord>> loadTurns(String campaignId);
 
   Future<String> loadRecap(String campaignId);
+
+  /// Where the campaign is in its approved outline, or null when it has
+  /// none or the provider does not track it.
+  Future<CurrentScene?> loadScene(String campaignId);
 }
