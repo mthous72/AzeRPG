@@ -21,7 +21,7 @@
 
 Full tactical combat, multiplayer, multiple user-controlled characters, public sharing, maps, scene generation, music, marketplace features, and autonomous between-session progression.
 
-Also deferred: a narrative play style that turns off dice, hit points and conditions for a campaign, and relationship roleplay built on it (see [After the MVP](../roadmap.md#after-the-mvp)). Until then the release gate is met with rules-style campaigns only.
+Three things outside this scope are built or planned anyway (see the [roadmap](../roadmap.md)): a narrative play style and relationship roleplay have shipped, and the storybook look (M7) and a campaign map (M8) have milestones. None of them is part of the release gate, which is met with rules-style campaigns.
 
 ## Release gate
 
