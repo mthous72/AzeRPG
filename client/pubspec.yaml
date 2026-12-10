@@ -58,6 +58,19 @@ flutter:
     - assets/images/book/spine.webp
     - assets/images/book/spine-top.webp
     - assets/images/book/spine-bottom.webp
+    # Map markers (#350), from docs/art/m8/glyphs. 2.0x/ and 3.0x/ variants
+    # are picked up automatically.
+    - assets/images/map/building.png
+    - assets/images/map/castle.png
+    - assets/images/map/house.png
+    - assets/images/map/inn.png
+    - assets/images/map/manor.png
+    - assets/images/map/other.png
+    - assets/images/map/region.png
+    - assets/images/map/room.png
+    - assets/images/map/settlement.png
+    - assets/images/map/tavern.png
+    - assets/images/map/wilderness.png
 
   # Only the weights and styles the theme uses (lib/theme/storybook_theme.dart).
   fonts:
