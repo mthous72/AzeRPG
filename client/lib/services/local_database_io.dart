@@ -158,14 +158,23 @@ class LocalDatabase implements LocalDatabaseApi {
     return file;
   }
 
-  /// Whether this process runs under `flutter test`, which sets
-  /// `FLUTTER_TEST=true` for the test runner.
+  /// Set by the desktop smoke (`client/integration_test/`), which runs as a
+  /// normal app process: `flutter test integration_test` does not set
+  /// `FLUTTER_TEST` there, so without this the smoke would move a player's
+  /// data from the folders earlier builds used into its own folder, which
+  /// it deletes (#397). Never set in the app.
+  @visibleForTesting
+  static bool underIntegrationTest = false;
+
+  /// Whether this process runs tests: under `flutter test`, which sets
+  /// `FLUTTER_TEST=true` for the test runner (#392), or in the desktop
+  /// smoke, which sets [underIntegrationTest] (#397).
   static bool _underTest(Map<String, String> environment) =>
-      environment['FLUTTER_TEST'] == 'true';
+      underIntegrationTest || environment['FLUTTER_TEST'] == 'true';
 
   /// The earlier app-support folders to move data from at start-up.
   ///
-  /// Empty under `flutter test` (#392). A test points `path_provider` at a
+  /// Empty under test (#392, #397). A test points `path_provider` at a
   /// temp folder, but `APPDATA`, `XDG_DATA_HOME` and `HOME` are still the
   /// developer's own, so the migration would move the developer's installed
   /// app's data into the test folder, which is then deleted. Tests of the
@@ -177,7 +186,8 @@ class LocalDatabase implements LocalDatabaseApi {
           ? const []
           : legacySupportFolders(os: os, environment: environment);
 
-  /// Under `flutter test`, throws unless [folder] is inside [tempRoot].
+  /// Under test (see [_underTest]), throws unless [folder] is inside
+  /// [tempRoot].
   ///
   /// On Windows `path_provider` returns real folders even under
   /// `flutter test`, so a test that opens the database without

@@ -728,11 +728,16 @@ flutter test integration_test -d windows
   the campaign (5), retries the interrupted turn by its ID and checks it is replayed, not saved
   twice (7), and checks the recap, snapshots and a restore (6). It then deletes its data.
 
-The smoke keeps its database and its secure-storage entry in a temporary `azerpg-desktop-smoke`
-folder, so it never reads, replaces or deletes a player's saved OpenRouter key (#391). Unlike
-`flutter test`, it opens the database as the real app does, so on a computer that still has data
-from a build before #369 in `%APPDATA%\com.example`, that data can be moved into the smoke folder.
-Opening an installed build from #369 or later once first moves that data to its own folder. The `tools/check.ps1 -Release` runs it after the Windows build; run that before every release.
+The smoke keeps its database and its secure-storage entry in a temporary
+`azerpg-desktop-smoke` folder, so it never reads, replaces or deletes a player's saved
+OpenRouter key (#391). It never looks in the folders builds before #369 used
+(`%APPDATA%\com.example\...`) either: `flutter test` does not set `FLUTTER_TEST` in the app it
+launches for integration tests, so the smoke tells the app's database code itself that it is a
+test run, and checks that no earlier folder is listed (#397). Its only look at the real
+app-support folder is reading the folder's path.
+
+`tools/check.ps1 -Release` runs the smoke after the Windows build; run that before every
+release.
 
 Two checks need a person: the native file picker dialog (**New campaign → Import character
 card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build

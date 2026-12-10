@@ -288,4 +288,41 @@ void main() {
       expect(Directory(outside).existsSync(), isFalse);
     });
   });
+
+  // #397: the desktop smoke runs without FLUTTER_TEST and sets the switch.
+  group('in the desktop smoke', () {
+    tearDown(() => LocalDatabase.underIntegrationTest = false);
+
+    test('the switch is off unless the smoke sets it', () {
+      expect(LocalDatabase.underIntegrationTest, isFalse);
+    });
+
+    test('lists no folders to move from, without FLUTTER_TEST', () {
+      LocalDatabase.underIntegrationTest = true;
+      expect(
+          LocalDatabase.migrationSources(
+              os: 'windows',
+              environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'}),
+          isEmpty);
+      expect(
+          LocalDatabase.migrationSources(
+              os: 'linux', environment: {'HOME': '/home/p'}),
+          isEmpty);
+    });
+
+    test('refuses a database folder outside the temp folder', () {
+      LocalDatabase.underIntegrationTest = true;
+      final temp = Directory.systemTemp.path;
+      expect(
+          () => LocalDatabase.checkTestFolder('$temp/azerpg-desktop-smoke',
+              environment: const {}, tempRoot: temp),
+          returnsNormally);
+      expect(
+          () => LocalDatabase.checkTestFolder(
+              '${Directory.current.path}/RealAppData',
+              environment: const {},
+              tempRoot: temp),
+          throwsStateError);
+    });
+  });
 }

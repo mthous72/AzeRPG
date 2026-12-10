@@ -26,6 +26,9 @@ temp folder for that file, then closes the shared `LocalDatabase` and deletes th
 `flutter test` runs files in parallel, so a file that used the shared system temp folder could
 lock another file's SQLite database. Pass `perTest: true` for a fresh folder per test, and use
 `pointPathProviderAt` when a test needs separate documents and app-support folders.
+The desktop smoke in `client/integration_test/` runs as a normal app process, where
+`flutter test` sets no `FLUTTER_TEST`, so each smoke file calls `markSmokeRun()`
+(`integration_test/support/desktop_smoke.dart`) first, which turns on the same guards (#397).
 
 Test doubles that more than one client test file needs live in `client/test/support/fakes.dart`
 (memory repositories and storage, `FakeKeyStore`, `FakeOpenRouterClient`, `FakeCampaignStore`, `FakeCharacterStore`,

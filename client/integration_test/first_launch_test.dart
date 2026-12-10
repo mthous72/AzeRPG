@@ -22,6 +22,7 @@ import '../test/support/turn_stream.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  markSmokeRun();
 
   setUpAll(() async {
     // A smoke folder left by an earlier run. path_provider is not replaced
@@ -56,6 +57,12 @@ void main() {
 
   testWidgets('plays offline and is interrupted mid-turn', (tester) async {
     useSmokeDirectory();
+    // In this app process flutter test sets no FLUTTER_TEST; the smoke's own
+    // switch must keep the folders earlier builds used out of reach (#397).
+    expect(
+        LocalDatabase.migrationSources(
+            os: Platform.operatingSystem, environment: Platform.environment),
+        isEmpty);
     final database = await LocalDatabase.open();
     final api = LocalCampaignStore.fromDatabase(database);
     final turns =

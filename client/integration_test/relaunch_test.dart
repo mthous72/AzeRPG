@@ -15,6 +15,7 @@ import '../test/support/turn_stream.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  markSmokeRun();
 
   test('secure storage keeps the value across launches', () async {
     // The probe is kept in the smoke folder, so the player's key file is
