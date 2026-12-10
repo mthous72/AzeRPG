@@ -130,6 +130,7 @@ class AppServices {
   };
 
   late final TurnStreamClient turnStream = TurnStreamClient(
+    narrativeChecks: true,
     baseUrl: baseUrl,
     httpClient: httpClient,
     mode: mode,

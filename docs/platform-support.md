@@ -68,7 +68,26 @@ a turn that was not asked for one, and a proposal for a beat that is no longer t
 (the player approved another outline while the model wrote). The turn's `applied_update_ids`
 names the proposals that were applied, so a refused one is in `proposed_updates` only.
 
+Before the narration, a direct turn asks the model whether the action needs a narrative check
+(`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
+the scene and beat, the end of the last narration and the action, with no SX-5 text, character
+sheets or history, and at most 200 output tokens. The model answers that no check is needed, or
+names a kind of check (ability, skill or saving throw), an ability and a difficulty. It cannot
+set a number: the engine gives each difficulty its target (easy 10, moderate 15, hard 20, very
+hard 25), takes the player character's ability score from their stored mechanical state (10 when
+none is recorded) and rolls. The dice depend on the turn's ID, so a turn that failed and is
+tried again gets the same roll.
+
+The player sees the roll before the narration, for example
+`Dexterity (stealth) check: d20 12, ability +2 = 14 against 15. Failure.` The narration prompt
+ends with the result as a system message that says it is final, so the narration follows it.
+The check is saved on the turn (`rules_results` and `outcomes`), and the conversation shows it
+between the action and the narration whenever the campaign is opened. An answer that cannot be
+read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
+would for the narration request. Checks do not yet use proficiency, advantage or conditions.
+
 An offline turn runs the same steps with a templated narration in place of a model's reply. It
+has no model to ask, so it rolls no checks. It
 carries no proposals, so it leaves the engine state as it is, and the outline where it was.
 
 A turn needs its campaign to be stored on the device (`campaign_not_found` otherwise), and a
