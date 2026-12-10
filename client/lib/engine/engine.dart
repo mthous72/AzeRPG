@@ -11,6 +11,7 @@ export 'src/beat_transitions.dart';
 export 'src/context.dart';
 export 'src/continuity.dart';
 export 'src/errors.dart';
+export 'src/journal.dart';
 export 'src/mechanics.dart';
 export 'src/models.dart';
 export 'src/npc_state.dart';

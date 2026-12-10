@@ -179,6 +179,36 @@ its campaigns are on the backend.
 - A campaign whose stored state cannot be read (`campaign_invalid`) or that is not on the
   device (`campaign_not_found`) shows a message and a **Try again** button.
 
+### Journal on the device
+
+Each turn played on the device, direct or offline, saves a journal entry in the turn's own
+transaction (`turnJournalEntry` in `client/lib/engine/src/journal.dart`). The entry holds what
+the player did (`Turn: <action>`) and the narration the player was shown, cut to the lengths a
+journal entry allows. It needs no model request. It names the act, scene and beat the campaign
+was at when the turn was played (`act_id`, `scene_id`, `beat_id`): for a turn that finishes a
+beat, that is the beat it finished. A campaign with no approved outline, or one whose outline
+is finished, has entries with no place. An entry's `event_type` is `beat_finished`,
+`state_update`, `rule_resolution` or `narrative`, the first that applies. A restore removes
+the entries of the turns it removes, and the portable bundle carries the journal.
+
+The journal screen (`client/lib/screens/journal_page.dart`) shows the campaign's turns in
+order, oldest first, as its timeline. It opens from the play screen's **Journal** button and
+from each campaign's row in **Resume campaign**, beside **Restore snapshot**, in offline and
+direct mode. It reads the local database each time it opens
+(`client/lib/services/journal/journal_service.dart`). The web build has no journal screen.
+
+- Each turn is one entry: its number, what the player did, what happened, the beat it was
+  played on, and a mark when it finished a beat, changed the NPC or rolled a check.
+- A heading names the act and scene where the scene changes.
+- A turn saved before this (or by the backend) has no stored entry. The screen tells it from
+  the turn itself, in the same words, with no scene or beat. Nothing is written for it.
+- The journal holds only what the player wrote and was shown. `JournalService.load` is the one
+  place that decides what a reader sees: it gives the director's notes on an entry's scene and
+  beat only when asked with `director: true`, which nothing asks yet.
+- A campaign whose stored journal cannot be read (`campaign_invalid`) or that is not on the
+  device (`campaign_not_found`) shows a message and a **Try again** button. Outlines that cannot
+  be read only cost the entries their scene and beat titles.
+
 ### SX-5 framework in direct mode
 
 Every direct-mode turn carries the SX-5 framework in its system prompt. The app does not ship the

@@ -52,6 +52,11 @@ also holds what the engine recorded for it: `proposed_updates` (the model's prop
 an `id`), `applied_update_ids` (those that changed the NPC's state) and `created_at`. A turn that
 applies a proposal writes the NPC's `npc_states` row in the same transaction.
 
+Every turn played on the device also writes a `journal_entries` row in that transaction: the
+turn's journal entry, which names the turn and the act, scene and beat the campaign was at
+(see [Journal on the device](../platform-support.md#journal-on-the-device)). A turn saved
+before that has no entry.
+
 A snapshot keeps the engine state as its turn left it, in `state`: the latest outline
 (`outline`), the approved outline when it is an earlier version (`approved_outline`), and every
 NPC and mechanical state row. A direct turn that finishes a beat writes the approved outline's
