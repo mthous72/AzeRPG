@@ -41,6 +41,10 @@ const _fence = '```';
 TurnGenerationError _unreadable() =>
     const TurnGenerationError(invalidOutputMessage, code: invalidOutput);
 
+/// [text] without the Markdown code fence a model may wrap around its
+/// whole reply, and without surrounding white space.
+String stripCodeFence(String text) => _stripCodeFence(text);
+
 /// Removes one Markdown code fence wrapped around the whole response.
 String _stripCodeFence(String text) {
   final stripped = pyStrip(text);

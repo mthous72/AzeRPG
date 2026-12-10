@@ -1,0 +1,321 @@
+// Generating a campaign's outline on the device (#232): a model writes it
+// in direct mode, the template is used offline, and each is saved as the
+// campaign's next outline version.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/outlines/outline_service.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+
+const parameters = <String, dynamic>{
+  'mode': 'guided',
+  'brief': 'Reach the harbour before the storm.',
+  'act_count': 1,
+  'scenes_per_act': 1,
+  'beats_per_scene': 2,
+};
+
+/// A reply in the contract's shape: one act, one scene, [beats] beats.
+String reply({int beats = 2, String title = 'The Harbour Gate'}) => jsonEncode({
+      'acts': [
+        {
+          'title': 'The Storm Road',
+          'purpose': 'Get to the harbour.',
+          'scenes': [
+            {
+              'title': title,
+              'objective': 'Get past the gate.',
+              'director_notes': 'The gate closes at dusk.',
+              'beats': [
+                for (var b = 1; b <= beats; b++)
+                  {
+                    'title': 'Offer $b',
+                    'objective': 'Decide whether to trust Edrin.',
+                    'player_summary': 'Edrin offers a way through.',
+                    'director_notes': 'Edrin is paid by the smugglers.',
+                  },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+void main() {
+  late MemoryDatabase database;
+  late List<Map<String, dynamic>> requests;
+
+  setUp(() async {
+    database = MemoryDatabase();
+    requests = [];
+    await saveCampaignRows(database, campaignId);
+  });
+
+  /// A direct-mode service whose model answers with each of [replies] in
+  /// turn, or with [respond].
+  OutlineService direct(List<String> replies,
+      {Future<http.StreamedResponse> Function()? respond}) {
+    var next = 0;
+    return OutlineService(
+      database: database,
+      mode: ProviderMode.direct,
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+              as Map<String, dynamic>);
+          if (respond != null) return respond();
+          final text = replies[next++];
+          return sseResponse([
+            for (var start = 0; start < text.length; start += 40)
+              openRouterDelta(text.substring(
+                  start, start + 40 < text.length ? start + 40 : text.length)),
+            openRouterDone,
+          ]);
+        }),
+      ),
+    );
+  }
+
+  OutlineService offline() =>
+      OutlineService(database: database, mode: ProviderMode.offline);
+
+  Matcher failsWith(String code) => throwsA(
+      isA<OutlineException>().having((error) => error.code, 'code', code));
+
+  Future<List<OutlineDraft>> stored() =>
+      EngineStateStore(database).outlines(campaignId);
+
+  group('direct mode', () {
+    test('the model writes the outline, which is saved as a draft', () async {
+      final draft = await direct([reply()]).generate(campaignId, parameters);
+
+      expect(draft.campaignId, campaignId);
+      expect(draft.version, 1);
+      expect(draft.previousVersion, isNull);
+      expect(draft.reviewStatus, OutlineReviewStatus.draft);
+      expect(draft.scenes.single.title, 'The Harbour Gate');
+      expect(draft.beats, hasLength(2));
+      expect(draft.changeHistory.single.reason, OutlineService.generatedReason);
+      expect(draft.changeHistory.single.version, 1);
+      expect((await stored()).single.json, draft.json);
+    });
+
+    test('the protected text is the system message; the brief is user text',
+        () async {
+      await saveCampaignRows(database, campaignId, campaign: {
+        'prompt_settings': {
+          'content_boundaries': 'No gore.',
+          'custom_instructions': 'Rhyme everything.',
+          'model_settings': {'model': 'test/model', 'temperature': 0.3},
+        },
+      });
+
+      await direct([reply()]).generate(campaignId, {
+        ...parameters,
+        'constraints': ['Edrin survives'],
+      });
+
+      final messages = requests.single['messages'] as List<dynamic>;
+      expect([for (final message in messages) message['role']],
+          ['system', 'user']);
+      final system = messages.first['content'] as String;
+      expect(system, startsWith(outlineInstructions));
+      expect(system, endsWith('[safety]\nNo gore.'));
+      expect(system, isNot(contains('Reach the harbour')));
+      final user = messages.last['content'] as String;
+      expect(
+          user, contains('Campaign: Ash Coast\nPremise: A storm is coming.'));
+      expect(user, contains('Brief: Reach the harbour before the storm.'));
+      expect(user, contains('- Edrin survives'));
+      expect(user, contains('Follow the requested structure closely.'));
+      expect(requests.single['model'], 'test/model');
+      expect(requests.single['temperature'], 0.3);
+      expect(requests.single['stream'], isTrue);
+    });
+
+    test('an outline gets the output tokens its size needs', () async {
+      await direct([reply()]).generate(campaignId, parameters);
+      final small = requests.single['max_tokens'] as int;
+
+      expect(small, 2048, reason: 'never below the limit for a turn');
+
+      await expectLater(
+          direct([reply()]).generate(campaignId, {
+            ...parameters,
+            'act_count': 3,
+            'scenes_per_act': 4,
+            'beats_per_scene': 6,
+          }),
+          failsWith(outlineInvalidReply));
+      expect(requests.last['max_tokens'], greaterThan(small));
+    });
+
+    test('each mode tells the model how to treat the brief', () async {
+      final expected = {
+        'guided': 'Follow the requested structure closely.',
+        'freeform': 'Use the brief as the primary creative constraint.',
+        'surprise_me': 'Introduce surprising but campaign-consistent turns.',
+      };
+      for (final entry in expected.entries) {
+        final draft = await direct([reply()])
+            .generate(campaignId, {...parameters, 'mode': entry.key});
+
+        expect(draft.mode, entry.key);
+        final user = (requests.last['messages'] as List).last['content'];
+        expect(user, contains('Mode: ${entry.key}'));
+        expect(user, contains(entry.value));
+      }
+      expect([for (final draft in await stored()) draft.version], [1, 2, 3]);
+    });
+
+    test('a new outline is the next version and links to the last', () async {
+      final service = direct([reply(), reply(title: 'The Sea Wall')]);
+      await service.generate(campaignId, parameters);
+
+      final second = await service.generate(campaignId, parameters);
+
+      expect(second.version, 2);
+      expect(second.previousVersion, 1);
+      expect(second.changeHistory.single.version, 2);
+      final versions = await stored();
+      expect([for (final draft in versions) draft.scenes.single.title],
+          ['The Harbour Gate', 'The Sea Wall']);
+    });
+
+    test('a reply that is not a usable outline saves nothing', () async {
+      final service = direct(['Sorry, I cannot do that.', reply(beats: 3)]);
+
+      await expectLater(service.generate(campaignId, parameters),
+          failsWith(outlineInvalidReply));
+      await expectLater(service.generate(campaignId, parameters),
+          failsWith(outlineInvalidReply));
+
+      expect(await stored(), isEmpty);
+    });
+
+    test('asking again after a bad reply can succeed', () async {
+      final service = direct(['{"acts": []}', reply()]);
+      await expectLater(service.generate(campaignId, parameters),
+          failsWith(outlineInvalidReply));
+
+      final draft = await service.generate(campaignId, parameters);
+
+      expect(draft.version, 1);
+      expect(await stored(), hasLength(1));
+    });
+
+    test('the error shown for a bad reply does not quote it', () async {
+      try {
+        await direct(['SECRET PLOT']).generate(campaignId, parameters);
+        fail('not refused');
+      } on OutlineException catch (error) {
+        expect(error.message, isNot(contains('SECRET')));
+        expect(error.message, contains('Try again'));
+      }
+    });
+
+    test('a cut-off reply is reported and saves nothing', () async {
+      final service = direct([],
+          respond: () async => sseResponse(
+              [openRouterDelta('{"acts": [', finishReason: 'length')]));
+
+      await expectLater(service.generate(campaignId, parameters),
+          failsWith('provider_truncated'));
+      expect(await stored(), isEmpty);
+    });
+
+    test('a rejected key is reported with its status', () async {
+      final service =
+          direct([], respond: () async => sseResponse([], status: 401));
+
+      await expectLater(
+          service.generate(campaignId, parameters),
+          throwsA(isA<OutlineException>()
+              .having((error) => error.httpStatus, 'httpStatus', 401)));
+      expect(await stored(), isEmpty);
+    });
+
+    test('without an OpenRouter client it fails clearly', () async {
+      final service =
+          OutlineService(database: database, mode: ProviderMode.direct);
+
+      await expectLater(service.generate(campaignId, parameters),
+          failsWith(OutlineException.directNotConfigured));
+    });
+  });
+
+  group('offline mode', () {
+    test('the template outline is saved, with no request', () async {
+      final draft = await offline().generate(campaignId, parameters);
+
+      expect(draft.version, 1);
+      expect(draft.brief, 'Reach the harbour before the storm.');
+      expect(draft.beats, hasLength(2));
+      expect(draft.generationNotes,
+          ['Generated by deterministic fixture provider.']);
+      expect((await stored()).single.json, draft.json);
+      expect(requests, isEmpty);
+    });
+
+    test('unset sizes use the engine defaults', () async {
+      final draft = await offline()
+          .generate(campaignId, {'mode': 'freeform', 'brief': 'Reach it.'});
+
+      expect(draft.acts, hasLength(1));
+      expect(draft.scenes, hasLength(2));
+      expect(draft.beats, hasLength(6));
+    });
+  });
+
+  group('a request that cannot start', () {
+    test('a campaign that is not stored', () async {
+      await expectLater(offline().generate('missing', parameters),
+          failsWith(OutlineException.campaignNotFound));
+      await expectLater(direct([reply()]).generate('missing', parameters),
+          failsWith(OutlineException.campaignNotFound));
+      expect(requests, isEmpty);
+    });
+
+    test('a campaign the engine cannot read', () async {
+      await saveCampaignRows(database, campaignId,
+          campaign: {'primary_npc_id': 7});
+
+      await expectLater(offline().generate(campaignId, parameters),
+          failsWith(OutlineException.campaignInvalid));
+    });
+
+    test('parameters the engine refuses send nothing', () async {
+      for (final bad in [
+        {...parameters, 'brief': ''},
+        {...parameters, 'mode': 'random'},
+        {...parameters, 'act_count': 7},
+        {...parameters, 'surprise': true},
+      ]) {
+        await expectLater(direct([reply()]).generate(campaignId, bad),
+            failsWith(OutlineException.requestInvalid));
+      }
+      expect(requests, isEmpty);
+      expect(await stored(), isEmpty);
+    });
+
+    test('the campaign asked for is the one outlined', () async {
+      final draft = await offline()
+          .generate(campaignId, {...parameters, 'campaign_id': 'other'});
+
+      expect(draft.campaignId, campaignId);
+    });
+  });
+}

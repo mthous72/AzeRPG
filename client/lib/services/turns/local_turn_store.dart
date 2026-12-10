@@ -1,4 +1,6 @@
+import '../../engine/engine.dart' show Campaign, EngineEnv;
 import '../diagnostic_logger.dart';
+import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../local_recap.dart';
@@ -34,6 +36,12 @@ class LocalTurnStore {
 
   Future<Map<String, dynamic>?> campaign(String campaignId) =>
       _database.get('campaigns', campaignId);
+
+  /// The campaign as the engine reads it (see [loadEngineCampaign]), or
+  /// null when it is not stored.
+  Future<Campaign?> engineCampaign(String campaignId,
+          {EngineEnv env = const EngineEnv()}) =>
+      loadEngineCampaign(_database, campaignId, env: env);
 
   /// The character with [id], or null when there is none or [id] is not
   /// an ID.

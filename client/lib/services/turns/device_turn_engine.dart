@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import '../../engine/engine.dart';
-import '../campaign_prompt_settings.dart' as device;
+import '../engine_campaign.dart';
 import '../engine_state_store.dart';
-import '../json_coerce.dart';
 import '../local_database.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
+
+export '../engine_campaign.dart' show enginePromptSettings;
 
 /// The engine's part of a turn played on this device (ADR-009): the prompt
 /// a direct turn sends, and what both direct and offline turns do with the
@@ -40,26 +41,13 @@ class DeviceTurnEngine {
   /// engine knows are passed on. Throws a [TurnStreamException] with the
   /// code [campaignNotFound] or [campaignInvalid].
   Future<Campaign> loadCampaign(String campaignId, TurnTrace trace) async {
-    final row = await _store.campaign(campaignId);
-    if (row == null) {
+    final campaign = await _readable(
+        trace, () => _store.engineCampaign(campaignId, env: env));
+    if (campaign == null) {
       throw TurnStreamException('This campaign is not on this device.',
           requestId: trace.requestId, code: campaignNotFound);
     }
-    return _readable(trace, () async {
-      final npcId = row['primary_npc_id'];
-      final state = npcId is String && npcId.isNotEmpty
-          ? await _store.engineState.npcState(campaignId, npcId)
-          : null;
-      return Campaign.validate({
-        'id': campaignId,
-        'title': _title(row['title'], 'Untitled campaign'),
-        'premise': _text(row['premise']),
-        'user_character_id': row['user_character_id'],
-        'primary_npc_id': npcId,
-        if (state != null) 'primary_npc_state': state.json,
-        'prompt_settings': enginePromptSettings(row['prompt_settings']),
-      }, env);
-    });
+    return campaign;
   }
 
   /// The prompt for the next turn of [campaign], after the turns
@@ -186,7 +174,7 @@ class DeviceTurnEngine {
     if (row == null) return null;
     return Character.validate({
       'id': id,
-      'name': _title(row['name'], 'Unnamed'),
+      'name': engineTitle(row['name'], 'Unnamed'),
       'role': row['role'],
       'description': _text(row['description']),
     }, env);
@@ -227,45 +215,6 @@ class DeviceTurnEngine {
 
 /// [value] as stored text, or ''.
 String _text(Object? value) => value is String ? value : '';
-
-/// [value] as a name the engine accepts: trimmed, at most 200 characters,
-/// and [fallback] when it is empty.
-String _title(Object? value, String fallback) {
-  final text = jsonText(value);
-  if (text.isEmpty) return fallback;
-  return text.length <= 200 ? text : text.substring(0, 200);
-}
-
-/// A campaign's stored prompt settings as the engine's
-/// `CampaignPromptSettings` JSON.
-///
-/// The player's text, content boundaries included, is passed on unchanged.
-/// A model setting outside the engine's limits is left unset, so the turn
-/// uses the default instead of failing.
-Map<String, dynamic> enginePromptSettings(Object? stored) {
-  final settings = device.CampaignPromptSettings.fromJson(jsonMap(stored));
-  final model = settings.modelSettings;
-  final name = model.model?.trim();
-  final temperature = model.temperature;
-  final tokens = model.maxOutputTokens;
-  return {
-    ...settings.toJson(),
-    'model_settings': {
-      'model': name == null || name.isEmpty || name.length > 200 ? null : name,
-      'temperature': temperature != null &&
-              temperature >= device.minTemperature &&
-              temperature <= device.maxTemperature
-          ? temperature
-          : null,
-      'max_output_tokens': tokens != null &&
-              tokens >= device.minOutputTokens &&
-              tokens <= device.maxOutputTokensLimit
-          ? tokens
-          : null,
-    },
-    'prompt_version': settings.promptVersion < 1 ? 1 : settings.promptVersion,
-  };
-}
 
 /// The scene and beat a turn is played in: the first active beat of
 /// [outline] in story order (acts, then their scenes, then their beats),

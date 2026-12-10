@@ -145,6 +145,8 @@ In backend mode, a failure the backend reported in the stream keeps the backend'
 | `campaign_not_found` | 404: the server doesn't know the campaign. In offline or direct mode, the campaign is not in the local database. |
 | `campaign_invalid` | Offline or direct mode: the stored campaign, a character or its engine state is not in a form the engine can read. Nothing was sent. |
 | `turn_invalid` | Offline or direct mode: the engine refused the turn itself, such as an empty action. Nothing was saved. |
+| `outline_invalid_reply` | Direct mode: the model's reply was not a usable outline (not in the format, the wrong number of acts, scenes or beats, or director notes in a player summary). Nothing was saved; asking again can succeed. |
+| `outline_request_invalid` | Offline or direct mode: the outline parameters were refused, such as an empty brief. Nothing was sent. |
 | `turn_conflict` | 409: the action conflicts with a saved turn. |
 | `server_unavailable` | 503: for example, the SX-5 framework or the provider is not configured. |
 | `server_error` | Any other HTTP error from the campaign server. |

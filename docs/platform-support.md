@@ -57,6 +57,27 @@ carries no proposals, so it leaves the engine state as it is.
 A turn needs its campaign to be stored on the device (`campaign_not_found` otherwise), and a
 direct turn needs both of its characters (`context_character_missing`).
 
+### Outlines on the device
+
+`OutlineService` (`client/lib/services/outlines/outline_service.dart`) generates a campaign's
+outline from a brief, a mode (guided, freeform or surprise me) and the numbers of acts, scenes
+per act and beats per scene. It saves the result in the local database as the campaign's next
+outline version, a draft for the player to review.
+
+In direct mode a model writes the outline. The system message holds the outline instructions,
+the reply format and the campaign's content boundaries; the campaign, the brief and the
+constraints are user content. The model writes only text: the engine builds the acts, scenes and
+beats, their IDs and links, and starts every beat as planned. A reply is refused
+(`outline_invalid_reply`) and nothing is saved when it is not in the format, has the wrong number
+of acts, scenes or beats, or repeats director notes in a player summary. Asking again can
+succeed. The request is given the output tokens an outline of its size needs, even when the
+campaign's limit for a turn is lower.
+
+In offline mode the engine's template outline is saved. It needs no network, and its text does
+not reflect the brief.
+
+No screen calls the service yet: the outline review screen (#210) will.
+
 ### SX-5 framework in direct mode
 
 Every direct-mode turn carries the SX-5 framework in its system prompt. The app does not ship the
