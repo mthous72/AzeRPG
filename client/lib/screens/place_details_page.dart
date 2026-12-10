@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show Location, LocationDiscovery;
 import '../services/journal/journal_service.dart';
+import '../services/places/place_editor.dart';
 import '../services/places/places_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -9,11 +10,16 @@ import '../theme/storybook_theme.dart';
 import 'journal_entry_page.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
+import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
 
 /// What is known of one place (#349): its kind and description, what it is
 /// inside and contains, its routes, its visits and the turns played there.
 /// A place, route or entry opens its own page.
+///
+/// The player can correct the place by hand (#351): edit it, add, change
+/// or remove a route, merge another place into it, or remove it. The page
+/// pops `true` after a remove.
 ///
 /// It follows the campaign's director mode, which is switched on the
 /// Places page: with it on, a hidden place opens too, and its director
@@ -38,6 +44,7 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   PlaceDetails? _details;
   bool _director = false;
   bool _loading = true;
+  bool _saving = false;
   String? _error;
 
   @override
@@ -45,6 +52,8 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
     super.initState();
     _load();
   }
+
+  PlaceEditor get _editor => widget.places.editor;
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -71,12 +80,117 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
     }
   }
 
-  void _openPlace(String placeId) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  Future<void> _openPlace(String placeId) async {
+    await Navigator.of(context).push(MaterialPageRoute<bool>(
         builder: (_) => PlaceDetailsPage(
             campaignId: widget.campaignId,
             placeId: placeId,
             places: widget.places)));
+    // That place may have been edited, merged or removed.
+    if (mounted) await _load();
+  }
+
+  /// The places the player may pick: those this page may show.
+  Future<List<Location>?> _shownPlaces() async {
+    try {
+      final view =
+          await widget.places.load(widget.campaignId, director: _director);
+      return [for (final item in view.places) item.place];
+    } catch (error) {
+      if (mounted) _report(error);
+      return null;
+    }
+  }
+
+  void _report(Object error) => context.showMessage(switch (error) {
+        PlaceEditException(:final message) => message,
+        PlacesException(:final message) => message,
+        _ => describeFailure('That did not work', error),
+      });
+
+  /// Saves an edit, says so and shows the place again.
+  Future<void> _save(Future<void> Function() edit, String done) async {
+    setState(() => _saving = true);
+    try {
+      await edit();
+    } catch (error) {
+      if (mounted) _report(error);
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!mounted) return;
+    context.showMessage(done);
+    await _load();
+  }
+
+  Future<void> _edit(Location place) async {
+    final shown = await _shownPlaces();
+    if (shown == null || !mounted) return;
+    final result = await showDialog<PlaceEditResult>(
+        context: context,
+        builder: (_) => PlaceEditDialog(place: place, places: shown));
+    if (result == null || !mounted) return;
+    await _save(() => _editor.edit(widget.campaignId, place.id, result.fields),
+        'Place saved.');
+  }
+
+  Future<void> _addRoute(Location place) async {
+    final shown = await _shownPlaces();
+    if (shown == null || !mounted) return;
+    final result = await showDialog<RouteEditResult>(
+        context: context,
+        builder: (_) => RouteDialog(from: place, places: shown));
+    if (result == null || !mounted) return;
+    await _save(
+        () => _editor.connect(widget.campaignId, place.id, result.toId,
+            direction: result.direction, distance: result.distance),
+        'Route added.');
+  }
+
+  Future<void> _changeRoute(Location place, PlaceRoute route) async {
+    final result = await showDialog<RouteEditResult>(
+        context: context,
+        builder: (_) => RouteDialog(
+            from: place,
+            to: route.to,
+            direction: route.direction,
+            distance: route.distance));
+    if (result == null || !mounted) return;
+    await _save(
+        () => _editor.connect(widget.campaignId, place.id, result.toId,
+            direction: result.direction, distance: result.distance),
+        'Route saved.');
+  }
+
+  Future<void> _removeRoute(Location place, PlaceRoute route) => _save(
+      () => _editor.disconnect(widget.campaignId, place.id, route.to.id),
+      'Route removed.');
+
+  Future<void> _merge(Location place) async {
+    final shown = await _shownPlaces();
+    if (shown == null || !mounted) return;
+    final merged = await pickPlaceToMerge(context, into: place, places: shown);
+    if (merged == null || !mounted) return;
+    await _save(
+        () => _editor.merge(widget.campaignId,
+            keepId: place.id, mergeId: merged.id),
+        '${merged.name} merged into ${place.name}.');
+  }
+
+  Future<void> _remove(Location place) async {
+    if (!await confirmRemovePlace(context, place) || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await _editor.remove(widget.campaignId, place.id);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _saving = false);
+        _report(error);
+      }
+      return;
+    }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   void _openEntry(JournalItem item) {
@@ -87,7 +201,44 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final details = _details;
+    final place = details?.place;
+    final editable = !_loading && !_saving && place != null;
     final actions = [
+      IconButton(
+          key: const Key('place-edit'),
+          onPressed: editable ? () => _edit(place) : null,
+          tooltip: 'Edit place',
+          icon: const Icon(Icons.edit)),
+      PopupMenuButton<String>(
+        key: const Key('place-more'),
+        tooltip: 'More place actions',
+        enabled: editable,
+        onSelected: (chosen) {
+          if (place == null) return;
+          switch (chosen) {
+            case 'route':
+              _addRoute(place);
+            case 'merge':
+              _merge(place);
+            case 'remove':
+              _remove(place);
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(
+              key: Key('place-add-route'),
+              value: 'route',
+              child: Text('Add route')),
+          PopupMenuItem(
+              key: Key('place-merge'),
+              value: 'merge',
+              child: Text('Merge another place into this one')),
+          PopupMenuItem(
+              key: Key('place-remove'),
+              value: 'remove',
+              child: Text('Remove place')),
+        ],
+      ),
       IconButton(
           onPressed: _loading ? null : _load,
           tooltip: 'Reload place',
@@ -187,6 +338,18 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
           title:
               Text(route.to.name, semanticsLabel: 'Route to ${route.to.name}'),
           subtitle: Text(routeLabel(route.direction, route.distance)),
+          trailing: PopupMenuButton<String>(
+            key: Key('place-route-menu-${route.to.id}'),
+            tooltip: 'Route to ${route.to.name}',
+            enabled: !_saving,
+            onSelected: (chosen) => chosen == 'change'
+                ? _changeRoute(details.place, route)
+                : _removeRoute(details.place, route),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'change', child: Text('Change route')),
+              PopupMenuItem(value: 'remove', child: Text('Remove route')),
+            ],
+          ),
           onTap: () => _openPlace(route.to.id),
         ),
       const _Heading('Journal'),

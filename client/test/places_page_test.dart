@@ -121,6 +121,10 @@ void main() {
       await openList(tester);
 
       expect(find.byKey(const Key('places-empty')), findsOneWidget);
+      expect(
+          find.text('No places yet. Places are added as you play, or add one '
+              'with Add place.'),
+          findsOneWidget);
       expect(find.byType(ListTile), findsNothing);
       expect(find.byKey(const Key('places-ungrouped')), findsNothing);
     });
@@ -175,6 +179,8 @@ void main() {
       await openList(tester);
 
       expect(find.byKey(const Key('places-ungrouped')), findsOneWidget);
+      expect(find.textContaining('Remove or merge a place to fix this.'),
+          findsOneWidget);
       expect(find.byType(ListTile), findsNWidgets(2));
     });
 

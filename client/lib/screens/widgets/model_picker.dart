@@ -69,6 +69,13 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
       if (mounted) setState(() => _list = list);
     } on OpenRouterException catch (error) {
       if (mounted) setState(() => _error = listErrorMessage(error));
+    } catch (error) {
+      // Not about the key (storage or parsing, say), so the field must not
+      // ask for one (#389). The error never holds the key itself.
+      debugPrint('model list failed: $error');
+      if (mounted) {
+        setState(() => _error = 'Could not load the model list. Try again.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

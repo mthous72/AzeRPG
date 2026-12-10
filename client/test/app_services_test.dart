@@ -31,6 +31,18 @@ class _FakeGenerator implements CharacterGenerator {
   }
 }
 
+/// A generator that always fails with [error].
+class _FailingGenerator implements CharacterGenerator {
+  _FailingGenerator(this.error);
+
+  final Object error;
+
+  @override
+  Future<Map<String, dynamic>> generate(
+          {required String role, required String concept}) async =>
+      throw error;
+}
+
 AppServices _services(ProviderMode mode) => AppServices(
     mode: mode, database: MemoryDatabase(), keyStore: InMemorySecureKeyStore());
 
@@ -102,6 +114,39 @@ void main() {
 
       expect(generator.concepts, ['keeps the light']);
       expect(find.widgetWithText(TextField, 'Ilse'), findsOneWidget);
+    });
+
+    Future<void> generateWith(WidgetTester tester, Object error) async {
+      await tester.pumpWidget(MaterialApp(
+          home: CharacterSetupPage(
+              campaignStore: api(),
+              role: CharacterRole.npc,
+              generator: _FailingGenerator(error))));
+      await tester.tap(find.text('Generate with LLM'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an error that is not about the key does not blame it (#389)',
+        (tester) async {
+      await generateWith(tester, const FormatException('bad json'));
+
+      expect(
+          find.text('Could not generate a character. Try again, or use the '
+              'offline randomizer.'),
+          findsOneWidget);
+      expect(find.textContaining('Configure an OpenRouter key'), findsNothing);
+    });
+
+    testWidgets('a missing key still says so', (tester) async {
+      await generateWith(
+          tester,
+          const OpenRouterException('OpenRouter key is not configured',
+              code: OpenRouterException.keyMissing));
+
+      expect(
+          find.text(
+              'Could not generate a character: OpenRouter key is not configured'),
+          findsOneWidget);
     });
   });
 

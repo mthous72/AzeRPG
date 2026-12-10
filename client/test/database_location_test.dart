@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_storage.dart';
 
@@ -59,11 +60,16 @@ void main() {
   });
 
   group('legacySupportFolders', () {
+    const windowsSupport =
+        r'C:\Users\p\AppData\Roaming\io.github.mthous72\AzeRPG';
+    const windowsEnvironment = {'APPDATA': r'C:\Users\p\AppData\Roaming'};
+
     test('lists the com.example folders on Windows, newest first', () {
       expect(
           LocalDatabase.legacySupportFolders(
               os: 'windows',
-              environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'}),
+              environment: windowsEnvironment,
+              supportFolder: windowsSupport),
           [
             r'C:\Users\p\AppData\Roaming\com.example\AzeRPG',
             r'C:\Users\p\AppData\Roaming\com.example\azerpg_client',
@@ -73,25 +79,139 @@ void main() {
     test('uses XDG_DATA_HOME on Linux, or ~/.local/share without it', () {
       expect(
           LocalDatabase.legacySupportFolders(
-              os: 'linux', environment: {'XDG_DATA_HOME': '/data'}),
+              os: 'linux',
+              environment: {'XDG_DATA_HOME': '/data'},
+              supportFolder: '/data/io.github.mthous72.azerpg'),
           ['/data/com.example.azerpg_client']);
       expect(
           LocalDatabase.legacySupportFolders(
-              os: 'linux', environment: {'HOME': '/home/p'}),
+              os: 'linux',
+              environment: {'HOME': '/home/p'},
+              supportFolder: '/home/p/.local/share/io.github.mthous72.azerpg'),
           ['/home/p/.local/share/com.example.azerpg_client']);
     });
 
     test('lists nothing without the environment or on other platforms', () {
-      expect(LocalDatabase.legacySupportFolders(os: 'windows', environment: {}),
-          isEmpty);
-      expect(LocalDatabase.legacySupportFolders(os: 'linux', environment: {}),
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'windows', environment: {}, supportFolder: windowsSupport),
           isEmpty);
       expect(
           LocalDatabase.legacySupportFolders(
-              os: 'macos', environment: {'HOME': '/Users/p'}),
+              os: 'linux',
+              environment: {},
+              supportFolder: '/home/p/.local/share/io.github.mthous72.azerpg'),
+          isEmpty);
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'macos',
+              environment: {'HOME': '/Users/p'},
+              supportFolder: '/Users/p/Library/Application Support/AzeRPG'),
+          isEmpty);
+    });
+
+    test('lists nothing on Windows for a test or smoke folder', () {
+      for (final folder in [
+        r'C:\Users\p\AppData\Local\Temp\azerpg-desktop-smoke',
+        r'C:\Users\p\AppData\Local\Temp\azerpg-location123\Support\AzeRPG',
+      ]) {
+        expect(
+            LocalDatabase.legacySupportFolders(
+                os: 'windows',
+                environment: windowsEnvironment,
+                supportFolder: folder),
+            isEmpty,
+            reason: folder);
+      }
+    });
+
+    test('ignores case when the Windows support folder is under APPDATA', () {
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'windows',
+              environment: windowsEnvironment,
+              supportFolder: r'c:\users\P\appdata\roaming\io.github.mthous72'
+                  r'\AzeRPG'),
+          hasLength(2));
+    });
+
+    test('lists nothing on Linux for a folder outside the data root', () {
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'linux',
+              environment: {'HOME': '/home/p'},
+              supportFolder: '/tmp/azerpg-desktop-smoke'),
+          isEmpty);
+    });
+
+    test('an isolated test folder never reaches the real legacy folders', () {
+      // Reads the real environment only; touches no files.
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: Platform.operatingSystem,
+              environment: Platform.environment,
+              supportFolder: storage.dir.path),
           isEmpty);
     });
   });
+
+  group('databaseFile', () {
+    late Directory roaming;
+    late Directory old;
+    late Map<String, String> environment;
+
+    setUp(() {
+      roaming = Directory('${root.path}/Roaming');
+      old = Directory(Platform.isWindows
+          ? '${roaming.path}/com.example/AzeRPG'
+          : '${roaming.path}/com.example.azerpg_client')
+        ..createSync(recursive: true);
+      File('${old.path}/azerpg.sqlite3').writeAsStringSync('data');
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
+      environment = Platform.isWindows
+          ? {'APPDATA': roaming.path}
+          : {'XDG_DATA_HOME': roaming.path};
+    });
+
+    void pointSupportAt(String folder) {
+      storage.pointPathProviderAt((call) async {
+        return switch (call.method) {
+          'getApplicationDocumentsDirectory' => documents.path,
+          'getApplicationSupportDirectory' => folder,
+          _ => null,
+        };
+      });
+    }
+
+    test('a test or smoke folder never touches the old folders', () async {
+      final smoke = '${root.path}/Temp/azerpg-desktop-smoke';
+      pointSupportAt(smoke);
+
+      await LocalDatabase.databaseFile(environment: environment);
+
+      expect(File('${old.path}/azerpg.sqlite3').readAsStringSync(), 'data');
+      expect(File('${old.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'keys');
+      expect(File('$smoke/azerpg.sqlite3').existsSync(), isFalse);
+      expect(File('$smoke/flutter_secure_storage.dat').existsSync(), isFalse);
+    });
+
+    test('a real install moves the old folder', () async {
+      final real = Platform.isWindows
+          ? '${roaming.path}/io.github.mthous72/AzeRPG'
+          : '${roaming.path}/io.github.mthous72.azerpg';
+      pointSupportAt(real);
+
+      final file = await LocalDatabase.databaseFile(environment: environment);
+
+      expect(File(file).readAsStringSync(), 'data');
+      expect(
+          File('$real/flutter_secure_storage.dat').readAsStringSync(), 'keys');
+      expect(File('${old.path}/azerpg.sqlite3').existsSync(), isFalse);
+      expect(
+          File('${old.path}/flutter_secure_storage.dat').existsSync(), isFalse);
+    });
+  }, skip: !Platform.isWindows && !Platform.isLinux);
 
   group('migrateLegacyFolder', () {
     late Directory old;
@@ -168,6 +288,111 @@ void main() {
               from: '${root.path}/missing', to: support.path),
           isFalse);
     });
+
+    test('keeps the key in the old folder when the database cannot move',
+        () async {
+      File('${old.path}/azerpg.sqlite3').writeAsStringSync('data');
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
+      // A directory is not a File, so the migration runs, and both the
+      // rename and the copy onto it fail.
+      Directory('${support.path}/azerpg.sqlite3').createSync();
+
+      await expectLater(
+          LocalDatabase.migrateLegacyFolder(from: old.path, to: support.path),
+          throwsA(isA<FileSystemException>()));
+
+      expect(File('${old.path}/azerpg.sqlite3').readAsStringSync(), 'data');
+      expect(File('${old.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'keys');
+      expect(File('${support.path}/flutter_secure_storage.dat').existsSync(),
+          isFalse);
+    });
+
+    test('puts back moved side files when the database cannot move', () async {
+      File('${old.path}/azerpg.sqlite3').writeAsStringSync('data');
+      File('${old.path}/azerpg.sqlite3-wal').writeAsStringSync('data-wal');
+      Directory('${support.path}/azerpg.sqlite3').createSync();
+
+      await expectLater(
+          LocalDatabase.migrateLegacyFolder(from: old.path, to: support.path),
+          throwsA(isA<FileSystemException>()));
+
+      expect(File('${old.path}/azerpg.sqlite3-wal').readAsStringSync(),
+          'data-wal');
+      expect(File('${support.path}/azerpg.sqlite3-wal').existsSync(), isFalse);
+    });
+
+    test('leaves no copy when an older app holds the database open', () async {
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
+      final held =
+          await databaseFactoryFfi.openDatabase('${old.path}/azerpg.sqlite3');
+      addTearDown(held.close);
+      await held.execute('CREATE TABLE t (v TEXT)');
+      await held.insert('t', {'v': 'kept'});
+
+      await expectLater(
+          LocalDatabase.migrateLegacyFolder(from: old.path, to: support.path),
+          throwsA(isA<FileSystemException>()));
+
+      expect(File('${support.path}/azerpg.sqlite3').existsSync(), isFalse);
+      expect(File('${support.path}/flutter_secure_storage.dat').existsSync(),
+          isFalse);
+      expect(File('${old.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'keys');
+    }, skip: !Platform.isWindows);
+  });
+
+  group('migrateLegacyKeys', () {
+    late Directory old;
+    late Directory older;
+
+    setUp(() {
+      old = Directory('${root.path}/Roaming/com.example/AzeRPG')
+        ..createSync(recursive: true);
+      older = Directory('${root.path}/Roaming/com.example/azerpg_client')
+        ..createSync(recursive: true);
+      support.createSync(recursive: true);
+    });
+
+    test('copies the key when the new folder has none', () async {
+      File('${older.path}/flutter_secure_storage.dat')
+          .writeAsStringSync('keys');
+
+      expect(
+          await LocalDatabase.migrateLegacyKeys(
+              from: [old.path, older.path], to: support.path),
+          isTrue);
+
+      expect(
+          File('${support.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'keys');
+      expect(
+          File('${older.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'keys');
+    });
+
+    test('keeps a key already in the new folder', () async {
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('old');
+      File('${support.path}/flutter_secure_storage.dat')
+          .writeAsStringSync('current');
+
+      expect(
+          await LocalDatabase.migrateLegacyKeys(
+              from: [old.path], to: support.path),
+          isFalse);
+      expect(
+          File('${support.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'current');
+    });
+
+    test('does nothing without an old key', () async {
+      expect(
+          await LocalDatabase.migrateLegacyKeys(
+              from: [old.path, older.path], to: support.path),
+          isFalse);
+      expect(File('${support.path}/flutter_secure_storage.dat').existsSync(),
+          isFalse);
+    });
   });
 
   group('migrateLegacyDatabase', () {
@@ -237,15 +462,20 @@ void main() {
 
     test('lists no folders to move from', () {
       expect(
-          LocalDatabase.migrationSources(os: 'windows', environment: {
-            'FLUTTER_TEST': 'true',
-            'APPDATA': r'C:\Users\p\AppData\Roaming',
-          }),
+          LocalDatabase.migrationSources(
+              os: 'windows',
+              environment: {
+                'FLUTTER_TEST': 'true',
+                'APPDATA': r'C:\Users\p\AppData\Roaming',
+              },
+              supportFolder:
+                  r'C:\Users\p\AppData\Roaming\io.github.mthous72\AzeRPG'),
           isEmpty);
       expect(
           LocalDatabase.migrationSources(
               os: 'linux',
-              environment: {'FLUTTER_TEST': 'true', 'HOME': '/home/p'}),
+              environment: {'FLUTTER_TEST': 'true', 'HOME': '/home/p'},
+              supportFolder: '/home/p/.local/share/azerpg'),
           isEmpty);
     });
 
@@ -253,7 +483,9 @@ void main() {
       expect(
           LocalDatabase.migrationSources(
               os: 'windows',
-              environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'}),
+              environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'},
+              supportFolder:
+                  r'C:\Users\p\AppData\Roaming\io.github.mthous72\AzeRPG'),
           hasLength(2));
     });
 

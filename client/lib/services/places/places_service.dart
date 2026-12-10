@@ -4,6 +4,7 @@ import '../journal/journal_service.dart';
 import '../local_database.dart';
 import '../settings/director_mode_store.dart';
 import '../turns/current_place.dart';
+import 'place_editor.dart';
 
 /// A campaign's places could not be shown. [message] is safe to show the
 /// player; [code] is the category for diagnostics.
@@ -188,11 +189,15 @@ class PlacesService {
       : _database = database,
         _state = EngineStateStore(database),
         _journal = JournalService(database),
-        directorMode = DirectorModeStore(database);
+        directorMode = DirectorModeStore(database),
+        editor = PlaceEditor(database);
 
   /// Each campaign's director mode: whether the Places pages also show
   /// hidden places and director notes.
   final DirectorModeStore directorMode;
+
+  /// Saves the player's hand edits to the places (#351).
+  final PlaceEditor editor;
 
   static const _invalid = PlacesException(
     "This campaign's places could not be read.",
