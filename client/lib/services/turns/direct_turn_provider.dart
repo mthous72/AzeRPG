@@ -20,6 +20,10 @@ import 'turn_provider.dart';
 /// With [narrativeChecks], a short request first asks the model whether
 /// the action needs a check. The engine rolls it, the player is shown the
 /// roll before the narration, and the narration is told to follow it.
+///
+/// Each request reports what OpenRouter says it used as a [TurnUsage],
+/// as soon as the request ends, even when the turn then fails: it was paid
+/// for either way.
 class DirectTurnProvider implements TurnProvider {
   DirectTurnProvider({
     LocalTurnStore? store,
@@ -76,6 +80,21 @@ class DirectTurnProvider implements TurnProvider {
       maxOutputTokens: openRouter.maxOutputTokens,
     );
     final id = turnId ?? newRequestId();
+    // What each request used, reported when it ends.
+    final usage = <TurnUsage>[];
+    void Function(OpenRouterUsage) recordUsage(String model) =>
+        (reported) => usage.add(TurnUsage(
+              model: model,
+              promptTokens: reported.promptTokens,
+              completionTokens: reported.completionTokens,
+              cost: reported.cost,
+            ));
+    List<TurnUsage> takeUsage() {
+      final taken = List.of(usage);
+      usage.clear();
+      return taken;
+    }
+
     TurnCheck? check;
     if (narrativeChecks) {
       try {
@@ -91,13 +110,20 @@ class DirectTurnProvider implements TurnProvider {
             model: model.model,
             temperature: model.temperature,
             maxOutputTokens: model.maxOutputTokens,
+            onUsage: recordUsage(model.model),
           ).join(),
         );
       } on OpenRouterException catch (error) {
+        for (final used in takeUsage()) {
+          yield used;
+        }
         throw TurnStreamException(error.message,
             requestId: trace.requestId,
             code: error.code,
             httpStatus: error.httpStatus);
+      }
+      for (final used in takeUsage()) {
+        yield used;
       }
       // Shown before the narration that follows from it.
       if (check != null) yield TurnEvent.stateOutcome(check.summary);
@@ -119,16 +145,23 @@ class DirectTurnProvider implements TurnProvider {
         model: prompt.model?.model,
         temperature: prompt.model?.temperature,
         maxOutputTokens: prompt.model?.maxOutputTokens,
+        onUsage: recordUsage(prompt.model?.model ?? openRouter.model),
       )) {
         raw.write(chunk);
         final text = narration.feed(chunk);
         if (text.isNotEmpty) yield TurnEvent.narration(text);
       }
     } on OpenRouterException catch (error) {
+      for (final used in takeUsage()) {
+        yield used;
+      }
       throw TurnStreamException(error.message,
           requestId: trace.requestId,
           code: error.code,
           httpStatus: error.httpStatus);
+    }
+    for (final used in takeUsage()) {
+      yield used;
     }
     if (raw.isEmpty) {
       throw TurnStreamException('OpenRouter returned no narration',

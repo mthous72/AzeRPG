@@ -20,7 +20,8 @@ export 'turns/turn_provider.dart'
         TurnNarration,
         TurnRecord,
         TurnStateOutcome,
-        TurnStreamException;
+        TurnStreamException,
+        TurnUsage;
 export 'network_timeouts.dart' show NetworkTimeouts;
 
 /// Plays turns through the [TurnProvider] for one [ProviderMode], and logs

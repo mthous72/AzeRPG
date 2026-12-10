@@ -317,6 +317,7 @@ class _ConversationPageState extends State<ConversationPage> {
                   icon: const Icon(Icons.refresh))
             ]),
             body: Column(children: [
+              if (_direct) _SessionCostBar(cost: controller.sessionCost),
               if (!_direct) const _OfflineNotice(),
               if (controller.recap.isNotEmpty)
                 Padding(
@@ -539,6 +540,42 @@ class _ConnectBanner extends StatelessWidget {
               child: const Text('OpenRouter settings')),
         ],
       );
+}
+
+/// What this session's model requests have cost so far, as OpenRouter
+/// reported it for the model each one used. An estimate: OpenRouter's own
+/// activity page has the billed amounts.
+class _SessionCostBar extends StatelessWidget {
+  const _SessionCostBar({required this.cost});
+
+  final SessionCost cost;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = cost.model;
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Tooltip(
+      message: 'An estimate from what OpenRouter reported for each request '
+          'since this screen opened. Your OpenRouter activity page has the '
+          'amounts billed.',
+      child: Padding(
+        key: const Key('session-cost'),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Row(children: [
+          const Icon(Icons.payments_outlined, size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              model == null ? cost.summary : '${cost.summary} · $model',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Says an offline build's narration is a placeholder (#323).
