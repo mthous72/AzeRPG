@@ -1,0 +1,70 @@
+/// The journal entry a turn leaves behind: what the player did, what
+/// happened, and where in the outline the campaign was.
+///
+/// The backend builds journal entries only for a recap and stores none
+/// (ADR-009: new engine features are built here), so this has no parity
+/// fixtures. An entry's title and summary are worded as
+/// `ContinuityGenerator` words them.
+library;
+
+import 'models.dart';
+import 'outline_position.dart';
+import 'py_text.dart';
+import 'schema.dart';
+
+/// The kinds of journal entry, least to most notable. An entry has the
+/// most notable kind that applies to its turn.
+abstract final class JournalEventType {
+  /// The story went on and nothing else changed.
+  static const narrative = 'narrative';
+
+  /// A rule check was resolved.
+  static const ruleResolution = 'rule_resolution';
+
+  /// The NPC's state changed.
+  static const stateUpdate = 'state_update';
+
+  /// The turn finished a beat of the outline.
+  static const beatFinished = 'beat_finished';
+}
+
+/// The summary of a turn that has no narration.
+const journalNoNarration = 'The player took an action.';
+
+/// The journal entry of [turn].
+///
+/// [position] is where the campaign was in its approved outline when the
+/// turn was played, or null when it had no outline or the outline was
+/// finished: the entry names that act, scene and beat. [beatFinished] says
+/// the turn finished that beat.
+///
+/// The entry holds only what the player wrote and was shown, cut to the
+/// lengths a journal entry allows. Its time is the turn's.
+JournalEntry turnJournalEntry(
+  Turn turn, {
+  OutlinePosition? position,
+  bool beatFinished = false,
+  EngineEnv env = const EngineEnv(),
+}) {
+  var narration = pyStrip(turn.narration);
+  if (narration.isEmpty) narration = journalNoNarration;
+  var eventType = JournalEventType.narrative;
+  if ((turn.json['rules_results'] as List).isNotEmpty) {
+    eventType = JournalEventType.ruleResolution;
+  }
+  if ((turn.json['applied_update_ids'] as List).isNotEmpty) {
+    eventType = JournalEventType.stateUpdate;
+  }
+  if (beatFinished) eventType = JournalEventType.beatFinished;
+  return JournalEntry.validate({
+    'campaign_id': turn.campaignId,
+    'turn_id': turn.id,
+    'title': pySlice('Turn: ${turn.playerInput}', 0, journalTitleMaxLength),
+    'summary': pySlice(narration, 0, journalSummaryMaxLength),
+    'event_type': eventType,
+    'act_id': position?.act.id,
+    'scene_id': position?.scene.id,
+    'beat_id': position?.beat.id,
+    'created_at': turn.createdAt,
+  }, env);
+}

@@ -200,6 +200,7 @@ class CampaignsPage extends StatelessWidget {
         streamClient: services.turnStream,
         outlines: services.outlineService,
         npcState: services.npcStateService,
+        journal: services.journalService,
       ),
     ));
   }
@@ -213,6 +214,7 @@ class CampaignsPage extends StatelessWidget {
         porter: services.campaignPorter,
         outlines: services.outlineService,
         npcState: services.npcStateService,
+        journal: services.journalService,
       ),
     ));
   }

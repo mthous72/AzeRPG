@@ -4,6 +4,7 @@ import 'campaigns/campaign_store.dart';
 import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
+import 'journal/journal_service.dart';
 import 'local_cache.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
@@ -119,6 +120,13 @@ class AppServices {
   /// null when they live on the backend or there is no local storage.
   late final NpcStateService? npcStateService = switch (campaignStorage) {
     final database? => NpcStateService(database),
+    null => null,
+  };
+
+  /// Reads the journal of campaigns kept on this device; null when they
+  /// live on the backend or there is no local storage.
+  late final JournalService? journalService = switch (campaignStorage) {
+    final database? => JournalService(database),
     null => null,
   };
 

@@ -26,6 +26,9 @@
 
 1. Open the campaign.
 2. Read the latest recap and current objective.
-3. Inspect recent journal and NPC state if needed.
-4. Restore a snapshot if the latest turn is unsatisfactory.
+3. Inspect recent journal and NPC state if needed. On the device, the journal opens from the
+   campaign's row in Resume campaign and from the play screen; the NPC state opens from the
+   play screen.
+4. Restore a snapshot if the latest turn is unsatisfactory. The journal numbers each turn, and
+   the snapshot list beside it restores to a turn.
 5. Continue play.

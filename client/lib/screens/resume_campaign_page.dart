@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
+import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/outlines/outline_service.dart';
@@ -11,6 +12,7 @@ import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/turn_stream_client.dart';
 import 'conversation_page.dart';
+import 'journal_page.dart';
 import 'outline_review_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/messages.dart';
@@ -27,6 +29,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.porter,
       this.outlines,
       this.npcState,
+      this.journal,
       this.pickBundle,
       this.saveBundle,
       super.key});
@@ -46,6 +49,10 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Passed to the conversation, which shows the primary NPC's state.
   final NpcStateService? npcState;
+
+  /// Opens a campaign's journal, here and from the conversation. Null
+  /// when the journal is not kept on this device, which hides it.
+  final JournalService? journal;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -288,6 +295,14 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   MaterialPageRoute<void>(
                       builder: (_) => OutlineReviewPage(
                           campaignId: campaign.id, outlines: outlines)))),
+        if (widget.journal case final journal?)
+          IconButton(
+              tooltip: 'Journal of ${campaign.title}',
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => JournalPage(
+                          campaignId: campaign.id, journal: journal)))),
         IconButton(
             tooltip: 'Restore snapshot',
             icon: const Icon(Icons.history),
@@ -302,7 +317,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               streamClient: widget.streamClient,
               cache: _cache,
               outlines: widget.outlines,
-              npcState: widget.npcState))));
+              npcState: widget.npcState,
+              journal: widget.journal))));
 }
 
 /// Asks what to do with each imported campaign that is already on this

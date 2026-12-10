@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
+import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/turn_stream_client.dart';
+import 'journal_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
 
@@ -22,6 +24,7 @@ class ConversationPage extends StatefulWidget {
       required this.cache,
       this.outlines,
       this.npcState,
+      this.journal,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -33,6 +36,10 @@ class ConversationPage extends StatefulWidget {
   /// Opens what the player may know of the primary NPC. Null when NPC
   /// state is not kept on this device, which hides it.
   final NpcStateService? npcState;
+
+  /// Opens the campaign's journal. Null when the journal is not kept on
+  /// this device, which hides it.
+  final JournalService? journal;
 
   /// Where history and a pending turn are cached.
   final LocalCacheStore cache;
@@ -75,6 +82,12 @@ class _ConversationPageState extends State<ConversationPage> {
             NpcStatePage(campaignId: widget.campaignId, npcState: npcState)));
   }
 
+  void _openJournal(JournalService journal) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            JournalPage(campaignId: widget.campaignId, journal: journal)));
+  }
+
   void _send() {
     if (_controller.send(_input.text)) _input.clear();
   }
@@ -98,6 +111,12 @@ class _ConversationPageState extends State<ConversationPage> {
                         controller.busy ? null : () => _openNpcState(npcState),
                     tooltip: 'NPC state',
                     icon: const Icon(Icons.psychology_outlined)),
+              if (widget.journal case final journal?)
+                IconButton(
+                    onPressed:
+                        controller.busy ? null : () => _openJournal(journal),
+                    tooltip: 'Journal',
+                    icon: const Icon(Icons.menu_book_outlined)),
               IconButton(
                   onPressed: controller.busy ? null : controller.reload,
                   tooltip: 'Reload campaign',

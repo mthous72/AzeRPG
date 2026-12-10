@@ -253,6 +253,7 @@ class DeviceTurnEngine {
             campaign.id, applied.campaign.primaryNpcState!),
       if (advance != null && advance.changed)
         EngineStateStore.outlineRow(advance.outline),
+      if (await _journalRow(turn, advance) case final entry?) entry,
     ];
     final engineTurn = <String, dynamic>{
       'proposed_updates': [
@@ -294,6 +295,33 @@ class DeviceTurnEngine {
         for (final rejected in advance?.rejected ?? const []) rejected.problem,
       ],
     );
+  }
+
+  /// The row of [turn]'s journal entry, which names the act, scene and
+  /// beat the campaign was at when the turn was played. The outline is not
+  /// saved until the turn is, so the stored one is still that place.
+  ///
+  /// The journal is extra: an outline that cannot be read gives an entry
+  /// with no place, and an entry that cannot be made gives no row, so the
+  /// turn is saved either way.
+  Future<LocalRow?> _journalRow(Turn turn, OutlineAdvance? advance) async {
+    OutlinePosition? position;
+    try {
+      position = outlinePosition(
+          await _store.engineState.approvedOutline(turn.campaignId));
+    } on EngineValueError {
+      position = null;
+    } on TypeError {
+      position = null;
+    }
+    try {
+      return EngineStateStore.journalEntryRow(turnJournalEntry(turn,
+          position: position,
+          beatFinished: advance?.changed ?? false,
+          env: env));
+    } on EngineValueError {
+      return null;
+    }
   }
 
   /// What [turn]'s beat proposals do to the approved outline, or null when
