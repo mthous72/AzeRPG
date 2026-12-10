@@ -391,6 +391,61 @@ void main() {
       expect((await journal.load(campaignId)).single.title, 'Turn: first');
     });
 
+    group('the place a turn ended at (#347)', () {
+      Future<Location> savePlace(String name, {bool visible = true}) async {
+        final place = Location.validate({
+          'name': name,
+          'source': LocationSource.card,
+          'visibility': visible ? 'player' : 'director',
+        });
+        await state.saveLocation(campaignId, place);
+        return place;
+      }
+
+      test('is named when the player may know it', () async {
+        final anchor = await savePlace('The Rusty Anchor');
+        final vault = await savePlace('Vault of Ashes', visible: false);
+        await oldTurn(1, 'go in', 'In.');
+        await oldTurn(2, 'go down', 'Down.');
+        await oldTurn(3, 'wait', 'Waiting.');
+        await oldTurn(4, 'dream', 'Dreams.');
+        database.tables['turns']!['old-1']!['location_id'] = anchor.id;
+        database.tables['turns']!['old-2']!['location_id'] = vault.id;
+        database.tables['turns']!['old-4']!['location_id'] =
+            '00000000-0000-4000-8000-000000000999';
+
+        final items = await journal.load(campaignId);
+
+        expect([for (final item in items) item.placeName],
+            ['The Rusty Anchor', null, null, null]);
+      });
+
+      test('comes from a played turn that moved', () async {
+        await play(
+            direct([
+              reply('Ari steps in.', [
+                {
+                  'type': 'location',
+                  'updates': {
+                    'name': 'The Rusty Anchor',
+                    'visibility': 'player'
+                  },
+                  'reason': 'There.',
+                },
+                {
+                  'type': 'move',
+                  'updates': {'name': 'The Rusty Anchor'},
+                  'reason': 'Ari went in.',
+                },
+              ]),
+            ]),
+            'go in');
+
+        expect((await journal.load(campaignId)).single.placeName,
+            'The Rusty Anchor');
+      });
+    });
+
     test('an empty campaign has an empty journal', () async {
       expect(await journal.load(campaignId), isEmpty);
     });
@@ -523,6 +578,23 @@ void main() {
           (tile.subtitle! as Text).data,
           'A check was rolled'
           '${String.fromCharCode(10)}You slip by.');
+    });
+
+    testWidgets('shows the place each turn ended at', (tester) async {
+      await tester.runAsync(() async {
+        final anchor = Location.validate({
+          'name': 'The Rusty Anchor',
+          'source': LocationSource.card,
+          'visibility': 'player',
+        });
+        await state.saveLocation(campaignId, anchor);
+        await oldTurn(1, 'go in', 'In.');
+        database.tables['turns']!['old-1']!['location_id'] = anchor.id;
+      });
+      await open(tester);
+
+      final tile = tester.widget<ListTile>(find.byType(ListTile));
+      expect((tile.subtitle! as Text).data, 'Place: The Rusty Anchor\nIn.');
     });
 
     testWidgets('shows turns from before the journal was kept', (tester) async {

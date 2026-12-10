@@ -141,6 +141,12 @@ class TurnTrace {
   /// How many proposed links contradicted the map.
   int locationContradictions = 0;
 
+  /// Whether the turn changed the current place.
+  bool moved = false;
+
+  /// How many of the model's move proposals the engine refused.
+  int moveProposalsRejected = 0;
+
   /// How many continuity warnings the turn was saved with.
   int continuityWarnings = 0;
 
@@ -191,6 +197,10 @@ abstract interface class TurnProvider {
   /// Where the campaign is in its approved outline, or null when it has
   /// none or the provider does not track it.
   Future<CurrentScene?> loadScene(String campaignId);
+
+  /// The name of the place the campaign is at, when the player may know it,
+  /// or null when there is none or the provider does not track it.
+  Future<String?> loadPlace(String campaignId);
 
   /// The hit points and conditions of the campaign's characters worth
   /// showing the player, one line each, or none when the provider does not

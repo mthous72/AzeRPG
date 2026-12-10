@@ -26,6 +26,7 @@ export 'src/locations.dart';
 export 'src/map_layout.dart';
 export 'src/mechanics.dart';
 export 'src/models.dart';
+export 'src/move_proposals.dart';
 export 'src/npc_state.dart';
 export 'src/outline.dart';
 export 'src/outline_edits.dart';

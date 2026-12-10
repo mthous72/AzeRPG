@@ -31,6 +31,13 @@ One per turn, in both provider modes, logged when the turn ends.
 | `fact_proposals_rejected` | How many of the model's fact proposals the engine refused. The turn is saved all the same. |
 | `continuity_warnings` | How many continuity warnings the turn was saved with, the engine's and the model's. Always 0 in offline mode. |
 | `continuity_warnings_rejected` | How many of the model's continuity warnings the engine refused. |
+| `places_created` | How many places the turn's location proposals created. Always 0 in offline mode. |
+| `places_updated` | How many known places the turn changed, revealed ones included. Always 0 in offline mode. |
+| `location_proposals_rejected` | How many of the model's location proposals the engine refused. The turn is saved all the same. |
+| `location_parts_dropped` | How many parts of applied location proposals the engine left out: an alias another place has, or a parent or link it could not use. |
+| `location_contradictions` | How many proposed links pointed another way than the map's. The map is kept. |
+| `moved` | `true` when the turn changed the campaign's current place. Always `false` in offline mode. |
+| `move_proposals_rejected` | How many of the model's move proposals the engine refused. The turn is saved all the same. |
 | `check_rolled` | `true` when a narrative check was rolled for the turn. Always `false` in offline mode. |
 | `check_decision_unreadable` | `true` when the model's answer on whether a check is needed could not be read. The turn is then played without a check. |
 | `mechanical_applied` | How many hit point and condition changes the engine applied. Always 0 in offline mode. |

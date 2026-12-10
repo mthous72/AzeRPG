@@ -293,4 +293,95 @@ void main() {
       expect(find.text('Status: ready'), findsOneWidget);
     });
   });
+
+  group('the current place on the conversation screen (#347)', () {
+    Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    String place(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const Key('current-place'))).data!;
+
+    testWidgets('shows the place with no outline', (tester) async {
+      await open(tester, FakeTurnProvider()..place = 'The Rusty Anchor');
+
+      expect(place(tester), 'Place: The Rusty Anchor');
+      expect(find.byKey(const Key('current-scene')), findsNothing);
+    });
+
+    testWidgets('shows the place above the scene', (tester) async {
+      await open(
+          tester,
+          FakeTurnProvider()
+            ..place = 'The Rusty Anchor'
+            ..scene = const CurrentScene(
+                title: 'The Harbour Gate', objective: 'Get past the guard.'));
+
+      expect(place(tester), 'Place: The Rusty Anchor');
+      expect(
+          tester.getTopLeft(find.byKey(const Key('current-place'))).dy,
+          lessThan(
+              tester.getTopLeft(find.byKey(const Key('current-scene'))).dy));
+    });
+
+    testWidgets('a campaign with no place shows none', (tester) async {
+      await open(tester, FakeTurnProvider());
+
+      expect(find.byKey(const Key('current-place')), findsNothing);
+    });
+
+    testWidgets('a place that cannot be loaded does not stop play',
+        (tester) async {
+      await open(tester, _PlaceFailingProvider());
+
+      expect(find.byKey(const Key('current-place')), findsNothing);
+      expect(find.text('Recap: So far.'), findsOneWidget);
+      expect(find.text('Status: ready'), findsOneWidget);
+    });
+
+    testWidgets('a played turn updates the place', (tester) async {
+      final provider = _MovingProvider()..place = 'The Rusty Anchor';
+      await open(tester, provider);
+      expect(place(tester), 'Place: The Rusty Anchor');
+
+      await tester.enterText(find.byType(TextField), 'walk to the mill');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      expect(place(tester), 'Place: The Mill');
+    });
+  });
+}
+
+class _PlaceFailingProvider extends FakeTurnProvider {
+  _PlaceFailingProvider() : super(recap: 'So far.');
+
+  @override
+  Future<String?> loadPlace(String campaignId) async =>
+      throw StateError('no place');
+}
+
+/// A campaign that has begun, whose next turn moves to the mill.
+class _MovingProvider extends FakeTurnProvider {
+  _MovingProvider()
+      : super(turns: [
+          const TurnRecord(
+              id: 't0', playerInput: 'look', narration: 'The tavern.'),
+        ]);
+
+  @override
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    place = 'The Mill';
+    yield const TurnEvent.narration('Ari walks to the mill.');
+  }
 }

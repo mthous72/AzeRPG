@@ -652,8 +652,10 @@ void main() {
         final assembly =
             load(locations: true, known: known, hidden: hidden).assembly;
 
-        expect(assembly.protectedText,
-            contains('$campaignFactsContract\n\n$locationContract\n\n$hidden'));
+        expect(
+            assembly.protectedText,
+            contains('$campaignFactsContract\n\n$locationContract\n\n'
+                '$moveContract\n\n$hidden'));
         final scene = assembly.layers
             .singleWhere((layer) => layer.name == PromptLayerName.scene);
         expect(scene.content, 'Known world facts:\n- Rain.\n$known');

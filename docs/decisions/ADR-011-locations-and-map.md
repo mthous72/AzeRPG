@@ -75,6 +75,21 @@ coordinates.
     - The prompt lists the places the player knows in the scene context. Hidden places are listed
       only in the protected engine instructions (ADR-006).
 
+11. **The current place is on the turn (#347).** A reply may hold a `move` proposal:
+    `{"type": "move", "updates": {"name": "<place>"}}` (`client/lib/engine/src/move_proposals.dart`).
+    - A move names a known place by name or alias. It may name a place the same turn proposed:
+      moves run after the turn's `location` proposals.
+    - A move with any field but `name`, a blank name or an unknown name is rejected. The turn is
+      still saved and the place stays.
+    - When a turn has several good moves, the last one wins. The others are rejected.
+    - Being at a place means the player saw it. A move reveals its place and marks it `visited`.
+    - The turn row stores the place it ended at under `location_id`. A turn with no move copies
+      the last turn's place, offline turns too. The current place is the latest turn's.
+    - A restore needs no step of its own: the turn rows roll back, and the place with them.
+    - The play screen, the journal and the prompt name the current place only when the player may
+      know it. The prompt orders its place lists around it, and falls back to the place changed
+      last when there is none.
+
 ## Consequences
 
 - The parent field keeps map layers (world, region, settlement) possible later with no schema
@@ -97,6 +112,5 @@ coordinates.
   schema 6) and bundle format 5. A snapshot keeps only the places from play, and a restore removes
   any parent or link that points at a place it removed.
 - #346: turns propose new and updated locations. Done: decision 10.
-- #347: store the current place on each turn. Until then, the place changed last only orders the
-  prompt's lists of places; #347 replaces it with the current place.
+- #347: store the current place on each turn. Done: decision 11.
 - #348: lay out the map from relative positions.

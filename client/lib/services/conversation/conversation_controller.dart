@@ -62,6 +62,7 @@ class ConversationController extends ChangeNotifier {
   int? _turnCount;
   String _recap = '';
   CurrentScene? _scene;
+  String? _place;
   List<String> _characterStatus = const [];
   String? _dismissedPacingBeat;
   String? _recapNotice;
@@ -89,6 +90,9 @@ class ConversationController extends ChangeNotifier {
   /// Where the campaign is in its approved outline, or null when it has
   /// none.
   CurrentScene? get scene => _scene;
+
+  /// The place the campaign is at, or null.
+  String? get place => _place;
 
   /// The characters' hit points and conditions when they matter, one line
   /// each; empty when there is nothing to show.
@@ -185,6 +189,13 @@ class ConversationController extends ChangeNotifier {
         scene = null;
       }
       // Extra as well.
+      String? place;
+      try {
+        place = await _client.loadPlace(campaignId);
+      } catch (_) {
+        place = null;
+      }
+      // Extra as well.
       List<String> status;
       try {
         status = await _client.loadStatus(campaignId);
@@ -197,6 +208,7 @@ class ConversationController extends ChangeNotifier {
         ..addAll(_messagesFrom(turns));
       if (recap != null) _recap = recap;
       _scene = scene;
+      _place = place;
       _characterStatus = status;
       _recapNotice = recap == null
           ? 'The recap could not be loaded. You can keep playing.'

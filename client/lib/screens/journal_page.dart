@@ -159,6 +159,7 @@ class _JournalPageState extends State<JournalPage> {
         leading: Text('${item.sequence}', style: theme.textTheme.titleMedium),
         title: Text(item.title),
         subtitle: Text([
+          if (item.placeName case final place?) 'Place: $place',
           if (item.beatTitle case final beat?) 'Beat: $beat',
           if (JournalPage.eventLabel(item.eventType) case final label?) label,
           item.summary,

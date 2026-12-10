@@ -599,9 +599,9 @@ bool _sameJson(Object? a, Object? b) {
   return a == b;
 }
 
-/// The interim focus place until #347 stores the current place on each
-/// turn: the place changed most recently (by `updated_at`, then
-/// `created_at`, then ID), or null when there are none.
+/// The place changed most recently (by `updated_at`, then `created_at`,
+/// then ID), or null when there are none. The prompt uses it only when the
+/// campaign has no current place (#347).
 String? latestChangedPlaceId(Iterable<Location> places) {
   final latest = [...places]..sort(_latestFirst);
   return latest.isEmpty ? null : latest.first.id;
@@ -677,8 +677,7 @@ String hiddenPlacesText(LocationMap? map, {String? focusId}) {
 /// are named only when [named] allows it.
 String _placeLine(
     Location place, LocationMap map, bool Function(Location other) named) {
-  String nameOf(Location location) =>
-      _promptText(location.name, _placeNameLength);
+  String nameOf(Location location) => promptPlaceName(location.name);
   final parent = map.parentOf(place);
   final details = [
     [place.kind, if (place.buildingType case final type?) type].join(', '),
@@ -702,6 +701,10 @@ String _placeLine(
 }
 
 final _spaces = RegExp(r'\s+');
+
+/// A place's [name] as the prompt gives it: on one line, trimmed and cut
+/// to 100 characters.
+String promptPlaceName(String name) => _promptText(name, _placeNameLength);
 
 /// [text] on one line, trimmed and cut to [length] characters, so that
 /// stored text cannot add lines or headings to the prompt.

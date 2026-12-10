@@ -4,6 +4,7 @@ import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
 import '../settings/director_mode_store.dart';
+import '../turns/current_place.dart';
 
 /// A campaign's journal could not be shown. [message] is safe to show the
 /// player; [code] is the category for diagnostics.
@@ -35,6 +36,7 @@ class JournalItem {
     this.actTitle,
     this.sceneTitle,
     this.beatTitle,
+    this.placeName,
     this.directorNotes = const [],
   });
 
@@ -61,6 +63,9 @@ class JournalItem {
   final String? actTitle;
   final String? sceneTitle;
   final String? beatTitle;
+
+  /// The place the turn ended at, when the player may know it.
+  final String? placeName;
 
   /// The director's notes on that scene and beat. Always empty unless the
   /// journal was loaded for the director.
@@ -121,6 +126,7 @@ class JournalService {
     }
     // The latest entry of each turn; a turn has one.
     final byTurn = {for (final entry in entries) entry.turnId: entry};
+    final outline = await _outline(campaignId);
     final places = await _places(campaignId);
     final turns = [
       for (final turn in await _database.listCampaignItems('turns', campaignId))
@@ -128,7 +134,7 @@ class JournalService {
     ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
     return [
       for (final turn in turns)
-        _item(turn, byTurn[turn['id']], places,
+        _item(turn, byTurn[turn['id']], outline, places,
             director: director, narrative: narrative),
     ];
   }
@@ -136,13 +142,15 @@ class JournalService {
   JournalItem _item(
     Map<String, dynamic> turn,
     JournalEntry? entry,
-    _Places places, {
+    _Outline outline,
+    Map<String, Location> places, {
     required bool director,
     required bool narrative,
   }) {
     final eventType = entry?.eventType ?? JournalEventType.narrative;
-    final scene = places.scenes[entry?.sceneId];
-    final beat = places.beats[entry?.beatId];
+    final scene = outline.scenes[entry?.sceneId];
+    final beat = outline.beats[entry?.beatId];
+    final place = places[turn[placeKey]];
     return JournalItem(
       turnId: turn['id'] as String,
       sequence: turn['sequence'] as int,
@@ -152,11 +160,26 @@ class JournalService {
           ? JournalEventType.narrative
           : eventType,
       sceneId: entry?.sceneId,
-      actTitle: places.acts[entry?.actId]?.title,
+      actTitle: outline.acts[entry?.actId]?.title,
       sceneTitle: scene?.title,
       beatTitle: beat?.title,
+      placeName: place != null && place.playerVisible ? place.name : null,
       directorNotes: director ? _directorNotes(scene, beat) : const [],
     );
+  }
+
+  /// The campaign's places by ID. Like the outlines they are extra: places
+  /// that cannot be read give none.
+  Future<Map<String, Location>> _places(String campaignId) async {
+    try {
+      return {
+        for (final place in await _state.locations(campaignId)) place.id: place,
+      };
+    } on EngineValueError {
+      return const {};
+    } on TypeError {
+      return const {};
+    }
   }
 
   static List<String> _directorNotes(Scene? scene, Beat? beat) => [
@@ -183,32 +206,32 @@ class JournalService {
   /// The acts, scenes and beats of every outline version, by ID; a later
   /// version's wording wins. The journal is still worth reading without
   /// them, so outlines that cannot be read give none.
-  Future<_Places> _places(String campaignId) async {
-    final places = _Places();
+  Future<_Outline> _outline(String campaignId) async {
+    final found = _Outline();
     final List<OutlineDraft> outlines;
     try {
       outlines = await _state.outlines(campaignId);
     } on EngineValueError {
-      return places;
+      return found;
     } on TypeError {
-      return places;
+      return found;
     }
     for (final outline in outlines) {
       for (final act in outline.acts) {
-        places.acts[act.id] = act;
+        found.acts[act.id] = act;
       }
       for (final scene in outline.scenes) {
-        places.scenes[scene.id] = scene;
+        found.scenes[scene.id] = scene;
       }
       for (final beat in outline.beats) {
-        places.beats[beat.id] = beat;
+        found.beats[beat.id] = beat;
       }
     }
-    return places;
+    return found;
   }
 }
 
-class _Places {
+class _Outline {
   final acts = <String?, Act>{};
   final scenes = <String?, Scene>{};
   final beats = <String?, Beat>{};
