@@ -193,9 +193,11 @@ class DeviceTurnEngine {
           throw TurnStreamException(error.message,
               requestId: trace.requestId, code: error.code);
         }
+        final model = effectiveModelSettings(campaign, defaults: defaults);
+        trace.model = model.model;
         final prompt = context.turnPrompt(
           opening ? openingAction : playerInput,
-          model: effectiveModelSettings(campaign, defaults: defaults),
+          model: model,
           history: TurnHistory.fromTurns(campaign, _history(campaign, existing),
               env: env),
         );
@@ -259,6 +261,7 @@ class DeviceTurnEngine {
     final scene = position?.scene;
     final beat = position?.beat;
     final settings = effectiveModelSettings(campaign, defaults: defaults);
+    trace.model = settings.model;
     final reply = parseCheckDecision(await complete(
       checkDecisionMessages(
         playerInput: playerInput,

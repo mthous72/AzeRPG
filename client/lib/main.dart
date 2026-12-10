@@ -143,6 +143,7 @@ class CampaignsPage extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CampaignSettingsPage(
         defaults: services.defaultPromptSettings,
+        models: services.modelCatalog,
       ),
     ));
   }
@@ -176,6 +177,8 @@ class CampaignsPage extends StatelessWidget {
         cast: services.campaignCastService,
         playStyle: services.playStyleService,
         contentLimits: services.contentLimitsService,
+        modelSettings: services.campaignModelSettingsService,
+        models: services.modelCatalog,
         keyStore: services.keyStore,
         playOpening: true,
       ),
@@ -207,6 +210,8 @@ class CampaignsPage extends StatelessWidget {
         cast: services.campaignCastService,
         playStyle: services.playStyleService,
         contentLimits: services.contentLimitsService,
+        modelSettings: services.campaignModelSettingsService,
+        models: services.modelCatalog,
         keyStore: services.keyStore,
       ),
     ));

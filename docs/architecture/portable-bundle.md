@@ -155,6 +155,7 @@ An import runs in three steps. Nothing is written until the last one.
   those a new ID, the engine state and the state kept in each snapshot are rewritten to match, so
   a copy never points at the campaign it was copied from.
 - The default campaign settings are imported only when the device has none.
+- A campaign's `prompt_settings`, its model settings included, travel with the campaign row: Replace and Keep both bring the exported ones, and Merge keeps the device's.
 
 ## Platforms
 

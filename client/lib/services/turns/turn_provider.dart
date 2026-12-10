@@ -4,8 +4,8 @@ import 'turn_record.dart';
 export 'current_scene.dart';
 export 'turn_record.dart';
 
-/// What a turn stream sends: narration text, or a summary of the state
-/// changes the turn made.
+/// What a turn stream sends: narration text, a summary of the state
+/// changes the turn made, or what a request to the model used.
 sealed class TurnEvent {
   const TurnEvent();
 
@@ -45,6 +45,41 @@ final class TurnStateOutcome extends TurnEvent {
 
   @override
   String toString() => 'TurnStateOutcome($summary)';
+}
+
+/// What one request to the model used, as its provider reported it: one
+/// for each request a turn made. Not shown in the story.
+final class TurnUsage extends TurnEvent {
+  const TurnUsage({
+    required this.model,
+    required this.promptTokens,
+    required this.completionTokens,
+    this.cost,
+  });
+
+  /// The model the request asked for.
+  final String model;
+  final int promptTokens;
+  final int completionTokens;
+
+  /// What the request cost in US dollars, or null when it was not reported.
+  final double? cost;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TurnUsage &&
+      other.model == model &&
+      other.promptTokens == promptTokens &&
+      other.completionTokens == completionTokens &&
+      other.cost == cost;
+
+  @override
+  int get hashCode =>
+      Object.hash(TurnUsage, model, promptTokens, completionTokens, cost);
+
+  @override
+  String toString() =>
+      'TurnUsage($model, $promptTokens + $completionTokens tokens, \$$cost)';
 }
 
 class TurnStreamException implements Exception {
@@ -111,6 +146,10 @@ class TurnTrace {
   /// The source of an opening turn (see `OpeningSource`), or null for a
   /// player's turn.
   String? opening;
+
+  /// The model the turn's requests asked for, in direct mode. Null offline
+  /// and for a turn replayed without a request.
+  String? model;
 }
 
 /// Where one provider mode's turns are generated and kept.

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/conversation/conversation_cache.dart';
@@ -8,6 +9,7 @@ import '../services/conversation/conversation_controller.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
 import '../services/npc_state/npc_state_service.dart';
+import '../services/openrouter_model_catalog.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
@@ -16,6 +18,7 @@ import 'campaign_cast_page.dart';
 import 'journal_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
+import 'widgets/campaign_model_dialog.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/play_style_choice.dart';
 
@@ -36,6 +39,8 @@ class ConversationPage extends StatefulWidget {
       this.cast,
       this.playStyle,
       this.contentLimits,
+      this.modelSettings,
+      this.models,
       this.keyStore,
       this.playOpening = false,
       super.key});
@@ -51,6 +56,12 @@ class ConversationPage extends StatefulWidget {
 
   /// Changes the campaign's content limits. Null hides the button.
   final ContentLimitsService? contentLimits;
+
+  /// Changes the campaign's model. Null hides the button.
+  final CampaignModelSettingsService? modelSettings;
+
+  /// OpenRouter's model list for the model button. Null shows a typed field.
+  final OpenRouterModelCatalog? models;
 
   /// Opens the campaign's outline. Null hides it.
   final OutlineService? outlines;
@@ -227,6 +238,34 @@ class _ConversationPageState extends State<ConversationPage> {
     }
   }
 
+  /// Lets the player change the campaign's model. It applies from the next
+  /// turn, so nothing is reloaded.
+  Future<void> _changeModel(CampaignModelSettingsService service) async {
+    final CampaignModelSettings current;
+    try {
+      current = await service.load(widget.campaignId);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final chosen = await showDialog<CampaignModelSettings>(
+        context: context,
+        builder: (context) =>
+            CampaignModelDialog(current: current, catalog: widget.models));
+    if (chosen == null || !mounted) return;
+    try {
+      if (await service.set(widget.campaignId, chosen) && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Model saved. Applies from the next turn.')));
+      }
+    } on CampaignModelSettingsException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
   void _openJournal(JournalService journal) {
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) =>
@@ -278,6 +317,14 @@ class _ConversationPageState extends State<ConversationPage> {
                         : () => _changeContentLimits(contentLimits),
                     tooltip: 'Content limits',
                     icon: const Icon(Icons.shield_outlined)),
+              if (widget.modelSettings case final modelSettings?)
+                IconButton(
+                    key: const Key('campaign-model'),
+                    onPressed: controller.busy
+                        ? null
+                        : () => _changeModel(modelSettings),
+                    tooltip: 'Model',
+                    icon: const Icon(Icons.smart_toy_outlined)),
               if (widget.journal case final journal?)
                 IconButton(
                     onPressed:
@@ -290,6 +337,7 @@ class _ConversationPageState extends State<ConversationPage> {
                   icon: const Icon(Icons.refresh))
             ]),
             body: Column(children: [
+              if (_direct) _SessionCostBar(cost: controller.sessionCost),
               if (!_direct) const _OfflineNotice(),
               if (controller.recap.isNotEmpty)
                 Padding(
@@ -536,6 +584,42 @@ class _ConnectBanner extends StatelessWidget {
               child: const Text('OpenRouter settings')),
         ],
       );
+}
+
+/// What this session's model requests have cost so far, as OpenRouter
+/// reported it for the model each one used. An estimate: OpenRouter's own
+/// activity page has the billed amounts.
+class _SessionCostBar extends StatelessWidget {
+  const _SessionCostBar({required this.cost});
+
+  final SessionCost cost;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = cost.model;
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Tooltip(
+      message: 'An estimate from what OpenRouter reported for each request '
+          'since this screen opened. Your OpenRouter activity page has the '
+          'amounts billed.',
+      child: Padding(
+        key: const Key('session-cost'),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Row(children: [
+          const Icon(Icons.payments_outlined, size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              model == null ? cost.summary : '${cost.summary} · $model',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Says an offline build's narration is a placeholder (#323).

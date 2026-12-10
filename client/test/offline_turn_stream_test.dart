@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
@@ -43,6 +44,29 @@ void main() {
     expect(await client.loadTurns(campaignId), hasLength(1));
     await database.close();
   });
+  test('an offline turn asks no model, so its event names none (#334)',
+      () async {
+    final database = await LocalDatabase.open();
+    addTearDown(database.close);
+    final campaignId = 'model-test-${DateTime.now().microsecondsSinceEpoch}';
+    await saveCampaignRows(database, campaignId);
+    final records = <DiagnosticRecord>[];
+    final client = TurnStreamClient(
+      mode: ProviderMode.offline,
+      localDatabase: database,
+      logger: DiagnosticLogger(sink: records.add),
+    );
+
+    await client
+        .streamTurn(campaignId: campaignId, playerInput: 'look')
+        .drain<void>();
+
+    final turn = records.single.fields;
+    expect(turn['event'], 'turn_stream');
+    expect(turn.containsKey('model'), isTrue);
+    expect(turn['model'], isNull);
+  });
+
   test('retrying a saved offline turn replays it without saving it again',
       () async {
     final database = await LocalDatabase.open();

@@ -7,6 +7,9 @@ import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
 import '../user_messages.dart';
 import 'conversation_cache.dart';
+import 'session_cost.dart';
+
+export 'session_cost.dart';
 
 enum TurnStatus {
   ready,
@@ -48,6 +51,7 @@ class ConversationController extends ChangeNotifier {
 
   final _messages = <ConversationMessage>[];
   final _stateOutcomes = <String>[];
+  SessionCost _sessionCost = const SessionCost();
   TurnStatus _status = TurnStatus.connecting;
   String? _errorMessage;
   String? _lastInput;
@@ -73,6 +77,12 @@ class ConversationController extends ChangeNotifier {
   /// State changes reported by the turn being played.
   List<String> get stateOutcomes => List.unmodifiable(_stateOutcomes);
   TurnStatus get status => _status;
+
+  /// What the model requests made since this controller was created have
+  /// cost. A request is counted when its provider reports it, even when the
+  /// turn then fails: it was paid for. A request still running when the turn
+  /// is cancelled is not reported, so it is left out.
+  SessionCost get sessionCost => _sessionCost;
   String? get errorMessage => _errorMessage;
   String get recap => _recap;
 
@@ -320,12 +330,21 @@ class ConversationController extends ChangeNotifier {
             opening: input.isEmpty)
         .timeout(silenceTimeout)
         .listen((event) {
-      if (_disposed || run != _runVersion) return;
+      if (_disposed) return;
+      // Counted even for a turn no longer shown: it was paid for.
+      if (event is TurnUsage) {
+        _sessionCost = _sessionCost.add(event);
+        _notify();
+        return;
+      }
+      if (run != _runVersion) return;
       switch (event) {
         case TurnNarration(:final text):
           partial += text;
         case TurnStateOutcome(:final summary):
           _stateOutcomes.add(summary);
+        case TurnUsage():
+          break;
       }
       _status = TurnStatus.streaming;
       _partial = partial;

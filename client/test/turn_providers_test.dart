@@ -1,18 +1,24 @@
 // Turn providers per mode, and the typed events they send (#153).
 
+import 'dart:convert';
+
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
+import 'support/sse.dart';
 import 'support/turn_stream.dart';
 
 /// Plays scripted events and saves the turn under [savedId].
@@ -69,6 +75,51 @@ void main() {
     expect(event['chunks'], 1);
   });
 
+  test('a direct turn logs the model it asked for, read each turn (#334)',
+      () async {
+    final database = await LocalDatabase.open();
+    addTearDown(database.close);
+    final keyStore = InMemorySecureKeyStore();
+    await keyStore.writeOpenRouterKey('sk-direct');
+    final requested = <Object?>[];
+    final records = <DiagnosticRecord>[];
+    final client = TurnStreamClient(
+      mode: ProviderMode.direct,
+      localDatabase: database,
+      logger: DiagnosticLogger(sink: records.add),
+      openRouterClient: OpenRouterClient(
+        keyStore: keyStore,
+        httpClient: MockClient.streaming((request, body) async {
+          final json = jsonDecode(await utf8.decoder.bind(body).join());
+          requested.add((json as Map)['model']);
+          return sseResponse([
+            openRouterDelta('The tide turns.', finishReason: 'stop'),
+            openRouterDone,
+          ]);
+        }),
+      ),
+    );
+    final campaignId = await seedLocalCampaign(database);
+    Future<void> play(String turnId) => client
+        .streamTurn(campaignId: campaignId, playerInput: 'wait', turnId: turnId)
+        .drain<void>();
+    List<Object?> logged() => [
+          for (final record in records)
+            if (record.fields['event'] == 'turn_stream') record.fields['model'],
+        ];
+
+    await play('t-1');
+    await CampaignModelSettingsService(database).set(campaignId,
+        const CampaignModelSettings(model: 'anthropic/claude-3.5-sonnet'));
+    await play('t-2');
+    // A replayed turn sends no request, so it names no model.
+    await play('t-1');
+
+    expect(requested, ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet']);
+    expect(
+        logged(), ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet', null]);
+  });
+
   test('an offline retry of a saved turn is logged as replayed', () async {
     final database = await LocalDatabase.open();
     final records = <DiagnosticRecord>[];
@@ -91,6 +142,9 @@ void main() {
         .where((fields) => fields['event'] == 'turn_stream')
         .toList();
     expect(turns.map((fields) => fields['replayed']), [false, true]);
+    // Offline turns ask no model.
+    expect(turns.map((fields) => fields.containsKey('model')), [true, true]);
+    expect(turns.map((fields) => fields['model']), [null, null]);
     expect(client.lastRequestId, 't');
     expect(await client.loadTurns(campaignId), hasLength(1));
   });

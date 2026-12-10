@@ -5,6 +5,7 @@ import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 
 import 'support/fakes.dart';
 
@@ -63,7 +64,62 @@ class _RestartProvider extends FakeTurnProvider {
   }
 }
 
+/// Each turn makes two paid requests, then fails.
+class _PaidThenFailingProvider extends FakeTurnProvider {
+  _PaidThenFailingProvider({super.mode});
+
+  @override
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    yield const TurnUsage(
+        model: 'test/model',
+        promptTokens: 400,
+        completionTokens: 10,
+        cost: 0.0005);
+    yield const TurnUsage(
+        model: 'test/model',
+        promptTokens: 1500,
+        completionTokens: 120,
+        cost: 0.0031);
+    throw const TurnStreamException('The turn stream disconnected');
+  }
+}
+
 void main() {
+  testWidgets('shows the session cost, counting what a failed turn used',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: _PaidThenFailingProvider().client,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Session cost: \$0.00 so far'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'look');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text('Session cost ≈ \$0.0036 · 2 requests · 2.0k tokens · '
+            'test/model'),
+        findsOneWidget);
+  });
+
+  testWidgets('an offline build shows no session cost', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient:
+            _PaidThenFailingProvider(mode: ProviderMode.offline).client,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('session-cost')), findsNothing);
+  });
+
   testWidgets('submits actions and renders streamed narration', (tester) async {
     final provider = _ControlledProvider();
     await tester.pumpWidget(MaterialApp(

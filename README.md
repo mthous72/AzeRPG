@@ -23,6 +23,7 @@ Release builds play through OpenRouter with your own key: save it in **OpenRoute
 - Two provider modes:
   - **offline:** local, deterministic placeholder turns with no network, for tests and development;
   - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes.
+- A session cost estimate at the top of the play screen in direct mode: what the turns played since the screen opened have cost, as OpenRouter reported it for the model each request used, with the requests, tokens and model. Your OpenRouter activity page has the amounts billed.
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
 - Campaign outlines of acts, scenes and beats: generate one from a brief (written by a model in direct mode), edit its beats, and approve it. The approved outline's current scene and beat guide each turn and show on the play screen.
@@ -41,6 +42,9 @@ Release builds play through OpenRouter with your own key: save it in **OpenRoute
 - Campaign settings: story and tone, world rules, custom instructions, content boundaries and model settings.
   - **Randomize settings** proposes a premise and hook, tone and pacing, and world rules from a reusable seed. The proposal can be reviewed, edited, undone, and is never applied before the player chooses.
   - It skips anything that touches the player's content boundaries.
+  - **Choose model** picks the model from OpenRouter's list once a key is saved. The list can be searched, and shows each model's input and output price per million tokens, its context length, and "Free" where it applies. It's kept on the device, with **Refresh list** to fetch it again. Offline builds make no request and keep a typed model field.
+  - Under the chosen model is a rough cost per turn: about 4,000 prompt tokens plus the campaign's maximum output tokens. Models at $0.05 or more a turn are flagged as expensive, not hidden. A model that OpenRouter no longer lists is kept and marked "Not in OpenRouter's current list".
+  - A campaign's model, temperature and maximum output tokens can be changed from the play screen's **Model** button. The change applies from its next turn and is recorded in Turn events.
 
 **Campaign engine**
 

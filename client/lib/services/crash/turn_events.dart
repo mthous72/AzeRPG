@@ -7,15 +7,23 @@ import '../local_cache.dart';
 /// The most turn events kept on the device; older ones are dropped.
 const maxTurnEvents = 100;
 
-/// The diagnostic event kept: one per turn, however it ended.
+/// The diagnostic event kept for each turn, however it ended.
 const keptTurnEvent = 'turn_stream';
 
-/// The latest `turn_stream` events, kept on the device so a release build
-/// can share them with a problem report (#310).
+/// The event logged when a campaign's model settings change (#334).
+const campaignModelChangedEvent = 'campaign_model_changed';
+
+/// The diagnostic events kept: one per turn, however it ended, and each
+/// change of a campaign's model.
+const keptTurnEvents = {keptTurnEvent, campaignModelChangedEvent};
+
+/// The latest `turn_stream` and `campaign_model_changed` events, kept on
+/// the device so a release build can share them with a problem report
+/// (#310).
 ///
 /// Each is the record the [DiagnosticLogger] writes, already redacted and
-/// holding no content: request ID, outcome, failure category, attempt and
-/// counts. Nothing here is sent anywhere: the player reads, copies and
+/// holding no content: request ID, outcome, failure category, model,
+/// attempt and counts. Nothing here is sent anywhere: the player reads, copies and
 /// clears them on the turn events screen.
 class TurnEventStore {
   TurnEventStore(this._cache, {DateTime Function()? clock})
@@ -37,7 +45,7 @@ class TurnEventStore {
       if (decoded is! List) return const [];
       return [
         for (final item in decoded)
-          if (item is Map && item['event'] == keptTurnEvent)
+          if (item is Map && keptTurnEvents.contains(item['event']))
             Map<String, Object?>.from(item),
       ];
     } catch (_) {
@@ -45,11 +53,13 @@ class TurnEventStore {
     }
   }
 
-  /// Keeps [record] as the newest if it is a `turn_stream` event, with the
-  /// time it was kept. Never throws: an event that cannot be kept is not
+  /// Keeps [record] as the newest if it is one of the [keptTurnEvents], with
+  /// the time it was kept. Never throws: an event that cannot be kept is not
   /// kept.
   Future<void> record(DiagnosticRecord record) {
-    if (record.fields['event'] != keptTurnEvent) return Future.value();
+    if (!keptTurnEvents.contains(record.fields['event'])) {
+      return Future.value();
+    }
     final event = {
       'time': _clock().toUtc().toIso8601String(),
       ...record.fields,
@@ -67,7 +77,7 @@ class TurnEventStore {
   Future<void> clear() => _queue(() => _cache.write(key, '[]'));
 
   /// A sink that writes each record to the log as usual and keeps the
-  /// `turn_stream` events here.
+  /// [keptTurnEvents] here.
   void sink(DiagnosticRecord record) {
     DiagnosticLogger.writeToLog(record);
     unawaited(this.record(record));

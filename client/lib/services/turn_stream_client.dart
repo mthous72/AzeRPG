@@ -20,7 +20,8 @@ export 'turns/turn_provider.dart'
         TurnNarration,
         TurnRecord,
         TurnStateOutcome,
-        TurnStreamException;
+        TurnStreamException,
+        TurnUsage;
 export 'network_timeouts.dart' show NetworkTimeouts;
 
 /// Plays turns through the [TurnProvider] for one [ProviderMode], and logs
@@ -102,10 +103,10 @@ class TurnStreamClient {
   ///
   /// Logs one `turn_stream` diagnostic event when the turn ends, however it
   /// ends: completed, failed, timed out, or cancelled because the caller
-  /// stopped listening. The event holds the request ID, mode, outcome,
-  /// category, HTTP status, attempt number and duration, and no content.
-  /// For a campaign's opening turn ([opening]), it also records where the
-  /// opening came from.
+  /// stopped listening. The event holds the request ID, mode, the model the
+  /// turn asked for, outcome, category, HTTP status, attempt number and
+  /// duration, and no content. For a campaign's opening turn ([opening]), it
+  /// also records where the opening came from.
   Stream<TurnEvent> streamTurnEvents({
     required String campaignId,
     required String playerInput,
@@ -156,6 +157,7 @@ class TurnStreamClient {
           'request_id': trace.requestId,
           'operation': 'turn',
           'provider_mode': mode.name,
+          'model': trace.model,
           'outcome': outcome,
           'category': category,
           'http_status': trace.httpStatus,

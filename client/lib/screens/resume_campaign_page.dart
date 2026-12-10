@@ -4,12 +4,14 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
 import '../services/npc_state/npc_state_service.dart';
+import '../services/openrouter_model_catalog.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
@@ -37,6 +39,8 @@ class ResumeCampaignPage extends StatefulWidget {
       this.cast,
       this.playStyle,
       this.contentLimits,
+      this.modelSettings,
+      this.models,
       this.keyStore,
       this.pickBundle,
       this.saveBundle,
@@ -68,6 +72,13 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Passed to the play screen, where the campaign's content limits change.
   final ContentLimitsService? contentLimits;
+
+  /// Passed to the play screen, where the campaign's model changes.
+  final CampaignModelSettingsService? modelSettings;
+
+  /// Passed to the play screen, for choosing the model from OpenRouter's
+  /// list.
+  final OpenRouterModelCatalog? models;
 
   /// Passed to the play screen, which checks an OpenRouter key is saved.
   final SecureKeyStore? keyStore;
@@ -338,6 +349,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               cast: widget.cast,
               playStyle: widget.playStyle,
               contentLimits: widget.contentLimits,
+              modelSettings: widget.modelSettings,
+              models: widget.models,
               keyStore: widget.keyStore,
               playOpening: true))));
 }

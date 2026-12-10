@@ -7,6 +7,7 @@ import 'campaign_prompt_settings.dart'
     show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'json_http.dart';
 import 'network_timeouts.dart';
+import 'openrouter_models.dart';
 import 'secure_key_store.dart';
 import 'sse_parser.dart';
 
@@ -29,6 +30,37 @@ class OpenRouterException implements Exception {
 
   @override
   String toString() => 'OpenRouterException: $message';
+}
+
+/// What OpenRouter reported one request used: its tokens, and what it cost
+/// in US dollars at the price of the model that answered.
+class OpenRouterUsage {
+  const OpenRouterUsage({
+    required this.promptTokens,
+    required this.completionTokens,
+    this.cost,
+  });
+
+  final int promptTokens;
+  final int completionTokens;
+
+  /// Null when OpenRouter did not report a cost.
+  final double? cost;
+
+  /// The usage in a stream chunk's `usage` object, or null when it holds
+  /// none that can be read.
+  static OpenRouterUsage? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final prompt = json['prompt_tokens'];
+    final completion = json['completion_tokens'];
+    final cost = json['cost'];
+    if (prompt is! int && completion is! int && cost is! num) return null;
+    return OpenRouterUsage(
+      promptTokens: prompt is int ? prompt : 0,
+      completionTokens: completion is int ? completion : 0,
+      cost: cost is num ? cost.toDouble() : null,
+    );
+  }
 }
 
 /// The OpenRouter API the app talks to. Set at build time with
@@ -84,6 +116,28 @@ class OpenRouterClient {
 
   static bool _rejectsKey(int status) => status == 401 || status == 403;
 
+  /// The models OpenRouter offers, from its `/models` list, sorted by name.
+  ///
+  /// Asked with the stored key, so a player with no key saved gets
+  /// [OpenRouterException.keyMissing] and nothing is sent. Items with no ID
+  /// are skipped.
+  Future<List<OpenRouterModel>> listModels() async {
+    final key = await _readKey();
+    final models = await requestJson(
+      () =>
+          _httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
+      timeout: timeout,
+      onFailure: _failure,
+      anyError: true,
+      read: (json) => [
+        for (final item in jsonObjectList(jsonObject(json)['data']))
+          if (OpenRouterModel.tryParse(item) case final model?) model,
+      ],
+    );
+    return models
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
@@ -127,12 +181,16 @@ class OpenRouterClient {
   ///
   /// [model], [temperature] and [maxOutputTokens] override this client's
   /// defaults for one request, for example with a campaign's model settings.
+  ///
+  /// [onUsage] is called with what OpenRouter reports the request used,
+  /// when it reports it, before the stream ends.
   Stream<String> streamGenerate({
     required String systemPrompt,
     required String userMessage,
     String? model,
     double? temperature,
     int? maxOutputTokens,
+    void Function(OpenRouterUsage usage)? onUsage,
   }) =>
       streamChat(
         messages: [
@@ -142,6 +200,7 @@ class OpenRouterClient {
         model: model,
         temperature: temperature,
         maxOutputTokens: maxOutputTokens,
+        onUsage: onUsage,
       );
 
   /// As [streamGenerate], for a prompt of several [messages], each a
@@ -151,6 +210,7 @@ class OpenRouterClient {
     String? model,
     double? temperature,
     int? maxOutputTokens,
+    void Function(OpenRouterUsage usage)? onUsage,
   }) async* {
     final key = await _readKey();
     final response = await sendWithTimeout(
@@ -163,6 +223,8 @@ class OpenRouterClient {
             'temperature': temperature ?? this.temperature,
             'max_tokens': maxOutputTokens ?? this.maxOutputTokens,
             'stream': true,
+            // Asks for the request's tokens and cost in the last chunk.
+            'usage': {'include': true},
           }),
       ),
       timeout: timeout,
@@ -205,6 +267,11 @@ class OpenRouterClient {
             'OpenRouter returned malformed streaming data',
             code: 'provider_malformed_stream',
           );
+        }
+        if (onUsage != null) {
+          if (OpenRouterUsage.fromJson(decoded['usage']) case final usage?) {
+            onUsage(usage);
+          }
         }
         // The final chunk can carry only usage, with no choices.
         if (choices == null || (choices as List).isEmpty) continue;
