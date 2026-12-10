@@ -173,6 +173,8 @@ class TurnStreamClient {
           'facts_recorded': trace.factsRecorded,
           'fact_proposals_rejected': trace.factProposalsRejected,
           'check_rolled': trace.checkRolled,
+          'mechanical_applied': trace.mechanicalApplied,
+          'mechanical_rejected': trace.mechanicalRejected,
           'check_decision_unreadable': trace.checkDecisionUnreadable,
           'duration_ms': stopwatch.elapsedMilliseconds,
           if (errorType != null) 'error_type': errorType,
@@ -191,4 +193,8 @@ class TurnStreamClient {
   /// Where the campaign is in its approved outline, or null.
   Future<CurrentScene?> loadScene(String campaignId) =>
       _provider.loadScene(campaignId);
+
+  /// The hit points and conditions worth showing, one line a character.
+  Future<List<String>> loadStatus(String campaignId) =>
+      _provider.loadStatus(campaignId);
 }

@@ -37,7 +37,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `recaps` | campaign: its latest recap | v3 |
 | `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
-| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}` | v4 |
+| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
 | `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}` | v5 |
 
@@ -58,7 +58,7 @@ records and world facts as before. A row that cannot be read is left out when fa
 
 A turn row holds its `sequence`, `player_input`, `narration` and `recap`. A turn played since #266
 also holds what the engine recorded for it: `proposed_updates` (the model's proposals, each with
-an `id`), `applied_update_ids` (those the engine applied: NPC state, beat and fact proposals) and
+an `id`), `applied_update_ids` (those the engine applied: NPC state, beat, mechanical change and fact proposals) and
 `created_at`. A turn that
 applies a proposal writes the NPC's `npc_states` row in the same transaction.
 

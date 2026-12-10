@@ -94,6 +94,11 @@ class TurnTrace {
   /// Whether a narrative check was rolled for the turn.
   bool checkRolled = false;
 
+  /// How many of the model's hit point and condition proposals the engine
+  /// applied, and how many it refused.
+  int mechanicalApplied = 0;
+  int mechanicalRejected = 0;
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;
@@ -117,4 +122,9 @@ abstract interface class TurnProvider {
   /// Where the campaign is in its approved outline, or null when it has
   /// none or the provider does not track it.
   Future<CurrentScene?> loadScene(String campaignId);
+
+  /// The hit points and conditions of the campaign's characters worth
+  /// showing the player, one line each, or none when the provider does not
+  /// keep them.
+  Future<List<String>> loadStatus(String campaignId);
 }

@@ -30,5 +30,6 @@ export 'src/schema.dart';
 export 'src/stall.dart';
 export 'src/timestamp.dart';
 export 'src/turn_history.dart';
+export 'src/turn_mechanics.dart';
 export 'src/turn_output.dart';
 export 'src/turn_resolution.dart';

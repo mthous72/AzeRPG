@@ -222,7 +222,9 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 ///
 /// With [beatProgress], a turn whose [beat] is active also asks the model
 /// to say when the beat is finished (see `advanceOutline`). The backend's
-/// prompt has no such part, so it is off unless asked for.
+/// prompt has no such part, so it is off unless asked for. [mechanics]
+/// (see `mechanicsInstructions`) is added to the engine's instructions the
+/// same way.
 ///
 /// With [campaignFacts], the model is also told how to propose campaign
 /// facts (see `applyFactProposals`), and [knownFacts], the facts the
@@ -236,6 +238,7 @@ LoadedCampaignContext loadCampaignContext({
   Scene? scene,
   Beat? beat,
   bool beatProgress = false,
+  String mechanics = '',
   bool campaignFacts = false,
   String knownFacts = '',
   EngineEnv env = const EngineEnv(),
@@ -258,6 +261,7 @@ LoadedCampaignContext loadCampaignContext({
       engineInstructions,
       if (beatProgress && beat?.status == BeatStatus.active)
         beatProgressContract,
+      if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
     ].join('\n\n'),
     sx5: sx5Instructions,

@@ -75,6 +75,8 @@ class DeviceTurnEngine {
   /// ones (see `applyFactProposals`). With [check], the result of the
   /// turn's narrative check (see [decideCheck]), the prompt ends by telling
   /// the model that the result is final and the narration must follow it.
+  /// The engine's instructions also give both characters' hit points and
+  /// conditions, and how to propose a change to them.
   ///
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
@@ -103,6 +105,12 @@ class DeviceTurnEngine {
             scene: position?.scene,
             beat: position?.beat,
             beatProgress: true,
+            mechanics: user == null || npc == null
+                ? ''
+                : mechanicsInstructions(
+                    player: await _mechanicalCharacter(campaign.id, user),
+                    npc: await _mechanicalCharacter(campaign.id, npc),
+                  ),
             campaignFacts: true,
             knownFacts: knownFactsText(
                 await _store.engineState.campaignFacts(campaign.id, env: env),
@@ -139,7 +147,7 @@ class DeviceTurnEngine {
   /// The model chooses only the kind of check, the ability and a
   /// difficulty; the engine sets the target number, takes the character's
   /// ability score from their stored state (10 when none is recorded) and
-  /// rolls. The dice depend on [turnId] alone, so a turn that is tried
+  /// rolls (see [_mechanicalState]). The dice depend on [turnId] alone, so a turn that is tried
   /// again gets the same roll.
   ///
   /// A reply that cannot be read asks for no check, and the turn goes on.
@@ -160,9 +168,8 @@ class DeviceTurnEngine {
     try {
       position = outlinePosition(
           await _store.engineState.approvedOutline(campaign.id));
-      scores = (await _store.engineState
-              .mechanicalState(campaign.id, campaign.userCharacterId))
-          ?.abilityScores;
+      scores = (await _mechanicalState(campaign.id, campaign.userCharacterId))
+          .abilityScores;
     } on EngineValueError {
       // The check is decided without what could not be read.
     } on TypeError {
@@ -211,6 +218,11 @@ class DeviceTurnEngine {
   /// [check] is the narrative check rolled for the turn, or null. It is
   /// recorded on the turn as a rules result and an outcome.
   ///
+  /// Proposals to change a character's hit points or conditions are
+  /// checked and applied (see `applyMechanicalProposals`), and each changed
+  /// character's state is saved in the same transaction. One that may not
+  /// be applied is left out, as a beat proposal is.
+  ///
   /// Throws a [TurnStreamException] and saves nothing when the reply cannot
   /// be read (`model_invalid_output`), an NPC proposal may not be applied
   /// (`model_invalid_update`) or the turn is not acceptable ([turnInvalid]).
@@ -252,9 +264,11 @@ class DeviceTurnEngine {
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
     final (facts, names) = await _facts(campaign, turn);
+    final mechanics = await _mechanics(turn, campaign);
     final appliedIds = [
       ...npcIds,
       if (advance?.appliedId case final id?) id,
+      ...?mechanics?.appliedIds,
       ...facts.appliedIds,
     ];
     final engineRows = <LocalRow>[
@@ -263,7 +277,15 @@ class DeviceTurnEngine {
             campaign.id, applied.campaign.primaryNpcState!),
       if (advance != null && advance.changed)
         EngineStateStore.outlineRow(advance.outline),
-      if (await _journalRow(turn, advance) case final entry?) entry,
+      for (final target in mechanics?.changed ?? const <String>{})
+        EngineStateStore.mechanicalStateRow(
+            campaign.id,
+            mechanics!.characters[target]!.characterId,
+            mechanics.characters[target]!.state),
+      if (await _journalRow(
+              turn.copyWith({'applied_update_ids': appliedIds}), advance)
+          case final entry?)
+        entry,
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
     ];
     final engineTurn = <String, dynamic>{
@@ -297,6 +319,8 @@ class DeviceTurnEngine {
       engineTurn: engineTurn,
     );
     trace.beatAdvanced = advance?.changed ?? false;
+    trace.mechanicalApplied = mechanics?.appliedIds.length ?? 0;
+    trace.mechanicalRejected = mechanics?.rejected.length ?? 0;
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
     trace.factsRecorded = facts.appliedIds.length;
     trace.factProposalsRejected = facts.rejected.length;
@@ -304,6 +328,9 @@ class DeviceTurnEngine {
       stateUpdates: npcIds.length,
       finishedBeat: advance?.finished,
       next: advance?.next,
+      mechanicalChanges: [
+        for (final outcome in mechanics?.outcomes ?? const []) outcome.summary,
+      ],
       rejectedBeatProposals: [
         for (final rejected in advance?.rejected ?? const []) rejected.problem,
       ],
@@ -374,6 +401,100 @@ class DeviceTurnEngine {
     } on EngineValueError {
       return null;
     }
+  }
+
+  /// What [turn]'s mechanical proposals do to the campaign's two
+  /// characters, or null when it has none.
+  Future<MechanicalResult?> _mechanics(Turn turn, Campaign campaign) async {
+    if (!turn.proposedUpdates
+        .any((proposal) => proposal.type == mechanicalChangeProposal)) {
+      return null;
+    }
+    final user = await _character(campaign.userCharacterId);
+    final npc = await _character(campaign.primaryNpcId);
+    if (user == null || npc == null) return null;
+    return applyMechanicalProposals(
+      turn,
+      {
+        MechanicalTarget.player: await _mechanicalCharacter(campaign.id, user),
+        MechanicalTarget.npc: await _mechanicalCharacter(campaign.id, npc),
+      },
+      env: env,
+    );
+  }
+
+  /// [character]'s mechanical state in [campaignId] (see [_mechanicalState]).
+  Future<MechanicalCharacter> _mechanicalCharacter(
+          String campaignId, Character character) async =>
+      MechanicalCharacter(
+        characterId: character.id,
+        name: character.name,
+        state: await _mechanicalState(campaignId, character.id),
+      );
+
+  /// The mechanical state of [characterId] in [campaignId]: the one the
+  /// campaign's turns left, or else the one on the character's card, or
+  /// else an empty one. A card's state that cannot be read counts as none.
+  ///
+  /// A campaign keeps its own copy from the first change on, so a later
+  /// edit of the card does not reach a campaign whose character has
+  /// already been hurt or healed.
+  Future<MechanicalState> _mechanicalState(
+      String campaignId, String characterId) async {
+    final stored =
+        await _store.engineState.mechanicalState(campaignId, characterId);
+    if (stored != null) return stored;
+    final card = (await _store.character(characterId))?['mechanical'];
+    if (card is Map) {
+      try {
+        return MechanicalState.validate(card, env);
+      } on EngineValueError {
+        // An unreadable card has no state to start from.
+      }
+    }
+    return MechanicalState.validate(const <String, dynamic>{}, env);
+  }
+
+  /// The hit points and conditions of [campaignId]'s characters worth
+  /// showing the player: a line for each character below their maximum hit
+  /// points or with a condition. Empty when there is nothing to show or the
+  /// stored state cannot be read.
+  Future<List<String>> status(String campaignId) async {
+    try {
+      final campaign = await _store.engineCampaign(campaignId, env: env);
+      if (campaign == null) return const [];
+      final lines = <String>[];
+      for (final id in [campaign.userCharacterId, campaign.primaryNpcId]) {
+        final character = await _character(id);
+        if (character == null) continue;
+        final state = await _mechanicalState(campaignId, id);
+        final current = state.hitPointsCurrent;
+        final maximum = state.hitPointsMaximum;
+        final hurt = current != null && (maximum == null || current < maximum);
+        if (!hurt && state.conditions.isEmpty) continue;
+        lines.add(statusLine(character.name, state));
+      }
+      return lines;
+    } on EngineValueError {
+      return const [];
+    } on TypeError {
+      return const [];
+    }
+  }
+
+  /// [name]'s hit points and conditions in one line, such as
+  /// `Ari: 6/10 hit points · poisoned`.
+  static String statusLine(String name, MechanicalState state) {
+    final current = state.hitPointsCurrent;
+    final maximum = state.hitPointsMaximum;
+    final parts = [
+      if (current != null)
+        maximum == null
+            ? '$current hit points'
+            : '$current/$maximum hit points',
+      ...state.conditions,
+    ];
+    return '$name: ${parts.join(' · ')}';
   }
 
   /// What [turn]'s beat proposals do to the approved outline, or null when
@@ -522,7 +643,12 @@ class SavedTurn {
     this.next,
     this.rejectedBeatProposals = const [],
     this.factSummaries = const [],
+    this.mechanicalChanges = const [],
   });
+
+  /// Each change to a character's hit points or conditions, as the player
+  /// is shown it.
+  final List<String> mechanicalChanges;
 
   /// How many proposals changed the NPC's state.
   final int stateUpdates;
@@ -544,6 +670,7 @@ class SavedTurn {
   List<String> get summaries => [
         if (DeviceTurnEngine.outcomeSummary(stateUpdates) case final summary?)
           summary,
+        ...mechanicalChanges,
         if (finishedBeat case final beat?)
           DeviceTurnEngine.beatSummary(beat, next),
         ...factSummaries,

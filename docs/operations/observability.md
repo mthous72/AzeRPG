@@ -134,6 +134,8 @@ One per turn, in every provider mode, logged when the turn ends.
 | `fact_proposals_rejected` | How many of the model's fact proposals the engine refused. The turn is saved all the same. |
 | `check_rolled` | `true` when a narrative check was rolled for the turn. Always `false` in backend and offline mode. |
 | `check_decision_unreadable` | `true` when the model's answer on whether a check is needed could not be read. The turn is then played without a check. |
+| `mechanical_applied` | How many hit point and condition changes the engine applied. Always 0 in backend and offline mode. |
+| `mechanical_rejected` | How many hit point and condition proposals the engine refused. The turn is saved all the same. |
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 

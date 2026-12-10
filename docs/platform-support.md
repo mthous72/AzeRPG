@@ -112,6 +112,34 @@ between the action and the narration whenever the campaign is opened. An answer 
 read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
 would for the narration request. Checks do not yet use proficiency, advantage or conditions.
 
+Each direct turn also keeps the two characters' hit points and conditions
+(`client/lib/engine/src/turn_mechanics.dart`). The engine instructions give both characters' current
+hit points and conditions and ask for a `mechanical_change` proposal for each change the narration
+makes: damage or healing by a whole number of hit points, or a condition added or removed, for
+`player` or `npc`. The engine checks each proposal and applies it with `MechanicalStateEngine`, which
+records it in the character's audit history with its source and reason. Hit points stay between 0
+and the maximum, and a character at 0 is told to the model as unconscious. Conditions are free text,
+matched without regard to case. At most 8 changes apply in a turn.
+
+- A character's state starts as the `mechanical` section of their card, read when it is first
+  needed. The campaign keeps its own copy in `mechanical_states` from the first change on, saved in
+  the turn's own transaction, so the card is never changed and the same character can start fresh
+  in another campaign. A later edit of the card does not reach a campaign that already has a copy.
+- Narrative checks use the ability scores of that state, so a card's scores count from the first
+  turn.
+- A proposal the engine refuses is left out and the turn is saved, as for beat proposals: an
+  unknown character or change, an amount that is not a whole number from 1 to 1000, a condition
+  that is empty or longer than 100 characters, other fields, or damage or healing for a character
+  with no hit points recorded. A proposal that would change nothing, such as healing at full
+  health, is ignored.
+- The player sees each change, for example `Ari takes 5 damage (7/12 hit points).` or
+  `Edrin is now frightened.`, and the play screen shows a line for each character who is below
+  their maximum hit points or has a condition, such as `Ari: 7/12 hit points · poisoned`.
+- A snapshot keeps the states, so a restore puts hit points and conditions back.
+
+Offline turns make no mechanical changes, but the play screen still shows the state the campaign
+has. The backend keeps none, so the web build shows none.
+
 An offline turn runs the same steps with a templated narration in place of a model's reply. It
 has no model to ask, so it rolls no checks. It
 carries no proposals, so it leaves the engine state as it is, and the outline where it was.

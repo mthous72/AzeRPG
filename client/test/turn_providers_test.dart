@@ -53,6 +53,9 @@ class _ScriptedProvider implements TurnProvider {
   Future<CurrentScene?> loadScene(String campaignId) async => null;
 
   @override
+  Future<List<String>> loadStatus(String campaignId) async => const [];
+
+  @override
   Future<String> loadRecap(String campaignId) async => '';
 }
 
