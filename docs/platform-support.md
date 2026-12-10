@@ -561,7 +561,11 @@ The repository does not keep generated platform folders. Generate the one you ne
 
 | Platform | Generate | Build | Output |
 | --- | --- | --- | --- |
-| Windows | `flutter create --platforms=windows .` | `flutter build windows --release` | `build/windows/x64/runner/Release/` (ship the whole folder) |
+| Windows | `flutter create --platforms=windows .`, then `pwsh tool/configure_windows_runner.ps1` | `flutter build windows --release` | `build/windows/x64/runner/Release/` (ship the whole folder) |
+
+`tool/configure_windows_runner.ps1` names the app "AzeRPG" in the generated runner: the window
+title, and the description and product name Task Manager shows. The exe keeps its name,
+`azerpg_client.exe`. `tools/check.ps1 -Release` runs it before every Windows build.
 
 `flutter create` also adds `windows/**` to `analysis_options.yaml` and may
 touch `pubspec.lock`; do not commit those changes or the generated folder.

@@ -167,6 +167,8 @@ if ($Release -and -not $script:failed) {
             # The repository does not keep generated platform folders.
             if (-not (Test-Path 'windows')) { Invoke-Native flutter create --platforms=windows . }
             if (-not (Test-Path 'android')) { Invoke-Native flutter create --platforms=android . }
+            # Names the app in the generated Windows runner (#321); safe to run again.
+            & (Join-Path $repo 'client\tool\configure_windows_runner.ps1')
             Invoke-Native flutter pub get
         }
         finally {
