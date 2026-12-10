@@ -7,6 +7,7 @@ import 'campaign_prompt_settings.dart'
     show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'json_http.dart';
 import 'network_timeouts.dart';
+import 'openrouter_models.dart';
 import 'secure_key_store.dart';
 import 'sse_parser.dart';
 
@@ -114,6 +115,28 @@ class OpenRouterClient {
   }
 
   static bool _rejectsKey(int status) => status == 401 || status == 403;
+
+  /// The models OpenRouter offers, from its `/models` list, sorted by name.
+  ///
+  /// Asked with the stored key, so a player with no key saved gets
+  /// [OpenRouterException.keyMissing] and nothing is sent. Items with no ID
+  /// are skipped.
+  Future<List<OpenRouterModel>> listModels() async {
+    final key = await _readKey();
+    final models = await requestJson(
+      () =>
+          _httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
+      timeout: timeout,
+      onFailure: _failure,
+      anyError: true,
+      read: (json) => [
+        for (final item in jsonObjectList(jsonObject(json)['data']))
+          if (OpenRouterModel.tryParse(item) case final model?) model,
+      ],
+    );
+    return models
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
 
   Future<String> generate({
     required String systemPrompt,

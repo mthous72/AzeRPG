@@ -143,6 +143,7 @@ class CampaignsPage extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CampaignSettingsPage(
         defaults: services.defaultPromptSettings,
+        models: services.modelCatalog,
       ),
     ));
   }

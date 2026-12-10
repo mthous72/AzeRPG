@@ -14,6 +14,7 @@ import 'journal/journal_service.dart';
 import 'local_cache.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
+import 'openrouter_model_catalog.dart';
 import 'npc_state/npc_state_service.dart';
 import 'outlines/outline_service.dart';
 import 'portable/campaign_porter.dart';
@@ -88,6 +89,12 @@ class AppServices {
     httpClient: httpClient,
     timeout: timeouts.openRouter,
   );
+
+  /// OpenRouter's model list for the model picker, kept in [cache]. Null in
+  /// offline mode, which makes no network requests.
+  late final OpenRouterModelCatalog? modelCatalog = mode == ProviderMode.offline
+      ? null
+      : OpenRouterModelCatalog(client: openRouterClient, cache: cache);
 
   /// The campaigns, characters and snapshots on this device.
   late final CampaignStore campaignStore =
