@@ -127,7 +127,8 @@ enum CardField {
 class CharacterCardEditor extends ChangeNotifier {
   CharacterCardEditor(
       {required CharacterCard card, required this.slot, this.narrative = false})
-      : _original = _copy(card) {
+      : _original = _forSlot(card, slot),
+        cardRole = _declaredRole(card) {
     _saved = _original;
     _loadDraft(_saved);
   }
@@ -144,8 +145,17 @@ class CharacterCardEditor extends ChangeNotifier {
           slot: slot,
           narrative: narrative);
 
-  /// The slot the character is for; its role must match.
+  /// The slot the character is for. It sets the character's role (#326):
+  /// a card made for another role, or one that did not say, takes it.
   final CharacterRole slot;
+
+  /// The role the card named before it took [slot]'s, or null when it did
+  /// not name one clearly. Shown when it differs from [slot].
+  CharacterRole? cardRole;
+
+  /// Whether the card was made for another role than [slot], or did not
+  /// say which.
+  bool get roleChanged => cardRole != slot;
 
   /// Whether the character is edited for a campaign with no game mechanics.
   final bool narrative;
@@ -163,9 +173,7 @@ class CharacterCardEditor extends ChangeNotifier {
   CharacterCard _original;
   late CharacterCard _saved;
   final Map<CardField, String> _draft = {};
-  CharacterRole? _role;
   final Set<CardField> _touched = {};
-  bool _roleTouched = false;
   bool _submitted = false;
   int _revision = 0;
   final List<CardRepairSuggestion> _suggestions = [];
@@ -227,8 +235,8 @@ class CharacterCardEditor extends ChangeNotifier {
     if (_suggestions.remove(suggestion)) notifyListeners();
   }
 
-  /// The draft role; null until the player picks one for an ambiguous card.
-  CharacterRole? get role => _role;
+  /// The character's role: always [slot]'s.
+  CharacterRole get role => slot;
 
   void setText(CardField field, String value) {
     if (_draft[field] == value) return;
@@ -237,18 +245,10 @@ class CharacterCardEditor extends ChangeNotifier {
     notifyListeners();
   }
 
-  set role(CharacterRole? value) {
-    if (_role == value && _roleTouched) return;
-    _role = value;
-    _roleTouched = true;
-    notifyListeners();
-  }
-
   /// The draft differs from the saved card.
   bool get isDirty {
     final saved = _draftOf(_saved);
-    return _role != saved.role ||
-        CardField.values.any((f) => text(f) != (saved.fields[f] ?? ''));
+    return CardField.values.any((f) => text(f) != (saved.fields[f] ?? ''));
   }
 
   /// The draft differs from the original card in a field other than
@@ -319,20 +319,12 @@ class CharacterCardEditor extends ChangeNotifier {
     return result;
   }
 
-  /// Why the draft role cannot be saved, or null.
-  String? get roleError => switch (_role) {
-        null => 'Choose a role for this character.',
-        final role when role != slot =>
-          'This slot needs a ${slot.label.toLowerCase()}.',
-        _ => null,
-      };
-
   /// Advice that does not stop saving, by field.
   Map<CardField, String> get warnings => {
         if (text(CardField.description).trim().isEmpty)
           CardField.description:
               'Add a description so the narrator can portray this character.',
-        if (_role == CharacterRole.npc &&
+        if (slot == CharacterRole.npc &&
             _list(text(CardField.goals), CardField.goals).isEmpty)
           CardField.goals: 'A primary NPC works best with at least one goal.',
       };
@@ -342,12 +334,7 @@ class CharacterCardEditor extends ChangeNotifier {
   String? visibleError(CardField field) =>
       _submitted || _touched.contains(field) ? errors[field] : null;
 
-  /// The role error to show: a wrong role at once, a missing one once the
-  /// player has tried to save.
-  String? get visibleRoleError =>
-      _role != null || _submitted || _roleTouched ? roleError : null;
-
-  bool get isValid => errors.isEmpty && roleError == null;
+  bool get isValid => errors.isEmpty;
 
   /// Saves the draft when it is valid and returns whether it did; otherwise
   /// shows every error.
@@ -377,7 +364,6 @@ class CharacterCardEditor extends ChangeNotifier {
     });
     _submitted = false;
     _touched.clear();
-    _roleTouched = false;
     _loadDraft(_saved);
     notifyListeners();
     return true;
@@ -388,7 +374,6 @@ class CharacterCardEditor extends ChangeNotifier {
     _loadDraft(_saved);
     _submitted = false;
     _touched.clear();
-    _roleTouched = false;
     notifyListeners();
   }
 
@@ -400,7 +385,8 @@ class CharacterCardEditor extends ChangeNotifier {
 
   /// Starts again from a new [card], as after an import.
   void replace(CharacterCard card) {
-    _original = _copy(card);
+    _original = _forSlot(card, slot);
+    cardRole = _declaredRole(card);
     _suggestions.clear();
     reload();
   }
@@ -410,12 +396,10 @@ class CharacterCardEditor extends ChangeNotifier {
     _draft
       ..clear()
       ..addAll(draft.fields);
-    _role = draft.role;
     _revision++;
   }
 
-  ({Map<CardField, String> fields, CharacterRole? role}) _draftOf(
-      CharacterCard card) {
+  ({Map<CardField, String> fields}) _draftOf(CharacterCard card) {
     final character = card.character;
     final mechanical = jsonMap(character['mechanical']);
     final abilities = jsonMap(mechanical['ability_scores']);
@@ -442,16 +426,13 @@ class CharacterCardEditor extends ChangeNotifier {
             _ => '',
           },
       },
-      role: card.hasAmbiguousRole
-          ? null
-          : CharacterRole.values.where((r) => r.wire == card.role).firstOrNull,
     );
   }
 
   Map<String, dynamic> _characterFromDraft() {
     final character = Map<String, dynamic>.from(_original.character)
       ..['name'] = text(CardField.name).trim()
-      ..['role'] = _role!.wire
+      ..['role'] = slot.wire
       ..['description'] = text(CardField.description).trim();
     for (final field in [
       CardField.aliases,
@@ -544,6 +525,26 @@ class CharacterCardEditor extends ChangeNotifier {
       ];
 
   static bool _sameJson(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
+
+  /// The role [card] names, or null when it is missing or unclear.
+  static CharacterRole? _declaredRole(CharacterCard card) =>
+      card.hasAmbiguousRole
+          ? null
+          : CharacterRole.values.where((r) => r.wire == card.role).firstOrNull;
+
+  /// A copy of [card] with [slot]'s role. A diagnostic saying its role was
+  /// unclear no longer applies.
+  static CharacterCard _forSlot(CharacterCard card, CharacterRole slot) {
+    final json = _copy(card).toJson();
+    return CharacterCard.fromJson({
+      ...json,
+      'character': {...jsonMap(json['character']), 'role': slot.wire},
+      'diagnostics': [
+        for (final d in card.diagnostics)
+          if (!d.isAmbiguousRole) d.json,
+      ],
+    });
+  }
 
   static CharacterCard _copy(CharacterCard card) => CharacterCard.fromJson(
       jsonDecode(jsonEncode(card.toJson())) as Map<String, dynamic>);

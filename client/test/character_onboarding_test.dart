@@ -115,13 +115,10 @@ void main() {
                 'Correct the errors in the source card and import it again.'),
             findsOneWidget);
       } else if (scenario == 'mismatch') {
-        expect(
-            find.text('This slot needs a player character.'), findsOneWidget);
-        expect(find.text('Correct the highlighted fields before attaching.'),
-            findsOneWidget);
+        // The slot sets the role (#326): an NPC card attaches as the player.
+        expect(client.saved.single['role'], 'user');
       }
-      expect(client.saved,
-          hasLength(scenario == 'skip' || scenario == 'repair' ? 1 : 0));
+      expect(client.saved, hasLength(invalid ? 0 : 1));
       if (scenario == 'repair') {
         expect(client.saved.single['description'], 'Revised');
         expect(client.saved.single['provenance']['repair_status'], 'repaired');

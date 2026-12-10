@@ -94,6 +94,7 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
             builder: (_) => CharacterSetupPage(
                 campaignStore: widget.cast.characters,
                 role: CharacterRole.npc,
+                roleLabel: 'NPC',
                 generator: widget.cast.generator,
                 repairer: widget.cast.repairer,
                 narrative: _view?.narrative ?? false,
@@ -110,6 +111,7 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
             builder: (_) => CharacterSetupPage(
                 campaignStore: widget.cast.characters,
                 role: CharacterRole.npc,
+                roleLabel: 'NPC',
                 generator: widget.cast.generator,
                 repairer: widget.cast.repairer,
                 initial: member.character.json,

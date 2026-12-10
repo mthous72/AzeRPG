@@ -12,9 +12,13 @@ import '../services/characters/character_card_editor.dart';
 /// more room for the story fields instead.
 class CharacterCardEditorView extends StatelessWidget {
   const CharacterCardEditorView(
-      {required this.editor, this.enabled = true, super.key});
+      {required this.editor, this.enabled = true, this.roleLabel, super.key});
 
   final CharacterCardEditor editor;
+
+  /// What the character is, as shown: the slot's label by default, such as
+  /// "Player character"; the cast page's other NPCs pass "NPC".
+  final String? roleLabel;
 
   /// False while the page is busy; the fields and buttons are disabled.
   final bool enabled;
@@ -26,7 +30,10 @@ class CharacterCardEditorView extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: editor,
         builder: (context, _) => LayoutBuilder(builder: (context, size) {
-          final form = _EditorForm(editor: editor, enabled: enabled);
+          final form = _EditorForm(
+              editor: editor,
+              enabled: enabled,
+              roleLabel: roleLabel ?? editor.slot.label);
           final details = _CardDetails(
               card: editor.card,
               diagnostics: editor.diagnostics,
@@ -64,9 +71,20 @@ class _Heading extends StatelessWidget {
 }
 
 class _EditorForm extends StatelessWidget {
-  const _EditorForm({required this.editor, required this.enabled});
+  const _EditorForm(
+      {required this.editor, required this.enabled, required this.roleLabel});
   final CharacterCardEditor editor;
   final bool enabled;
+  final String roleLabel;
+
+  /// [label] after "a" or "an", as in "an NPC" or "a player character".
+  static String _article(String label) {
+    final text = label.startsWith('NPC')
+        ? label
+        : label[0].toLowerCase() + label.substring(1);
+    final vowel = text.startsWith('NPC') || 'aeiou'.contains(text[0]);
+    return '${vowel ? 'an' : 'a'} $text';
+  }
 
   Widget _field(CardField field, {String? helper, int? maxLines = 1}) =>
       Padding(
@@ -105,7 +123,6 @@ class _EditorForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final roleError = editor.visibleRoleError;
     // Story play has more room for the story fields.
     final long = editor.narrative ? 8 : 4;
     final status = editor.isDirty
@@ -132,31 +149,28 @@ class _EditorForm extends StatelessWidget {
         if (editor.suggestions.isNotEmpty)
           _Suggestions(editor: editor, enabled: enabled),
         _field(CardField.name),
-        Semantics(
-          container: true,
-          label: 'Role',
+        // The slot sets the role (#326); a card made for another says so.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Role'),
-              const SizedBox(height: 4),
-              SegmentedButton<CharacterRole>(
-                segments: [
-                  for (final role in CharacterRole.values)
-                    ButtonSegment(value: role, label: Text(role.label)),
-                ],
-                selected: {if (editor.role case final role?) role},
-                emptySelectionAllowed: true,
-                onSelectionChanged: enabled
-                    ? (selection) => editor.role = selection.firstOrNull
-                    : null,
-              ),
-              if (roleError != null)
+              Text('Role: $roleLabel', key: const Key('character-role')),
+              if (editor.roleChanged)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(roleError, style: TextStyle(color: colors.error)),
+                  child: Text(
+                    switch (editor.cardRole) {
+                      final made? => 'This card was made as '
+                          '${_article(made.label)}; it will be used as '
+                          '${_article(roleLabel)}.',
+                      null => 'This card did not say who it is for; it will '
+                          'be used as ${_article(roleLabel)}.',
+                    },
+                    key: const Key('character-role-note'),
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
                 ),
-              const SizedBox(height: 12),
             ],
           ),
         ),

@@ -27,6 +27,7 @@ class CharacterSetupPage extends StatefulWidget {
       this.attachLabel = 'Attach character',
       this.repairer,
       this.narrative = false,
+      this.roleLabel,
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
@@ -52,6 +53,9 @@ class CharacterSetupPage extends StatefulWidget {
   /// For a campaign with no game mechanics: the editor hides and keeps the
   /// card's mechanics (see [CharacterCardEditor.narrative]).
   final bool narrative;
+
+  /// What the character is, as shown; the role's label by default.
+  final String? roleLabel;
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }
@@ -343,7 +347,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                       onPressed: _busy ? null : () => _suggestFixes(repairer),
                       child: const Text('Suggest fixes')),
               ]),
-              CharacterCardEditorView(editor: _editor, enabled: !_busy),
+              CharacterCardEditorView(
+                  editor: _editor,
+                  enabled: !_busy,
+                  roleLabel: widget.roleLabel),
             ]),
           ),
         ),
