@@ -109,6 +109,23 @@ coordinates.
     - An edit that adds a place, a route or a parent runs the layout and saves the positions. As
       an exception to decision 9, a place the edit joins for the first time (no parent, no routes,
       nothing inside it) loses its position first, so it moves beside its new neighbour.
+13. **A map can be built from the story so far (#355).** A campaign started before places has
+    turns but no map. In direct mode the Places list offers **Build map from the story so far**
+    (`client/lib/engine/src/story_map.dart`, `applyStoryPlaces`, `StoryMapBuilder`).
+    - One request reads the journal (each turn's title and summary, within a fixed budget) and
+      the places the player knows. When the journal does not fit, the oldest turns are left out.
+      Hidden places are never sent.
+    - The player reviews the proposed places before anything is saved. The review shows only the
+      places the engine would apply.
+    - Kept places are `story`, player-visible, and laid out. A place matched by name or alias
+      only gains other names, routes and `visited`. Its kind, description and parent stay. A
+      proposal that matches a hidden place is left out.
+    - A new link is held by the story place, so a restore does not take it away.
+    - A turn with no place is linked to its kept place when the reply says so. It is never linked
+      to a place from play, and never over a place it already has. There is no fill forward. A
+      turn two unrelated places claim stays with no place.
+    - A restore keeps story places and their turn links.
+    - Running it again adds no duplicate places.
 
 ## Consequences
 
@@ -138,3 +155,4 @@ coordinates.
 - #350: the map view. Done: it reads positions saved by #348 and lays out unsaved places in
   memory, never saving them.
 - #351: correct the map by hand. Done: decision 12.
+- #355: build a map from the story so far. Done: decision 13.
