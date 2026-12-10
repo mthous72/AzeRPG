@@ -1,10 +1,31 @@
 import 'dart:io';
 
+import 'package:azerpg_client/services/local_database_io.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+
+/// Throws a [StateError] when [folder], used as a test's app-support folder,
+/// could make [LocalDatabase.open] migrate the player's real data from the
+/// legacy folders under [environment]'s data root (#389).
+///
+/// A machine whose temp folder sits under `APPDATA` (or `XDG_DATA_HOME`)
+/// then fails before any test opens a database, instead of moving the
+/// player's saved keys into a folder the test deletes.
+@visibleForTesting
+void checkIsolatedFolder(String folder,
+    {required String os, required Map<String, String> environment}) {
+  final reachable = LocalDatabase.legacySupportFolders(
+      os: os, environment: environment, supportFolder: folder);
+  if (reachable.isNotEmpty) {
+    throw StateError('The test folder $folder is inside the real app data '
+        'root, so opening a database would migrate the player\'s data from '
+        '${reachable.join(', ')}. Point the temp folder elsewhere.');
+  }
+}
 
 /// A private app-storage folder for one test file (or one test).
 ///
@@ -32,6 +53,8 @@ class AppStorage {
 
   Future<void> _create(String prefix) async {
     _dir = await Directory.systemTemp.createTemp(prefix);
+    checkIsolatedFolder(dir.path,
+        os: Platform.operatingSystem, environment: Platform.environment);
     pointPathProviderAt((call) async => dir.path);
   }
 

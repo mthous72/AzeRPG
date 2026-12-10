@@ -615,6 +615,15 @@ same way, and on Windows moves the saved key with it. The key is encrypted for t
 user, not for the folder, so it still opens after the move. A database older than the one
 moved, in the oldest folder, is left where it is.
 
+This move runs only when the app-support folder is the real per-user one, inside `%APPDATA%`
+on Windows or the data folder on Linux. A test or smoke folder elsewhere never reaches the old
+folders (#389). The key is copied first and removed from the old folder only after the
+database has moved. A move that cannot finish, for example because an older AzeRPG is still
+open and holds its database, is undone: the key, the database and its side files all stay in
+the old folder, and the app shows "AzeRPG could not open its saved data" until the older copy
+is closed. A key alone in an old folder, with no database to move, is copied into the new
+folder when that folder has no key yet.
+
 ## Android project
 
 The repository keeps the Android project in `client/android/` (#368), so its settings last
@@ -721,9 +730,29 @@ flutter test integration_test -d windows
   the campaign (5), retries the interrupted turn by its ID and checks it is replayed, not saved
   twice (7), and checks the recap, snapshots and a restore (6). It then deletes its data.
 
-The smoke keeps its database in a temporary `azerpg-desktop-smoke` folder and uses its own
-secure-storage entry, so it never touches a player's campaigns or saved OpenRouter key. The
-`tools/check.ps1 -Release` runs it after the Windows build; run that before every release.
+The smoke keeps both its database and its secure-storage probe in a temporary
+`azerpg-desktop-smoke` folder (`%TEMP%\azerpg-desktop-smoke` on Windows), so it never touches
+a player's campaigns or saved OpenRouter key. It never migrates or changes data under
+`%APPDATA%`: before it opens its database it checks that the legacy-folder migration is off for
+the smoke folder, and at the end of each launch it fails if a file it saw in the player's data
+folders at the start has disappeared (#389). `tools/check.ps1 -Release` runs it after the
+Windows build; run that before every release.
+
+To run the smoke against seeded legacy data without risking real data, point `APPDATA` at a
+scratch folder first. `path_provider` still finds the real app-support folder through Windows,
+but the legacy migration reads `APPDATA`. Filter out the "real app-support folder" test, which
+expects that folder under `APPDATA`:
+
+```powershell
+$scratch = Join-Path $env:TEMP 'azerpg-389-appdata'
+New-Item -ItemType Directory -Force "$scratch\com.example\AzeRPG" | Out-Null
+Set-Content "$scratch\com.example\AzeRPG\azerpg.sqlite3" 'seed-db'
+Set-Content "$scratch\com.example\AzeRPG\flutter_secure_storage.dat" 'seed-key'
+$env:APPDATA = $scratch
+flutter test integration_test/first_launch_test.dart -d windows --plain-name "plays offline"
+flutter test integration_test/relaunch_test.dart -d windows --plain-name "resumes"
+Get-ChildItem "$scratch\com.example\AzeRPG"   # both seed files are still there
+```
 
 Two checks need a person: the native file picker dialog (**New campaign → Import character
 card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build

@@ -23,31 +23,56 @@ import '../test/support/turn_stream.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the real app-support folder is the per-user app data folder', () async {
+  late String realSupport;
+  late Set<String> before;
+
+  setUpAll(() async {
     // Read before the smoke folder replaces path_provider; nothing is written.
-    final support = (await getApplicationSupportDirectory()).path;
+    realSupport = (await getApplicationSupportDirectory()).path;
+    before = await realDataFiles(realSupport);
+  });
+
+  tearDownAll(() async {
+    expect((await realDataFiles(realSupport)).containsAll(before), isTrue,
+        reason: "the smoke removed a file from the player's data folders");
+  });
+
+  test('the real app-support folder is the per-user app data folder', () {
     if (Platform.isWindows) {
-      expect(support, startsWith(Platform.environment['APPDATA']!));
+      expect(realSupport, startsWith(Platform.environment['APPDATA']!));
     } else if (Platform.isMacOS) {
-      expect(support, contains('/Library/'));
+      expect(realSupport, contains('/Library/'));
     }
     // ignore: avoid_print
-    print('app-support folder: $support');
+    print('app-support folder: $realSupport');
   });
 
   test('secure storage writes and reads back a value', () async {
+    // The plugin keeps its file in the app-support folder, so the probe goes
+    // into the smoke folder, never the player's key file (#389).
+    await resetSmokeDirectory();
+    useSmokeDirectory();
     const storage = FlutterSecureStorage();
     await storage.write(key: secureProbeKey, value: secureProbeValue);
     // A second instance reads through the platform store, not a cache.
     expect(await const FlutterSecureStorage().read(key: secureProbeKey),
         secureProbeValue);
+    if (Platform.isWindows) {
+      expect(
+          File('${smokeDirectory.path}${Platform.pathSeparator}'
+                  'flutter_secure_storage.dat')
+              .existsSync(),
+          isTrue,
+          reason: 'the probe must be written into the smoke folder');
+    }
   });
 
   testWidgets('plays offline and is interrupted mid-turn', (tester) async {
-    if (await smokeDirectory.exists()) {
-      await smokeDirectory.delete(recursive: true);
-    }
+    // The secure-storage test resets the smoke folder; run alone, this test
+    // makes it.
+    if (!await smokeDirectory.exists()) await resetSmokeDirectory();
     useSmokeDirectory();
+    expectNoLegacyMigration();
     final database = await LocalDatabase.open();
     final api = LocalCampaignStore.fromDatabase(database);
     final turns =

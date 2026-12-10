@@ -153,6 +153,27 @@ void main() {
     expect(requests, isEmpty);
   });
 
+  testWidgets('a failure that is not about the key does not ask for one',
+      (tester) async {
+    // A storage error reaches the picker as itself, not as an
+    // OpenRouterException (#389).
+    final catalog = OpenRouterModelCatalog(
+      client: OpenRouterClient(
+        keyStore: FakeKeyStore(readError: StateError('storage failed')),
+        baseUrl: 'https://example.test/api/v1',
+        httpClient: MockClient((_) async => http.Response(modelsReply, 200)),
+      ),
+      cache: SecureStorageCacheStore(MemoryStorage()),
+      now: () => DateTime.utc(2026, 12, 10, 9),
+    );
+    await _openPage(tester, catalog: catalog);
+
+    expect(
+        find.text('Could not load the model list. Try again.'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
+    expect(find.textContaining('Save an OpenRouter key'), findsNothing);
+  });
+
   testWidgets('uses the kept list and refreshes it on request', (tester) async {
     final requests = <http.Request>[];
     final catalog = _catalog(requests: requests);

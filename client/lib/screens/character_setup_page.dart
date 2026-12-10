@@ -140,7 +140,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         if (mounted) setState(() => _showDraft(generated));
       },
       'Could not generate a character',
-      hint: 'Configure an OpenRouter key or use the offline randomizer.',
+      // A missing key has its own message, from OpenRouterException; this
+      // hint is only for errors that have nothing to do with the key (#389).
+      hint: 'Try again, or use the offline randomizer.',
     );
   }
 
