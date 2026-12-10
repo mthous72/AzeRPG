@@ -30,6 +30,7 @@ export 'src/pacing.dart';
 export 'src/play_style.dart';
 export 'src/py_json.dart' show pyJsonDecode;
 export 'src/py_random.dart';
+export 'src/relationship_status.dart';
 export 'src/rules.dart';
 export 'src/schema.dart';
 export 'src/stall.dart';
