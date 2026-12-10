@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
+import 'screens/crash_reports_page.dart';
 import 'screens/openrouter_settings_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'services/app_services.dart';
+import 'services/crash/crash_reports.dart';
 import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
@@ -51,8 +53,11 @@ Future<void> startApp() async {
     runApp(StartupErrorApp(onRetry: startApp));
     return;
   }
-  runApp(AzeRpgApp(
-      services: AppServices.configured(localDatabase: localDatabase)));
+  final services = AppServices.configured(localDatabase: localDatabase);
+  // Uncaught errors are kept on the device from here on (see
+  // docs/operations/observability.md).
+  CrashReporter(services.crashReports).install();
+  runApp(AzeRpgApp(services: services));
 }
 
 /// Shown instead of the app when it was built with a provider mode its
@@ -207,6 +212,12 @@ class CampaignsPage extends StatelessWidget {
     ));
   }
 
+  void _openCrashReports(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CrashReportsPage(store: services.crashReports),
+    ));
+  }
+
   void _openResume(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ResumeCampaignPage(
@@ -262,6 +273,11 @@ class CampaignsPage extends StatelessWidget {
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pushNamed('/settings'),
                 child: const Text('OpenRouter settings'),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => _openCrashReports(context),
+                child: const Text('Crash reports'),
               ),
             ],
           ),
