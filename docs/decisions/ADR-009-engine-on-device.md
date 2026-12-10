@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-09). Amends ADR-001, ADR-003, ADR-007 and ADR-008.
+Accepted (2026-12-09). Amends ADR-001, ADR-003, ADR-007 and ADR-008. Amended by
+[ADR-010](ADR-010-standalone-distributions.md): the web build is dropped and the backend retired.
 
 ## Context
 

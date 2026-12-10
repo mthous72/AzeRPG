@@ -8,7 +8,7 @@
 | Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
 | Windows desktop | Supported validation target | GitHub Actions `desktop-builds` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 | macOS desktop | Build in CI; device run pending | GitHub Actions `desktop-builds` builds a macOS release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
-| Web (Chrome) | `backend` mode only | CI builds `flutter build web --release`; see below |
+| Web (Chrome) | Dropped ([ADR-010](decisions/ADR-010-standalone-distributions.md)); the code is removed in #303 | None |
 
 ## Provider modes
 

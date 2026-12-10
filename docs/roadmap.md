@@ -22,7 +22,7 @@ Narrative checks, NPC state, memories, relationships, journal, timeline, recaps,
 
 ## M5 — Android Beta
 
-Reconnect handling, crash reporting, performance validation, and Android internal testing. Local-first storage replaced the offline read-only cache; a staging deployment is needed only for the web build.
+Reconnect handling, crash reporting, performance validation, and Android internal testing. Local-first storage replaced the offline read-only cache. Every distribution is standalone, so no staging deployment is needed ([ADR-010](decisions/ADR-010-standalone-distributions.md)).
 
 ## M6 — MVP Release
 

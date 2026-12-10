@@ -4,7 +4,7 @@ AzeRPG is an Android-first, AI-directed tabletop roleplaying app. A Flutter clie
 
 ## Current status
 
-The client plays complete campaigns in three provider modes, with local storage on Android and desktop. The backend runs campaigns, streamed turns, outlines, mechanics and NPC state. Both are covered by automated tests. The campaign engine is moving into the client, and the backend will serve only the web build ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)).
+The client plays complete campaigns with local storage on Android and desktop, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend is retired; it stays in the repository until it is removed (#304).
 
 GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK, Linux and web builds.
 
@@ -19,7 +19,7 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 - Three provider modes:
   - **offline:** local, deterministic, no network;
   - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes;
-  - **backend:** the web build only; the backend's campaign engine does the work.
+  - **backend:** the web build's mode, being removed with the web build (#303).
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
 - Campaign outlines of acts, scenes and beats: generate one from a brief (written by a model in direct mode), edit its beats, and approve it. The approved outline's current scene and beat guide each turn and show on the play screen.
