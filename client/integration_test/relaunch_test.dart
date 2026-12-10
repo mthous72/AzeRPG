@@ -17,6 +17,9 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   test('secure storage keeps the value across launches', () async {
+    // The probe is kept in the smoke folder, so the player's key file is
+    // never rewritten (#391). The last test deletes the folder with it.
+    useSmokeDirectory();
     const storage = FlutterSecureStorage();
     expect(await storage.read(key: secureProbeKey), secureProbeValue,
         reason: 'Run first_launch_test.dart first');

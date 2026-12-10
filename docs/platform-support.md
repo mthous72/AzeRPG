@@ -720,7 +720,7 @@ flutter test integration_test -d windows
 ```
 
 - `first_launch_test.dart` checks the app-support folder is the per-user data folder, writes a
-  value to secure storage and reads it back, reproduces a campaign settings proposal from its
+  value to secure storage in the smoke folder and reads it back, reproduces a campaign settings proposal from its
   seed (step 1), imports a JSON character card (2), generates a character with the
   deterministic randomizer (3), saves a campaign and plays a turn (4), then starts a second
   turn and ends the app after its first chunk (7). It also starts the app on that database.
@@ -728,9 +728,11 @@ flutter test integration_test -d windows
   the campaign (5), retries the interrupted turn by its ID and checks it is replayed, not saved
   twice (7), and checks the recap, snapshots and a restore (6). It then deletes its data.
 
-The smoke keeps its database in a temporary `azerpg-desktop-smoke` folder and uses its own
-secure-storage entry, so it never touches a player's campaigns or saved OpenRouter key. The
-`tools/check.ps1 -Release` runs it after the Windows build; run that before every release.
+The smoke keeps its database and its secure-storage entry in a temporary `azerpg-desktop-smoke`
+folder, so it never reads, replaces or deletes a player's saved OpenRouter key (#391). Unlike
+`flutter test`, it opens the database as the real app does, so on a computer that still has data
+from a build before #369 in `%APPDATA%\com.example`, that data can be moved into the smoke folder.
+Opening an installed build from #369 or later once first moves that data to its own folder. The `tools/check.ps1 -Release` runs it after the Windows build; run that before every release.
 
 Two checks need a person: the native file picker dialog (**New campaign → Import character
 card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build
