@@ -3,6 +3,7 @@
 library;
 
 import 'campaign_facts.dart';
+import 'continuity_warnings.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outline_progress.dart';
@@ -229,7 +230,8 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// With [campaignFacts], the model is also told how to propose campaign
 /// facts (see `applyFactProposals`), and [knownFacts], the facts the
 /// player may know (see `knownFactsText`), ends the scene context. Both
-/// are the device's own, like [beatProgress].
+/// are the device's own, like [beatProgress]. With [continuity], the model
+/// is also asked to report contradictions (see `continuityWarnings`).
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -241,6 +243,7 @@ LoadedCampaignContext loadCampaignContext({
   String mechanics = '',
   bool campaignFacts = false,
   String knownFacts = '',
+  bool continuity = false,
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -263,6 +266,7 @@ LoadedCampaignContext loadCampaignContext({
         beatProgressContract,
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
+      if (continuity) continuityContract,
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: rulesInstructions,

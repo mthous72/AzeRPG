@@ -172,6 +172,8 @@ class TurnStreamClient {
           'beat_proposals_rejected': trace.beatProposalsRejected,
           'facts_recorded': trace.factsRecorded,
           'fact_proposals_rejected': trace.factProposalsRejected,
+          'continuity_warnings': trace.continuityWarnings,
+          'continuity_warnings_rejected': trace.continuityWarningsRejected,
           'check_rolled': trace.checkRolled,
           'mechanical_applied': trace.mechanicalApplied,
           'mechanical_rejected': trace.mechanicalRejected,

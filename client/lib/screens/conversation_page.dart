@@ -197,7 +197,14 @@ class _MessageList extends StatelessWidget {
           ));
         }
         final message = messages[index];
-        if (message.isCheck) return _CheckResult(message.text);
+        if (message.isCheck) {
+          return _Notice(message.text, icon: Icons.casino_outlined);
+        }
+        if (message.isWarning) {
+          return _Notice(message.text,
+              icon: Icons.warning_amber_outlined,
+              key: const Key('continuity-warning'));
+        }
         return Align(
           alignment:
               message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
@@ -212,18 +219,20 @@ class _MessageList extends StatelessWidget {
   }
 }
 
-/// The result of a narrative check, between the action it was rolled for
-/// and the narration that follows from it.
-class _CheckResult extends StatelessWidget {
-  const _CheckResult(this.text);
+/// A line that is not story text: the result of a narrative check, between
+/// the action it was rolled for and the narration that follows from it, or
+/// a continuity warning after the narration. Neither blocks play.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text, {required this.icon, super.key});
 
   final String text;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Icon(Icons.casino_outlined, size: 18),
+        Icon(icon, size: 18),
         const SizedBox(width: 8),
         Flexible(
             child: Text(text, style: Theme.of(context).textTheme.bodySmall)),

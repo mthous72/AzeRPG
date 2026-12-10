@@ -111,6 +111,7 @@ class MechanicalResult {
     this.appliedIds = const [],
     this.outcomes = const [],
     this.rejected = const [],
+    this.missingConditions = const [],
   });
 
   /// Each character after the turn, by [MechanicalTarget].
@@ -124,6 +125,10 @@ class MechanicalResult {
 
   final List<MechanicalOutcome> outcomes;
   final List<RejectedMechanicalProposal> rejected;
+
+  /// Each condition the turn removed from a character who did not have
+  /// it, by [MechanicalTarget]: a contradiction, not a change.
+  final List<({String target, String condition})> missingConditions;
 }
 
 /// The characters after [turn]'s mechanical proposals.
@@ -146,6 +151,7 @@ MechanicalResult applyMechanicalProposals(
   final applied = <String>[];
   final outcomes = <MechanicalOutcome>[];
   final rejected = <RejectedMechanicalProposal>[];
+  final missing = <({String target, String condition})>[];
   for (final proposal in turn.proposedUpdates) {
     if (proposal.type != mechanicalChangeProposal) continue;
     if (applied.length >= maxMechanicalChanges) {
@@ -161,7 +167,12 @@ MechanicalResult applyMechanicalProposals(
           ? after.hitPointsCurrent == before.state.hitPointsCurrent
           : (after.json['audit_history'] as List).length ==
               (before.state.json['audit_history'] as List).length;
-      if (unchanged) continue;
+      if (unchanged) {
+        if (change.changeType == MechanicalChangeType.conditionRemoved) {
+          missing.add((target: target, condition: change.condition!));
+        }
+        continue;
+      }
       current[target] = before.withState(after);
       changed.add(target);
       applied.add(proposal.id);
@@ -178,6 +189,7 @@ MechanicalResult applyMechanicalProposals(
     appliedIds: applied,
     outcomes: outcomes,
     rejected: rejected,
+    missingConditions: missing,
   );
 }
 

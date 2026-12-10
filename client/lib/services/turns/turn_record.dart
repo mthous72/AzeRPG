@@ -8,6 +8,7 @@ class TurnRecord {
     this.narration = '',
     this.sequence,
     this.checks = const [],
+    this.warnings = const [],
   });
 
   /// A turn read from its stored or served JSON. Throws a [FormatException]
@@ -24,6 +25,7 @@ class TurnRecord {
       narration: _string(json['narration']),
       sequence: sequence is num ? sequence.toInt() : null,
       checks: _checks(json['rules_results']),
+      warnings: savedWarnings(json['outcomes']),
     );
   }
 
@@ -55,6 +57,10 @@ class TurnRecord {
   /// it. Not part of [toJson]: they are read from the turn's stored rules
   /// results.
   final List<String> checks;
+
+  /// The continuity warnings the turn was saved with (see
+  /// `continuityWarnings`). Not part of [toJson], like [checks].
+  final List<String> warnings;
 
   Map<String, dynamic> toJson() => {
         'id': id,

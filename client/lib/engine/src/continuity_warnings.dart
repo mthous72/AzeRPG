@@ -1,0 +1,166 @@
+/// Continuity warnings: where a turn contradicts what the campaign has
+/// established. Play is never blocked; the warnings are saved with the
+/// turn and shown after its narration.
+///
+/// The engine finds some itself, from the state it keeps: a player
+/// character at 0 hit points who acted and was not healed, and a condition
+/// the story removed from a character who did not have it. The model may
+/// report others, such as a player's action that contradicts a world fact,
+/// with a `continuity_warning` proposal.
+///
+/// The backend has no counterpart (ADR-009: new engine features are built
+/// here), so this has no parity fixtures.
+library;
+
+import 'models.dart';
+import 'py_text.dart';
+import 'schema.dart';
+import 'turn_mechanics.dart';
+
+/// The proposal type the model reports a contradiction with.
+const continuityWarningProposal = 'continuity_warning';
+
+/// The kind of the turn outcome a warning is saved as.
+const continuityOutcomeKind = 'continuity_warning';
+
+/// The most warnings the model may report in a turn.
+const maxModelWarnings = 3;
+
+/// The longest warning the model may report, in characters.
+const maxWarningLength = 300;
+
+/// Where a warning came from.
+abstract final class WarningSource {
+  /// Found by the engine in the state it keeps.
+  static const engine = 'engine';
+
+  /// Reported by the model.
+  static const model = 'model';
+}
+
+/// The engine instructions that ask the model to report contradictions.
+const continuityContract =
+    'If the player\'s action contradicts what is established above, such as a character at 0 hit points acting, '
+    'an item a character does not have, or a known world fact, keep the narration true to what is established '
+    'and add a proposal: {"type": "continuity_warning", "updates": {"problem": "<one sentence>"}, "reason": "<why>"}. '
+    'The player reads the problem, so never put director-only information in it. '
+    'Report at most $maxModelWarnings a turn, and only real contradictions.';
+
+/// One contradiction, as the player is shown it.
+class ContinuityWarning {
+  const ContinuityWarning(this.message, {required this.source});
+
+  final String message;
+
+  /// One of [WarningSource]'s values.
+  final String source;
+
+  /// The warning as a turn outcome, which is not authoritative: the
+  /// engine changes nothing because of it.
+  TurnOutcome outcome({EngineEnv env = const EngineEnv()}) =>
+      TurnOutcome.validate({
+        'kind': continuityOutcomeKind,
+        'payload': {'message': message, 'source': source},
+        'authoritative': false,
+      }, env);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ContinuityWarning &&
+      other.message == message &&
+      other.source == source;
+
+  @override
+  int get hashCode => Object.hash(message, source);
+
+  @override
+  String toString() => 'ContinuityWarning($source: $message)';
+}
+
+/// A warning proposal the engine refused, and why.
+class RejectedWarning {
+  const RejectedWarning(this.proposal, this.problem);
+
+  final TurnProposal proposal;
+  final String problem;
+}
+
+/// What [continuityWarnings] found.
+class ContinuityResult {
+  const ContinuityResult({this.warnings = const [], this.rejected = const []});
+
+  final List<ContinuityWarning> warnings;
+  final List<RejectedWarning> rejected;
+}
+
+/// The contradictions in [turn].
+///
+/// [player] is the player character as the turn found them, before its
+/// changes, and [mechanics] what the turn's mechanical proposals did (see
+/// `applyMechanicalProposals`), or null when it made none. A model's
+/// warning that cannot be read, repeats another or is one too many is
+/// returned in [ContinuityResult.rejected]; this never throws for one.
+ContinuityResult continuityWarnings(
+  Turn turn, {
+  MechanicalCharacter? player,
+  MechanicalResult? mechanics,
+}) {
+  final warnings = <ContinuityWarning>[];
+  final rejected = <RejectedWarning>[];
+  if (player != null && player.state.hitPointsCurrent == 0) {
+    final after = mechanics?.characters[MechanicalTarget.player]?.state;
+    if ((after?.hitPointsCurrent ?? 0) == 0) {
+      warnings.add(ContinuityWarning(
+          '${player.name} is at 0 hit points, but acted this turn.',
+          source: WarningSource.engine));
+    }
+  }
+  for (final missing in mechanics?.missingConditions ?? const []) {
+    final name = mechanics!.characters[missing.target]?.name;
+    if (name == null) continue;
+    warnings.add(ContinuityWarning(
+        'The story said $name is no longer ${missing.condition}, '
+        'but $name was not ${missing.condition}.',
+        source: WarningSource.engine));
+  }
+  final reported = <String>{};
+  for (final proposal in turn.proposedUpdates) {
+    if (proposal.type != continuityWarningProposal) continue;
+    final payload = proposal.payload;
+    final problem = payload['problem'];
+    if (payload.length != 1 || problem is! String) {
+      rejected.add(RejectedWarning(proposal, 'it has no problem alone'));
+      continue;
+    }
+    final message = pyStrip(problem);
+    if (message.isEmpty || message.length > maxWarningLength) {
+      rejected.add(RejectedWarning(proposal, 'its problem is empty or long'));
+      continue;
+    }
+    if (!reported.add(message.toLowerCase())) {
+      rejected.add(RejectedWarning(proposal, 'it repeats another warning'));
+      continue;
+    }
+    if (reported.length > maxModelWarnings) {
+      rejected.add(RejectedWarning(proposal, 'too many in a turn'));
+      continue;
+    }
+    warnings.add(ContinuityWarning(message, source: WarningSource.model));
+  }
+  return ContinuityResult(warnings: warnings, rejected: rejected);
+}
+
+/// The warnings saved in a turn's [outcomes], as the player is shown
+/// them. An outcome that cannot be read is skipped.
+List<String> savedWarnings(Object? outcomes) {
+  final shown = <String>[];
+  if (outcomes is! List) return shown;
+  for (final outcome in outcomes) {
+    if (outcome is! Map || outcome['kind'] != continuityOutcomeKind) continue;
+    final payload = outcome['payload'];
+    if (payload is! Map) continue;
+    final message = payload['message'];
+    if (message is String && pyStrip(message).isNotEmpty) shown.add(message);
+  }
+  return shown;
+}

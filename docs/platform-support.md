@@ -140,6 +140,22 @@ matched without regard to case. At most 8 changes apply in a turn.
 Offline turns make no mechanical changes, but the play screen still shows the state the campaign
 has. The backend keeps none, so the web build shows none.
 
+A direct turn may also be saved with continuity warnings, where it contradicts what the campaign
+has established (`client/lib/engine/src/continuity_warnings.dart`). They never block play: the
+turn is saved as it would be without them, and the play screen shows each one after the turn's
+narration. The engine notes two contradictions itself, from the state it keeps:
+
+- The player character is at 0 hit points and acted, and the turn did not heal them.
+- The story removed a condition from a character who did not have it.
+
+The engine instructions also ask the model to report others, such as an action that needs an item
+the character does not have or contradicts a known world fact, with a proposal
+`{"type": "continuity_warning", "updates": {"problem": "<one sentence>"}}`. The player reads it, so
+the model is told to keep director-only information out of it. The engine keeps at most 3 a turn
+and refuses one that is empty, longer than 300 characters, has other fields, or repeats another.
+Warnings are saved in the turn's `outcomes` as outcomes that are not authoritative: they change no
+state and are not counted as applied updates. Offline and backend turns have none.
+
 An offline turn runs the same steps with a templated narration in place of a model's reply. It
 has no model to ask, so it rolls no checks. It
 carries no proposals, so it leaves the engine state as it is, and the outline where it was.
