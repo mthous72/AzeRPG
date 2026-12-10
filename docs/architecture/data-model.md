@@ -106,3 +106,22 @@ to its target, and the other place reads it turned round (`LocationMap.routesOf`
 target exists, no place is inside itself, two places are linked at most once, and no name or alias
 of one place matches a name or alias of another. Names are compared without case, extra spaces or
 a leading "the", "a" or "an".
+
+### Positions
+
+`layOutMap` (`client/lib/engine/src/map_layout.dart`) gives a position to every place that has
+none. It is deterministic and uses no model. A position is in map units: `x` grows to the east and
+`y` to the south, so north of a place is a smaller `y`. Two places are never put closer than 1
+unit apart.
+
+| A place that is | Is put |
+|---|---|
+| The first of all | At the origin |
+| Inside a place on the map | On a ring close around it (1.25 units, then 2.5, and so on). With a directed link to a place inside the same place, it goes beside that one |
+| Linked to a place on the map | Along the link: 4 units for `near` or no distance, 7 for `medium`, 11 for `far`. With no direction, at the first free compass point beside its neighbour, from north clockwise |
+| Joined to nothing | In a cluster 6 units east of the connected places, in columns of four |
+
+A spot that is taken pushes the new place out: further along its link first, then to the nearest
+free spot. A place that has a position keeps it, so adding a place moves no other. Nothing calls
+the layout yet: storage (#345) runs it in the transaction of any change that adds a place or a
+link.

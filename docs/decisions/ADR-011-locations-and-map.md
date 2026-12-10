@@ -51,6 +51,11 @@ coordinates.
    (`castle`, `manor`, `house`, `inn` or `tavern`), which picks its marker on the map
    ([M8 art](../art/m8/README.md)). Only a building may have one.
 
+9. **The layout is deterministic and never moves a placed location** (#348). `layOutMap` places
+   only the locations with no position, from their parent and links, with no model and no
+   randomness. A saved position is kept, so the map does not reshuffle between turns, and a map
+   that play has drawn badly is corrected by hand (#351, #353), not by laying it out again.
+
 ## Consequences
 
 - The parent field keeps map layers (world, region, settlement) possible later with no schema
