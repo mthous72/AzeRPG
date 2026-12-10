@@ -19,6 +19,8 @@ enum CardField {
   aliases('Aliases', 'aliases', kind: CardFieldKind.list),
   goals('Goals', 'goals', kind: CardFieldKind.list),
   personality('Personality', 'personality', kind: CardFieldKind.list),
+  background('Background', 'background', storyExtra: true),
+  speechStyle('Speech style', 'speech_style', storyExtra: true),
   level('Level', 'level', kind: CardFieldKind.number, min: 1, max: 20),
   armorClass('Armor class', 'armor_class', kind: CardFieldKind.number, min: 0),
   hitPointsCurrent('Current hit points', 'hit_points_current',
@@ -46,7 +48,8 @@ enum CardField {
       {this.kind = CardFieldKind.text,
       this.min,
       this.max,
-      this.ability = false});
+      this.ability = false,
+      this.storyExtra = false});
 
   /// The label shown to the player.
   final String label;
@@ -61,6 +64,10 @@ enum CardField {
   /// One of the six ability scores, stored under `ability_scores`.
   final bool ability;
 
+  /// A story field the engine's character has no place for, kept under the
+  /// card's `extensions.story` and edited only in a narrative campaign.
+  final bool storyExtra;
+
   /// Fields stored in the character's `mechanical` state.
   bool get isMechanical => index >= CardField.level.index;
 
@@ -69,9 +76,17 @@ enum CardField {
       ? ability
           ? 'character.mechanical.ability_scores.$key'
           : 'character.mechanical.$key'
-      : 'character.$key';
+      : storyExtra
+          ? 'character.extensions.story.$key'
+          : 'character.$key';
+
+  /// The longest story field kept, in characters.
+  static const maxStoryLength = 2000;
 
   static const story = [name, description, aliases, goals, personality];
+
+  /// The story fields kept in the card's extensions.
+  static const storyExtras = [background, speechStyle];
   static const mechanics = [
     level,
     armorClass,
@@ -89,6 +104,13 @@ enum CardField {
     wisdom,
     charisma,
   ];
+
+  /// The fields the editor shows: the story fields and, in a rules
+  /// campaign, the mechanics; in a [narrative] one, the extra story fields
+  /// instead.
+  static List<CardField> editable({required bool narrative}) => narrative
+      ? const [...story, ...storyExtras]
+      : const [...story, ...mechanics, ...abilities];
 }
 
 /// Edits one character card for a campaign slot.
@@ -97,24 +119,46 @@ enum CardField {
 /// generated, the last [card] the player saved, and the unsaved draft in the
 /// form. [undo] discards the draft, [reload] returns to the original, and
 /// [save] checks the draft and, when it is valid, makes it the saved card.
+///
+/// With [narrative], for a campaign with no game mechanics, the editor
+/// neither shows nor checks the card's mechanics, and keeps whatever
+/// mechanics the card has exactly as they are, so the character still has
+/// them in a rules campaign. It edits the extra story fields instead.
 class CharacterCardEditor extends ChangeNotifier {
-  CharacterCardEditor({required CharacterCard card, required this.slot})
+  CharacterCardEditor(
+      {required CharacterCard card, required this.slot, this.narrative = false})
       : _original = _copy(card) {
     _saved = _original;
     _loadDraft(_saved);
   }
 
   /// A new, blank character for [slot], for a player who types one in.
-  factory CharacterCardEditor.blank(CharacterRole slot) => CharacterCardEditor(
-      card: CharacterCard(character: {
-        'name': '',
-        'role': slot.wire,
-        'description': '',
-      }),
-      slot: slot);
+  factory CharacterCardEditor.blank(CharacterRole slot,
+          {bool narrative = false}) =>
+      CharacterCardEditor(
+          card: CharacterCard(character: {
+            'name': '',
+            'role': slot.wire,
+            'description': '',
+          }),
+          slot: slot,
+          narrative: narrative);
 
   /// The slot the character is for; its role must match.
   final CharacterRole slot;
+
+  /// Whether the character is edited for a campaign with no game mechanics.
+  final bool narrative;
+
+  /// The fields this editor shows (see [CardField.editable]).
+  List<CardField> get editable => CardField.editable(narrative: narrative);
+
+  /// The saved card's diagnostics the player is shown: in a [narrative]
+  /// editor, none about the mechanics, which the campaign does not use.
+  List<CardDiagnostic> get diagnostics => [
+        for (final diagnostic in _saved.diagnostics)
+          if (!narrative || !diagnostic.isMechanical) diagnostic,
+      ];
 
   CharacterCard _original;
   late CharacterCard _saved;
@@ -226,6 +270,16 @@ class CharacterCardEditor extends ChangeNotifier {
       result[CardField.name] = 'Enter a character name.';
     } else if (name.length > 200) {
       result[CardField.name] = 'Use 200 characters or fewer.';
+    }
+    if (narrative) {
+      // The mechanics are kept as they are, so none is checked.
+      for (final field in CardField.storyExtras) {
+        if (text(field).trim().length > CardField.maxStoryLength) {
+          result[field] =
+              'Use ${CardField.maxStoryLength} characters or fewer.';
+        }
+      }
+      return result;
     }
     if (text(CardField.hitDice).trim().length > 50) {
       result[CardField.hitDice] = 'Use 50 characters or fewer.';
@@ -365,6 +419,7 @@ class CharacterCardEditor extends ChangeNotifier {
     final character = card.character;
     final mechanical = jsonMap(character['mechanical']);
     final abilities = jsonMap(mechanical['ability_scores']);
+    final story = jsonMap(jsonMap(character['extensions'])['story']);
     final name = card.name;
     return (
       fields: {
@@ -381,6 +436,11 @@ class CharacterCardEditor extends ChangeNotifier {
           field: mechanical[field.key]?.toString() ?? '',
         for (final field in CardField.abilities)
           field: abilities[field.key]?.toString() ?? '',
+        for (final field in CardField.storyExtras)
+          field: switch (story[field.key]) {
+            final String value => value,
+            _ => '',
+          },
       },
       role: card.hasAmbiguousRole
           ? null
@@ -399,6 +459,11 @@ class CharacterCardEditor extends ChangeNotifier {
       CardField.personality
     ]) {
       character[field.key] = _list(text(field), field);
+    }
+    if (narrative) {
+      _writeStory(character);
+      // The card's mechanics are kept exactly as they are.
+      return character;
     }
     final hadMechanics = character['mechanical'] is Map;
     final mechanical =
@@ -425,6 +490,31 @@ class CharacterCardEditor extends ChangeNotifier {
       character['mechanical'] = mechanical;
     }
     return character;
+  }
+
+  /// Puts the extra story fields in [character]'s `extensions.story`,
+  /// leaving out the empty ones, and the rest of its extensions as they are.
+  void _writeStory(Map<String, dynamic> character) {
+    final hadExtensions = character['extensions'] is Map;
+    final extensions =
+        Map<String, dynamic>.from(jsonMap(character['extensions']));
+    final story = Map<String, dynamic>.from(jsonMap(extensions['story']));
+    for (final field in CardField.storyExtras) {
+      final value = text(field).trim();
+      if (value.isEmpty) {
+        story.remove(field.key);
+      } else {
+        story[field.key] = value;
+      }
+    }
+    if (story.isEmpty) {
+      extensions.remove('story');
+    } else {
+      extensions['story'] = story;
+    }
+    if (hadExtensions || extensions.isNotEmpty) {
+      character['extensions'] = extensions;
+    }
   }
 
   /// Whether the saved [character] answers diagnostic [d] from the original.

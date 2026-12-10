@@ -235,6 +235,8 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// is also asked to report contradictions (see `continuityWarnings`).
 /// [cast], the campaign's other NPCs (see `castText`), goes in the scene
 /// context before the known facts; it is the device's own too.
+/// [storyDetails], the characters' backgrounds and speech styles (see
+/// `storyDetailsText`), goes after the cast, the same way.
 ///
 /// With [narrative], the campaign is played with no game mechanics (see
 /// [PlayStyle]): [narrativeInstructions] take the rules layer's place, and
@@ -251,6 +253,7 @@ LoadedCampaignContext loadCampaignContext({
   String mechanics = '',
   bool campaignFacts = false,
   String cast = '',
+  String storyDetails = '',
   String knownFacts = '',
   bool continuity = false,
   bool narrative = false,
@@ -268,6 +271,7 @@ LoadedCampaignContext loadCampaignContext({
     if (scene != null) 'Scene: ${scene.title}\nObjective: ${scene.objective}',
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
     if (cast.isNotEmpty) cast,
+    if (storyDetails.isNotEmpty) storyDetails,
     if (knownFacts.isNotEmpty) knownFacts,
   ].join('\n');
   final instructions = ProtectedInstructions(

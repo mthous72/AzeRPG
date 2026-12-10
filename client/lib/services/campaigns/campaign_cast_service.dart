@@ -1,5 +1,5 @@
 import '../../engine/engine.dart'
-    show EngineValueError, MechanicalState, maxCampaignNpcs;
+    show EngineValueError, MechanicalState, PlayStyle, maxCampaignNpcs;
 import '../character_generator.dart';
 import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
@@ -44,7 +44,12 @@ class CampaignCast {
     required this.primaryNpcName,
     this.members = const [],
     this.candidates = const [],
+    this.narrative = false,
   });
+
+  /// Whether the campaign is played with no game mechanics: its NPCs show
+  /// no hit points and are edited without them.
+  final bool narrative;
 
   /// The primary NPC's name, or '' when it cannot be found.
   final String primaryNpcName;
@@ -88,12 +93,13 @@ class CampaignCastService {
         if (row['id'] case final String id) id: row,
     };
     final primary = byId[campaign['primary_npc_id']];
+    final narrative = campaignPlayStyle(campaign) == PlayStyle.narrative;
     final members = <CastNpc>[];
     for (final id in additionalNpcIds(campaign)) {
       final row = byId[id];
       if (row == null || row['role'] != CharacterRole.npc.wire) continue;
       members.add(CastNpc(SavedCharacter(row),
-          status: await _status(campaignId, id, row)));
+          status: narrative ? null : await _status(campaignId, id, row)));
     }
     final taken = {
       campaign['user_character_id'],
@@ -113,6 +119,7 @@ class CampaignCastService {
       primaryNpcName: jsonText(primary?['name']),
       members: members,
       candidates: candidates,
+      narrative: narrative,
     );
   }
 

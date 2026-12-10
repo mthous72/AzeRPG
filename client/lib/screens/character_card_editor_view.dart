@@ -8,7 +8,8 @@ import '../services/characters/character_card_editor.dart';
 
 /// The form for a [CharacterCardEditor], with the card's diagnostics,
 /// source and preserved data beside it on wide screens and below it on
-/// narrow ones.
+/// narrow ones. A narrative editor shows no game statistics: its form has
+/// more room for the story fields instead.
 class CharacterCardEditorView extends StatelessWidget {
   const CharacterCardEditorView(
       {required this.editor, this.enabled = true, super.key});
@@ -26,7 +27,10 @@ class CharacterCardEditorView extends StatelessWidget {
         listenable: editor,
         builder: (context, _) => LayoutBuilder(builder: (context, size) {
           final form = _EditorForm(editor: editor, enabled: enabled);
-          final details = _CardDetails(card: editor.card);
+          final details = _CardDetails(
+              card: editor.card,
+              diagnostics: editor.diagnostics,
+              narrative: editor.narrative);
           if (size.maxWidth >= wideLayout) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,6 +106,8 @@ class _EditorForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final roleError = editor.visibleRoleError;
+    // Story play has more room for the story fields.
+    final long = editor.narrative ? 8 : 4;
     final status = editor.isDirty
         ? 'Unsaved changes'
         : editor.hasSavedEdits
@@ -154,18 +160,27 @@ class _EditorForm extends StatelessWidget {
             ],
           ),
         ),
-        _field(CardField.description, maxLines: 4),
+        _field(CardField.description, maxLines: long),
         _field(CardField.aliases, helper: 'Separate with commas.'),
-        _field(CardField.goals, helper: 'One per line.', maxLines: 4),
-        _field(CardField.personality, helper: 'One per line.', maxLines: 4),
-        const _Heading('Mechanics'),
-        const Text('Leave a field blank if the card does not use it.'),
-        const SizedBox(height: 8),
-        _numbers(CardField.mechanics),
-        const _Heading('Ability scores'),
-        const Text('Enter all six scores, or none.'),
-        const SizedBox(height: 8),
-        _numbers(CardField.abilities),
+        _field(CardField.goals, helper: 'One per line.', maxLines: long),
+        _field(CardField.personality, helper: 'One per line.', maxLines: long),
+        if (editor.narrative) ...[
+          _field(CardField.background,
+              helper: 'Where they come from and what shaped them.',
+              maxLines: long),
+          _field(CardField.speechStyle,
+              helper: 'How they talk: tone, habits, favourite words.',
+              maxLines: 3),
+        ] else ...[
+          const _Heading('Mechanics'),
+          const Text('Leave a field blank if the card does not use it.'),
+          const SizedBox(height: 8),
+          _numbers(CardField.mechanics),
+          const _Heading('Ability scores'),
+          const Text('Enter all six scores, or none.'),
+          const SizedBox(height: 8),
+          _numbers(CardField.abilities),
+        ],
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.tonal(
             onPressed: enabled && editor.isDirty ? editor.save : null,
@@ -260,8 +275,16 @@ class _SuggestionTile extends StatelessWidget {
 /// What the card says about itself: problems found, where it came from,
 /// and data kept that the form does not edit.
 class _CardDetails extends StatelessWidget {
-  const _CardDetails({required this.card});
+  const _CardDetails(
+      {required this.card, required this.diagnostics, required this.narrative});
   final CharacterCard card;
+
+  /// The diagnostics the player is shown (see
+  /// [CharacterCardEditor.diagnostics]).
+  final List<CardDiagnostic> diagnostics;
+
+  /// Hides the mechanics, and the story fields the form already edits.
+  final bool narrative;
 
   static const _editedMechanics = {
     'ability_scores',
@@ -293,12 +316,14 @@ class _CardDetails extends StatelessWidget {
     return [
       if (extensions is Map)
         for (final entry in extensions.entries)
-          if (entry.value is Map && (entry.value as Map).isNotEmpty)
+          if (narrative && entry.key == 'story')
+            ...const <(String, Object?)>[]
+          else if (entry.value is Map && (entry.value as Map).isNotEmpty)
             for (final inner in (entry.value as Map).entries)
               ('${entry.key}.${inner.key}', inner.value)
           else if (!_isEmpty(entry.value))
             (entry.key.toString(), entry.value),
-      if (mechanical is Map)
+      if (mechanical is Map && !narrative)
         for (final entry in mechanical.entries)
           if (!_editedMechanics.contains(entry.key) && !_isEmpty(entry.value))
             ('mechanical.${entry.key}', entry.value),
@@ -315,8 +340,8 @@ class _CardDetails extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const _Heading('Diagnostics'),
-        if (card.diagnostics.isEmpty) const Text('No problems found.'),
-        for (final diagnostic in card.diagnostics)
+        if (diagnostics.isEmpty) const Text('No problems found.'),
+        for (final diagnostic in diagnostics)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(

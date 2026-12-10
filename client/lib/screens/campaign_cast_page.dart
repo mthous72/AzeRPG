@@ -96,6 +96,7 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
                 role: CharacterRole.npc,
                 generator: widget.cast.generator,
                 repairer: widget.cast.repairer,
+                narrative: _view?.narrative ?? false,
                 title: 'New NPC',
                 attachLabel: 'Add to campaign')));
     if (character == null || !mounted) return;
@@ -112,6 +113,7 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
                 generator: widget.cast.generator,
                 repairer: widget.cast.repairer,
                 initial: member.character.json,
+                narrative: _view?.narrative ?? false,
                 title: 'Edit ${member.name}',
                 attachLabel: 'Save character')));
     if (saved != null && mounted) await _load();

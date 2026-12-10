@@ -50,52 +50,65 @@ abstract interface class CardRepairer {
     required List<CardDiagnostic> diagnostics,
     required Map<CardField, String> warnings,
     required CharacterRole slot,
+    bool narrative = false,
   });
 }
 
-/// The instructions that ask for fixes, naming each field the editor has.
-final String cardRepairInstructions = [
-  'You repair tabletop roleplaying character cards. You are given a card\'s fields and the problems found in it. '
-      'Propose a value only for a field that is missing, wrong, conflicting or out of range, and keep the card\'s own facts: '
-      'never invent a different character.',
-  'Return only JSON: {"proposals": [{"field": "<field>", "value": <value>, "reason": "<one short sentence>"}]}. '
-      'Use {"proposals": []} when nothing needs fixing. Propose at most $maxRepairSuggestions.',
-  'The fields are:',
-  for (final field in CardField.values) '- ${field.key}: ${_describe(field)}',
-].join('\n');
+/// The instructions that ask for fixes in a rules campaign, naming each
+/// field the editor has there.
+final String cardRepairInstructions =
+    cardRepairInstructionsFor(CardField.editable(narrative: false));
+
+/// The instructions that ask for fixes to [fields] only.
+String cardRepairInstructionsFor(Iterable<CardField> fields) => [
+      'You repair tabletop roleplaying character cards. You are given a card\'s fields and the problems found in it. '
+          'Propose a value only for a field that is missing, wrong, conflicting or out of range, and keep the card\'s own facts: '
+          'never invent a different character.',
+      'Return only JSON: {"proposals": [{"field": "<field>", "value": <value>, "reason": "<one short sentence>"}]}. '
+          'Use {"proposals": []} when nothing needs fixing. Propose at most $maxRepairSuggestions.',
+      'The fields are:',
+      for (final field in fields) '- ${field.key}: ${_describe(field)}',
+    ].join('\n');
 
 String _describe(CardField field) => switch (field.kind) {
-      CardFieldKind.text => field == CardField.hitDice
-          ? 'text, such as "3d8", at most 50 characters'
-          : field == CardField.name
-              ? 'text, at most 200 characters'
-              : 'text',
+      CardFieldKind.text => switch (field) {
+          CardField.hitDice => 'text, such as "3d8", at most 50 characters',
+          CardField.name => 'text, at most 200 characters',
+          CardField.background =>
+            'text: where the character comes from and what shaped them',
+          CardField.speechStyle => 'text: how the character talks',
+          _ => 'text',
+        },
       CardFieldKind.list => 'a list of short strings',
       CardFieldKind.number => field.max == null
           ? 'a whole number, ${field.min} or more'
           : 'a whole number from ${field.min} to ${field.max}',
     };
 
-/// The user message that gives the model the card and its problems.
+/// The user message that gives the model the card and its problems. For a
+/// [narrative] campaign it holds no mechanics and no problem with them.
 String cardRepairMessage({
   required Map<CardField, String> fields,
   required List<CardDiagnostic> diagnostics,
   required Map<CardField, String> warnings,
   required CharacterRole slot,
+  bool narrative = false,
 }) =>
     jsonEncode({
       'role': slot == CharacterRole.user
           ? 'the player character'
           : 'a non-player character',
       'fields': {
-        for (final field in CardField.values) field.key: fields[field] ?? '',
+        for (final field in CardField.editable(narrative: narrative))
+          field.key: fields[field] ?? '',
       },
       'problems': [
         for (final diagnostic in diagnostics)
-          {
-            if (diagnostic.fieldPath case final path?) 'field': path,
-            'problem': diagnostic.message ?? diagnostic.code ?? 'problem',
-          },
+          if (!narrative || !diagnostic.isMechanical)
+            {
+              if (diagnostic.fieldPath case final path?) 'field': path,
+              'problem': diagnostic.message ?? diagnostic.code ?? 'problem',
+            },
         for (final entry in warnings.entries)
           {'field': entry.key.key, 'problem': entry.value},
       ],
@@ -106,10 +119,12 @@ String cardRepairMessage({
 ///
 /// A fix for an unknown field, with a value the field cannot hold, for a
 /// field already proposed, or that leaves the field as it is, is left
-/// out. Throws a [FormatException] when the reply is not the JSON asked
-/// for.
+/// out, as is one for a field the editor does not show (see
+/// [CardField.editable]). Throws a [FormatException] when the reply is not
+/// the JSON asked for.
 List<CardRepairSuggestion> parseCardRepair(
-    String reply, Map<CardField, String> current) {
+    String reply, Map<CardField, String> current,
+    {bool narrative = false}) {
   final Object? decoded;
   try {
     decoded = jsonDecode(CharacterImportService.stripCodeFence(reply));
@@ -120,7 +135,10 @@ List<CardRepairSuggestion> parseCardRepair(
     {'proposals': final List<dynamic> list} => list,
     _ => throw const FormatException('The repair reply has no proposals'),
   };
-  final byKey = {for (final field in CardField.values) field.key: field};
+  final byKey = {
+    for (final field in CardField.editable(narrative: narrative))
+      field.key: field
+  };
   final seen = <CardField>{};
   final suggestions = <CardRepairSuggestion>[];
   for (final proposal in proposals) {
@@ -179,6 +197,9 @@ String? _value(CardField field, Object? raw) {
       final limit = switch (field) {
         CardField.name => 200,
         CardField.hitDice => 50,
+        CardField.background ||
+        CardField.speechStyle =>
+          CardField.maxStoryLength,
         _ => null,
       };
       if (limit != null && text.length > limit) return null;
@@ -199,15 +220,18 @@ class OpenRouterCardRepairer implements CardRepairer {
     required List<CardDiagnostic> diagnostics,
     required Map<CardField, String> warnings,
     required CharacterRole slot,
+    bool narrative = false,
   }) async {
     final reply = await _client.generate(
-      systemPrompt: cardRepairInstructions,
+      systemPrompt:
+          cardRepairInstructionsFor(CardField.editable(narrative: narrative)),
       userMessage: cardRepairMessage(
           fields: fields,
           diagnostics: diagnostics,
           warnings: warnings,
-          slot: slot),
+          slot: slot,
+          narrative: narrative),
     );
-    return parseCardRepair(reply, fields);
+    return parseCardRepair(reply, fields, narrative: narrative);
   }
 }

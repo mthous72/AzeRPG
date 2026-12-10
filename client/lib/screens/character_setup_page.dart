@@ -26,6 +26,7 @@ class CharacterSetupPage extends StatefulWidget {
       this.title,
       this.attachLabel = 'Attach character',
       this.repairer,
+      this.narrative = false,
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
@@ -47,6 +48,10 @@ class CharacterSetupPage extends StatefulWidget {
   /// Proposes fixes for the card with a language model. Null hides
   /// "Suggest fixes", as in offline mode.
   final CardRepairer? repairer;
+
+  /// For a campaign with no game mechanics: the editor hides and keeps the
+  /// card's mechanics (see [CharacterCardEditor.narrative]).
+  final bool narrative;
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }
@@ -55,8 +60,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   late final CharacterCardEditor _editor = switch (widget.initial) {
     final character? => CharacterCardEditor(
         card: CharacterCard(character: Map<String, dynamic>.from(character)),
-        slot: widget.role),
-    null => CharacterCardEditor.blank(widget.role),
+        slot: widget.role,
+        narrative: widget.narrative),
+    null => CharacterCardEditor.blank(widget.role, narrative: widget.narrative),
   };
   bool _busy = false;
   String? _error;
@@ -142,6 +148,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         final suggestions = await repairer.suggest(
           fields: _editor.fields,
           diagnostics: _editor.card.diagnostics,
+          narrative: widget.narrative,
           warnings: _editor.warnings,
           slot: widget.role,
         );
@@ -226,7 +233,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       return;
     }
     switch (CharacterImportService.checkAttach(
-        card: _editor.card, role: widget.role)) {
+        card: _editor.card, role: widget.role, narrative: widget.narrative)) {
       case AttachBlocked(:final message):
         setState(() => _error = message);
       case AttachReady(:final character):

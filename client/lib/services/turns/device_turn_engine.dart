@@ -122,6 +122,14 @@ class DeviceTurnEngine {
             campaignFacts: true,
             cast: castText([for (final other in cast) other.member],
                 scene: position?.scene, beat: position?.beat),
+            storyDetails: storyDetailsText([
+              for (final id in [
+                campaign.userCharacterId,
+                campaign.primaryNpcId,
+                for (final other in cast) other.character.id,
+              ])
+                storyDetailsOf(await _store.character(id)),
+            ]),
             knownFacts: knownFactsText(
                 await _store.engineState.campaignFacts(campaign.id, env: env),
                 _names([user, npc, for (final other in cast) other.character])),
