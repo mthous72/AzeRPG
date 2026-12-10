@@ -52,6 +52,13 @@ void main() {
       expect(_services(ProviderMode.offline).cardRepairer, isNull);
       expect(_services(ProviderMode.direct).cardRepairer, isNotNull);
     });
+
+    test('changes a campaign model only in direct mode (#334)', () {
+      expect(
+          _services(ProviderMode.offline).campaignModelSettingsService, isNull);
+      expect(_services(ProviderMode.direct).campaignModelSettingsService,
+          isNotNull);
+    });
   });
 
   testWidgets('the app hands its services to the home page', (tester) async {

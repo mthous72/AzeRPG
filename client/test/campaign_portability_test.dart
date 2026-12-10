@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:azerpg_client/engine/engine.dart' as engine;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_database_io.dart' as native;
@@ -522,6 +523,49 @@ void main() {
       expect((await desktop.listCampaignItems('snapshots', 'c1')).length, 2);
       expect(desktop.tables['recaps']!['c1']!['summary'], 'Recap of 2 turns');
       expect(desktop.tables['campaigns']!['c1']!['title'], 'Marsh Lights');
+    });
+
+    test('a changed model travels with the campaign; merge keeps the device\'s',
+        () async {
+      const changed = CampaignModelSettings(
+          model: 'anthropic/claude-3.5-sonnet',
+          temperature: 1.1,
+          maxOutputTokens: 1024);
+      await CampaignModelSettingsService(phone).set('c1', changed);
+      Map<String, dynamic>? model(Map<String, dynamic> campaign) =>
+          (campaign['prompt_settings'] as Map)['model_settings']
+              as Map<String, dynamic>?;
+      final expected = changed.toJson();
+
+      // Replace.
+      await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
+      await importTo(desktop, await exportPhone(),
+          choices: {'c1': ImportChoice.replace});
+      expect(model(desktop.tables['campaigns']!['c1']!), expected);
+      expect(
+          (desktop.tables['campaigns']!['c1']!['prompt_settings']
+              as Map)['tone'],
+          'eerie');
+
+      // Keep both.
+      final other = MemoryDatabase();
+      await seedCampaign(other, 'c1', turns: 3, prefix: 'desk');
+      await importTo(other, await exportPhone(),
+          choices: {'c1': ImportChoice.newCopy});
+      final copy =
+          other.tables['campaigns']!.values.singleWhere((c) => c['id'] != 'c1');
+      expect(model(copy), expected);
+      expect(model(other.tables['campaigns']!['c1']!), isNull);
+
+      // Merge keeps the device's campaign details, its model included.
+      final earlier = MemoryDatabase();
+      await seedCampaign(earlier, 'c1', turns: 1);
+      await seedCampaign(phone, 'c1', turns: 3);
+      await CampaignModelSettingsService(phone).set('c1', changed);
+      await importTo(earlier, await exportPhone(),
+          choices: {'c1': ImportChoice.merge});
+      expect(await earlier.listCampaignItems('turns', 'c1'), hasLength(3));
+      expect(model(earlier.tables['campaigns']!['c1']!), isNull);
     });
 
     test('export all moves several campaigns at once', () async {

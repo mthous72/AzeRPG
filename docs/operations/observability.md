@@ -17,6 +17,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `request_id` | The ID made on the device for this turn. |
 | `operation` | `turn`. |
 | `provider_mode` | `direct` or `offline`. |
+| `model` | The model the turn asked for, in direct mode. Empty offline and for a replayed turn. |
 | `outcome` | `ok`, `error`, `timeout` (the stream went quiet for longer than the idle timeout) or `cancelled` (the page stopped listening: the player pressed Cancel, left, or the page's own time limit ran out). |
 | `category` | Empty when `outcome` is `ok`; see [Categories](#categories). |
 | `http_status` | OpenRouter's status in direct mode, if one arrived. |
@@ -36,6 +37,19 @@ One per turn, in both provider modes, logged when the turn ends.
 | `mechanical_rejected` | How many hit point and condition proposals the engine refused. The turn is saved all the same. |
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
+
+## `campaign_model_changed`
+
+One each time the player changes a campaign's model settings from the play screen's **Model** button (#334). A Save that changes nothing logs nothing. The change applies from the campaign's next turn, whose `turn_stream` event names the new `model`.
+
+| Field | Meaning |
+|---|---|
+| `model` | The model the campaign now uses, with the default filled in when the field is blank. |
+| `previous_model` | The model it used before, the same way. |
+| `temperature` | The temperature it now uses, with the default filled in. |
+| `max_output_tokens` | The maximum output tokens it now uses, with the default filled in. |
+
+It has no request ID and no campaign ID.
 
 ## Categories
 
@@ -101,7 +115,7 @@ Events are built only from fixed field names, numbers and the categories above. 
 
 String fields are cut to 300 characters. `client/test/client_diagnostics_test.dart` checks that no key, player input, narration or campaign ID reaches the output.
 
-When adding a log line, log a fixed event name and numbers or categories. Never pass text that came from the player, the model or a card.
+When adding a log line, log a fixed event name and numbers or categories. Never pass text that came from the player, the model or a card. Model IDs, such as `openai/gpt-4o-mini`, are identifiers from OpenRouter's list and may be logged; text a model wrote never is.
 
 ## Crash reports
 
@@ -114,11 +128,11 @@ The app keeps a report of each uncaught error on the device (`client/lib/service
 
 ## Turn events on the device
 
-A release build has no service to receive `dart:developer`'s log, so the app also keeps the latest `turn_stream` events on the device (#310, `client/lib/services/crash/turn_events.dart`).
+A release build has no service to receive `dart:developer`'s log, so the app also keeps the latest `turn_stream` and `campaign_model_changed` events on the device (#310, #334, `client/lib/services/crash/turn_events.dart`).
 
 - Each is the record the logger writes, already redacted, with the time it was kept added. No other event or message is kept.
 - The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.
-- Nothing is sent anywhere. The **Turn events** screen, from the home screen, lists them by outcome and category; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
+- Nothing is sent anywhere. The **Turn events** screen, from the home screen, lists turns by outcome and category, and model changes as "Model changed" with the new model; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
 
 ## Retention
 
@@ -131,7 +145,7 @@ There is no telemetry, so review what players and testers share: a request ID wi
 1. **Error mix.** Group the reported `category` values:
    - `provider_auth` or `provider_payment_required` mean keys or credit, usually a player-side fix.
    - `provider_unavailable`, `provider_timeout` and `provider_network` point to OpenRouter or the network. Check OpenRouter's status before changing anything.
-   - `model_invalid_output` or `model_invalid_update`: note the campaign's model. Some models follow the output contract poorly.
+   - `model_invalid_output` or `model_invalid_update`: the turn's `model` field names the model. Some models follow the output contract poorly.
    - Any `client_unexpected`, `turn_failed` or crash report: a bug. Open an issue with the `request_id` or report, and `error_type`.
 2. **Rejected proposals.** High `*_rejected` counts for one model mean it handles the turn contract poorly.
 3. **Cancelled turns.** Many `cancelled` outcomes mean players are leaving mid-reply, which often follows slow responses.

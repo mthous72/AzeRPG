@@ -76,6 +76,22 @@ void main() {
       expect(await store.load(), isEmpty);
     });
 
+    test('keeps model changes with the turns (#334)', () async {
+      await store.record(turnRecord(1));
+      await store.record(const DiagnosticRecord('info', {
+        'level': 'info',
+        'logger': 'azerpg.client',
+        'event': campaignModelChangedEvent,
+        'model': 'anthropic/claude-3.5-sonnet',
+        'previous_model': 'openai/gpt-4o-mini',
+      }));
+
+      final events = await store.load();
+      expect([for (final e in events) e['event']],
+          [campaignModelChangedEvent, keptTurnEvent]);
+      expect(events.first['model'], 'anthropic/claude-3.5-sonnet');
+    });
+
     test('clears every event', () async {
       await store.record(turnRecord(1));
 
@@ -205,6 +221,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(storage.values[TurnEventStore.key], '[]');
       expect(find.byKey(const Key('turn-events-none')), findsOneWidget);
+    });
+
+    testWidgets('shows a model change without a request ID (#334)',
+        (tester) async {
+      storage.values[TurnEventStore.key] = jsonEncode([
+        {
+          'time': '2026-12-10T09:31:00.000Z',
+          'event': campaignModelChangedEvent,
+          'model': 'anthropic/claude-3.5-sonnet',
+          'previous_model': 'openai/gpt-4o-mini',
+        },
+      ]);
+      await open(tester);
+
+      expect(find.text('Model changed · anthropic/claude-3.5-sonnet'),
+          findsOneWidget);
+      expect(find.text('2026-12-10T09:31:00.000Z'), findsOneWidget);
+      expect(find.textContaining('null'), findsNothing);
     });
 
     testWidgets('opens from the home screen', (tester) async {
