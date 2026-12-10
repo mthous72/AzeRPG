@@ -26,7 +26,7 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 
 ## Open-book frame
 
-`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings, OpenRouter settings and the Places pages (`PlacesPage`, `PlaceDetailsPage` and `JournalEntryPage`, #349) use it.
+`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings, OpenRouter settings and the Places pages (`PlacesPage`, `PlaceDetailsPage` and `JournalEntryPage`, #349) and the map page (`MapPage`, #350) use it.
 
 - Use `OpenBook.pages(left: ..., right: ...)` for list and details, or any two facing pages. Use `OpenBook.flow(children: ...)` for one column; it starts the right page at `splitAt` (default: half the children).
 - At 720 logical pixels of width or more the book is a two-page spread; below that it is one page with the spine at the left, and `right` follows `left`. Read the layout with `OpenBook.layoutOf(context)` when page content must adapt.
@@ -36,6 +36,7 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 - The ribbon bookmark (tooltip `Back`, or `Close` for full-screen dialogs), Esc and Android back all call `Navigator.maybePop`, so guard leaving a screen with `PopScope`. With a text field focused, the first Esc only leaves the field.
 - Dialogs and bottom sheets get the parchment-slip look from the theme (`dialogTheme`, `bottomSheetTheme`). Don't style them per screen.
 - The book owns page scrolling: pass widgets, not a `ListView`. Each page scrolls on its own inside the fixed frame.
+- Use `OpenBook.canvas(canvas: ..., left: ...)` for a page that pans or zooms, such as the map (#350). The canvas is never put in a scroll view. In a spread it fills the right page and `left` scrolls on the left page; on one page the heading and `left` sit above it and scroll on their own past 40% of the page.
 - The book keeps its own `Scaffold`, so `ScaffoldMessenger` snack bars and the keyboard inset still work.
 
 ## Rules for later M7 work

@@ -38,12 +38,14 @@ void main() {
     String kind = LocationKind.other,
     Location? parent,
     List<Map<String, dynamic>> links = const [],
+    (double, double)? at,
   }) async {
     saved++;
     final place = Location.validate({
       'id': placeId(saved),
       'name': name,
       'kind': kind,
+      if (at != null) 'position': {'x': at.$1, 'y': at.$2},
       'source': LocationSource.card,
       'visibility': visible ? 'player' : 'director',
       'discovery': discovery,
@@ -67,19 +69,32 @@ void main() {
         if (place != null) 'location_id': place.id,
       });
 
-  List<String> names(PlacesView view) =>
-      [for (final item in view.places) item.place.name];
+  List<String> names(PlacesView view) => [
+        for (final item in view.places) item.place.name,
+      ];
 
   group('list', () {
     test('an unknown campaign is reported', () async {
       await expectLater(
-          places.load('no-such-campaign'),
-          throwsA(isA<PlacesException>().having((error) => error.code, 'code',
-              PlacesException.campaignNotFound)));
+        places.load('no-such-campaign'),
+        throwsA(
+          isA<PlacesException>().having(
+            (error) => error.code,
+            'code',
+            PlacesException.campaignNotFound,
+          ),
+        ),
+      );
       await expectLater(
-          places.details('no-such-campaign', placeId(1)),
-          throwsA(isA<PlacesException>().having((error) => error.code, 'code',
-              PlacesException.campaignNotFound)));
+        places.details('no-such-campaign', placeId(1)),
+        throwsA(
+          isA<PlacesException>().having(
+            (error) => error.code,
+            'code',
+            PlacesException.campaignNotFound,
+          ),
+        ),
+      );
     });
 
     test('no places gives an empty list', () async {
@@ -110,28 +125,37 @@ void main() {
 
       expect(names(view), ['Town', 'Inn', 'Mill', 'Coast', 'Cove']);
       expect([for (final item in view.places) item.depth], [0, 1, 1, 0, 1]);
-      expect([for (final item in view.places) item.parentName],
-          [null, 'Town', 'Town', null, 'Coast']);
+      expect(
+        [for (final item in view.places) item.parentName],
+        [null, 'Town', 'Town', null, 'Coast'],
+      );
     });
 
-    test('a place under a hidden one is listed under the nearest shown one',
-        () async {
-      final town = await savePlace('Town');
-      final keep = await savePlace('Keep', visible: false, parent: town);
-      await savePlace('Cellar', parent: keep);
-      final tower = await savePlace('Tower', visible: false);
-      await savePlace('Attic', parent: tower);
+    test(
+      'a place under a hidden one is listed under the nearest shown one',
+      () async {
+        final town = await savePlace('Town');
+        final keep = await savePlace('Keep', visible: false, parent: town);
+        await savePlace('Cellar', parent: keep);
+        final tower = await savePlace('Tower', visible: false);
+        await savePlace('Attic', parent: tower);
 
-      final view = await places.load(campaignId);
-      expect(names(view), ['Town', 'Cellar', 'Attic']);
-      expect([for (final item in view.places) item.depth], [0, 1, 0]);
-      expect([for (final item in view.places) item.parentName],
-          [null, 'Town', null]);
+        final view = await places.load(campaignId);
+        expect(names(view), ['Town', 'Cellar', 'Attic']);
+        expect([for (final item in view.places) item.depth], [0, 1, 0]);
+        expect(
+          [for (final item in view.places) item.parentName],
+          [null, 'Town', null],
+        );
 
-      final director = await places.load(campaignId, director: true);
-      expect(names(director), ['Town', 'Keep', 'Cellar', 'Tower', 'Attic']);
-      expect([for (final item in director.places) item.depth], [0, 1, 2, 0, 1]);
-    });
+        final director = await places.load(campaignId, director: true);
+        expect(names(director), ['Town', 'Keep', 'Cellar', 'Tower', 'Attic']);
+        expect(
+          [for (final item in director.places) item.depth],
+          [0, 1, 2, 0, 1],
+        );
+      },
+    );
 
     test('the current place is the latest turn\'s, when shown', () async {
       final harbour = await savePlace('Harbour');
@@ -159,25 +183,35 @@ void main() {
       expect(view.grouped, isFalse);
       expect(names(view), ['Town', 'Inn', 'town']);
       expect([for (final item in view.places) item.depth], [0, 0, 0]);
-      expect([for (final item in view.places) item.parentName],
-          everyElement(isNull));
+      expect([
+        for (final item in view.places) item.parentName,
+      ], everyElement(isNull));
     });
   });
 
   group('details', () {
-    test('a hidden place is not known to the player; an unknown ID to anyone',
-        () async {
-      final vault = await savePlace('Vault', visible: false);
+    test(
+      'a hidden place is not known to the player; an unknown ID to anyone',
+      () async {
+        final vault = await savePlace('Vault', visible: false);
 
-      expect(await places.details(campaignId, vault.id), isNull);
-      expect(
-          (await places.details(campaignId, vault.id, director: true))!
+        expect(await places.details(campaignId, vault.id), isNull);
+        expect(
+          (await places.details(
+            campaignId,
+            vault.id,
+            director: true,
+          ))!
               .place
               .name,
-          'Vault');
-      expect(await places.details(campaignId, placeId(99), director: true),
-          isNull);
-    });
+          'Vault',
+        );
+        expect(
+          await places.details(campaignId, placeId(99), director: true),
+          isNull,
+        );
+      },
+    );
 
     test('inside and contains name only shown places', () async {
       final coast = await savePlace('Coast');
@@ -188,26 +222,38 @@ void main() {
 
       final details = (await places.details(campaignId, town.id))!;
       expect([for (final place in details.inside) place.name], ['Coast']);
-      expect([for (final place in details.contains) place.name],
-          ['Cellar', 'Inn']);
+      expect(
+        [for (final place in details.contains) place.name],
+        ['Cellar', 'Inn'],
+      );
 
       final inCellar = (await places.details(campaignId, cellar.id))!;
       expect(
-          [for (final place in inCellar.inside) place.name], ['Town', 'Coast']);
+        [for (final place in inCellar.inside) place.name],
+        ['Town', 'Coast'],
+      );
 
-      final forDirector =
-          (await places.details(campaignId, town.id, director: true))!;
-      expect([for (final place in forDirector.contains) place.name],
-          ['Keep', 'Inn']);
+      final forDirector = (await places.details(
+        campaignId,
+        town.id,
+        director: true,
+      ))!;
+      expect(
+        [for (final place in forDirector.contains) place.name],
+        ['Keep', 'Inn'],
+      );
     });
 
     test('routes read from either end, and skip hidden places', () async {
       final mill = await savePlace('Mill');
       final vault = await savePlace('Vault', visible: false);
-      final village = await savePlace('Village', links: [
-        {'to': mill.id, 'direction': 'north_east', 'distance': 'near'},
-        {'to': vault.id, 'direction': 'south'},
-      ]);
+      final village = await savePlace(
+        'Village',
+        links: [
+          {'to': mill.id, 'direction': 'north_east', 'distance': 'near'},
+          {'to': vault.id, 'direction': 'south'},
+        ],
+      );
 
       final fromVillage = (await places.details(campaignId, village.id))!;
       expect([for (final route in fromVillage.routes) route.to.name], ['Mill']);
@@ -219,10 +265,15 @@ void main() {
       expect(fromMill.routes.single.direction, 'south_west');
       expect(fromMill.routes.single.distance, 'near');
 
-      final forDirector =
-          (await places.details(campaignId, village.id, director: true))!;
-      expect([for (final route in forDirector.routes) route.to.name],
-          ['Mill', 'Vault']);
+      final forDirector = (await places.details(
+        campaignId,
+        village.id,
+        director: true,
+      ))!;
+      expect(
+        [for (final route in forDirector.routes) route.to.name],
+        ['Mill', 'Vault'],
+      );
     });
 
     test('visits and entries come from the turns that ended there', () async {
@@ -238,10 +289,14 @@ void main() {
       expect(details.lastVisit, 4);
       expect(details.current, isTrue);
       expect([for (final item in details.entries) item.sequence], [1, 3, 4]);
-      expect([for (final item in details.entries) item.title],
-          ['Turn: land', 'Turn: sail', 'Turn: wait']);
-      expect(details.entries.map((item) => item.placeId),
-          everyElement(harbour.id));
+      expect(
+        [for (final item in details.entries) item.title],
+        ['Turn: land', 'Turn: sail', 'Turn: wait'],
+      );
+      expect(
+        details.entries.map((item) => item.placeId),
+        everyElement(harbour.id),
+      );
 
       final atInn = (await places.details(campaignId, inn.id))!;
       expect(atInn.current, isFalse);
@@ -276,9 +331,12 @@ void main() {
 
     test('places that do not fit together have no routes or parents', () async {
       final mill = await savePlace('Mill');
-      final town = await savePlace('Town', links: [
-        {'to': mill.id, 'direction': 'north'},
-      ]);
+      final town = await savePlace(
+        'Town',
+        links: [
+          {'to': mill.id, 'direction': 'north'},
+        ],
+      );
       final inn = await savePlace('Inn', parent: town);
       await savePlace('mill');
 
@@ -290,14 +348,165 @@ void main() {
     });
   });
 
+  group('map', () {
+    List<String> drawn(PlacesMap map) => [
+          for (final item in map.places) item.place.name,
+        ];
+    List<(String, String)> routes(PlacesMap map) => [
+          for (final route in map.routes) (route.from, route.to),
+        ];
+
+    test(
+      'an unknown campaign is reported; no places gives an empty map',
+      () async {
+        await expectLater(
+          places.map('no-such-campaign'),
+          throwsA(
+            isA<PlacesException>().having(
+              (error) => error.code,
+              'code',
+              PlacesException.campaignNotFound,
+            ),
+          ),
+        );
+
+        final map = await places.map(campaignId);
+        expect(map.places, isEmpty);
+        expect(map.routes, isEmpty);
+        expect(map.unplaced, 0);
+        expect(map.grouped, isTrue);
+        expect(map.director, isFalse);
+      },
+    );
+
+    test(
+      'saved positions are kept; others are laid out but not saved',
+      () async {
+        final harbour = await savePlace('Harbour', at: (2.5, -1.0));
+        final mill = await savePlace(
+          'Mill',
+          links: [
+            {'to': harbour.id, 'direction': 'south', 'distance': 'near'},
+          ],
+        );
+
+        final map = await places.map(campaignId);
+
+        expect(drawn(map), ['Harbour', 'Mill']);
+        expect([map.places[0].x, map.places[0].y], [2.5, -1.0]);
+        // The harbour is south of the mill, so the mill is north of it.
+        expect([map.places[1].x, map.places[1].y], [2.5, -5.0]);
+        expect(map.unplaced, 0);
+        final stored = await state.locations(campaignId);
+        expect(
+          stored.firstWhere((place) => place.id == mill.id).position,
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'hidden places and their routes are drawn only for the director',
+      () async {
+        final mill = await savePlace('Mill', at: (0, 0));
+        final vault = await savePlace('Vault', visible: false, at: (0, 4));
+        final village = await savePlace(
+          'Village',
+          at: (4, 0),
+          links: [
+            {'to': mill.id, 'direction': 'west'},
+            {'to': vault.id, 'direction': 'south_west'},
+          ],
+        );
+
+        final player = await places.map(campaignId);
+        expect(drawn(player), ['Mill', 'Village']);
+        expect(routes(player), [(village.id, mill.id)]);
+
+        final director = await places.map(campaignId, director: true);
+        expect(drawn(director), ['Mill', 'Vault', 'Village']);
+        expect(routes(director), [
+          (village.id, mill.id),
+          (village.id, vault.id),
+        ]);
+        expect(director.director, isTrue);
+      },
+    );
+
+    test('each route is drawn once, whichever end holds it', () async {
+      final mill = await savePlace('Mill', at: (0, 0));
+      final village = await savePlace(
+        'Village',
+        at: (4, 0),
+        links: [
+          {'to': mill.id},
+        ],
+      );
+      await savePlace(
+        'Farm',
+        at: (0, 4),
+        links: [
+          {'to': village.id},
+        ],
+      );
+
+      final map = await places.map(campaignId);
+      expect(map.routes, hasLength(2));
+      final pairs = {
+        for (final route in map.routes) ([route.from, route.to]..sort()).join(),
+      };
+      expect(pairs, hasLength(2));
+    });
+
+    test('the current place is the latest turn\'s, when shown', () async {
+      final harbour = await savePlace('Harbour', at: (0, 0));
+      final vault = await savePlace('Vault', visible: false, at: (4, 0));
+      await turn(1, place: harbour);
+
+      var map = await places.map(campaignId);
+      expect([for (final item in map.places) item.current], [true]);
+
+      await turn(2, place: vault);
+      map = await places.map(campaignId);
+      expect([for (final item in map.places) item.current], [false]);
+      map = await places.map(campaignId, director: true);
+      expect([for (final item in map.places) item.current], [false, true]);
+    });
+
+    test(
+      'places that do not fit together: saved positions only, no routes',
+      () async {
+        final mill = await savePlace('Mill', at: (0, 0));
+        await savePlace(
+          'Town',
+          at: (4, 0),
+          links: [
+            {'to': mill.id, 'direction': 'west'},
+          ],
+        );
+        await savePlace('Inn');
+        await savePlace('mill');
+
+        final map = await places.map(campaignId);
+        expect(map.grouped, isFalse);
+        expect(drawn(map), ['Mill', 'Town']);
+        expect(map.routes, isEmpty);
+        expect(map.unplaced, 2);
+      },
+    );
+  });
+
   group('journal items', () {
     test('keep the place ID, even of a hidden place', () async {
       final vault = await savePlace('Vault', visible: false);
       await turn(1, place: vault);
       await turn(2);
 
-      final details =
-          (await places.details(campaignId, vault.id, director: true))!;
+      final details = (await places.details(
+        campaignId,
+        vault.id,
+        director: true,
+      ))!;
       expect(details.entries.single.placeId, vault.id);
       expect(details.entries.single.placeName, isNull);
     });
