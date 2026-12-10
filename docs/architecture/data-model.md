@@ -45,6 +45,11 @@ The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `Mechani
 validates what it reads. An outline holds its acts, scenes and beats, and each version is a row,
 so the outline's history is kept.
 
+A turn row holds its `sequence`, `player_input`, `narration` and `recap`. A turn played since #266
+also holds what the engine recorded for it: `proposed_updates` (the model's proposals, each with
+an `id`), `applied_update_ids` (those that changed the NPC's state) and `created_at`. A turn that
+applies a proposal writes the NPC's `npc_states` row in the same transaction.
+
 A snapshot keeps the engine state as its turn left it, in `state`: the latest outline and every
 NPC and mechanical state row. Restoring a snapshot removes the later turns, their snapshots and
 journal entries, and the outline versions made since, and puts the kept rows back. A snapshot

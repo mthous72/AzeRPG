@@ -2,7 +2,6 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
-import 'package:azerpg_client/services/direct_turn_prompt.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
@@ -172,9 +171,9 @@ void main() {
       expect(narration, 'Edrin raises the gate.');
       expect(headers.single['Authorization'], 'Bearer sk-direct');
       final messages = bodies.single['messages'] as List<dynamic>;
-      expect([for (final m in messages) m['role']], ['system', 'user']);
+      expect([for (final m in messages) m['role']], ['system', 'user', 'user']);
+      expect(messages[1]['content'], contains('Primary NPC: Edrin'));
       expect(messages.last['content'], contains('Player action: ask Edrin'));
-      expect(messages.last['content'], contains('Primary NPC: Edrin'));
       final saved = await turns.loadTurns(campaignId);
       expect(saved.single.narration, 'Edrin raises the gate.');
       expect(await turns.loadRecap(campaignId), contains('1 turn'));
@@ -224,46 +223,6 @@ void main() {
             .having((e) => e.message, 'message', contains('not configured'))),
       );
     });
-  });
-
-  test('direct prompt keeps protected text in the system prompt', () {
-    final prompt = DirectTurnPrompt.build(
-      campaign: {
-        'title': 'Ash Coast',
-        'premise': 'A storm is coming.',
-        'prompt_settings': {
-          'custom_instructions': 'Rhyme everything.',
-          'content_boundaries': 'No gore.',
-          'model_settings': {
-            'model': 'test/model',
-            'temperature': 0.2,
-            'max_output_tokens': 900,
-          },
-        },
-      },
-      userCharacter: {'name': 'Ari'},
-      primaryNpc: {'name': 'Edrin'},
-      history: [
-        for (var i = 1; i <= 10; i++)
-          TurnRecord(
-              id: 't$i',
-              sequence: i,
-              playerInput: 'act $i',
-              narration: 'scene $i'),
-      ],
-      playerInput: 'open the gate',
-    );
-
-    expect(prompt.systemPrompt, contains('No gore.'));
-    expect(prompt.systemPrompt, isNot(contains('Rhyme everything.')));
-    expect(prompt.userMessage, contains('Rhyme everything.'));
-    expect(prompt.userMessage, contains('User character: Ari'));
-    expect(prompt.userMessage, isNot(contains('act 2\n')));
-    expect(prompt.userMessage, contains('Player: act 10'));
-    expect(prompt.userMessage, endsWith('Player action: open the gate'));
-    expect(prompt.model, 'test/model');
-    expect(prompt.temperature, 0.2);
-    expect(prompt.maxOutputTokens, 900);
   });
 
   group('campaign page', () {

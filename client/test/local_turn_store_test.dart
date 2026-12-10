@@ -7,6 +7,7 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app_storage.dart';
+import 'support/campaign_rows.dart';
 import 'support/memory_database.dart';
 
 /// Counts whole-table reads.
@@ -25,8 +26,9 @@ void main() {
   late LocalTurnStore store;
   late OfflineTurnProvider provider;
 
-  setUp(() {
+  setUp(() async {
     database = CountingDatabase();
+    await saveCampaignRows(database, 'c');
     store = LocalTurnStore(database, recapLabel: 'Offline recap');
     provider = OfflineTurnProvider(store: store, seed: 3);
   });
@@ -118,6 +120,7 @@ void main() {
 
     test('saves a turn with its snapshot and recap', () async {
       final local = await LocalDatabase.open();
+      await saveCampaignRows(local, 'c');
       final offline = OfflineTurnProvider(
           store: LocalTurnStore(local, recapLabel: 'Offline recap'));
 

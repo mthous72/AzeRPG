@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
+import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/sse.dart';
 import 'support/turn_stream.dart';
@@ -105,6 +106,7 @@ void main() {
       logger: DiagnosticLogger(sink: records.add),
     );
     final campaignId = 'replay-${DateTime.now().microsecondsSinceEpoch}';
+    await saveCampaignRows(database, campaignId);
 
     for (var i = 0; i < 2; i++) {
       await client

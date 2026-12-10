@@ -2,11 +2,16 @@ import 'dart:math';
 
 import '../ids.dart';
 import '../local_recap.dart';
+import 'device_turn_engine.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
 
 /// Deterministic turns made on the device, with no network, and kept in the
 /// local database.
+///
+/// A turn runs through the engine as a direct turn does, with a templated
+/// narration in place of a model's reply. The narration carries no
+/// proposals, so the campaign's engine state stays as it is.
 class OfflineTurnProvider implements TurnProvider {
   OfflineTurnProvider({LocalTurnStore? store, this.seed = 0}) : _store = store;
 
@@ -40,16 +45,20 @@ class OfflineTurnProvider implements TurnProvider {
       yield saved;
       return;
     }
+    final engine = DeviceTurnEngine(store);
+    final campaign = await engine.loadCampaign(campaignId, trace);
     final id = turnId ?? newRequestId();
     final random = Random(seed + existing.length);
     final narration = 'Offline turn ${existing.length + 1}: '
         '${_responses[random.nextInt(_responses.length)]} to "$playerInput".';
-    await store.saveTurn(
-      campaignId: campaignId,
+    await engine.save(
+      campaign: campaign,
       existing: existing,
       id: id,
       playerInput: playerInput,
-      narration: narration,
+      raw: narration,
+      shown: narration,
+      trace: trace,
     );
     trace.savedTurnId = id;
     for (final chunk in [

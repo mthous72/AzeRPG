@@ -7,6 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 
 import 'support/app_storage.dart';
+import 'support/campaign_rows.dart';
 import 'support/turn_stream.dart';
 
 Map<String, dynamic> _turn(int sequence, String input, String narration) => {
@@ -103,6 +104,7 @@ void main() {
 
   test('recaps persist across a restart', () async {
     var database = await LocalDatabase.open();
+    await saveCampaignRows(database, 'c');
     var client = offlineClient(database);
     for (final action in ['look around', 'walk north', 'open the gate']) {
       await play(client, 'c', action);
@@ -121,6 +123,7 @@ void main() {
   test('offline recaps summarize the turns and match for one seed', () async {
     final database = await LocalDatabase.open();
     Future<String> playCampaign(String id) async {
+      await saveCampaignRows(database, id);
       final client = offlineClient(database, seed: 11);
       for (final action in ['look around', 'walk north', 'open the gate']) {
         await play(client, id, action);
@@ -141,6 +144,7 @@ void main() {
   test('restoring a snapshot replaces the recap of the removed turns',
       () async {
     final database = await LocalDatabase.open();
+    await saveCampaignRows(database, 'c');
     final client = offlineClient(database);
     await play(client, 'c', 'look around');
     await play(client, 'c', 'walk north');

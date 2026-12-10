@@ -20,7 +20,9 @@ Flutter client (web) ──→ FastAPI backend (frozen engine) ──→ OpenRou
 The client engine (`client/lib/engine`, pure Dart with no Flutter imports) is a port of
 `backend/app/domain` and `backend/app/engine`: the models, prompt assembly, turn history, reply
 parsing, turn resolution, beat transitions, checks, mechanics, NPC state, recap, pacing and
-outlines. The apps do not call it yet; direct-mode turns move onto it in #266. The backend gets no
+outlines. Direct and offline turns run through it
+(`client/lib/services/turns/device_turn_engine.dart`; see
+[Turns on the device](../platform-support.md#turns-on-the-device)). The backend gets no
 new engine features and is the reference for the port: shared cases in `fixtures/engine` check that
 both engines give the same results.
 
