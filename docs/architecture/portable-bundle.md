@@ -19,7 +19,7 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   "content": {
     "campaigns": [
       {
-        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "prompt_settings": { } },
+        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "additional_npc_ids": [ "..." ], "prompt_settings": { } },
         "characters": [ { "id": "...", "name": "...", "role": "user", "provenance": { }, "extensions": { } } ],
         "turns": [ { "id": "...", "campaign_id": "...", "sequence": 1, "player_input": "...", "narration": "...", "recap": "..." } ],
         "snapshots": [ { "id": "...", "campaign_id": "...", "sequence": 1, "created_at": "...", "state": { } } ],
@@ -38,13 +38,15 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   "database_schema": 5,
   "exported_at": "2026-12-09T12:00:00.000Z",
   "format": "azerpg-campaign-bundle",
-  "format_version": 3
+  "format_version": 4
 }
 ```
 
 - **Rows** are the payloads stored in the local database, unchanged. Characters keep their
   provenance and extension data, and campaigns keep their own prompt settings.
-- **Characters** are only the two each campaign uses. Other characters on the device are left out.
+- **Characters** are only those each campaign uses: its two characters and (format 4) its other
+  NPCs, listed by ID in the campaign's `additional_npc_ids`. Other characters on the device are
+  left out, and so is an ID in `additional_npc_ids` that no longer names a stored NPC.
 - **Turns** and **snapshots** are in sequence order. Characters are sorted by ID.
 - **`recap`** is null when none is stored. A missing recap is rebuilt from the turns when needed.
 - **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,
@@ -79,7 +81,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 3. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 4. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
@@ -88,12 +90,16 @@ step in `CampaignBundle.upgrade` for each format change.
 | 1 | Campaign, characters, turns, snapshots, recap and default settings. |
 | 2 | Adds `engine_state` to each campaign. |
 | 3 | Adds `campaign_facts` to each campaign's `engine_state`. |
+| 4 | Adds each campaign's other NPCs: `additional_npc_ids` and their characters. |
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a
 format 2 file and asks for an update. A format 2 file imports with no campaign facts, as it had
 none, and a build that writes format 2 refuses a format 3 file, so facts are never dropped
-without a word.
+without a word. A format 3 file imports with no other NPCs, and a build that writes format 3
+refuses a format 4 file, which it would import with other NPCs that name the wrong characters.
+Each ID in `additional_npc_ids` must be one of the campaign's characters, an NPC, and neither of
+its two main characters; an import that gives a character a new ID gives the list the new ID.
 
 The importer also reads content from older databases:
 

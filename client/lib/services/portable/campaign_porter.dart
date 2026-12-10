@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../campaign_prompt_settings.dart';
+import '../engine_campaign.dart';
 import '../ids.dart';
 import '../local_database_api.dart';
 import 'campaign_bundle.dart';
@@ -116,11 +117,24 @@ class CampaignPorter {
     final characters = _byId(await _database.list('characters'));
     final bundled = <BundledCampaign>[];
     for (final id in campaignIds) {
-      final campaign = campaigns[id] ??
+      final stored = campaigns[id] ??
           (throw BundleException('Campaign $id is not on this device.'));
+      // An other NPC that is no longer a stored NPC is not exported, so
+      // the import does not refuse the file for it.
+      final others = [
+        for (final characterId in additionalNpcIds(stored))
+          if (characters[characterId]?['role'] == 'npc' &&
+              characterId != stored['primary_npc_id'] &&
+              characterId != stored['user_character_id'])
+            characterId,
+      ];
+      final campaign = stored.containsKey(additionalNpcIdsKey)
+          ? {...stored, additionalNpcIdsKey: others}
+          : stored;
       final characterIds = {
         campaign['user_character_id'],
         campaign['primary_npc_id'],
+        ...others,
       };
       final snapshots = await _database.listCampaignItems('snapshots', id);
       final recaps = await _database.listCampaignItems('recaps', id);
@@ -284,6 +298,10 @@ class CampaignPorter {
           'user_character_id':
               characterIds[source.campaign['user_character_id']],
           'primary_npc_id': characterIds[source.campaign['primary_npc_id']],
+          if (source.campaign[additionalNpcIdsKey] case final List others)
+            additionalNpcIdsKey: [
+              for (final id in others) characterIds[id] ?? id,
+            ],
           if (copy) 'title': '${source.title} (imported)',
         };
         rows.add((table: 'campaigns', id: campaignId, payload: campaign));

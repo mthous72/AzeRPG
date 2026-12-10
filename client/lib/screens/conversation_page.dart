@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaigns/campaign_cast_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
 import '../services/journal/journal_service.dart';
@@ -7,6 +8,7 @@ import '../services/local_cache.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/turn_stream_client.dart';
+import 'campaign_cast_page.dart';
 import 'journal_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
@@ -25,9 +27,14 @@ class ConversationPage extends StatefulWidget {
       this.outlines,
       this.npcState,
       this.journal,
+      this.cast,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
+
+  /// Opens the campaign's other NPCs. Null when campaigns are not kept on
+  /// this device, which hides it.
+  final CampaignCastService? cast;
 
   /// Opens the campaign's outline. Null when outlines are not kept on
   /// this device (backend mode and the web build), which hides it.
@@ -82,6 +89,15 @@ class _ConversationPageState extends State<ConversationPage> {
             NpcStatePage(campaignId: widget.campaignId, npcState: npcState)));
   }
 
+  /// Opens the campaign's other NPCs, then reloads: their hit points and
+  /// conditions may be shown.
+  Future<void> _openCast(CampaignCastService cast) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            CampaignCastPage(campaignId: widget.campaignId, cast: cast)));
+    if (mounted && !_controller.busy) await _controller.reload();
+  }
+
   void _openJournal(JournalService journal) {
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) =>
@@ -111,6 +127,11 @@ class _ConversationPageState extends State<ConversationPage> {
                         controller.busy ? null : () => _openNpcState(npcState),
                     tooltip: 'NPC state',
                     icon: const Icon(Icons.psychology_outlined)),
+              if (widget.cast case final cast?)
+                IconButton(
+                    onPressed: controller.busy ? null : () => _openCast(cast),
+                    tooltip: 'Campaign NPCs',
+                    icon: const Icon(Icons.groups_outlined)),
               if (widget.journal case final journal?)
                 IconButton(
                     onPressed:

@@ -265,7 +265,7 @@ void main() {
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
-      expect(document['format_version'], 3);
+      expect(document['format_version'], 4);
       expect(document['database_schema'], 5);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
@@ -359,7 +359,9 @@ void main() {
       await expectRefused(utf8.encode('not json'), contains('damaged'));
       await expectRefused(utf8.encode('{"format":"other"}'),
           contains('not an AzeRPG campaign export'));
-      await expectRefused(fileWith(contentOf(await exportPhone()), version: 4),
+      await expectRefused(
+          fileWith(contentOf(await exportPhone()),
+              version: CampaignBundle.formatVersion + 1),
           contains('newer version of AzeRPG'));
       await expectRefused(
           utf8.encode('{"format":"azerpg-campaign-bundle","format_version":1}'),

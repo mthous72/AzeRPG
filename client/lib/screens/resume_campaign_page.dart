@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
@@ -30,6 +31,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.outlines,
       this.npcState,
       this.journal,
+      this.cast,
       this.pickBundle,
       this.saveBundle,
       super.key});
@@ -53,6 +55,9 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Opens a campaign's journal, here and from the conversation. Null
   /// when the journal is not kept on this device, which hides it.
   final JournalService? journal;
+
+  /// Passed to the conversation, which opens the campaign's other NPCs.
+  final CampaignCastService? cast;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -318,7 +323,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               cache: _cache,
               outlines: widget.outlines,
               npcState: widget.npcState,
-              journal: widget.journal))));
+              journal: widget.journal,
+              cast: widget.cast))));
 }
 
 /// Asks what to do with each imported campaign that is already on this

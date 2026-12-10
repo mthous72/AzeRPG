@@ -17,7 +17,8 @@ import 'schema.dart';
 const mechanicalChangeProposal = 'mechanical_change';
 
 /// Who a mechanical proposal names: the player's character or the
-/// campaign's primary NPC.
+/// campaign's primary NPC. One of the campaign's other NPCs is named by
+/// name (see `mechanicsInstructions`).
 abstract final class MechanicalTarget {
   static const player = 'player';
   static const npc = 'npc';
@@ -70,16 +71,22 @@ class MechanicalCharacter {
 }
 
 /// Added to the engine's instructions so the model knows each character's
-/// hit points and conditions, and how to change them.
+/// hit points and conditions, and how to change them. [others] are the
+/// campaign's other NPCs, whom a proposal names by name.
 String mechanicsInstructions({
   required MechanicalCharacter player,
   required MechanicalCharacter npc,
+  List<MechanicalCharacter> others = const [],
 }) =>
     'Current state, kept by the engine:\n'
     '- ${player.name} (the player character): ${player.summary}\n'
     '- ${npc.name} (the NPC): ${npc.summary}\n'
-    'When this turn\'s narration hurts, heals or changes the condition of either of them, add one proposal for each change:\n'
-    '{"type": "mechanical_change", "updates": {"character": "player" or "npc", "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
+    '${[
+      for (final other in others)
+        '- ${other.name} (another NPC): ${other.summary}\n'
+    ].join()}'
+    'When this turn\'s narration hurts, heals or changes the condition of ${others.isEmpty ? 'either' : 'any'} of them, add one proposal for each change:\n'
+    '{"type": "mechanical_change", "updates": {"character": ${others.isEmpty ? '"player" or "npc"' : '"player", "npc" or the name of another NPC'}, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
     '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
     'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
     'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.';
@@ -207,8 +214,9 @@ const _allowedKeys = {'character', 'change', 'amount', 'condition'};
   if (payload.keys.any((key) => !_allowedKeys.contains(key))) {
     throw const _Rejection('it has fields a change does not have');
   }
-  final target = payload['character'];
-  if (target is! String || !characters.containsKey(target)) {
+  final named = payload['character'];
+  final target = named is String ? _target(characters, named) : null;
+  if (target == null) {
     throw const _Rejection('it names no character of the campaign');
   }
   final type = payload['change'];
@@ -260,6 +268,20 @@ const _allowedKeys = {'character', 'change', 'amount', 'condition'};
             condition: stored ?? condition)
       );
   }
+}
+
+/// The key of [characters] that [named] names: a [MechanicalTarget] as
+/// it is, or another NPC's name without regard to case or surrounding
+/// spaces. Null when it names none.
+String? _target(Map<String, MechanicalCharacter> characters, String named) {
+  if (characters.containsKey(named)) return named;
+  final name = pyStrip(named).toLowerCase();
+  if (name.isEmpty) return null;
+  for (final key in characters.keys) {
+    if (MechanicalTarget.values.contains(key)) continue;
+    if (pyStrip(key).toLowerCase() == name) return key;
+  }
+  return null;
 }
 
 String _describe(MechanicalCharacter before, MechanicalState after,
