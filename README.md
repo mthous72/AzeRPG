@@ -8,6 +8,10 @@ The client plays complete campaigns in three provider modes, with local storage 
 
 GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK, Linux and web builds.
 
+## Download
+
+Android APKs are published on the [Releases page](https://github.com/mthous72/AzeRPG/releases). Until the app has its own release key, they are signed with a debug key: install them by sideloading, and expect to uninstall before a later release-signed build will install over them.
+
 ## Features
 
 **Play**
