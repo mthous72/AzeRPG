@@ -14,6 +14,7 @@ import 'services/crash/crash_reports.dart';
 import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
+import 'theme/storybook_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,10 +22,6 @@ Future<void> main() async {
 }
 
 const appTitle = 'AzeRPG';
-
-/// The theme shared by the app and its startup error screen.
-ThemeData appTheme() =>
-    ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true);
 
 /// Opens local storage and runs the app. Shows [StartupErrorApp] when
 /// storage cannot be opened.
@@ -68,7 +65,8 @@ class StartupErrorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: appTitle,
-      theme: appTheme(),
+      theme: storybookTheme(),
+      darkTheme: candlelightTheme(),
       home: Scaffold(
         appBar: AppBar(title: const Text(appTitle)),
         body: Center(
@@ -124,7 +122,8 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: appTitle,
-      theme: appTheme(),
+      theme: storybookTheme(),
+      darkTheme: candlelightTheme(),
       home: CampaignsPage(services: _services),
       routes: {
         '/campaigns': (_) => CampaignsPage(services: _services),

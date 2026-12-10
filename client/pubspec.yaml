@@ -31,3 +31,21 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Each font's license ships beside it (SIL OFL 1.1). See CREDITS.md.
+  assets:
+    - assets/fonts/im_fell_english/OFL.txt
+    - assets/fonts/spectral/OFL.txt
+
+  # Only the weights and styles the theme uses (lib/theme/storybook_theme.dart).
+  fonts:
+    - family: IM Fell English
+      fonts:
+        - asset: assets/fonts/im_fell_english/IMFeENrm28P.ttf
+    - family: Spectral
+      fonts:
+        - asset: assets/fonts/spectral/Spectral-Regular.ttf
+        - asset: assets/fonts/spectral/Spectral-Italic.ttf
+          style: italic
+        - asset: assets/fonts/spectral/Spectral-Medium.ttf
+          weight: 500
