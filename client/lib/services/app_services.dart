@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import 'campaigns/campaign_cast_service.dart';
+import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
@@ -131,6 +132,13 @@ class AppServices {
 
   /// Reads and changes the other NPCs of campaigns kept on this device;
   /// null when they live on the backend or there is no local storage.
+  /// Each campaign's play style, in offline and direct mode. Null when
+  /// campaigns live on the backend, which has none.
+  late final PlayStyleService? playStyleService = switch (campaignStorage) {
+    final database? => PlayStyleService(database),
+    null => null,
+  };
+
   late final CampaignCastService? campaignCastService =
       switch (campaignStorage) {
     final database? => CampaignCastService(database,

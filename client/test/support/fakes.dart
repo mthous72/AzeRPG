@@ -328,6 +328,7 @@ class FakeCampaignStore implements CampaignStore {
     required String premise,
     required String userCharacterId,
     required String primaryNpcId,
+    String playStyle = 'rules',
   }) =>
       throw UnimplementedError();
 

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
+import '../engine_campaign.dart';
+import '../../engine/engine.dart' show PlayStyle;
 import '../ids.dart';
 import '../local_database.dart';
 import '../settings/default_prompt_settings_store.dart';
@@ -60,6 +62,7 @@ class LocalCampaignStore implements CampaignStore {
     required String premise,
     required String userCharacterId,
     required String primaryNpcId,
+    String playStyle = PlayStyle.rules,
   }) async {
     final promptSettings = await _defaults?.forNewCampaign();
     final id = newLocalId();
@@ -70,6 +73,8 @@ class LocalCampaignStore implements CampaignStore {
       'user_character_id': userCharacterId,
       'primary_npc_id': primaryNpcId,
       if (promptSettings != null) 'prompt_settings': promptSettings,
+      playStyleKey:
+          PlayStyle.values.contains(playStyle) ? playStyle : PlayStyle.rules,
     };
     await _campaigns.save(payload);
     return CampaignSummary.fromJson(payload);

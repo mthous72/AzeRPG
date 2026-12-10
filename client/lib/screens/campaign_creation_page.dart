@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
+import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/user_messages.dart';
 import 'character_setup_page.dart';
+import 'widgets/play_style_choice.dart';
 import 'widgets/messages.dart';
 
 export '../services/characters/character_card.dart' show CharacterRole;
@@ -17,6 +19,7 @@ class CampaignCreationPage extends StatefulWidget {
       required this.onCreated,
       this.characterGenerator,
       this.cardRepairer,
+      this.playStyles = false,
       super.key});
 
   final CampaignStore campaignStore;
@@ -28,6 +31,10 @@ class CampaignCreationPage extends StatefulWidget {
   /// Passed to each [CharacterSetupPage]; null hides "Suggest fixes".
   final CardRepairer? cardRepairer;
 
+  /// Whether the player chooses the campaign's play style. The backend has
+  /// none, so the web build hides the choice and plays with rules.
+  final bool playStyles;
+
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
 }
@@ -36,6 +43,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final _title = TextEditingController();
   final _premise = TextEditingController();
   final Map<CharacterRole, SavedCharacter> _characters = {};
+  String _playStyle = PlayStyle.rules;
   bool _saving = false;
   String? _error;
 
@@ -75,6 +83,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         premise: _premise.text.trim(),
         userCharacterId: _characters[CharacterRole.user]!.id,
         primaryNpcId: _characters[CharacterRole.npc]!.id,
+        playStyle: _playStyle,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -98,6 +107,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               controller: _premise,
               maxLines: 4,
               decoration: const InputDecoration(labelText: 'Premise')),
+          if (widget.playStyles)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: PlayStyleChoice(
+                  value: _playStyle,
+                  enabled: !_saving,
+                  onChanged: (style) => setState(() => _playStyle = style)),
+            ),
           for (final role in CharacterRole.values)
             ListTile(
               title: Text(role.label),

@@ -12,8 +12,9 @@ class TurnRecord {
   });
 
   /// A turn read from its stored or served JSON. Throws a [FormatException]
-  /// when it has no ID.
-  factory TurnRecord.fromJson(Map<String, dynamic> json) {
+  /// when it has no ID. Without [checks], the turn's rolled checks are not
+  /// read, as for a campaign played with no game mechanics.
+  factory TurnRecord.fromJson(Map<String, dynamic> json, {bool checks = true}) {
     final id = json['id'];
     if (id is! String || id.isEmpty) {
       throw const FormatException('A turn has no ID');
@@ -24,7 +25,7 @@ class TurnRecord {
       playerInput: _string(json['player_input']),
       narration: _string(json['narration']),
       sequence: sequence is num ? sequence.toInt() : null,
-      checks: _checks(json['rules_results']),
+      checks: checks ? _checks(json['rules_results']) : const [],
       warnings: savedWarnings(json['outcomes']),
     );
   }

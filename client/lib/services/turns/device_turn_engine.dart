@@ -94,6 +94,7 @@ class DeviceTurnEngine {
       _readable(trace, () async {
         final position = outlinePosition(
             await _store.engineState.approvedOutline(campaign.id));
+        final narrative = await isNarrative(campaign.id);
         final user = await _character(campaign.userCharacterId);
         final npc = await _character(campaign.primaryNpcId);
         final cast = await _cast(campaign.id, [user, npc]);
@@ -107,7 +108,7 @@ class DeviceTurnEngine {
             scene: position?.scene,
             beat: position?.beat,
             beatProgress: true,
-            mechanics: user == null || npc == null
+            mechanics: narrative || user == null || npc == null
                 ? ''
                 : mechanicsInstructions(
                     player: await _mechanicalCharacter(campaign.id, user),
@@ -125,6 +126,7 @@ class DeviceTurnEngine {
                 await _store.engineState.campaignFacts(campaign.id, env: env),
                 _names([user, npc, for (final other in cast) other.character])),
             continuity: true,
+            narrative: narrative,
             env: env,
           );
         } on TurnContextError catch (error) {
@@ -173,6 +175,8 @@ class DeviceTurnEngine {
             List<ChatMessage> messages, ModelOverrides model)
         complete,
   }) async {
+    // A Narrative campaign rolls nothing, and asks nothing.
+    if (await isNarrative(campaign.id)) return null;
     OutlinePosition? position;
     AbilityScores? scores;
     try {
@@ -274,8 +278,11 @@ class DeviceTurnEngine {
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
     final (facts, names) = await _facts(campaign, turn);
-    final continuity = await _continuity(turn, campaign);
-    final mechanics = await _mechanics(turn, campaign);
+    // A Narrative campaign keeps its stored hit points and conditions as
+    // they are, unused, and warns of none.
+    final narrative = await isNarrative(campaign.id);
+    final continuity = narrative ? null : await _continuity(turn, campaign);
+    final mechanics = narrative ? null : await _mechanics(turn, campaign);
     final warnings =
         continuityWarnings(turn, player: continuity, mechanics: mechanics);
     final outcomes = [
@@ -406,6 +413,17 @@ class DeviceTurnEngine {
       return null;
     } on TypeError {
       return null;
+    }
+  }
+
+  /// Whether [campaignId] is played as a story alone (see [PlayStyle]). A
+  /// campaign that cannot be read counts as Rules.
+  Future<bool> isNarrative(String campaignId) async {
+    try {
+      return campaignPlayStyle(await _store.campaign(campaignId)) ==
+          PlayStyle.narrative;
+    } on TypeError {
+      return false;
     }
   }
 
@@ -555,6 +573,7 @@ class DeviceTurnEngine {
   /// points or with a condition. Empty when there is nothing to show or the
   /// stored state cannot be read.
   Future<List<String>> status(String campaignId) async {
+    if (await isNarrative(campaignId)) return const [];
     try {
       final campaign = await _store.engineCampaign(campaignId, env: env);
       if (campaign == null) return const [];

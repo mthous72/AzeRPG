@@ -163,6 +163,27 @@ carries no proposals, so it leaves the engine state as it is, and the outline wh
 A turn needs its campaign to be stored on the device (`campaign_not_found` otherwise), and a
 direct turn needs both of its characters (`context_character_missing`).
 
+### Play styles
+
+Each campaign on the device is played in one of two styles (`client/lib/engine/src/play_style.dart`),
+kept in its row's `play_style`:
+
+- **Rules**, the default and the style of every campaign made before play styles: narrative
+  checks, ability scores, hit points and conditions, as described above.
+- **Narrative**: no game mechanics. A direct turn asks for no check, so it makes one model request
+  instead of two. The prompt's rules layer holds instructions to resolve every action through the
+  story alone, never through dice, checks, hit points, conditions or statistics, in place of the
+  rules text. It lists no hit points or conditions and asks for no `mechanical_change` proposals;
+  any the model sends are ignored. Continuity warnings name no hit points. The play screen shows no
+  status lines and no check results, and the journal marks no checks.
+
+The style is chosen on the new campaign page and changed from the play screen's **Play style**
+button; a change applies from the next turn. Switching keeps everything stored: hit points,
+conditions and checks already rolled are hidden and unused while a campaign is Narrative, and shown
+again when it goes back to Rules. The style travels in the portable bundle. The backend has no
+play styles, so the web build hides the choice and plays every campaign with rules, and offline
+turns, which use no mechanics, are the same in both styles.
+
 ### Outlines on the device
 
 `OutlineService` (`client/lib/services/outlines/outline_service.dart`) generates a campaign's

@@ -5,7 +5,8 @@ import 'package:crypto/crypto.dart';
 
 import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
-import '../engine_campaign.dart' show additionalNpcIdsKey;
+import '../../engine/engine.dart' show PlayStyle;
+import '../engine_campaign.dart' show additionalNpcIdsKey, playStyleKey;
 
 /// A portable campaign bundle: one or more campaigns with everything needed
 /// to play them on another device. The format is documented in
@@ -444,6 +445,11 @@ class BundledCampaign {
       } else if (character['role'] case final String r when r != role) {
         problem('character ${character['name']} has the wrong role.');
       }
+    }
+    // A campaign with no play style is played with rules.
+    if (campaign[playStyleKey] case final style?
+        when !PlayStyle.values.contains(style)) {
+      problem('its play style is not one this app knows.');
     }
     // Each of the campaign's other NPCs is one of its characters, an NPC,
     // and neither of the two above.
