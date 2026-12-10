@@ -1,4 +1,5 @@
 import '../../engine/engine.dart';
+import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
@@ -103,10 +104,13 @@ class JournalService {
   /// read.
   Future<List<JournalItem>> load(String campaignId,
       {bool director = false}) async {
-    if (await _database.get('campaigns', campaignId) == null) {
+    final campaign = await _database.get('campaigns', campaignId);
+    if (campaign == null) {
       throw const JournalException('This campaign is not on this device.',
           code: JournalException.campaignNotFound);
     }
+    // A Narrative campaign shows no checks, even ones rolled before.
+    final narrative = campaignPlayStyle(campaign) == PlayStyle.narrative;
     final List<JournalEntry> entries;
     try {
       entries = await _state.journal(campaignId);
@@ -124,7 +128,8 @@ class JournalService {
     ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
     return [
       for (final turn in turns)
-        _item(turn, byTurn[turn['id']], places, director: director),
+        _item(turn, byTurn[turn['id']], places,
+            director: director, narrative: narrative),
     ];
   }
 
@@ -133,7 +138,9 @@ class JournalService {
     JournalEntry? entry,
     _Places places, {
     required bool director,
+    required bool narrative,
   }) {
+    final eventType = entry?.eventType ?? JournalEventType.narrative;
     final scene = places.scenes[entry?.sceneId];
     final beat = places.beats[entry?.beatId];
     return JournalItem(
@@ -141,7 +148,9 @@ class JournalService {
       sequence: turn['sequence'] as int,
       title: entry?.title ?? _title(jsonText(turn['player_input'])),
       summary: entry?.summary ?? _summary(jsonText(turn['narration'])),
-      eventType: entry?.eventType ?? JournalEventType.narrative,
+      eventType: narrative && eventType == JournalEventType.ruleResolution
+          ? JournalEventType.narrative
+          : eventType,
       sceneId: entry?.sceneId,
       actTitle: places.acts[entry?.actId]?.title,
       sceneTitle: scene?.title,

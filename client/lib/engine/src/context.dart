@@ -7,6 +7,7 @@ import 'continuity_warnings.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outline_progress.dart';
+import 'play_style.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'turn_history.dart';
@@ -234,6 +235,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// is also asked to report contradictions (see `continuityWarnings`).
 /// [cast], the campaign's other NPCs (see `castText`), goes in the scene
 /// context before the known facts; it is the device's own too.
+///
+/// With [narrative], the campaign is played with no game mechanics (see
+/// [PlayStyle]): [narrativeInstructions] take the rules layer's place, and
+/// the contradictions asked for name no hit points. The caller passes no
+/// [mechanics] for it.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -247,6 +253,7 @@ LoadedCampaignContext loadCampaignContext({
   String cast = '',
   String knownFacts = '',
   bool continuity = false,
+  bool narrative = false,
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -270,10 +277,11 @@ LoadedCampaignContext loadCampaignContext({
         beatProgressContract,
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
-      if (continuity) continuityContract,
+      if (continuity)
+        narrative ? narrativeContinuityContract : continuityContract,
     ].join('\n\n'),
     sx5: sx5Instructions,
-    rules: rulesInstructions,
+    rules: narrative ? narrativeInstructions : rulesInstructions,
     safety: campaign.promptSettings.contentBoundaries,
   );
   return LoadedCampaignContext(ContextAssembler(instructions, env: env)

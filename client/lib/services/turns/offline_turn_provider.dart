@@ -70,10 +70,16 @@ class OfflineTurnProvider implements TurnProvider {
   }
 
   @override
-  Future<List<TurnRecord>> loadTurns(String campaignId) async => [
-        for (final turn in await _store?.listTurns(campaignId) ?? const [])
-          TurnRecord.fromJson(turn)
-      ];
+  Future<List<TurnRecord>> loadTurns(String campaignId) async {
+    final store = _store;
+    if (store == null) return const [];
+    // A Narrative campaign shows no checks, even ones rolled before.
+    final checks = !await DeviceTurnEngine(store).isNarrative(campaignId);
+    return [
+      for (final turn in await store.listTurns(campaignId))
+        TurnRecord.fromJson(turn, checks: checks)
+    ];
+  }
 
   @override
   Future<String> loadRecap(String campaignId) async =>
