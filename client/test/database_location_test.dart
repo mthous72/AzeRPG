@@ -58,6 +58,118 @@ void main() {
     expect(File('${support.path}/azerpg.sqlite3').existsSync(), isTrue);
   });
 
+  group('legacySupportFolders', () {
+    test('lists the com.example folders on Windows, newest first', () {
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'windows',
+              environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'}),
+          [
+            r'C:\Users\p\AppData\Roaming\com.example\AzeRPG',
+            r'C:\Users\p\AppData\Roaming\com.example\azerpg_client',
+          ]);
+    });
+
+    test('uses XDG_DATA_HOME on Linux, or ~/.local/share without it', () {
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'linux', environment: {'XDG_DATA_HOME': '/data'}),
+          ['/data/com.example.azerpg_client']);
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'linux', environment: {'HOME': '/home/p'}),
+          ['/home/p/.local/share/com.example.azerpg_client']);
+    });
+
+    test('lists nothing without the environment or on other platforms', () {
+      expect(LocalDatabase.legacySupportFolders(os: 'windows', environment: {}),
+          isEmpty);
+      expect(LocalDatabase.legacySupportFolders(os: 'linux', environment: {}),
+          isEmpty);
+      expect(
+          LocalDatabase.legacySupportFolders(
+              os: 'macos', environment: {'HOME': '/Users/p'}),
+          isEmpty);
+    });
+  });
+
+  group('migrateLegacyFolder', () {
+    late Directory old;
+
+    setUp(() {
+      old = Directory('${root.path}/Roaming/com.example/AzeRPG')
+        ..createSync(recursive: true);
+      support.createSync(recursive: true);
+    });
+
+    test('moves the database, its side files and the saved keys', () async {
+      File('${old.path}/azerpg.sqlite3').writeAsStringSync('data');
+      File('${old.path}/azerpg.sqlite3-wal').writeAsStringSync('data-wal');
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
+
+      expect(
+          await LocalDatabase.migrateLegacyFolder(
+              from: old.path, to: support.path),
+          isTrue);
+
+      expect(File('${support.path}/azerpg.sqlite3').readAsStringSync(), 'data');
+      expect(File('${support.path}/azerpg.sqlite3-wal').readAsStringSync(),
+          'data-wal');
+      expect(
+          File('${support.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'keys');
+      expect(old.listSync(), isEmpty);
+    });
+
+    test('leaves everything when the new folder has a database', () async {
+      File('${old.path}/azerpg.sqlite3').writeAsStringSync('old');
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('old');
+      File('${support.path}/azerpg.sqlite3').writeAsStringSync('current');
+
+      expect(
+          await LocalDatabase.migrateLegacyFolder(
+              from: old.path, to: support.path),
+          isFalse);
+      expect(
+          File('${old.path}/flutter_secure_storage.dat').existsSync(), isTrue);
+      expect(File('${support.path}/flutter_secure_storage.dat').existsSync(),
+          isFalse);
+    });
+
+    test('keeps saved keys already in the new folder', () async {
+      File('${old.path}/azerpg.sqlite3').writeAsStringSync('data');
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('old');
+      File('${support.path}/flutter_secure_storage.dat')
+          .writeAsStringSync('current');
+
+      expect(
+          await LocalDatabase.migrateLegacyFolder(
+              from: old.path, to: support.path),
+          isTrue);
+      expect(
+          File('${support.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'current');
+    });
+
+    test('does nothing when the old folder has no database', () async {
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
+
+      expect(
+          await LocalDatabase.migrateLegacyFolder(
+              from: old.path, to: support.path),
+          isFalse);
+      expect(File('${support.path}/flutter_secure_storage.dat').existsSync(),
+          isFalse);
+    });
+
+    test('does nothing when the old folder is missing', () async {
+      expect(
+          await LocalDatabase.migrateLegacyFolder(
+              from: '${root.path}/missing', to: support.path),
+          isFalse);
+    });
+  });
+
   group('migrateLegacyDatabase', () {
     late String from;
     late String to;

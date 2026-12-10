@@ -580,13 +580,23 @@ The app stores its SQLite database (`azerpg.sqlite3`) in a directory chosen by p
 - **Android and iOS:** `getApplicationDocumentsDirectory()`. On Android this is app-private
   storage, so no broad external-storage permission is required.
 - **Desktop (Windows, Linux):** `getApplicationSupportDirectory()`, the per-app data
-  folder (for example `%APPDATA%\<company>\<app>` on Windows), not the user's Documents folder.
+  folder, not the user's Documents folder: `%APPDATA%\io.github.mthous72\AzeRPG` on Windows and
+  `~/.local/share/io.github.mthous72.azerpg` (under `$XDG_DATA_HOME` when set) on Linux. On
+  Windows the saved OpenRouter key (`flutter_secure_storage.dat`) is kept in the same folder.
 
 Earlier desktop builds kept the database in Documents. On first start, a newer build moves
 that database and its `-wal`, `-shm` and `-journal` files to the app-support folder. It never
 overwrites a database already there, and if the move stops part way, the next start finishes
 it. Copies set aside after a corruption check (`azerpg.sqlite3.corrupt-*`) stay where they
 are.
+
+Builds before #369 used Flutter's default organization, `com.example`, so their app-support
+folder was `%APPDATA%\com.example\AzeRPG` on Windows (`%APPDATA%\com.example\azerpg_client`
+before #321 named the app) and `~/.local/share/com.example.azerpg_client` on Linux. On first
+start a newer build moves the database from the newest of those folders that has one, in the
+same way, and on Windows moves the saved key with it. The key is encrypted for the Windows
+user, not for the folder, so it still opens after the move. A database older than the one
+moved, in the oldest folder, is left where it is.
 
 ## Android project
 
@@ -625,10 +635,13 @@ The Windows and Linux folders are not kept in the repository. Generate the one y
 
 | Platform | Generate | Build | Output |
 | --- | --- | --- | --- |
-| Windows | `flutter create --platforms=windows .`, then `pwsh tool/configure_windows_runner.ps1` | `flutter build windows --release` | `build/windows/x64/runner/Release/` (ship the whole folder) |
+| Windows | `flutter create --org io.github.mthous72 --platforms=windows .`, then `pwsh tool/configure_windows_runner.ps1` | `flutter build windows --release` | `build/windows/x64/runner/Release/` (ship the whole folder) |
 
 `tool/configure_windows_runner.ps1` names the app "AzeRPG" in the generated runner: the window
-title, and the description and product name Task Manager shows. The exe keeps its name,
+title, and the description and product name Task Manager shows. It also sets the company name
+to `io.github.mthous72`, the organization of the Android application ID (#251), also in a
+`windows/` folder generated before #369. The company and product names make the app-support
+folder, so changing either moves the player's data. The exe keeps its name,
 `azerpg_client.exe`. `tools/check.ps1 -Release` runs it before every Windows build.
 
 `flutter create` also adds `windows/**` to `analysis_options.yaml`, writes `.metadata`,
@@ -651,9 +664,9 @@ release folder needs no extra DLL for SQLite. It does need the Visual C++ runtim
 (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`): `tools/check.ps1 -Release` copies
 them into the release folder, so the zip and the installer start on a PC without it.
 
-Generated projects use Flutter's default organization, so the app-support folder is
-`%APPDATA%\com.example\azerpg_client` on Windows. Choosing a real `--org` later moves that folder, so existing desktop data
-would need migrating.
+The Windows runner is named for the organization `io.github.mthous72` (#369), so the
+app-support folder is `%APPDATA%\io.github.mthous72\AzeRPG`. Data from earlier builds' folders is
+moved there on first start (see the database location notes under [Offline smoke checklist](#offline-smoke-checklist)).
 
 ### Windows installer
 
