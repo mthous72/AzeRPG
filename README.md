@@ -63,7 +63,7 @@ flutter pub get
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
-flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux, -d macos, or an Android device
+flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux, or an Android device
 ```
 
 Run `flutter pub get` before `dart format`: the format check depends on the SDK version in `pubspec.yaml`.
@@ -100,7 +100,6 @@ Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted
 
 - Portable campaign export and import (#85)
 - A full character-card editor (#90, #77)
-- A validated macOS standalone build (#309)
 - Characters, Journal and Play hub screens
 - Multi-NPC tracking
 - Campaign maps, avatar-based character interaction and richer scene presentation

@@ -9,7 +9,7 @@ Use separate configuration and data stores for each environment. AzeRPG does not
 ## First-session release gate
 
 Before milestone exit, run the offline integration tests on a desktop build
-(`flutter test integration_test -d windows`, or `-d macos`; see
+(`flutter test integration_test -d windows`; see
 [Desktop smoke automation](../platform-support.md)). They cover first launch, an offline campaign,
 a turn interrupted and recovered across a relaunch, and a snapshot restore. They use no
 credentials and no network. The backend's first-session smoke script was removed with the backend
