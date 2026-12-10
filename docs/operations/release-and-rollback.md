@@ -41,7 +41,7 @@ A problem with OpenRouter or a pilot's key is not a reason to roll back. Check O
 
 A rollback needs the build it returns to.
 
-- **Android:** each release on the [Releases page](https://github.com/mthous72/AzeRPG/releases) keeps its APK. Do not delete or replace a release's APK after publishing it. The `build-apk` workflow's artifact expires after 14 days, so it cannot be relied on as the previous build.
+- **Android:** each release on the [Releases page](https://github.com/mthous72/AzeRPG/releases) keeps its APK. Do not delete or replace a release's APK after publishing it. `tools/check.ps1 -Release` also keeps each build in `C:\azerpg-build\artifacts`, but that folder is on one computer and is not a release record.
 - **Desktop:** publish each Windows and Linux build as a release asset beside the APK: a zip of the whole release folder. Keep the previous release's assets.
 - Note the release tag, the commit and the client's database `schemaVersion` (`client/lib/services/local_database_io.dart`) and portable bundle format in each release's notes. The rollback steps depend on whether those changed.
 

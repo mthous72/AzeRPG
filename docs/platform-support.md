@@ -4,9 +4,9 @@
 
 | Target | Status | Release validation |
 | --- | --- | --- |
-| Android arm64/armv7 | Supported | GitHub Actions `build-apk` produces a release APK |
-| Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
-| Windows desktop | Supported | Validated on Windows 11 (#102). GitHub Actions `desktop-builds` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
+| Android arm64/armv7 | Supported | `tools/check.ps1 -Release` builds the release APK |
+| Linux desktop | Supported validation target | `tools/check.ps1 -Release` builds a Linux release in WSL. Not yet run there |
+| Windows desktop | Supported | Validated on Windows 11 (#102). `tools/check.ps1 -Release` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 | macOS desktop | Deprecated for now (#315) | Not built or validated. The macOS build job and entitlements script are in the git history before #315 |
 
 ## Provider modes
@@ -605,8 +605,7 @@ flutter test integration_test -d windows
 
 The smoke keeps its database in a temporary `azerpg-desktop-smoke` folder and uses its own
 secure-storage entry, so it never touches a player's campaigns or saved OpenRouter key. The
-`desktop-builds` workflow runs it after each merge to `main` and on demand. While GitHub
-Actions is off (#250), run it locally before a release.
+`tools/check.ps1 -Release` runs it after the Windows build; run that before every release.
 
 Two checks need a person: the native file picker dialog (**New campaign → Import character
 card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build

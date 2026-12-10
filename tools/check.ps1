@@ -1,0 +1,216 @@
+<#
+.SYNOPSIS
+Runs AzeRPG's checks and release builds on this computer, in place of GitHub Actions (#250).
+
+.DESCRIPTION
+With no switches, runs the quality gate in client/: flutter pub get, dart format,
+flutter analyze and flutter test. This is what the `quality` workflow ran on every pull
+request.
+
+-Release also builds the release apps from a commit (HEAD by default). The builds run in a
+separate worktree (-BuildRoot), so this checkout is not touched and uncommitted changes are
+not built:
+
+  - Windows: flutter build windows --release, then the desktop integration tests.
+  - Android: flutter build apk --release.
+  - Linux: flutter build linux --release, inside WSL. Skipped when WSL cannot start, unless
+    -RequireLinux is set.
+
+Each build is copied to <BuildRoot>\artifacts with the commit's short hash in its name.
+Earlier builds are kept there, so the previous release is always at hand for a rollback.
+
+.EXAMPLE
+pwsh tools/check.ps1
+Runs the quality gate.
+
+.EXAMPLE
+pwsh tools/check.ps1 -Release
+Runs the quality gate, then builds Windows, Android and Linux from HEAD.
+
+.EXAMPLE
+pwsh tools/check.ps1 -Release -SkipQuality -Ref v0.3.0
+Builds the release apps from a tag without running the quality gate.
+#>
+[CmdletBinding()]
+param(
+    [switch]$Release,
+    [switch]$SkipQuality,
+    [string]$Ref = 'HEAD',
+    [string]$BuildRoot = 'C:\azerpg-build',
+    [string]$WslDistro = '',
+    [switch]$RequireLinux,
+    # Set by the pre-push hook: skips the gate when this exact tree already passed it.
+    [switch]$FromHook
+)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+# A git hook runs with GIT_DIR and friends set, which would point git at the wrong folder.
+foreach ($name in 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX') {
+    Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+}
+$repo = (git -C $PSScriptRoot rev-parse --show-toplevel).Trim()
+$results = [System.Collections.Generic.List[object]]::new()
+$script:failed = $false
+
+function Invoke-Native {
+    $exe = $args[0]
+    $rest = @($args | Select-Object -Skip 1)
+    # To the console, so a step's return value is only its note.
+    & $exe @rest | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        throw "'$exe $($rest -join ' ')' exited with code $LASTEXITCODE"
+    }
+}
+
+function Add-Result([string]$Name, [string]$Status, [double]$Seconds, [string]$Note) {
+    $results.Add([pscustomobject]@{
+            Step    = $Name
+            Result  = $Status
+            Seconds = [int][math]::Round($Seconds)
+            Note    = $Note
+        })
+}
+
+# Runs one step. After a failure the remaining steps are listed as not run.
+function Invoke-Step([string]$Name, [scriptblock]$Body) {
+    if ($script:failed) {
+        Add-Result $Name 'not run' 0 'an earlier step failed'
+        return
+    }
+    Write-Host "`n==> $Name" -ForegroundColor Cyan
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $note = & $Body
+        Add-Result $Name 'pass' $watch.Elapsed.TotalSeconds "$note"
+    }
+    catch {
+        Write-Host $_ -ForegroundColor Red
+        $script:failed = $true
+        Add-Result $Name 'FAIL' $watch.Elapsed.TotalSeconds "$_"
+    }
+}
+
+function Write-Summary {
+    Write-Host ''
+    $results | Format-Table -AutoSize -Wrap | Out-String | Write-Host
+    if ($script:failed) {
+        Write-Host 'Checks failed.' -ForegroundColor Red
+    }
+    else {
+        Write-Host 'Checks passed.' -ForegroundColor Green
+    }
+}
+
+function Test-CleanTree {
+    -not (git -C $repo status --porcelain --untracked-files=no)
+}
+
+# The gate records the tree it passed, so the pre-push hook can skip a tree already checked.
+$stamp = (git -C $repo rev-parse --path-format=absolute --git-path azerpg-checks-passed).Trim()
+$tree = (git -C $repo rev-parse 'HEAD^{tree}').Trim()
+
+if ($FromHook) {
+    if ((Test-CleanTree) -and (Test-Path $stamp) -and ((Get-Content $stamp -Raw).Trim() -eq $tree)) {
+        Write-Host 'pre-push: the quality gate already passed for this commit.'
+        exit 0
+    }
+    if (-not (Test-CleanTree)) {
+        Write-Host 'pre-push: there are uncommitted changes; the gate checks the working tree, not only what is pushed.' -ForegroundColor Yellow
+    }
+}
+
+if (-not $SkipQuality) {
+    Push-Location (Join-Path $repo 'client')
+    try {
+        Invoke-Step 'flutter pub get' { Invoke-Native flutter pub get }
+        Invoke-Step 'dart format' { Invoke-Native dart format --output=none --set-exit-if-changed . }
+        Invoke-Step 'flutter analyze' { Invoke-Native flutter analyze }
+        Invoke-Step 'flutter test' { Invoke-Native flutter test --reporter failures-only }
+    }
+    finally {
+        Pop-Location
+    }
+    if (-not $script:failed -and (Test-CleanTree)) {
+        Set-Content -Path $stamp -Value $tree -NoNewline
+    }
+}
+
+if ($Release -and -not $script:failed) {
+    $sha = (git -C $repo rev-parse --verify "$Ref^{commit}").Trim()
+    $short = $sha.Substring(0, 7)
+    $artifacts = Join-Path $BuildRoot 'artifacts'
+    $client = Join-Path $BuildRoot 'client'
+    if ($Ref -eq 'HEAD' -and -not (Test-CleanTree)) {
+        Write-Host "Building $short as committed; uncommitted changes are not built." -ForegroundColor Yellow
+    }
+
+    Invoke-Step "Prepare build worktree at $short" {
+        if (Test-Path (Join-Path $BuildRoot '.git')) {
+            Invoke-Native git -C $BuildRoot checkout --quiet --force --detach $sha
+        }
+        elseif (Test-Path $BuildRoot) {
+            throw "$BuildRoot exists and is not a git worktree. Remove it or pass -BuildRoot."
+        }
+        else {
+            Invoke-Native git -C $repo worktree add --quiet --detach $BuildRoot $sha
+        }
+        New-Item -ItemType Directory -Force $artifacts | Out-Null
+        Push-Location $client
+        try {
+            # The repository does not keep generated platform folders.
+            if (-not (Test-Path 'windows')) { Invoke-Native flutter create --platforms=windows . }
+            if (-not (Test-Path 'android')) { Invoke-Native flutter create --platforms=android . }
+            Invoke-Native flutter pub get
+        }
+        finally {
+            Pop-Location
+        }
+        $BuildRoot
+    }
+
+    Push-Location $client
+    try {
+        Invoke-Step 'Windows release build' {
+            Invoke-Native flutter build windows --release
+            $zip = Join-Path $artifacts "azerpg-windows-$short.zip"
+            Compress-Archive -Path 'build\windows\x64\runner\Release\*' -DestinationPath $zip -Force
+            $zip
+        }
+        Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows }
+        Invoke-Step 'Android release APK' {
+            Invoke-Native flutter build apk --release
+            $apk = Join-Path $artifacts "azerpg-android-$short.apk"
+            Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
+            $apk
+        }
+    }
+    finally {
+        Pop-Location
+    }
+
+    $wslArgs = @()
+    if ($WslDistro) { $wslArgs = @('-d', $WslDistro) }
+    & wsl.exe @wslArgs --exec true 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $why = 'WSL could not start the distro; run "wsl" to see why'
+        if ($RequireLinux) {
+            Invoke-Step 'Linux release build' { throw $why }
+        }
+        else {
+            Write-Host "`n==> Linux release build: skipped. $why." -ForegroundColor Yellow
+            Add-Result 'Linux release build' 'skip' 0 $why
+        }
+    }
+    else {
+        Invoke-Step 'Linux release build (WSL)' {
+            Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
+            Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$short.tar.gz"
+            Join-Path $artifacts "azerpg-linux-$short.tar.gz"
+        }
+    }
+}
+
+Write-Summary
+if ($script:failed) { exit 1 }
+exit 0
