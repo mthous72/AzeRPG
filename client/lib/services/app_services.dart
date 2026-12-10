@@ -4,6 +4,7 @@ import 'campaigns/campaign_store.dart';
 import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
+import 'crash/crash_reports.dart';
 import 'characters/card_repair.dart';
 import 'journal/journal_service.dart';
 import 'local_cache.dart';
@@ -85,6 +86,9 @@ class AppServices {
   /// offline use: in the database, or secure storage on the web build.
   late final LocalCacheStore cache =
       LocalCacheStore.forDevice(database: localDatabase);
+
+  /// The crash reports kept on the device, in [cache]. They are never sent.
+  late final CrashReportStore crashReports = CrashReportStore(cache);
 
   /// OpenRouter with the stored key, for direct turns, the connection test
   /// and character generation.
