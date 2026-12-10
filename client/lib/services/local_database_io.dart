@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show File, FileSystemException, Platform;
+import 'dart:io' show Directory, File, FileSystemException, Platform;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as path;
@@ -134,21 +134,64 @@ class LocalDatabase implements LocalDatabaseApi {
   /// data an older version left in an earlier app-support folder or in
   /// Documents.
   static Future<String> _databaseFile() async {
+    final environment = Platform.environment;
+    final tempRoot = Directory.systemTemp.path;
     if (Platform.isAndroid || Platform.isIOS) {
       final documents = await getApplicationDocumentsDirectory();
+      checkTestFolder(documents.path,
+          environment: environment, tempRoot: tempRoot);
       return path.join(documents.path, _fileName);
     }
     final support = await getApplicationSupportDirectory();
+    final documents = await getApplicationDocumentsDirectory();
+    checkTestFolder(support.path, environment: environment, tempRoot: tempRoot);
+    checkTestFolder(documents.path,
+        environment: environment, tempRoot: tempRoot);
     await support.create(recursive: true);
     final file = path.join(support.path, _fileName);
-    for (final folder in legacySupportFolders(
-        os: Platform.operatingSystem, environment: Platform.environment)) {
+    for (final folder in migrationSources(
+        os: Platform.operatingSystem, environment: environment)) {
       if (await migrateLegacyFolder(from: folder, to: support.path)) break;
     }
-    final documents = await getApplicationDocumentsDirectory();
     await migrateLegacyDatabase(
         from: path.join(documents.path, _fileName), to: file);
     return file;
+  }
+
+  /// Whether this process runs under `flutter test`, which sets
+  /// `FLUTTER_TEST=true` for the test runner.
+  static bool _underTest(Map<String, String> environment) =>
+      environment['FLUTTER_TEST'] == 'true';
+
+  /// The earlier app-support folders to move data from at start-up.
+  ///
+  /// Empty under `flutter test` (#392). A test points `path_provider` at a
+  /// temp folder, but `APPDATA`, `XDG_DATA_HOME` and `HOME` are still the
+  /// developer's own, so the migration would move the developer's installed
+  /// app's data into the test folder, which is then deleted. Tests of the
+  /// migration call [legacySupportFolders] and [migrateLegacyFolder] directly.
+  @visibleForTesting
+  static List<String> migrationSources(
+          {required String os, required Map<String, String> environment}) =>
+      _underTest(environment)
+          ? const []
+          : legacySupportFolders(os: os, environment: environment);
+
+  /// Under `flutter test`, throws unless [folder] is inside [tempRoot].
+  ///
+  /// On Windows `path_provider` returns real folders even under
+  /// `flutter test`, so a test that opens the database without
+  /// `useIsolatedAppStorage` would read and move real files. It fails here
+  /// instead (#392).
+  @visibleForTesting
+  static void checkTestFolder(String folder,
+      {required Map<String, String> environment, required String tempRoot}) {
+    if (!_underTest(environment)) return;
+    if (path.equals(folder, tempRoot) || path.isWithin(tempRoot, folder)) {
+      return;
+    }
+    throw StateError('A test opened the local database in $folder, outside '
+        'the temp folder. Call useIsolatedAppStorage() in the test file.');
   }
 
   /// The app-support folders earlier builds used on [os], newest first.
