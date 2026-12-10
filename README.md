@@ -15,7 +15,7 @@ GitHub Actions is turned off for now. Run the checks under [Development and test
 - Three provider modes:
   - **offline:** local, deterministic, no network;
   - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes;
-  - **backend:** the campaign engine does the work.
+  - **backend:** the web build only; the backend's campaign engine does the work.
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
 - One player character and a primary NPC, with a path toward multiple NPCs.
@@ -113,15 +113,15 @@ Run `flutter pub get` before `dart format`: the format check depends on the SDK 
 
 The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 
-| Mode | Campaigns, characters and turns | Turns come from |
-|---|---|---|
-| `offline` (default) | The local database | Deterministic local generation; no network |
-| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device |
-| `backend` | The backend at `AZERPG_API_URL` | The backend. A stored key is sent with each turn, only over HTTPS or to a server on the same machine |
+| Mode | Campaigns, characters and turns | Turns come from | Builds |
+|---|---|---|---|
+| `offline` (default) | The local database | Deterministic local generation; no network | Android, desktop |
+| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device | Android, desktop |
+| `backend` | The backend at `AZERPG_API_URL` | The backend. A stored key is sent with each turn, only over HTTPS or to a server on the same machine | Web only |
 
 In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used.
 
-Browsers have no local database, so the web build supports `backend` mode only. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
+Browsers have no local database, so the web build supports `backend` mode only. The Android and desktop apps have no `backend` mode: built with it, they show a screen that says so and do not start. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
 
 Play a campaign from **New campaign** or **Resume campaign** on the home screen.
 

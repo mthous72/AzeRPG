@@ -18,7 +18,13 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 | --- | --- | --- | --- |
 | `offline` (default) | Local database | Deterministic offline narration, run through the device engine | Android, desktop |
 | `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings**, run through the device engine | Android, desktop |
-| `backend` | AzeRPG backend at `AZERPG_API_URL` | Streamed from the backend; a stored OpenRouter key is sent per request, only over HTTPS or to a loopback server | Android, desktop, web |
+| `backend` | AzeRPG backend at `AZERPG_API_URL` | Streamed from the backend; a stored OpenRouter key is sent per request, only over HTTPS or to a loopback server | Web only |
+
+Build the Android and desktop apps with `offline` or `direct`. They run the campaign engine
+themselves and have no `backend` mode ([ADR-009](decisions/ADR-009-engine-on-device.md)). An
+Android or desktop app built with `AZERPG_PROVIDER_MODE=backend` does not start: it shows a
+screen that says the mode is for the web build and names the two modes to build with. It opens
+no saved data and sends nothing.
 
 The web build has no local database. In `offline` or `direct` mode it shows a notice and disables
 campaign creation and resume; build it with `AZERPG_PROVIDER_MODE=backend`. Default campaign
@@ -69,8 +75,8 @@ download fails, or the text does not match the hash, the turn fails with a messa
 not use SX-5.
 
 The campaign engine is on the device ([ADR-009](decisions/ADR-009-engine-on-device.md)): turns
-run through it in `offline` and `direct` mode. Next, the Android and desktop apps drop `backend`
-mode (#267). The web build keeps `backend` mode with the backend's engine as it stands.
+run through it in `offline` and `direct` mode. The web build keeps `backend` mode with the
+backend's engine as it stands.
 
 The Android APK is the supported standalone release target today. Desktop targets share
 the same offline-first client and are kept portable by avoiding platform-specific storage

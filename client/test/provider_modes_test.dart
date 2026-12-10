@@ -31,6 +31,42 @@ void main() {
     expect(ProviderMode.direct.storesLocally, isTrue);
   });
 
+  group('backend mode is for the web build only (#267)', () {
+    test('Android and desktop builds have the two local modes', () {
+      expect(ProviderMode.offline.supportedOn(web: false), isTrue);
+      expect(ProviderMode.direct.supportedOn(web: false), isTrue);
+      expect(ProviderMode.backend.supportedOn(web: false), isFalse);
+    });
+
+    test('the web build keeps backend mode', () {
+      expect(ProviderMode.backend.supportedOn(web: true), isTrue);
+      expect(unsupportedBuild(ProviderMode.backend, isWeb: true), isNull);
+    });
+
+    test('a supported build starts the app', () {
+      for (final mode in [ProviderMode.offline, ProviderMode.direct]) {
+        expect(unsupportedBuild(mode, isWeb: false), isNull);
+        // The web build in a local mode starts and shows its own notice.
+        expect(unsupportedBuild(mode, isWeb: true), isNull);
+      }
+    });
+
+    testWidgets('a backend build for Android or desktop is refused',
+        (tester) async {
+      final refusal = unsupportedBuild(ProviderMode.backend, isWeb: false);
+
+      await tester.pumpWidget(refusal!);
+
+      final message =
+          tester.widget<Text>(find.byKey(const Key('unsupported-build'))).data!;
+      expect(message, contains('backend mode'));
+      expect(message, contains('AZERPG_PROVIDER_MODE=offline'));
+      expect(message, contains('AZERPG_PROVIDER_MODE=direct'));
+      // Nothing of the app is offered.
+      expect(find.byType(FilledButton), findsNothing);
+    });
+  });
+
   group('backend mode', () {
     test('creates the campaign on the backend and streams its turn', () async {
       final requests = <http.BaseRequest>[];

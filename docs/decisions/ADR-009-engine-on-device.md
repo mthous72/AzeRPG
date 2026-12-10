@@ -45,9 +45,8 @@ the authority, the device as the authority, and both, each for its own campaigns
   web play or a later hosted service.
 - Web play keeps the backend engine as it stands today, so it falls behind the device engine as
   new features land.
-- Until `backend` mode is removed from the apps, it still sends the stored key with each turn
-  (`X-OpenRouter-Key`, HTTPS or loopback only). That is the one exception to ADR-007, and it ends
-  with the removal.
+- `backend` mode sends the stored key with each turn (`X-OpenRouter-Key`, HTTPS or loopback
+  only). Since #267 only the web build has that mode, so it is the one exception to ADR-007.
 
 ## Follow-up work
 
@@ -59,7 +58,8 @@ the authority, the device as the authority, and both, each for its own campaigns
 - #265: download, verify and cache the SX-5 text (done).
 - #266: direct-mode turns run through the device engine (done: see
   [Turns on the device](../platform-support.md#turns-on-the-device)).
-- #267: drop `backend` mode from the Android and desktop apps.
+- #267: drop `backend` mode from the Android and desktop apps (done: a build with it does not
+  start; see [platform support](../platform-support.md#provider-modes)).
 
 ## Amended decisions
 
