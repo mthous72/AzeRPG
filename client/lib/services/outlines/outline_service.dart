@@ -57,7 +57,9 @@ class CampaignOutlines {
 ///
 /// In direct mode a model writes the outline from the campaign and the
 /// player's brief. In offline mode the engine's template outline is used:
-/// it needs no network, and its text does not reflect the brief.
+/// it needs no network, and its text does not reflect the brief. A
+/// relationship campaign (see [CampaignType]) is planned as the arc of a
+/// relationship in both modes.
 class OutlineService {
   OutlineService({
     required LocalDatabaseApi database,
@@ -118,7 +120,10 @@ class OutlineService {
     }
     final OutlineDraft generated;
     try {
-      generated = await OutlineGenerator(_provider(campaign))
+      final relationship =
+          campaignTypeOf(await _database.get('campaigns', campaignId)) ==
+              CampaignType.relationship;
+      generated = await OutlineGenerator(_provider(campaign, relationship))
           .generate(campaign, request);
     } on OutlineReplyError catch (error) {
       throw OutlineException(error.message, code: error.code);
@@ -408,9 +413,11 @@ class OutlineService {
 
   static const _unreadable = "This campaign's saved data could not be read.";
 
-  OutlineProvider _provider(Campaign campaign) {
+  OutlineProvider _provider(Campaign campaign, bool relationship) {
     if (mode != ProviderMode.direct) {
-      return DeterministicOutlineProvider(env: env);
+      return relationship
+          ? RelationshipOutlineProvider(env: env)
+          : DeterministicOutlineProvider(env: env);
     }
     final openRouter = _openRouter;
     if (openRouter == null) {
@@ -434,7 +441,11 @@ class OutlineService {
       final reply = StringBuffer();
       await for (final chunk in openRouter.streamChat(
         messages: [
-          {'role': 'system', 'content': outlineSystemPrompt(campaign)},
+          {
+            'role': 'system',
+            'content':
+                outlineSystemPrompt(campaign, relationship: relationship),
+          },
           {'role': 'user', 'content': prompt},
         ],
         model: settings.model,

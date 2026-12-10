@@ -95,6 +95,7 @@ class DeviceTurnEngine {
         final position = outlinePosition(
             await _store.engineState.approvedOutline(campaign.id));
         final narrative = await isNarrative(campaign.id);
+        final relationship = await isRelationship(campaign.id);
         final user = await _character(campaign.userCharacterId);
         final npc = await _character(campaign.primaryNpcId);
         final cast = await _cast(campaign.id, [user, npc]);
@@ -135,6 +136,7 @@ class DeviceTurnEngine {
                 _names([user, npc, for (final other in cast) other.character])),
             continuity: true,
             narrative: narrative,
+            relationship: relationship,
             env: env,
           );
         } on TurnContextError catch (error) {
@@ -435,6 +437,17 @@ class DeviceTurnEngine {
     }
   }
 
+  /// Whether [campaignId] is relationship roleplay (see [CampaignType]).
+  /// A campaign that cannot be read counts as an adventure.
+  Future<bool> isRelationship(String campaignId) async {
+    try {
+      return campaignTypeOf(await _store.campaign(campaignId)) ==
+          CampaignType.relationship;
+    } on TypeError {
+      return false;
+    }
+  }
+
   /// The names of [characters] by ID.
   static Map<String, String> _names(Iterable<Character?> characters) => {
         for (final character in characters)
@@ -674,14 +687,13 @@ class DeviceTurnEngine {
   Future<PacingPrompt?> _pacing(
       String campaignId, OutlinePosition position) async {
     try {
-      final suggestion = stalledSuggestion(
-        position,
-        [
-          for (final turn in await _store.listTurns(campaignId))
-            turn['created_at'],
-        ],
-        env: env,
-      );
+      final turnTimes = [
+        for (final turn in await _store.listTurns(campaignId))
+          turn['created_at'],
+      ];
+      final suggestion = await isRelationship(campaignId)
+          ? stalledRelationshipSuggestion(position, turnTimes, env: env)
+          : stalledSuggestion(position, turnTimes, env: env);
       if (suggestion == null) return null;
       return PacingPrompt(
           beatId: position.beat.id, message: suggestion.message);

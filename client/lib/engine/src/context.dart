@@ -7,6 +7,7 @@ import 'continuity_warnings.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outline_progress.dart';
+import 'campaign_type.dart';
 import 'play_style.dart';
 import 'py_text.dart';
 import 'schema.dart';
@@ -242,6 +243,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// [PlayStyle]): [narrativeInstructions] take the rules layer's place, and
 /// the contradictions asked for name no hit points. The caller passes no
 /// [mechanics] for it.
+///
+/// With [relationship], the campaign is relationship roleplay (see
+/// [CampaignType]): [relationshipInstructions] join the engine's
+/// instructions, and an active beat is finished when the relationship
+/// changes ([relationshipBeatContract]).
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -257,6 +263,7 @@ LoadedCampaignContext loadCampaignContext({
   String knownFacts = '',
   bool continuity = false,
   bool narrative = false,
+  bool relationship = false,
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -279,6 +286,9 @@ LoadedCampaignContext loadCampaignContext({
       engineInstructions,
       if (beatProgress && beat?.status == BeatStatus.active)
         beatProgressContract,
+      if (relationship && beatProgress && beat?.status == BeatStatus.active)
+        relationshipBeatContract,
+      if (relationship) relationshipInstructions,
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
       if (continuity)

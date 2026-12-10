@@ -19,7 +19,7 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   "content": {
     "campaigns": [
       {
-        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "additional_npc_ids": [ "..." ], "play_style": "rules", "prompt_settings": { } },
+        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "additional_npc_ids": [ "..." ], "play_style": "rules", "campaign_type": "adventure", "prompt_settings": { } },
         "characters": [ { "id": "...", "name": "...", "role": "user", "provenance": { }, "extensions": { } } ],
         "turns": [ { "id": "...", "campaign_id": "...", "sequence": 1, "player_input": "...", "narration": "...", "recap": "..." } ],
         "snapshots": [ { "id": "...", "campaign_id": "...", "sequence": 1, "created_at": "...", "state": { } } ],
@@ -103,6 +103,9 @@ its two main characters; an import that gives a character a new ID gives the lis
 A campaign's `play_style`, when present, must be `rules` or `narrative`; one with none is played
 with rules. It was added without a new format version: a build from before play styles imports a
 Narrative campaign and plays it with rules, and loses nothing it stores.
+
+A campaign's `campaign_type`, when present, must be `adventure` or `relationship`; one with none is
+an adventure. It was added the same way, without a new format version.
 
 The importer also reads content from older databases:
 
