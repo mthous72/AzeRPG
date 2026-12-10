@@ -1,0 +1,303 @@
+import '../../engine/engine.dart';
+import '../engine_state_store.dart';
+import '../journal/journal_service.dart';
+import '../local_database.dart';
+import '../settings/director_mode_store.dart';
+import '../turns/current_place.dart';
+
+/// A campaign's places could not be shown. [message] is safe to show the
+/// player; [code] is the category for diagnostics.
+class PlacesException implements Exception {
+  const PlacesException(this.message, {required this.code});
+
+  /// The campaign is not in the local database.
+  static const campaignNotFound = 'campaign_not_found';
+
+  /// The campaign's places are stored in a form that cannot be read.
+  static const campaignInvalid = 'campaign_invalid';
+
+  final String message;
+  final String code;
+
+  @override
+  String toString() => 'PlacesException($code): $message';
+}
+
+/// One place in the Places list, at its depth in the tree.
+class PlaceListItem {
+  const PlaceListItem({
+    required this.place,
+    required this.depth,
+    required this.parentName,
+    required this.current,
+  });
+
+  final Location place;
+
+  /// 0 at the top level, 1 under a top-level place, and so on.
+  final int depth;
+
+  /// The name of the nearest shown place this one is inside, or null at the
+  /// top level. Read aloud, since indentation is not.
+  final String? parentName;
+
+  /// Whether the story is at this place now.
+  final bool current;
+}
+
+/// The Places list of a campaign.
+class PlacesView {
+  const PlacesView({
+    required this.places,
+    required this.grouped,
+    required this.director,
+  });
+
+  /// The shown places, depth first, each level oldest first.
+  final List<PlaceListItem> places;
+
+  /// False when the stored places do not fit together: the list is then
+  /// flat, and details have no parents, contents or routes.
+  final bool grouped;
+
+  /// Whether the list was made for the director, so also holds hidden
+  /// places.
+  final bool director;
+}
+
+/// A route from a place, with the place at the other end.
+class PlaceRoute {
+  const PlaceRoute({required this.to, this.direction, this.distance});
+
+  /// The place at the other end.
+  final Location to;
+
+  /// One of [CompassDirection.values], the way from the place read from,
+  /// or null when it is not known.
+  final String? direction;
+
+  /// One of [LinkDistance.values], or null when it is not known.
+  final String? distance;
+}
+
+/// What a reader may know of one place.
+class PlaceDetails {
+  const PlaceDetails({
+    required this.place,
+    required this.current,
+    required this.grouped,
+    this.inside = const [],
+    this.contains = const [],
+    this.routes = const [],
+    this.firstVisit,
+    this.lastVisit,
+    this.entries = const [],
+  });
+
+  final Location place;
+
+  /// Whether the story is at this place now.
+  final bool current;
+
+  /// See [PlacesView.grouped].
+  final bool grouped;
+
+  /// The shown places this one is inside, nearest first.
+  final List<Location> inside;
+
+  /// The shown places whose nearest shown parent is this one, oldest first.
+  final List<Location> contains;
+
+  /// Its routes, only to shown places.
+  final List<PlaceRoute> routes;
+
+  /// The number of the first and last turn that ended here, or null when
+  /// no turn on record did.
+  final int? firstVisit;
+  final int? lastVisit;
+
+  /// The journal entries of the turns that ended here, oldest first.
+  final List<JournalItem> entries;
+}
+
+/// Reads a campaign's places for the Places pages (#349).
+///
+/// This is the one place that decides what a reader may see of the places.
+/// Unless [director] is set, a place hidden from the player is never named:
+/// it is not listed, not given as a parent, and routes to it are left out.
+class PlacesService {
+  PlacesService(LocalDatabaseApi database)
+      : _database = database,
+        _state = EngineStateStore(database),
+        _journal = JournalService(database),
+        directorMode = DirectorModeStore(database);
+
+  /// Each campaign's director mode: whether the Places pages also show
+  /// hidden places and director notes.
+  final DirectorModeStore directorMode;
+
+  static const _invalid = PlacesException(
+      "This campaign's places could not be read.",
+      code: PlacesException.campaignInvalid);
+
+  final LocalDatabaseApi _database;
+  final EngineStateStore _state;
+  final JournalService _journal;
+
+  /// The places of [campaignId] the reader may know, as a tree.
+  ///
+  /// Throws a [PlacesException]: `campaign_not_found` when the campaign is
+  /// not on this device, `campaign_invalid` when its places cannot be read.
+  Future<PlacesView> load(String campaignId, {bool director = false}) async {
+    final read = await _read(campaignId, director: director);
+    final current = latestPlaceId(await _turns(campaignId));
+    return PlacesView(
+      places: [
+        for (final (place, depth) in read.tree())
+          PlaceListItem(
+            place: place,
+            depth: depth,
+            parentName: read.nearestParent(place)?.name,
+            current: place.id == current,
+          ),
+      ],
+      grouped: read.map != null,
+      director: director,
+    );
+  }
+
+  /// What the reader may know of the place [placeId] of [campaignId]. Null
+  /// when there is no such place, or it is hidden and [director] is not
+  /// set.
+  ///
+  /// Throws a [PlacesException], as [load] does.
+  Future<PlaceDetails?> details(String campaignId, String placeId,
+      {bool director = false}) async {
+    final read = await _read(campaignId, director: director);
+    final place = read.byId[placeId];
+    if (place == null) return null;
+    final turns = await _turns(campaignId);
+    final visits = [
+      for (final turn in turns)
+        if (turn[placeKey] == placeId) turn['sequence'] as int,
+    ];
+    final map = read.map;
+    return PlaceDetails(
+      place: place,
+      current: latestPlaceId(turns) == placeId,
+      grouped: map != null,
+      inside: read.shownAncestors(place),
+      contains: [
+        for (final other in read.shown)
+          if (read.nearestParent(other)?.id == placeId) other,
+      ],
+      routes: map == null
+          ? const []
+          : [
+              for (final route in map.routesOf(placeId))
+                if (read.byId[route.to] case final to?)
+                  PlaceRoute(
+                      to: to,
+                      direction: route.direction,
+                      distance: route.distance),
+            ],
+      firstVisit: visits.isEmpty ? null : visits.first,
+      lastVisit: visits.isEmpty ? null : visits.last,
+      entries: [
+        for (final item in await _entries(campaignId, director: director))
+          if (item.placeId == placeId) item,
+      ],
+    );
+  }
+
+  /// The campaign's places, those shown, and the map when they fit.
+  Future<_Places> _read(String campaignId, {required bool director}) async {
+    if (await _database.get('campaigns', campaignId) == null) {
+      throw const PlacesException('This campaign is not on this device.',
+          code: PlacesException.campaignNotFound);
+    }
+    final List<Location> all;
+    try {
+      all = await _state.locations(campaignId);
+    } on EngineValueError {
+      throw _invalid;
+    } on TypeError {
+      throw _invalid;
+    }
+    LocationMap? map;
+    try {
+      map = LocationMap(all);
+    } on LocationMapError {
+      map = null;
+    }
+    return _Places(
+      map: map,
+      shown: [
+        for (final place in all)
+          if (director || place.playerVisible) place,
+      ],
+    );
+  }
+
+  /// The campaign's turn rows, oldest first.
+  Future<List<Map<String, dynamic>>> _turns(String campaignId) async => [
+        for (final turn
+            in await _database.listCampaignItems('turns', campaignId))
+          if (turn['id'] is String && turn['sequence'] is int) turn,
+      ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
+
+  /// The campaign's journal. Entries are extra: a journal that cannot be
+  /// read gives none, and the place still shows.
+  Future<List<JournalItem>> _entries(String campaignId,
+      {required bool director}) async {
+    try {
+      return await _journal.load(campaignId, director: director);
+    } on JournalException {
+      return const [];
+    }
+  }
+}
+
+/// A campaign's places as one reader may see them.
+class _Places {
+  _Places({required this.map, required this.shown})
+      : byId = {for (final place in shown) place.id: place};
+
+  /// Null when the places do not fit together.
+  final LocationMap? map;
+
+  /// The places the reader may see, oldest first.
+  final List<Location> shown;
+  final Map<String, Location> byId;
+
+  /// The shown places [place] is inside, nearest first.
+  List<Location> shownAncestors(Location place) => [
+        for (final ancestor in map?.ancestorsOf(place) ?? const <Location>[])
+          if (byId.containsKey(ancestor.id)) ancestor,
+      ];
+
+  /// The nearest shown place [place] is inside, or null.
+  Location? nearestParent(Location place) {
+    final ancestors = shownAncestors(place);
+    return ancestors.isEmpty ? null : ancestors.first;
+  }
+
+  /// The shown places depth first, each with its depth: each place followed
+  /// by those whose nearest shown parent it is, in stored order.
+  List<(Location, int)> tree() {
+    final children = <String?, List<Location>>{};
+    for (final place in shown) {
+      (children[nearestParent(place)?.id] ??= []).add(place);
+    }
+    final ordered = <(Location, int)>[];
+    void visit(String? parentId, int depth) {
+      for (final place in children[parentId] ?? const <Location>[]) {
+        ordered.add((place, depth));
+        visit(place.id, depth + 1);
+      }
+    }
+
+    visit(null, 0);
+    return ordered;
+  }
+}
