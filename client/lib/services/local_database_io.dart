@@ -20,7 +20,7 @@ class LocalDatabase implements LocalDatabaseApi {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
-    final file = await _databaseFile();
+    final file = await databaseFile();
     Future<Database> openStore() =>
         openDatabase(file, version: schemaVersion, onCreate: (db, _) async {
           await db.execute(
@@ -133,26 +133,32 @@ class LocalDatabase implements LocalDatabaseApi {
   /// not the user's Documents folder. The first time it starts, it moves the
   /// data an older version left in an earlier app-support folder or in
   /// Documents.
-  static Future<String> _databaseFile() async {
-    final environment = Platform.environment;
+  ///
+  /// [environment] defaults to [Platform.environment]; tests pass their own
+  /// to stand in for `APPDATA` or `XDG_DATA_HOME`.
+  @visibleForTesting
+  static Future<String> databaseFile({Map<String, String>? environment}) async {
+    final env = environment ?? Platform.environment;
     final tempRoot = Directory.systemTemp.path;
     if (Platform.isAndroid || Platform.isIOS) {
       final documents = await getApplicationDocumentsDirectory();
-      checkTestFolder(documents.path,
-          environment: environment, tempRoot: tempRoot);
+      checkTestFolder(documents.path, environment: env, tempRoot: tempRoot);
       return path.join(documents.path, _fileName);
     }
     final support = await getApplicationSupportDirectory();
     final documents = await getApplicationDocumentsDirectory();
-    checkTestFolder(support.path, environment: environment, tempRoot: tempRoot);
-    checkTestFolder(documents.path,
-        environment: environment, tempRoot: tempRoot);
+    checkTestFolder(support.path, environment: env, tempRoot: tempRoot);
+    checkTestFolder(documents.path, environment: env, tempRoot: tempRoot);
     await support.create(recursive: true);
     final file = path.join(support.path, _fileName);
-    for (final folder in migrationSources(
-        os: Platform.operatingSystem, environment: environment)) {
+    final legacy = migrationSources(
+        os: Platform.operatingSystem,
+        environment: env,
+        supportFolder: support.path);
+    for (final folder in legacy) {
       if (await migrateLegacyFolder(from: folder, to: support.path)) break;
     }
+    await migrateLegacyKeys(from: legacy, to: support.path);
     await migrateLegacyDatabase(
         from: path.join(documents.path, _fileName), to: file);
     return file;
@@ -172,10 +178,13 @@ class LocalDatabase implements LocalDatabaseApi {
   /// migration call [legacySupportFolders] and [migrateLegacyFolder] directly.
   @visibleForTesting
   static List<String> migrationSources(
-          {required String os, required Map<String, String> environment}) =>
+          {required String os,
+          required Map<String, String> environment,
+          required String supportFolder}) =>
       _underTest(environment)
           ? const []
-          : legacySupportFolders(os: os, environment: environment);
+          : legacySupportFolders(
+              os: os, environment: environment, supportFolder: supportFolder);
 
   /// Under `flutter test`, throws unless [folder] is inside [tempRoot].
   ///
@@ -201,13 +210,25 @@ class LocalDatabase implements LocalDatabaseApi {
   /// from the exe: `com.example\AzeRPG` since #321 named the app, and
   /// `com.example\azerpg_client` before. On Linux it is
   /// `$XDG_DATA_HOME/<application id>`.
+  ///
+  /// Lists nothing unless [supportFolder], the app-support folder in use, is
+  /// inside that data root. A support folder elsewhere, such as a test or
+  /// smoke folder under the temp folder, is not a real install: there is
+  /// nothing to migrate, and the player's old folders must not be touched
+  /// (#389).
   @visibleForTesting
   static List<String> legacySupportFolders(
-      {required String os, required Map<String, String> environment}) {
+      {required String os,
+      required Map<String, String> environment,
+      required String supportFolder}) {
     switch (os) {
       case 'windows':
         final appData = environment['APPDATA'];
         if (appData == null || appData.isEmpty) return const [];
+        // Only a real install migrates: its folder is %APPDATA%\<org>\<app>.
+        // A test or smoke folder (under %TEMP%) must never reach the
+        // player's old folders.
+        if (!path.windows.isWithin(appData, supportFolder)) return const [];
         return [
           path.windows.join(appData, 'com.example', 'AzeRPG'),
           path.windows.join(appData, 'com.example', 'azerpg_client'),
@@ -217,6 +238,7 @@ class LocalDatabase implements LocalDatabaseApi {
         final dataHome = environment['XDG_DATA_HOME'] ??
             (home == null ? null : path.posix.join(home, '.local', 'share'));
         if (dataHome == null || dataHome.isEmpty) return const [];
+        if (!path.posix.isWithin(dataHome, supportFolder)) return const [];
         return [path.posix.join(dataHome, 'com.example.azerpg_client')];
     }
     return const [];
@@ -226,9 +248,15 @@ class LocalDatabase implements LocalDatabaseApi {
   /// keys, to folder [to]. Does nothing when [from] holds no database or [to]
   /// already holds one. Returns whether it moved one.
   ///
-  /// The keys move before the database, so if the move stops part way the
-  /// database is still in [from] and the next start finishes it. Keys
-  /// already in [to] are kept.
+  /// The keys are copied first and removed from [from] only after the
+  /// database moved. If the database cannot move (an older AzeRPG still has
+  /// it open, say), the copied keys and any moved side files go back, so
+  /// [from] keeps everything, nothing is left in [to], and the error is
+  /// rethrown. If the app stops between the copy and the move, [from] still
+  /// has both files: the next start keeps the keys already in [to] and
+  /// finishes the move. The old key file then stays behind, which is
+  /// harmless because it is encrypted for the Windows user. Keys already in
+  /// [to] are kept.
   @visibleForTesting
   static Future<bool> migrateLegacyFolder(
       {required String from, required String to}) async {
@@ -239,39 +267,103 @@ class LocalDatabase implements LocalDatabaseApi {
       return false;
     }
     final keys = File(path.join(from, _keysFileName));
-    final keysTarget = path.join(to, _keysFileName);
-    if (await keys.exists() && !await File(keysTarget).exists()) {
-      await _move(keys, keysTarget);
+    final keysTarget = File(path.join(to, _keysFileName));
+    var copiedKeys = false;
+    if (await keys.exists() && !await keysTarget.exists()) {
+      await keys.copy(keysTarget.path);
+      copiedKeys = true;
     }
-    return migrateLegacyDatabase(from: source, to: target);
+    final bool moved;
+    try {
+      moved = await migrateLegacyDatabase(from: source, to: target);
+    } catch (_) {
+      // The old folder keeps its keys and database; nothing is left behind.
+      if (copiedKeys && await keysTarget.exists()) await keysTarget.delete();
+      rethrow;
+    }
+    if (moved && copiedKeys) {
+      try {
+        await keys.delete();
+      } on FileSystemException {
+        // The old copy stays; it is encrypted for the user, so harmless.
+      }
+    }
+    return moved;
+  }
+
+  /// Copies the saved keys from the first folder in [from] that has them to
+  /// folder [to], when [to] has none. Returns whether it copied them.
+  ///
+  /// This covers an old folder with keys but no database to move. The keys
+  /// are copied, not moved, so the older build keeps working.
+  @visibleForTesting
+  static Future<bool> migrateLegacyKeys(
+      {required List<String> from, required String to}) async {
+    final target = File(path.join(to, _keysFileName));
+    if (await target.exists()) return false;
+    for (final folder in from) {
+      if (path.equals(folder, to)) continue;
+      final keys = File(path.join(folder, _keysFileName));
+      if (await keys.exists()) {
+        await keys.copy(target.path);
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Moves the database at [from], with its side files, to [to]. Does
   /// nothing when [from] is missing or a database already exists at [to], so
   /// it runs once and never overwrites data. Returns whether it moved one.
   ///
-  /// Side files move first and the database last: if the move stops part
+  /// Side files move first and the database last: if the app stops part
   /// way, the database is still at [from] and the next start finishes it.
+  /// If a move fails, the side files already moved go back to [from] and the
+  /// error is rethrown.
   @visibleForTesting
   static Future<bool> migrateLegacyDatabase(
       {required String from, required String to}) async {
     if (path.equals(from, to)) return false;
     if (await File(to).exists() || !await File(from).exists()) return false;
-    for (final suffix in [..._sideSuffixes, '']) {
-      final source = File('$from$suffix');
-      if (await source.exists()) await _move(source, '$to$suffix');
+    final moved = <String>[];
+    try {
+      for (final suffix in [..._sideSuffixes, '']) {
+        final source = File('$from$suffix');
+        if (await source.exists()) {
+          await _move(source, '$to$suffix');
+          moved.add(suffix);
+        }
+      }
+    } catch (_) {
+      for (final suffix in moved) {
+        try {
+          await _move(File('$to$suffix'), '$from$suffix');
+        } on FileSystemException {
+          // Best effort: this side file stays in the new folder.
+        }
+      }
+      rethrow;
     }
     return true;
   }
 
   /// Renames [source] to [target], or copies and deletes it when they are on
-  /// different volumes.
+  /// different volumes. If the copy works but [source] cannot be deleted,
+  /// the copy is removed and the error rethrown, so only one copy is left.
   static Future<void> _move(File source, String target) async {
     try {
       await source.rename(target);
     } on FileSystemException {
       await source.copy(target);
-      await source.delete();
+      try {
+        await source.delete();
+      } on FileSystemException {
+        // The source is still in use (an older AzeRPG has it open). Keep one
+        // copy only, so the next start tries again instead of forking the
+        // data.
+        await File(target).delete();
+        rethrow;
+      }
     }
   }
 
