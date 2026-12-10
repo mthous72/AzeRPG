@@ -60,9 +60,14 @@ abstract final class CharacterImportService {
   ///
   /// The editor has already checked the fields; this is the last gate, and
   /// it also refuses a card whose source could not be read.
+  ///
+  /// For a [narrative] campaign, an error in the card's mechanics does not
+  /// block: the campaign does not use them, and the importer has already
+  /// left out what it could not read.
   static AttachCheck checkAttach({
     required CharacterCard card,
     required CharacterRole role,
+    bool narrative = false,
   }) {
     if (isUnnamedCharacter(card.name)) {
       return const AttachBlocked('Enter a character name.');
@@ -75,7 +80,8 @@ abstract final class CharacterImportService {
       return AttachBlocked(
           'This slot needs a ${role.label.toLowerCase()}. Change the role or choose another card.');
     }
-    if (card.diagnostics.any((d) => d.blocksAttach)) {
+    if (card.diagnostics
+        .any((d) => d.blocksAttach && !(narrative && d.isMechanical))) {
       return const AttachBlocked(
           'Correct the errors in the source card and import it again.');
     }

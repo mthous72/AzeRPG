@@ -71,6 +71,16 @@ class CardDiagnostic {
   String? get fieldPath => json['field_path'] as String?;
 
   bool get isError => severity == 'error';
+
+  /// About the card's game mechanics, which a narrative campaign does not
+  /// use.
+  bool get isMechanical {
+    final path = fieldPath;
+    return path != null &&
+        (path == 'character.mechanical' ||
+            path.startsWith('character.mechanical.'));
+  }
+
   bool get isAmbiguousRole => kind == DiagnosticCode.ambiguousRole;
 
   /// A missing name: the player can fix it by entering one.

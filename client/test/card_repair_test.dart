@@ -48,6 +48,7 @@ class FakeRepairer implements CardRepairer {
   List<CardRepairSuggestion> result;
   Object? error;
   final requests = <Map<CardField, String>>[];
+  final narratives = <bool>[];
 
   @override
   Future<List<CardRepairSuggestion>> suggest({
@@ -55,8 +56,10 @@ class FakeRepairer implements CardRepairer {
     required List<CardDiagnostic> diagnostics,
     required Map<CardField, String> warnings,
     required CharacterRole slot,
+    bool narrative = false,
   }) async {
     requests.add(fields);
+    narratives.add(narrative);
     if (error case final error?) throw error;
     return result;
   }
@@ -138,7 +141,9 @@ void main() {
               ])}\n```',
           {});
 
-      expect(suggestions, hasLength(CardField.values.length));
+      // Background and speech style are edited only in narrative play.
+      expect(
+          suggestions, hasLength(CardField.editable(narrative: false).length));
       expect(suggestions.length, lessThanOrEqualTo(maxRepairSuggestions));
       expect(suggestions.first.reason.length, maxRepairReasonLength + 1);
     });
@@ -152,10 +157,11 @@ void main() {
     });
 
     test('the instructions name every field the editor has', () {
-      for (final field in CardField.values) {
+      for (final field in CardField.editable(narrative: false)) {
         expect(cardRepairInstructions, contains('- ${field.key}: '));
       }
       expect(cardRepairInstructions, contains('from 1 to 30'));
+      expect(cardRepairInstructions, isNot(contains('- background: ')));
     });
 
     test('the message gives the fields and every problem', () {

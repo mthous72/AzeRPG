@@ -373,6 +373,31 @@ not used.
   player saves. A saved change to an imported card marks it `repaired`, as any edit does.
 - A new card (import, generate, randomize) clears the fixes shown for the old one.
 
+### Characters without game statistics
+
+The character editor has a narrative form for campaigns with no game mechanics
+(`CharacterSetupPage(narrative: true)`, `CharacterCardEditor.narrative`). The campaign's play style
+chooses it once the narrative play style (#286) is wired in; until then every campaign uses the
+rules form.
+
+- The form shows no mechanics or ability scores. It gives the story fields more room and adds
+  **Background** and **Speech style**, kept in the card's `extensions.story` (the engine's
+  `Character` has no field for them, and `extensions` is already kept and exported). A story field
+  may hold up to 2,000 characters.
+- The card's mechanics are neither checked nor changed: saving keeps the `mechanical` section
+  exactly as it was, so the same character has its statistics in a rules campaign. A card with no
+  mechanics gets no warning about them.
+- Diagnostics about the mechanics (`character.mechanical…`) are not shown, and an error among them
+  does not block attaching: the campaign does not use them, and the importer has already left out
+  what it could not read. Any other error still blocks.
+- **Suggest fixes** asks only for the narrative form's fields and keeps only fixes for them, and
+  the request carries no mechanics.
+- In the rules form, background and speech style are not edited; they are listed under
+  **Preserved data** and kept.
+
+Background and speech style are not yet given to the model: the prompt's character layer is shared
+with the backend and stays as it is. Adding them to the device's own prompt is a follow-up.
+
 ### SX-5 framework in direct mode
 
 Every direct-mode turn carries the SX-5 framework in its system prompt. The app does not ship the
