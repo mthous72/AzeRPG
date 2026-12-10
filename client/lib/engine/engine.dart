@@ -15,6 +15,7 @@ export 'src/mechanics.dart';
 export 'src/models.dart';
 export 'src/npc_state.dart';
 export 'src/outline.dart';
+export 'src/outline_edits.dart';
 export 'src/outline_position.dart';
 export 'src/outline_progress.dart';
 export 'src/outline_reply.dart';
