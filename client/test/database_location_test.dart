@@ -228,4 +228,64 @@ void main() {
       expect(File(from).readAsStringSync(), 'data');
     });
   });
+
+  // #392: tests must never reach the developer's real app data.
+  group('under flutter test', () {
+    test('flutter test sets FLUTTER_TEST, so the guards are on', () {
+      expect(Platform.environment['FLUTTER_TEST'], 'true');
+    });
+
+    test('lists no folders to move from', () {
+      expect(
+          LocalDatabase.migrationSources(os: 'windows', environment: {
+            'FLUTTER_TEST': 'true',
+            'APPDATA': r'C:\Users\p\AppData\Roaming',
+          }),
+          isEmpty);
+      expect(
+          LocalDatabase.migrationSources(
+              os: 'linux',
+              environment: {'FLUTTER_TEST': 'true', 'HOME': '/home/p'}),
+          isEmpty);
+    });
+
+    test('a release build still lists the folders to move from', () {
+      expect(
+          LocalDatabase.migrationSources(
+              os: 'windows',
+              environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'}),
+          hasLength(2));
+    });
+
+    test('refuses a database folder outside the temp folder', () {
+      final temp = Directory.systemTemp.path;
+      final env = {'FLUTTER_TEST': 'true'};
+      expect(
+          () => LocalDatabase.checkTestFolder('$temp/azerpg-test-1',
+              environment: env, tempRoot: temp),
+          returnsNormally);
+      expect(
+          () => LocalDatabase.checkTestFolder(
+              '${Directory.current.path}/RealAppData',
+              environment: env,
+              tempRoot: temp),
+          throwsStateError);
+      expect(
+          () => LocalDatabase.checkTestFolder('/anywhere',
+              environment: const {}, tempRoot: temp),
+          returnsNormally);
+    });
+
+    test(
+        'opening the database outside the temp folder fails before it '
+        'reads or moves anything', () async {
+      // A folder outside the temp folder, as unmocked path_provider gives
+      // on Windows. Nothing is created there: the check runs first.
+      final outside = '${Directory.current.path}/not-a-test-folder';
+      storage.pointPathProviderAt((call) async => outside);
+
+      await expectLater(LocalDatabase.open(), throwsStateError);
+      expect(Directory(outside).existsSync(), isFalse);
+    });
+  });
 }
