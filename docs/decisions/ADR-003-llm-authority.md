@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by ADR-009 and [ADR-010](ADR-010-standalone-distributions.md).
 
 ## Decision
 
@@ -26,3 +26,7 @@ Structured turn proposals, such as `npc_state` updates, are applied automaticall
 ## Amendment: the engine runs on the device (2026-12-09)
 
 The engine owns mechanical resolution and authoritative state wherever the campaign is stored: on the device for Android and desktop, on the backend for the web build. The model still only proposes; deterministic engine code validates and applies. See [ADR-009](ADR-009-engine-on-device.md).
+
+## Amendment: the backend is removed (2026-12-10)
+
+The backend was removed from the repository in #304, following [ADR-010](ADR-010-standalone-distributions.md). The `backend/` files named here are in the git history before #304. The engine on the device is the only authority; `STRUCTURED_OUTPUT_CONTRACT` is now `client/lib/engine/src/turn_output.dart`.

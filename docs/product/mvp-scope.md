@@ -3,7 +3,6 @@
 ## Included
 
 - Android-first Flutter client
-- FastAPI backend
 - OpenRouter integration
 - One user character and one primary NPC
 - Additional NPCs

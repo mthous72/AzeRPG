@@ -10,7 +10,7 @@ void main() {
   });
 
   test('campaign model settings start unset', () {
-    // Unset means "use the default", the server's in backend mode.
+    // Unset means "use the default".
     const settings = CampaignModelSettings();
     expect(settings.model, isNull);
     expect(settings.temperature, isNull);

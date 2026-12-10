@@ -1,13 +1,12 @@
 # Release recovery smoke
 
-Checks what a release does when OpenRouter fails, disconnects or recovers, and when the backend restarts in the middle of a turn. There are two parts:
+Checks what a release does when OpenRouter fails, disconnects or recovers, and when the app is closed in the middle of a turn. A release desktop build in direct mode is pointed at a fake OpenRouter, and a tester follows the steps below.
 
-- **Automated (backend).** The released backend runs in its own process against a fake OpenRouter. It runs on every `pytest` run and in CI.
-- **App run (client).** A release desktop build in direct mode is pointed at the same fake, and a tester follows the steps below.
+Until #304 an automated run also played these scenarios against the Python backend. It was removed with the backend (ADR-010); the scenarios it covered on the device are covered by `client/test/credential_boundaries_test.dart`, `client/test/client_diagnostics_test.dart` and the turn recovery tests.
 
 ## What the player should see
 
-The fake OpenRouter (`backend/tools/fake_openrouter.py`) picks its behaviour from the API key: `sk-smoke-<scenario>-<anything>`. The error code is what `turn_stream` and `turn_generation` log (see [observability.md](observability.md)).
+The fake OpenRouter (`tools/fake_openrouter.py`) picks its behaviour from the API key: `sk-smoke-<scenario>-<anything>`. The error code is the `category` that `turn_stream` logs (see [observability.md](observability.md)). The messages were written for the backend; the app's wording can differ, but each must say what to do next.
 
 | Scenario key | What happens | Error code | The player sees |
 |---|---|---|---|
@@ -15,54 +14,29 @@ The fake OpenRouter (`backend/tools/fake_openrouter.py`) picks its behaviour fro
 | `sk-smoke-payment-1` | 402 | `provider_payment_required` | "Your OpenRouter account is out of credit. Add credit and try again." |
 | `sk-smoke-rate_limit-1` | 429 on every request | `provider_rate_limited` | "OpenRouter is limiting requests. Wait a moment and try again." |
 | `sk-smoke-unavailable-1` | 503 on every request | `provider_unavailable` | "OpenRouter is unavailable. Try again shortly." |
-| `sk-smoke-timeout-1` | No answer within the backend's timeout | `provider_timeout` | "OpenRouter did not respond in time. Try again shortly." |
+| `sk-smoke-timeout-1` | No answer for 45 seconds, longer than the app's timeout | `provider_timeout` | "OpenRouter did not respond in time. Try again shortly." |
 | `sk-smoke-malformed-1` | A stream event that isn't JSON | `provider_malformed_stream` | "OpenRouter returned invalid stream data. Try again." |
 | `sk-smoke-disconnect-1` | Part of a reply, then the connection drops | `provider_disconnected` | "The connection to OpenRouter was lost mid-reply. Try again." |
 | `sk-smoke-cut-1` | The reply stops at the output token limit | `provider_truncated` | "The reply was cut off at the output token limit. Raise the campaign's max output tokens, or try again." |
-| `sk-smoke-flaky-1` | 503 on the first request for this key, then a reply | (none) | The turn completes; the backend retried once. |
+| `sk-smoke-flaky-1` | 503 on the first request for this key, then a reply | `provider_unavailable`, then none | The unavailable message; **Retry** then completes the turn. |
 | `sk-smoke-hang-1` | Part of a reply, then nothing for 60 seconds | (none, or `provider_disconnected` once it gives up) | Used for the interruption steps below. |
 | `sk-smoke-ok-1` | A normal reply: "The harbour bell rings twice, and the gate opens." | (none) | The turn completes. |
 
-In every case the key, the prompt and the player's input must not appear in what the player sees or in the backend log. A failed turn is not saved.
-
-## Automated run
-
-`backend/tools/release_smoke.py` does the following:
-
-1. It starts the fake OpenRouter.
-2. It starts the backend with `python -m uvicorn app.main:create_app --factory`, the same command a deployment uses. The backend runs in its own process, with a file database, backend provider mode, a 1.5-second provider timeout and one retry.
-3. It creates characters and a campaign over HTTP, then plays one turn per failure scenario. For each turn it checks the error code, that the message contains the advice in the table, and that no key, prompt text or traceback reaches the player.
-4. It checks the `flaky` retry, then a normal turn after all the failures.
-5. It starts a turn with the `hang` key and kills the backend process as soon as the first text arrives, as a crash would. It then:
-   - restarts the backend on the same database and checks the campaign and earlier turns are still there;
-   - retries the interrupted turn with the same turn ID and checks that it completes;
-   - retries again with no key and checks the saved turn is replayed without a new request;
-   - checks the turn was saved exactly once.
-6. It searches the backend's whole log, written at `DEBUG` level, for the keys and the player's input.
-
-Run it:
-
-```sh
-cd backend
-python tools/release_smoke.py --report release-smoke.json
-```
-
-It prints `PASS` or `FAIL` for each check and exits non-zero on any failure. `--workdir <folder>` keeps the database and `backend.log` for inspection. `tests/test_release_recovery_smoke.py` runs the same checks under `pytest`, so the normal backend test run includes it. It takes about 15 seconds.
-
-In CI, the `quality` workflow's backend job runs it and uploads `release-smoke.json` as the `release-recovery-smoke` artifact. While GitHub Actions is turned off, the `pytest` run before merging covers it.
+In every case the key, the prompt and the player's input must not appear in what the player sees or in the app's log. A failed turn is not saved.
 
 ## App run
 
-This checks the client side: a release build shows these messages, and it recovers an interrupted turn after the app is closed. Run it on a desktop build in direct mode before a release. A release Android build refuses plain HTTP, so it cannot reach the fake without a TLS front.
+This checks that a release build shows these messages, and that it recovers an interrupted turn after the app is closed. Run it on a desktop build in direct mode before a release. A release Android build refuses plain HTTP, so it cannot reach the fake without a TLS front.
 
 This procedure has not been rehearsed since the web build was dropped (ADR-010). Record anything that differs.
 
 ### 1. Start the fake on the computer
 
 ```sh
-cd backend
 python tools/fake_openrouter.py --port 8765
 ```
+
+It needs only Python's standard library. Run it from the repository root.
 
 ### 2. Build the app against the fake
 

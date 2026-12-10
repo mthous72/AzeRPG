@@ -12,8 +12,8 @@ export '../engine_campaign.dart' show enginePromptSettings;
 
 /// The engine's part of a turn played on this device (ADR-009): the prompt
 /// a direct turn sends, and what both direct and offline turns do with the
-/// reply. It is what `TurnGenerator` and `TurnApplicationService` are to the
-/// backend.
+/// reply. It ports the retired backend's `TurnGenerator` and
+/// `TurnApplicationService`.
 ///
 /// A turn is played in three steps: [loadCampaign], then for a turn that
 /// calls a model [prompt], then [save] with the whole reply.

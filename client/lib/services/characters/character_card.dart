@@ -58,7 +58,7 @@ class CardDiagnostic {
       ? Map<String, dynamic>.from(json)
       : const <String, dynamic>{});
 
-  /// The diagnostic as the parser or backend sent it, kept whole so it goes
+  /// The diagnostic as the parser gave it, kept whole so it goes
   /// back unchanged when the card is repaired.
   final Map<String, dynamic> json;
 
@@ -102,7 +102,7 @@ class CharacterCard {
       : _extra = extra;
 
   /// A card read from `{'character': …, 'diagnostics': […]}`. Other fields
-  /// the backend sends are kept and sent back by [toJson].
+  /// are kept and given back by [toJson].
   factory CharacterCard.fromJson(Map<String, dynamic> json) => CharacterCard(
         character: Map<String, dynamic>.from(
             json['character'] as Map? ?? const <String, dynamic>{}),
@@ -137,7 +137,7 @@ class CharacterCard {
       };
 }
 
-/// A character saved on the device or the backend.
+/// A character saved on the device.
 class SavedCharacter {
   const SavedCharacter(this.json);
 

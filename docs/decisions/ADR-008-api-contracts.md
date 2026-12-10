@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by ADR-009 and [ADR-010](ADR-010-standalone-distributions.md).
 
 ## Decision
 
@@ -23,3 +23,7 @@ LLM output is narration plus proposals and is never applied without deterministi
 ## Amendment: the engine runs on the device (2026-12-09)
 
 "The backend is authoritative" applies to campaigns stored on the backend, which the web build plays. Campaigns stored on a device are governed by the client's engine. See [ADR-009](ADR-009-engine-on-device.md).
+
+## Amendment: the backend is removed (2026-12-10)
+
+The backend was removed from the repository in #304, following [ADR-010](ADR-010-standalone-distributions.md). The `backend/` files named here are in the git history before #304. There is no HTTP API. The versioning and authority rules for persisted data are in [Domain Contracts](../architecture/domain-contracts.md).

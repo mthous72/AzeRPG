@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by ADR-009 and [ADR-010](ADR-010-standalone-distributions.md).
 
 ## Decision
 
@@ -19,3 +19,7 @@ The backend must expose stable versioned APIs, and the client must handle stream
 ## Amendment: the engine runs on the device (2026-12-09)
 
 FastAPI remains the backend, but it now hosts the engine for the web build only. The Flutter client owns the campaign engine for Android and desktop, and those apps ship `offline` and `direct` modes only. See [ADR-009](ADR-009-engine-on-device.md).
+
+## Amendment: the backend is removed (2026-12-10)
+
+The backend was removed from the repository in #304, following [ADR-010](ADR-010-standalone-distributions.md). The `backend/` files named here are in the git history before #304. The product is the Flutter client alone.

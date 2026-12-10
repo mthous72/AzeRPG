@@ -20,12 +20,13 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 
 Every distribution is standalone ([ADR-010](decisions/ADR-010-standalone-distributions.md)): the
 app runs the campaign engine itself and keeps everything in its local database, and there is no
-web build. Any other mode name, including the old `backend`, is read as `offline`.
+web build. Any other mode name, including the old `backend`, is read as `offline`. The Python backend was
+removed in #304.
 
 ### Turns on the device
 
 Direct and offline turns run through the campaign engine on the device
-(`client/lib/services/turns/device_turn_engine.dart`), as backend turns run through the backend's.
+(`client/lib/services/turns/device_turn_engine.dart`), a port of the retired backend's turn flow.
 
 A direct turn sends the engine's prompt. The protected layers (engine instructions with the
 output contract, SX-5, rules, and the campaign's content boundaries) are the system message. The
@@ -84,8 +85,8 @@ The player sees each fact they may know, in plain words, with the turn's outcome
 friendly or close, from the value) and `New fact: <statement>`. A fact whose visibility is
 `director`, and a world fact whose status is `private`, is never mentioned. Later prompts list
 the facts the player may know at the end of the scene context: the latest eight memories, eight
-relationships and eight world facts, each cut to 300 characters. The backend's prompt has
-neither the request for facts nor the list.
+relationships and eight world facts, each cut to 300 characters. The retired backend's prompt,
+which the engine fixtures hold, has neither the request for facts nor the list.
 
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
@@ -147,7 +148,7 @@ the character does not have or contradicts a known world fact, with a proposal
 the model is told to keep director-only information out of it. The engine keeps at most 3 a turn
 and refuses one that is empty, longer than 300 characters, has other fields, or repeats another.
 Warnings are saved in the turn's `outcomes` as outcomes that are not authoritative: they change no
-state and are not counted as applied updates. Offline and backend turns have none.
+state and are not counted as applied updates. Offline turns have none.
 
 An offline turn runs the same steps with a templated narration in place of a model's reply. It
 has no model to ask, so it rolls no checks. It
@@ -489,7 +490,7 @@ campaign. Changing a campaign's style later does not change its characters.
   **Preserved data** and kept.
 
 Background and speech style reach the model in both play styles. The prompt's character layer is
-shared with the backend and stays as it is, so a direct turn's scene context gets a section of its
+held to the engine fixtures and stays as it is, so a direct turn's scene context gets a section of its
 own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
 line for each of the campaign's characters that has either, each detail cut to 500 characters.
 
@@ -500,7 +501,7 @@ framework's text. Set where it comes from at build time:
 
 | Setting | Meaning |
 | --- | --- |
-| `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` | An `https` (or `http`) address of the text. Empty uses the short built-in framework, the same one the backend uses when no source is configured. |
+| `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` | An `https` (or `http`) address of the text. Empty uses the short built-in framework, the same one the retired backend used when no source was configured. |
 | `--dart-define=AZERPG_SX5_SHA256=<hex>` | The SHA-256 the text must have. Required when a source is set. |
 
 On the first direct-mode turn the client downloads the text, checks it against the hash and keeps
@@ -520,7 +521,7 @@ macOS builds in CI but has not yet been run on a Mac.
 
 ## Offline smoke checklist
 
-Run this checklist against a release build with no backend or provider configured:
+Run this checklist against a release build with no provider configured:
 
 1. Launch the app and open **Campaign settings**. Use **Randomize settings**, note the seed, apply, undo, then
    enter the same seed again and confirm it reproduces the same proposal.

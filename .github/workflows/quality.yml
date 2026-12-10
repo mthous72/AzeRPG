@@ -7,58 +7,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  backend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: mypy app
-      - run: pytest
-      - name: Run first-session smoke gate
-        run: ./scripts/first_session_smoke.sh
-        working-directory: .
-      - name: Save smoke output
-        if: always()
-        run: pytest tests/test_first_session_smoke.py -q | tee first-session-smoke.txt
-      - name: Upload smoke output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: first-session-smoke
-          path: backend/first-session-smoke.txt
-      - name: Run release recovery smoke
-        if: always()
-        run: python tools/release_smoke.py --report release-smoke.json
-      - name: Upload release recovery smoke report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-recovery-smoke
-          path: backend/release-smoke.json
-
-  backend-windows:
-    # Path and file-URL handling differs on Windows; run the backend tests there too.
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev]"
-      - run: pytest
-
   client:
     runs-on: ubuntu-latest
     steps:

@@ -16,8 +16,8 @@ String newUuid([Random? random]) {
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
-/// A short, unique ID the backend accepts as `X-Request-ID`. Local providers
-/// use one as a new turn's ID.
+/// A short, unique request ID for a turn. Local providers use one as a new
+/// turn's ID.
 String newRequestId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
     '${_random.nextInt(1 << 32).toRadixString(36)}';

@@ -14,4 +14,3 @@ build/
 *.db
 *.db-journal
 *.egg-info/
-release-smoke.json

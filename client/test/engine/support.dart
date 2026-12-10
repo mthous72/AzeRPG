@@ -1,6 +1,6 @@
-// Runs the shared engine fixtures (`fixtures/engine`) against the Dart
-// engine. `backend/tools/engine_fixtures.py` holds the same operations for
-// the backend's engine and writes the expected results.
+// Runs the engine fixtures (`fixtures/engine`) against the Dart engine.
+// The expected results were written by the retired backend's engine (see
+// `fixtures/engine/README.md`).
 import 'dart:convert';
 import 'dart:io';
 

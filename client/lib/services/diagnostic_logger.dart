@@ -19,10 +19,9 @@ typedef DiagnosticSink = void Function(DiagnosticRecord record);
 /// Structured, redacted client diagnostics.
 ///
 /// Each line is one JSON object with `level`, `logger` and either `message`
-/// or `event` plus fields, the same shape as the backend's logs (see
-/// docs/operations/observability.md). Turn events carry the request ID that
-/// was sent as `X-Request-ID`, so a client line can be matched with the
-/// backend's lines for the same turn.
+/// or `event` plus fields (see docs/operations/observability.md). Turn
+/// events carry the turn's request ID, which the player also sees in an
+/// error message, so a report can be matched with its log lines.
 ///
 /// Never pass keys, prompts, player input, generated text or campaign data.
 /// [redact] is a second line of defence, not a licence to log content.
