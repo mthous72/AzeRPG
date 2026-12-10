@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/engine.dart' show JournalEventType;
 import '../services/journal/journal_service.dart';
 import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
 
@@ -86,31 +88,38 @@ class _JournalPageState extends State<JournalPage> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Journal'), actions: [
+    final (left, right) = _loading
+        ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
+        : items == null
+            ? (
+                [
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    ErrorText(_error ?? 'The journal could not be loaded.',
+                        key: const Key('journal-error')),
+                    const SizedBox(height: StorybookSpacing.medium),
+                    FilledButton(
+                        onPressed: _load, child: const Text('Try again')),
+                  ]),
+                ],
+                const <Widget>[],
+              )
+            : _timeline(items);
+    return OpenBook.pages(
+      title: 'Journal',
+      actions: [
         IconButton(
             onPressed: _loading ? null : _load,
             tooltip: 'Reload journal',
             icon: const Icon(Icons.refresh)),
-      ]),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : items == null
-              ? Center(
-                  child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        ErrorText(_error ?? 'The journal could not be loaded.',
-                            key: const Key('journal-error')),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                            onPressed: _load, child: const Text('Try again')),
-                      ])))
-              : _timeline(items),
+      ],
+      left: left,
+      right: right,
     );
   }
 
-  Widget _timeline(List<JournalItem> items) {
+  /// The entries as a diary, oldest first, continuing from the left page
+  /// onto the right. Each scene heading stays with its entry.
+  (List<Widget>, List<Widget>) _timeline(List<JournalItem> items) {
     final theme = Theme.of(context);
     final directorSwitch = DirectorModeSwitch(
       value: _director,
@@ -118,20 +127,26 @@ class _JournalPageState extends State<JournalPage> {
       reveals: "the director's notes on each entry's scene and beat",
     );
     if (items.isEmpty) {
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        directorSwitch,
-        const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-                'Nothing has happened yet. Each turn you play is added '
-                'here, in order.',
-                key: Key('journal-empty'))),
-      ]);
+      return (
+        [
+          directorSwitch,
+          const Padding(
+              padding: EdgeInsets.all(StorybookSpacing.large),
+              child: Text(
+                  'Nothing has happened yet. Each turn you play is added '
+                  'here, in order.',
+                  key: Key('journal-empty'))),
+        ],
+        const <Widget>[],
+      );
     }
     String? scene;
     var first = true;
-    final children = <Widget>[];
+    // One group per entry: its scene heading, if any, the entry and its
+    // director's notes, kept together on one page.
+    final groups = <List<Widget>>[];
     for (final item in items) {
+      final group = <Widget>[];
       // A heading where the scene changes, and where turns stop having one.
       if (first || item.sceneId != scene) {
         final heading = item.sceneTitle == null
@@ -141,19 +156,21 @@ class _JournalPageState extends State<JournalPage> {
                 item.sceneTitle!,
               ].join(' · ');
         if (heading != null) {
-          children.add(Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 4),
+          // A chapter heading, in the book face.
+          group.add(Padding(
+            padding: const EdgeInsets.only(
+                top: StorybookSpacing.large, bottom: StorybookSpacing.small),
             child: Semantics(
                 header: true,
                 child: Text(heading,
                     key: Key('journal-scene-${item.turnId}'),
-                    style: theme.textTheme.titleMedium)),
+                    style: theme.textTheme.titleLarge)),
           ));
         }
       }
       first = false;
       scene = item.sceneId;
-      children.add(ListTile(
+      group.add(ListTile(
         key: Key('journal-entry-${item.turnId}'),
         contentPadding: EdgeInsets.zero,
         leading: Text('${item.sequence}', style: theme.textTheme.titleMedium),
@@ -166,7 +183,7 @@ class _JournalPageState extends State<JournalPage> {
         ].join('\n')),
       ));
       if (item.directorNotes.isNotEmpty) {
-        children.add(Column(
+        group.add(Column(
           key: Key('journal-director-${item.turnId}'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -174,15 +191,20 @@ class _JournalPageState extends State<JournalPage> {
           ],
         ));
       }
+      groups.add(group);
     }
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(
-          'The campaign so far, oldest turn first. To go back to an earlier '
-          'turn, restore its snapshot from the campaign list.',
-          style: theme.textTheme.bodySmall),
-      const SizedBox(height: 8),
-      directorSwitch,
-      ...children,
-    ]);
+    final split = (groups.length + 1) ~/ 2;
+    return (
+      [
+        Text(
+            'The campaign so far, oldest turn first. To go back to an earlier '
+            'turn, restore its snapshot from the campaign list.',
+            style: theme.textTheme.bodySmall),
+        const SizedBox(height: StorybookSpacing.small),
+        directorSwitch,
+        for (final group in groups.take(split)) ...group,
+      ],
+      [for (final group in groups.skip(split)) ...group],
+    );
   }
 }

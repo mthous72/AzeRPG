@@ -93,41 +93,6 @@ void main() {
     });
   });
 
-  group('the folders open() moves data from (#391)', () {
-    test('are none under AppStorage, so a test never reads the real ones', () {
-      expect(LocalDatabase.legacyFoldersOverride, isNotNull);
-      expect(LocalDatabase.legacyFolders, isEmpty);
-    });
-
-    test('open() moves the database and saved keys from a folder it is given',
-        () async {
-      final old = Directory('${root.path}/Roaming/com.example/AzeRPG')
-        ..createSync(recursive: true);
-      // An older build saved a campaign and a key in its own folder.
-      storage.pointPathProviderAt((call) async => old.path);
-      final before = await LocalDatabase.open();
-      await before.put('campaigns', 'c1', {'id': 'c1', 'title': 'Ash Coast'});
-      await before.close();
-      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
-
-      LocalDatabase.legacyFoldersOverride = [old.path];
-      addTearDown(() => LocalDatabase.legacyFoldersOverride = const []);
-      storage.pointPathProviderAt((call) async =>
-          call.method == 'getApplicationSupportDirectory'
-              ? support.path
-              : documents.path);
-      final migrated = await LocalDatabase.open();
-
-      expect(await migrated.list('campaigns'), [
-        {'id': 'c1', 'title': 'Ash Coast'}
-      ]);
-      expect(
-          File('${support.path}/flutter_secure_storage.dat').readAsStringSync(),
-          'keys');
-      expect(File('${old.path}/azerpg.sqlite3').existsSync(), isFalse);
-    });
-  });
-
   group('migrateLegacyFolder', () {
     late Directory old;
 
@@ -261,6 +226,66 @@ void main() {
       expect(await LocalDatabase.migrateLegacyDatabase(from: from, to: from),
           isFalse);
       expect(File(from).readAsStringSync(), 'data');
+    });
+  });
+
+  // #392: tests must never reach the developer's real app data.
+  group('under flutter test', () {
+    test('flutter test sets FLUTTER_TEST, so the guards are on', () {
+      expect(Platform.environment['FLUTTER_TEST'], 'true');
+    });
+
+    test('lists no folders to move from', () {
+      expect(
+          LocalDatabase.migrationSources(os: 'windows', environment: {
+            'FLUTTER_TEST': 'true',
+            'APPDATA': r'C:\Users\p\AppData\Roaming',
+          }),
+          isEmpty);
+      expect(
+          LocalDatabase.migrationSources(
+              os: 'linux',
+              environment: {'FLUTTER_TEST': 'true', 'HOME': '/home/p'}),
+          isEmpty);
+    });
+
+    test('a release build still lists the folders to move from', () {
+      expect(
+          LocalDatabase.migrationSources(
+              os: 'windows',
+              environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'}),
+          hasLength(2));
+    });
+
+    test('refuses a database folder outside the temp folder', () {
+      final temp = Directory.systemTemp.path;
+      final env = {'FLUTTER_TEST': 'true'};
+      expect(
+          () => LocalDatabase.checkTestFolder('$temp/azerpg-test-1',
+              environment: env, tempRoot: temp),
+          returnsNormally);
+      expect(
+          () => LocalDatabase.checkTestFolder(
+              '${Directory.current.path}/RealAppData',
+              environment: env,
+              tempRoot: temp),
+          throwsStateError);
+      expect(
+          () => LocalDatabase.checkTestFolder('/anywhere',
+              environment: const {}, tempRoot: temp),
+          returnsNormally);
+    });
+
+    test(
+        'opening the database outside the temp folder fails before it '
+        'reads or moves anything', () async {
+      // A folder outside the temp folder, as unmocked path_provider gives
+      // on Windows. Nothing is created there: the check runs first.
+      final outside = '${Directory.current.path}/not-a-test-folder';
+      storage.pointPathProviderAt((call) async => outside);
+
+      await expectLater(LocalDatabase.open(), throwsStateError);
+      expect(Directory(outside).existsSync(), isFalse);
     });
   });
 }

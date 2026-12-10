@@ -134,6 +134,13 @@ first and last visit as turn numbers, and the turns that ended there. Director m
 hidden places and their director notes. When the stored places do not fit together, the list is
 flat and has no routes.
 
+The map shows the same places at their laid-out positions, each with its marker and name, and the
+routes between them. It opens fitted to the page and centred on the current place. Drag to move
+it, and pinch, scroll or use the zoom buttons to zoom. The current place has a ring and
+`You are here`. Places only heard of are faded. Director mode also shows hidden places. Tap a
+place to open its page. Open the map from the play screen's `Map` button or the `Map | Places`
+switch.
+
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character
@@ -722,9 +729,10 @@ flutter test integration_test -d windows
   twice (7), and checks the recap, snapshots and a restore (6). It then deletes its data.
 
 The smoke keeps its database and its secure-storage entry in a temporary `azerpg-desktop-smoke`
-folder and does not look in the folders earlier builds used, so it never touches a player's
-campaigns or saved OpenRouter key; its only look at the real app-support folder is reading the
-folder's path (#391). The `tools/check.ps1 -Release` runs it after the Windows build; run that before every release.
+folder, so it never reads, replaces or deletes a player's saved OpenRouter key (#391). Unlike
+`flutter test`, it opens the database as the real app does, so on a computer that still has data
+from a build before #369 in `%APPDATA%\com.example`, that data can be moved into the smoke folder.
+Opening an installed build from #369 or later once first moves that data to its own folder. The `tools/check.ps1 -Release` runs it after the Windows build; run that before every release.
 
 Two checks need a person: the native file picker dialog (**New campaign → Import character
 card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build

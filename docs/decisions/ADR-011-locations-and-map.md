@@ -114,3 +114,6 @@ coordinates.
 - #346: turns propose new and updated locations. Done: decision 10.
 - #347: store the current place on each turn. Done: decision 11.
 - #348: lay out the map from relative positions.
+- #349: the Places list and place pages.
+- #350: the map view. Done: it reads positions saved by #348 and lays out unsaved places in
+  memory, never saving them.

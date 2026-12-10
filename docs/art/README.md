@@ -58,4 +58,6 @@ All four concept PNGs and the source artwork for every WebP above and its densit
 
 The replacement desk, closed oxblood book, open book and paper grain sources were generated on December 10, 2026 with OpenAI Image Generation in Codex. Pillow was used to prepare working masters, crop the pieces and encode the WebPs. The placeholder launcher and store icons were made from the closed oxblood book source with Pillow on December 10, 2026 (#251).
 
+The M8 map marker glyphs ship in `client/assets/images/map/` (#350) and are credited in [`m8/README.md`](m8/README.md).
+
 Rights source: [OpenAI Terms of Use, Ownership of content](https://openai.com/policies/terms-of-use/#content). As between the user and OpenAI, the user owns the generated output to the extent permitted by law. This records the source of the project's rights and does not designate the artwork CC0.

@@ -17,6 +17,7 @@ import '../services/secure_key_store.dart';
 import '../services/turn_stream_client.dart';
 import 'campaign_cast_page.dart';
 import 'journal_page.dart';
+import 'map_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
 import 'places_page.dart';
@@ -284,6 +285,12 @@ class _ConversationPageState extends State<ConversationPage> {
             PlacesPage(campaignId: widget.campaignId, places: places)));
   }
 
+  void _openMap(PlacesService places) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            MapPage(campaignId: widget.campaignId, places: places)));
+  }
+
   void _send() {
     if (_connected == false) return;
     if (_controller.send(_input.text)) _input.clear();
@@ -349,6 +356,11 @@ class _ConversationPageState extends State<ConversationPage> {
                         controller.busy ? null : () => _openPlaces(places),
                     tooltip: 'Places',
                     icon: const Icon(Icons.place_outlined)),
+              if (widget.places case final places?)
+                IconButton(
+                    onPressed: controller.busy ? null : () => _openMap(places),
+                    tooltip: 'Map',
+                    icon: const Icon(Icons.map_outlined)),
               IconButton(
                   onPressed: controller.busy ? null : controller.reload,
                   tooltip: 'Reload campaign',

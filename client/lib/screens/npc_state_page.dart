@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/npc_state/npc_state_service.dart';
 import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
 
@@ -79,75 +81,89 @@ class _NpcStatePageState extends State<NpcStatePage> {
   @override
   Widget build(BuildContext context) {
     final view = _view;
-    return Scaffold(
-      appBar: AppBar(title: const Text('NPC state'), actions: [
+    final (left, right) = _loading
+        ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
+        : view == null
+            ? (
+                [
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    ErrorText(_error ?? 'The NPC state could not be loaded.',
+                        key: const Key('npc-error')),
+                    const SizedBox(height: StorybookSpacing.medium),
+                    FilledButton(
+                        onPressed: _load, child: const Text('Try again')),
+                  ]),
+                ],
+                const <Widget>[],
+              )
+            : _state(view);
+    return OpenBook.pages(
+      title: 'NPC state',
+      actions: [
         IconButton(
             onPressed: _loading ? null : _load,
             tooltip: 'Reload NPC state',
             icon: const Icon(Icons.refresh)),
-      ]),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : view == null
-              ? Center(
-                  child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        ErrorText(
-                            _error ?? 'The NPC state could not be loaded.',
-                            key: const Key('npc-error')),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                            onPressed: _load, child: const Text('Try again')),
-                      ])))
-              : _state(view),
+      ],
+      left: left,
+      right: right,
     );
   }
 
-  Widget _state(NpcStateView view) {
+  /// What the player may know on the left page; the director switch and
+  /// what is hidden from the player on the right.
+  (List<Widget>, List<Widget>) _state(NpcStateView view) {
     final theme = Theme.of(context);
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(view.name,
-          key: const Key('npc-name'), style: theme.textTheme.headlineSmall),
-      const SizedBox(height: 4),
-      Text('What you know of ${view.name}, as the turns so far left it.',
-          style: theme.textTheme.bodySmall),
-      DirectorModeSwitch(
-        value: view.director,
-        onChanged: _setDirector,
-        reveals: "${view.name}'s private notes, and the memories, "
-            'relationships and world facts hidden from you',
-      ),
-      if (view.isEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Text(
-              'Nothing is recorded yet. A turn played with a model can '
-              'change what ${view.name} wants, knows, feels and remembers; '
-              'what you may know of it shows here.',
-              key: const Key('npc-empty')),
+    return (
+      [
+        Text(view.name,
+            key: const Key('npc-name'), style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 4),
+        Text('What you know of ${view.name}, as the turns so far left it.',
+            style: theme.textTheme.bodySmall),
+        if (view.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: StorybookSpacing.page),
+            child: Text(
+                'Nothing is recorded yet. A turn played with a model can '
+                'change what ${view.name} wants, knows, feels and remembers; '
+                'what you may know of it shows here.',
+                key: const Key('npc-empty')),
+          ),
+        ..._texts('Goals', 'npc-goals', view.goals),
+        ..._texts('Knowledge', 'npc-knowledge', view.knowledge),
+        ..._scores('Emotions', 'npc-emotions', view.emotions),
+        ..._scores('Relationships', 'npc-relationships', view.relationships),
+        ..._texts('Memories', 'npc-memories', view.memories),
+        ..._texts('World facts', 'npc-facts', view.worldFacts),
+        // Sets the director switch off from the sections above it when
+        // they share one page.
+        const SizedBox(height: StorybookSpacing.page),
+      ],
+      [
+        DirectorModeSwitch(
+          value: view.director,
+          onChanged: _setDirector,
+          reveals: "${view.name}'s private notes, and the memories, "
+              'relationships and world facts hidden from you',
         ),
-      ..._texts('Goals', 'npc-goals', view.goals),
-      ..._texts('Knowledge', 'npc-knowledge', view.knowledge),
-      ..._scores('Emotions', 'npc-emotions', view.emotions),
-      ..._scores('Relationships', 'npc-relationships', view.relationships),
-      ..._texts('Memories', 'npc-memories', view.memories),
-      ..._texts('World facts', 'npc-facts', view.worldFacts),
-      ..._directorTexts(
-          'Private notes', 'npc-private-notes', view.privateNotes),
-      ..._directorTexts('Hidden relationships', 'npc-director-relationships', [
-        for (final item in view.directorRelationships)
-          '${item.name}: ${NpcStatePage.score(item.value)}',
-      ]),
-      ..._directorTexts(
-          'Hidden memories', 'npc-director-memories', view.directorMemories),
-      ..._directorTexts(
-          'Hidden world facts', 'npc-director-facts', view.directorWorldFacts),
-    ]);
+        ..._directorTexts(
+            'Private notes', 'npc-private-notes', view.privateNotes),
+        ..._directorTexts(
+            'Hidden relationships', 'npc-director-relationships', [
+          for (final item in view.directorRelationships)
+            '${item.name}: ${NpcStatePage.score(item.value)}',
+        ]),
+        ..._directorTexts(
+            'Hidden memories', 'npc-director-memories', view.directorMemories),
+        ..._directorTexts('Hidden world facts', 'npc-director-facts',
+            view.directorWorldFacts),
+      ],
+    );
   }
 
   List<Widget> _section(String title, String key, List<Widget> rows) => [
-        const SizedBox(height: 16),
+        const SizedBox(height: StorybookSpacing.page),
         Semantics(
           header: true,
           child: Text(title, style: Theme.of(context).textTheme.titleMedium),

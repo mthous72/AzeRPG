@@ -9,6 +9,7 @@ import 'place_details_page.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
 import 'widgets/place_labels.dart';
+import 'widgets/places_view_switch.dart';
 
 /// The places a campaign's story has reached or heard of (#349), each
 /// under the nearest known place it is inside, with the current place
@@ -92,6 +93,11 @@ class _PlacesPageState extends State<PlacesPage> {
             icon: const Icon(Icons.refresh)),
       ],
       left: [
+        PlacesViewSwitch(
+            selected: PlacesViewKind.places,
+            campaignId: widget.campaignId,
+            places: widget.places),
+        const SizedBox(height: StorybookSpacing.medium),
         const Text('The places your story has reached or heard of. Open one '
             'to read about it, its routes and the turns played there.'),
         const SizedBox(height: StorybookSpacing.medium),
