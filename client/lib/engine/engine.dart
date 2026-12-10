@@ -1,10 +1,13 @@
 /// The campaign engine, on the device (ADR-009).
 ///
-/// A port of the backend's engine (`backend/app/engine` and the models of
-/// `backend/app/domain/schemas.py`). It is pure Dart: no Flutter, no
-/// storage and no network, so it runs the same on every platform. Both
-/// engines run the cases in `fixtures/engine` and must give the same
-/// results (`client/test/engine/parity_test.dart`).
+/// A port of the Python backend's engine (`backend/app/engine` and the
+/// models of `backend/app/domain/schemas.py`). It is pure Dart: no Flutter,
+/// no storage and no network, so it runs the same on every platform.
+///
+/// The backend was retired in #304 (ADR-010). Where these files say "the
+/// backend" or name a `backend/` file, they mean that Python code, which
+/// is in the git history before #304. Its results are frozen in
+/// `fixtures/engine`, which `client/test/engine/parity_test.dart` runs.
 library;
 
 export 'src/beat_transitions.dart';

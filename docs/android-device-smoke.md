@@ -9,7 +9,7 @@ adb shell pm clear com.example.azerpg_client
 adb shell am start -n com.example.azerpg_client/.MainActivity
 ```
 
-Verify, with networking disabled or no backend configured:
+Verify, with networking disabled:
 
 1. The app launches to the AzeRPG campaign shell.
 2. **New campaign → Import character card** opens the Android document picker.

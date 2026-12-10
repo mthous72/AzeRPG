@@ -1,11 +1,10 @@
 # Engine fixtures
 
-Cases that the backend's campaign engine (`backend/app/engine`, `backend/app/domain`) and the device's port of it (`client/lib/engine`) must answer the same way. The backend is the reference: its answers are written here, and the port is checked against them (ADR-009).
+Cases that the device's campaign engine (`client/lib/engine`) must answer as the Python backend's engine did. The engine was ported from the backend (ADR-009), and the backend wrote these answers. The backend was retired in #304 (ADR-010), so the answers are now frozen: they are the reference the engine is held to. The backend's code, including the tool that wrote these files (`backend/tools/engine_fixtures.py`), is in the git history before #304.
 
-Four tests use these files:
+Three tests use these files:
 
-- `backend/tests/test_engine_fixtures.py`: the files are what the backend gives today.
-- `client/test/engine/parity_test.dart`: the port gives the same result for every case.
+- `client/test/engine/parity_test.dart`: the engine gives the same result for every case.
 - `client/test/engine/schema_parity_test.dart`: every model in the port has the backend's fields, types, limits and defaults (`schemas.json`).
 - `client/test/engine/engine_test.dart`: the port's own API, and what the shared cases cannot hold.
 
@@ -30,32 +29,31 @@ Each case file is `{"cases": [...]}` with one case per line, in ASCII. A case ha
 | `turn_output.json` | Parsing a model's reply, whole and streamed |
 | `turns.json` | Building a turn from a reply and applying it |
 | `engines.json` | Beat transitions, checks, mechanics, NPC state, recap, pacing, outlines |
-| `schemas.json` | A description of every backend model, not a list of cases |
+| `schemas.json` | A description of every backend model as it was at #304, not a list of cases |
 
 ## Results
 
-A value is compared as the JSON the backend writes for it (`model_dump(mode="json")`). A whole number and a decimal one are different values here: `1` is not `1.0`.
+A value is compared as the JSON the backend wrote for it (`model_dump(mode="json")`). A whole number and a decimal one are different values here: `1` is not `1.0`.
 
 - **Errors:** `kind` is `validation`, `invalid_input`, `conflict`, `turn_context` or `turn_generation`. A validation error lists every problem in order with its `type`, `loc` and `msg`. Problems with a UUID or a timestamp are compared by `type` family and `loc` only, because their messages come from the parsing library.
 - **Numbers that are not finite** are written as `{"$float": "inf"}`, `"-inf"` or `"nan"`.
-- **New IDs and the time:** each case is run twice on each side, and every string that differs between the runs is replaced: an ID by `<id:1>`, `<id:2>` and so on in order of appearance, anything else by `<now>`. Anything but a string that differs between runs is a failure.
+- **New IDs and the time:** each case is run twice, and every string that differs between the runs is replaced: an ID by `<id:1>`, `<id:2>` and so on in order of appearance, anything else by `<now>`. Anything but a string that differs between runs is a failure.
 
 ## Operations
 
-`run_case` in `backend/tools/engine_fixtures.py` and `runCase` in `client/test/engine/support.dart` hold the same list. To add an operation, add it to both.
+`runCase` in `client/test/engine/support.dart` holds the list. The backend's `run_case` held the same one.
 
 `constants`, `validate`, `text`, `float_repr`, `float_map_repr`, `json_loads`, `randints`, `context.assemble`, `context.load`, `context.turn_prompt`, `history.from_turns`, `output.parse`, `output.stream`, `turns.build`, `turns.apply`, `beats.transition`, `rules.resolve`, `mechanics.apply`, `npc.apply`, `continuity.generate`, `pacing.suggest`, `outline.prompt`, `outline.generate`, `outline.with_change`.
 
 ## Changing the cases
 
-The files are written by a tool. Do not edit them by hand.
+With the backend gone, no tool writes these files. They hold the behaviour that existing campaigns were played with, so most engine changes should leave them alone:
 
-1. Add or change a case in `backend/tools/engine_fixtures.py`.
-2. From `backend/`, run `python tools/engine_fixtures.py`.
-3. Read the new `expected` values: they are what the backend does, which is not always what was meant.
-4. Run the backend test and the client's `test/engine` tests.
+- **New behaviour** goes in device-only engine files, with its own tests in `client/test/engine` (ADR-009). It needs no case here.
+- **A deliberate change to existing behaviour** is made by editing the affected `expected` values by hand, in the same pull request, and saying why in its description. Keep each file's layout: one case per line, in ASCII.
+- **A failing case you did not mean to change** is a regression in the engine. Fix the engine, not the case.
 
-A change to a backend model changes `schemas.json` the same way. The schema test then fails until the port is changed to match.
+The same goes for `schemas.json`: change a model's entry only when the model is meant to change.
 
 ## Where the port differs
 
@@ -67,4 +65,4 @@ These are deliberate, and no case here covers them:
 - **A relationship's default value.** The backend holds the whole number 0 until the state is written, and writes `0.0`. The port holds one form and keeps `0`, so the prompt shows it as the backend's does. Both read either form back as `0.0`. The parity test allows this one difference by name.
 - **Numbers that are not finite.** A model's reply can hold `NaN` or `Infinity` in a proposal's data, and both engines keep it. Python writes it to JSON; Dart's `jsonEncode` refuses. Whatever stores a turn must deal with it.
 - **Dates at the ends of the calendar.** A timestamp that leaves years 1 to 9999 when converted to UTC is a validation error. The backend fails with an `OverflowError`.
-- **Web.** A browser cannot tell `1` from `1.0`. The port is for Android and desktop, and its tests run on the Dart VM.
+- **Web.** A browser cannot tell `1` from `1.0`. The port is for Android and desktop, and its tests run on the Dart VM. There is no web build (ADR-010).

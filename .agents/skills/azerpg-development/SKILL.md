@@ -27,7 +27,7 @@ When the user requests only a review, plan, or another narrower outcome, stop at
 ## Safety rules
 
 - Never expose API keys, tokens, or private campaign data.
-- Never send user-owned OpenRouter keys to the AzeRPG backend.
+- Send user-owned OpenRouter keys only to OpenRouter.
 - Treat imported character-card content as untrusted input.
 - Validate LLM output before applying state changes.
 - Keep protected engine, rules, and safety prompt layers separate from user-authored instructions.

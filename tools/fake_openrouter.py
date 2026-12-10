@@ -1,7 +1,7 @@
 """A fake OpenRouter chat-completions server for release recovery smoke runs.
 
-It needs only the standard library, so it can run next to a released backend or
-on a laptop that an Android device can reach. It never calls the real
+It needs only the standard library, so it can run on a laptop that a desktop
+build or an Android device can reach. It never calls the real
 OpenRouter and never logs request bodies or keys.
 
 The API key picks the behaviour, so a tester switches scenario by changing the
@@ -16,7 +16,7 @@ key in the app's OpenRouter settings:
 | payment      | 402.                                                           |
 | rate_limit   | 429 on every request.                                          |
 | unavailable  | 503 on every request.                                          |
-| timeout      | Waits longer than the backend's timeout before answering.      |
+| timeout      | Waits longer than the app's timeout before answering.          |
 | malformed    | Sends a stream event that is not JSON.                         |
 | disconnect   | Sends part of the reply, then drops the connection.            |
 | cut          | Sends part of the reply, then finishes with "length".          |
@@ -29,8 +29,8 @@ Run it on its own with:
 
     python tools/fake_openrouter.py --port 8765
 
-then point the backend at it with
-``AZERPG_OPENROUTER_BASE_URL=http://<host>:8765/api/v1``.
+then point a direct-mode build at it with
+``--dart-define=AZERPG_OPENROUTER_BASE_URL=http://<host>:8765/api/v1``.
 """
 
 import argparse
@@ -66,7 +66,7 @@ class FakeOpenRouter(ThreadingHTTPServer):
         self.release_hang = threading.Event()
 
     def handle_error(self, request: object, client_address: object) -> None:
-        """The backend drops connections on purpose (timeouts, restarts): ignore it."""
+        """Clients drop connections on purpose (timeouts, cancels): ignore it."""
 
     @property
     def base_url(self) -> str:
@@ -156,7 +156,7 @@ def _reply_ok(handler: _Handler, _call: _Call) -> None:
 
 
 def _reply_auth(handler: _Handler, call: _Call) -> None:
-    # Real providers sometimes quote what they were sent. The backend must
+    # Real providers sometimes quote what they were sent. The client must
     # never pass this body on.
     message = f"Invalid key {call.authorization} for {call.prompt}"
     handler._json(401, {"error": {"message": message}})

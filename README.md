@@ -1,10 +1,10 @@
 # AzeRPG
 
-AzeRPG is an Android-first, AI-directed tabletop roleplaying app. A Flutter client works offline on its own, or connects to a FastAPI campaign engine. Models are reached through OpenRouter with the player's own key. The engine adds SX-5 roleplay context, adaptive campaign planning, D&D-style narrative mechanics and persistent NPC continuity.
+AzeRPG is an Android-first, AI-directed tabletop roleplaying app. The Flutter app runs its campaign engine on the device, and plays offline or with models reached through OpenRouter with the player's own key. The engine adds SX-5 roleplay context, adaptive campaign planning, D&D-style narrative mechanics and persistent NPC continuity.
 
 ## Current status
 
-The client plays complete campaigns with local storage on Android and desktop, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend is retired; it stays in the repository until it is removed (#304).
+The client plays complete campaigns with local storage on Android and desktop, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend it was ported from was removed in #304; it is in the git history before that.
 
 GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK and the Linux and desktop builds.
 
@@ -35,65 +35,27 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 - Beat transitions, parent and consequence beats, and validated status changes.
 - Deterministic D&D-style narrative checks with advantage and disadvantage. Bounded HP, damage, healing, conditions and a mechanical audit history.
 - Primary-NPC state: memories, emotions, goals and relationships (from -1.0 to 1.0).
-  - The model proposes changes as structured output, and the backend validates them before applying them (ADR-003).
+  - The model proposes changes as structured output, and the engine validates them before applying them (ADR-003).
 - Role-separated prompts: protected engine, rules and safety layers go in the system message, and campaign context goes in user messages (ADR-006).
 - Session recaps and journal entries with privacy filtering.
-- Versioned database migrations that upgrade existing databases on startup.
+- A versioned device database that upgrades existing campaigns on startup, tested against data saved by earlier builds (`fixtures/upgrade`).
 
 **Operations**
 
-- Structured, redacted JSON logs. One event per provider call and per turn, each with a stable error code, correlated with the client by request ID.
+- Structured, redacted JSON logs: one event per turn, with a stable failure category and the turn's request ID.
 - Player-facing errors that say what to do next.
 - Credential-boundary tests prove the OpenRouter key never reaches databases, logs, exceptions, stream events or responses.
-- A release recovery smoke run against a failing provider, including a backend restart in the middle of a turn.
+- A release recovery smoke procedure against a fake OpenRouter that fails on purpose (`tools/fake_openrouter.py`).
 
 ## Architecture
 
-- `backend/app/main.py`: the app factory (settings, middleware, routers)
-- `backend/app/api`: one router per resource (campaigns, characters, outlines, turns, rules, health) shared dependencies in `deps.py` and the turn stream's event framing in `sse.py`
-- `backend/app/domain`: typed domain schemas
-- `backend/app/engine`: turns, prompts, outlines, beat transitions, rules, mechanics, NPC state and continuity
-- `backend/app/providers`: the OpenRouter provider and a deterministic mock
-- `backend/app/importers`, `repair`, `validation`: character-card import, repair and diagnostics
-- `backend/app/storage`: persistence, versioned migrations, and applying a turn to its campaign exactly once (`turn_application.py`)
-- `backend/app/observability.py`: structured, redacted logging
-- `backend/tools`: the fake OpenRouter and the release recovery smoke run
-- `client/lib/engine`: the campaign engine in pure Dart, a port of the backend's that `fixtures/engine` holds to the same results
+- `client/lib/engine`: the campaign engine in pure Dart, held to the results in `fixtures/engine`
 - `client/lib/screens`: Flutter screens; `client/lib/services`: storage, providers, streaming and diagnostics
+- `fixtures/`: engine cases, character cards and data saved by earlier builds
+- `tools/fake_openrouter.py`: a fake OpenRouter for the release recovery smoke run
 - `docs/`: decisions (`decisions/`), operations (`operations/`) and platform support
 
-## API highlights
-
-- `POST /api/v1/characters`, `POST /api/v1/characters/preview`, `POST /api/v1/characters/repair`
-- `POST /api/v1/campaigns`, `GET /api/v1/campaigns/{campaign_id}`
-- `POST /api/v1/campaigns/{campaign_id}/turns/stream` (server-sent events) and `GET .../turns`
-- `POST /api/v1/campaigns/{campaign_id}/outline` and the outline review and beat-transition routes
-- `POST /api/v1/campaigns/{campaign_id}/recap`, plus the snapshot list and restore routes
-- `PATCH /api/v1/campaigns/{campaign_id}/prompt-settings` and `POST .../prompt-preview`
-- `POST /api/v1/rules/check`, `POST /api/v1/rules/mechanical-change`
-- `POST /api/v1/campaigns/{campaign_id}/primary-npc/state`
-- `GET /api/v1/health`
-
 ## Development and testing
-
-### Backend
-
-```bash
-cd backend
-pip install -e ".[dev]"
-uvicorn app.main:create_app --factory --reload   # local run
-ruff check .
-mypy app
-pytest
-```
-
-`pytest` runs every backend suite against the mock provider, and never uses a real key, even one in `.env`. It includes:
-
-- `tests/test_credential_boundaries.py`: where the player's key may and may not go;
-- `tests/test_release_recovery_smoke.py`: the real backend process against a fake OpenRouter that fails on purpose. Run it alone, with a report, with `python tools/release_smoke.py --report release-smoke.json`;
-- `tests/test_first_session_smoke.py`, also available as `./scripts/first_session_smoke.sh`: character setup, campaign creation, streamed narration and reloadable history.
-
-### Client
 
 ```bash
 cd client
@@ -113,41 +75,26 @@ The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=
 | `offline` (default) | The local database | Deterministic local generation; no network | Android, desktop |
 | `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device | Android, desktop |
 
-In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used.
+In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used. Set `--dart-define=AZERPG_OPENROUTER_BASE_URL=<url>` to point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
 
 Every build keeps its campaigns on the device ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)); any other mode name is read as `offline`. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
 
 Play a campaign from **New campaign** or **Resume campaign** on the home screen.
 
-## Configuration
-
-The backend reads environment variables prefixed with `AZERPG_`. Copy `backend/.env.example` to `backend/.env` for local development; Git ignores `.env`. The development defaults are safe and need no OpenRouter key.
-
-- `AZERPG_PROVIDER_MODE`:
-  - `direct` (default): the server needs no key of its own, because the client talks to OpenRouter;
-  - `backend`: each turn request carries the player's key in `X-OpenRouter-Key`, used only for that request and never stored. Malformed keys are refused;
-  - `mock`: a deterministic provider for demos and tests.
-- `AZERPG_OPENROUTER_*`: the base URL, model, temperature, output tokens, timeout and retries. A campaign's own model settings override them; a field the campaign leaves blank uses these.
-- `AZERPG_SX5_SOURCE_URL` and a pinned `AZERPG_SX5_SHA256` are required in production.
-- In production, backend mode refuses turn requests that did not arrive over HTTPS. Behind a reverse proxy that terminates TLS, let uvicorn trust its `X-Forwarded-Proto` header: `uvicorn app.main:create_app --factory --proxy-headers --forwarded-allow-ips <proxy-ip>`.
-
-Database schema changes go through numbered migrations in `backend/app/storage/migrations.py` (see `CONTRIBUTING.md`).
-
 ## Diagnostics
 
-Backend logs are JSON lines with a level, a logger and a request ID. Set `AZERPG_LOG_LEVEL=DEBUG` for local troubleshooting; `INFO` is the safe default.
+The app's logs are JSON lines with a level, a logger and, for a turn, its request ID.
 
 - **Never logged:** keys, `Authorization` values, prompts, player input, generated text and game state.
-- **Backend events:** each provider call and each turn logs one event with a stable error code.
-- **Client events:** the client logs one `turn_stream` event per turn, with the same request ID, a failure category and the attempt number, under the same redaction rules.
+- **Turn events:** the app logs one `turn_stream` event per turn, with the request ID, a failure category and the attempt number.
 
-When a turn fails, the player sees a message saying what to do next, followed by `(Request <id>)`. Include that ID when reporting a failure: it finds both the client line and the backend lines for the turn.
+When a turn fails, the player sees a message saying what to do next, followed by `(Request <id>)`. Include that ID when reporting a failure: it finds the log line for the turn.
 
 [docs/operations/observability.md](docs/operations/observability.md) lists the events, fields and error codes, plus an operator review checklist. [docs/operations/release-recovery-smoke.md](docs/operations/release-recovery-smoke.md) covers provider failures and recovery, including the device-run procedure for release builds.
 
 ## Security
 
-Players supply their own OpenRouter key (ADR-007). The client keeps it in encrypted platform secure storage, and the backend uses it only for the request that carries it. Never commit keys, `backend/.env`, private campaign data or unlicensed content, and never put a player's key in deployment configuration.
+Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted platform secure storage and sends it only to OpenRouter. Never commit keys, private campaign data or unlicensed content, and never put a player's key in build configuration.
 
 ## Roadmap
 

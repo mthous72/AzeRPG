@@ -6,11 +6,12 @@ import '../ids.dart';
 import '../json_coerce.dart';
 import 'png_card_reader.dart';
 
-/// Parses character cards on-device into the same preview shape the backend
-/// returns: `{'character': {...}, 'diagnostics': [...]}`.
+/// Parses character cards on-device into the preview shape
+/// `{'character': {...}, 'diagnostics': [...]}`.
 ///
-/// It follows the backend importers (`backend/app/importers/`), and both run
-/// the shared fixtures in `fixtures/character_cards/`. Problems are reported
+/// It is a port of the retired backend's importers (`backend/app/importers/`,
+/// in the git history before #304), and runs the fixtures in
+/// `fixtures/character_cards/`. Problems are reported
 /// as diagnostics instead of exceptions, so the review screen can show them
 /// and block saving on errors.
 class LocalCardParser {

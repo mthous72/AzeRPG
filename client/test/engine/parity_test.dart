@@ -1,7 +1,7 @@
-// The Dart engine gives the backend engine's results for every shared case
-// (#262). `backend/tests/test_engine_fixtures.py` runs the same files
-// against the backend, so a case that passes on both sides is one the two
-// engines agree on.
+// The Dart engine gives the retired backend engine's results for every
+// case in `fixtures/engine` (#262). The expected results were written by
+// the backend before it was removed in #304 and are now frozen: change one
+// by hand only when the engine's behaviour is meant to change.
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';

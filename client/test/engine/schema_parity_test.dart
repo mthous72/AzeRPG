@@ -1,8 +1,7 @@
-// The Dart engine's schemas match the backend's models field by field
-// (#262). `fixtures/engine/schemas.json` is written from the backend's
-// pydantic models by `backend/tools/engine_fixtures.py`; a backend test
-// keeps it current. A new field, limit, default or model check on the
-// backend fails here until the port has it too.
+// The Dart engine's schemas match the retired backend's models field by
+// field (#262). `fixtures/engine/schemas.json` was written from the
+// backend's pydantic models before the backend was removed in #304, and is
+// now frozen.
 import 'dart:convert';
 import 'dart:io';
 

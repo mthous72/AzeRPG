@@ -1,4 +1,4 @@
-/// Server-sent event bodies for the backend turn stream and OpenRouter.
+/// Server-sent event bodies for OpenRouter.
 ///
 /// Tests of the parser itself keep their raw strings, since the exact bytes
 /// are what they check.
@@ -36,10 +36,3 @@ String openRouterDelta(String content, {String? finishReason}) =>
 
 /// OpenRouter's end-of-stream marker.
 const openRouterDone = 'data: [DONE]';
-
-/// One backend narration chunk.
-String turnText(String text) => 'data: ${jsonEncode({'text': text})}';
-
-/// The backend's final event for a turn.
-String turnComplete([String turnId = 't']) =>
-    'event: complete\ndata: ${jsonEncode({'turn_id': turnId})}';

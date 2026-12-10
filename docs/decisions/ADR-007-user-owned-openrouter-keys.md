@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by ADR-009 and [ADR-010](ADR-010-standalone-distributions.md).
 
 ## Decision
 
@@ -36,3 +36,7 @@ The backend receives campaign state, generation results, and non-secret usage me
 ## Amendment: the engine runs on the device (2026-12-09)
 
 The web build's `backend` mode sends the stored key with each turn request, used for that request only and never stored. It is the only path that does, and the Android and desktop apps drop that mode. See [ADR-009](ADR-009-engine-on-device.md).
+
+## Amendment: the backend is removed (2026-12-10)
+
+The backend was removed from the repository in #304, following [ADR-010](ADR-010-standalone-distributions.md). The `backend/` files named here are in the git history before #304. No AzeRPG server exists, so the key goes only to OpenRouter.

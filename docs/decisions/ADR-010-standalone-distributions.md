@@ -34,7 +34,8 @@ plays with an engine that gets no new features, and it would need hosting, accou
 ## Follow-up work
 
 - #303: remove the web build and `backend` mode from the client, its workflows and its docs.
-- #304: retire the backend, keeping the engine fixtures and the Dart parity tests.
+- #304: retire the backend, keeping the engine fixtures and the Dart parity tests. Done: the
+  fixtures are frozen, and the fake OpenRouter moved to `tools/`.
 
 ## Amended decisions
 

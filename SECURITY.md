@@ -2,7 +2,7 @@
 
 Do not commit API keys, tokens, production data, private character cards, or user-uploaded files.
 
-Users supply their own OpenRouter keys. Keys must remain on the user's device, stored with platform secure storage, and used only in memory for direct OpenRouter requests. Keys must never be sent to the AzeRPG backend, stored in PostgreSQL, included in campaign exports, logs, crash reports, analytics, or screenshots.
+Users supply their own OpenRouter keys. Keys must remain on the user's device, stored with platform secure storage, and used only in memory for direct OpenRouter requests. Keys must never be sent anywhere but OpenRouter, stored in the campaign database, included in campaign exports, logs, crash reports, analytics, or screenshots.
 
 Use Android Keystore-backed storage on Android, Keychain on iOS, and native credential vaults where available on desktop. Browser storage is lower security and must be disclosed clearly.
 

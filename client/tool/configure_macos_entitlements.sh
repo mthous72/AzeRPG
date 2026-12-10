@@ -3,7 +3,7 @@
 # `flutter create --platforms=macos .` generates. Run it from client/ after
 # generating the project; running it again changes nothing.
 #
-# - network.client: direct and backend modes make outgoing HTTPS requests.
+# - network.client: direct mode makes outgoing HTTPS requests.
 # - files.user-selected.read-only: the character card file picker.
 # - keychain-access-groups: flutter_secure_storage keeps the OpenRouter key in
 #   the keychain.

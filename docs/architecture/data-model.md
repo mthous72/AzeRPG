@@ -2,7 +2,6 @@
 
 Durable entities:
 
-- User
 - Campaign and campaign settings (including content boundaries)
 - Normalized character
 - NPC state
@@ -19,10 +18,9 @@ Durable entities:
 Narrative state, mechanical state, campaign structure, and private director state must remain distinguishable. Model-generated updates are proposals; the engine validates and applies them explicitly.
 
 A campaign's entities live where the campaign is stored ([ADR-009](../decisions/ADR-009-engine-on-device.md)):
-in the device's SQLite database on Android and desktop, or in the backend's database for the web
-build. The device database keeps acts, scenes, beats, NPC state, mechanical state and journal
+in the device's SQLite database on Android and desktop. The device database keeps acts, scenes, beats, NPC state, mechanical state and journal
 entries beside turns and snapshots, and the portable bundle carries them, so a campaign moves
-between devices with its engine state. Users exist only on the backend.
+between devices with its engine state.
 
 ## The device database
 

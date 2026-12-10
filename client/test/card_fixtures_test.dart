@@ -1,6 +1,5 @@
-// The shared character-card fixtures, which the backend importers also run
-// (backend/tests/test_card_fixtures.py), give the expected results on the
-// device (#197).
+// The character-card fixtures give the expected results on the device
+// (#197). The retired backend's importers ran the same files until #304.
 import 'dart:convert';
 import 'dart:io';
 
