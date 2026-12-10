@@ -1,0 +1,221 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/engine.dart' show maxCampaignNpcs;
+import '../services/campaigns/campaign_cast_service.dart';
+import '../services/characters/character_card.dart';
+import '../services/user_messages.dart';
+import 'character_setup_page.dart';
+import 'widgets/messages.dart';
+
+/// A campaign's other NPCs, besides its primary NPC: the player adds a
+/// saved NPC or a new one, edits one, or removes one from the campaign.
+class CampaignCastPage extends StatefulWidget {
+  const CampaignCastPage(
+      {required this.campaignId, required this.cast, super.key});
+
+  final String campaignId;
+  final CampaignCastService cast;
+
+  @override
+  State<CampaignCastPage> createState() => _CampaignCastPageState();
+}
+
+class _CampaignCastPageState extends State<CampaignCastPage> {
+  CampaignCast? _view;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final view = await widget.cast.load(widget.campaignId);
+      if (!mounted) return;
+      setState(() {
+        _view = view;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _view = null;
+        _error = _describe(error);
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  static String _describe(Object error) => error is CastException
+      ? error.message
+      : describeFailure('That did not work', error);
+
+  /// Runs [change], then shows what went wrong or reloads.
+  Future<void> _change(Future<void> Function() change) async {
+    try {
+      await change();
+    } catch (error) {
+      if (mounted) context.showMessage(_describe(error));
+      return;
+    }
+    if (mounted) await _load();
+  }
+
+  /// Offers the saved NPCs that can join, and a new one.
+  Future<void> _add(CampaignCast view) async {
+    final choice = await showDialog<Object>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Add an NPC'),
+        children: [
+          for (final candidate in view.candidates)
+            SimpleDialogOption(
+              key: Key('cast-candidate-${candidate.json['id']}'),
+              onPressed: () => Navigator.of(context).pop(candidate),
+              child: Text('${candidate.json['name']}'),
+            ),
+          SimpleDialogOption(
+            key: const Key('cast-new'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Create a new NPC'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    final SavedCharacter? character = choice is SavedCharacter
+        ? choice
+        : await Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
+            builder: (_) => CharacterSetupPage(
+                campaignStore: widget.cast.characters,
+                role: CharacterRole.npc,
+                generator: widget.cast.generator,
+                repairer: widget.cast.repairer,
+                title: 'New NPC',
+                attachLabel: 'Add to campaign')));
+    if (character == null || !mounted) return;
+    await _change(() =>
+        widget.cast.add(widget.campaignId, character.json['id'] as String));
+  }
+
+  Future<void> _edit(CastNpc member) async {
+    final saved = await Navigator.of(context).push<SavedCharacter>(
+        MaterialPageRoute(
+            builder: (_) => CharacterSetupPage(
+                campaignStore: widget.cast.characters,
+                role: CharacterRole.npc,
+                generator: widget.cast.generator,
+                repairer: widget.cast.repairer,
+                initial: member.character.json,
+                title: 'Edit ${member.name}',
+                attachLabel: 'Save character')));
+    if (saved != null && mounted) await _load();
+  }
+
+  Future<void> _remove(CastNpc member) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove ${member.name}?'),
+        content: Text('${member.name} leaves this campaign\'s story. The '
+            'character stays on this device, and what the campaign recorded '
+            'about them is kept in case they join again.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep')),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Remove')),
+        ],
+      ),
+    );
+    if ((remove ?? false) && mounted) {
+      await _change(() => widget.cast.remove(widget.campaignId, member.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final view = _view;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campaign NPCs'), actions: [
+        IconButton(
+            onPressed: _loading ? null : _load,
+            tooltip: 'Reload NPCs',
+            icon: const Icon(Icons.refresh)),
+      ]),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : view == null
+              ? Center(
+                  child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        ErrorText(_error ?? 'The NPCs could not be loaded.',
+                            key: const Key('cast-error')),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                            onPressed: _load, child: const Text('Try again')),
+                      ])))
+              : _cast(view),
+    );
+  }
+
+  Widget _cast(CampaignCast view) {
+    final theme = Theme.of(context);
+    final primary = view.primaryNpcName.isEmpty
+        ? 'The primary NPC'
+        : 'The primary NPC, ${view.primaryNpcName},';
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Text(
+          '$primary is in every scene. Other NPCs join the story when it '
+          'calls for them; those the current scene names are described to '
+          'the narrator in more detail.',
+          style: theme.textTheme.bodyMedium),
+      const SizedBox(height: 12),
+      if (view.members.isEmpty)
+        const Text('This campaign has no other NPCs yet.',
+            key: Key('cast-empty')),
+      for (final member in view.members)
+        ListTile(
+          key: Key('cast-member-${member.id}'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(member.name),
+          subtitle: member.status == null ? null : Text(member.status!),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+                tooltip: 'Edit ${member.name}',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _edit(member)),
+            IconButton(
+                tooltip: 'Remove ${member.name}',
+                icon: const Icon(Icons.person_remove_outlined),
+                onPressed: () => _remove(member)),
+          ]),
+        ),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.icon(
+          key: const Key('cast-add'),
+          onPressed: view.isFull ? null : () => _add(view),
+          icon: const Icon(Icons.person_add_alt_outlined),
+          label: const Text('Add an NPC'),
+        ),
+      ),
+      if (view.isFull)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+              'A campaign can have at most $maxCampaignNpcs other NPCs.',
+              style: theme.textTheme.bodySmall),
+        ),
+    ]);
+  }
+}

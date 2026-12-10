@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../engine/engine.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
+import '../json_coerce.dart';
 import '../local_database.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
@@ -95,6 +96,7 @@ class DeviceTurnEngine {
             await _store.engineState.approvedOutline(campaign.id));
         final user = await _character(campaign.userCharacterId);
         final npc = await _character(campaign.primaryNpcId);
+        final cast = await _cast(campaign.id, [user, npc]);
         final LoadedCampaignContext context;
         try {
           context = loadCampaignContext(
@@ -110,11 +112,18 @@ class DeviceTurnEngine {
                 : mechanicsInstructions(
                     player: await _mechanicalCharacter(campaign.id, user),
                     npc: await _mechanicalCharacter(campaign.id, npc),
+                    others: [
+                      for (final other in cast)
+                        await _mechanicalCharacter(
+                            campaign.id, other.character),
+                    ],
                   ),
             campaignFacts: true,
+            cast: castText([for (final other in cast) other.member],
+                scene: position?.scene, beat: position?.beat),
             knownFacts: knownFactsText(
                 await _store.engineState.campaignFacts(campaign.id, env: env),
-                _names([user, npc])),
+                _names([user, npc, for (final other in cast) other.character])),
             continuity: true,
             env: env,
           );
@@ -366,6 +375,10 @@ class DeviceTurnEngine {
         for (final id in [campaign.userCharacterId, campaign.primaryNpcId])
           if (await _character(id) case final character?) character,
       ];
+      characters.addAll([
+        for (final other in await _cast(campaign.id, characters))
+          other.character,
+      ]);
     } on EngineValueError {
       return (const FactChanges(), const <String, String>{});
     } on TypeError {
@@ -444,9 +457,65 @@ class DeviceTurnEngine {
       {
         MechanicalTarget.player: await _mechanicalCharacter(campaign.id, user),
         MechanicalTarget.npc: await _mechanicalCharacter(campaign.id, npc),
+        for (final other in await _cast(campaign.id, [user, npc]))
+          other.character.name:
+              await _mechanicalCharacter(campaign.id, other.character),
       },
       env: env,
     );
+  }
+
+  /// [campaignId]'s other NPCs that a turn can use, in the order the
+  /// campaign lists them, at most `maxCampaignNpcs`: each a stored NPC
+  /// whose name is not that of one of [named] or an earlier one, without
+  /// regard to case, so a proposal that names one names only one.
+  ///
+  /// They are extra, like the journal: a row that cannot be read is left
+  /// out, and so are all of them when the campaign cannot be read.
+  Future<List<({CastMember member, Character character})>> _cast(
+      String campaignId, Iterable<Character?> named) async {
+    final cast = <({CastMember member, Character character})>[];
+    final Map<String, dynamic>? campaign;
+    try {
+      campaign = await _store.campaign(campaignId);
+    } on TypeError {
+      return cast;
+    }
+    final names = {
+      for (final character in named)
+        if (character != null) character.name.trim().toLowerCase(),
+      MechanicalTarget.player,
+      MechanicalTarget.npc,
+    };
+    for (final id in additionalNpcIds(campaign)) {
+      if (cast.length >= maxCampaignNpcs) break;
+      if (named.any((character) => character?.id == id)) continue;
+      try {
+        final row = await _store.character(id);
+        if (row == null || row['role'] != CharacterRole.npc) continue;
+        final character = await _character(id);
+        if (character == null ||
+            !names.add(character.name.trim().toLowerCase())) {
+          continue;
+        }
+        cast.add((
+          member: CastMember(
+            characterId: id,
+            name: character.name,
+            description: character.description,
+            aliases: jsonStrings(row['aliases']),
+            personality: jsonStrings(row['personality']),
+            goals: jsonStrings(row['goals']),
+          ),
+          character: character,
+        ));
+      } on EngineValueError {
+        continue;
+      } on TypeError {
+        continue;
+      }
+    }
+    return cast;
   }
 
   /// [character]'s mechanical state in [campaignId] (see [_mechanicalState]).
@@ -490,7 +559,14 @@ class DeviceTurnEngine {
       final campaign = await _store.engineCampaign(campaignId, env: env);
       if (campaign == null) return const [];
       final lines = <String>[];
-      for (final id in [campaign.userCharacterId, campaign.primaryNpcId]) {
+      final user = await _character(campaign.userCharacterId);
+      final npc = await _character(campaign.primaryNpcId);
+      for (final id in [
+        campaign.userCharacterId,
+        campaign.primaryNpcId,
+        for (final other in await _cast(campaignId, [user, npc]))
+          other.character.id,
+      ]) {
         final character = await _character(id);
         if (character == null) continue;
         final state = await _mechanicalState(campaignId, id);

@@ -32,6 +32,24 @@ Future<Campaign?> loadEngineCampaign(
   }, env);
 }
 
+/// The key of a campaign row that lists its other NPCs, by character ID.
+/// The row is the device's own shape: the engine's campaign has only its
+/// two characters, and reads this list through [additionalNpcIds].
+const additionalNpcIdsKey = 'additional_npc_ids';
+
+/// The other NPCs [campaign] lists, by character ID, in order: each ID
+/// once, and none that is not a non-empty string. Empty for a campaign
+/// that lists none, or a row that is null.
+List<String> additionalNpcIds(Map<String, dynamic>? campaign) {
+  final listed = campaign?[additionalNpcIdsKey];
+  if (listed is! List) return const [];
+  final ids = <String>[];
+  for (final id in listed) {
+    if (id is String && id.isNotEmpty && !ids.contains(id)) ids.add(id);
+  }
+  return ids;
+}
+
 /// [value] as a name the engine accepts: trimmed, at most 200 characters,
 /// and [fallback] when it is empty.
 String engineTitle(Object? value, String fallback) {

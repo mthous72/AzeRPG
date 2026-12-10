@@ -202,6 +202,7 @@ class CampaignsPage extends StatelessWidget {
         outlines: services.outlineService,
         npcState: services.npcStateService,
         journal: services.journalService,
+        cast: services.campaignCastService,
       ),
     ));
   }
@@ -216,6 +217,7 @@ class CampaignsPage extends StatelessWidget {
         outlines: services.outlineService,
         npcState: services.npcStateService,
         journal: services.journalService,
+        cast: services.campaignCastService,
       ),
     ));
   }

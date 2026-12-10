@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
+import '../engine_campaign.dart' show additionalNpcIdsKey;
 
 /// A portable campaign bundle: one or more campaigns with everything needed
 /// to play them on another device. The format is documented in
@@ -26,8 +27,9 @@ class CampaignBundle {
 
   /// The bundle format this app writes. Older versions are upgraded when
   /// read; newer ones are refused. Version 2 added each campaign's engine
-  /// state; version 3 its memories, relationships and world facts.
-  static const formatVersion = 3;
+  /// state; version 3 its memories, relationships and world facts;
+  /// version 4 its other NPCs.
+  static const formatVersion = 4;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -125,6 +127,8 @@ class CampaignBundle {
   /// with no `engine_state` is read as having none, as it had on the
   /// device that exported it. Version 2 has no campaign facts, and nothing
   /// is added for it either: a campaign with no `campaign_facts` has none.
+  /// Version 3 has no other NPCs: a campaign with no `additional_npc_ids`
+  /// has none.
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -439,6 +443,26 @@ class BundledCampaign {
             'is missing its ${role == 'user' ? 'player character' : 'primary NPC'}.');
       } else if (character['role'] case final String r when r != role) {
         problem('character ${character['name']} has the wrong role.');
+      }
+    }
+    // Each of the campaign's other NPCs is one of its characters, an NPC,
+    // and neither of the two above.
+    final others = campaign[additionalNpcIdsKey];
+    if (others != null) {
+      if (others is! List || others.any((item) => item is! String)) {
+        problem('its other NPCs are not readable.');
+      } else {
+        for (final characterId in others) {
+          final character = byId[characterId];
+          if (character == null) {
+            problem('is missing one of its other NPCs.');
+          } else if (character['role'] != 'npc') {
+            problem('character ${character['name']} has the wrong role.');
+          } else if (characterId == campaign['primary_npc_id'] ||
+              characterId == campaign['user_character_id']) {
+            problem('lists one of its two main characters as another NPC.');
+          }
+        }
       }
     }
 

@@ -297,6 +297,31 @@ its campaigns are on the backend.
 - A campaign whose stored state cannot be read (`campaign_invalid`) or that is not on the
   device (`campaign_not_found`) shows a message and a **Try again** button.
 
+### Other NPCs on the device
+
+A campaign kept on the device may have up to 6 other NPCs besides its primary NPC. The play
+screen's **Campaign NPCs** button opens them (`client/lib/screens/campaign_cast_page.dart`), in
+offline and direct mode; the web build has none, as its campaigns are on the backend.
+
+- The player adds a saved NPC from the device's characters, or creates a new one with the
+  character editor, and edits or removes one there. An NPC is a character of the device's
+  library, so an edit changes it in every campaign that has it. Removing one keeps the
+  character, and what the campaign recorded about them, in case they join again.
+- An NPC cannot join when another of the campaign's characters has the same name, without
+  regard to case, so a proposal that names one names only one.
+- The campaign row lists them in `additional_npc_ids`
+  (`client/lib/services/campaigns/campaign_cast_service.dart`). A snapshot restore keeps the
+  current list: it is the campaign's set-up, not the state of its story.
+- A direct turn's prompt has a section on them in the scene context
+  (`client/lib/engine/src/campaign_cast.dart`). An NPC the active scene or beat names, by name or
+  alias as a whole word, comes first and is described with their description, aliases,
+  personality and goals; the others get their name and a short description.
+- A turn may change their hit points and conditions, naming them by name in a
+  `mechanical_change` proposal, and record their memories and relationships. Their hit points
+  start from their card like the two main characters', and the play screen shows their status
+  line when they are hurt or have a condition. `npc_state` proposals still change only the
+  primary NPC, so other NPCs have no goals, emotions or knowledge of their own beyond their card.
+
 ### Journal on the device
 
 Each turn played on the device, direct or offline, saves a journal entry in the turn's own
