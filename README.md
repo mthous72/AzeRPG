@@ -4,13 +4,17 @@ AzeRPG is an Android-first, AI-directed tabletop roleplaying app. The Flutter ap
 
 ## Current status
 
-The client plays complete campaigns with local storage on Android and desktop, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend it was ported from was removed in #304; it is in the git history before that.
+The client plays complete campaigns with local storage on Android and Windows, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend it was ported from was removed in #304; it is in the git history before that. Linux builds but is not yet validated, and the macOS build is deprecated for now (#315); see [docs/platform-support.md](docs/platform-support.md).
 
 GitHub Actions is turned off. Checks and release builds run on a developer's computer with `tools/check.ps1`; see [Local checks](#local-checks).
 
 ## Download
 
 Android APKs are published on the [Releases page](https://github.com/mthous72/AzeRPG/releases). Until the app has its own release key, they are signed with a debug key: install them by sideloading, and expect to uninstall before a later release-signed build will install over them.
+
+`tools/check.ps1 -Release` builds Windows as a zip and an installer (see [Local checks](#local-checks)). The installer installs for the current user into `%LOCALAPPDATA%\Programs\AzeRPG` without admin rights, adds a Start menu shortcut (and a desktop one if you choose), installs over any earlier or later version, and leaves your campaigns in place when uninstalled. Both carry the Visual C++ runtime, so they start on a PC without it.
+
+Release builds currently play in **offline** mode; playing them through OpenRouter is tracked in #323.
 
 ## Features
 
@@ -22,8 +26,18 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
 - Campaign outlines of acts, scenes and beats: generate one from a brief (written by a model in direct mode), edit its beats, and approve it. The approved outline's current scene and beat guide each turn and show on the play screen.
-- One player character and a primary NPC, with a path toward multiple NPCs.
-- Character cards from JSON, Markdown or PNG (`chara`/`ccv3`), with diagnostics and approval-based repair. There's also a deterministic character randomizer.
+- Two play styles, chosen per campaign and changeable from the play screen:
+  - **Rules** (the default): D&D-style checks, hit points and conditions;
+  - **Narrative:** no dice, hit points or conditions, and no rules text in the prompt. Characters need no game statistics.
+- Two campaign types:
+  - **Adventure;**
+  - **Relationship:** the outline follows a relationship arc, the NPC is played as a person with their own feelings, and the play screen says in plain words how the relationship is going and how the last turn moved it. Milestones are recorded in the journal.
+- One player character, a primary NPC, and up to 6 more NPCs, managed from the play screen's **Campaign NPCs**. A character's role comes from the slot it fills.
+- Character cards from JSON, Markdown or PNG (`chara`/`ccv3`), with diagnostics and approval-based repair, and a full character editor. There's also a deterministic character randomizer.
+- Content limits: romance on or off, how far romantic scenes may go, themes to avoid, and how the NPC handles a crossed limit. They are sent as protected instructions that campaign instructions cannot override, and romantic content is only ever between adult characters.
+- **Director mode**, off by default for each campaign, reveals the director's private notes on the outline, NPC state and journal. These are spoilers.
+- Export campaigns to a portable bundle and import them on another device, replacing, merging or keeping both copies.
+- A journal of the campaign's turns, checks and milestones.
 - Campaign settings: story and tone, world rules, custom instructions, content boundaries and model settings.
   - **Randomize settings** proposes a premise and hook, tone and pacing, and world rules from a reusable seed. The proposal can be reviewed, edited, undone, and is never applied before the player chooses.
   - It skips anything that touches the player's content boundaries.
@@ -35,15 +49,18 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 - Beat transitions, parent and consequence beats, and validated status changes.
 - Deterministic D&D-style narrative checks with advantage and disadvantage. Bounded HP, damage, healing, conditions and a mechanical audit history.
 - Primary-NPC state: memories, emotions, goals and relationships (from -1.0 to 1.0).
+- Campaign facts: memories, relationships and world facts recorded from turns for the player character, NPCs or the world, each visible to the player or to the director only.
   - The model proposes changes as structured output, and the engine validates them before applying them (ADR-003).
 - Role-separated prompts: protected engine, rules and safety layers go in the system message, and campaign context goes in user messages (ADR-006).
 - Session recaps and journal entries with privacy filtering.
-- A versioned device database that upgrades existing campaigns on startup, tested against data saved by earlier builds (`fixtures/upgrade`).
+- A versioned device database that upgrades existing campaigns on startup, tested against data saved by earlier builds (`fixtures/upgrade`). A database written by a newer build is refused, not downgraded, and the app says to install that version again.
+- Portable bundle format v2, which carries each campaign's engine state (outlines, NPC state, mechanical state and journal). Format 1 bundles still import.
 
 **Operations**
 
 - Structured, redacted JSON logs: one event per turn, with a stable failure category and the turn's request ID.
 - Player-facing errors that say what to do next.
+- **Crash reports** and **Turn events** screens on the home screen, to read and copy what the device kept for a problem report.
 - Credential-boundary tests prove the OpenRouter key never reaches databases, logs, exceptions, stream events or responses.
 - A release recovery smoke procedure against a fake OpenRouter that fails on purpose (`tools/fake_openrouter.py`).
 
@@ -52,6 +69,7 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 - `client/lib/engine`: the campaign engine in pure Dart, held to the results in `fixtures/engine`
 - `client/lib/screens`: Flutter screens; `client/lib/services`: storage, providers, streaming and diagnostics
 - `fixtures/`: engine cases, character cards and data saved by earlier builds
+- `tools/check.ps1`: the local quality gate and release builds; `tools/windows_installer.iss`: the Windows installer (Inno Setup 6); `tools/build_linux.sh`: the Linux build in WSL
 - `tools/fake_openrouter.py`: a fake OpenRouter for the release recovery smoke run
 - `docs/`: decisions (`decisions/`), operations (`operations/`) and platform support
 
@@ -123,9 +141,10 @@ Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted
 
 ## Roadmap
 
-- Portable campaign export and import (#85)
-- A full character-card editor (#90, #77)
+- Release builds that play through OpenRouter, with a play screen that says when it isn't connected (#323)
+- Pick the OpenRouter model from its list, with prices (#324)
+- Open a new campaign with a welcome and an opening scene (#325)
 - Characters, Journal and Play hub screens
-- Multi-NPC tracking
+- Fuller state tracking for the additional NPCs
 - Campaign maps, avatar-based character interaction and richer scene presentation
 - Advanced tactical combat, multiplayer and public campaign sharing
