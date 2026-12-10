@@ -11,6 +11,7 @@ export 'src/beat_transitions.dart';
 export 'src/campaign_cast.dart';
 export 'src/campaign_facts.dart';
 export 'src/campaign_type.dart';
+export 'src/content_limits.dart';
 export 'src/check_decision.dart';
 export 'src/context.dart';
 export 'src/continuity.dart';

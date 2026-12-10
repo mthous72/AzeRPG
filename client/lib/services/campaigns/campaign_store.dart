@@ -57,12 +57,17 @@ abstract interface class CampaignStore {
   /// played in [playStyle] (see `PlayStyle`), of [campaignType] (see
   /// `CampaignType`). The backend has neither: its campaigns are always
   /// adventures played with rules.
+  ///
+  /// [contentLimits], when given, is stored as the campaign's structured
+  /// content limits (see `ContentLimits`). The backend has none, so it is
+  /// ignored there.
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,
     required String userCharacterId,
     required String primaryNpcId,
     String playStyle = 'rules',
+    Map<String, dynamic>? contentLimits,
     String campaignType = 'adventure',
   });
 

@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import 'campaigns/campaign_cast_service.dart';
+import 'campaigns/content_limits_service.dart';
 import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/http_campaign_store.dart';
@@ -136,6 +137,14 @@ class AppServices {
   /// campaigns live on the backend, which has none.
   late final PlayStyleService? playStyleService = switch (campaignStorage) {
     final database? => PlayStyleService(database),
+    null => null,
+  };
+
+  /// Each campaign's structured content limits, in offline and direct mode.
+  /// Null when campaigns live on the backend, which has none.
+  late final ContentLimitsService? contentLimitsService =
+      switch (campaignStorage) {
+    final database? => ContentLimitsService(database),
     null => null,
   };
 

@@ -47,9 +47,10 @@ class HttpCampaignStore implements CampaignStore {
     required String premise,
     required String userCharacterId,
     required String primaryNpcId,
-    // The backend has no play styles or campaign types.
+    // The backend has no play styles, campaign types or content limits.
     String playStyle = 'rules',
     String campaignType = 'adventure',
+    Map<String, dynamic>? contentLimits,
   }) async {
     final promptSettings = await _defaults?.forNewCampaign();
     return _request(

@@ -3,6 +3,7 @@
 library;
 
 import 'campaign_facts.dart';
+import 'content_limits.dart';
 import 'continuity_warnings.dart';
 import 'errors.dart';
 import 'models.dart';
@@ -244,6 +245,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// the contradictions asked for name no hit points. The caller passes no
 /// [mechanics] for it.
 ///
+/// [contentLimits], the campaign's structured content limits (see
+/// `contentLimitsText`), follows the content boundaries in the protected
+/// safety layer, so campaign instructions cannot override it. It is the
+/// device's own, so it is empty unless given.
+///
 /// With [relationship], the campaign is relationship roleplay (see
 /// [CampaignType]): [relationshipInstructions] join the engine's
 /// instructions, and an active beat is finished when the relationship
@@ -263,6 +269,7 @@ LoadedCampaignContext loadCampaignContext({
   String knownFacts = '',
   bool continuity = false,
   bool narrative = false,
+  String contentLimits = '',
   bool relationship = false,
   EngineEnv env = const EngineEnv(),
 }) {
@@ -296,7 +303,8 @@ LoadedCampaignContext loadCampaignContext({
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: narrative ? narrativeInstructions : rulesInstructions,
-    safety: campaign.promptSettings.contentBoundaries,
+    safety: withContentLimits(
+        campaign.promptSettings.contentBoundaries, contentLimits),
   );
   return LoadedCampaignContext(ContextAssembler(instructions, env: env)
       .assemble(campaign, user, npc, sceneContext: sceneContext));

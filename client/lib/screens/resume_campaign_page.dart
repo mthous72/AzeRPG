@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/journal/journal_service.dart';
@@ -34,6 +35,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.journal,
       this.cast,
       this.playStyle,
+      this.contentLimits,
       this.pickBundle,
       this.saveBundle,
       super.key});
@@ -63,6 +65,9 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Passed to the play screen, where the campaign's play style changes.
   final PlayStyleService? playStyle;
+
+  /// Passed to the play screen, where the campaign's content limits change.
+  final ContentLimitsService? contentLimits;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -330,7 +335,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               npcState: widget.npcState,
               journal: widget.journal,
               cast: widget.cast,
-              playStyle: widget.playStyle))));
+              playStyle: widget.playStyle,
+              contentLimits: widget.contentLimits))));
 }
 
 /// Asks what to do with each imported campaign that is already on this

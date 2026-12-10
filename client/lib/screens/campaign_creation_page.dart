@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show CampaignType;
 import '../services/campaigns/campaign_store.dart';
+import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
 import '../services/characters/card_repair.dart';
@@ -9,6 +10,7 @@ import '../services/characters/character_card.dart';
 import '../services/user_messages.dart';
 import 'character_setup_page.dart';
 import 'widgets/campaign_type_choice.dart';
+import 'widgets/content_limits_editor.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/messages.dart';
 
@@ -22,6 +24,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.characterGenerator,
       this.cardRepairer,
       this.playStyles = false,
+      this.contentLimits = false,
       super.key});
 
   final CampaignStore campaignStore;
@@ -38,6 +41,10 @@ class CampaignCreationPage extends StatefulWidget {
   /// adventures with rules.
   final bool playStyles;
 
+  /// Whether the player may set the campaign's content limits. The backend
+  /// has none, so the web build hides them.
+  final bool contentLimits;
+
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
 }
@@ -48,6 +55,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final Map<CharacterRole, SavedCharacter> _characters = {};
   String _campaignType = CampaignType.adventure;
   String _playStyle = PlayStyle.rules;
+
+  /// The limits the player set, or null when they left them alone: then
+  /// none are stored and only the adults-only rule applies.
+  ContentLimits? _limits;
   bool _saving = false;
   String? _error;
 
@@ -89,6 +100,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         userCharacterId: _characters[CharacterRole.user]!.id,
         primaryNpcId: _characters[CharacterRole.npc]!.id,
         playStyle: _playStyle,
+        contentLimits: _limits?.toJson(),
         campaignType: _campaignType,
       );
       if (mounted) widget.onCreated(campaign);
@@ -136,6 +148,19 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                   value: _playStyle,
                   enabled: !_saving,
                   onChanged: (style) => setState(() => _playStyle = style)),
+            ),
+          if (widget.contentLimits)
+            ExpansionTile(
+              key: const Key('content-limits-section'),
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Content limits'),
+              subtitle: Text(_limits == null ? 'Not set' : 'Set'),
+              children: [
+                ContentLimitsEditor(
+                    value: _limits ?? const ContentLimits(),
+                    enabled: !_saving,
+                    onChanged: (limits) => setState(() => _limits = limits)),
+              ],
             ),
           for (final role in CharacterRole.values)
             ListTile(

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
@@ -13,6 +14,7 @@ import 'campaign_cast_page.dart';
 import 'journal_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
+import 'widgets/content_limits_editor.dart';
 import 'widgets/play_style_choice.dart';
 
 export '../services/conversation/conversation_cache.dart'
@@ -31,6 +33,7 @@ class ConversationPage extends StatefulWidget {
       this.journal,
       this.cast,
       this.playStyle,
+      this.contentLimits,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -42,6 +45,10 @@ class ConversationPage extends StatefulWidget {
   /// Changes the campaign's play style. Null hides the button, as in the
   /// web build.
   final PlayStyleService? playStyle;
+
+  /// Changes the campaign's content limits. Null hides the button, as in
+  /// the web build.
+  final ContentLimitsService? contentLimits;
 
   /// Opens the campaign's outline. Null when outlines are not kept on
   /// this device (backend mode and the web build), which hides it.
@@ -131,6 +138,31 @@ class _ConversationPageState extends State<ConversationPage> {
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
+  /// Lets the player change the campaign's content limits. They apply from
+  /// the next turn, so nothing is reloaded.
+  Future<void> _changeContentLimits(ContentLimitsService service) async {
+    final ContentLimits? current;
+    try {
+      current = await service.load(widget.campaignId);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final chosen = await showDialog<ContentLimits>(
+        context: context,
+        builder: (context) =>
+            _ContentLimitsDialog(current: current ?? const ContentLimits()));
+    if (chosen == null || chosen == current || !mounted) return;
+    try {
+      await service.set(widget.campaignId, chosen);
+    } on ContentLimitsException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
   void _openJournal(JournalService journal) {
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) =>
@@ -173,6 +205,14 @@ class _ConversationPageState extends State<ConversationPage> {
                         : () => _changePlayStyle(playStyle),
                     tooltip: 'Play style',
                     icon: const Icon(Icons.tune)),
+              if (widget.contentLimits case final contentLimits?)
+                IconButton(
+                    key: const Key('content-limits'),
+                    onPressed: controller.busy
+                        ? null
+                        : () => _changeContentLimits(contentLimits),
+                    tooltip: 'Content limits',
+                    icon: const Icon(Icons.shield_outlined)),
               if (widget.journal case final journal?)
                 IconButton(
                     onPressed:
@@ -336,6 +376,46 @@ class _PlayStyleDialogState extends State<_PlayStyleDialog> {
           TextButton(
               key: const Key('play-style-save'),
               onPressed: () => Navigator.of(context).pop(_style),
+              child: const Text('Save')),
+        ],
+      );
+}
+
+/// Changes the campaign's content limits. Pops the limits chosen, or null.
+class _ContentLimitsDialog extends StatefulWidget {
+  const _ContentLimitsDialog({required this.current});
+
+  final ContentLimits current;
+
+  @override
+  State<_ContentLimitsDialog> createState() => _ContentLimitsDialogState();
+}
+
+class _ContentLimitsDialogState extends State<_ContentLimitsDialog> {
+  late ContentLimits _limits = widget.current;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Content limits'),
+        content: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ContentLimitsEditor(
+                    value: _limits,
+                    onChanged: (limits) => setState(() => _limits = limits)),
+                const SizedBox(height: 12),
+                const Text('Applies from the next turn.'),
+              ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel')),
+          TextButton(
+              key: const Key('content-limits-save'),
+              onPressed: () => Navigator.of(context).pop(_limits),
               child: const Text('Save')),
         ],
       );

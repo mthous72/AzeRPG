@@ -6,6 +6,7 @@
 library;
 
 import 'campaign_type.dart';
+import 'content_limits.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outline.dart';
@@ -60,16 +61,19 @@ class OutlineReplyError extends EngineError {
 }
 
 /// The system message for an outline of [campaign]: [outlineInstructions]
-/// and the campaign's content boundaries. With [relationship], the outline
+/// and the campaign's content boundaries, followed by [contentLimits] (see
+/// `contentLimitsText`) when given. With [relationship], the outline
 /// follows the arc of a relationship ([relationshipOutlineInstructions]).
-String outlineSystemPrompt(Campaign campaign, {bool relationship = false}) {
+String outlineSystemPrompt(Campaign campaign,
+    {bool relationship = false, String contentLimits = ''}) {
   final instructions = relationship
       ? '$outlineInstructions\n\n$relationshipOutlineInstructions'
       : outlineInstructions;
-  final boundaries = campaign.promptSettings.contentBoundaries;
-  return pyStrip(boundaries).isEmpty
+  final safety = withContentLimits(
+      campaign.promptSettings.contentBoundaries, contentLimits);
+  return pyStrip(safety).isEmpty
       ? instructions
-      : '$instructions\n\n[safety]\n$boundaries';
+      : '$instructions\n\n[safety]\n$safety';
 }
 
 /// A rough upper bound on the tokens an outline for [request] needs, so a

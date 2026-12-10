@@ -235,7 +235,8 @@ void main() {
 
       await direct().generate(campaignId, parameters);
 
-      expect(systemMessage(), outlineInstructions);
+      expect(systemMessage(), startsWith(outlineInstructions));
+      expect(systemMessage(), isNot(contains(relationshipOutlineInstructions)));
     });
 
     test('keeps the safety layer after the relationship instructions',
@@ -249,8 +250,9 @@ void main() {
 
       expect(
           systemMessage(),
-          endsWith(
+          contains(
               '$relationshipOutlineInstructions\n\n[safety]\nFade to black.'));
+      expect(systemMessage(), endsWith(adultsOnlyRule));
     });
 
     test('uses the relationship template offline', () async {

@@ -32,7 +32,7 @@ The pacing prompt of step 12 needs no model. On the device the engine offers one
 
 An outline is generated in one request, apart from the turn flow. On the device, direct mode sends the outline instructions and reply format as the system message and the campaign and brief as user content, then the engine checks the reply and builds the outline from it (`client/lib/engine/src/outline_reply.dart`; see [Outlines on the device](../platform-support.md#outlines-on-the-device)). Offline mode and the backend use the template outline.
 
-Prompt layers are labeled, ordered, versioned, and independently testable. Campaign custom instructions are additive by default and cannot replace protected engine, rules, or safety layers.
+Prompt layers are labeled, ordered, versioned, and independently testable. Campaign custom instructions are additive by default and cannot replace protected engine, rules, or safety layers. On the device the safety layer holds the campaign's content boundaries, then its structured content limits, and always ends with a rule allowing romantic or sexual content only between adult characters (`client/lib/engine/src/content_limits.dart`; see [Content limits](../platform-support.md#content-limits)).
 
 OpenRouter requests are made with the user's device-local key. The key is never sent to the AzeRPG backend, database, logs, analytics, exports, or crash reports, except that the web build's `backend` mode sends it with each turn request, for that request only (ADR-007).
 

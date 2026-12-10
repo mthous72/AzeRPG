@@ -120,11 +120,12 @@ class OutlineService {
     }
     final OutlineDraft generated;
     try {
-      final relationship =
-          campaignTypeOf(await _database.get('campaigns', campaignId)) ==
-              CampaignType.relationship;
-      generated = await OutlineGenerator(_provider(campaign, relationship))
-          .generate(campaign, request);
+      final row = await _database.get('campaigns', campaignId);
+      final relationship = campaignTypeOf(row) == CampaignType.relationship;
+      final limits = contentLimitsText(campaignContentLimits(row));
+      generated =
+          await OutlineGenerator(_provider(campaign, relationship, limits))
+              .generate(campaign, request);
     } on OutlineReplyError catch (error) {
       throw OutlineException(error.message, code: error.code);
     } on OpenRouterException catch (error) {
@@ -413,7 +414,10 @@ class OutlineService {
 
   static const _unreadable = "This campaign's saved data could not be read.";
 
-  OutlineProvider _provider(Campaign campaign, bool relationship) {
+  /// [contentLimits] (see `contentLimitsText`) goes in the outline
+  /// prompt's safety part.
+  OutlineProvider _provider(
+      Campaign campaign, bool relationship, String contentLimits) {
     if (mode != ProviderMode.direct) {
       return relationship
           ? RelationshipOutlineProvider(env: env)
@@ -443,8 +447,8 @@ class OutlineService {
         messages: [
           {
             'role': 'system',
-            'content':
-                outlineSystemPrompt(campaign, relationship: relationship),
+            'content': outlineSystemPrompt(campaign,
+                relationship: relationship, contentLimits: contentLimits),
           },
           {'role': 'user', 'content': prompt},
         ],

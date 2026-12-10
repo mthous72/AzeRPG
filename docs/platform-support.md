@@ -217,6 +217,33 @@ The type is chosen on the new campaign page, and is not changed afterwards. Choo
 back. The type travels in the portable bundle. The backend has no campaign types, so the web build
 hides the choice and every campaign there is an adventure.
 
+### Content limits
+
+Besides the free text content boundaries in its settings, each campaign on the device can have
+structured content limits (`client/lib/engine/src/content_limits.dart`), kept in its row's
+`content_limits`:
+
+- **Romance**: on or off. Off keeps every relationship non-romantic.
+- **How explicit**: *fade to black*, which cuts away before anything sexual, or *suggestive*,
+  which allows affection, romantic tension and kissing but nothing explicit. There is no setting
+  for explicit content.
+- **Themes to avoid**: up to 12 short themes the story leaves out.
+- **If a limit is reached**: the NPC *steers away* in character, or the narrator *steps out* of
+  the story, says so plainly and offers to continue another way.
+
+The limits are written as text in the protected safety layer of every direct turn and outline,
+after the content boundaries. Campaign instructions are player text in a separate user message,
+so they cannot override them (ADR-006). The safety layer always ends with an adults-only rule:
+romantic or sexual content only between adult characters, never with a child or a character who
+is or seems under 18, whatever the settings, the campaign or the player say. A campaign with no
+limits stored, including every campaign made before them, gets that rule alone. Characters have
+no recorded age, so the engine cannot check ages itself: the protected rule is the guarantee.
+
+The limits are set, optionally, on the new campaign page, and changed from the play screen's
+**Content limits** button; a change applies from the next turn. They travel in the portable
+bundle. The backend has no content limits, so the web build hides them, and offline turns, which
+ask no model, are unaffected.
+
 ### Outlines on the device
 
 `OutlineService` (`client/lib/services/outlines/outline_service.dart`) generates a campaign's
@@ -225,7 +252,7 @@ per act and beats per scene. It saves the result in the local database as the ca
 outline version, a draft for the player to review.
 
 In direct mode a model writes the outline. The system message holds the outline instructions,
-the reply format and the campaign's content boundaries; the campaign, the brief and the
+the reply format and the campaign's content boundaries and [content limits](#content-limits); the campaign, the brief and the
 constraints are user content. The model writes only text: the engine builds the acts, scenes and
 beats, their IDs and links, and starts every beat as planned. A reply is refused
 (`outline_invalid_reply`) and nothing is saved when it is not in the format, has the wrong number

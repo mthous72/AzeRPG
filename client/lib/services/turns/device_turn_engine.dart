@@ -137,6 +137,8 @@ class DeviceTurnEngine {
             continuity: true,
             narrative: narrative,
             relationship: relationship,
+            contentLimits: contentLimitsText(
+                campaignContentLimits(await _store.campaign(campaign.id))),
             env: env,
           );
         } on TurnContextError catch (error) {
