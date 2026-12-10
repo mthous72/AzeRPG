@@ -26,7 +26,8 @@ class _ScriptedProvider implements TurnProvider {
   Stream<TurnEvent> stream(TurnTrace trace,
       {required String campaignId,
       required String playerInput,
-      String? turnId}) async* {
+      String? turnId,
+      bool opening = false}) async* {
     for (final event in events) {
       yield event;
     }

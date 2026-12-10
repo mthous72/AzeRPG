@@ -107,17 +107,26 @@ class TurnTrace {
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;
+
+  /// The source of an opening turn (see `OpeningSource`), or null for a
+  /// player's turn.
+  String? opening;
 }
 
 /// Where one provider mode's turns are generated and kept.
 abstract interface class TurnProvider {
   /// Plays one turn. [turnId] identifies a retry of an earlier attempt, so a
   /// turn that was already saved is replayed rather than played again.
+  ///
+  /// With [opening], plays the campaign's opening turn instead of
+  /// [playerInput], which is then ignored. A campaign that already has turns
+  /// gets none: nothing is played or saved.
   Stream<TurnEvent> stream(
     TurnTrace trace, {
     required String campaignId,
     required String playerInput,
     String? turnId,
+    bool opening = false,
   });
 
   Future<List<TurnRecord>> loadTurns(String campaignId);

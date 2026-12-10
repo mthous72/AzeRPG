@@ -11,6 +11,7 @@ import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,6 +138,37 @@ void main() {
     expect(narration, isNotEmpty);
     expect(stored, isNot(contains('drowned king')));
     expect(stored, isNot(contains(narration.substring(0, 20))));
+    expect(events.single.containsKey('opening'), isFalse);
+  });
+
+  test('an opening turn records where it came from', () async {
+    final database = await LocalDatabase.open();
+    addTearDown(database.close);
+    const campaignId = 'turn-events-opening';
+    await saveCampaignRows(database, campaignId);
+    await database.put('characters', 'npc-$campaignId', {
+      'id': 'npc-$campaignId',
+      'name': 'Edrin',
+      'role': 'npc',
+      'extensions': {'first_mes': 'Edrin waves at {{user}}.'},
+    });
+    final services = AppServices(
+        mode: ProviderMode.offline,
+        database: database,
+        keyStore: InMemorySecureKeyStore());
+
+    final narration = await services.turnStream
+        .streamTurnEvents(
+            campaignId: campaignId, playerInput: '', opening: true)
+        .map((event) => event is TurnNarration ? event.text : '')
+        .join();
+    await services.turnEvents.flush();
+
+    expect(narration, 'Edrin waves at Ari.');
+    final events = await services.turnEvents.load();
+    expect(events.single['opening'], 'card');
+    expect(events.single['outcome'], 'ok');
+    expect(jsonEncode(events), isNot(contains('Edrin waves')));
   });
 
   group('the turn events screen', () {
@@ -205,6 +237,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(storage.values[TurnEventStore.key], '[]');
       expect(find.byKey(const Key('turn-events-none')), findsOneWidget);
+    });
+
+    testWidgets('labels an opening turn with its source', (tester) async {
+      storage.values[TurnEventStore.key] = jsonEncode([
+        {
+          'time': '2026-12-10T09:30:00.000Z',
+          ...turnRecord(1).fields,
+          'opening': 'card',
+        },
+      ]);
+      await open(tester);
+
+      expect(find.text('ok · opening (card)'), findsOneWidget);
     });
 
     testWidgets('opens from the home screen', (tester) async {

@@ -177,6 +177,7 @@ class CampaignsPage extends StatelessWidget {
         playStyle: services.playStyleService,
         contentLimits: services.contentLimitsService,
         keyStore: services.keyStore,
+        playOpening: true,
       ),
     ));
   }

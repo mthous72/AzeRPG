@@ -58,6 +58,9 @@ abstract interface class CampaignStore {
   ///
   /// [contentLimits], when given, is stored as the campaign's structured
   /// content limits (see `ContentLimits`).
+  ///
+  /// [openingGreeting], when given, is the index of the primary NPC card's
+  /// greeting that opens the campaign (see `cardGreetings`).
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,
@@ -66,6 +69,7 @@ abstract interface class CampaignStore {
     String playStyle = 'rules',
     Map<String, dynamic>? contentLimits,
     String campaignType = 'adventure',
+    int? openingGreeting,
   });
 
   /// Reads a character card. [content] is Base64 for `png` and text for

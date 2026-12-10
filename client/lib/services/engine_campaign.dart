@@ -84,6 +84,25 @@ String campaignTypeOf(Map<String, dynamic>? campaign) =>
         ? CampaignType.relationship
         : CampaignType.adventure;
 
+/// The key of a campaign row that holds which of its primary NPC card's
+/// greetings opens the campaign: an index into `cardGreetings`. Like
+/// [playStyleKey], it is the device's own.
+const openingGreetingKey = 'opening_greeting';
+
+/// [campaign]'s chosen opening greeting, or null when none is stored or the
+/// value is not a non-negative whole number.
+int? campaignOpeningGreeting(Map<String, dynamic>? campaign) {
+  final stored = campaign?[openingGreetingKey];
+  if (stored is int) return stored >= 0 ? stored : null;
+  if (stored is double &&
+      stored.isFinite &&
+      stored >= 0 &&
+      stored == stored.truncateToDouble()) {
+    return stored.toInt();
+  }
+  return null;
+}
+
 /// [value] as a name the engine accepts: trimmed, at most 200 characters,
 /// and [fallback] when it is empty.
 String engineTitle(Object? value, String fallback) {
