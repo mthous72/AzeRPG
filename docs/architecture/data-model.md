@@ -14,6 +14,7 @@ Durable entities:
 - Memory
 - Journal entry
 - Snapshot
+- Location (engine model only; stored from #345)
 
 Narrative state, mechanical state, campaign structure, and private director state must remain distinguishable. Model-generated updates are proposals; the engine validates and applies them explicitly.
 
@@ -76,3 +77,32 @@ snapshot taken before v5 has no `campaign_facts`, and restoring it clears the ca
 migrating from v4 adds the empty `campaign_facts` table.
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
+
+## Locations
+
+A `Location` is a place in a campaign ([ADR-011](../decisions/ADR-011-locations-and-map.md)). The
+model and its rules are in the engine (`client/lib/engine/src/locations.dart`). It is not stored
+yet: the `locations` table and the bundle field come with #345.
+
+| Field | Holds |
+|---|---|
+| `id`, `schema_version` | A UUID the engine makes, and the model's version |
+| `name`, `aliases` | The place's name, and other names it goes by |
+| `kind` | `region`, `settlement`, `building`, `room`, `wilderness` or `other` |
+| `building_type` | `castle`, `manor`, `house`, `inn` or `tavern`, or null. Only a building may have one |
+| `description`, `director_notes` | What the player may read, and notes for the director only |
+| `parent_id` | The place this one is inside, or null |
+| `visibility` | `player` or `director` (the default) |
+| `discovery` | `visited` or `heard_of` (the default) |
+| `position` | `{x, y}` in map units, or null until the layout places it (#348) |
+| `links` | Links to other places: `{to, direction, distance}`. `direction` is one of eight compass points and `distance` is `near`, `medium` or `far`; either may be null |
+| `source` | `play`, `card`, `lorebook`, `player` or `story`. Required |
+| `source_turn_id`, `created_at`, `updated_at` | The turn that first proposed the place, and when it was made and last changed |
+
+A link is stored on one of its two places. Its direction is the way from the place that holds it
+to its target, and the other place reads it turned round (`LocationMap.routesOf`).
+
+`LocationMap` checks a campaign's places together: each has its own ID, every parent and link
+target exists, no place is inside itself, two places are linked at most once, and no name or alias
+of one place matches a name or alias of another. Names are compared without case, extra spaces or
+a leading "the", "a" or "an".

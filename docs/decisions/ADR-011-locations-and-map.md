@@ -1,0 +1,70 @@
+# ADR-011: Locations and the Campaign Map
+
+## Status
+
+Accepted (2026-12-10). Starts M8 — Interactive Map (see the [roadmap](../roadmap.md)).
+
+## Context
+
+M8 adds a map of the places a campaign's story has visited. Scenes already have a `location_id`,
+but no record exists behind it, and the campaign's `location_ids` field was retired because nothing
+read it. The map needs places to draw, and several later pieces of work read and change them: turns
+that propose places (#346), the layout (#348), the Places list and the map view (#349, #350), hand
+correction and merging (#351), and imports (#355 to #357).
+
+The model writes most places, so it will repeat them under slightly different names, and it will
+describe where they are by relationship ("north of the village", "inside the keep"), not by
+coordinates.
+
+## Decision
+
+1. **A `Location` is an engine model** in `client/lib/engine/src/locations.dart`: pure Dart, with
+   no Flutter imports (ADR-009). The retired backend never had it, so it has no parity fixtures and
+   is not in `engineSchemas`.
+2. **A place is described by its relationships.** It may be inside one other place (`parent_id`),
+   and it holds links to other places, each with an optional compass direction (8 points) and an
+   optional rough distance (`near`, `medium`, `far`). A link's direction is the way from the place
+   that holds it to the link's target. `position` is only where the layout has drawn the place; it
+   is null until then.
+3. **A link is stored once.** A link from A to B also says B lies the opposite way from A, so only
+   one of the two places holds it. `LocationMap.routesOf` reads a place's links from both sides and
+   turns the direction round. A merge and the contradiction check therefore have one record to
+   change. Two places are linked at most once, whichever holds the link.
+4. **A name finds one place.** Names and aliases are compared after trimming, lower-casing,
+   running spaces together and dropping a leading "the", "a" or "an", so "The Rusty Anchor" and
+   "rusty anchor" are one place. No name or alias of one place may match a name or alias of
+   another. This goes one step past unique names: an alias shared by two places would make a
+   mention of it mean either.
+5. **The places of a campaign are checked together** by `LocationMap`: each has its own ID, every
+   parent and link target exists, containment has no loops, and decisions 3 and 4 hold. A change
+   that breaks a rule is refused with every problem listed. Each problem has a code and the IDs
+   involved, and its message names no place, so it is safe to show when the places came from a
+   model.
+6. **A place records where it came from** in `source`: `play`, `card`, `lorebook`, `player` or
+   `story`. The field is required. Restoring a snapshot rolls back only `play` places (#345); a
+   default would decide, by accident, whether a restore deletes a place.
+7. **A place is the director's by default.** `visibility` is `director` and `discovery` is
+   `heard_of` unless something says otherwise, as campaign facts are never shown to the player by
+   default.
+8. **Kinds are few, and a building may say what it is.** `kind` is one of `region`, `settlement`,
+   `building`, `room`, `wilderness` or `other`. A building may also have a `building_type`
+   (`castle`, `manor`, `house`, `inn` or `tavern`), which picks its marker on the map
+   ([M8 art](../art/m8/README.md)). Only a building may have one.
+
+## Consequences
+
+- The parent field keeps map layers (world, region, settlement) possible later with no schema
+  change.
+- A location does not name its campaign. The stored row does (#345), as with campaign facts.
+- Code that changes places builds the changed list and makes a new `LocationMap` from it, so every
+  edit passes the same checks.
+- A model that proposes an alias another place already has must have it dropped or the proposal
+  refused; #346 decides which.
+- `Scene.location_id` is not yet checked against a campaign's locations. Outline scenes name their
+  places in #352.
+
+## Follow-up work
+
+- #345: store locations on the device and in bundles.
+- #346: turns propose new and updated locations.
+- #348: lay out the map from relative positions.

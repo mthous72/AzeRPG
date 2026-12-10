@@ -42,6 +42,8 @@ The codes are the categories listed in [observability.md](../operations/observab
   visibility, and source-turn provenance.
 - **World fact**: statement whose known/unknown/private status is separate from its player/director
   visibility and confidence.
+- **Location**: a place in a campaign, known by what it is inside and what it is linked to, with
+  player/director visibility and a visited/heard-of status (ADR-011).
 - **Snapshot**: explicit campaign checkpoint containing campaign and turns plus an integrity digest;
   snapshots are created on request or named checkpoints, not after every turn.
 - **Outline draft**: versioned Act/Scene/Beat proposal. Review is optional; regeneration preserves
