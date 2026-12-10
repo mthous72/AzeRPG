@@ -229,7 +229,8 @@ class DeviceTurnEngine {
 
   /// Where [campaignId] is in its approved outline, as the player is shown
   /// it, or null when it has no approved outline, every beat is finished,
-  /// or the stored outline cannot be read.
+  /// or the stored outline cannot be read. It carries a pacing suggestion
+  /// when the scene has stalled (see `stalledSuggestion`).
   Future<CurrentScene?> currentScene(String campaignId) async {
     final OutlinePosition? position;
     try {
@@ -246,7 +247,31 @@ class DeviceTurnEngine {
       title: position.scene.title,
       objective:
           objective.isEmpty ? position.scene.objective.trim() : objective,
+      pacing: await _pacing(campaignId, position),
     );
+  }
+
+  /// The suggestion for a stalled scene, or null. Like the scene itself
+  /// it is extra: when it cannot be worked out there is none.
+  Future<PacingPrompt?> _pacing(
+      String campaignId, OutlinePosition position) async {
+    try {
+      final suggestion = stalledSuggestion(
+        position,
+        [
+          for (final turn in await _store.listTurns(campaignId))
+            turn['created_at'],
+        ],
+        env: env,
+      );
+      if (suggestion == null) return null;
+      return PacingPrompt(
+          beatId: position.beat.id, message: suggestion.message);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
   }
 
   /// What the player is told when [applied] proposals changed the NPC's

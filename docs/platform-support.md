@@ -106,6 +106,16 @@ exported and imported with the outline. Each direct turn's prompt carries the ac
 beat, and the conversation screen shows the scene's title and the beat's objective above the
 history in offline and direct mode. The backend tracks no position, so the web build shows none.
 
+A scene has stalled when four turns or more were played on its active beat without the beat
+finishing (`client/lib/engine/src/stall.dart`). The turns counted are the saved turns whose time
+is later than the beat's latest move to active, so the count follows a restore, and a turn saved
+with no time is not counted. The conversation screen then shows a pacing suggestion under the
+scene: the engine's own wording, which names the scene, the beat and the beat's objective and
+never the director's notes. The suggestion is advice only. It sends nothing and changes nothing
+in the outline, and the player can dismiss it; a dismissed suggestion stays away until play
+reaches another beat or the screen is opened again. Offline turns never finish a beat, so in
+offline mode every beat is offered the suggestion after four turns. The web build shows none.
+
 A snapshot keeps a campaign's latest outline version, and the approved outline as well when a
 newer draft comes after it. So a restore puts the outline back where the kept turn left it:
 beats that later turns finished are active or planned again. A snapshot taken before turns could
