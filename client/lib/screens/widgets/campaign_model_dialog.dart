@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/campaign_prompt_settings.dart';
 import '../../services/openrouter_model_catalog.dart';
 import '../../services/settings/campaign_settings_form.dart';
+import '../../theme/storybook_theme.dart';
 import 'campaign_model_fields.dart';
 import 'messages.dart';
 
@@ -59,10 +60,10 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               CampaignModelFields(form: _form, catalog: widget.catalog),
-              const SizedBox(height: 12),
+              const SizedBox(height: StorybookSpacing.medium),
               if (_error case final error?) ...[
                 ErrorText(error),
-                const SizedBox(height: 12),
+                const SizedBox(height: StorybookSpacing.medium),
               ],
               const Text('Applies from the next turn. Turns already played '
                   'keep the model that wrote them.'),

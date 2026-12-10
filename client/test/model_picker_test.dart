@@ -2,6 +2,7 @@ import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_model_catalog.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -182,5 +183,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'OpenRouter model'), findsOneWidget);
     expect(find.text('Choose model'), findsNothing);
+  });
+
+  group('slip', () {
+    testWidgets('the picker fits a phone at large text', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: CampaignSettingsPage(models: _catalog(), onSave: (_) {}),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final choose = find.text('Choose model');
+      await tester.scrollUntilVisible(choose, 200,
+          maxScrolls: 200,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('open-book-page-0')),
+                  matching: find.byType(Scrollable))
+              .first);
+      await tester.pumpAndSettle();
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Choose a model'), findsOneWidget);
+
+      final opus = find.byKey(const Key('model-anthropic/claude-opus'));
+      await tester.scrollUntilVisible(opus, 200,
+          maxScrolls: 200,
+          scrollable: find
+              .descendant(
+                  of: find.descendant(
+                      of: find.byType(Dialog),
+                      matching: find.byType(CustomScrollView)),
+                  matching: find.byType(Scrollable))
+              .first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(opus);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Choose a model'), findsNothing);
+      expect(_text(tester, 'model-chosen'), 'Anthropic: Claude Opus');
+      expect(tester.takeException(), isNull);
+    });
   });
 }
