@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
 import '../services/local_cache.dart';
+import '../services/npc_state/npc_state_service.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/turn_stream_client.dart';
+import 'npc_state_page.dart';
 import 'outline_review_page.dart';
 
 export '../services/conversation/conversation_cache.dart'
@@ -19,6 +21,7 @@ class ConversationPage extends StatefulWidget {
       required this.streamClient,
       required this.cache,
       this.outlines,
+      this.npcState,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -26,6 +29,10 @@ class ConversationPage extends StatefulWidget {
   /// Opens the campaign's outline. Null when outlines are not kept on
   /// this device (backend mode and the web build), which hides it.
   final OutlineService? outlines;
+
+  /// Opens what the player may know of the primary NPC. Null when NPC
+  /// state is not kept on this device, which hides it.
+  final NpcStateService? npcState;
 
   /// Where history and a pending turn are cached.
   final LocalCacheStore cache;
@@ -62,6 +69,12 @@ class _ConversationPageState extends State<ConversationPage> {
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
+  void _openNpcState(NpcStateService npcState) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            NpcStatePage(campaignId: widget.campaignId, npcState: npcState)));
+  }
+
   void _send() {
     if (_controller.send(_input.text)) _input.clear();
   }
@@ -79,6 +92,12 @@ class _ConversationPageState extends State<ConversationPage> {
                         controller.busy ? null : () => _openOutline(outlines),
                     tooltip: 'Campaign outline',
                     icon: const Icon(Icons.account_tree_outlined)),
+              if (widget.npcState case final npcState?)
+                IconButton(
+                    onPressed:
+                        controller.busy ? null : () => _openNpcState(npcState),
+                    tooltip: 'NPC state',
+                    icon: const Icon(Icons.psychology_outlined)),
               IconButton(
                   onPressed: controller.busy ? null : controller.reload,
                   tooltip: 'Reload campaign',

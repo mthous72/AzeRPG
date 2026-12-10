@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
 import '../services/local_cache.dart';
+import '../services/npc_state/npc_state_service.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
@@ -25,6 +26,7 @@ class ResumeCampaignPage extends StatefulWidget {
       required this.cache,
       this.porter,
       this.outlines,
+      this.npcState,
       this.pickBundle,
       this.saveBundle,
       super.key});
@@ -41,6 +43,9 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Opens a campaign's outline. Null when outlines are not kept on this
   /// device (backend mode and the web build), which hides it.
   final OutlineService? outlines;
+
+  /// Passed to the conversation, which shows the primary NPC's state.
+  final NpcStateService? npcState;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -296,7 +301,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               campaignId: campaign.id,
               streamClient: widget.streamClient,
               cache: _cache,
-              outlines: widget.outlines))));
+              outlines: widget.outlines,
+              npcState: widget.npcState))));
 }
 
 /// Asks what to do with each imported campaign that is already on this

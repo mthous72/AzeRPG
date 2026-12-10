@@ -129,6 +129,25 @@ its campaigns are on the backend.
 - If the outline is gone when the player acts on it (a snapshot was restored, for example), the
   screen says so and shows what the campaign has now.
 
+### NPC state on the device
+
+The NPC state screen (`client/lib/screens/npc_state_page.dart`) shows what the player may know
+of the campaign's primary NPC. It opens from the play screen's **NPC state** button, in offline
+and direct mode, and reads the local database each time it opens
+(`client/lib/services/npc_state/npc_state_service.dart`). The web build has no NPC state screen:
+its campaigns are on the backend.
+
+- It shows the NPC's goals, knowledge, emotions and relationships, and the memories,
+  relationship records and world facts whose visibility is `player`. These are the same parts
+  of the state a direct turn's prompt gives the model as public.
+- It never shows the NPC's private notes, an entry whose visibility is `director`, or a world
+  fact whose status is `private`. There is no director mode yet, so nothing unlocks them.
+- Emotions and relationships are scores from -1.0 to 1.0, shown signed with a bar.
+- An NPC with no recorded state shows a note saying so. Only direct turns change the state: an
+  offline turn carries no proposals.
+- A campaign whose stored state cannot be read (`campaign_invalid`) or that is not on the
+  device (`campaign_not_found`) shows a message and a **Try again** button.
+
 ### SX-5 framework in direct mode
 
 Every direct-mode turn carries the SX-5 framework in its system prompt. The app does not ship the
