@@ -24,7 +24,7 @@ void main() {
     storage.values['campaign_list'] =
         '[{"id":"campaign","title":"Saved campaign"}]';
     storage.values['campaign_history_campaign'] =
-        '{"messages":[{"text":"Saved narration","player":false}],"recap":"Earlier"}';
+        '{"messages":[{"text":"Saved narration","player":false}],"recap":"Recap: Earlier"}';
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),

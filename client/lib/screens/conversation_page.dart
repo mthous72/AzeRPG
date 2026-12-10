@@ -360,7 +360,9 @@ class _ConversationPageState extends State<ConversationPage> {
               if (controller.recap.isNotEmpty)
                 Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Text('Recap: ${controller.recap}')),
+                    // The recap starts with its own label, such as "Offline
+                    // recap" (#387).
+                    child: Text(controller.recap, key: const Key('recap'))),
               if (controller.place case final place?)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
