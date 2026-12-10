@@ -4,6 +4,8 @@
 
 Post-MVP direction. The MVP remains conversation-first, but current domain boundaries must leave room for a richer campaign workspace.
 
+The campaign map is now being built as M8 — Interactive Map (see the [roadmap](../roadmap.md)). Its location model and rules are decided in [ADR-011](../decisions/ADR-011-locations-and-map.md). The avatar work has no milestone yet.
+
 ## Product direction
 
 The long-term interface connects three views:
