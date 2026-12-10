@@ -52,8 +52,24 @@ reply that cannot be read (`model_invalid_output`) or proposes a change the engi
 (`model_invalid_update`) fails the turn and saves nothing. A reply in plain text is still
 accepted as narration with no proposals.
 
+When the campaign's approved outline has an active beat, the engine instructions also ask the
+model to say when the turn's narration finishes that beat: a `beat_transition` proposal with the
+status `completed`, `skipped` or `invalidated` and a reason. The engine checks the proposal and
+finishes the beat, with the proposal's source and reason recorded on the beat and in the
+outline's change history. The next planned beat in story order then becomes active, in the next
+scene when the scene's beats are finished, and the outline is saved in the turn's own
+transaction. The player sees, for example, `Beat completed: <beat>. Next: <next beat>`, or
+`The outline is finished.` after the last beat, and the scene shown above the history moves on.
+
+A beat proposal the engine refuses is left out and the turn is still saved, because the story
+the player read stands either way. The engine refuses a status a turn may not set (`replaced`
+needs a new beat, which a turn cannot supply), a second beat proposal in one turn, a proposal on
+a turn that was not asked for one, and a proposal for a beat that is no longer the active one
+(the player approved another outline while the model wrote). The turn's `applied_update_ids`
+names the proposals that were applied, so a refused one is in `proposed_updates` only.
+
 An offline turn runs the same steps with a templated narration in place of a model's reply. It
-carries no proposals, so it leaves the engine state as it is.
+carries no proposals, so it leaves the engine state as it is, and the outline where it was.
 
 A turn needs its campaign to be stored on the device (`campaign_not_found` otherwise), and a
 direct turn needs both of its characters (`context_character_missing`).
@@ -90,8 +106,11 @@ exported and imported with the outline. Each direct turn's prompt carries the ac
 beat, and the conversation screen shows the scene's title and the beat's objective above the
 history in offline and direct mode. The backend tracks no position, so the web build shows none.
 
-A snapshot keeps a campaign's latest outline version only. An approved outline that has a newer
-draft after it is therefore not put back by a restore.
+A snapshot keeps a campaign's latest outline version, and the approved outline as well when a
+newer draft comes after it. So a restore puts the outline back where the kept turn left it:
+beats that later turns finished are active or planned again. A snapshot taken before turns could
+move an outline holds the latest version only, which was enough then: the approved outline did
+not change between turns.
 
 The outline review screen (`client/lib/screens/outline_review_page.dart`) is where the player
 does this. It opens from a campaign's row in **Resume campaign** and from the play screen's

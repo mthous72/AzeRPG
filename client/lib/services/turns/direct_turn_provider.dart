@@ -101,7 +101,7 @@ class DirectTurnProvider implements TurnProvider {
     final rest = narration.finish();
     if (rest.isNotEmpty) yield TurnEvent.narration(rest);
     final id = turnId ?? newRequestId();
-    final applied = await engine.save(
+    final saved = await engine.save(
       campaign: campaign,
       existing: existing,
       id: id,
@@ -109,9 +109,10 @@ class DirectTurnProvider implements TurnProvider {
       raw: raw.toString(),
       shown: narration.emitted,
       trace: trace,
+      beatId: prompt.beatId,
     );
     trace.savedTurnId = id;
-    if (DeviceTurnEngine.outcomeSummary(applied) case final summary?) {
+    for (final summary in saved.summaries) {
       yield TurnEvent.stateOutcome(summary);
     }
   }

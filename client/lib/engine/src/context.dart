@@ -4,6 +4,7 @@ library;
 
 import 'errors.dart';
 import 'models.dart';
+import 'outline_progress.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'turn_history.dart';
@@ -217,6 +218,10 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// cannot be found. [sx5Instructions] is the SX-5 framework's text, which
 /// the caller has already loaded. Throws a [TurnContextError] when a
 /// character is missing or has the wrong role.
+///
+/// With [beatProgress], a turn whose [beat] is active also asks the model
+/// to say when the beat is finished (see `advanceOutline`). The backend's
+/// prompt has no such part, so it is off unless asked for.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -224,6 +229,7 @@ LoadedCampaignContext loadCampaignContext({
   required String sx5Instructions,
   Scene? scene,
   Beat? beat,
+  bool beatProgress = false,
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -239,7 +245,9 @@ LoadedCampaignContext loadCampaignContext({
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
   ].join('\n');
   final instructions = ProtectedInstructions(
-    engine: engineInstructions,
+    engine: beatProgress && beat?.status == BeatStatus.active
+        ? '$engineInstructions\n\n$beatProgressContract'
+        : engineInstructions,
     sx5: sx5Instructions,
     rules: rulesInstructions,
     safety: campaign.promptSettings.contentBoundaries,

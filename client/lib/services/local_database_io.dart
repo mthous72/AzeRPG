@@ -283,7 +283,7 @@ class LocalDatabase implements LocalDatabaseApi {
             .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
       }
       for (final (table, rows) in [
-        (EngineTables.outlines, [if (state.outline != null) state.outline!]),
+        (EngineTables.outlines, state.outlines),
         (EngineTables.npcStates, state.npcStates),
         (EngineTables.mechanicalStates, state.mechanicalStates),
       ]) {

@@ -80,7 +80,7 @@ class MemoryDatabase implements LocalDatabaseApi {
       tables[table]?.removeWhere((_, row) => inCampaign(row));
     }
     for (final (table, rows) in [
-      (EngineTables.outlines, [if (state.outline != null) state.outline!]),
+      (EngineTables.outlines, state.outlines),
       (EngineTables.npcStates, state.npcStates),
       (EngineTables.mechanicalStates, state.mechanicalStates),
     ]) {

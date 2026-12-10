@@ -128,6 +128,8 @@ One per turn, in every provider mode, logged when the turn ends.
 | `retry` | `true` when `attempt` is above 1. |
 | `replayed` | `true` in direct mode when a retry found the turn already saved and replayed it without a request. |
 | `chunks` | Text chunks the player was shown. |
+| `beat_advanced` | `true` when the turn finished the campaign's active beat. Always `false` in backend and offline mode. |
+| `beat_proposals_rejected` | How many of the model's beat proposals the engine refused. The turn is saved all the same. |
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 

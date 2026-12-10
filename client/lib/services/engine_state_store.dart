@@ -150,8 +150,16 @@ class EngineStateStore {
     final outlines = await rows(EngineTables.outlines);
     outlines
         .sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
+    final latest = outlines.isEmpty ? null : outlines.last;
+    final accepted = [
+      for (final row in outlines)
+        if (row['outline'] case {'review_status': 'accepted'}) row,
+    ];
     return SnapshotState(
-      outline: outlines.isEmpty ? null : outlines.last,
+      outline: latest,
+      approvedOutline: accepted.isEmpty || identical(accepted.last, latest)
+          ? null
+          : accepted.last,
       npcStates: await rows(EngineTables.npcStates),
       mechanicalStates: await rows(EngineTables.mechanicalStates),
     );

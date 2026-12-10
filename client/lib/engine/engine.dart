@@ -16,6 +16,7 @@ export 'src/models.dart';
 export 'src/npc_state.dart';
 export 'src/outline.dart';
 export 'src/outline_position.dart';
+export 'src/outline_progress.dart';
 export 'src/outline_reply.dart';
 export 'src/pacing.dart';
 export 'src/py_json.dart' show pyJsonDecode;
