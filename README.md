@@ -143,6 +143,10 @@ When a turn fails, the player sees a message saying what to do next, followed by
 
 Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted platform secure storage and sends it only to OpenRouter. Never commit keys, private campaign data or unlicensed content, and never put a player's key in build configuration.
 
+## Credits
+
+[CREDITS.md](CREDITS.md) lists the bundled fonts and their licenses, and links to the art credits.
+
 ## Roadmap
 
 [docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work.

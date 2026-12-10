@@ -1,0 +1,358 @@
+// The storybook theme (#332): WCAG AA contrast in both color schemes, the
+// theme's shape, and both apps in light and dark.
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:azerpg_client/main.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/memory_database.dart';
+
+/// WCAG 2.1 contrast ratio of two opaque colors.
+double contrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+const _schemes = {
+  'storybookColors': storybookColors,
+  'candlelightColors': candlelightColors,
+};
+
+/// Every surface a screen may draw text or a control on.
+Map<String, Color> _surfaces(ColorScheme colors) => {
+      'surface': colors.surface,
+      'surfaceDim': colors.surfaceDim,
+      'surfaceBright': colors.surfaceBright,
+      'surfaceContainerLowest': colors.surfaceContainerLowest,
+      'surfaceContainerLow': colors.surfaceContainerLow,
+      'surfaceContainer': colors.surfaceContainer,
+      'surfaceContainerHigh': colors.surfaceContainerHigh,
+      'surfaceContainerHighest': colors.surfaceContainerHighest,
+    };
+
+/// The colors screens use for text drawn straight on a surface.
+Map<String, Color> _textColors(ColorScheme colors) => {
+      'onSurface': colors.onSurface,
+      'onSurfaceVariant': colors.onSurfaceVariant,
+      'primary': colors.primary,
+      'secondary': colors.secondary,
+      'tertiary': colors.tertiary,
+      'error': colors.error,
+    };
+
+void _expectContrast(String scheme, String foregroundName, Color foreground,
+    String backgroundName, Color background, double minimum) {
+  final ratio = contrast(foreground, background);
+  expect(ratio, greaterThanOrEqualTo(minimum),
+      reason: '$scheme: $foregroundName on $backgroundName is '
+          '${ratio.toStringAsFixed(2)}:1, below $minimum:1');
+}
+
+void main() {
+  group('contrast', () {
+    for (final MapEntry(key: name, value: colors) in _schemes.entries) {
+      test('$name text meets AA on every surface', () {
+        for (final text in _textColors(colors).entries) {
+          for (final surface in _surfaces(colors).entries) {
+            _expectContrast(
+                name, text.key, text.value, surface.key, surface.value, 4.5);
+          }
+        }
+      });
+
+      test('$name text meets AA on its own fill', () {
+        final pairs = <(String, Color, String, Color)>[
+          ('onPrimary', colors.onPrimary, 'primary', colors.primary),
+          ('onSecondary', colors.onSecondary, 'secondary', colors.secondary),
+          ('onTertiary', colors.onTertiary, 'tertiary', colors.tertiary),
+          ('onError', colors.onError, 'error', colors.error),
+          (
+            'onPrimaryContainer',
+            colors.onPrimaryContainer,
+            'primaryContainer',
+            colors.primaryContainer
+          ),
+          (
+            'onSecondaryContainer',
+            colors.onSecondaryContainer,
+            'secondaryContainer',
+            colors.secondaryContainer
+          ),
+          (
+            'onTertiaryContainer',
+            colors.onTertiaryContainer,
+            'tertiaryContainer',
+            colors.tertiaryContainer
+          ),
+          (
+            'onErrorContainer',
+            colors.onErrorContainer,
+            'errorContainer',
+            colors.errorContainer
+          ),
+          (
+            'onInverseSurface',
+            colors.onInverseSurface,
+            'inverseSurface',
+            colors.inverseSurface
+          ),
+          (
+            'inversePrimary',
+            colors.inversePrimary,
+            'inverseSurface',
+            colors.inverseSurface
+          ),
+          // The snapshot page's message sheet.
+          (
+            'onSurface',
+            colors.onSurface,
+            'secondaryContainer',
+            colors.secondaryContainer
+          ),
+          (
+            'onSurfaceVariant',
+            colors.onSurfaceVariant,
+            'secondaryContainer',
+            colors.secondaryContainer
+          ),
+        ];
+        for (final (foregroundName, foreground, backgroundName, background)
+            in pairs) {
+          _expectContrast(name, foregroundName, foreground, backgroundName,
+              background, 4.5);
+        }
+      });
+
+      test('$name outlines meet 3:1 on every surface', () {
+        for (final surface in _surfaces(colors).entries) {
+          _expectContrast(
+              name, 'outline', colors.outline, surface.key, surface.value, 3);
+        }
+      });
+    }
+
+    test('the tinted candlelight page keeps text readable', () {
+      final art = candlelightTheme().extension<StorybookArt>()!;
+      final page = Color.alphaBlend(art.pageTint, storybookColors.surface);
+      const colors = candlelightColors;
+      final text = {
+        'onSurface': colors.onSurface,
+        'onSurfaceVariant': colors.onSurfaceVariant,
+        'primary': colors.primary,
+        'tertiary': colors.tertiary,
+        'error': colors.error,
+      };
+      for (final color in text.entries) {
+        _expectContrast('candlelightColors', color.key, color.value,
+            'the tinted page', page, 4.5);
+      }
+      _expectContrast('candlelightColors', 'outline', colors.outline,
+          'the tinted page', page, 3);
+    });
+  });
+
+  group('shape', () {
+    final themes = {
+      'storybookTheme': storybookTheme(),
+      'candlelightTheme': candlelightTheme(),
+    };
+
+    test('each theme uses its color scheme', () {
+      expect(storybookTheme().colorScheme, storybookColors);
+      expect(storybookTheme().brightness, Brightness.light);
+      expect(candlelightTheme().colorScheme, candlelightColors);
+      expect(candlelightTheme().brightness, Brightness.dark);
+    });
+
+    for (final MapEntry(key: name, value: theme) in themes.entries) {
+      test('$name sets the body font and the heading font', () {
+        final text = theme.textTheme;
+        final body = {
+          'bodySmall': text.bodySmall,
+          'bodyMedium': text.bodyMedium,
+          'titleMedium': text.titleMedium,
+          'titleSmall': text.titleSmall,
+          'labelLarge': text.labelLarge,
+        };
+        for (final style in body.entries) {
+          expect(style.value!.fontFamily, StorybookFonts.body,
+              reason: '$name ${style.key}');
+        }
+        final headings = {
+          'titleLarge': text.titleLarge,
+          'headlineSmall': text.headlineSmall,
+          'displayLarge': text.displayLarge,
+        };
+        for (final style in headings.entries) {
+          expect(style.value!.fontFamily, StorybookFonts.heading,
+              reason: '$name ${style.key}');
+        }
+      });
+
+      testWidgets('$name keeps the Material 3 text sizes', (tester) async {
+        // Sizes come from the localized typography, so they are read from
+        // a built context.
+        Future<TextTheme> built(ThemeData data) async {
+          late TextTheme text;
+          await tester.pumpWidget(MaterialApp(
+            theme: data,
+            home: Builder(builder: (context) {
+              text = Theme.of(context).textTheme;
+              return const SizedBox();
+            }),
+          ));
+          await tester.pumpAndSettle();
+          return text;
+        }
+
+        final stock = await built(
+            ThemeData(useMaterial3: true, brightness: theme.brightness));
+        final text = await built(theme);
+        final sizes = {
+          'displayLarge': (text.displayLarge, stock.displayLarge),
+          'displayMedium': (text.displayMedium, stock.displayMedium),
+          'displaySmall': (text.displaySmall, stock.displaySmall),
+          'headlineLarge': (text.headlineLarge, stock.headlineLarge),
+          'headlineMedium': (text.headlineMedium, stock.headlineMedium),
+          'headlineSmall': (text.headlineSmall, stock.headlineSmall),
+          'titleLarge': (text.titleLarge, stock.titleLarge),
+          'titleMedium': (text.titleMedium, stock.titleMedium),
+          'titleSmall': (text.titleSmall, stock.titleSmall),
+          'bodyLarge': (text.bodyLarge, stock.bodyLarge),
+          'bodyMedium': (text.bodyMedium, stock.bodyMedium),
+          'bodySmall': (text.bodySmall, stock.bodySmall),
+          'labelLarge': (text.labelLarge, stock.labelLarge),
+          'labelMedium': (text.labelMedium, stock.labelMedium),
+          'labelSmall': (text.labelSmall, stock.labelSmall),
+        };
+        for (final MapEntry(key: role, value: (ours, theirs))
+            in sizes.entries) {
+          expect(ours!.fontSize, isNotNull, reason: '$name $role');
+          expect(ours.fontSize, theirs!.fontSize, reason: '$name $role');
+        }
+      });
+
+      test('$name carries the art tints', () {
+        expect(theme.extension<StorybookArt>(), isNotNull);
+      });
+    }
+
+    test('the day tints are transparent', () {
+      final art = storybookTheme().extension<StorybookArt>()!;
+      expect(art.deskTint.a, 0);
+      expect(art.pageTint.a, 0);
+    });
+
+    test('the art tints copy and blend', () {
+      final day = storybookTheme().extension<StorybookArt>()!;
+      final night = candlelightTheme().extension<StorybookArt>()!;
+      expect(day.lerp(night, 1).pageTint, night.pageTint);
+      expect(day.lerp(night, 0).deskTint, day.deskTint);
+      expect(day.lerp(null, 0.5), same(day));
+      final copy = day.copyWith(deskTint: night.deskTint);
+      expect(copy.deskTint, night.deskTint);
+      expect(copy.pageTint, day.pageTint);
+    });
+
+    test('pubspec.yaml declares both font families', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      for (final family in [StorybookFonts.heading, StorybookFonts.body]) {
+        expect(
+            pubspec,
+            matches(RegExp('^\\s*- family: ${RegExp.escape(family)}\\s*\$',
+                multiLine: true)),
+            reason: '$family is not a font family in pubspec.yaml');
+      }
+    });
+
+    for (final MapEntry(key: name, value: theme) in themes.entries) {
+      testWidgets('$name draws the common controls', (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            appBar: AppBar(title: const Text('Title')),
+            body: Column(
+              children: [
+                FilledButton(onPressed: () {}, child: const Text('Filled')),
+                OutlinedButton(onPressed: () {}, child: const Text('Outlined')),
+                const TextField(),
+                const AlertDialog(
+                  title: Text('Dialog'),
+                  content: Text('Content'),
+                ),
+              ],
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Filled'), findsOneWidget);
+        expect(find.text('Dialog'), findsOneWidget);
+      });
+    }
+  });
+
+  group('apps', () {
+    void expectStorybookApp(WidgetTester tester) {
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.theme!.colorScheme, storybookColors);
+      expect(app.darkTheme!.colorScheme, candlelightColors);
+      expect(app.themeMode, ThemeMode.system);
+    }
+
+    void useDarkMode(WidgetTester tester) {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    }
+
+    testWidgets('the app uses the storybook theme by day', (tester) async {
+      await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester);
+      final theme = Theme.of(tester.element(find.byType(CampaignsPage)));
+      expect(theme.brightness, Brightness.light);
+      expect(theme.colorScheme, storybookColors);
+    });
+
+    testWidgets('the app turns to candlelight in dark mode', (tester) async {
+      useDarkMode(tester);
+      await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester);
+      final theme = Theme.of(tester.element(find.byType(CampaignsPage)));
+      expect(theme.brightness, Brightness.dark);
+      expect(theme.colorScheme, candlelightColors);
+      expect(find.text('New campaign'), findsOneWidget);
+      expect(find.text('Resume campaign'), findsOneWidget);
+    });
+
+    testWidgets('the startup error screen uses the storybook theme',
+        (tester) async {
+      await tester.pumpWidget(StartupErrorApp(onRetry: () async {}));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester);
+      final message = find.byKey(const Key('startup-error'));
+      expect(message, findsOneWidget);
+      expect(Theme.of(tester.element(message)).colorScheme, storybookColors);
+    });
+
+    testWidgets('the startup error screen turns to candlelight in dark mode',
+        (tester) async {
+      useDarkMode(tester);
+      await tester.pumpWidget(StartupErrorApp(onRetry: () async {}));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester);
+      final message = find.byKey(const Key('startup-error'));
+      expect(message, findsOneWidget);
+      expect(Theme.of(tester.element(message)).colorScheme, candlelightColors);
+    });
+  });
+}

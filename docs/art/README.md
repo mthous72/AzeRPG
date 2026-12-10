@@ -15,7 +15,7 @@ The four original layouts are in [concepts](concepts/). The reusable WebP pieces
 
 For #335, reserve 40 logical pixels at the outer sides and 34 at top and bottom, then add the screen's usual content margin. In a wide spread, reserve the full 26-pixel spine and add margin on both sides of it. Verify these insets with text scaling on a tall portrait phone and a wide window.
 
-For #332, use the same WebPs in candlelight mode. Apply the theme's dark brown tint to the desk and border, use a dim parchment surface for the reading area, and check text and control contrast with the chosen theme colors.
+Candlelight mode is `candlelightTheme()` (#332, [storybook theme](../design/storybook-theme.md)) and uses the same WebPs. For #335, lay `StorybookArt.deskTint` over the desk and border and `StorybookArt.pageTint` over `page-fill`, which gives a dim parchment reading area. `client/test/storybook_theme_test.dart` checks text and control contrast on the theme colors and on the tinted page.
 
 For portrait, place the spine and its caps at the left edge, omit the west edge and both west corners, and start the horizontal border strips under the midpoint of the caps. Keep the right edge and right corners. Reserve 26 logical pixels for the spine before adding the content margin.
 

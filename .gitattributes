@@ -1,3 +1,6 @@
 # Shell scripts and git hooks run under bash or sh, which reject CRLF line endings.
 *.sh text eol=lf
 tools/git-hooks/* text eol=lf
+
+# Bundled fonts and their license texts stay byte-for-byte as upstream.
+client/assets/fonts/** -text
