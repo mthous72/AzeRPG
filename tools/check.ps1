@@ -173,9 +173,11 @@ if ($Release -and -not $script:failed) {
         New-Item -ItemType Directory -Force $artifacts | Out-Null
         Push-Location $client
         try {
-            # The repository does not keep generated platform folders.
+            # The repository keeps the Android project (#368); Windows is generated here.
             if (-not (Test-Path 'windows')) { Invoke-Native flutter create --platforms=windows . }
-            if (-not (Test-Path 'android')) { Invoke-Native flutter create --platforms=android . }
+            # A ref from before #368 has no Android project. Its folder may still be here,
+            # holding only ignored files from a later build, so look for a project file.
+            if (-not (Test-Path 'android\app\build.gradle.kts')) { Invoke-Native flutter create --platforms=android . }
             # Names the app in the generated Windows runner (#321); safe to run again.
             & (Join-Path $repo 'client\tool\configure_windows_runner.ps1')
             Invoke-Native flutter pub get

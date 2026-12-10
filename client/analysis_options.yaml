@@ -1,6 +1,9 @@
-# Committed so local `flutter analyze` matches CI. Without this file, CI's
-# `flutter create` step generates one with these lints while local runs had none.
+# Committed so `flutter analyze` uses the same lints on every computer.
+# `android/**` is listed because the Android project is committed (#368). Flutter adds the
+# entry on `flutter pub get` when it is missing, which would change this file on every run
+# of the quality gate.
 analyzer:
   exclude:
     - build/**
+    - android/**
 include: package:flutter_lints/flutter.yaml

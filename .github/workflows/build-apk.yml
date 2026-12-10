@@ -38,12 +38,6 @@ jobs:
           channel: stable
           cache: true
 
-      # The repository currently keeps the shared Flutter client without
-      # generated platform folders. Generate Android scaffolding in CI so the
-      # APK build remains reproducible without committing tool-generated files.
-      - name: Generate Android project
-        run: flutter create --platforms=android .
-
       - name: Install dependencies
         run: flutter pub get
 
