@@ -9,7 +9,7 @@ Campaign
           └── Beats
 ```
 
-An Act is a major dramatic phase. A Scene is a playable situation in a location and time. A Beat is the smallest tracked dramatic objective or tension state and may span multiple turns.
+An Act is a major dramatic phase. A Scene is a playable situation in a location and time. A Beat is the smallest tracked dramatic objective or tension state and may span multiple turns. In a relationship campaign (planned, #288) a beat is an emotional milestone, such as a first confidence or a reconciliation, rather than a place to reach.
 
 The outline is adaptive. Player actions can advance, complete, skip, invalidate, split, reorder, or replace beats. Every outline change records its source and reason.
 
