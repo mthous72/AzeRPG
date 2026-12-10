@@ -37,7 +37,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `recaps` | campaign: its latest recap | v3 |
 | `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
-| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}` | v4 |
+| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
 
 The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `MechanicalState`,

@@ -221,7 +221,9 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 ///
 /// With [beatProgress], a turn whose [beat] is active also asks the model
 /// to say when the beat is finished (see `advanceOutline`). The backend's
-/// prompt has no such part, so it is off unless asked for.
+/// prompt has no such part, so it is off unless asked for. [mechanics]
+/// (see `mechanicsInstructions`) is added to the engine's instructions the
+/// same way.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -230,6 +232,7 @@ LoadedCampaignContext loadCampaignContext({
   Scene? scene,
   Beat? beat,
   bool beatProgress = false,
+  String mechanics = '',
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -245,9 +248,12 @@ LoadedCampaignContext loadCampaignContext({
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
   ].join('\n');
   final instructions = ProtectedInstructions(
-    engine: beatProgress && beat?.status == BeatStatus.active
-        ? '$engineInstructions\n\n$beatProgressContract'
-        : engineInstructions,
+    engine: [
+      engineInstructions,
+      if (beatProgress && beat?.status == BeatStatus.active)
+        beatProgressContract,
+      if (mechanics.isNotEmpty) mechanics,
+    ].join('\n\n'),
     sx5: sx5Instructions,
     rules: rulesInstructions,
     safety: campaign.promptSettings.contentBoundaries,

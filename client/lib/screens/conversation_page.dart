@@ -138,6 +138,15 @@ class _ConversationPageState extends State<ConversationPage> {
                     key: const Key('current-scene'),
                   ),
                 ),
+              for (final line in controller.characterStatus)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(children: [
+                    const Icon(Icons.favorite_border, size: 16),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(line)),
+                  ]),
+                ),
               if (controller.pacingPrompt case final prompt?)
                 _PacingPrompt(
                     message: prompt.message,

@@ -150,6 +150,10 @@ class BackendTurnProvider implements TurnProvider {
   @override
   Future<CurrentScene?> loadScene(String campaignId) async => null;
 
+  /// The backend keeps no hit points or conditions for a campaign.
+  @override
+  Future<List<String>> loadStatus(String campaignId) async => const [];
+
   @override
   Future<List<TurnRecord>> loadTurns(String campaignId) => requestJson(
         () => _httpClient.get(_routes.turns(campaignId)),
