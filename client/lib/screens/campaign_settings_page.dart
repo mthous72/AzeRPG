@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_prompt_settings.dart';
 import '../services/campaign_settings_randomizer.dart';
+import '../services/openrouter_model_catalog.dart';
 import '../services/settings/campaign_settings_form.dart';
 import '../services/settings/default_prompt_settings_store.dart';
 import 'randomize_settings_dialog.dart';
 import 'widgets/messages.dart';
+import 'widgets/model_picker.dart';
 
 export '../services/campaign_prompt_settings.dart';
 export '../services/settings/default_prompt_settings_store.dart';
@@ -19,6 +21,7 @@ class CampaignSettingsPage extends StatefulWidget {
     super.key,
     this.onSave,
     this.defaults,
+    this.models,
     this.newSeed = CampaignSettingsRandomizer.newSeed,
   });
 
@@ -27,6 +30,10 @@ class CampaignSettingsPage extends StatefulWidget {
   /// Where the defaults are stored. Without it, settings are only passed to
   /// [onSave].
   final DefaultPromptSettingsStore? defaults;
+
+  /// OpenRouter's model list, for choosing the model from it. Without it,
+  /// as in an offline build, the model is typed in.
+  final OpenRouterModelCatalog? models;
 
   /// Seeds for the randomizer; tests pass a fixed sequence.
   final int Function() newSeed;
@@ -204,14 +211,21 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             maxLines: 4,
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _form.model,
-            decoration: const InputDecoration(
-              labelText: 'OpenRouter model',
-              hintText: 'Default ($defaultModel)',
-              helperText: 'Leave a model field blank to use the default.',
+          if (widget.models case final models?)
+            ModelPickerField(
+              catalog: models,
+              model: _form.model,
+              maxOutputTokens: _form.maxOutputTokens,
+            )
+          else
+            TextField(
+              controller: _form.model,
+              decoration: const InputDecoration(
+                labelText: 'OpenRouter model',
+                hintText: 'Default ($defaultModel)',
+                helperText: 'Leave a model field blank to use the default.',
+              ),
             ),
-          ),
           const SizedBox(height: 12),
           TextField(
             controller: _form.temperature,

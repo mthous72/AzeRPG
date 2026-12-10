@@ -41,6 +41,8 @@ Release builds play through OpenRouter with your own key: save it in **OpenRoute
 - Campaign settings: story and tone, world rules, custom instructions, content boundaries and model settings.
   - **Randomize settings** proposes a premise and hook, tone and pacing, and world rules from a reusable seed. The proposal can be reviewed, edited, undone, and is never applied before the player chooses.
   - It skips anything that touches the player's content boundaries.
+  - **Choose model** picks the model from OpenRouter's list once a key is saved. The list can be searched, and shows each model's input and output price per million tokens, its context length, and "Free" where it applies. It's kept on the device, with **Refresh list** to fetch it again. Offline builds make no request and keep a typed model field.
+  - Under the chosen model is a rough cost per turn: about 4,000 prompt tokens plus the campaign's maximum output tokens. Models at $0.05 or more a turn are flagged as expensive, not hidden. A model that OpenRouter no longer lists is kept and marked "Not in OpenRouter's current list".
 
 **Campaign engine**
 

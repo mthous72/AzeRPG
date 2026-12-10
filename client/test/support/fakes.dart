@@ -10,6 +10,7 @@ import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/openrouter_models.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
@@ -148,6 +149,9 @@ class FakeOpenRouterClient implements OpenRouterClient {
 
   @override
   Duration get timeout => const Duration(seconds: 30);
+
+  @override
+  Future<List<OpenRouterModel>> listModels() async => const [];
 
   @override
   Future<String> generate({
