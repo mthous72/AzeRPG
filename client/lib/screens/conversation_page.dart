@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
 import '../services/local_cache.dart';
+import '../services/outlines/outline_service.dart';
 import '../services/turn_stream_client.dart';
+import 'outline_review_page.dart';
 
 export '../services/conversation/conversation_cache.dart'
     show ConversationMessage;
@@ -16,9 +18,14 @@ class ConversationPage extends StatefulWidget {
       {required this.campaignId,
       required this.streamClient,
       required this.cache,
+      this.outlines,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
+
+  /// Opens the campaign's outline. Null when outlines are not kept on
+  /// this device (backend mode and the web build), which hides it.
+  final OutlineService? outlines;
 
   /// Where history and a pending turn are cached.
   final LocalCacheStore cache;
@@ -47,6 +54,14 @@ class _ConversationPageState extends State<ConversationPage> {
     super.dispose();
   }
 
+  /// Opens the outline, then reloads: approving one changes the scene.
+  Future<void> _openOutline(OutlineService outlines) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => OutlineReviewPage(
+            campaignId: widget.campaignId, outlines: outlines)));
+    if (mounted && !_controller.busy) await _controller.reload();
+  }
+
   void _send() {
     if (_controller.send(_input.text)) _input.clear();
   }
@@ -58,6 +73,12 @@ class _ConversationPageState extends State<ConversationPage> {
           final controller = _controller;
           return Scaffold(
             appBar: AppBar(title: const Text('Play'), actions: [
+              if (widget.outlines case final outlines?)
+                IconButton(
+                    onPressed:
+                        controller.busy ? null : () => _openOutline(outlines),
+                    tooltip: 'Campaign outline',
+                    icon: const Icon(Icons.account_tree_outlined)),
               IconButton(
                   onPressed: controller.busy ? null : controller.reload,
                   tooltip: 'Reload campaign',

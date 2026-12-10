@@ -18,6 +18,7 @@ GitHub Actions is turned off for now. Run the checks under [Development and test
   - **backend:** the web build only; the backend's campaign engine does the work.
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
+- Campaign outlines of acts, scenes and beats: generate one from a brief (written by a model in direct mode), edit its beats, and approve it. The approved outline's current scene and beat guide each turn and show on the play screen.
 - One player character and a primary NPC, with a path toward multiple NPCs.
 - Character cards from JSON, Markdown or PNG (`chara`/`ccv3`), with diagnostics and approval-based repair. There's also a deterministic character randomizer.
 - Campaign settings: story and tone, world rules, custom instructions, content boundaries and model settings.

@@ -35,6 +35,18 @@ class OutlineException implements Exception {
   String toString() => 'OutlineException($code): $message';
 }
 
+/// A campaign's outlines, as the review screen needs them.
+class CampaignOutlines {
+  const CampaignOutlines({this.latest, this.approvedVersion});
+
+  /// The newest outline version, or null when the campaign has none.
+  final OutlineDraft? latest;
+
+  /// The version the campaign is played by, or null when the player has
+  /// accepted none.
+  final int? approvedVersion;
+}
+
 /// Generates a campaign's outlines on this device and keeps them in the
 /// local database (ADR-009).
 ///
@@ -53,6 +65,9 @@ class OutlineService {
 
   /// Recorded as the reason a generated outline exists.
   static const generatedReason = 'Generated from campaign setup.';
+
+  /// Recorded as the reason for an edit to a beat.
+  static const beatEditedReason = 'Beat edited by the player.';
 
   /// Recorded as the source of a review and of the beat it starts.
   static const reviewSource = 'review';
@@ -111,6 +126,98 @@ class OutlineService {
     return draft;
   }
 
+  /// The campaign's newest outline and the version it is played by.
+  ///
+  /// Throws an [OutlineException] with the code
+  /// [OutlineException.campaignInvalid] when a stored outline cannot be
+  /// read.
+  Future<CampaignOutlines> load(String campaignId) async {
+    final versions = await _versions(campaignId);
+    int? approved;
+    for (final outline in versions) {
+      if (outline.reviewStatus == OutlineReviewStatus.accepted) {
+        approved = outline.version;
+      }
+    }
+    return CampaignOutlines(
+      latest: versions.isEmpty ? null : versions.last,
+      approvedVersion: approved,
+    );
+  }
+
+  /// Changes the title and player summary of beat [beatId] in outline
+  /// [version] of [campaignId], and saves the outline with the edit in
+  /// its change history. Nothing else about the beat changes.
+  ///
+  /// Throws an [OutlineException]: [OutlineException.outlineNotFound]
+  /// when the outline or the beat is gone, or
+  /// [OutlineException.requestInvalid] for a title that is empty or
+  /// longer than 200 characters.
+  Future<OutlineDraft> editBeat(
+    String campaignId,
+    int version,
+    String beatId, {
+    required String title,
+    required String playerSummary,
+  }) async {
+    final draft = await _version(campaignId, version);
+    if (!draft.beats.any((beat) => beat.id == beatId)) {
+      throw const OutlineException(_gone,
+          code: OutlineException.outlineNotFound);
+    }
+    final OutlineDraft edited;
+    try {
+      edited = draft.withChange(
+        source: 'user',
+        reason: beatEditedReason,
+        changes: {
+          'beats': [
+            for (final beat in draft.beats)
+              beat.id == beatId
+                  // Validated: a copy alone does not check its changes.
+                  ? Beat.validate({
+                      ...beat.json,
+                      'title': title.trim(),
+                      'player_summary': playerSummary.trim(),
+                    }, env)
+                      .json
+                  : beat.json,
+          ],
+        },
+        env: env,
+      );
+    } on EngineValueError {
+      throw const OutlineException(
+          'Give the beat a title of at most 200 characters.',
+          code: OutlineException.requestInvalid);
+    }
+    await _state.saveOutline(edited);
+    return edited;
+  }
+
+  /// Every outline version of [campaignId], oldest first.
+  Future<List<OutlineDraft>> _versions(String campaignId) async {
+    try {
+      return await _state.outlines(campaignId);
+    } on EngineValueError {
+      throw const OutlineException(_unreadable,
+          code: OutlineException.campaignInvalid);
+    } on TypeError {
+      throw const OutlineException(_unreadable,
+          code: OutlineException.campaignInvalid);
+    }
+  }
+
+  /// Outline [version] of [campaignId].
+  Future<OutlineDraft> _version(String campaignId, int version) async {
+    for (final stored in await _versions(campaignId)) {
+      if (stored.version == version) return stored;
+    }
+    throw const OutlineException(_gone, code: OutlineException.outlineNotFound);
+  }
+
+  static const _gone = 'This outline is no longer available.';
+
   /// Records the player's review of outline [version] of [campaignId]
   /// and saves it: accepted when [accept], rejected otherwise, with
   /// [reason] in its change history.
@@ -128,19 +235,7 @@ class OutlineService {
     required bool accept,
     required String reason,
   }) async {
-    OutlineDraft? draft;
-    try {
-      for (final stored in await _state.outlines(campaignId)) {
-        if (stored.version == version) draft = stored;
-      }
-    } on EngineValueError {
-      throw const OutlineException(_unreadable,
-          code: OutlineException.campaignInvalid);
-    }
-    if (draft == null) {
-      throw const OutlineException('This outline is no longer available.',
-          code: OutlineException.outlineNotFound);
-    }
+    final draft = await _version(campaignId, version);
     final OutlineDraft reviewed;
     try {
       final started = accept

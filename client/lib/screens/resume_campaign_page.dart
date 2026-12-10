@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
 import '../services/local_cache.dart';
+import '../services/outlines/outline_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/turn_stream_client.dart';
 import 'conversation_page.dart';
+import 'outline_review_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/messages.dart';
 
@@ -22,6 +24,7 @@ class ResumeCampaignPage extends StatefulWidget {
       required this.streamClient,
       required this.cache,
       this.porter,
+      this.outlines,
       this.pickBundle,
       this.saveBundle,
       super.key});
@@ -34,6 +37,10 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Exports and imports campaigns. Null when campaigns are not kept on
   /// this device (backend mode and the web build), which hides both.
   final CampaignPorter? porter;
+
+  /// Opens a campaign's outline. Null when outlines are not kept on this
+  /// device (backend mode and the web build), which hides it.
+  final OutlineService? outlines;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -268,6 +275,14 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               tooltip: 'Export ${campaign.title}',
               icon: const Icon(Icons.save_alt),
               onPressed: idle ? () => _export([campaign]) : null),
+        if (widget.outlines case final outlines?)
+          IconButton(
+              tooltip: 'Outline of ${campaign.title}',
+              icon: const Icon(Icons.account_tree_outlined),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => OutlineReviewPage(
+                          campaignId: campaign.id, outlines: outlines)))),
         IconButton(
             tooltip: 'Restore snapshot',
             icon: const Icon(Icons.history),
@@ -280,7 +295,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
           builder: (_) => ConversationPage(
               campaignId: campaign.id,
               streamClient: widget.streamClient,
-              cache: _cache))));
+              cache: _cache,
+              outlines: widget.outlines))));
 }
 
 /// Asks what to do with each imported campaign that is already on this

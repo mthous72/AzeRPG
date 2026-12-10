@@ -198,6 +198,7 @@ class CampaignsPage extends StatelessWidget {
         campaignId: campaignId,
         cache: services.cache,
         streamClient: services.turnStream,
+        outlines: services.outlineService,
       ),
     ));
   }
@@ -209,6 +210,7 @@ class CampaignsPage extends StatelessWidget {
         cache: services.cache,
         streamClient: services.turnStream,
         porter: services.campaignPorter,
+        outlines: services.outlineService,
       ),
     ));
   }

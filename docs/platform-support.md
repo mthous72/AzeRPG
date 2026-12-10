@@ -93,8 +93,22 @@ history in offline and direct mode. The backend tracks no position, so the web b
 A snapshot keeps a campaign's latest outline version only. An approved outline that has a newer
 draft after it is therefore not put back by a restore.
 
-No screen calls the service yet: the outline review screen (#210) will. Until then a campaign
-gets an approved outline only by importing a bundle that has one.
+The outline review screen (`client/lib/screens/outline_review_page.dart`) is where the player
+does this. It opens from a campaign's row in **Resume campaign** and from the play screen's
+**Campaign outline** button, in offline and direct mode. The web build has no outline screen:
+its campaigns are on the backend.
+
+- A campaign with no outline shows a form: the brief, the mode, and the numbers of acts, scenes
+  in each act and beats in each scene.
+- A campaign with an outline shows its newest version: its status, which version the campaign is
+  played by, and each act, scene and beat with its objective and player summary. Director notes
+  are never shown.
+- The player can edit a beat's title and summary, approve the outline, or regenerate. Each edit
+  and approval is recorded in the outline's change history.
+- Regenerating saves a new version and keeps the old ones. Approving a version while another is
+  in play asks first, because play then continues from the first beat of the new outline.
+- If the outline is gone when the player acts on it (a snapshot was restored, for example), the
+  screen says so and shows what the campaign has now.
 
 ### SX-5 framework in direct mode
 
