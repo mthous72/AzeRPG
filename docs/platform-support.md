@@ -95,6 +95,30 @@ the facts the player may know at the end of the scene context: the latest eight 
 relationships and eight world facts, each cut to 300 characters. The retired backend's prompt,
 which the engine fixtures hold, has neither the request for facts nor the list.
 
+A direct turn can also propose places (`client/lib/engine/src/location_proposals.dart`). The
+engine instructions ask for a `location` proposal when the narration names a new place or tells
+something new about a known one. Only `name` is required. A proposal may also give `aliases`,
+`kind`, `building_type`, `description`, `parent` (the place it is inside), `links` (each to
+another place, with a direction and a distance), `visibility` and `discovery`. Other places are
+named by their names. At most 3 apply in a turn.
+
+A proposal whose name or alias matches a known place updates it; otherwise it creates a place
+from play, hidden and heard of unless it says otherwise. An update may add aliases and links,
+reveal the place and mark it visited. When the place came from play, an update may also change
+its kind, building type and description, and give it a parent when it has none. A place from a
+card, a lorebook or the player keeps its own details. No proposal renames a place, hides a place
+the player knows, or sets a visited place back to heard of. An alias another place has, and a
+parent or link that names no known place, are left out, and the rest of the proposal is kept.
+The engine refuses a proposal with other fields, one the place's model refuses, one that changes
+nothing, and any beyond 3. The turn is saved either way, and the log counts each of these
+without quoting the model.
+
+The player sees `New place: <name>` for each new place they may know, and
+`Place revealed: <name>` for each hidden place the turn revealed. A hidden place is never
+mentioned. Later prompts list up to 12 places the player knows at the end of the scene context,
+and up to 8 hidden places only in the protected engine instructions. Each name is cut to 100
+characters, and each alias and description to 200. Offline turns propose no places.
+
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character
@@ -144,10 +168,12 @@ has.
 A direct turn may also be saved with continuity warnings, where it contradicts what the campaign
 has established (`client/lib/engine/src/continuity_warnings.dart`). They never block play: the
 turn is saved as it would be without them, and the play screen shows each one after the turn's
-narration. The engine notes two contradictions itself, from the state it keeps:
+narration. The engine notes three contradictions itself, from the state it keeps:
 
 - The player character is at 0 hit points and acted, and the turn did not heal them.
 - The story removed a condition from a character who did not have it.
+- The story put a place more than one compass point away from where the map has it, and the
+  player knows both places. The map is kept.
 
 The engine instructions also ask the model to report others, such as an action that needs an item
 the character does not have or contradicts a known world fact, with a proposal

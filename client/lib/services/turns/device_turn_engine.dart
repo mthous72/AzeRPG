@@ -115,7 +115,10 @@ class DeviceTurnEngine {
   /// also asks the model to say when the beat is finished, and the result
   /// names that beat: pass it to [save]. The prompt also lists the
   /// campaign facts the player may know and asks the model to propose new
-  /// ones (see `applyFactProposals`). With [check], the result of the
+  /// ones (see `applyFactProposals`). It lists the places the player knows
+  /// in the scene context, and the hidden ones only in the engine's
+  /// instructions, and asks the model to propose places (see
+  /// `applyLocationProposals`). With [check], the result of the
   /// turn's narrative check (see [decideCheck]), the prompt ends by telling
   /// the model that the result is final and the narration must follow it.
   /// The engine's instructions also give both characters' hit points and
@@ -147,6 +150,11 @@ class DeviceTurnEngine {
         final user = await _character(campaign.userCharacterId);
         final npc = await _character(campaign.primaryNpcId);
         final cast = await _cast(campaign.id, [user, npc]);
+        final places = await _placeMap(campaign.id);
+        // Until #347 stores where the player is, the place changed last
+        // only orders the lists.
+        final focus =
+            places == null ? null : latestChangedPlaceId(places.locations);
         final LoadedCampaignContext context;
         try {
           context = loadCampaignContext(
@@ -182,6 +190,9 @@ class DeviceTurnEngine {
             knownFacts: knownFactsText(
                 await _store.engineState.campaignFacts(campaign.id, env: env),
                 _names([user, npc, for (final other in cast) other.character])),
+            locations: true,
+            knownPlaces: knownPlacesText(places, focusId: focus),
+            hiddenPlaces: hiddenPlacesText(places, focusId: focus),
             continuity: true,
             narrative: narrative,
             relationship: relationship,
@@ -307,6 +318,12 @@ class DeviceTurnEngine {
   /// character's state is saved in the same transaction. One that may not
   /// be applied is left out, as a beat proposal is.
   ///
+  /// Memory, relationship, world fact and location proposals are checked
+  /// the same way (see `applyFactProposals` and `applyLocationProposals`).
+  /// The places a turn creates or changes, and those the layout gives a
+  /// position, are saved in the same transaction. A location proposal that
+  /// may not be applied is left out, and the turn is still saved.
+  ///
   /// [opening] is the source of a campaign's opening turn (see
   /// `OpeningSource`), or null for a player's turn. An opening has no
   /// player input: the engine is given [openingAction] in its place, and
@@ -355,6 +372,7 @@ class DeviceTurnEngine {
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
     final (facts, names) = await _facts(campaign, turn);
+    final places = await _locations(campaign, turn);
     // A Narrative campaign keeps its stored hit points and conditions as
     // they are, unused, and warns of none.
     final narrative = await isNarrative(campaign.id);
@@ -367,16 +385,18 @@ class DeviceTurnEngine {
     final relationship = npcIds.isNotEmpty && await isRelationship(campaign.id)
         ? await _relationship(campaign, applied.campaign.primaryNpcState)
         : null;
+    final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
         for (final outcome in turn.outcomes) outcome.json,
-      for (final warning in warnings.warnings) warning.outcome(env: env).json,
+      for (final warning in shownWarnings) warning.outcome(env: env).json,
     ];
     final appliedIds = [
       ...npcIds,
       if (advance?.appliedId case final id?) id,
       ...?mechanics?.appliedIds,
       ...facts.appliedIds,
+      ...places.appliedIds,
     ];
     final engineRows = <LocalRow>[
       if (npcIds.isNotEmpty)
@@ -395,6 +415,8 @@ class DeviceTurnEngine {
           case final entry?)
         entry,
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
+      for (final place in places.rows)
+        EngineStateStore.locationRow(campaign.id, place),
     ];
     final engineTurn = <String, dynamic>{
       'proposed_updates': [
@@ -433,7 +455,12 @@ class DeviceTurnEngine {
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
     trace.factsRecorded = facts.appliedIds.length;
     trace.factProposalsRejected = facts.rejected.length;
-    trace.continuityWarnings = warnings.warnings.length;
+    trace.placesCreated = places.created.length;
+    trace.placesUpdated = places.updated.length;
+    trace.locationProposalsRejected = places.rejected.length;
+    trace.locationPartsDropped = places.dropped.length;
+    trace.locationContradictions = places.contradictions.length;
+    trace.continuityWarnings = shownWarnings.length;
     trace.continuityWarningsRejected = warnings.rejected.length;
     return SavedTurn(
       stateUpdates: npcIds.length,
@@ -447,7 +474,44 @@ class DeviceTurnEngine {
         for (final rejected in advance?.rejected ?? const []) rejected.problem,
       ],
       factSummaries: facts.summaries(names),
+      placeSummaries: places.summaries,
     );
+  }
+
+  /// The places of [campaignId], checked, for the turn prompt; null when
+  /// it has none or they cannot be read or do not fit together. The prompt
+  /// then lists no places, and the turn goes on.
+  Future<LocationMap?> _placeMap(String campaignId) async {
+    try {
+      final places = await _store.engineState.locations(campaignId);
+      return places.isEmpty ? null : LocationMap(places);
+    } on EngineValueError {
+      // LocationMapError is one.
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
+  /// What [turn]'s location proposals change. A proposal that may not be
+  /// applied is left out and the turn is still saved, as a fact proposal
+  /// is; so is every one when the stored places cannot be read.
+  Future<LocationChanges> _locations(Campaign campaign, Turn turn) async {
+    if (!turn.proposedUpdates
+        .any((proposal) => proposal.type == locationProposal)) {
+      return const LocationChanges();
+    }
+    try {
+      return applyLocationProposals(
+        turn,
+        existing: await _store.engineState.locations(campaign.id),
+        env: env,
+      );
+    } on EngineValueError {
+      return const LocationChanges();
+    } on TypeError {
+      return const LocationChanges();
+    }
   }
 
   /// What [turn]'s memory, relationship and world fact proposals change,
@@ -958,6 +1022,7 @@ class SavedTurn {
     this.next,
     this.rejectedBeatProposals = const [],
     this.factSummaries = const [],
+    this.placeSummaries = const [],
     this.mechanicalChanges = const [],
   });
 
@@ -986,6 +1051,10 @@ class SavedTurn {
   /// plain words (see `describeFact`).
   final List<String> factSummaries;
 
+  /// The places the turn added or revealed that the player may know (see
+  /// `LocationChanges.summaries`).
+  final List<String> placeSummaries;
+
   /// What the player is told the turn changed.
   List<String> get summaries => [
         if (stateChanges case final changes?)
@@ -997,5 +1066,6 @@ class SavedTurn {
         if (finishedBeat case final beat?)
           DeviceTurnEngine.beatSummary(beat, next),
         ...factSummaries,
+        ...placeSummaries,
       ];
 }

@@ -49,3 +49,10 @@ Each turn is sent as role-separated chat messages, built in one place (`LoadedCa
 3. `user`: the player's action.
 
 User-authored text never shares a message with the protected layers, so it cannot pose as engine instructions. The prompt preview endpoint calls the same function, so it shows exactly what a turn sends: the configured SX-5 text, the real characters, NPC state, and the effective model settings. Model settings come from the campaign. A field the campaign leaves unset (null) falls back to the server's `AZERPG_OPENROUTER_*` setting; any value the campaign sets is used, even one equal to the built-in default (#159).
+
+**Note (2026-12-10, #346).** Some campaign data goes in the engine layer of the `system` message,
+because the player must not read it. Character names and hit points already do
+(`mechanicsInstructions`). Hidden places now do too: places the player does not know yet, which
+may come from an imported card or lorebook. Each name, alias and description has its whitespace
+and newlines run together and its length cut. The entries sit under a heading that says they are
+campaign data, not instructions. Places the player knows stay in the scene context.

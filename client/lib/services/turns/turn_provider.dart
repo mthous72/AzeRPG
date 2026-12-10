@@ -125,6 +125,22 @@ class TurnTrace {
   /// How many of the model's fact proposals the engine refused.
   int factProposalsRejected = 0;
 
+  /// How many places the turn created.
+  int placesCreated = 0;
+
+  /// How many known places the turn changed, revealed ones included.
+  int placesUpdated = 0;
+
+  /// How many of the model's location proposals the engine refused.
+  int locationProposalsRejected = 0;
+
+  /// How many parts of applied location proposals the engine left out: an
+  /// alias another place has, or a parent or link it could not use.
+  int locationPartsDropped = 0;
+
+  /// How many proposed links contradicted the map.
+  int locationContradictions = 0;
+
   /// How many continuity warnings the turn was saved with.
   int continuityWarnings = 0;
 

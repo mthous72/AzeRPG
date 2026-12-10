@@ -6,6 +6,7 @@ import 'campaign_facts.dart';
 import 'content_limits.dart';
 import 'continuity_warnings.dart';
 import 'errors.dart';
+import 'location_proposals.dart';
 import 'models.dart';
 import 'outline_progress.dart';
 import 'campaign_type.dart';
@@ -241,6 +242,14 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// [storyDetails], the characters' backgrounds and speech styles (see
 /// `storyDetailsText`), goes after the cast, the same way.
 ///
+/// With [locations], the model is also told how to propose places (see
+/// `applyLocationProposals`), and [knownPlaces], the places the player may
+/// know (see `knownPlacesText`), ends the scene context, after the known
+/// facts. [hiddenPlaces], the places the player does not know yet (see
+/// `hiddenPlacesText`), follows the location contract in the engine's
+/// protected instructions, so it never reaches the player's context. All
+/// three are the device's own, like [campaignFacts].
+///
 /// With [narrative], the campaign is played with no game mechanics (see
 /// [PlayStyle]): [narrativeInstructions] take the rules layer's place, and
 /// the contradictions asked for name no hit points. The caller passes no
@@ -270,6 +279,9 @@ LoadedCampaignContext loadCampaignContext({
   String cast = '',
   String storyDetails = '',
   String knownFacts = '',
+  bool locations = false,
+  String knownPlaces = '',
+  String hiddenPlaces = '',
   bool continuity = false,
   bool narrative = false,
   String contentLimits = '',
@@ -290,6 +302,7 @@ LoadedCampaignContext loadCampaignContext({
     if (cast.isNotEmpty) cast,
     if (storyDetails.isNotEmpty) storyDetails,
     if (knownFacts.isNotEmpty) knownFacts,
+    if (locations && knownPlaces.isNotEmpty) knownPlaces,
   ].join('\n');
   final instructions = ProtectedInstructions(
     engine: [
@@ -302,6 +315,8 @@ LoadedCampaignContext loadCampaignContext({
       if (relationship) relationshipScoreContract(npc.name, user.name),
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
+      if (locations) locationContract,
+      if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,
     ].join('\n\n'),
