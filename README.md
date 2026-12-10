@@ -100,7 +100,7 @@ Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted
 
 - Portable campaign export and import (#85)
 - A full character-card editor (#90, #77)
-- Validated Windows and macOS standalone builds (#102)
+- A validated macOS standalone build (#309)
 - Characters, Journal and Play hub screens
 - Multi-NPC tracking
 - Campaign maps, avatar-based character interaction and richer scene presentation

@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | Android arm64/armv7 | Supported | GitHub Actions `build-apk` produces a release APK |
 | Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
-| Windows desktop | Supported validation target | GitHub Actions `desktop-builds` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
-| macOS desktop | Build in CI; device run pending | GitHub Actions `desktop-builds` builds a macOS release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
+| Windows desktop | Supported | Validated on Windows 11 (#102). GitHub Actions `desktop-builds` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
+| macOS desktop | Build in CI; device run pending (#309) | GitHub Actions `desktop-builds` builds a macOS release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 
 ## Provider modes
 
@@ -612,7 +612,8 @@ flutter test integration_test -d windows   # or -d macos
 
 The smoke keeps its database in a temporary `azerpg-desktop-smoke` folder and uses its own
 secure-storage entry, so it never touches a player's campaigns or saved OpenRouter key. The
-`desktop-builds` workflow runs it after each merge to `main` and on demand.
+`desktop-builds` workflow runs it after each merge to `main` and on demand. While GitHub
+Actions is off (#250), run it locally before a release.
 
 Two checks need a person: the native file picker dialog (**New campaign → Import character
 card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build
@@ -622,12 +623,15 @@ looks. Run them on the release build, not the debug build the smoke uses.
 
 | Check | Windows 11 (x64) | macOS |
 | --- | --- | --- |
-| Release build | Pass: `flutter build windows --release`, Flutter 3.50.2, VS Build Tools 2019 (MSVC 14.29) with ATL | Not run yet; CI job added |
-| Release app starts and creates its database | Pass: `azerpg.sqlite3` created in `%APPDATA%\com.example\azerpg_client` | Not run yet |
-| Offline smoke steps 1 to 7 (`integration_test`) | Pass: 5 of 5 tests | Not run yet; CI job runs it |
-| Secure storage write, read, delete, and read after relaunch | Pass | Not run yet; CI job runs it |
-| File picker (card import) | Pass: release build, **Import character card** opened the native dialog and previewed the selected card | Not run yet |
+| Release build | Pass: `flutter build windows --release`, Flutter 3.50.2, VS Build Tools 2019 (MSVC 14.29) with ATL | Not run yet (#309); CI job added |
+| Release app starts and creates its database | Pass: `azerpg.sqlite3` created in `%APPDATA%\com.example\azerpg_client`. On 2026-12-10 the release build also opened the database the 2026-12-09 build left there and upgraded it | Not run yet (#309) |
+| Offline smoke steps 1 to 7 (`integration_test`) | Pass: 5 of 5 tests | Not run yet (#309); CI job runs it |
+| Secure storage write, read, delete, and read after relaunch | Pass | Not run yet (#309); CI job runs it |
+| File picker (card import) | Pass on 2026-12-09: release build, **Import character card** opened the native dialog and previewed the selected card. Not repeated on 2026-12-10 | Not run yet (#309) |
 
-Validated on 2026-12-09. The smoke found that an offline retry of a turn already saved under
+Windows was validated on 2026-12-09, and the automated checks were run again on 2026-12-10 at
+commit `3ce62e8`, after the web build and the backend were removed (#303, #304). The release
+build, the release app's start and the integration tests passed again. The file picker check
+needs a person and was not repeated. Windows 11 (26H2, build 26300). The 2026-12-09 smoke found that an offline retry of a turn already saved under
 the same ID saved it again at a new sequence number; offline mode now replays it, as direct
 mode does.
