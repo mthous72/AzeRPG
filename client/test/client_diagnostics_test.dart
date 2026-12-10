@@ -54,7 +54,8 @@ class _Scripted implements TurnProvider {
   Stream<TurnEvent> stream(TurnTrace trace,
           {required String campaignId,
           required String playerInput,
-          String? turnId}) =>
+          String? turnId,
+          bool opening = false}) =>
       turns[_next++](trace);
 
   @override

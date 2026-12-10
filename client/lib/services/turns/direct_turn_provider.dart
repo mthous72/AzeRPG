@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import '../../engine/engine.dart';
 import '../ids.dart';
 import '../local_recap.dart';
 import '../openrouter_client.dart';
 import '../sx5/sx5_loader.dart';
+import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
@@ -20,6 +23,11 @@ import 'turn_provider.dart';
 /// With [narrativeChecks], a short request first asks the model whether
 /// the action needs a check. The engine rolls it, the player is shown the
 /// roll before the narration, and the narration is told to follow it.
+///
+/// A campaign's opening turn is the primary NPC card's greeting, with no
+/// model call, or else written by the model from the campaign's prompt with
+/// the instruction to open the campaign in place of a player action. An
+/// opening asks for no check.
 ///
 /// Each request reports what OpenRouter says it used as a [TurnUsage],
 /// as soon as the request ends, even when the turn then fails: it was paid
@@ -47,16 +55,12 @@ class DirectTurnProvider implements TurnProvider {
     required String campaignId,
     required String playerInput,
     String? turnId,
+    bool opening = false,
   }) async* {
     final store = _store;
     if (store == null) {
       throw TurnStreamException('Local storage is not available',
           requestId: trace.requestId, code: 'storage_unavailable');
-    }
-    final openRouter = _openRouter;
-    if (openRouter == null) {
-      throw TurnStreamException('Direct mode is not configured',
-          requestId: trace.requestId, code: 'direct_not_configured');
     }
     final existing = await store.listTurns(campaignId);
     // A retry of a turn that already finished replays it instead of
@@ -65,8 +69,41 @@ class DirectTurnProvider implements TurnProvider {
       yield saved;
       return;
     }
+    // A campaign that has begun gets no second opening.
+    if (opening && existing.isNotEmpty) return;
     final engine = DeviceTurnEngine(store);
-    final campaign = await engine.loadCampaign(campaignId, trace);
+    final id = turnId ?? newRequestId();
+    Campaign? openingCampaign;
+    if (opening) {
+      final campaign = await engine.loadCampaign(campaignId, trace);
+      final greeting =
+          (await engine.openingContext(campaign, trace)).cardGreeting;
+      // A card's greeting needs no model, and costs nothing.
+      if (greeting != null) {
+        await engine.save(
+          campaign: campaign,
+          existing: existing,
+          id: id,
+          playerInput: '',
+          // As JSON, so text that starts with "{" is not read as a reply.
+          raw: jsonEncode({'narration': greeting, 'proposals': []}),
+          shown: greeting,
+          trace: trace,
+          opening: OpeningSource.card,
+        );
+        trace.savedTurnId = id;
+        yield TurnEvent.narration(greeting);
+        return;
+      }
+      openingCampaign = campaign;
+    }
+    final openRouter = _openRouter;
+    if (openRouter == null) {
+      throw TurnStreamException('Direct mode is not configured',
+          requestId: trace.requestId, code: 'direct_not_configured');
+    }
+    final campaign =
+        openingCampaign ?? await engine.loadCampaign(campaignId, trace);
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();
@@ -79,7 +116,6 @@ class DirectTurnProvider implements TurnProvider {
       temperature: openRouter.temperature,
       maxOutputTokens: openRouter.maxOutputTokens,
     );
-    final id = turnId ?? newRequestId();
     // What each request used, reported when it ends.
     final usage = <TurnUsage>[];
     void Function(OpenRouterUsage) recordUsage(String model) =>
@@ -96,7 +132,7 @@ class DirectTurnProvider implements TurnProvider {
     }
 
     TurnCheck? check;
-    if (narrativeChecks) {
+    if (narrativeChecks && !opening) {
       try {
         check = await engine.decideCheck(
           campaign: campaign,
@@ -136,6 +172,7 @@ class DirectTurnProvider implements TurnProvider {
       defaults: defaults,
       trace: trace,
       check: check?.result,
+      opening: opening,
     );
     final raw = StringBuffer();
     final narration = NarrationStream();
@@ -180,6 +217,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       beatId: prompt.beatId,
       check: check,
+      opening: opening ? OpeningSource.generated : null,
     );
     trace.savedTurnId = id;
     for (final summary in saved.summaries) {

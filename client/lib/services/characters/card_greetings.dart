@@ -1,0 +1,55 @@
+/// A character card's greetings (`first_mes` and `alternate_greetings`), the
+/// one a campaign opens with, and the card macros filled in it (#325).
+library;
+
+import '../json_coerce.dart';
+
+/// A character card's greetings by position: `first_mes` first (or '' when it
+/// has none), then each of `alternate_greetings` in order. Blank entries are
+/// kept as '' so a saved index keeps pointing at the same greeting.
+///
+/// Read from `extensions.first_mes` / `extensions.alternate_greetings`
+/// (direct import) and, for a field missing there, from
+/// `extensions.unmapped_fields.*` (cards saved by the editor or brought in
+/// with a campaign import). Non-string alternates are read as ''.
+List<String> cardGreetings(Map<String, dynamic>? characterRow) {
+  final extensions = jsonMap(characterRow?['extensions']);
+  final unmapped = jsonMap(extensions['unmapped_fields']);
+  Object? field(String key) =>
+      extensions.containsKey(key) ? extensions[key] : unmapped[key];
+  final alternates = field('alternate_greetings');
+  return [
+    jsonText(field('first_mes')),
+    if (alternates is List)
+      for (final alternate in alternates) jsonText(alternate),
+  ];
+}
+
+/// The greeting to open with: the one at [chosen] when it is in range and not
+/// blank, else the first non-blank greeting (first_mes, then alternates), else
+/// null.
+String? chooseCardGreeting(List<String> greetings, {int? chosen}) {
+  if (chosen != null &&
+      chosen >= 0 &&
+      chosen < greetings.length &&
+      greetings[chosen].trim().isNotEmpty) {
+    return greetings[chosen];
+  }
+  for (final greeting in greetings) {
+    if (greeting.trim().isNotEmpty) return greeting;
+  }
+  return null;
+}
+
+final _npcMacro = RegExp(r'\{\{char\}\}|<bot>', caseSensitive: false);
+final _userMacro = RegExp(r'\{\{user\}\}|<user>', caseSensitive: false);
+
+/// [text] with `{{char}}` and `<BOT>` replaced by [npcName] and `{{user}}` and
+/// `<USER>` replaced by [userName], ignoring case, then trimmed. Other macros
+/// are left as they are.
+String fillCardMacros(
+  String text, {
+  required String npcName,
+  required String userName,
+}) =>
+    text.replaceAll(_npcMacro, npcName).replaceAll(_userMacro, userName).trim();

@@ -116,6 +116,32 @@ void main() {
     });
   });
 
+  group('opening hook', () {
+    test('reads the hook line', () {
+      expect(
+        CampaignSettingsRandomizer.openingHook(
+          'Premise: A quiet town.\n  Opening hook: The bells ring.  \nTone: Warm.',
+        ),
+        'The bells ring.',
+      );
+    });
+
+    test('is null with no hook line', () {
+      expect(
+        CampaignSettingsRandomizer.openingHook('Premise: A quiet town.'),
+        isNull,
+      );
+      expect(CampaignSettingsRandomizer.openingHook(''), isNull);
+    });
+
+    test('is null when the hook line is empty', () {
+      expect(
+        CampaignSettingsRandomizer.openingHook('Opening hook:   \nTone: Warm.'),
+        isNull,
+      );
+    });
+  });
+
   group('settings page', () {
     late List<int> seeds;
     int nextSeed() => seeds.removeAt(0);

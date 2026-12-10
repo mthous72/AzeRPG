@@ -64,7 +64,9 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
     }
     final outcome = '${event['outcome'] ?? 'unknown'}';
     final category = event['category'];
-    return category == null ? outcome : '$outcome · $category';
+    final title = category == null ? outcome : '$outcome · $category';
+    final opening = event['opening'];
+    return opening is String ? '$title · opening ($opening)' : title;
   }
 
   static String _subtitle(Map<String, Object?> event) {

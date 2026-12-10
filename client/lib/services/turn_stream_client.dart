@@ -105,11 +105,13 @@ class TurnStreamClient {
   /// ends: completed, failed, timed out, or cancelled because the caller
   /// stopped listening. The event holds the request ID, mode, the model the
   /// turn asked for, outcome, category, HTTP status, attempt number and
-  /// duration, and no content.
+  /// duration, and no content. For a campaign's opening turn ([opening]), it
+  /// also records where the opening came from.
   Stream<TurnEvent> streamTurnEvents({
     required String campaignId,
     required String playerInput,
     String? turnId,
+    bool opening = false,
   }) async* {
     final trace = TurnTrace(newRequestId());
     final attempt = turnId == null
@@ -124,7 +126,10 @@ class TurnStreamClient {
     lastRequestId = trace.requestId;
     try {
       await for (final event in _provider.stream(trace,
-          campaignId: campaignId, playerInput: playerInput, turnId: turnId)) {
+          campaignId: campaignId,
+          playerInput: playerInput,
+          turnId: turnId,
+          opening: opening)) {
         trace.events++;
         lastRequestId = trace.savedTurnId ?? trace.requestId;
         yield event;
@@ -172,6 +177,7 @@ class TurnStreamClient {
           'check_decision_unreadable': trace.checkDecisionUnreadable,
           'duration_ms': stopwatch.elapsedMilliseconds,
           if (errorType != null) 'error_type': errorType,
+          if (trace.opening != null) 'opening': trace.opening,
         },
         level: outcome == 'ok' ? 'info' : 'warning',
       );

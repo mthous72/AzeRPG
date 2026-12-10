@@ -180,6 +180,7 @@ class CampaignsPage extends StatelessWidget {
         modelSettings: services.campaignModelSettingsService,
         models: services.modelCatalog,
         keyStore: services.keyStore,
+        playOpening: true,
       ),
     ));
   }

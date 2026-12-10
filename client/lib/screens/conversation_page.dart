@@ -42,6 +42,7 @@ class ConversationPage extends StatefulWidget {
       this.modelSettings,
       this.models,
       this.keyStore,
+      this.playOpening = false,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -79,6 +80,10 @@ class ConversationPage extends StatefulWidget {
   /// Where the OpenRouter key is saved. In direct mode the screen checks
   /// one is saved before play (#323). Null skips the check.
   final SecureKeyStore? keyStore;
+
+  /// Whether the screen plays the campaign's opening turn when the campaign
+  /// has no turns yet (#325).
+  final bool playOpening;
   @override
   State<ConversationPage> createState() => _ConversationPageState();
 }
@@ -102,8 +107,22 @@ class _ConversationPageState extends State<ConversationPage> {
   void initState() {
     super.initState();
     _controller.addListener(_recheckAfterFailure);
-    _checkConnection();
-    _controller.reload();
+    _start();
+  }
+
+  /// Loads the history and checks for a key, then plays the opening when
+  /// the campaign has none yet.
+  Future<void> _start() async {
+    await Future.wait([_checkConnection(), _controller.reload()]);
+    _maybePlayOpening();
+  }
+
+  /// Starts the opening once play is possible: not while the key is missing
+  /// (#323); the controller checks the rest.
+  void _maybePlayOpening() {
+    if (widget.playOpening && mounted && _connected != false) {
+      _controller.startOpening();
+    }
   }
 
   /// Reads whether a key is saved. A key that cannot be read counts as
@@ -134,6 +153,7 @@ class _ConversationPageState extends State<ConversationPage> {
   Future<void> _openSettings() async {
     await Navigator.of(context).pushNamed('/settings');
     await _checkConnection();
+    _maybePlayOpening();
   }
 
   @override
@@ -382,14 +402,24 @@ class _MessageList extends StatelessWidget {
   Widget build(BuildContext context) {
     final messages = controller.messages;
     final streaming = controller.partial.isNotEmpty && controller.busy;
+    final opening = controller.playingOpening;
     if (messages.isEmpty && !streaming) {
-      return const Center(child: Text('What do you do?'));
+      return Center(
+          child: opening
+              ? const _OpeningWelcome()
+              : const Text('What do you do?'));
     }
+    final welcome = opening && streaming ? 1 : 0;
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: messages.length + (streaming ? 1 : 0),
+      itemCount: messages.length + welcome + (streaming ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == messages.length) {
+        if (welcome == 1 && index == messages.length) {
+          return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Center(child: _OpeningWelcome()));
+        }
+        if (index == messages.length + welcome) {
           return Card(
               child: Padding(
             padding: const EdgeInsets.all(12),
@@ -417,6 +447,20 @@ class _MessageList extends StatelessWidget {
       },
     );
   }
+}
+
+/// Shown while the campaign's opening turn plays (#325).
+class _OpeningWelcome extends StatelessWidget {
+  const _OpeningWelcome();
+
+  @override
+  Widget build(BuildContext context) => Text('Your story begins…',
+      key: const Key('opening-welcome'),
+      textAlign: TextAlign.center,
+      style: Theme.of(context)
+          .textTheme
+          .bodyMedium
+          ?.copyWith(fontStyle: FontStyle.italic));
 }
 
 /// A line that is not story text: the result of a narrative check, between

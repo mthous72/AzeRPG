@@ -35,6 +35,26 @@ void main() {
       expect(campaigns.saved, hasLength(1));
     });
 
+    test('the chosen opening greeting is stored only when given', () async {
+      final campaigns = MemoryCampaignRepository();
+      final client = LocalCampaignStore(campaigns: campaigns);
+
+      await client.createCampaign(
+          title: 'Chosen',
+          premise: '',
+          userCharacterId: 'u',
+          primaryNpcId: 'n',
+          openingGreeting: 2);
+      await client.createCampaign(
+          title: 'Default',
+          premise: '',
+          userCharacterId: 'u',
+          primaryNpcId: 'n');
+
+      expect(campaigns.saved.first['opening_greeting'], 2);
+      expect(campaigns.saved.last.containsKey('opening_greeting'), isFalse);
+    });
+
     test('a local call that needs a repository it was not given fails',
         () async {
       final client = LocalCampaignStore(campaigns: MemoryCampaignRepository());

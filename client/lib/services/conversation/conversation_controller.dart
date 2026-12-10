@@ -56,6 +56,10 @@ class ConversationController extends ChangeNotifier {
   String? _errorMessage;
   String? _lastInput;
   String? _turnId;
+
+  /// How many turns the campaign had when its history last loaded; null
+  /// until it has loaded, and when only the cached history could be shown.
+  int? _turnCount;
   String _recap = '';
   CurrentScene? _scene;
   List<String> _characterStatus = const [];
@@ -120,9 +124,24 @@ class ConversationController extends ChangeNotifier {
       _status == TurnStatus.connecting ||
       _status == TurnStatus.streaming;
 
+  /// Whether the turn waiting to be played or retried is the campaign's
+  /// opening, which has no player input (#325).
+  bool get _pendingOpening => _turnId != null && _lastInput == '';
+
+  /// Whether the campaign's opening turn is being played (see
+  /// [startOpening]).
+  bool get playingOpening =>
+      _pendingOpening &&
+      (_status == TurnStatus.connecting || _status == TurnStatus.streaming) &&
+      !_loadingHistory;
+
   /// Whether a new action can be sent: not busy, online, and no earlier turn
-  /// waiting to be retried.
-  bool get canSend => !busy && _status != TurnStatus.offline && _turnId == null;
+  /// waiting to be retried. An opening that did not finish does not count:
+  /// the player can type their first action instead, which drops it.
+  bool get canSend =>
+      !busy &&
+      _status != TurnStatus.offline &&
+      (_turnId == null || _pendingOpening);
 
   bool get canCancel => busy && _turnId != null && !_loadingHistory;
 
@@ -149,6 +168,7 @@ class ConversationController extends ChangeNotifier {
     }
     try {
       final turns = await _client.loadTurns(campaignId);
+      _turnCount = turns.length;
       // The recap is a summary only: when it fails, play goes on with the
       // turns, and the last recap stays on screen.
       String? recap;
@@ -181,13 +201,22 @@ class ConversationController extends ChangeNotifier {
       _recapNotice = recap == null
           ? 'The recap could not be loaded. You can keep playing.'
           : null;
+      // Once the campaign has turns, an opening waiting to be retried is
+      // either saved or no longer wanted: there is nothing to recover.
+      if (_pendingOpening && turns.isNotEmpty) {
+        _turnId = null;
+        _lastInput = null;
+      }
       if (_turnId != null && turns.any((turn) => turn.id == _turnId)) {
         _turnId = null;
         _lastInput = null;
       }
       _status = _turnId == null ? TurnStatus.ready : TurnStatus.failed;
       if (_turnId != null) {
-        _errorMessage = 'A previous turn was interrupted. Retry to recover it.';
+        _errorMessage = _pendingOpening
+            ? 'The opening scene was interrupted. Retry, or type your first '
+                'action.'
+            : 'A previous turn was interrupted. Retry to recover it.';
       }
       _notify();
       await _cache.saveHistory(ConversationHistory(
@@ -201,6 +230,7 @@ class ConversationController extends ChangeNotifier {
       _loadingHistory = false;
       _notify();
     } catch (error) {
+      _turnCount = null;
       final cached = await _cache.readHistory();
       if (cached != null) {
         _messages
@@ -245,14 +275,28 @@ class ConversationController extends ChangeNotifier {
     return true;
   }
 
-  /// Plays the last turn again with the same turn ID, so one that reached the
-  /// server is recovered rather than played twice.
-  void retry() {
-    final input = _lastInput;
-    if (input == null ||
-        input.isEmpty ||
+  /// Plays the campaign's opening turn when it has none yet: the history
+  /// loaded with no turns, nothing is pending, and play is online. Returns
+  /// whether it started.
+  bool startOpening() {
+    if (_turnCount != 0 ||
+        _turnId != null ||
         busy ||
         _status == TurnStatus.offline) {
+      return false;
+    }
+    _turnId = _newTurnId();
+    _lastInput = '';
+    unawaited(_play(''));
+    return true;
+  }
+
+  /// Plays the last turn again with the same turn ID, so one that reached the
+  /// server is recovered rather than played twice. An empty last input is
+  /// the campaign's opening.
+  void retry() {
+    final input = _lastInput;
+    if (input == null || busy || _status == TurnStatus.offline) {
       return;
     }
     unawaited(_play(input));
@@ -280,7 +324,10 @@ class ConversationController extends ChangeNotifier {
     var finished = false;
     _subscription = _client
         .streamTurnEvents(
-            campaignId: campaignId, playerInput: input, turnId: _turnId)
+            campaignId: campaignId,
+            playerInput: input,
+            turnId: _turnId,
+            opening: input.isEmpty)
         .timeout(silenceTimeout)
         .listen((event) {
       if (_disposed) return;

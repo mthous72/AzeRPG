@@ -351,7 +351,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               contentLimits: widget.contentLimits,
               modelSettings: widget.modelSettings,
               models: widget.models,
-              keyStore: widget.keyStore))));
+              keyStore: widget.keyStore,
+              playOpening: true))));
 }
 
 /// Asks what to do with each imported campaign that is already on this

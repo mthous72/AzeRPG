@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import '../../engine/engine.dart';
+import '../campaign_settings_randomizer.dart';
+import '../characters/card_greetings.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import 'campaign_opening.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
 
@@ -40,7 +43,8 @@ class DeviceTurnEngine {
   /// engine cannot read.
   static const campaignInvalid = 'campaign_invalid';
 
-  /// The turn itself is not acceptable, such as an empty action.
+  /// The turn itself is not acceptable, such as an empty action on a
+  /// player's turn. (An opening turn has no action: see [save].)
   static const turnInvalid = 'turn_invalid';
 
   static const _campaignInvalidMessage =
@@ -64,6 +68,44 @@ class DeviceTurnEngine {
     return campaign;
   }
 
+  /// What an opening turn of [campaign] is made from: the two characters'
+  /// names, the premise and opening hook, and the primary NPC card's greeting
+  /// (see `chooseCardGreeting`, with the campaign's `opening_greeting`) with
+  /// its macros filled, or null when the card has none. Throws a
+  /// [TurnStreamException] with `context_character_missing` when a character
+  /// is gone, and [campaignInvalid] when stored data cannot be read.
+  Future<OpeningContext> openingContext(Campaign campaign, TurnTrace trace) =>
+      _readable(trace, () async {
+        final user = await _character(campaign.userCharacterId);
+        final npc = await _character(campaign.primaryNpcId);
+        if (user == null || user.role != CharacterRole.user) {
+          throw TurnStreamException(
+              "The campaign's player character is missing.",
+              requestId: trace.requestId,
+              code: TurnContextError.characterMissing);
+        }
+        if (npc == null || npc.role != CharacterRole.npc) {
+          throw TurnStreamException("The campaign's primary NPC is missing.",
+              requestId: trace.requestId,
+              code: TurnContextError.characterMissing);
+        }
+        final greeting = chooseCardGreeting(
+          cardGreetings(await _store.character(campaign.primaryNpcId)),
+          chosen: campaignOpeningGreeting(await _store.campaign(campaign.id)),
+        );
+        return OpeningContext(
+          userName: user.name,
+          npcName: npc.name,
+          premise: campaign.premise,
+          hook: CampaignSettingsRandomizer.openingHook(
+              campaign.promptSettings.storyTone),
+          cardGreeting: greeting == null
+              ? null
+              : fillCardMacros(greeting,
+                  npcName: npc.name, userName: user.name),
+        );
+      });
+
   /// The prompt for the next turn of [campaign], after the turns
   /// [existing]: the engine's protected layers with [sx5Instructions], the
   /// campaign and its two characters, the active scene and beat, the
@@ -79,6 +121,11 @@ class DeviceTurnEngine {
   /// The engine's instructions also give both characters' hit points and
   /// conditions, and how to propose a change to them.
   ///
+  /// With [opening], the prompt is for the campaign's opening turn: the
+  /// final player action is replaced by the instruction to open the
+  /// campaign (see `openingInstruction`), and [playerInput] is not used.
+  /// Every other message is the same.
+  ///
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
   /// gone, [campaignInvalid] when stored data cannot be read.
@@ -90,6 +137,7 @@ class DeviceTurnEngine {
     required ModelOverrides defaults,
     required TurnTrace trace,
     RuleCheckResult? check,
+    bool opening = false,
   }) =>
       _readable(trace, () async {
         final position = outlinePosition(
@@ -148,14 +196,21 @@ class DeviceTurnEngine {
         final model = effectiveModelSettings(campaign, defaults: defaults);
         trace.model = model.model;
         final prompt = context.turnPrompt(
-          playerInput,
+          opening ? openingAction : playerInput,
           model: model,
           history: TurnHistory.fromTurns(campaign, _history(campaign, existing),
               env: env),
         );
+        final messages = prompt.messages;
         final beat = position?.beat;
         return DeviceTurnPrompt([
-          ...prompt.messages,
+          if (opening) ...[
+            ...messages.take(messages.length - 1),
+            // In place of "Player action: …": the player has not acted.
+            ChatMessage('user',
+                openingInstruction(userName: user!.name, npcName: npc!.name)),
+          ] else
+            ...messages,
           // The engine's own words, so as a system message: the result of
           // the check is not the player's to state.
           if (check != null)
@@ -252,6 +307,12 @@ class DeviceTurnEngine {
   /// character's state is saved in the same transaction. One that may not
   /// be applied is left out, as a beat proposal is.
   ///
+  /// [opening] is the source of a campaign's opening turn (see
+  /// `OpeningSource`), or null for a player's turn. An opening has no
+  /// player input: the engine is given [openingAction] in its place, and
+  /// the turn is stored with an empty `player_input` and the source under
+  /// `opening`. A player's turn with an empty action is still refused.
+  ///
   /// Throws a [TurnStreamException] and saves nothing when the reply cannot
   /// be read (`model_invalid_output`), an NPC proposal may not be applied
   /// (`model_invalid_update`) or the turn is not acceptable ([turnInvalid]).
@@ -265,13 +326,14 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     String? beatId,
     TurnCheck? check,
+    String? opening,
   }) async {
     final AppliedTurn applied;
     try {
       applied = applyTurn(
         buildTurn(
           campaign: campaign,
-          playerInput: playerInput,
+          playerInput: opening != null ? openingAction : playerInput,
           raw: raw,
           shown: shown,
           turnId: id,
@@ -345,6 +407,7 @@ class DeviceTurnEngine {
           for (final result in turn.rulesResults) result.json,
         ],
       if (outcomes.isNotEmpty) 'outcomes': outcomes,
+      if (opening != null) openingKey: opening,
     };
     try {
       // A number such as 1e999 reads as infinity, which cannot be stored.
@@ -358,11 +421,12 @@ class DeviceTurnEngine {
       campaignId: campaign.id,
       existing: existing,
       id: id,
-      playerInput: playerInput,
+      playerInput: opening != null ? '' : playerInput,
       narration: turn.narration,
       engineRows: engineRows,
       engineTurn: engineTurn,
     );
+    if (opening != null) trace.opening = opening;
     trace.beatAdvanced = advance?.changed ?? false;
     trace.mechanicalApplied = mechanics?.appliedIds.length ?? 0;
     trace.mechanicalRejected = mechanics?.rejected.length ?? 0;
@@ -792,7 +856,9 @@ class DeviceTurnEngine {
     }, env);
   }
 
-  /// The stored turns the engine can read, oldest first.
+  /// The stored turns the engine can read, oldest first. The campaign's
+  /// opening turn, which has no player input, is read as [openingAction];
+  /// other turns with no input are left out.
   List<Turn> _history(Campaign campaign, List<Map<String, dynamic>> existing) {
     int sequence(Map<String, dynamic> row) =>
         row['sequence'] is num ? (row['sequence'] as num).toInt() : 0;
@@ -800,13 +866,21 @@ class DeviceTurnEngine {
       ..sort((a, b) => sequence(a).compareTo(sequence(b)));
     return [
       for (final row in sorted)
-        if (row['id'] is String && _text(row['player_input']).isNotEmpty)
-          Turn.validate({
-            'id': row['id'],
-            'campaign_id': campaign.id,
-            'player_input': row['player_input'],
-            'narration': _text(row['narration']),
-          }, env),
+        if (row['id'] is String)
+          if (_text(row['player_input']).isNotEmpty)
+            Turn.validate({
+              'id': row['id'],
+              'campaign_id': campaign.id,
+              'player_input': row['player_input'],
+              'narration': _text(row['narration']),
+            }, env)
+          else if (row[openingKey] is String)
+            Turn.validate({
+              'id': row['id'],
+              'campaign_id': campaign.id,
+              'player_input': openingAction,
+              'narration': _text(row['narration']),
+            }, env),
     ];
   }
 
@@ -827,6 +901,33 @@ class DeviceTurnEngine {
 
 /// [value] as stored text, or ''.
 String _text(Object? value) => value is String ? value : '';
+
+/// What an opening turn is made from (see [DeviceTurnEngine.openingContext]).
+class OpeningContext {
+  const OpeningContext({
+    required this.userName,
+    required this.npcName,
+    this.premise = '',
+    this.hook,
+    this.cardGreeting,
+  });
+
+  /// The player character's name.
+  final String userName;
+
+  /// The primary NPC's name.
+  final String npcName;
+
+  /// The campaign's premise, or ''.
+  final String premise;
+
+  /// The "Opening hook:" line of the campaign's story and tone, or null.
+  final String? hook;
+
+  /// The primary NPC card's greeting, macros filled, or null when it has
+  /// none.
+  final String? cardGreeting;
+}
 
 /// A narrative check rolled for a turn: what was rolled and the result.
 class TurnCheck {

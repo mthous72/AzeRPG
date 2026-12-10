@@ -4,6 +4,7 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../local_recap.dart';
+import 'campaign_opening.dart';
 import 'turn_provider.dart';
 
 /// Turns, snapshots and recaps kept in the local database, shared by the
@@ -60,6 +61,7 @@ class LocalTurnStore {
       trace
         ..savedTurnId = turnId
         ..replayed = true;
+      if (saved[openingKey] case final String source) trace.opening = source;
       return TurnEvent.narration(saved['narration'] as String? ?? '');
     }
     return null;

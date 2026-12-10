@@ -185,6 +185,19 @@ class CampaignSettingsRandomizer {
     );
   }
 
+  /// The text of [storyTone]'s "Opening hook:" line, trimmed, or null when it
+  /// has none or the line is empty.
+  static String? openingHook(String storyTone) {
+    for (final line in storyTone.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.startsWith(_hookPrefix)) {
+        final hook = trimmed.substring(_hookPrefix.length).trim();
+        return hook.isEmpty ? null : hook;
+      }
+    }
+    return null;
+  }
+
   /// A fresh seed for "Regenerate".
   static int newSeed([Random? random]) => (random ?? Random()).nextInt(maxSeed);
 

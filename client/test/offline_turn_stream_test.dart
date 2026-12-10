@@ -134,4 +134,44 @@ void main() {
     expect(turns.map((turn) => turn.playerInput), ['look', 'run', 'hide']);
     await database.close();
   });
+
+  test('restoring to the opening leaves it, and no second opening plays',
+      () async {
+    final database = await LocalDatabase.open();
+    final campaignId = 'opening-test-${DateTime.now().microsecondsSinceEpoch}';
+    await saveCampaignRows(database, campaignId);
+    final client = TurnStreamClient(
+      mode: ProviderMode.offline,
+      localDatabase: database,
+      offlineSeed: 5,
+    );
+    final api = LocalCampaignStore.fromDatabase(database);
+    Future<String> open(String turnId) => client
+        .streamTurnEvents(
+            campaignId: campaignId,
+            playerInput: '',
+            turnId: turnId,
+            opening: true)
+        .map((event) => event is TurnNarration ? event.text : '')
+        .join();
+
+    final opening = await open('opening-1');
+    await client
+        .streamTurn(campaignId: campaignId, playerInput: 'look')
+        .toList();
+    final first = (await api.listSnapshots(campaignId))
+        .singleWhere((snapshot) => snapshot.sequence == 1);
+    await api.restoreSnapshot(campaignId: campaignId, snapshotId: first.id);
+
+    final turns = await client.loadTurns(campaignId);
+    expect(turns, hasLength(1));
+    expect(turns.single.id, 'opening-1');
+    expect(turns.single.playerInput, '');
+    expect(turns.single.narration, opening);
+    expect(opening, startsWith('Offline opening: '));
+
+    expect(await open('opening-2'), isEmpty);
+    expect(await client.loadTurns(campaignId), hasLength(1));
+    await database.close();
+  });
 }

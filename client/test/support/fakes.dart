@@ -206,6 +206,9 @@ class FakeTurnProvider implements TurnProvider {
   /// The turn ID each turn was played with, in order.
   final turnIds = <String?>[];
 
+  /// Whether each turn, in the order of [turnIds], was the opening.
+  final openings = <bool>[];
+
   late final TurnStreamClient client =
       TurnStreamClient.withProvider(this, mode: mode);
 
@@ -233,8 +236,10 @@ class FakeTurnProvider implements TurnProvider {
     required String campaignId,
     required String playerInput,
     String? turnId,
+    bool opening = false,
   }) {
     turnIds.add(turnId);
+    openings.add(opening);
     return play(playerInput, turnId);
   }
 
@@ -337,6 +342,7 @@ class FakeCampaignStore implements CampaignStore {
     String playStyle = 'rules',
     String campaignType = 'adventure',
     Map<String, dynamic>? contentLimits,
+    int? openingGreeting,
   }) =>
       throw UnimplementedError();
 

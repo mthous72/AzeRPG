@@ -65,6 +65,7 @@ class LocalCampaignStore implements CampaignStore {
     String playStyle = PlayStyle.rules,
     String campaignType = CampaignType.adventure,
     Map<String, dynamic>? contentLimits,
+    int? openingGreeting,
   }) async {
     final promptSettings = await _defaults?.forNewCampaign();
     final id = newLocalId();
@@ -82,6 +83,8 @@ class LocalCampaignStore implements CampaignStore {
           : CampaignType.adventure,
       if (contentLimits != null)
         contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
+      if (openingGreeting != null && openingGreeting >= 0)
+        openingGreetingKey: openingGreeting,
     };
     await _campaigns.save(payload);
     return CampaignSummary.fromJson(payload);

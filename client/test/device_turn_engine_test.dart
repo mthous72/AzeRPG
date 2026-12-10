@@ -9,6 +9,7 @@ import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/campaign_opening.dart';
 import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -70,7 +71,10 @@ void main() {
   /// A direct provider whose model sends each of [replies] in turn, cut
   /// into small chunks.
   DirectTurnProvider direct(List<String> replies,
-      {LocalDatabaseApi? on, int chunk = 7, String? usage}) {
+      {LocalDatabaseApi? on,
+      int chunk = 7,
+      bool checks = false,
+      String? usage}) {
     var next = 0;
     final keyStore = FakeKeyStore(key: 'sk-test');
     return DirectTurnProvider(
@@ -89,14 +93,20 @@ void main() {
           ]);
         }),
       ),
+      narrativeChecks: checks,
     );
   }
 
   Future<Played> play(TurnProvider provider, String input,
-      {String? turnId, String campaign = campaignId}) async {
+      {String? turnId,
+      String campaign = campaignId,
+      bool opening = false}) async {
     final played = Played();
     await for (final event in provider.stream(played.trace,
-        campaignId: campaign, playerInput: input, turnId: turnId)) {
+        campaignId: campaign,
+        playerInput: input,
+        turnId: turnId,
+        opening: opening)) {
       switch (event) {
         case TurnNarration(:final text):
           played.narration.add(text);
@@ -613,6 +623,177 @@ void main() {
       await expectLater(play(OfflineTurnProvider(store: store), ''),
           failsWith(DeviceTurnEngine.turnInvalid));
       expect(table('turns'), isEmpty);
+    });
+  });
+
+  group('opening turns', () {
+    Future<Played> open(TurnProvider provider, {String turnId = 'o1'}) =>
+        play(provider, '', turnId: turnId, opening: true);
+
+    Future<void> npcCard(Map<String, dynamic> extensions) =>
+        database.put('characters', npcId, {
+          'id': npcId,
+          'name': 'Edrin',
+          'role': 'npc',
+          'description': 'The harbor master.',
+          'extensions': extensions,
+        });
+
+    test('offline: the template is saved as the first turn', () async {
+      await saveCampaignRows(database, campaignId, campaign: {
+        'prompt_settings': {
+          'story_tone': 'Opening hook: The bells ring at midnight.',
+        },
+      });
+
+      final played = await open(OfflineTurnProvider(store: store));
+
+      final narration = played.narration.join();
+      expect(narration, startsWith('Offline opening: '));
+      expect(narration, contains('A storm is coming.'));
+      expect(narration, contains('The bells ring at midnight.'));
+      expect(narration, contains('Ari meets Edrin.'));
+      expect(played.trace.opening, OpeningSource.template);
+      expect(played.trace.savedTurnId, 'o1');
+      final turn = table('turns')['o1']!;
+      expect(turn['player_input'], '');
+      expect(turn['opening'], 'template');
+      expect(turn['sequence'], 1);
+      expect(turn['narration'], narration);
+      expect(table('snapshots')['snapshot-o1'], isNotNull);
+      expect(table('recaps')[campaignId], isNotNull);
+    });
+
+    test('offline: the card greeting is the opening, macros filled', () async {
+      await npcCard({'first_mes': 'Hello {{user}}, I am <BOT>.'});
+
+      final played = await open(OfflineTurnProvider(store: store));
+
+      expect(played.narration.join(), 'Hello Ari, I am Edrin.');
+      expect(played.trace.opening, OpeningSource.card);
+      expect(table('turns')['o1']!['opening'], 'card');
+      expect(table('turns')['o1']!['narration'], 'Hello Ari, I am Edrin.');
+    });
+
+    test('a greeting kept in unmapped_fields is read', () async {
+      await npcCard({
+        'unmapped_fields': {'first_mes': '{{char}} looks up.'},
+      });
+
+      final played = await open(OfflineTurnProvider(store: store));
+
+      expect(played.narration.join(), 'Edrin looks up.');
+    });
+
+    test('the chosen alternate opens; a blank choice falls back', () async {
+      const extensions = {
+        'first_mes': 'First.',
+        'alternate_greetings': ['Second.', 'Third.', '  '],
+      };
+      await saveCampaignRows(database, campaignId,
+          campaign: {'opening_greeting': 2});
+      await npcCard(extensions);
+
+      final chosen = await open(OfflineTurnProvider(store: store));
+      expect(chosen.narration.join(), 'Third.');
+
+      final other = MemoryDatabase();
+      await saveCampaignRows(other, campaignId,
+          campaign: {'opening_greeting': 3});
+      await other.put('characters', npcId, {
+        ...database.tables['characters']![npcId]!,
+        'extensions': extensions,
+      });
+      final blank = await open(OfflineTurnProvider(
+          store: LocalTurnStore(other, recapLabel: 'Offline recap')));
+      expect(blank.narration.join(), 'First.');
+    });
+
+    test('direct: a card greeting makes no request, even with checks',
+        () async {
+      await npcCard({'first_mes': 'Hello {{user}}.'});
+
+      final played = await open(direct([], checks: true));
+
+      expect(played.narration.join(), 'Hello Ari.');
+      expect(requests, isEmpty);
+      expect(played.trace.opening, OpeningSource.card);
+      expect(table('turns')['o1']!['opening'], 'card');
+    });
+
+    test('direct: with no greeting, the model writes the opening', () async {
+      final played = await open(direct(
+          [reply('Rain lashes the quay. What do you do?')],
+          checks: true));
+
+      expect(requests, hasLength(1));
+      final sent = contents();
+      expect(sent.last, openingInstruction(userName: 'Ari', npcName: 'Edrin'));
+      expect(sent.where((text) => text.contains('Player action:')), isEmpty);
+      expect(played.narration.join(), 'Rain lashes the quay. What do you do?');
+      expect(played.trace.opening, OpeningSource.generated);
+      expect(played.trace.checkRolled, isFalse);
+      final turn = table('turns')['o1']!;
+      expect(turn['opening'], 'generated');
+      expect(turn['player_input'], '');
+    });
+
+    test('later turns see the opening in their history', () async {
+      await npcCard({'first_mes': 'Edrin waves.'});
+      final provider = direct([reply('The gate opens.')]);
+      await open(provider);
+
+      await play(provider, 'open the gate');
+
+      expect(
+          contents(),
+          anyElement(
+              contains('Player: The story begins.\nNarrator: Edrin waves.')));
+      expect(contents().last, 'Player action: open the gate');
+    });
+
+    test('a campaign that has turns gets no opening', () async {
+      final provider = OfflineTurnProvider(store: store);
+      await play(provider, 'look', turnId: 't1');
+
+      final played = await open(provider, turnId: 'o2');
+
+      expect(played.narration, isEmpty);
+      expect(played.trace.savedTurnId, isNull);
+      expect(table('turns').keys, ['t1']);
+    });
+
+    test('a saved opening tried again is replayed', () async {
+      await npcCard({'first_mes': 'Edrin waves.'});
+      final provider = OfflineTurnProvider(store: store);
+      await open(provider);
+
+      final again = await open(provider);
+
+      expect(again.narration, ['Edrin waves.']);
+      expect(again.trace.replayed, isTrue);
+      expect(again.trace.opening, 'card');
+      expect(table('turns'), hasLength(1));
+    });
+
+    test('a greeting that starts with "{" is saved as it is', () async {
+      await npcCard({'first_mes': '{Edrin waves}'});
+
+      final played = await open(OfflineTurnProvider(store: store));
+
+      expect(played.narration.join(), '{Edrin waves}');
+      expect(table('turns')['o1']!['narration'], '{Edrin waves}');
+    });
+
+    test('a missing NPC fails the opening', () async {
+      database.tables['characters']!.remove(npcId);
+
+      await expectLater(open(OfflineTurnProvider(store: store)),
+          failsWith(TurnContextError.characterMissing));
+      await expectLater(
+          open(direct([])), failsWith(TurnContextError.characterMissing));
+      expect(table('turns'), isEmpty);
+      expect(requests, isEmpty);
     });
   });
 

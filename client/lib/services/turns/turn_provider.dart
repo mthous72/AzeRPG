@@ -143,6 +143,10 @@ class TurnTrace {
   /// then played without a check.
   bool checkDecisionUnreadable = false;
 
+  /// The source of an opening turn (see `OpeningSource`), or null for a
+  /// player's turn.
+  String? opening;
+
   /// The model the turn's requests asked for, in direct mode. Null offline
   /// and for a turn replayed without a request.
   String? model;
@@ -152,11 +156,16 @@ class TurnTrace {
 abstract interface class TurnProvider {
   /// Plays one turn. [turnId] identifies a retry of an earlier attempt, so a
   /// turn that was already saved is replayed rather than played again.
+  ///
+  /// With [opening], plays the campaign's opening turn instead of
+  /// [playerInput], which is then ignored. A campaign that already has turns
+  /// gets none: nothing is played or saved.
   Stream<TurnEvent> stream(
     TurnTrace trace, {
     required String campaignId,
     required String playerInput,
     String? turnId,
+    bool opening = false,
   });
 
   Future<List<TurnRecord>> loadTurns(String campaignId);
