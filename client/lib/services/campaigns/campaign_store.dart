@@ -54,14 +54,16 @@ abstract interface class CampaignStore {
   Future<List<CampaignSummary>> listCampaigns();
 
   /// Creates a campaign with the saved default campaign settings, if any,
-  /// played in [playStyle] (see `PlayStyle`). The backend has no play
-  /// styles: its campaigns are always played with rules.
+  /// played in [playStyle] (see `PlayStyle`), of [campaignType] (see
+  /// `CampaignType`). The backend has neither: its campaigns are always
+  /// adventures played with rules.
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,
     required String userCharacterId,
     required String primaryNpcId,
     String playStyle = 'rules',
+    String campaignType = 'adventure',
   });
 
   /// Reads a character card. [content] is Base64 for `png` and text for

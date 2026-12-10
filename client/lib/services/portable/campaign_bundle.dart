@@ -5,8 +5,9 @@ import 'package:crypto/crypto.dart';
 
 import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
-import '../../engine/engine.dart' show PlayStyle;
-import '../engine_campaign.dart' show additionalNpcIdsKey, playStyleKey;
+import '../../engine/engine.dart' show CampaignType, PlayStyle;
+import '../engine_campaign.dart'
+    show additionalNpcIdsKey, campaignTypeKey, playStyleKey;
 
 /// A portable campaign bundle: one or more campaigns with everything needed
 /// to play them on another device. The format is documented in
@@ -450,6 +451,11 @@ class BundledCampaign {
     if (campaign[playStyleKey] case final style?
         when !PlayStyle.values.contains(style)) {
       problem('its play style is not one this app knows.');
+    }
+    // A campaign with no type is an adventure.
+    if (campaign[campaignTypeKey] case final type?
+        when !CampaignType.values.contains(type)) {
+      problem('its campaign type is not one this app knows.');
     }
     // Each of the campaign's other NPCs is one of its characters, an NPC,
     // and neither of the two above.
