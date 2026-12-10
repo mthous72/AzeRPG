@@ -1,16 +1,22 @@
 # Android standalone smoke procedure
 
-This is the device-level check for issues #89 and #368. Run it on a physical Android device
-with the release APK that `tools/check.ps1 -Release` writes to `C:\azerpg-build\artifacts`. The
-file is `azerpg-android-<commit>.apk`, and it is a `direct` build.
+This is the device-level check for issues #89, #368 and #251. Run it on a physical Android
+device with a release build of the app, `io.github.mthous72.azerpg`:
+
+- **From the internal testing track** (how pilots install it, and what #251 checks): open the
+  testers' opt-in link on the device's Google account and install AzeRPG from Google Play.
+- **Directly:** install the APK that `tools/check.ps1 -Release` writes to
+  `C:\azerpg-build\artifacts`, `azerpg-android-<commit>.apk`. Uninstall a Play install first:
+  Android refuses an APK signed with another key.
 
 ```bash
-adb install -r azerpg-android-<commit>.apk
-adb shell pm clear com.example.azerpg_client
-adb shell am start -n com.example.azerpg_client/.MainActivity
+adb install -r azerpg-android-<commit>.apk   # direct installs only
+adb shell pm clear io.github.mthous72.azerpg
+adb shell am start -n io.github.mthous72.azerpg/.MainActivity
 ```
 
-The app is listed as **AzeRPG** in the launcher and in Android's app list (#368).
+The app is listed as **AzeRPG** with the book icon in the launcher and in Android's app list.
+Record the device, its Android version and the build number (Settings → Apps → AzeRPG).
 
 Verify, with networking disabled:
 
@@ -31,6 +37,26 @@ Then turn networking on:
 
 With an offline test build (`-ProviderMode offline`, `azerpg-android-offline-<commit>.apk`) skip
 step 5: step 6 plays a placeholder turn and needs no network.
+
+Then check that a restore brings back the campaigns but not the key (#251). Android 12 and later
+use `res/xml/data_extraction_rules.xml`, Android 11 and older `res/xml/backup_rules.xml`; say
+which the device used.
+
+9. Check that backup is on: Settings → System → Backup (Google), for the device's account. Then
+   back up now:
+
+   ```bash
+   adb shell bmgr enable true
+   adb shell bmgr backupnow io.github.mthous72.azerpg
+   ```
+
+   It reports `Package io.github.mthous72.azerpg with result: Success`.
+10. Uninstall the app (`adb uninstall io.github.mthous72.azerpg`), then install it again the same
+    way as before. Android restores the backup during the install.
+11. Open the app. **Resume campaign** lists the campaign with its turns. **OpenRouter settings**
+    has no saved key, and the play screen says play needs OpenRouter.
+12. Save the key again and play one turn. `adb logcat -d | grep InvalidKeyException` prints
+    nothing.
 
 The expected permission model is the Android system document-picker grant for the selected
 file only. AzeRPG does not request broad external-storage permission. Its only permission is

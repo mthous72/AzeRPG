@@ -35,10 +35,24 @@ python tools/art/preview_texture.py client/assets/images/book/3.0x/desk-walnut.w
 
 To look at the working masters, run `python tools/art/prepare_storybook_masters.py /tmp/m7-masters`.
 
+## Launcher icon
+
+The Android launcher icon and the 512 × 512 Play store icon (`docs/art/icon/play-store-icon-512.png`)
+are a placeholder (#251): the closed oxblood book on parchment. Real icon art is part of M7 art
+polish (#363). To replace it, save the new art as a PNG with a transparent background and run:
+
+```sh
+python tools/art/build_launcher_icons.py --source path/to/icon-art.png
+```
+
+It writes the legacy and adaptive icons into `client/android/app/src/main/res/` and the store
+icon. If the background colour changes, pass `--background` and change
+`ic_launcher_background` in `client/android/app/src/main/res/values/colors.xml` to match.
+
 ## Art credits
 
 All four concept PNGs and the source artwork for every WebP above and its density variants were generated for AzeRPG on December 10, 2026 with OpenAI Image Generation in Codex. The book and cover sprites came from a transparent sprite atlas. The desk, frame, page and spine came from the wide open-book concept. Pillow was used for cropping, mirrored tiling, resizing and WebP encoding.
 
-The replacement desk, closed oxblood book, open book and paper grain sources were generated on December 10, 2026 with OpenAI Image Generation in Codex. Pillow was used to prepare working masters, crop the pieces and encode the WebPs.
+The replacement desk, closed oxblood book, open book and paper grain sources were generated on December 10, 2026 with OpenAI Image Generation in Codex. Pillow was used to prepare working masters, crop the pieces and encode the WebPs. The placeholder launcher and store icons were made from the closed oxblood book source with Pillow on December 10, 2026 (#251).
 
 Rights source: [OpenAI Terms of Use, Ownership of content](https://openai.com/policies/terms-of-use/#content). As between the user and OpenAI, the user owns the generated output to the extent permitted by law. This records the source of the project's rights and does not designate the artwork CC0.

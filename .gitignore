@@ -16,3 +16,8 @@ build/
 *.egg-info/
 .flutter-plugins-dependencies
 *.iml
+
+# Android signing keys never enter the repository (#251).
+*.jks
+*.keystore
+*key.properties
