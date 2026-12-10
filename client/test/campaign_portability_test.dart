@@ -588,12 +588,17 @@ void main() {
       expect({
         for (final e in journal) e['id']
       }, isNot(anyElement(isIn([for (final e in source['journal']) e['id']]))));
-      // Nothing in the copy still names the campaign it came from.
+      // Nothing in the copy still names the campaign it came from: not `c1`,
+      // nor an ID that starts with it (`c1-npc`, `c1:1`). The two letters
+      // alone would also match the random IDs inside the outline.
+      final oldId = RegExp('[":]c1[":-]');
       for (final table in [...EngineTables.all, 'snapshots']) {
         final rows = await desktop.listCampaignItems(table, id);
         expect(rows, isNotEmpty, reason: table);
-        expect(jsonEncode(rows), isNot(contains('c1')), reason: table);
+        expect(jsonEncode(rows), isNot(contains(oldId)), reason: table);
       }
+      expect(jsonEncode(phone.tables[EngineTables.npcStates]), contains(oldId),
+          reason: 'the check finds an old ID where there is one');
       final kept = SnapshotState.of(
           (await desktop.listCampaignItems('snapshots', id)).last);
       expect(kept.npcStates.single['id'], '$id:$npc');
