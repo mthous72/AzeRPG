@@ -47,6 +47,8 @@ class HttpCampaignStore implements CampaignStore {
     required String premise,
     required String userCharacterId,
     required String primaryNpcId,
+    // The backend has no play styles.
+    String playStyle = 'rules',
   }) async {
     final promptSettings = await _defaults?.forNewCampaign();
     return _request(

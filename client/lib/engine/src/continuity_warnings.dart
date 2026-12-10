@@ -46,6 +46,15 @@ const continuityContract =
     'The player reads the problem, so never put director-only information in it. '
     'Report at most $maxModelWarnings a turn, and only real contradictions.';
 
+/// [continuityContract] for a Narrative campaign, which has no hit points
+/// to contradict.
+const narrativeContinuityContract =
+    'If the player\'s action contradicts what is established above, such as an item a character does not have, '
+    'something a character could not know, or a known world fact, keep the narration true to what is established '
+    'and add a proposal: {"type": "continuity_warning", "updates": {"problem": "<one sentence>"}, "reason": "<why>"}. '
+    'The player reads the problem, so never put director-only information in it. '
+    'Report at most $maxModelWarnings a turn, and only real contradictions.';
+
 /// One contradiction, as the player is shown it.
 class ContinuityWarning {
   const ContinuityWarning(this.message, {required this.source});

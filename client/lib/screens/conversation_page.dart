@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/play_style_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
 import '../services/journal/journal_service.dart';
@@ -12,6 +13,7 @@ import 'campaign_cast_page.dart';
 import 'journal_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
+import 'widgets/play_style_choice.dart';
 
 export '../services/conversation/conversation_cache.dart'
     show ConversationMessage;
@@ -28,6 +30,7 @@ class ConversationPage extends StatefulWidget {
       this.npcState,
       this.journal,
       this.cast,
+      this.playStyle,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -35,6 +38,10 @@ class ConversationPage extends StatefulWidget {
   /// Opens the campaign's other NPCs. Null when campaigns are not kept on
   /// this device, which hides it.
   final CampaignCastService? cast;
+
+  /// Changes the campaign's play style. Null hides the button, as in the
+  /// web build.
+  final PlayStyleService? playStyle;
 
   /// Opens the campaign's outline. Null when outlines are not kept on
   /// this device (backend mode and the web build), which hides it.
@@ -98,6 +105,32 @@ class _ConversationPageState extends State<ConversationPage> {
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
+  /// Lets the player change the campaign's play style, then reloads: the
+  /// status lines and checks shown depend on it.
+  Future<void> _changePlayStyle(PlayStyleService service) async {
+    final String current;
+    try {
+      current = await service.load(widget.campaignId);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final chosen = await showDialog<String>(
+        context: context,
+        builder: (context) => _PlayStyleDialog(current: current));
+    if (chosen == null || chosen == current || !mounted) return;
+    try {
+      await service.set(widget.campaignId, chosen);
+    } on PlayStyleException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return;
+    }
+    if (mounted && !_controller.busy) await _controller.reload();
+  }
+
   void _openJournal(JournalService journal) {
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) =>
@@ -132,6 +165,14 @@ class _ConversationPageState extends State<ConversationPage> {
                     onPressed: controller.busy ? null : () => _openCast(cast),
                     tooltip: 'Campaign NPCs',
                     icon: const Icon(Icons.groups_outlined)),
+              if (widget.playStyle case final playStyle?)
+                IconButton(
+                    key: const Key('play-style'),
+                    onPressed: controller.busy
+                        ? null
+                        : () => _changePlayStyle(playStyle),
+                    tooltip: 'Play style',
+                    icon: const Icon(Icons.tune)),
               if (widget.journal case final journal?)
                 IconButton(
                     onPressed:
@@ -258,6 +299,46 @@ class _Notice extends StatelessWidget {
         Flexible(
             child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
       ]));
+}
+
+/// Chooses the campaign's play style. Pops the style chosen, or null.
+class _PlayStyleDialog extends StatefulWidget {
+  const _PlayStyleDialog({required this.current});
+
+  final String current;
+
+  @override
+  State<_PlayStyleDialog> createState() => _PlayStyleDialogState();
+}
+
+class _PlayStyleDialogState extends State<_PlayStyleDialog> {
+  late String _style = widget.current;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Play style'),
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PlayStyleChoice(
+                  value: _style,
+                  onChanged: (style) => setState(() => _style = style)),
+              const SizedBox(height: 12),
+              const Text('Applies from the next turn. Hit points, conditions '
+                  'and checks already recorded are kept, and hidden while '
+                  'the campaign is Narrative.'),
+            ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel')),
+          TextButton(
+              key: const Key('play-style-save'),
+              onPressed: () => Navigator.of(context).pop(_style),
+              child: const Text('Save')),
+        ],
+      );
 }
 
 /// The last error, with Retry (or reload when offline) and Dismiss.

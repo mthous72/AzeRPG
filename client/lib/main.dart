@@ -189,6 +189,7 @@ class CampaignsPage extends StatelessWidget {
         campaignStore: services.campaignStore,
         characterGenerator: services.characterGenerator,
         cardRepairer: services.cardRepairer,
+        playStyles: services.playStyleService != null,
         onCreated: (campaign) {
           unawaited(CampaignListCache(services.cache).remember(campaign));
           Navigator.of(context).pop();
@@ -208,6 +209,7 @@ class CampaignsPage extends StatelessWidget {
         npcState: services.npcStateService,
         journal: services.journalService,
         cast: services.campaignCastService,
+        playStyle: services.playStyleService,
       ),
     ));
   }
@@ -229,6 +231,7 @@ class CampaignsPage extends StatelessWidget {
         npcState: services.npcStateService,
         journal: services.journalService,
         cast: services.campaignCastService,
+        playStyle: services.playStyleService,
       ),
     ));
   }

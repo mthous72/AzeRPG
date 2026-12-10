@@ -28,6 +28,7 @@ class _CreationStore extends FakeCharacterStore {
     required String premise,
     required String userCharacterId,
     required String primaryNpcId,
+    String playStyle = 'rules',
   }) async {
     expect(userCharacterId, 'player-id');
     expect(primaryNpcId, 'npc-id');

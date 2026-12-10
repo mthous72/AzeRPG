@@ -50,6 +50,18 @@ List<String> additionalNpcIds(Map<String, dynamic>? campaign) {
   return ids;
 }
 
+/// The key of a campaign row that holds its play style (see [PlayStyle]).
+/// Like [additionalNpcIdsKey], it is the device's own: the engine's
+/// campaign has no play style.
+const playStyleKey = 'play_style';
+
+/// [campaign]'s play style: Narrative only when the row says so, and Rules
+/// for a row with none, or a value this app does not know.
+String campaignPlayStyle(Map<String, dynamic>? campaign) =>
+    campaign?[playStyleKey] == PlayStyle.narrative
+        ? PlayStyle.narrative
+        : PlayStyle.rules;
+
 /// [value] as a name the engine accepts: trimmed, at most 200 characters,
 /// and [fallback] when it is empty.
 String engineTitle(Object? value, String fallback) {
