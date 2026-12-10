@@ -2,25 +2,37 @@ import 'dart:convert';
 
 import '../local_cache.dart';
 
-/// One line of a conversation: the player's action, the narration, or
-/// the result of a narrative check rolled between the two.
+/// One line of a conversation: the player's action, the narration, the
+/// result of a narrative check rolled between the two, or a continuity
+/// warning after the narration.
 class ConversationMessage {
   const ConversationMessage(
-      {required this.text, required this.isPlayer, this.isCheck = false});
+      {required this.text,
+      required this.isPlayer,
+      this.isCheck = false,
+      this.isWarning = false});
   final String text;
   final bool isPlayer;
 
   /// Whether this is the result of a check, not story text.
   final bool isCheck;
 
+  /// Whether this is a continuity warning, not story text.
+  final bool isWarning;
+
   factory ConversationMessage.fromJson(Map<String, dynamic> json) =>
       ConversationMessage(
           text: json['text'] as String,
           isPlayer: json['player'] as bool,
-          isCheck: json['check'] == true);
+          isCheck: json['check'] == true,
+          isWarning: json['warning'] == true);
 
-  Map<String, dynamic> toJson() =>
-      {'text': text, 'player': isPlayer, if (isCheck) 'check': true};
+  Map<String, dynamic> toJson() => {
+        'text': text,
+        'player': isPlayer,
+        if (isCheck) 'check': true,
+        if (isWarning) 'warning': true,
+      };
 }
 
 /// A turn the player sent that has not been confirmed saved: its ID and the

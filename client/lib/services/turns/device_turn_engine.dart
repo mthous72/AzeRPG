@@ -115,6 +115,7 @@ class DeviceTurnEngine {
             knownFacts: knownFactsText(
                 await _store.engineState.campaignFacts(campaign.id, env: env),
                 _names([user, npc])),
+            continuity: true,
             env: env,
           );
         } on TurnContextError catch (error) {
@@ -264,7 +265,15 @@ class DeviceTurnEngine {
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
     final (facts, names) = await _facts(campaign, turn);
+    final continuity = await _continuity(turn, campaign);
     final mechanics = await _mechanics(turn, campaign);
+    final warnings =
+        continuityWarnings(turn, player: continuity, mechanics: mechanics);
+    final outcomes = [
+      if (turn.rulesResults.isNotEmpty)
+        for (final outcome in turn.outcomes) outcome.json,
+      for (final warning in warnings.warnings) warning.outcome(env: env).json,
+    ];
     final appliedIds = [
       ...npcIds,
       if (advance?.appliedId case final id?) id,
@@ -294,12 +303,11 @@ class DeviceTurnEngine {
       ],
       'applied_update_ids': appliedIds,
       'created_at': turn.createdAt,
-      if (turn.rulesResults.isNotEmpty) ...{
+      if (turn.rulesResults.isNotEmpty)
         'rules_results': [
           for (final result in turn.rulesResults) result.json,
         ],
-        'outcomes': [for (final outcome in turn.outcomes) outcome.json],
-      },
+      if (outcomes.isNotEmpty) 'outcomes': outcomes,
     };
     try {
       // A number such as 1e999 reads as infinity, which cannot be stored.
@@ -324,6 +332,8 @@ class DeviceTurnEngine {
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
     trace.factsRecorded = facts.appliedIds.length;
     trace.factProposalsRejected = facts.rejected.length;
+    trace.continuityWarnings = warnings.warnings.length;
+    trace.continuityWarningsRejected = warnings.rejected.length;
     return SavedTurn(
       stateUpdates: npcIds.length,
       finishedBeat: advance?.finished,
@@ -368,6 +378,22 @@ class DeviceTurnEngine {
       env: env,
     );
     return (changes, _names(characters));
+  }
+
+  /// The player character of [campaign] as [turn] found them, before its
+  /// changes, for its continuity warnings; null when they cannot be read,
+  /// which gives no warning of its own.
+  Future<MechanicalCharacter?> _continuity(Turn turn, Campaign campaign) async {
+    try {
+      return switch (await _character(campaign.userCharacterId)) {
+        final user? => await _mechanicalCharacter(campaign.id, user),
+        null => null,
+      };
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
   }
 
   /// The names of [characters] by ID.

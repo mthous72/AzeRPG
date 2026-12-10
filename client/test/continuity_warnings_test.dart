@@ -1,0 +1,391 @@
+// Continuity warnings (#243): the engine notes where a turn contradicts
+// what the campaign has established, the model may report others, and the
+// warnings are saved with the turn and shown after its narration without
+// blocking play.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+const userId = 'user-c';
+const npcId = 'npc-c';
+
+Map<String, dynamic> warning(Object? problem) => {
+      'type': 'continuity_warning',
+      'updates': {'problem': problem},
+      'reason': 'The player has no rope.',
+    };
+
+Map<String, dynamic> change(String character, String type,
+        {int? amount, String? condition}) =>
+    {
+      'type': 'mechanical_change',
+      'updates': {
+        'character': character,
+        'change': type,
+        if (amount != null) 'amount': amount,
+        if (condition != null) 'condition': condition,
+      },
+      'reason': 'The story says so.',
+    };
+
+String reply(String narration, [List<Object?> proposals = const []]) =>
+    jsonEncode({'narration': narration, 'proposals': proposals});
+
+MechanicalState hp(int current, int maximum,
+        {List<String> conditions = const []}) =>
+    MechanicalState.validate({
+      'hit_points_current': current,
+      'hit_points_maximum': maximum,
+      'conditions': conditions,
+    });
+
+Turn turnWith(List<Map<String, dynamic>> proposals) => Turn.validate({
+      'campaign_id': campaignId,
+      'player_input': 'climb',
+      'narration': 'You climb.',
+      'proposed_updates': proposals,
+    });
+
+MechanicalCharacter ari(MechanicalState state) =>
+    MechanicalCharacter(characterId: userId, name: 'Ari', state: state);
+
+MechanicalCharacter edrin(MechanicalState state) =>
+    MechanicalCharacter(characterId: npcId, name: 'Edrin', state: state);
+
+void main() {
+  group('engine', () {
+    MechanicalResult mechanics(Turn turn, {MechanicalState? player}) =>
+        applyMechanicalProposals(turn, {
+          MechanicalTarget.player: ari(player ?? hp(10, 10)),
+          MechanicalTarget.npc: edrin(hp(8, 8)),
+        });
+
+    test('a turn with nothing to note has no warnings', () {
+      final turn = turnWith(const []);
+
+      final result =
+          continuityWarnings(turn, player: ari(hp(10, 10)), mechanics: null);
+
+      expect(result.warnings, isEmpty);
+      expect(result.rejected, isEmpty);
+    });
+
+    test('a player at 0 hit points who acts is noted', () {
+      final turn = turnWith(const []);
+
+      final result = continuityWarnings(turn, player: ari(hp(0, 10)));
+
+      expect(result.warnings, [
+        const ContinuityWarning('Ari is at 0 hit points, but acted this turn.',
+            source: WarningSource.engine),
+      ]);
+    });
+
+    test('a player healed in the same turn is not noted', () {
+      final turn = turnWith([change('player', 'healing', amount: 3)]);
+
+      final result = continuityWarnings(turn,
+          player: ari(hp(0, 10)),
+          mechanics: mechanics(turn, player: hp(0, 10)));
+
+      expect(result.warnings, isEmpty);
+    });
+
+    test('a player with no hit points recorded is not noted', () {
+      final result = continuityWarnings(turnWith(const []),
+          player: ari(MechanicalState.validate(const {})));
+
+      expect(result.warnings, isEmpty);
+    });
+
+    test('removing a condition a character does not have is noted', () {
+      final turn = turnWith([
+        change('npc', 'condition_removed', condition: 'Poisoned'),
+        change('player', 'condition_added', condition: 'prone'),
+      ]);
+
+      final applied = mechanics(turn);
+      final result =
+          continuityWarnings(turn, player: ari(hp(10, 10)), mechanics: applied);
+
+      expect(applied.missingConditions,
+          [(target: MechanicalTarget.npc, condition: 'poisoned')]);
+      expect(result.warnings, [
+        const ContinuityWarning(
+            'The story said Edrin is no longer poisoned, '
+            'but Edrin was not poisoned.',
+            source: WarningSource.engine),
+      ]);
+    });
+
+    test('the model\'s warnings are kept, trimmed', () {
+      final result = continuityWarnings(turnWith([
+        warning('  Ari has no rope to climb with. '),
+        {
+          'type': 'npc_state',
+          'updates': {
+            'goals': ['Wait'],
+          },
+        },
+      ]));
+
+      expect(result.warnings, [
+        const ContinuityWarning('Ari has no rope to climb with.',
+            source: WarningSource.model),
+      ]);
+      expect(result.rejected, isEmpty);
+    });
+
+    test('a warning the engine cannot use is refused', () {
+      final proposals = [
+        warning(''),
+        warning('   '),
+        warning('x' * (maxWarningLength + 1)),
+        warning(7),
+        {
+          ...warning('Ari is in two places.'),
+          'updates': {'problem': 'Ari is in two places.', 'severity': 'high'},
+        },
+        {...warning('none'), 'updates': <String, dynamic>{}},
+        warning('Ari has no rope.'),
+        warning('ari has no rope.'),
+      ];
+
+      final result = continuityWarnings(turnWith(proposals));
+
+      expect([for (final warning in result.warnings) warning.message],
+          ['Ari has no rope.']);
+      expect(result.rejected, hasLength(proposals.length - 1));
+      for (final rejected in result.rejected) {
+        expect(rejected.problem, isNotEmpty);
+      }
+    });
+
+    test('the model reports at most a few a turn', () {
+      final result = continuityWarnings(turnWith([
+        for (var i = 0; i < maxModelWarnings + 2; i++) warning('Problem $i.'),
+      ]));
+
+      expect(result.warnings, hasLength(maxModelWarnings));
+      expect(result.rejected, hasLength(2));
+    });
+
+    test('a warning is saved as an outcome that changes nothing', () {
+      final outcome = const ContinuityWarning('Ari has no rope.',
+              source: WarningSource.model)
+          .outcome();
+
+      expect(outcome.kind, continuityOutcomeKind);
+      expect(outcome.authoritative, isFalse);
+      expect(
+          outcome.payload, {'message': 'Ari has no rope.', 'source': 'model'});
+    });
+
+    test('saved warnings are read back, skipping what cannot be read', () {
+      expect(
+          savedWarnings([
+            {
+              'kind': continuityOutcomeKind,
+              'payload': {'message': 'Ari has no rope.'},
+            },
+            {
+              'kind': 'check',
+              'payload': {'message': 'Not a warning.'},
+            },
+            {'kind': continuityOutcomeKind, 'payload': 'damaged'},
+            {
+              'kind': continuityOutcomeKind,
+              'payload': {'message': '  '},
+            },
+            'damaged',
+          ]),
+          ['Ari has no rope.']);
+      expect(savedWarnings(null), isEmpty);
+      expect(savedWarnings('x'), isEmpty);
+    });
+
+    test('the instructions describe the warning proposal', () {
+      expect(continuityContract, contains('"type": "continuity_warning"'));
+    });
+  });
+
+  group('a direct turn', () {
+    late MemoryDatabase database;
+    late LocalTurnStore store;
+    late EngineStateStore state;
+    late List<Map<String, dynamic>> requests;
+
+    setUp(() async {
+      database = MemoryDatabase();
+      store = LocalTurnStore(database, recapLabel: 'Recap');
+      state = EngineStateStore(database);
+      requests = [];
+      await saveCampaignRows(database, campaignId);
+    });
+
+    DirectTurnProvider direct(List<String> replies, {bool checks = false}) {
+      var next = 0;
+      return DirectTurnProvider(
+        store: store,
+        sx5: Sx5Loader(sourceUrl: ''),
+        narrativeChecks: checks,
+        openRouter: OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-test'),
+          httpClient: MockClient.streaming((request, body) async {
+            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>);
+            return sseResponse(
+                [openRouterDelta(replies[next++]), openRouterDone]);
+          }),
+        ),
+      );
+    }
+
+    Future<(List<String>, TurnTrace)> play(TurnProvider provider, String input,
+        {String turnId = 't1'}) async {
+      final trace = TurnTrace('r');
+      final outcomes = <String>[];
+      await for (final event in provider.stream(trace,
+          campaignId: campaignId, playerInput: input, turnId: turnId)) {
+        if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
+      }
+      return (outcomes, trace);
+    }
+
+    String system(int request) =>
+        ((requests[request]['messages'] as List).first as Map)['content']
+            as String;
+
+    test('asks the model to report contradictions', () async {
+      await play(direct([reply('You wait.')]), 'wait');
+
+      expect(system(0), contains(continuityContract));
+    });
+
+    test('saves the warnings with the turn and does not block it', () async {
+      await state.saveMechanicalState(campaignId, userId, hp(0, 12));
+      final provider = direct([
+        reply('You cannot find a rope.', [
+          warning('Ari has no rope to climb with.'),
+          warning(''),
+          change('npc', 'condition_removed', condition: 'blinded'),
+        ]),
+      ]);
+
+      final (_, trace) = await play(provider, 'climb the rope');
+
+      final turns = await provider.loadTurns(campaignId);
+      expect(turns.single.narration, 'You cannot find a rope.');
+      expect(turns.single.warnings, [
+        'Ari is at 0 hit points, but acted this turn.',
+        'The story said Edrin is no longer blinded, '
+            'but Edrin was not blinded.',
+        'Ari has no rope to climb with.',
+      ]);
+      expect(trace.continuityWarnings, 3);
+      expect(trace.continuityWarningsRejected, 1);
+      final outcomes =
+          database.tables['turns']!.values.single['outcomes'] as List<dynamic>;
+      expect(
+          [for (final outcome in outcomes) (outcome as Map)['authoritative']],
+          everyElement(isFalse));
+      // A warning is not a state update.
+      expect(database.tables['turns']!.values.single['applied_update_ids'],
+          isEmpty);
+    });
+
+    test('keeps a check\'s outcomes beside the warnings', () async {
+      final provider = direct([
+        '{"check": {"kind": "ability", "ability": "strength", '
+            '"difficulty": "easy"}}',
+        reply('You heave.', [warning('Ari already broke the door.')]),
+      ], checks: true);
+
+      await play(provider, 'break the door');
+
+      final turn = (await provider.loadTurns(campaignId)).single;
+      expect(turn.checks, hasLength(1));
+      expect(turn.warnings, ['Ari already broke the door.']);
+      final kinds = [
+        for (final outcome in database
+            .tables['turns']!.values.single['outcomes'] as List<dynamic>)
+          (outcome as Map)['kind']
+      ];
+      expect(kinds, contains(continuityOutcomeKind));
+      expect(kinds.where((kind) => kind != continuityOutcomeKind), isNotEmpty);
+    });
+
+    test('a turn with nothing to note saves no outcomes', () async {
+      final (_, trace) = await play(direct([reply('You wait.')]), 'wait');
+
+      expect(database.tables['turns']!.values.single.containsKey('outcomes'),
+          isFalse);
+      expect(trace.continuityWarnings, 0);
+    });
+  });
+
+  group('conversation screen', () {
+    testWidgets('shows a warning after the narration it belongs to',
+        (tester) async {
+      final provider = FakeTurnProvider(turns: [
+        const TurnRecord(
+            id: 't1',
+            playerInput: 'climb the rope',
+            narration: 'You cannot find a rope.',
+            warnings: ['Ari has no rope to climb with.']),
+        const TurnRecord(id: 't2', playerInput: 'look', narration: 'Dark.'),
+      ]);
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('continuity-warning')), findsOneWidget);
+      expect(find.byIcon(Icons.warning_amber_outlined), findsOneWidget);
+      final narration = tester.getTopLeft(find.text('You cannot find a rope.'));
+      final shown =
+          tester.getTopLeft(find.text('Ari has no rope to climb with.'));
+      final next = tester.getTopLeft(find.text('look'));
+      expect(narration.dy, lessThan(shown.dy));
+      expect(shown.dy, lessThan(next.dy));
+      // Play goes on.
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    test('a cached warning keeps its kind', () {
+      const message = ConversationMessage(
+          text: 'Ari has no rope.', isPlayer: false, isWarning: true);
+
+      final read = ConversationMessage.fromJson(message.toJson());
+
+      expect(read.isWarning, isTrue);
+      expect(read.isCheck, isFalse);
+      expect(
+          const ConversationMessage(text: 'x', isPlayer: true)
+              .toJson()
+              .containsKey('warning'),
+          isFalse);
+    });
+  });
+}

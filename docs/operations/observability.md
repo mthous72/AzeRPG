@@ -132,6 +132,8 @@ One per turn, in every provider mode, logged when the turn ends.
 | `beat_proposals_rejected` | How many of the model's beat proposals the engine refused. The turn is saved all the same. |
 | `facts_recorded` | How many memory, relationship and world fact proposals the engine applied. Always 0 in backend and offline mode. |
 | `fact_proposals_rejected` | How many of the model's fact proposals the engine refused. The turn is saved all the same. |
+| `continuity_warnings` | How many continuity warnings the turn was saved with, the engine's and the model's. Always 0 in backend and offline mode. |
+| `continuity_warnings_rejected` | How many of the model's continuity warnings the engine refused. |
 | `check_rolled` | `true` when a narrative check was rolled for the turn. Always `false` in backend and offline mode. |
 | `check_decision_unreadable` | `true` when the model's answer on whether a check is needed could not be read. The turn is then played without a check. |
 | `mechanical_applied` | How many hit point and condition changes the engine applied. Always 0 in backend and offline mode. |

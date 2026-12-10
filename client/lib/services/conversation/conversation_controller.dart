@@ -222,6 +222,8 @@ class ConversationController extends ChangeNotifier {
           ConversationMessage(text: check, isPlayer: false, isCheck: true),
         if (turn.narration.isNotEmpty)
           ConversationMessage(text: turn.narration, isPlayer: false),
+        for (final warning in turn.warnings)
+          ConversationMessage(text: warning, isPlayer: false, isWarning: true),
       ],
     ];
   }

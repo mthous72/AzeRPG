@@ -91,6 +91,12 @@ class TurnTrace {
   /// How many of the model's fact proposals the engine refused.
   int factProposalsRejected = 0;
 
+  /// How many continuity warnings the turn was saved with.
+  int continuityWarnings = 0;
+
+  /// How many of the model's continuity warnings the engine refused.
+  int continuityWarningsRejected = 0;
+
   /// Whether a narrative check was rolled for the turn.
   bool checkRolled = false;
 
