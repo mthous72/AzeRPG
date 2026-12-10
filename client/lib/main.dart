@@ -9,15 +9,19 @@ import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/openrouter_settings_page.dart';
 import 'screens/resume_campaign_page.dart';
+import 'services/app_build.dart';
 import 'services/app_services.dart';
+import 'services/bundled_licenses.dart';
 import 'services/crash/crash_reports.dart';
 import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
+import 'theme/closed_books.dart';
 import 'theme/storybook_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerBundledLicenses();
   await startApp();
 }
 
@@ -216,46 +220,120 @@ class CampaignsPage extends StatelessWidget {
     ));
   }
 
+  void _openCredits(BuildContext context) {
+    showLicensePage(
+      context: context,
+      applicationName: appTitle,
+      applicationVersion: appVersionLabel(),
+      applicationLegalese: 'Fonts and artwork: see their licenses below.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(appTitle)),
-      body: SingleChildScrollView(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FilledButton(
-                onPressed: () => _openCampaignSettings(context),
-                child: const Text('Campaign settings'),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => _openNewCampaign(context),
-                child: const Text('New campaign'),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => _openResume(context),
-                child: const Text('Resume campaign'),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).pushNamed('/settings'),
-                child: const Text('OpenRouter settings'),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => _openCrashReports(context),
-                child: const Text('Crash reports'),
-              ),
-              TextButton(
-                onPressed: () => _openTurnEvents(context),
-                child: const Text('Turn events'),
-              ),
-            ],
+    // The main actions first, then the support screens, quieter, under Tools.
+    final actions = [
+      FilledButton.icon(
+        onPressed: () => _openNewCampaign(context),
+        icon: const Icon(Icons.auto_stories_outlined),
+        label: const Text('New campaign'),
+      ),
+      FilledButton.icon(
+        onPressed: () => _openResume(context),
+        icon: const Icon(Icons.bookmark_outline),
+        label: const Text('Resume campaign'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => _openCampaignSettings(context),
+        icon: const Icon(Icons.tune),
+        label: const Text('Campaign settings'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).pushNamed('/settings'),
+        icon: const Icon(Icons.key_outlined),
+        label: const Text('OpenRouter settings'),
+      ),
+    ];
+    return ClosedBooks(
+      title: appTitle,
+      menu: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _MenuGrid(children: actions),
+          const SizedBox(height: StorybookSpacing.small),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _ToolsMenu(entries: [
+              ('Crash reports', () => _openCrashReports(context)),
+              ('Turn events', () => _openTurnEvents(context)),
+              ('Credits and licenses', () => _openCredits(context)),
+            ]),
           ),
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The main actions in one column, or two when the card is wide enough.
+class _MenuGrid extends StatelessWidget {
+  const _MenuGrid({required this.children});
+
+  final List<Widget> children;
+
+  static const double _twoColumnsWidth = 440;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      const gap = StorybookSpacing.small;
+      final columns = constraints.maxWidth >= _twoColumnsWidth ? 2 : 1;
+      final rows = [
+        for (var i = 0; i < children.length; i += columns)
+          children.sublist(i, (i + columns).clamp(0, children.length)),
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, row) in rows.indexed) ...[
+            if (index > 0) const SizedBox(height: gap),
+            Row(children: [
+              for (final (column, button) in row.indexed) ...[
+                if (column > 0) const SizedBox(width: gap),
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: button,
+                  ),
+                ),
+              ],
+            ]),
+          ],
+        ],
+      );
+    });
+  }
+}
+
+/// The support screens, behind one quiet "Tools" button.
+class _ToolsMenu extends StatelessWidget {
+  const _ToolsMenu({required this.entries});
+
+  final List<(String, VoidCallback)> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      menuChildren: [
+        for (final (label, onPressed) in entries)
+          MenuItemButton(onPressed: onPressed, child: Text(label)),
+      ],
+      builder: (context, controller, _) => TextButton.icon(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+        icon: const Icon(Icons.handyman_outlined),
+        label: const Text('Tools'),
       ),
     );
   }

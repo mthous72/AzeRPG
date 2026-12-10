@@ -163,6 +163,8 @@ if ($Release -and -not $script:failed) {
     $sha = (git -C $repo rev-parse --verify "$Ref^{commit}").Trim()
     $short = $sha.Substring(0, 7)
     $modeDefine = "--dart-define=AZERPG_PROVIDER_MODE=$ProviderMode"
+    # The commit, shown on the Credits and licenses screen so a pilot can report the build (#371).
+    $buildDefine = "--dart-define=AZERPG_BUILD=$short"
     # Names an artifact: the commit's short hash, marked when it is the offline test build.
     $tag = if ($ProviderMode -eq 'offline') { "offline-$short" } else { $short }
     $artifacts = Join-Path $BuildRoot 'artifacts'
@@ -221,7 +223,7 @@ if ($Release -and -not $script:failed) {
     try {
         $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
         Invoke-Step 'Windows release build' {
-            Invoke-Native flutter build windows --release $modeDefine
+            Invoke-Native flutter build windows --release $modeDefine $buildDefine
             # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
             # starts on a PC that does not have it installed.
             foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
@@ -278,13 +280,13 @@ if ($Release -and -not $script:failed) {
                 }
             }
             Invoke-Step 'Android app bundle' {
-                Invoke-Native flutter build appbundle --release $modeDefine $buildNumberArg
+                Invoke-Native flutter build appbundle --release $modeDefine $buildDefine $buildNumberArg
                 $aab = Join-Path $artifacts "azerpg-android-$tag.aab"
                 Copy-Item 'build\app\outputs\bundle\release\app-release.aab' $aab -Force
                 "$aab (build $BuildNumber)"
             }
             Invoke-Step 'Android release APK' {
-                Invoke-Native flutter build apk --release $modeDefine $buildNumberArg
+                Invoke-Native flutter build apk --release $modeDefine $buildDefine $buildNumberArg
                 $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
                 Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
                 "$apk (build $BuildNumber)"
@@ -314,7 +316,7 @@ if ($Release -and -not $script:failed) {
     else {
         Invoke-Step 'Linux release build (WSL)' {
             Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
-            Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode
+            Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode $short
             Join-Path $artifacts "azerpg-linux-$tag.tar.gz"
         }
     }

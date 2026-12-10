@@ -3,6 +3,7 @@
 // the M7 budget.
 import 'dart:io';
 
+import 'package:azerpg_client/theme/closed_books.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,6 +35,17 @@ void main() {
   test('every frame piece is declared and ships at every density', () {
     expect(BookArt.all, hasLength(13));
     for (final asset in BookArt.all) {
+      expect(declared, contains(asset),
+          reason: '$asset is not listed under assets: in pubspec.yaml');
+      for (final density in _densities) {
+        final path = _atDensity(asset, density);
+        expect(File(path).existsSync(), isTrue, reason: '$path is missing');
+      }
+    }
+  });
+
+  test('every closed book the menu draws is declared at every density', () {
+    for (final asset in ClosedBookArt.all) {
       expect(declared, contains(asset),
           reason: '$asset is not listed under assets: in pubspec.yaml');
       for (final density in _densities) {

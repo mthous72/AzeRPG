@@ -36,9 +36,15 @@ flutter:
   assets:
     - assets/fonts/im_fell_english/OFL.txt
     - assets/fonts/spectral/OFL.txt
+    # Credited in the app's license page (#371).
+    - assets/credits/art.txt
     # The open-book frame (#335). 2.0x/ and 3.0x/ variants are picked up
     # automatically. Placement: docs/art/README.md. Covers are declared by
     # the screens that draw them (#337, #338).
+    # The main menu's closed books (#337).
+    - assets/images/book/cover-oxblood-closed.webp
+    - assets/images/book/campaign-green.webp
+    - assets/images/book/campaign-brown.webp
     - assets/images/book/desk-walnut.webp
     - assets/images/book/page-fill.webp
     - assets/images/book/frame-nw.webp

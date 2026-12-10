@@ -1,0 +1,154 @@
+// The main menu on closed books (#337) and its Credits and licenses entry
+// (#371).
+import 'package:azerpg_client/main.dart';
+import 'package:azerpg_client/services/app_build.dart';
+import 'package:azerpg_client/theme/closed_books.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/memory_database.dart';
+
+const _mainActions = [
+  'New campaign',
+  'Resume campaign',
+  'Campaign settings',
+  'OpenRouter settings',
+];
+
+const _tools = ['Crash reports', 'Turn events', 'Credits and licenses'];
+
+const _sizes = {
+  'phone portrait': Size(412, 915),
+  'small phone portrait': Size(320, 568),
+  'phone landscape': Size(915, 412),
+  'small window': Size(800, 600),
+  'wide window': Size(1920, 1080),
+  '4K window': Size(3840, 2160),
+};
+
+Future<void> _pumpMenu(WidgetTester tester, Size size,
+    {double textScale = 1}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('ClosedBooksGeometry', () {
+    for (final MapEntry(key: name, value: size) in _sizes.entries) {
+      test('keeps the books, title and card on screen: $name', () {
+        final screen = Offset.zero & size;
+        final geometry = ClosedBooksGeometry.of(screen);
+
+        for (final rect in [geometry.oxblood, geometry.title, geometry.card]) {
+          expect(screen.intersect(rect), rect, reason: '$rect off $screen');
+        }
+        expect(geometry.card.height, greaterThanOrEqualTo(150));
+        expect(geometry.card.width, greaterThanOrEqualTo(220));
+        expect(geometry.card.width,
+            lessThanOrEqualTo(ClosedBooksGeometry.maxCardWidth + 0.01));
+        // The title sits on the top cover, above the card.
+        expect(geometry.oxblood.contains(geometry.title.center), isTrue);
+        expect(geometry.title.bottom, lessThanOrEqualTo(geometry.card.top));
+      });
+    }
+
+    test('a window lays the books side by side; a phone fills with one', () {
+      expect(ClosedBooksGeometry.of(Offset.zero & const Size(1280, 800)).wide,
+          isTrue);
+      expect(ClosedBooksGeometry.of(Offset.zero & const Size(915, 412)).wide,
+          isTrue);
+      final phone = ClosedBooksGeometry.of(Offset.zero & const Size(412, 915));
+      expect(phone.wide, isFalse);
+      expect(phone.oxblood.width, greaterThan(412 * 0.9));
+    });
+  });
+
+  group('CampaignsPage', () {
+    for (final MapEntry(key: name, value: size) in _sizes.entries) {
+      testWidgets('every action is a 48-pixel button: $name', (tester) async {
+        await _pumpMenu(tester, size);
+
+        expect(tester.takeException(), isNull);
+        for (final label in [..._mainActions, 'Tools']) {
+          final button = find.ancestor(
+              of: find.text(label),
+              matching: find.bySubtype<ButtonStyleButton>());
+          expect(button, findsOneWidget, reason: label);
+          final rect = tester.getRect(button);
+          expect(rect.height, greaterThanOrEqualTo(48 - 0.01), reason: label);
+          expect((Offset.zero & size).contains(rect.center), isTrue,
+              reason: '$label at $rect');
+        }
+      });
+    }
+
+    testWidgets('large text scrolls the card, not the screen', (tester) async {
+      await _pumpMenu(tester, const Size(412, 915), textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      for (final label in [..._mainActions, 'Tools']) {
+        await tester.scrollUntilVisible(find.text(label), 100,
+            scrollable: find.byType(Scrollable).first);
+        expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+      }
+    });
+
+    testWidgets('the title on the cover names the screen', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpMenu(tester, const Size(1280, 800));
+
+      expect(tester.getSemantics(find.text(appTitle)),
+          matchesSemantics(label: appTitle, isHeader: true, namesRoute: true));
+      // The art is decoration: no image is announced.
+      expect(find.bySemanticsLabel(RegExp('book|desk', caseSensitive: false)),
+          findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('Tools holds the support screens and the credits',
+        (tester) async {
+      await _pumpMenu(tester, const Size(1280, 800));
+      for (final label in _tools) {
+        expect(find.text(label), findsNothing);
+      }
+
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+
+      for (final label in _tools) {
+        expect(find.text(label), findsOneWidget);
+      }
+    });
+
+    testWidgets('Credits and licenses shows the app and its version',
+        (tester) async {
+      await _pumpMenu(tester, const Size(1280, 800));
+
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Credits and licenses'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(find.text(appVersionLabel()), findsOneWidget);
+    });
+
+    testWidgets('candlelight tints the books but not the menu', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await _pumpMenu(tester, const Size(1280, 800));
+
+      expect(find.byType(ColorFiltered), findsOneWidget);
+      expect(
+          find.ancestor(
+              of: find.text('New campaign'),
+              matching: find.byType(ColorFiltered)),
+          findsNothing);
+    });
+  });
+}
