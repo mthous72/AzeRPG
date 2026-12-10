@@ -149,6 +149,7 @@ In backend mode, a failure the backend reported in the stream keeps the backend'
 | `turn_invalid` | Offline or direct mode: the engine refused the turn itself, such as an empty action. Nothing was saved. |
 | `outline_invalid_reply` | Direct mode: the model's reply was not a usable outline (not in the format, the wrong number of acts, scenes or beats, or director notes in a player summary). Nothing was saved; asking again can succeed. |
 | `outline_request_invalid` | Offline or direct mode: the outline parameters were refused, such as an empty brief. Nothing was sent. |
+| `outline_edit_refused` | Offline or direct mode: a beat could not be split, replaced or moved as asked, such as a beat that is finished. Nothing was saved. |
 | `turn_conflict` | 409: the action conflicts with a saved turn. |
 | `server_unavailable` | 503: for example, the SX-5 framework or the provider is not configured. |
 | `server_error` | Any other HTTP error from the campaign server. |

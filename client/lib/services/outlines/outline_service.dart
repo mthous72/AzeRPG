@@ -25,6 +25,10 @@ class OutlineException implements Exception {
   /// What was asked for is not acceptable, such as an empty brief.
   static const requestInvalid = 'outline_request_invalid';
 
+  /// The beat may not be changed in the way asked, such as moving a beat
+  /// that is finished.
+  static const editRefused = 'outline_edit_refused';
+
   final String message;
   final String code;
 
@@ -68,6 +72,11 @@ class OutlineService {
 
   /// Recorded as the reason for an edit to a beat.
   static const beatEditedReason = 'Beat edited by the player.';
+
+  /// Recorded as the reasons for the changes to an outline's shape.
+  static const beatSplitReason = 'Beat split by the player.';
+  static const beatReplacedReason = 'Beat replaced by the player.';
+  static const beatMovedReason = 'Beat moved by the player.';
 
   /// Recorded as the source of a review and of the beat it starts.
   static const reviewSource = 'review';
@@ -193,6 +202,120 @@ class OutlineService {
     }
     await _state.saveOutline(edited);
     return edited;
+  }
+
+  /// Splits part of beat [beatId] of outline [version] off into a new
+  /// planned beat, [title] with [objective], that follows it in its scene.
+  ///
+  /// Like [replaceBeat] and [moveBeat], this saves the result as the
+  /// campaign's next outline version and leaves [version] as it was. The
+  /// new version has the review status of the one it was made from: made
+  /// from the outline in play, it is the outline in play, and play goes on
+  /// from the same beat.
+  ///
+  /// Throws an [OutlineException]: [OutlineException.outlineNotFound]
+  /// when the outline or the beat is gone, [OutlineException.editRefused]
+  /// when the beat is finished, or [OutlineException.requestInvalid] for
+  /// text that is not acceptable.
+  Future<OutlineDraft> splitBeat(
+    String campaignId,
+    int version,
+    String beatId, {
+    required String title,
+    required String objective,
+    String playerSummary = '',
+  }) =>
+      _reshape(
+          campaignId,
+          version,
+          beatId,
+          (draft, next) => splitOutlineBeat(draft, beatId,
+              title: title.trim(),
+              objective: objective.trim(),
+              playerSummary: playerSummary.trim(),
+              version: next,
+              source: 'user',
+              reason: beatSplitReason,
+              env: env));
+
+  /// Replaces beat [beatId] of outline [version] with a new beat, [title]
+  /// with [objective], in the same place. The old beat is kept, marked as
+  /// replaced. When it was the active beat, the new one is active.
+  ///
+  /// Saved and refused as [splitBeat] is.
+  Future<OutlineDraft> replaceBeat(
+    String campaignId,
+    int version,
+    String beatId, {
+    required String title,
+    required String objective,
+    String playerSummary = '',
+  }) =>
+      _reshape(
+          campaignId,
+          version,
+          beatId,
+          (draft, next) => replaceOutlineBeat(draft, beatId,
+              title: title.trim(),
+              objective: objective.trim(),
+              playerSummary: playerSummary.trim(),
+              version: next,
+              source: 'user',
+              reason: beatReplacedReason,
+              env: env));
+
+  /// Moves the planned beat [beatId] of outline [version] one place in its
+  /// scene: earlier when [earlier], or else later.
+  ///
+  /// Saved and refused as [splitBeat] is; a beat with no planned
+  /// neighbour on that side is refused.
+  Future<OutlineDraft> moveBeat(
+    String campaignId,
+    int version,
+    String beatId, {
+    required bool earlier,
+  }) =>
+      _reshape(
+          campaignId,
+          version,
+          beatId,
+          (draft, next) => moveOutlineBeat(draft, beatId,
+              earlier: earlier,
+              version: next,
+              source: 'user',
+              reason: beatMovedReason,
+              env: env));
+
+  /// Saves what [change] makes of outline [version] as the campaign's
+  /// next version.
+  Future<OutlineDraft> _reshape(
+    String campaignId,
+    int version,
+    String beatId,
+    OutlineDraft Function(OutlineDraft draft, int next) change,
+  ) async {
+    final versions = await _versions(campaignId);
+    final draft =
+        versions.where((stored) => stored.version == version).firstOrNull;
+    if (draft == null || !draft.beats.any((beat) => beat.id == beatId)) {
+      throw const OutlineException(_gone,
+          code: OutlineException.outlineNotFound);
+    }
+    final OutlineDraft changed;
+    try {
+      changed = change(draft, versions.last.version + 1);
+    } on ConflictError {
+      throw const OutlineException(
+          'This beat can no longer be changed that way.',
+          code: OutlineException.editRefused);
+    } on EngineValueError {
+      throw const OutlineException(
+          'Give the new beat a title of at most 200 characters and an '
+          'objective.',
+          code: OutlineException.requestInvalid);
+    }
+    await _state.saveOutline(changed);
+    return changed;
   }
 
   /// Every outline version of [campaignId], oldest first.

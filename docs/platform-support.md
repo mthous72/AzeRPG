@@ -122,6 +122,24 @@ beats that later turns finished are active or planned again. A snapshot taken be
 move an outline holds the latest version only, which was enough then: the approved outline did
 not change between turns.
 
+The player can also change an outline's shape (`client/lib/engine/src/outline_edits.dart`):
+
+- **Split** adds a new planned beat after a beat. The beat itself stays as it is, and the new
+  beat names it as its parent.
+- **Replace** puts a new beat in a beat's place. The old beat is kept with the status
+  `replaced`, and its last transition names the new beat. When the old beat was the active one,
+  the new beat is active and play continues with it.
+- **Move** swaps a planned beat with a planned neighbour in its scene.
+
+A beat that is planned or active can be split or replaced. Only planned beats move, and only
+past other planned beats, so the story already told stays in order; beats do not move between
+scenes. A finished beat is history and cannot be changed. Each of these changes is saved as the
+campaign's next outline version, with its source and reason in the change history, and the
+version it was made from is kept. The new version has the review status of the one it was made
+from: made from the outline in play, it is the outline in play, and play goes on from the same
+beat (or from the new beat that replaced it). An edit to a beat's title and summary still
+changes the version in place.
+
 The outline review screen (`client/lib/screens/outline_review_page.dart`) is where the player
 does this. It opens from a campaign's row in **Resume campaign** and from the play screen's
 **Campaign outline** button, in offline and direct mode. The web build has no outline screen:
@@ -134,6 +152,9 @@ its campaigns are on the backend.
   are never shown.
 - The player can edit a beat's title and summary, approve the outline, or regenerate. Each edit
   and approval is recorded in the outline's change history.
+- Each beat that may be changed has a menu to split it, replace it, or move it earlier or later.
+  The menu offers only what the engine allows for that beat. The result is shown as the new
+  version, with a note that the earlier version is kept.
 - Regenerating saves a new version and keeps the old ones. Approving a version while another is
   in play asks first, because play then continues from the first beat of the new outline.
 - If the outline is gone when the player acts on it (a snapshot was restored, for example), the

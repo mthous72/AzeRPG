@@ -200,6 +200,98 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     });
   }
 
+  /// Shows [changed], a new version made from [from], and says so. A
+  /// version made from the outline in play is the outline in play.
+  void _showReshaped(OutlineDraft from, OutlineDraft changed, String what) {
+    setState(() => _data = CampaignOutlines(
+        latest: changed,
+        approvedVersion: changed.reviewStatus == OutlineReviewStatus.accepted
+            ? changed.version
+            : _data?.approvedVersion));
+    context.showMessage('$what Saved as version ${changed.version}; '
+        'version ${from.version} is kept.');
+  }
+
+  Future<void> _split(OutlineDraft outline, Beat beat) async {
+    final added = await showDialog<_NewBeat>(
+      context: context,
+      builder: (_) => _NewBeatDialog(
+        heading: 'Split beat',
+        note: '"${beat.title}" stays as it is. The new beat follows it in '
+            'the scene.',
+      ),
+    );
+    if (added == null || !mounted) return;
+    await _run('Saving…', () async {
+      final changed = await widget.outlines.splitBeat(
+          widget.campaignId, outline.version, beat.id,
+          title: added.title,
+          objective: added.objective,
+          playerSummary: added.summary);
+      if (!mounted) return;
+      _showReshaped(outline, changed, 'Beat split.');
+    });
+  }
+
+  Future<void> _replace(OutlineDraft outline, Beat beat) async {
+    final added = await showDialog<_NewBeat>(
+      context: context,
+      builder: (_) => _NewBeatDialog(
+        heading: 'Replace beat',
+        note: beat.status == BeatStatus.active
+            ? '"${beat.title}" is the current beat. The new beat takes its '
+                'place, and play continues with it.'
+            : 'The new beat takes the place of "${beat.title}".',
+      ),
+    );
+    if (added == null || !mounted) return;
+    await _run('Saving…', () async {
+      final changed = await widget.outlines.replaceBeat(
+          widget.campaignId, outline.version, beat.id,
+          title: added.title,
+          objective: added.objective,
+          playerSummary: added.summary);
+      if (!mounted) return;
+      _showReshaped(outline, changed, 'Beat replaced.');
+    });
+  }
+
+  Future<void> _move(OutlineDraft outline, Beat beat,
+      {required bool earlier}) async {
+    await _run('Saving…', () async {
+      final changed = await widget.outlines.moveBeat(
+          widget.campaignId, outline.version, beat.id,
+          earlier: earlier);
+      if (!mounted) return;
+      _showReshaped(outline, changed, 'Beat moved.');
+    });
+  }
+
+  /// The menu of what may be done to the shape of [beat], or null when
+  /// nothing may.
+  Widget? _beatMenu(OutlineDraft outline, Beat beat, bool busy) {
+    final edits = beatEdits(outline, beat.id);
+    final actions = <String, VoidCallback>{
+      if (edits.split) 'Split': () => _split(outline, beat),
+      if (edits.replace) 'Replace': () => _replace(outline, beat),
+      if (edits.moveEarlier)
+        'Move earlier': () => _move(outline, beat, earlier: true),
+      if (edits.moveLater)
+        'Move later': () => _move(outline, beat, earlier: false),
+    };
+    if (actions.isEmpty) return null;
+    return PopupMenuButton<String>(
+      key: Key('beat-menu-${beat.id}'),
+      tooltip: 'More for ${beat.title}',
+      enabled: !busy,
+      onSelected: (chosen) => actions[chosen]?.call(),
+      itemBuilder: (_) => [
+        for (final label in actions.keys)
+          PopupMenuItem(value: label, child: Text(label)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final latest = _data?.latest;
@@ -384,11 +476,14 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
                 if (beat.playerSummary.trim().isNotEmpty) beat.playerSummary,
                 'Objective: ${beat.objective}',
               ].join('\n')),
-              trailing: IconButton(
-                tooltip: 'Edit ${beat.title}',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: busy ? null : () => _edit(outline, beat),
-              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                  tooltip: 'Edit ${beat.title}',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: busy ? null : () => _edit(outline, beat),
+                ),
+                if (_beatMenu(outline, beat, busy) case final menu?) menu,
+              ]),
             ),
         ],
       ],
@@ -405,6 +500,94 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       ]),
     ]);
   }
+}
+
+/// The text of a beat to add.
+typedef _NewBeat = ({String title, String objective, String summary});
+
+/// Asks for the text of a new beat. Pops it, or null when cancelled.
+class _NewBeatDialog extends StatefulWidget {
+  const _NewBeatDialog({required this.heading, required this.note});
+
+  final String heading;
+  final String note;
+
+  @override
+  State<_NewBeatDialog> createState() => _NewBeatDialogState();
+}
+
+class _NewBeatDialogState extends State<_NewBeatDialog> {
+  final _title = TextEditingController();
+  final _objective = TextEditingController();
+  final _summary = TextEditingController();
+  String? _titleError;
+  String? _objectiveError;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _objective.dispose();
+    _summary.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final title = _title.text.trim();
+    final objective = _objective.text.trim();
+    if (title.isEmpty || objective.isEmpty) {
+      setState(() {
+        _titleError = title.isEmpty ? 'Give the beat a title.' : null;
+        _objectiveError =
+            objective.isEmpty ? 'Say what the beat is for.' : null;
+      });
+      return;
+    }
+    Navigator.of(context).pop(
+        (title: title, objective: objective, summary: _summary.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.heading),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(widget.note, key: const Key('new-beat-note')),
+              TextField(
+                key: const Key('new-beat-title'),
+                controller: _title,
+                maxLength: 200,
+                decoration: InputDecoration(
+                    labelText: 'Title of the new beat', errorText: _titleError),
+              ),
+              TextField(
+                key: const Key('new-beat-objective'),
+                controller: _objective,
+                maxLines: 2,
+                decoration: InputDecoration(
+                    labelText: 'Objective',
+                    helperText: 'What the beat is for.',
+                    errorText: _objectiveError),
+              ),
+              TextField(
+                key: const Key('new-beat-summary'),
+                controller: _summary,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                    labelText: 'Summary (optional)',
+                    helperText: 'What you may be told about this beat.'),
+              ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel')),
+          FilledButton(onPressed: _save, child: const Text('Save')),
+        ],
+      );
 }
 
 /// Edits a beat's title and what the player may be told of it. Pops the
