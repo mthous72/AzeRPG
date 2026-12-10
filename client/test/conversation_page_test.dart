@@ -5,6 +5,7 @@ import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/local_recap.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 
 import 'support/fakes.dart';
@@ -53,7 +54,7 @@ class _RestartProvider extends FakeTurnProvider {
 
   @override
   Future<String> loadRecap(String campaignId) async =>
-      persisted ? 'Recovered recap' : '';
+      persisted ? 'Recap: Recovered recap' : '';
 
   @override
   Stream<TurnEvent> play(String playerInput, String? turnId) async* {
@@ -196,7 +197,7 @@ void main() {
   testWidgets('loads cached history read-only while offline', (tester) async {
     final storage = MemoryStorage();
     storage.values['campaign_history_campaign'] =
-        '{"messages":[{"text":"Saved turn","player":false}],"recap":"Saved recap"}';
+        '{"messages":[{"text":"Saved turn","player":false}],"recap":"Recap: Saved recap"}';
     final provider = RecoveryProvider(offline: true);
     await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
@@ -269,7 +270,7 @@ void main() {
               playerInput: 'look',
               narration: 'Saved narration')
         ],
-        recap: 'Saved recap',
+        recap: 'Recap: Saved recap',
       ).client,
       cache: SecureStorageCacheStore(storage),
     )));
@@ -312,5 +313,53 @@ void main() {
     expect(find.text('Recovered after restart'), findsOneWidget);
     expect(find.text('Recap: Recovered recap'), findsOneWidget);
     expect(find.textContaining('interrupted'), findsNothing);
+  });
+
+  group('the recap line shows its label once (#387)', () {
+    final turns = [
+      {
+        'sequence': 1,
+        'player_input': 'look around',
+        'narration': 'A quiet road.',
+      },
+      {
+        'sequence': 2,
+        'player_input': 'walk north',
+        'narration': 'The gate looms.',
+      },
+    ];
+
+    Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (mode, label) in [
+      (ProviderMode.direct, 'Recap'),
+      (ProviderMode.offline, 'Offline recap'),
+    ]) {
+      testWidgets('in ${mode.name} mode', (tester) async {
+        final recap = LocalRecap.build(turns, label: label);
+        await open(tester, FakeTurnProvider(recap: recap, mode: mode));
+
+        final shown = tester.widget<Text>(find.byKey(const Key('recap'))).data!;
+        expect(shown, recap);
+        expect(shown, startsWith('$label: 2 turns recorded.'));
+        expect(RegExp('[Rr]ecap:').allMatches(shown), hasLength(1));
+      });
+    }
+
+    testWidgets('with no turns played', (tester) async {
+      await open(tester, FakeTurnProvider(recap: LocalRecap.empty));
+
+      expect(tester.widget<Text>(find.byKey(const Key('recap'))).data,
+          'No turns have been played yet.');
+    });
   });
 }

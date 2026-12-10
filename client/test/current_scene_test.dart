@@ -27,7 +27,7 @@ const parameters = <String, dynamic>{
 };
 
 class _SceneFailingProvider extends FakeTurnProvider {
-  _SceneFailingProvider() : super(recap: 'So far.');
+  _SceneFailingProvider() : super(recap: 'Recap: So far.');
 
   @override
   Future<CurrentScene?> loadScene(String campaignId) async =>
@@ -244,7 +244,7 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('current-scene'))).data!;
 
     testWidgets('shows the current scene and objective', (tester) async {
-      final provider = FakeTurnProvider(recap: 'So far.')
+      final provider = FakeTurnProvider(recap: 'Recap: So far.')
         ..scene = const CurrentScene(
             title: 'The Harbour Gate', objective: 'Get past the guard.');
 
@@ -265,7 +265,7 @@ void main() {
     });
 
     testWidgets('a campaign with no outline shows no scene', (tester) async {
-      await open(tester, FakeTurnProvider(recap: 'So far.'));
+      await open(tester, FakeTurnProvider(recap: 'Recap: So far.'));
 
       expect(find.byKey(const Key('current-scene')), findsNothing);
       expect(find.text('Recap: So far.'), findsOneWidget);
@@ -364,7 +364,7 @@ void main() {
 }
 
 class _PlaceFailingProvider extends FakeTurnProvider {
-  _PlaceFailingProvider() : super(recap: 'So far.');
+  _PlaceFailingProvider() : super(recap: 'Recap: So far.');
 
   @override
   Future<String?> loadPlace(String campaignId) async =>
