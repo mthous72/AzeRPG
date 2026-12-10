@@ -62,6 +62,11 @@ an `id`), `applied_update_ids` (those the engine applied: NPC state, beat, mecha
 `created_at`. A turn that
 applies a proposal writes the NPC's `npc_states` row in the same transaction.
 
+A turn played since #347 may also hold `location_id`: the ID of the place it ended at. A turn with
+no move copies the last turn's place, so the campaign's current place is the latest turn's. A
+restore rolls it back with the turn. It needs no schema or bundle change: the turn payload is
+open JSON, and bundles carry it as it is. A turn saved before #347 has no `location_id`.
+
 Every turn played on the device also writes a `journal_entries` row in that transaction: the
 turn's journal entry, which names the turn and the act, scene and beat the campaign was at
 (see [Journal on the device](../platform-support.md#journal-on-the-device)). A turn saved

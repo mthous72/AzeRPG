@@ -8,6 +8,7 @@ import 'continuity_warnings.dart';
 import 'errors.dart';
 import 'location_proposals.dart';
 import 'models.dart';
+import 'move_proposals.dart';
 import 'outline_progress.dart';
 import 'campaign_type.dart';
 import 'play_style.dart';
@@ -247,8 +248,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// know (see `knownPlacesText`), ends the scene context, after the known
 /// facts. [hiddenPlaces], the places the player does not know yet (see
 /// `hiddenPlacesText`), follows the location contract in the engine's
-/// protected instructions, so it never reaches the player's context. All
-/// three are the device's own, like [campaignFacts].
+/// protected instructions, so it never reaches the player's context.
+/// [currentPlace], the place the scene is at (see `currentPlaceText`), goes
+/// just before [knownPlaces], and the model is also told how to propose a
+/// move (see `applyMoveProposals`). All of these are the device's own, like
+/// [campaignFacts].
 ///
 /// With [narrative], the campaign is played with no game mechanics (see
 /// [PlayStyle]): [narrativeInstructions] take the rules layer's place, and
@@ -280,6 +284,7 @@ LoadedCampaignContext loadCampaignContext({
   String storyDetails = '',
   String knownFacts = '',
   bool locations = false,
+  String currentPlace = '',
   String knownPlaces = '',
   String hiddenPlaces = '',
   bool continuity = false,
@@ -302,6 +307,7 @@ LoadedCampaignContext loadCampaignContext({
     if (cast.isNotEmpty) cast,
     if (storyDetails.isNotEmpty) storyDetails,
     if (knownFacts.isNotEmpty) knownFacts,
+    if (locations && currentPlace.isNotEmpty) currentPlace,
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
   ].join('\n');
   final instructions = ProtectedInstructions(
@@ -316,6 +322,7 @@ LoadedCampaignContext loadCampaignContext({
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
       if (locations) locationContract,
+      if (locations) moveContract,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,

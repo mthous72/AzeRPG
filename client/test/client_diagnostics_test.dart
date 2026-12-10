@@ -65,6 +65,9 @@ class _Scripted implements TurnProvider {
   Future<CurrentScene?> loadScene(String campaignId) async => null;
 
   @override
+  Future<String?> loadPlace(String campaignId) async => null;
+
+  @override
   Future<List<String>> loadStatus(String campaignId) async => const [];
 
   @override
@@ -100,6 +103,42 @@ void main() {
       expect(event['attempt'], 1);
       expect(event['retry'], false);
       logs.expectNoContent();
+    });
+
+    test('a turn logs whether it moved, as counts only (#347)', () async {
+      final logs = _Records();
+      final client = TurnStreamClient.withProvider(
+          _Scripted([
+            (trace) {
+              trace.moved = true;
+              trace.moveProposalsRejected = 2;
+              return Stream.value(const TurnEvent.narration(_narration));
+            },
+          ]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
+
+      await _turn(client).drain<void>();
+
+      final event = logs.turn;
+      expect(event['moved'], true);
+      expect(event['move_proposals_rejected'], 2);
+      logs.expectNoContent();
+    });
+
+    test('a turn that does not move logs false and 0', () async {
+      final logs = _Records();
+      final client = TurnStreamClient.withProvider(
+          _Scripted([
+            (_) => Stream.value(const TurnEvent.narration(_narration)),
+          ]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
+
+      await _turn(client).drain<void>();
+
+      expect(logs.turn['moved'], false);
+      expect(logs.turn['move_proposals_rejected'], 0);
     });
 
     test('a retry of the same turn is counted', () async {

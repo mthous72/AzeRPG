@@ -224,6 +224,12 @@ class FakeTurnProvider implements TurnProvider {
   @override
   Future<CurrentScene?> loadScene(String campaignId) async => scene;
 
+  /// The name of the place the campaign is at, or null.
+  String? place;
+
+  @override
+  Future<String?> loadPlace(String campaignId) async => place;
+
   /// The characters' hit points and conditions, one line each.
   List<String> status = const [];
 

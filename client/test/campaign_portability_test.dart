@@ -333,6 +333,21 @@ void main() {
           canonicalJson(contentOf(await exportPhone())));
     });
 
+    test('a turn keeps the place it ended at (#347)', () async {
+      final placeId = '00000000-0000-4000-8000-000000000347';
+      for (final t in phone.tables['turns']!.values) {
+        t['location_id'] = placeId;
+      }
+
+      await importTo(desktop, await exportPhone());
+
+      final turns = await desktop.listCampaignItems('turns', 'c1');
+      expect(turns, hasLength(2));
+      for (final t in turns) {
+        expect(t['location_id'], placeId);
+      }
+    });
+
     test('a device with its own default settings keeps them', () async {
       await desktop.putSetting(defaultCampaignPromptSettingsKey, {'tone': 'x'});
 

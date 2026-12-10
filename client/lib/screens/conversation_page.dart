@@ -343,6 +343,11 @@ class _ConversationPageState extends State<ConversationPage> {
                 Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text('Recap: ${controller.recap}')),
+              if (controller.place case final place?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('Place: $place', key: const Key('current-place')),
+                ),
               if (controller.scene case final scene?)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),

@@ -119,6 +119,14 @@ mentioned. Later prompts list up to 12 places the player knows at the end of the
 and up to 8 hidden places only in the protected engine instructions. Each name is cut to 100
 characters, and each alias and description to 200. Offline turns propose no places.
 
+A direct turn can also say where the scene is now with a `move` proposal
+(`client/lib/engine/src/move_proposals.dart`). It names one known place, or one the same turn
+proposed, and has no other field. The place becomes the current place, and is revealed and marked
+visited. When the place changes, the player sees `Now at: <name>`. The turn row keeps the place it
+ended at, and a turn with no move keeps the last one. Offline turns make no move, but they keep
+the place too. The play screen shows `Place: <name>`, and later prompts start the scene context's
+place list with `Current place: <name>`. A hidden current place is never shown.
+
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character
@@ -470,6 +478,8 @@ direct mode. It reads the local database each time it opens
 - Each turn is one entry: its number, what the player did, what happened, the beat it was
   played on, and a mark when it finished a beat, changed the NPC or rolled a check.
 - A heading names the act and scene where the scene changes.
+- An entry shows `Place: <name>`, the place its turn ended at. It is read from the turn row's
+  `location_id`, and shown only when the player may know the place.
 - A turn saved before this (or by the backend) has no stored entry. The screen tells it from
   the turn itself, in the same words, with no scene or beat. Nothing is written for it.
 - The journal holds only what the player wrote and was shown. `JournalService.load` is the one

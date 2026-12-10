@@ -177,6 +177,8 @@ class TurnStreamClient {
           'location_proposals_rejected': trace.locationProposalsRejected,
           'location_parts_dropped': trace.locationPartsDropped,
           'location_contradictions': trace.locationContradictions,
+          'moved': trace.moved,
+          'move_proposals_rejected': trace.moveProposalsRejected,
           'check_rolled': trace.checkRolled,
           'mechanical_applied': trace.mechanicalApplied,
           'mechanical_rejected': trace.mechanicalRejected,
@@ -199,6 +201,10 @@ class TurnStreamClient {
   /// Where the campaign is in its approved outline, or null.
   Future<CurrentScene?> loadScene(String campaignId) =>
       _provider.loadScene(campaignId);
+
+  /// The name of the place the campaign is at, or null.
+  Future<String?> loadPlace(String campaignId) =>
+      _provider.loadPlace(campaignId);
 
   /// The hit points and conditions worth showing, one line a character.
   Future<List<String>> loadStatus(String campaignId) =>

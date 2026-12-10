@@ -8,6 +8,7 @@ import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
 import 'campaign_opening.dart';
+import 'current_place.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
 
@@ -118,7 +119,9 @@ class DeviceTurnEngine {
   /// ones (see `applyFactProposals`). It lists the places the player knows
   /// in the scene context, and the hidden ones only in the engine's
   /// instructions, and asks the model to propose places (see
-  /// `applyLocationProposals`). With [check], the result of the
+  /// `applyLocationProposals`). The scene context names the current place
+  /// when the player may know it, and the model is asked to propose a move
+  /// when the scene goes elsewhere (see `applyMoveProposals`). With [check], the result of the
   /// turn's narrative check (see [decideCheck]), the prompt ends by telling
   /// the model that the result is final and the narration must follow it.
   /// The engine's instructions also give both characters' hit points and
@@ -151,10 +154,14 @@ class DeviceTurnEngine {
         final npc = await _character(campaign.primaryNpcId);
         final cast = await _cast(campaign.id, [user, npc]);
         final places = await _placeMap(campaign.id);
-        // Until #347 stores where the player is, the place changed last
-        // only orders the lists.
-        final focus =
-            places == null ? null : latestChangedPlaceId(places.locations);
+        // The lists start at the current place; with none, at the place
+        // changed last.
+        final current = latestPlaceId(existing);
+        final focus = places == null
+            ? null
+            : (current != null && places[current] != null
+                ? current
+                : latestChangedPlaceId(places.locations));
         final LoadedCampaignContext context;
         try {
           context = loadCampaignContext(
@@ -191,6 +198,7 @@ class DeviceTurnEngine {
                 await _store.engineState.campaignFacts(campaign.id, env: env),
                 _names([user, npc, for (final other in cast) other.character])),
             locations: true,
+            currentPlace: currentPlaceText(places, current),
             knownPlaces: knownPlacesText(places, focusId: focus),
             hiddenPlaces: hiddenPlacesText(places, focusId: focus),
             continuity: true,
@@ -324,6 +332,11 @@ class DeviceTurnEngine {
   /// position, are saved in the same transaction. A location proposal that
   /// may not be applied is left out, and the turn is still saved.
   ///
+  /// A move proposal makes a known place the current one, revealed and
+  /// visited (see `applyMoveProposals`); the turn is stored with the
+  /// current place under `location_id`, carried from the last turn when it
+  /// does not move.
+  ///
   /// [opening] is the source of a campaign's opening turn (see
   /// `OpeningSource`), or null for a player's turn. An opening has no
   /// player input: the engine is given [openingAction] in its place, and
@@ -373,6 +386,7 @@ class DeviceTurnEngine {
     final advance = await _advance(turn, beatId);
     final (facts, names) = await _facts(campaign, turn);
     final places = await _locations(campaign, turn);
+    final move = await _move(campaign, turn, existing, places);
     // A Narrative campaign keeps its stored hit points and conditions as
     // they are, unused, and warns of none.
     final narrative = await isNarrative(campaign.id);
@@ -397,7 +411,14 @@ class DeviceTurnEngine {
       ...?mechanics?.appliedIds,
       ...facts.appliedIds,
       ...places.appliedIds,
+      ...move.appliedIds,
     ];
+    // The move's version of a place wins: it ran on the places after the
+    // location proposals.
+    final placeRows = {
+      for (final place in places.rows) place.id: place,
+      if (move.place case final place?) place.id: place,
+    };
     final engineRows = <LocalRow>[
       if (npcIds.isNotEmpty)
         EngineStateStore.npcStateRow(
@@ -415,7 +436,7 @@ class DeviceTurnEngine {
           case final entry?)
         entry,
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
-      for (final place in places.rows)
+      for (final place in placeRows.values)
         EngineStateStore.locationRow(campaign.id, place),
     ];
     final engineTurn = <String, dynamic>{
@@ -430,6 +451,7 @@ class DeviceTurnEngine {
         ],
       if (outcomes.isNotEmpty) 'outcomes': outcomes,
       if (opening != null) openingKey: opening,
+      if (move.placeId case final id?) placeKey: id,
     };
     try {
       // A number such as 1e999 reads as infinity, which cannot be stored.
@@ -460,6 +482,8 @@ class DeviceTurnEngine {
     trace.locationProposalsRejected = places.rejected.length;
     trace.locationPartsDropped = places.dropped.length;
     trace.locationContradictions = places.contradictions.length;
+    trace.moved = move.moved;
+    trace.moveProposalsRejected = move.rejected.length;
     trace.continuityWarnings = shownWarnings.length;
     trace.continuityWarningsRejected = warnings.rejected.length;
     return SavedTurn(
@@ -474,8 +498,31 @@ class DeviceTurnEngine {
         for (final rejected in advance?.rejected ?? const []) rejected.problem,
       ],
       factSummaries: facts.summaries(names),
-      placeSummaries: places.summaries,
+      placeSummaries: [...places.summaries, ...move.summaries],
     );
+  }
+
+  /// What [turn]'s move proposals do, on [places], the places after its
+  /// location proposals, from the place the latest of [existing] ended at
+  /// (see `applyMoveProposals`). When the stored places cannot be read the
+  /// campaign has no current place and no move is applied; the turn is
+  /// still saved.
+  Future<MoveChanges> _move(Campaign campaign, Turn turn,
+      List<Map<String, dynamic>> existing, LocationChanges places) async {
+    try {
+      var map = places.map;
+      if (map == null) {
+        final stored = await _store.engineState.locations(campaign.id);
+        map = stored.isEmpty ? null : LocationMap(stored);
+      }
+      return applyMoveProposals(turn,
+          map: map, currentId: latestPlaceId(existing), env: env);
+    } on EngineValueError {
+      // LocationMapError is one.
+      return const MoveChanges();
+    } on TypeError {
+      return const MoveChanges();
+    }
   }
 
   /// The places of [campaignId], checked, for the turn prompt; null when
@@ -880,6 +927,24 @@ class DeviceTurnEngine {
           objective.isEmpty ? position.scene.objective.trim() : objective,
       pacing: await _pacing(campaignId, position),
     );
+  }
+
+  /// The name of the place [campaignId]'s latest turn ended at, or null
+  /// when there is none, the player may not know it, or it cannot be read.
+  /// Like the scene, it is extra.
+  Future<String?> currentPlace(String campaignId) async {
+    try {
+      final id = latestPlaceId(await _store.listTurns(campaignId));
+      if (id == null) return null;
+      for (final place in await _store.engineState.locations(campaignId)) {
+        if (place.id == id) return place.playerVisible ? place.name : null;
+      }
+      return null;
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
   }
 
   /// The suggestion for a stalled scene, or null. Like the scene itself
