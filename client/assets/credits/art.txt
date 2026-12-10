@@ -1,0 +1,18 @@
+AzeRPG artwork
+
+Covers: every image in assets/images/book (the desk, the open-book frame, the
+page, the spine, the closed books and the campaign books, at every density),
+and the launcher icon.
+
+The source artwork was generated for AzeRPG on December 10, 2026 with OpenAI
+Image Generation in Codex. Pillow was used to prepare working masters, crop
+the pieces, resize them and encode the WebP files. The launcher icon was made
+from the closed oxblood book with Pillow on December 10, 2026.
+
+Rights source: OpenAI Terms of Use, Ownership of content
+(https://openai.com/policies/terms-of-use/#content). As between the user and
+OpenAI, the user owns the generated output to the extent permitted by law.
+This records the source of the project's rights and does not designate the
+artwork CC0.
+
+Full credits: docs/art/README.md in the AzeRPG repository.

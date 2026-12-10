@@ -13,7 +13,7 @@ The four original layouts are in [concepts](concepts/). The reusable WebP pieces
 | `page-fill` | Repeat the 256 × 256 logical-pixel parchment tile behind the frame, inset 8 logical pixels from its outer edge. |
 | `spine`, `spine-top`, `spine-bottom` | Repeat the 26 × 35 logical-pixel spine vertically. Align the fixed caps with the top and bottom borders. |
 
-The open-book frame (#335) is drawn by `client/lib/theme/open_book.dart`. `BookGeometry` there holds the insets: 40 logical pixels at the outer sides and 34 at top and bottom, the full 26-pixel spine in a wide spread, then the 16-pixel content margin on every side of a page, the spine included. `client/test/book_geometry_test.dart` checks them on a tall portrait phone and a wide window, and `client/test/open_book_test.dart` checks them with large text. Only the 13 pieces the frame draws (`desk-walnut`, `page-fill`, the `frame-*` pieces and the three `spine` pieces) are declared in `client/pubspec.yaml`; the covers and campaign books are declared by the screens that draw them (#337, #338). `client/test/book_art_test.dart` checks the declarations, the densities and the 3,000,000-byte budget for this folder.
+The open-book frame (#335) is drawn by `client/lib/theme/open_book.dart`. `BookGeometry` there holds the insets: 40 logical pixels at the outer sides and 34 at top and bottom, the full 26-pixel spine in a wide spread, then the 16-pixel content margin on every side of a page, the spine included. `client/test/book_geometry_test.dart` checks them on a tall portrait phone and a wide window, and `client/test/open_book_test.dart` checks them with large text. Only the 13 pieces the frame draws (`desk-walnut`, `page-fill`, the `frame-*` pieces and the three `spine` pieces) are declared in `client/pubspec.yaml`; the closed books the main menu draws (`cover-oxblood-closed`, `campaign-green`, `campaign-brown`) are declared with them by #337, in `ClosedBookArt` in `client/lib/theme/closed_books.dart`, and `cover-oxblood` will be declared by #338. `client/test/book_art_test.dart` checks the declarations, the densities and the 3,000,000-byte budget for this folder.
 
 Candlelight mode is `candlelightTheme()` (#332, [storybook theme](../design/storybook-theme.md)) and uses the same WebPs. For #335, lay `StorybookArt.deskTint` over the desk and border and `StorybookArt.pageTint` over `page-fill`, which gives a dim parchment reading area. `client/test/storybook_theme_test.dart` checks text and control contrast on the theme colors and on the tinted page.
 
@@ -50,6 +50,9 @@ icon. If the background colour changes, pass `--background` and change
 `ic_launcher_background` in `client/android/app/src/main/res/values/colors.xml` to match.
 
 ## Art credits
+
+The app shows a summary of these credits on its license page, from `client/assets/credits/art.txt` (#371). Keep that file in step with this section.
+
 
 All four concept PNGs and the source artwork for every WebP above and its density variants were generated for AzeRPG on December 10, 2026 with OpenAI Image Generation in Codex. The book and cover sprites came from a transparent sprite atlas. The desk, frame, page and spine came from the wide open-book concept. Pillow was used for cropping, mirrored tiling, resizing and WebP encoding.
 

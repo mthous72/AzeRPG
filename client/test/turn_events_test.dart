@@ -294,7 +294,12 @@ void main() {
       await tester
           .pumpWidget(MaterialApp(home: CampaignsPage(services: services)));
 
+      // The support screens are under Tools (#337).
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Turn events'));
+      // The menu closes, then the screen opens.
+      await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 

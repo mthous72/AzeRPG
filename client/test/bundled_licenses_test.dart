@@ -1,0 +1,59 @@
+// The bundled fonts' licenses and the art credits reach Flutter's license
+// page (#371), so an installed build shows them with networking off.
+import 'dart:io';
+
+import 'package:azerpg_client/services/bundled_licenses.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final pubspec = File('pubspec.yaml').readAsStringSync();
+  final declared = [
+    for (final match in RegExp(r'^\s*- (assets/\S+)\s*$', multiLine: true)
+        .allMatches(pubspec))
+      match.group(1)!,
+  ];
+  String folder(FileSystemEntity entity) => entity.path.replaceAll(r'\', '/');
+
+  test('every license text is declared as an asset', () {
+    for (final license in bundledLicenses) {
+      expect(declared, contains(license.asset));
+      expect(File(license.asset).existsSync(), isTrue, reason: license.asset);
+    }
+  });
+
+  test('every bundled font folder has its license registered', () {
+    final assets = bundledLicenses.map((license) => license.asset).toSet();
+    final fonts = Directory('assets/fonts').listSync().whereType<Directory>();
+    expect(fonts, isNotEmpty);
+    for (final font in fonts) {
+      expect(assets, contains('${folder(font)}/OFL.txt'));
+    }
+  });
+
+  test('the art credits cover every bundled image folder', () {
+    final credits = File('assets/credits/art.txt').readAsStringSync();
+    final images = Directory('assets/images').listSync().whereType<Directory>();
+    expect(images, isNotEmpty);
+    for (final image in images) {
+      expect(credits, contains(folder(image)));
+    }
+  });
+
+  test('registering adds each license with its text', () async {
+    registerBundledLicenses();
+
+    final entries = await LicenseRegistry.licenses.toList();
+    for (final license in bundledLicenses) {
+      final entry = entries.singleWhere(
+          (entry) => listEquals(entry.packages.toList(), license.packages));
+      final text = entry.paragraphs.map((p) => p.text).join('\n');
+      expect(text, isNotEmpty, reason: license.asset);
+      if (license.asset.startsWith('assets/fonts/')) {
+        expect(text, contains('SIL Open Font License'));
+      }
+    }
+  });
+}

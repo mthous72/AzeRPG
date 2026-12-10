@@ -1,0 +1,32 @@
+// The licenses of what the app bundles (#371): each font's SIL Open Font
+// License, which must travel with the font, and the art credits. Flutter's
+// license page lists them beside the packages it collects itself. See
+// CREDITS.md.
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// One bundled license: the names it is listed under and its text asset.
+typedef BundledLicense = ({List<String> packages, String asset});
+
+/// Every bundled license. test/bundled_licenses_test.dart checks that each
+/// font folder and each image folder is covered and each asset is declared.
+const bundledLicenses = <BundledLicense>[
+  (
+    packages: ['IM Fell English'],
+    asset: 'assets/fonts/im_fell_english/OFL.txt'
+  ),
+  (packages: ['Spectral'], asset: 'assets/fonts/spectral/OFL.txt'),
+  (packages: ['AzeRPG artwork'], asset: 'assets/credits/art.txt'),
+];
+
+/// Adds [bundledLicenses] to [LicenseRegistry]. The texts are read only when
+/// the license page asks for them. Call once, at start-up.
+void registerBundledLicenses({AssetBundle? bundle}) {
+  LicenseRegistry.addLicense(() async* {
+    final assets = bundle ?? rootBundle;
+    for (final license in bundledLicenses) {
+      yield LicenseEntryWithLineBreaks(
+          license.packages, await assets.loadString(license.asset));
+    }
+  });
+}
