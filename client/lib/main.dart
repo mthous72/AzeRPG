@@ -183,6 +183,7 @@ class CampaignsPage extends StatelessWidget {
       builder: (_) => CampaignCreationPage(
         campaignStore: services.campaignStore,
         characterGenerator: services.characterGenerator,
+        cardRepairer: services.cardRepairer,
         onCreated: (campaign) {
           unawaited(CampaignListCache(services.cache).remember(campaign));
           Navigator.of(context).pop();

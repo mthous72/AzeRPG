@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../json_coerce.dart';
+import 'card_repair.dart';
 import 'character_card.dart';
 
 /// Which kind of value a [CardField] holds.
@@ -123,6 +124,7 @@ class CharacterCardEditor extends ChangeNotifier {
   bool _roleTouched = false;
   bool _submitted = false;
   int _revision = 0;
+  final List<CardRepairSuggestion> _suggestions = [];
 
   /// The card as it was imported, generated or first typed in.
   CharacterCard get original => _original;
@@ -136,6 +138,50 @@ class CharacterCardEditor extends ChangeNotifier {
 
   /// The draft value of [field] as the player typed it.
   String text(CardField field) => _draft[field] ?? '';
+
+  /// The draft value of every field.
+  Map<CardField, String> get fields =>
+      {for (final field in CardField.values) field: text(field)};
+
+  /// The fixes a language model proposed that the player has neither used
+  /// nor dismissed (see `CardRepairer`).
+  List<CardRepairSuggestion> get suggestions => List.unmodifiable(_suggestions);
+
+  /// Shows [suggestions] in place of any shown before.
+  void suggest(List<CardRepairSuggestion> suggestions) {
+    _suggestions
+      ..clear()
+      ..addAll(suggestions);
+    notifyListeners();
+  }
+
+  /// Puts [suggestion]'s value in its field of the draft, where the player
+  /// can still edit it before saving.
+  void useSuggestion(CardRepairSuggestion suggestion) {
+    if (!_suggestions.remove(suggestion)) return;
+    _draft[suggestion.field] = suggestion.value;
+    _touched.add(suggestion.field);
+    // The form's fields show the new value.
+    _revision++;
+    notifyListeners();
+  }
+
+  /// Uses every suggestion still shown.
+  void useAllSuggestions() {
+    if (_suggestions.isEmpty) return;
+    for (final suggestion in _suggestions) {
+      _draft[suggestion.field] = suggestion.value;
+      _touched.add(suggestion.field);
+    }
+    _suggestions.clear();
+    _revision++;
+    notifyListeners();
+  }
+
+  /// Stops showing [suggestion] and leaves its field as it is.
+  void dismissSuggestion(CardRepairSuggestion suggestion) {
+    if (_suggestions.remove(suggestion)) notifyListeners();
+  }
 
   /// The draft role; null until the player picks one for an ambiguous card.
   CharacterRole? get role => _role;
@@ -301,6 +347,7 @@ class CharacterCardEditor extends ChangeNotifier {
   /// Starts again from a new [card], as after an import.
   void replace(CharacterCard card) {
     _original = _copy(card);
+    _suggestions.clear();
     reload();
   }
 
