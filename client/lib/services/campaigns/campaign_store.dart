@@ -47,20 +47,17 @@ class CampaignSnapshot {
   }
 }
 
-/// Where campaigns, characters and snapshots are kept: the local database or
-/// the AzeRPG backend. Failures are [CampaignApiException]s the screens can
-/// show.
+/// Where campaigns, characters and snapshots are kept: the local database.
+/// Failures are [CampaignApiException]s the screens can show.
 abstract interface class CampaignStore {
   Future<List<CampaignSummary>> listCampaigns();
 
   /// Creates a campaign with the saved default campaign settings, if any,
   /// played in [playStyle] (see `PlayStyle`), of [campaignType] (see
-  /// `CampaignType`). The backend has neither: its campaigns are always
-  /// adventures played with rules.
+  /// `CampaignType`).
   ///
   /// [contentLimits], when given, is stored as the campaign's structured
-  /// content limits (see `ContentLimits`). The backend has none, so it is
-  /// ignored there.
+  /// content limits (see `ContentLimits`).
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,

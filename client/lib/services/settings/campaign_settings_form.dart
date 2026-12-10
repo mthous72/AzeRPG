@@ -6,8 +6,7 @@ import '../campaign_settings_randomizer.dart';
 /// The campaign settings form: its text fields, validation, randomize with
 /// undo, and the preview text. The page only lays it out.
 ///
-/// A blank model field means "use the default": the server's in backend
-/// mode, the app's otherwise.
+/// A blank model field means "use the app's default".
 class CampaignSettingsForm extends ChangeNotifier {
   final storyTone = TextEditingController();
   final worldRules = TextEditingController();

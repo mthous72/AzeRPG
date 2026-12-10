@@ -45,12 +45,10 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Where the campaign list and conversations are cached.
   final LocalCacheStore cache;
 
-  /// Exports and imports campaigns. Null when campaigns are not kept on
-  /// this device (backend mode and the web build), which hides both.
+  /// Exports and imports campaigns. Null hides both.
   final CampaignPorter? porter;
 
-  /// Opens a campaign's outline. Null when outlines are not kept on this
-  /// device (backend mode and the web build), which hides it.
+  /// Opens a campaign's outline. Null hides it.
   final OutlineService? outlines;
 
   /// Passed to the conversation, which shows the primary NPC's state.
@@ -274,10 +272,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
           ? const Center(child: CircularProgressIndicator())
           : Column(children: [
               if (_offline)
-                Text(widget.streamClient.mode.storesLocally
-                    ? 'Could not load campaigns from this device — showing '
-                        'the last saved list'
-                    : 'Offline — showing saved campaigns'),
+                const Text('Could not load campaigns from this device — '
+                    'showing the last saved list'),
               Expanded(
                   child: _campaigns.isEmpty
                       ? Center(

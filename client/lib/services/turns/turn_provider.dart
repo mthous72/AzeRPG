@@ -55,8 +55,8 @@ class TurnStreamException implements Exception {
   final String message;
   final String? requestId;
 
-  /// A stable category for diagnostics. Backend failures keep the backend's
-  /// error code; see docs/operations/observability.md.
+  /// A stable category for diagnostics; see
+  /// docs/operations/observability.md.
   final String code;
   final int? httpStatus;
   @override
@@ -67,8 +67,7 @@ class TurnStreamException implements Exception {
 class TurnTrace {
   TurnTrace(this.requestId);
 
-  /// The ID logged for the turn and sent to the backend as `X-Request-ID`.
-  /// The backend may replace it with the one it used.
+  /// The ID logged for the turn.
   String requestId;
 
   /// The ID of the turn a local provider saved or replayed. The player is

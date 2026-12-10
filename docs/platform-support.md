@@ -8,7 +8,6 @@
 | Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
 | Windows desktop | Supported validation target | GitHub Actions `desktop-builds` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 | macOS desktop | Build in CI; device run pending | GitHub Actions `desktop-builds` builds a macOS release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
-| Web (Chrome) | Dropped ([ADR-010](decisions/ADR-010-standalone-distributions.md)); the code is removed in #303 | None |
 
 ## Provider modes
 
@@ -18,18 +17,10 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 | --- | --- | --- | --- |
 | `offline` (default) | Local database | Deterministic offline narration, run through the device engine | Android, desktop |
 | `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings**, run through the device engine | Android, desktop |
-| `backend` | AzeRPG backend at `AZERPG_API_URL` | Streamed from the backend; a stored OpenRouter key is sent per request, only over HTTPS or to a loopback server | Web only |
 
-Build the Android and desktop apps with `offline` or `direct`. They run the campaign engine
-themselves and have no `backend` mode ([ADR-009](decisions/ADR-009-engine-on-device.md)). An
-Android or desktop app built with `AZERPG_PROVIDER_MODE=backend` does not start: it shows a
-screen that says the mode is for the web build and names the two modes to build with. It opens
-no saved data and sends nothing.
-
-The web build has no local database. In `offline` or `direct` mode it shows a notice and disables
-campaign creation and resume; build it with `AZERPG_PROVIDER_MODE=backend`. Default campaign
-settings are kept in the local database in every mode and sent with each new campaign, so on the
-web build they cannot be saved and new campaigns use the engine defaults.
+Every distribution is standalone ([ADR-010](decisions/ADR-010-standalone-distributions.md)): the
+app runs the campaign engine itself and keeps everything in its local database, and there is no
+web build. Any other mode name, including the old `backend`, is read as `offline`.
 
 ### Turns on the device
 
@@ -140,7 +131,7 @@ matched without regard to case. At most 8 changes apply in a turn.
 - A snapshot keeps the states, so a restore puts hit points and conditions back.
 
 Offline turns make no mechanical changes, but the play screen still shows the state the campaign
-has. The backend keeps none, so the web build shows none.
+has.
 
 A direct turn may also be saved with continuity warnings, where it contradicts what the campaign
 has established (`client/lib/engine/src/continuity_warnings.dart`). They never block play: the
@@ -182,9 +173,8 @@ kept in its row's `play_style`:
 The style is chosen on the new campaign page and changed from the play screen's **Play style**
 button; a change applies from the next turn. Switching keeps everything stored: hit points,
 conditions and checks already rolled are hidden and unused while a campaign is Narrative, and shown
-again when it goes back to Rules. The style travels in the portable bundle. The backend has no
-play styles, so the web build hides the choice and plays every campaign with rules, and offline
-turns, which use no mechanics, are the same in both styles.
+again when it goes back to Rules. The style travels in the portable bundle. Offline turns,
+which use no mechanics, are the same in both styles.
 
 ### Campaign types
 
@@ -216,8 +206,7 @@ A relationship campaign differs in four places:
 
 The type is chosen on the new campaign page, and is not changed afterwards. Choosing
 **Relationship** also picks the Narrative [play style](#play-styles), which the player can change
-back. The type travels in the portable bundle. The backend has no campaign types, so the web build
-hides the choice and every campaign there is an adventure.
+back. The type travels in the portable bundle.
 
 #### How the relationship is going
 
@@ -268,8 +257,7 @@ no recorded age, so the engine cannot check ages itself: the protected rule is t
 
 The limits are set, optionally, on the new campaign page, and changed from the play screen's
 **Content limits** button; a change applies from the next turn. They travel in the portable
-bundle. The backend has no content limits, so the web build hides them, and offline turns, which
-ask no model, are unaffected.
+bundle. Offline turns, which ask no model, are unaffected.
 
 ### Outlines on the device
 
@@ -301,7 +289,7 @@ it. When no beat is active, the position is the first planned beat in story orde
 their scenes, then their beats). There is no second record of the position, so it is saved,
 exported and imported with the outline. Each direct turn's prompt carries the active scene and
 beat, and the conversation screen shows the scene's title and the beat's objective above the
-history in offline and direct mode. The backend tracks no position, so the web build shows none.
+history.
 
 A scene has stalled when four turns or more were played on its active beat without the beat
 finishing (`client/lib/engine/src/stall.dart`). The turns counted are the saved turns whose time
@@ -311,7 +299,7 @@ scene: the engine's own wording, which names the scene, the beat and the beat's 
 never the director's notes. The suggestion is advice only. It sends nothing and changes nothing
 in the outline, and the player can dismiss it; a dismissed suggestion stays away until play
 reaches another beat or the screen is opened again. Offline turns never finish a beat, so in
-offline mode every beat is offered the suggestion after four turns. The web build shows none.
+offline mode every beat is offered the suggestion after four turns.
 
 A snapshot keeps a campaign's latest outline version, and the approved outline as well when a
 newer draft comes after it. So a restore puts the outline back where the kept turn left it:
@@ -339,8 +327,7 @@ changes the version in place.
 
 The outline review screen (`client/lib/screens/outline_review_page.dart`) is where the player
 does this. It opens from a campaign's row in **Resume campaign** and from the play screen's
-**Campaign outline** button, in offline and direct mode. The web build has no outline screen:
-its campaigns are on the backend.
+**Campaign outline** button.
 
 - A campaign with no outline shows a form: the brief, the mode, and the numbers of acts, scenes
   in each act and beats in each scene.
@@ -380,15 +367,12 @@ relationship records and world facts hidden from the player. Director mode shows
 - It is not part of the campaign. An exported bundle does not carry it, so an imported
   campaign starts with director mode off.
 
-The web build has neither screen, so it has no director mode.
-
 ### NPC state on the device
 
 The NPC state screen (`client/lib/screens/npc_state_page.dart`) shows what the player may know
 of the campaign's primary NPC. It opens from the play screen's **NPC state** button, in offline
 and direct mode, and reads the local database each time it opens
-(`client/lib/services/npc_state/npc_state_service.dart`). The web build has no NPC state screen:
-its campaigns are on the backend.
+(`client/lib/services/npc_state/npc_state_service.dart`).
 
 - It shows the NPC's goals, knowledge, emotions and relationships, and the memories,
   relationship records and world facts whose visibility is `player`. These are the same parts
@@ -409,7 +393,7 @@ its campaigns are on the backend.
 
 A campaign kept on the device may have up to 6 other NPCs besides its primary NPC. The play
 screen's **Campaign NPCs** button opens them (`client/lib/screens/campaign_cast_page.dart`), in
-offline and direct mode; the web build has none, as its campaigns are on the backend.
+offline and direct mode.
 
 - The player adds a saved NPC from the device's characters, or creates a new one with the
   character editor, and edits or removes one there. An NPC is a character of the device's
@@ -447,7 +431,7 @@ The journal screen (`client/lib/screens/journal_page.dart`) shows the campaign's
 order, oldest first, as its timeline. It opens from the play screen's **Journal** button and
 from each campaign's row in **Resume campaign**, beside **Restore snapshot**, in offline and
 direct mode. It reads the local database each time it opens
-(`client/lib/services/journal/journal_service.dart`). The web build has no journal screen.
+(`client/lib/services/journal/journal_service.dart`).
 
 - Each turn is one entry: its number, what the player did, what happened, the beat it was
   played on, and a mark when it finished a beat, changed the NPC or rolled a check.
@@ -466,9 +450,8 @@ direct mode. It reads the local database each time it opens
 
 The character page's **Suggest fixes** button asks a language model to repair the card being
 edited (`client/lib/services/characters/card_repair.dart`). Like **Generate with LLM**, it is
-shown in `direct` and `backend` mode and hidden in `offline` mode, and it asks OpenRouter
-directly with the stored key: the client reads cards itself, so the backend's repair route is
-not used.
+shown in `direct` mode and hidden in `offline` mode, and it asks OpenRouter directly with the
+stored key.
 
 - The request holds the form's current fields, the card's diagnostics and the editor's warnings.
   The model answers `{"proposals": [{"field", "value", "reason"}]}`, naming fields by the keys
@@ -528,8 +511,7 @@ download fails, or the text does not match the hash, the turn fails with a messa
 not use SX-5.
 
 The campaign engine is on the device ([ADR-009](decisions/ADR-009-engine-on-device.md)): turns
-run through it in `offline` and `direct` mode. The web build keeps `backend` mode with the
-backend's engine as it stands.
+run through it in `offline` and `direct` mode.
 
 The Android APK is the supported standalone release target today. Desktop targets share
 the same offline-first client and are kept portable by avoiding platform-specific storage
@@ -595,7 +577,7 @@ Prerequisites:
   tools" (2022), not a fixed older version such as 14.20. GitHub's `windows-latest` image
   already has it.
 - **macOS:** Xcode. `tool/configure_macos_entitlements.sh` adds the entitlements the sandboxed
-  app needs: outgoing network (direct and backend modes), read access to files the player
+  app needs: outgoing network (direct mode), read access to files the player
   picks (card import), and keychain access groups (the stored OpenRouter key).
 
 SQLite on desktop comes from `sqflite_common_ffi`. Windows loads `sqlite3.dll` if one is beside

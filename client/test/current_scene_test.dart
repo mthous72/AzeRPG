@@ -5,16 +5,13 @@ import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
-import 'package:azerpg_client/services/network_timeouts.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
-import 'package:azerpg_client/services/turns/backend_turn_provider.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/campaign_rows.dart';
@@ -227,18 +224,6 @@ void main() {
       });
 
       expect(await OfflineTurnProvider(store: store).loadScene(campaignId),
-          isNull);
-    });
-
-    test('without storage, and on the backend, there is none', () async {
-      expect(await OfflineTurnProvider().loadScene(campaignId), isNull);
-      expect(await DirectTurnProvider().loadScene(campaignId), isNull);
-      expect(
-          await BackendTurnProvider(
-            baseUrl: 'https://example.test',
-            httpClient: MockClient((_) => throw StateError('no request')),
-            timeouts: NetworkTimeouts.standard,
-          ).loadScene(campaignId),
           isNull);
     });
   });

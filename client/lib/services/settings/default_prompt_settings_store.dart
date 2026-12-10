@@ -1,8 +1,8 @@
 import '../campaign_prompt_settings.dart';
 import '../local_repositories.dart';
 
-/// The default prompt settings that new campaigns copy. They stay on the
-/// device in every mode, so backend campaigns get them too.
+/// The default prompt settings that new campaigns copy, kept on the
+/// device.
 ///
 /// This store owns the storage key and reads settings saved before #159
 /// from their old key, converting them once.

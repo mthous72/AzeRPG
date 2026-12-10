@@ -7,14 +7,9 @@ class OpenRouterSettingsPage extends StatefulWidget {
   const OpenRouterSettingsPage({
     super.key,
     required this.controller,
-    this.sendsKeyToBackend = false,
   });
 
   final OpenRouterConnectionController controller;
-
-  /// True in backend provider mode, where each turn sends the key to the
-  /// AzeRPG backend, which forwards it to OpenRouter.
-  final bool sendsKeyToBackend;
 
   @override
   State<OpenRouterSettingsPage> createState() => _OpenRouterSettingsPageState();
@@ -101,13 +96,9 @@ class _OpenRouterSettingsPageState extends State<OpenRouterSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            widget.sendsKeyToBackend
-                ? 'Your key is stored on this device using platform secure storage. '
-                    'In backend mode it is sent with each turn to the AzeRPG backend, '
-                    'which forwards it to OpenRouter.'
-                : 'Your key is stored on this device using platform secure storage '
-                    'and is sent only to OpenRouter.',
+          const Text(
+            'Your key is stored on this device using platform secure storage '
+            'and is sent only to OpenRouter.',
           ),
           const SizedBox(height: 16),
           TextField(

@@ -297,7 +297,6 @@ void main() {
         ]);
       });
       TurnStreamClient client(http.Client httpClient) => TurnStreamClient(
-            baseUrl: '',
             mode: ProviderMode.direct,
             localDatabase: database,
             openRouterClient:
@@ -325,7 +324,6 @@ void main() {
         () async {
       final campaignId = await seedLocalCampaign(database);
       final client = TurnStreamClient(
-        baseUrl: '',
         mode: ProviderMode.direct,
         localDatabase: database,
         openRouterClient:
@@ -352,7 +350,6 @@ void main() {
       final campaignId = await seedLocalCampaign(database);
       String? systemPrompt;
       final client = TurnStreamClient(
-        baseUrl: '',
         mode: ProviderMode.direct,
         localDatabase: database,
         openRouterClient: OpenRouterClient(

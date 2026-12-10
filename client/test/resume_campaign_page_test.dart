@@ -32,7 +32,10 @@ void main() {
       cache: SecureStorageCacheStore(storage),
     )));
     await tester.pumpAndSettle();
-    expect(find.text('Offline — showing saved campaigns'), findsOneWidget);
+    expect(
+        find.text(
+            'Could not load campaigns from this device — showing the last saved list'),
+        findsOneWidget);
     await tester.tap(find.text('Saved campaign'));
     await tester.pumpAndSettle();
     expect(find.text('Saved narration'), findsOneWidget);

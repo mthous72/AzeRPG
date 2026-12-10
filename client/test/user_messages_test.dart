@@ -50,18 +50,12 @@ void main() {
       final conversation = ConversationController(
         campaignId: 'c',
         streamClient: _FailingProvider(error, mode: mode).client,
-        cache: ConversationCache(
-            LocalCacheStore.forDevice(storage: MemoryStorage()), 'c'),
+        cache: ConversationCache(SecureStorageCacheStore(MemoryStorage()), 'c'),
       );
       addTearDown(conversation.dispose);
       await conversation.reload();
       return conversation.errorMessage;
     }
-
-    test('names the server in backend mode', () async {
-      expect(await errorFor(StateError('socket'), ProviderMode.backend),
-          'Unable to reach the campaign server. Showing saved history.');
-    });
 
     for (final mode in [ProviderMode.offline, ProviderMode.direct]) {
       test('names the device in ${mode.name} mode', () async {

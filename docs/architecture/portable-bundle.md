@@ -2,8 +2,7 @@
 
 A campaign bundle moves campaigns kept on one device (offline and direct modes) to another, for
 example from Android to a desktop. **Resume campaign** exports one campaign, or all of them, and
-imports a bundle. Backend campaigns live on the server and are not exported; the web build has no
-local database, so it offers neither action.
+imports a bundle.
 
 The code is in `client/lib/services/portable/`: `campaign_bundle.dart` reads and writes the format,
 and `campaign_porter.dart` exports from and imports into the local database.

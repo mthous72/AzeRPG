@@ -23,8 +23,7 @@ void main() {
   test('with a database, cached values go to the database', () async {
     final database = await LocalDatabase.open();
     final storage = MemoryStorage();
-    final cache =
-        LocalCacheStore.forDevice(database: database, storage: storage);
+    final cache = LocalCacheStore.forDevice(database: database);
 
     await cache.write('campaign_history_c1', '{}');
 
@@ -34,7 +33,7 @@ void main() {
 
   test('without a database, cached values go to secure storage', () async {
     final storage = MemoryStorage();
-    final cache = LocalCacheStore.forDevice(storage: storage);
+    final cache = SecureStorageCacheStore(storage);
 
     await cache.write('campaign_list', '[]');
 
@@ -44,8 +43,7 @@ void main() {
 
   group('CampaignListCache', () {
     test('remember puts the campaign first without duplicates', () async {
-      final list = CampaignListCache(
-          LocalCacheStore.forDevice(storage: MemoryStorage()));
+      final list = CampaignListCache(SecureStorageCacheStore(MemoryStorage()));
 
       await list.remember(const CampaignSummary(id: 'a', title: 'First'));
       await list.remember(const CampaignSummary(id: 'b', title: 'Second'));
@@ -56,8 +54,7 @@ void main() {
 
     test('an unreadable list loads as empty', () async {
       final storage = MemoryStorage()..values['campaign_list'] = 'not json';
-      final list =
-          CampaignListCache(LocalCacheStore.forDevice(storage: storage));
+      final list = CampaignListCache(SecureStorageCacheStore(storage));
 
       expect(await list.load(), isEmpty);
     });

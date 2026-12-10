@@ -14,27 +14,16 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
-import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
-import 'support/turn_stream.dart';
 
 /// Parses [chunks] (sent as separate network reads) into events.
 Future<List<SseEvent>> _parse(List<String> chunks) =>
     Stream<List<int>>.fromIterable(chunks.map(utf8.encode))
         .transform(const SseParser())
         .toList();
-
-TurnStreamClient _backendClient(String body) => TurnStreamClient(
-      baseUrl: 'http://test',
-      httpClient: MockClient.streaming((request, bodyStream) async {
-        await bodyStream.drain<void>();
-        return http.StreamedResponse(Stream.value(utf8.encode(body)), 200);
-      }),
-    );
 
 /// History loads, but the recap fails.
 class _RecapFailingProvider extends FakeTurnProvider {
@@ -94,63 +83,6 @@ void main() {
     });
   });
 
-  group('TurnStreamClient', () {
-    test('reads data lines without a space and multi-line data', () async {
-      final chunks = await _backendClient(
-        'data:{"text":"The gate"}\n\n'
-        'data: {"text":\ndata: " creaks."}\n\n'
-        'event: complete\ndata: {}\n\n',
-      ).streamTurn(campaignId: 'c', playerInput: 'open').toList();
-      expect(chunks.join(), 'The gate creaks.');
-    });
-
-    test('shows the message of an error sent as an object', () async {
-      final stream = _backendClient(
-        'event: error\ndata: {"error":{"message":"The model is busy"}}\n\n',
-      ).streamTurn(campaignId: 'c', playerInput: 'open');
-      await expectLater(
-          stream,
-          emitsError(isA<TurnStreamException>()
-              .having((e) => e.message, 'message', 'The model is busy')));
-    });
-
-    test('falls back to a generic message for an unreadable error', () async {
-      final stream = _backendClient('event: error\ndata: {"error":42}\n\n')
-          .streamTurn(campaignId: 'c', playerInput: 'open');
-      await expectLater(
-          stream,
-          emitsError(isA<TurnStreamException>()
-              .having((e) => e.message, 'message', 'Turn generation failed')));
-    });
-
-    test('times out a server that never starts the stream', () async {
-      final client = TurnStreamClient(
-        baseUrl: 'http://test',
-        timeouts: const NetworkTimeouts(turnStart: Duration(milliseconds: 20)),
-        httpClient: MockClient.streaming(
-            (_, __) => Completer<http.StreamedResponse>().future),
-      );
-      await expectLater(
-          client.streamTurn(campaignId: 'c', playerInput: 'open'),
-          emitsError(isA<TurnStreamException>().having((e) => e.message,
-              'message', 'Unable to reach the campaign server')));
-    });
-  });
-
-  test('times out a turn stream that stops sending', () async {
-    final stalled = StreamController<List<int>>();
-    stalled.add(utf8.encode('data: {"text":"The gate"}\n\n'));
-    final client = TurnStreamClient(
-      baseUrl: 'http://test',
-      timeouts: const NetworkTimeouts(turnIdle: Duration(milliseconds: 50)),
-      httpClient: MockClient.streaming(
-          (_, __) async => http.StreamedResponse(stalled.stream, 200)),
-    );
-    await expectLater(client.streamTurn(campaignId: 'c', playerInput: 'open'),
-        emitsInOrder(['The gate', emitsError(isA<TimeoutException>())]));
-    await stalled.close();
-  });
-
   group('OpenRouterClient', () {
     OpenRouterClient clientFor(Stream<List<int>> body,
             {Duration timeout = const Duration(seconds: 5)}) =>
@@ -187,25 +119,6 @@ void main() {
           ]));
       await stalled.close();
     });
-  });
-
-  test('campaign API calls time out with a readable error', () async {
-    final client = HttpCampaignStore(
-      baseUrl: 'http://test',
-      timeout: const Duration(milliseconds: 20),
-      httpClient: MockClient((_) => Completer<http.Response>().future),
-    );
-    for (final call in <Future<Object?> Function()>[
-      () => client.createCampaign(
-          title: 't', premise: 'p', userCharacterId: 'u', primaryNpcId: 'n'),
-      () => client.listSnapshots('c'),
-      () => client.restoreSnapshot(campaignId: 'c', snapshotId: 's'),
-    ]) {
-      await expectLater(
-          call(),
-          throwsA(isA<CampaignApiException>().having((e) => e.message,
-              'message', 'The campaign server did not respond in time')));
-    }
   });
 
   group('LocalDatabase recovery', () {
