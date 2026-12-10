@@ -112,13 +112,21 @@ The app keeps a report of each uncaught error on the device (`client/lib/service
 - Nothing is sent anywhere, so recording needs no opt-in. The **Crash reports** screen, from the home screen, lists them; the player can read and copy a report to share it, or clear them all.
 - Errors before local storage opens, such as a database that cannot be opened, are not recorded; the startup error screen covers that case.
 
+## Turn events on the device
+
+A release build has no service to receive `dart:developer`'s log, so the app also keeps the latest `turn_stream` events on the device (#310, `client/lib/services/crash/turn_events.dart`).
+
+- Each is the record the logger writes, already redacted, with the time it was kept added. No other event or message is kept.
+- The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.
+- Nothing is sent anywhere. The **Turn events** screen, from the home screen, lists them by outcome and category; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
+
 ## Retention
 
-The app sends nothing anywhere. The platform log keeps lines as long as the platform does, and crash reports are kept on the device until the player clears them or more than 20 build up.
+The app sends nothing anywhere. The platform log keeps lines as long as the platform does. Crash reports are kept on the device until the player clears them or more than 20 build up, and turn events until the player clears them or more than 100 build up.
 
 ## Reviewing reports
 
-There is no telemetry, so review what players and testers share: a request ID with a log excerpt, or a copied crash report. For each release, and when reports come in:
+There is no telemetry, so review what players and testers share: a request ID with copied turn events or a log excerpt, or a copied crash report. For each release, and when reports come in:
 
 1. **Error mix.** Group the reported `category` values:
    - `provider_auth` or `provider_payment_required` mean keys or credit, usually a player-side fix.

@@ -6,6 +6,7 @@ import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
 import 'screens/crash_reports_page.dart';
+import 'screens/turn_events_page.dart';
 import 'screens/openrouter_settings_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'services/app_services.dart';
@@ -185,6 +186,12 @@ class CampaignsPage extends StatelessWidget {
     ));
   }
 
+  void _openTurnEvents(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TurnEventsPage(store: services.turnEvents),
+    ));
+  }
+
   void _openResume(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ResumeCampaignPage(
@@ -234,6 +241,10 @@ class CampaignsPage extends StatelessWidget {
               TextButton(
                 onPressed: () => _openCrashReports(context),
                 child: const Text('Crash reports'),
+              ),
+              TextButton(
+                onPressed: () => _openTurnEvents(context),
+                child: const Text('Turn events'),
               ),
             ],
           ),

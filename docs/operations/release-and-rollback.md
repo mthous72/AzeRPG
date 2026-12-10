@@ -6,26 +6,27 @@ This page covers both. [observability.md](observability.md) lists the events and
 
 ## How a pilot's problems reach us
 
-The app sends nothing anywhere. A pilot reports a problem by sharing one of three things:
+The app sends nothing anywhere. A pilot reports a problem by sharing one or more of these:
 
 | What | Where the pilot finds it | What it tells us |
 |---|---|---|
 | **The request ID** | Every failed turn ends its message with `(Request <id>)`. | When and how the turn failed. The message names the cause, such as the key, credit, rate limit or network. |
+| **Turn events** | Home screen → **Turn events** → copy. | How each of the latest 100 turns ended: request ID, outcome, failure category, HTTP status, attempt, duration and counts. No keys or story text. Kept until the pilot clears them. |
 | **A crash report** | Home screen → **Crash reports**. Open a report and copy it. | The error's type, where it was caught, and the first 20 stack frames, with file paths cut to file names. The latest 20 reports are kept until the pilot clears them. |
-| **A campaign export** | **Resume campaign** → export one campaign. | The campaign as the engine sees it, for a problem with play itself. Only ask for one when the pilot agrees to share the story: unlike the other two, it holds their campaign text. |
+| **A campaign export** | **Resume campaign** → export one campaign. | The campaign as the engine sees it, for a problem with play itself. Only ask for one when the pilot agrees to share the story: unlike the others, it holds their campaign text. |
 
 Ask pilots to send reports through the channel agreed for the pilot, such as a GitHub issue or a direct message. A report should say:
 
 - the build: the release tag, or the APK's or desktop download's file name;
 - the device and the operating system version;
 - the provider mode (offline or direct) and, in direct mode, the campaign's model;
-- what they did and what they saw, with the request ID or the crash report.
+- what they did and what they saw, with the request ID, the copied turn events or the crash report.
 
 Never ask for an OpenRouter key, and never paste a whole log without searching it first (see the redaction spot check in [observability.md](observability.md#reviewing-reports)).
 
-### Turn logs need a debug or profile build
+### Turn events in a release build
 
-The `turn_stream` events go to `dart:developer`'s log. A release build has no service to receive that log, so a pilot on a release build cannot copy their turn events. To read them, reproduce the problem on a debug or profile build with `flutter logs` or the IDE's console. Keeping recent turn events on the device, as crash reports are, is follow-up work (#310).
+The `turn_stream` events go to `dart:developer`'s log, which a release build has no service to receive. So the app also keeps the latest 100 on the device (#310), and a pilot copies them from **Turn events**. Find the failed turn by the request ID from its message. The app's other log lines, such as recap or upgrade warnings, are still only in the log: reproduce the problem on a debug or profile build with `flutter logs` or the IDE's console to read them.
 
 ### Reviewing a release
 
