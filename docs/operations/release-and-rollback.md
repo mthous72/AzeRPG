@@ -58,7 +58,7 @@ That export is the rollback's safety net. The previous build can always import i
 Compare the bad release with the one you are returning to:
 
 - **Same `schemaVersion` and bundle format:** the previous build reads everything the bad one wrote. Use [Reinstall over the data](#reinstall-over-the-data).
-- **Either one is higher in the bad release:** the previous build cannot safely open the newer database. Today it opens it without a warning and may drop what it does not know when it saves; #311 makes it refuse. Use [Restore from an export](#restore-from-an-export).
+- **Either one is higher in the bad release:** the previous build cannot safely open the newer database. A build that has #311 refuses it: it shows "Your saved data comes from a newer version of AzeRPG" and leaves the data unchanged. Builds from before #311 open it without a warning and may drop what they do not know when they save. Use [Restore from an export](#restore-from-an-export).
 
 When unsure, use [Restore from an export](#restore-from-an-export).
 
