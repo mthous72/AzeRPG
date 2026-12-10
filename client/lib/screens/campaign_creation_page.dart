@@ -61,7 +61,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               campaignStore: widget.campaignStore,
               role: role,
               generator: widget.characterGenerator,
-              repairer: widget.cardRepairer)),
+              repairer: widget.cardRepairer,
+              narrative: _playStyle == PlayStyle.narrative)),
     );
     if (character != null && mounted) {
       setState(() => _characters[role] = character);

@@ -397,9 +397,10 @@ not used.
 ### Characters without game statistics
 
 The character editor has a narrative form for campaigns with no game mechanics
-(`CharacterSetupPage(narrative: true)`, `CharacterCardEditor.narrative`). The campaign's play style
-chooses it once the narrative play style (#286) is wired in; until then every campaign uses the
-rules form.
+(`CharacterSetupPage(narrative: true)`, `CharacterCardEditor.narrative`). The campaign's
+[play style](#play-styles) chooses it: the new campaign page uses the style chosen there, and the
+**Campaign NPCs** screen the campaign's style, which also hides the NPCs' hit points in a Narrative
+campaign. Changing a campaign's style later does not change its characters.
 
 - The form shows no mechanics or ability scores. It gives the story fields more room and adds
   **Background** and **Speech style**, kept in the card's `extensions.story` (the engine's
@@ -416,8 +417,10 @@ rules form.
 - In the rules form, background and speech style are not edited; they are listed under
   **Preserved data** and kept.
 
-Background and speech style are not yet given to the model: the prompt's character layer is shared
-with the backend and stays as it is. Adding them to the device's own prompt is a follow-up.
+Background and speech style reach the model in both play styles. The prompt's character layer is
+shared with the backend and stays as it is, so a direct turn's scene context gets a section of its
+own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
+line for each of the campaign's characters that has either, each detail cut to 500 characters.
 
 ### SX-5 framework in direct mode
 
