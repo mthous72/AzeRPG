@@ -7,7 +7,7 @@
 | Android arm64/armv7 | Supported | GitHub Actions `build-apk` produces a release APK |
 | Linux desktop | Supported validation target | GitHub Actions `build-apk` builds a Linux release |
 | Windows desktop | Supported | Validated on Windows 11 (#102). GitHub Actions `desktop-builds` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
-| macOS desktop | Build in CI; device run pending (#309) | GitHub Actions `desktop-builds` builds a macOS release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
+| macOS desktop | Deprecated for now (#315) | Not built or validated. The macOS build job and entitlements script are in the git history before #315 |
 
 ## Provider modes
 
@@ -516,8 +516,8 @@ run through it in `offline` and `direct` mode.
 
 The Android APK is the supported standalone release target today. Desktop targets share
 the same offline-first client and are kept portable by avoiding platform-specific storage
-APIs in application code. Windows is validated (see [Desktop builds](#desktop-builds));
-macOS builds in CI but has not yet been run on a Mac.
+APIs in application code. Windows is validated (see [Desktop builds](#desktop-builds)).
+macOS is deprecated for now (#315).
 
 ## Offline smoke checklist
 
@@ -545,9 +545,8 @@ The app stores its SQLite database (`azerpg.sqlite3`) in a directory chosen by p
 
 - **Android and iOS:** `getApplicationDocumentsDirectory()`. On Android this is app-private
   storage, so no broad external-storage permission is required.
-- **Desktop (Windows, macOS, Linux):** `getApplicationSupportDirectory()`, the per-app data
-  folder (for example `%APPDATA%\<company>\<app>` on Windows, or
-  `~/Library/Application Support/<bundle id>` on macOS), not the user's Documents folder.
+- **Desktop (Windows, Linux):** `getApplicationSupportDirectory()`, the per-app data
+  folder (for example `%APPDATA%\<company>\<app>` on Windows), not the user's Documents folder.
 
 Earlier desktop builds kept the database in Documents. On first start, a newer build moves
 that database and its `-wal`, `-shm` and `-journal` files to the app-support folder. It never
@@ -563,9 +562,8 @@ The repository does not keep generated platform folders. Generate the one you ne
 | Platform | Generate | Build | Output |
 | --- | --- | --- | --- |
 | Windows | `flutter create --platforms=windows .` | `flutter build windows --release` | `build/windows/x64/runner/Release/` (ship the whole folder) |
-| macOS | `flutter create --platforms=macos .`, then `sh tool/configure_macos_entitlements.sh` | `flutter build macos --release` | `build/macos/Build/Products/Release/azerpg_client.app` |
 
-`flutter create` also adds `windows/**` or `macos/**` to `analysis_options.yaml` and may
+`flutter create` also adds `windows/**` to `analysis_options.yaml` and may
 touch `pubspec.lock`; do not commit those changes or the generated folder.
 
 Prerequisites:
@@ -577,18 +575,13 @@ Prerequisites:
   "C++ ATL for latest v142 build tools" (Build Tools 2019) or "C++ ATL for latest v143 build
   tools" (2022), not a fixed older version such as 14.20. GitHub's `windows-latest` image
   already has it.
-- **macOS:** Xcode. `tool/configure_macos_entitlements.sh` adds the entitlements the sandboxed
-  app needs: outgoing network (direct mode), read access to files the player
-  picks (card import), and keychain access groups (the stored OpenRouter key).
 
 SQLite on desktop comes from `sqflite_common_ffi`. Windows loads `sqlite3.dll` if one is beside
 the app or on the path and otherwise the `winsqlite3.dll` built into Windows 10 and 11, so the
-release folder needs no extra DLL. macOS uses the system SQLite.
+release folder needs no extra DLL.
 
 Generated projects use Flutter's default organization, so the app-support folder is
-`%APPDATA%\com.example\azerpg_client` on Windows and
-`~/Library/Containers/com.example.azerpgClient/Data/Library/Application Support/com.example.azerpgClient`
-on macOS (sandboxed). Choosing a real `--org` later moves that folder, so existing desktop data
+`%APPDATA%\com.example\azerpg_client` on Windows. Choosing a real `--org` later moves that folder, so existing desktop data
 would need migrating.
 
 ### Desktop offline smoke
@@ -598,7 +591,7 @@ as two launches of the app, so step 5 checks what survives the process ending:
 
 ```sh
 cd client
-flutter test integration_test -d windows   # or -d macos
+flutter test integration_test -d windows
 ```
 
 - `first_launch_test.dart` checks the app-support folder is the per-user data folder, writes a
@@ -621,13 +614,13 @@ looks. Run them on the release build, not the debug build the smoke uses.
 
 ### Desktop validation results
 
-| Check | Windows 11 (x64) | macOS |
-| --- | --- | --- |
-| Release build | Pass: `flutter build windows --release`, Flutter 3.50.2, VS Build Tools 2019 (MSVC 14.29) with ATL | Not run yet (#309); CI job added |
-| Release app starts and creates its database | Pass: `azerpg.sqlite3` created in `%APPDATA%\com.example\azerpg_client`. On 2026-12-10 the release build also opened the database the 2026-12-09 build left there and upgraded it | Not run yet (#309) |
-| Offline smoke steps 1 to 7 (`integration_test`) | Pass: 5 of 5 tests | Not run yet (#309); CI job runs it |
-| Secure storage write, read, delete, and read after relaunch | Pass | Not run yet (#309); CI job runs it |
-| File picker (card import) | Pass on 2026-12-09: release build, **Import character card** opened the native dialog and previewed the selected card. Not repeated on 2026-12-10 | Not run yet (#309) |
+| Check | Windows 11 (x64) |
+| --- | --- |
+| Release build | Pass: `flutter build windows --release`, Flutter 3.50.2, VS Build Tools 2019 (MSVC 14.29) with ATL |
+| Release app starts and creates its database | Pass: `azerpg.sqlite3` created in `%APPDATA%\com.example\azerpg_client`. On 2026-12-10 the release build also opened the database the 2026-12-09 build left there and upgraded it |
+| Offline smoke steps 1 to 7 (`integration_test`) | Pass: 5 of 5 tests |
+| Secure storage write, read, delete, and read after relaunch | Pass |
+| File picker (card import) | Pass on 2026-12-09: release build, **Import character card** opened the native dialog and previewed the selected card. Not repeated on 2026-12-10 |
 
 Windows was validated on 2026-12-09, and the automated checks were run again on 2026-12-10 at
 commit `3ce62e8`, after the web build and the backend were removed (#303, #304). The release

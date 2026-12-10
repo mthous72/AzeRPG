@@ -47,7 +47,7 @@ cd client
 flutter run -d windows --release --dart-define=AZERPG_PROVIDER_MODE=direct --dart-define=AZERPG_OPENROUTER_BASE_URL=http://127.0.0.1:8765/api/v1
 ```
 
-Use `-d linux` or `-d macos` on those systems.
+Use `-d linux` on Linux.
 
 ### 3. Play through the scenarios
 

@@ -161,6 +161,6 @@ An import runs in three steps. Nothing is written until the last one.
 | Platform | Export | Import |
 | --- | --- | --- |
 | Android | The system "save to" document picker (Files, Drive, and other providers) | The system file picker |
-| Windows, macOS, Linux | Native save dialog | Native open dialog |
+| Windows, Linux | Native save dialog | Native open dialog |
 
 Android's share sheet is not used. The saved file can be shared from the Files app.
