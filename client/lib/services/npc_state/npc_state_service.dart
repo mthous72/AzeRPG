@@ -2,6 +2,7 @@ import '../../engine/engine.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import '../settings/director_mode_store.dart';
 
 /// A campaign's NPC state could not be shown. [message] is safe to show
 /// the player; [code] is the category for diagnostics.
@@ -28,8 +29,11 @@ typedef NpcScore = ({String name, double value});
 /// What the player may know of a campaign's primary NPC: the same parts of
 /// the state a turn's prompt gives the model as public.
 ///
-/// It never holds the NPC's private notes, an entry whose visibility is
-/// `director`, or a world fact whose status is `private`.
+/// Unless director mode is on ([director]), it never holds the NPC's
+/// private notes, an entry whose visibility is `director`, or a world fact
+/// whose status is `private`. With director mode on those are held apart
+/// from the public parts, in the `director…` fields and [privateNotes], so
+/// a screen cannot show one as the other.
 class NpcStateView {
   const NpcStateView({
     required this.name,
@@ -39,31 +43,57 @@ class NpcStateView {
     this.relationships = const [],
     this.memories = const [],
     this.worldFacts = const [],
+    this.director = false,
+    this.privateNotes = const [],
+    this.directorRelationships = const [],
+    this.directorMemories = const [],
+    this.directorWorldFacts = const [],
   });
 
-  /// What the player may know of [state], the state of the NPC [name].
-  /// A null [state] is that of an NPC nothing has happened to yet.
-  factory NpcStateView.of(String name, NpcState? state) {
-    if (state == null) return NpcStateView(name: name);
+  /// What the player may know of [state], the state of the NPC [name],
+  /// and with [director] the director-only parts as well. A null [state]
+  /// is that of an NPC nothing has happened to yet.
+  factory NpcStateView.of(String name, NpcState? state,
+      {bool director = false}) {
+    if (state == null) return NpcStateView(name: name, director: director);
     List<NpcScore> scores(Map<String, double> values) => [
           for (final key in values.keys.toList()..sort())
             (name: key, value: values[key]!),
         ];
+    bool publicFact(WorldFact fact) =>
+        fact.visibility == Visibility.player &&
+        fact.status != FactStatus.private;
+    NpcScore record(Relationship record) => (
+          name:
+              record.label.trim().isEmpty ? unnamedRelationship : record.label,
+          value: record.value,
+        );
     return NpcStateView(
       name: name,
+      director: director,
+      privateNotes: director ? state.privateNotes : const [],
+      directorRelationships: [
+        if (director)
+          for (final item in state.relationshipRecords)
+            if (item.visibility != Visibility.player) record(item),
+      ],
+      directorMemories: [
+        if (director)
+          for (final memory in state.memories)
+            if (memory.visibility != Visibility.player) memory.content,
+      ],
+      directorWorldFacts: [
+        if (director)
+          for (final fact in state.worldFacts)
+            if (!publicFact(fact)) fact.statement,
+      ],
       goals: state.goals,
       knowledge: state.knowledge,
       emotions: scores(state.emotions),
       relationships: [
         ...scores(state.relationships),
-        for (final record in state.relationshipRecords)
-          if (record.visibility == Visibility.player)
-            (
-              name: record.label.trim().isEmpty
-                  ? unnamedRelationship
-                  : record.label,
-              value: record.value,
-            ),
+        for (final item in state.relationshipRecords)
+          if (item.visibility == Visibility.player) record(item),
       ],
       memories: [
         for (final memory in state.memories)
@@ -71,9 +101,7 @@ class NpcStateView {
       ],
       worldFacts: [
         for (final fact in state.worldFacts)
-          if (fact.visibility == Visibility.player &&
-              fact.status != FactStatus.private)
-            fact.statement,
+          if (publicFact(fact)) fact.statement,
       ],
     );
   }
@@ -97,6 +125,22 @@ class NpcStateView {
   final List<String> memories;
   final List<String> worldFacts;
 
+  /// Whether director mode is on for the campaign. The fields below are
+  /// empty when it is off.
+  final bool director;
+
+  /// The NPC's private notes.
+  final List<String> privateNotes;
+
+  /// The recorded relationships hidden from the player.
+  final List<NpcScore> directorRelationships;
+
+  /// The memories hidden from the player.
+  final List<String> directorMemories;
+
+  /// The world facts hidden from the player.
+  final List<String> directorWorldFacts;
+
   /// Whether there is nothing to show.
   bool get isEmpty =>
       goals.isEmpty &&
@@ -104,7 +148,11 @@ class NpcStateView {
       emotions.isEmpty &&
       relationships.isEmpty &&
       memories.isEmpty &&
-      worldFacts.isEmpty;
+      worldFacts.isEmpty &&
+      privateNotes.isEmpty &&
+      directorRelationships.isEmpty &&
+      directorMemories.isEmpty &&
+      directorWorldFacts.isEmpty;
 }
 
 /// Reads what the player may know of a campaign's primary NPC from the
@@ -112,7 +160,11 @@ class NpcStateView {
 class NpcStateService {
   NpcStateService(LocalDatabaseApi database, {this.env = const EngineEnv()})
       : _database = database,
-        _state = EngineStateStore(database);
+        _state = EngineStateStore(database),
+        directorMode = DirectorModeStore(database);
+
+  /// Each campaign's director mode, which [load] follows.
+  final DirectorModeStore directorMode;
 
   /// Shown for an NPC whose character has no name or is gone.
   static const unnamedNpc = 'The NPC';
@@ -125,7 +177,8 @@ class NpcStateService {
   final EngineStateStore _state;
   final EngineEnv env;
 
-  /// The primary NPC of [campaignId] as the player may know them now.
+  /// The primary NPC of [campaignId] as the player may know them now,
+  /// with the director-only parts when the campaign's director mode is on.
   ///
   /// Throws an [NpcStateException]: `campaign_not_found` when the campaign
   /// is not on this device, `campaign_invalid` when it names no NPC or the
@@ -148,6 +201,7 @@ class NpcStateService {
     } on TypeError {
       throw _invalid;
     }
-    return NpcStateView.of(name.isEmpty ? unnamedNpc : name, state);
+    return NpcStateView.of(name.isEmpty ? unnamedNpc : name, state,
+        director: await directorMode.isOn(campaignId));
   }
 }

@@ -149,7 +149,7 @@ its campaigns are on the backend.
   in each act and beats in each scene.
 - A campaign with an outline shows its newest version: its status, which version the campaign is
   played by, and each act, scene and beat with its objective and player summary. Director notes
-  are never shown.
+  are shown only in [director mode](#director-mode).
 - The player can edit a beat's title and summary, approve the outline, or regenerate. Each edit
   and approval is recorded in the outline's change history.
 - Each beat that may be changed has a menu to split it, replace it, or move it earlier or later.
@@ -159,6 +159,30 @@ its campaigns are on the backend.
   in play asks first, because play then continues from the first beat of the new outline.
 - If the outline is gone when the player acts on it (a snapshot was restored, for example), the
   screen says so and shows what the campaign has now.
+
+### Director mode
+
+A campaign's outline and its NPC's state hold a director-only layer: the director notes of
+scenes, beats and their possible outcomes, the NPC's private notes, and the memories,
+relationship records and world facts hidden from the player. Director mode shows that layer.
+
+- It is a setting of each campaign on this device, off by default
+  (`client/lib/services/settings/director_mode_store.dart`). It is kept in the local database's
+  settings under `director_mode:<campaign id>`, so it survives a restart.
+- The outline review screen and the NPC state screen each have a **Director mode** switch,
+  which says what it reveals and that these are spoilers. The switch on either screen sets the
+  same setting.
+- With it on, the outline screen also shows the director notes of each scene and beat and of
+  their possible outcomes, and the NPC state screen also shows the private notes and the hidden
+  relationships, memories and world facts. Every such text is marked `Director only:`.
+- With it off, both screens show what they did before, and the NPC state view holds no
+  director-only text at all.
+- It changes only what these screens show. A turn's prompt is the same either way: what the
+  model is given as public never includes the director-only layer.
+- It is not part of the campaign. An exported bundle does not carry it, so an imported
+  campaign starts with director mode off.
+
+The web build has neither screen, so it has no director mode.
 
 ### NPC state on the device
 
@@ -171,8 +195,8 @@ its campaigns are on the backend.
 - It shows the NPC's goals, knowledge, emotions and relationships, and the memories,
   relationship records and world facts whose visibility is `player`. These are the same parts
   of the state a direct turn's prompt gives the model as public.
-- It never shows the NPC's private notes, an entry whose visibility is `director`, or a world
-  fact whose status is `private`. There is no director mode yet, so nothing unlocks them.
+- It shows the NPC's private notes, an entry whose visibility is `director`, or a world fact
+  whose status is `private` only in [director mode](#director-mode).
 - Emotions and relationships are scores from -1.0 to 1.0, shown signed with a bar.
 - An NPC with no recorded state shows a note saying so. Only direct turns change the state: an
   offline turn carries no proposals.

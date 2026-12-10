@@ -2,13 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/npc_state/npc_state_service.dart';
 import '../services/user_messages.dart';
+import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
 
 /// What the player may know of a campaign's primary NPC: their goals,
 /// knowledge, emotions, relationships, memories and world facts, as the
 /// turns so far have left them.
 ///
-/// The NPC's private notes and director-only entries are never shown here.
+/// The NPC's private notes and director-only entries are shown only while
+/// the campaign's director mode is on, each marked as director-only. The
+/// player turns it on and off here.
 class NpcStatePage extends StatefulWidget {
   const NpcStatePage(
       {required this.campaignId, required this.npcState, super.key});
@@ -62,6 +65,17 @@ class _NpcStatePageState extends State<NpcStatePage> {
     }
   }
 
+  Future<void> _setDirector(bool on) async {
+    try {
+      await widget.npcState.directorMode.set(widget.campaignId, on: on);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(describeFailure('That did not work', error));
+      return;
+    }
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = _view;
@@ -98,6 +112,12 @@ class _NpcStatePageState extends State<NpcStatePage> {
       const SizedBox(height: 4),
       Text('What you know of ${view.name}, as the turns so far left it.',
           style: theme.textTheme.bodySmall),
+      DirectorModeSwitch(
+        value: view.director,
+        onChanged: _setDirector,
+        reveals: "${view.name}'s private notes, and the memories, "
+            'relationships and world facts hidden from you',
+      ),
       if (view.isEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 16),
@@ -113,6 +133,16 @@ class _NpcStatePageState extends State<NpcStatePage> {
       ..._scores('Relationships', 'npc-relationships', view.relationships),
       ..._texts('Memories', 'npc-memories', view.memories),
       ..._texts('World facts', 'npc-facts', view.worldFacts),
+      ..._directorTexts(
+          'Private notes', 'npc-private-notes', view.privateNotes),
+      ..._directorTexts('Hidden relationships', 'npc-director-relationships', [
+        for (final item in view.directorRelationships)
+          '${item.name}: ${NpcStatePage.score(item.value)}',
+      ]),
+      ..._directorTexts(
+          'Hidden memories', 'npc-director-memories', view.directorMemories),
+      ..._directorTexts(
+          'Hidden world facts', 'npc-director-facts', view.directorWorldFacts),
     ]);
   }
 
@@ -139,6 +169,15 @@ class _NpcStatePageState extends State<NpcStatePage> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text('• $item'),
                 ),
+            ]);
+
+  /// A titled list of director-only [items], each marked as such, or
+  /// nothing when there are none.
+  List<Widget> _directorTexts(String title, String key, List<String> items) =>
+      items.isEmpty
+          ? const []
+          : _section(title, key, [
+              for (final item in items) DirectorOnly(item),
             ]);
 
   /// A titled list of scores from -1.0 to 1.0, or nothing when there are
