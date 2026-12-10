@@ -2,10 +2,16 @@
     <!-- Direct mode sends turns to OpenRouter (#368). Flutter adds this permission to debug
          and profile builds only, so a release build needs it here. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Automatic backup copies the campaign database only, never the OpenRouter key (#251):
+         res/xml/backup_rules.xml on Android 11 and older, res/xml/data_extraction_rules.xml on
+         Android 12 and later. -->
     <application
         android:label="AzeRPG"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

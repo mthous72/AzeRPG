@@ -4,7 +4,7 @@
 
 | Target | Status | Release validation |
 | --- | --- | --- |
-| Android arm64/armv7 | Supported | `tools/check.ps1 -Release` builds the release APK |
+| Android (arm64, armv7, x86_64) | Supported | `tools/check.ps1 -Release` builds the release app bundle (Google Play) and APK, signed with the release key |
 | Linux desktop | Supported validation target | `tools/check.ps1 -Release` builds a Linux release in WSL. Not yet run there |
 | Windows desktop | Supported | Validated on Windows 11 (#102). `tools/check.ps1 -Release` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 | macOS desktop | Deprecated for now (#315) | Not built or validated. The macOS build job and entitlements script are in the git history before #315 |
@@ -591,22 +591,32 @@ are.
 ## Android project
 
 The repository keeps the Android project in `client/android/` (#368), so its settings last
-between builds. Two of them differ from what `flutter create` generates, both in
-`app/src/main/AndroidManifest.xml`:
+between builds. These differ from what `flutter create` generates:
 
-- The `INTERNET` permission. Flutter adds it to debug and profile builds only, and a release
-  build needs it to reach OpenRouter.
+- The application ID and namespace, `io.github.mthous72.azerpg`, with `MainActivity.kt` in that
+  package (#251). The ID cannot change once the app is on Google Play.
+- Release signing with a key kept outside the repository (#251); see
+  [Android release](operations/android-release.md). Without the key file a release build is
+  signed with the debug key; `tools/check.ps1 -Release` refuses to build then.
+- Automatic backup of the campaign database only (#251): `res/xml/backup_rules.xml` (Android 11
+  and older) and `res/xml/data_extraction_rules.xml` (Android 12 and later) leave out
+  flutter_secure_storage's files, so a restored app asks for the OpenRouter key again.
+- A placeholder AzeRPG launcher icon, adaptive on Android 8 and later, built by
+  `tools/art/build_launcher_icons.py` (#251).
+- The `INTERNET` permission (#368). Flutter adds it to debug and profile builds only, and a
+  release build needs it to reach OpenRouter.
 - The app's name, "AzeRPG".
 
-The application ID is still `com.example.azerpg_client` and release builds are signed with the
-debug key; both change in #251. `local.properties`, the Gradle wrapper and key files are not
-committed (see `client/android/.gitignore`). Flutter writes the first two when they are missing.
+`local.properties`, the Gradle wrapper and key files are not committed (see
+`client/android/.gitignore`). Flutter writes the first two when they are missing.
 
 | Check | Result |
 | --- | --- |
 | Release APK lists `android.permission.INTERNET` and the label "AzeRPG" (`aapt2`) | Pass on 2026-12-10, built from the #368 change before it was committed |
 | Same release APK on the Android Emulator: Pixel 6 virtual device, Android 16 (API 36), x86_64 | Pass on 2026-12-10. **Test connection** reached OpenRouter. A new campaign's opening and one player turn completed in direct mode (`openai/gpt-4o-mini`), and both were there after force-stop, relaunch and **Resume campaign**. The release APK from `main` before #368, on the same emulator, failed **Test connection** with "Unable to reach OpenRouter" |
-| Direct-mode turn on a physical device (`docs/android-device-smoke.md`) | Not run yet |
+| Release bundle and APK from the #251 change, with a throwaway key: signer, package `io.github.mthous72.azerpg`, version code, backup attributes (`apksigner`, `keytool`, `aapt2`) | Pass on 2026-12-10, built in the worktree before the change was committed. Bundle and APK signed by `CN=AzeRPG throwaway test key`; package `io.github.mthous72.azerpg`, version code `263449999`, version name `0.1.0`, label "AzeRPG"; `allowBackup` true with `fullBackupContent` and `dataExtractionRules` set. A missing `AZERPG_ANDROID_KEY_PROPERTIES` file failed the build; with no key file the APK was signed by `CN=Android Debug` and Gradle warned |
+| Installed from the internal testing track on a physical device: `docs/android-device-smoke.md` steps 1-12, with a direct-mode turn and the restore | Not run yet |
+| A second upload with a higher build number installs over it and keeps its campaigns | Not run yet |
 
 ## Desktop builds
 

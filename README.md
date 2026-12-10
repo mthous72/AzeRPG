@@ -10,7 +10,7 @@ GitHub Actions is turned off. Checks and release builds run on a developer's com
 
 ## Download
 
-Android APKs are published on the [Releases page](https://github.com/mthous72/AzeRPG/releases). Until the app has its own release key, they are signed with a debug key: install them by sideloading, and expect to uninstall before a later release-signed build will install over them.
+Android builds are signed with AzeRPG's release key. Pilots install the app from the Google Play internal testing track. APKs for direct installs are published on the [Releases page](https://github.com/mthous72/AzeRPG/releases); a direct install and a Play install cannot update each other. Builds from before #251 (`com.example.azerpg_client`) are a separate app: export your campaigns there and import them into the new one.
 
 `tools/check.ps1 -Release` builds Windows as a zip and an installer (see [Local checks](#local-checks)). The installer installs for the current user into `%LOCALAPPDATA%\Programs\AzeRPG` without admin rights, adds a Start menu shortcut (and a desktop one if you choose), installs over any earlier or later version, and leaves your campaigns in place when uninstalled. Both carry the Visual C++ runtime, so they start on a PC without it.
 
@@ -100,7 +100,7 @@ pwsh tools/check.ps1 -Release   # the gate, then the Windows, Android and Linux 
 ```
 
 - **Quality gate:** what the `quality` workflow ran on every pull request. It stops at the first failure and ends with a table of the steps. Run it before merging, and say in the pull request what ran.
-- **Release builds:** built from a commit (`-Ref`, default `HEAD`) in a separate worktree, `C:\azerpg-build` (`-BuildRoot`), so your checkout is not touched and uncommitted changes are not built. Windows is built, zipped and packaged as an installer (with Inno Setup 6, if installed) and its integration tests run; then the Android APK; then Linux inside WSL. Each build is copied to `C:\azerpg-build\artifacts` with the commit's short hash in its name, and earlier builds stay there. The Linux build is skipped with a warning when WSL cannot start; pass `-RequireLinux` to make that a failure.
+- **Release builds:** built from a commit (`-Ref`, default `HEAD`) in a separate worktree, `C:\azerpg-build` (`-BuildRoot`), so your checkout is not touched and uncommitted changes are not built. Windows is built, zipped and packaged as an installer (with Inno Setup 6, if installed) and its integration tests run; then the Android app bundle and APK, signed with the release key and given a rising build number (see [Android release](docs/operations/android-release.md)); then Linux inside WSL. Each build is copied to `C:\azerpg-build\artifacts` with the commit's short hash in its name, and earlier builds stay there. The Linux build is skipped with a warning when WSL cannot start; pass `-RequireLinux` to make that a failure.
 - **Pre-push hook:** run `git config core.hooksPath tools/git-hooks` once per clone, and `git push` runs the quality gate first. It is skipped when the same commit already passed it.
 
 The release builds need the Windows prerequisites in [docs/platform-support.md](docs/platform-support.md#desktop-builds), the Android SDK (Android Studio), and for Linux a WSL distro with its own Linux install of Flutter (the Windows one, reached through `/mnt/c`, cannot build Linux) and the packages listed in `tools/build_linux.sh`. For Ubuntu:

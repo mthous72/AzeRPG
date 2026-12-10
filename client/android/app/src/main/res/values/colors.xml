@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Parchment behind the adaptive launcher icon; tools/art/build_launcher_icons.py uses
+         the same colour. -->
+    <color name="ic_launcher_background">#E6CFA4</color>
+</resources>

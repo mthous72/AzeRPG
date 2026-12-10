@@ -52,7 +52,7 @@ Pilot builds come from the `release/pilot` branch, not from `main` (#252). It wa
 
 A rollback needs the build it returns to.
 
-- **Android:** each release on the [Releases page](https://github.com/mthous72/AzeRPG/releases) keeps its APK. Do not delete or replace a release's APK after publishing it. `tools/check.ps1 -Release` also keeps each build in `C:\azerpg-build\artifacts`, but that folder is on one computer and is not a release record.
+- **Android:** attach each release's APK and app bundle to its release on the Releases page, and do not delete or replace them after publishing. The internal testing track also lists each upload, but Play cannot go back to a lower version code: a rollback there uploads a new build of the previous release (see [Reinstall over the data](#reinstall-over-the-data)). `tools/check.ps1 -Release` also keeps each build in `C:\azerpg-build\artifacts`, but that folder is on one computer and is not a release record.
 - **Desktop:** publish each Windows and Linux build as a release asset beside the APK: for Windows the installer (`azerpg-windows-setup-<commit>.exe`) and the zip, for Linux the bundle archive. Keep the previous release's assets.
 - Note the release tag, the commit and the client's database `schemaVersion` (`client/lib/services/local_database_io.dart`) and portable bundle format in each release's notes. The rollback steps depend on whether those changed.
 
@@ -77,14 +77,14 @@ When unsure, use [Restore from an export](#restore-from-an-export).
 
 1. Ask pilots to export all campaigns from the bad build, if it still starts, as a further copy.
 2. **Desktop:** quit the app. On Windows, run the previous release's installer: it installs over the bad build. With the zip, or on Linux, replace the app folder with the previous build. Then start it. The database stays in the app-support folder (see [platform-support.md](../platform-support.md)).
-3. **Android:** install the previous APK over the bad one. This works only when both are signed with the same key. The current debug-signed APKs may not be: each GitHub Actions run signed with a new debug key, so Android refuses one of those over another. APKs from `tools/check.ps1` on one computer share that computer's debug key. Use [Restore from an export](#restore-from-an-export) until the app has its own release key.
+3. **Android:** Android refuses a lower version code over a higher one, so the previous APK or bundle cannot be installed over the bad one as it is. Build the previous release's tag again, `pwsh tools/check.ps1 -Release -SkipQuality -Ref <tag>`, which gives it a new, higher build number and the same key. Upload the bundle to the internal testing track and have pilots update from Play; for a direct install, install the new APK over the bad one. A Play install and a direct install are signed with different keys and cannot replace each other (see [Android release](android-release.md)).
 4. Open **Resume campaign** and check that the campaigns and their latest turns are there.
 
 ### Restore from an export
 
 1. If the bad build still starts, export all campaigns from it. Keep the file even if the previous build cannot import it: a fixed release can.
 2. Remove the bad build and its data:
-   - **Android:** uninstall the app. This deletes its campaigns and its stored OpenRouter key.
+   - **Android:** uninstall the app. This deletes its campaigns and its stored OpenRouter key. When it is installed again, Android may restore the bad build's database from the player's Google backup (#251). If the previous build then says the saved data comes from a newer version, clear the app's storage (Settings → Apps → AzeRPG → Storage → Clear storage) before importing.
    - **Desktop:** quit the app, then move its app-support folder aside (do not delete it) and replace the app with the previous build.
 3. Install and start the previous build.
 4. **Resume campaign** → **Import campaigns**: pick the export made before the update. Then try the export from step 1: if the previous build accepts it, it holds the newer turns too.

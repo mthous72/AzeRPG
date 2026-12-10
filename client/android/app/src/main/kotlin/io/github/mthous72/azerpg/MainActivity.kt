@@ -1,4 +1,4 @@
-package com.example.azerpg_client
+package io.github.mthous72.azerpg
 
 import io.flutter.embedding.android.FlutterActivity
 
