@@ -21,6 +21,7 @@ export 'src/continuity.dart';
 export 'src/continuity_warnings.dart';
 export 'src/errors.dart';
 export 'src/journal.dart';
+export 'src/location_proposals.dart';
 export 'src/locations.dart';
 export 'src/map_layout.dart';
 export 'src/mechanics.dart';

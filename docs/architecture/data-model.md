@@ -58,7 +58,7 @@ records and world facts as before. A row that cannot be read is left out when fa
 
 A turn row holds its `sequence`, `player_input`, `narration` and `recap`. A turn played since #266
 also holds what the engine recorded for it: `proposed_updates` (the model's proposals, each with
-an `id`), `applied_update_ids` (those the engine applied: NPC state, beat, mechanical change and fact proposals) and
+an `id`), `applied_update_ids` (those the engine applied: NPC state, beat, mechanical change, fact and location proposals) and
 `created_at`. A turn that
 applies a proposal writes the NPC's `npc_states` row in the same transaction.
 
@@ -120,6 +120,11 @@ target exists, no place is inside itself, two places are linked at most once, an
 of one place matches a name or alias of another. Names are compared without case, extra spaces or
 a leading "the", "a" or "an".
 
+A direct turn writes the places it proposes (#346) in its own transaction. A place it creates has
+`source: play` and the turn's ID in `source_turn_id`, so a restore to an earlier snapshot removes
+it. A turn that changes a place from another source, such as revealing it or adding an alias,
+keeps that source, so a restore does not undo the change.
+
 ### Positions
 
 `layOutMap` (`client/lib/engine/src/map_layout.dart`) gives a position to every place that has
@@ -137,5 +142,6 @@ unit apart.
 A spot that is taken pushes the new place out: further along its link first, then to the nearest
 free spot. A place that has a position keeps it, so adding a place moves no other. A change that
 adds a place or a link (a turn, #346; a hand edit, #351; an import, #356 and #357) runs the layout
-before it saves, in the same transaction. A restore needs none: it puts places back as they were
-stored, positions included.
+before it saves, in the same transaction. A turn also saves any older place the layout gave a
+position to, such as an imported place that had none. A restore needs none: it puts places back
+as they were stored, positions included.
