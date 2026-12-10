@@ -8,6 +8,7 @@
 library;
 
 export 'src/beat_transitions.dart';
+export 'src/check_decision.dart';
 export 'src/context.dart';
 export 'src/continuity.dart';
 export 'src/errors.dart';

@@ -1,3 +1,5 @@
+import '../../engine/engine.dart';
+
 /// One saved turn, as a turn provider loads it.
 class TurnRecord {
   const TurnRecord({
@@ -5,6 +7,7 @@ class TurnRecord {
     this.playerInput = '',
     this.narration = '',
     this.sequence,
+    this.checks = const [],
   });
 
   /// A turn read from its stored or served JSON. Throws a [FormatException]
@@ -20,7 +23,24 @@ class TurnRecord {
       playerInput: _string(json['player_input']),
       narration: _string(json['narration']),
       sequence: sequence is num ? sequence.toInt() : null,
+      checks: _checks(json['rules_results']),
     );
+  }
+
+  /// Each stored rules result that can be read, as the player is shown it.
+  static List<String> _checks(Object? results) {
+    final shown = <String>[];
+    if (results is! List) return shown;
+    for (final result in results) {
+      try {
+        shown.add(describeCheck(RuleCheckResult.validate(result)));
+      } on EngineValueError {
+        // A result that cannot be read is not shown.
+      } on TypeError {
+        // As above.
+      }
+    }
+    return shown;
   }
 
   final String id;
@@ -30,6 +50,11 @@ class TurnRecord {
   /// The turn's place in the campaign on this device. The backend orders
   /// turns itself and sends none.
   final int? sequence;
+
+  /// The narrative checks rolled for the turn, each as the player is shown
+  /// it. Not part of [toJson]: they are read from the turn's stored rules
+  /// results.
+  final List<String> checks;
 
   Map<String, dynamic> toJson() => {
         'id': id,

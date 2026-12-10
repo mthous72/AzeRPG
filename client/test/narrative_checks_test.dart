@@ -1,0 +1,525 @@
+// Narrative checks during play (#238): a direct turn asks the model
+// whether the action needs a check, the engine rolls it, the narration is
+// told to follow the result, and the player is shown the roll.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+const userId = 'user-c';
+
+/// A reply that asks for a check.
+String asks({
+  String kind = 'skill',
+  String ability = 'dexterity',
+  Object? skill = 'stealth',
+  String difficulty = 'moderate',
+  Map<String, Object?> extra = const {},
+}) =>
+    jsonEncode({
+      'check': {
+        'kind': kind,
+        'ability': ability,
+        'skill': skill,
+        'difficulty': difficulty,
+        'reason': 'The guard is watching.',
+        ...extra,
+      },
+    });
+
+const noCheck = '{"check": null}';
+
+String narrates(String narration) =>
+    jsonEncode({'narration': narration, 'proposals': <Object>[]});
+
+RuleCheckResult rolled({
+  String kind = 'skill',
+  String? skill = 'stealth',
+  int score = 10,
+  int dc = 15,
+  int seed = 1,
+  String advantage = 'normal',
+  int proficiency = 0,
+  int other = 0,
+}) =>
+    const NarrativeCheckEngine().resolve(NarrativeCheckRequest.validate({
+      'check_kind': kind,
+      'ability': 'dexterity',
+      'skill_or_save': skill,
+      'ability_score': score,
+      'dc': dc,
+      'seed': seed,
+      'advantage': advantage,
+      'proficient': proficiency > 0,
+      'proficiency_bonus': proficiency,
+      'other_modifier': other,
+    }));
+
+void main() {
+  group('engine', () {
+    test('a reply with no check asks for none', () {
+      for (final raw in [noCheck, '```json\n$noCheck\n```', ' $noCheck \n']) {
+        final reply = parseCheckDecision(raw);
+        expect(reply.readable, isTrue);
+        expect(reply.decision, isNull);
+      }
+    });
+
+    test('a reply with a check names its kind, ability and difficulty', () {
+      final decision = parseCheckDecision(asks()).decision!;
+
+      expect(decision.kind, CheckKind.skill);
+      expect(decision.ability, 'dexterity');
+      expect(decision.skill, 'stealth');
+      expect(decision.difficulty, 'moderate');
+      expect(decision.reason, 'The guard is watching.');
+
+      final bare = parseCheckDecision(jsonEncode({
+        'check': {
+          'kind': 'ability',
+          'ability': 'strength',
+          'difficulty': 'hard'
+        },
+      })).decision!;
+      expect(bare.skill, isNull);
+      expect(bare.reason, isEmpty);
+      expect(parseCheckDecision(asks(skill: '  ')).decision!.skill, isNull);
+      expect(parseCheckDecision(asks(skill: 'x' * 300)).decision!.skill,
+          hasLength(100));
+    });
+
+    test('a reply that is not in the format is unreadable, and asks for none',
+        () {
+      for (final raw in [
+        '',
+        'The guard turns.',
+        '[]',
+        '{}',
+        '{"check": "yes"}',
+        '{"check": {}}',
+        asks(kind: 'attack'),
+        asks(ability: 'luck'),
+        asks(difficulty: 'impossible'),
+        asks(difficulty: '15'),
+        asks(skill: 7),
+        '{"check": {"kind": "skill", "ability": "dexterity"}}',
+      ]) {
+        final reply = parseCheckDecision(raw);
+        expect(reply.readable, isFalse, reason: raw);
+        expect(reply.decision, isNull, reason: raw);
+      }
+    });
+
+    test('the engine sets the target number, whatever else the reply says', () {
+      final decision = parseCheckDecision(asks(
+        difficulty: 'hard',
+        extra: {'dc': 1, 'roll': 20, 'success': true, 'ability_score': 30},
+      )).decision!;
+
+      final request = checkRequest(decision, seed: 4);
+
+      expect(request.dc, 20);
+      expect(request.abilityScore, defaultAbilityScore);
+      expect(request.seed, 4);
+      expect(request.otherModifier, 0);
+      expect(request.proficient, isFalse);
+      expect({
+        for (final difficulty in checkDifficulties.keys)
+          checkRequest(
+                  parseCheckDecision(asks(difficulty: difficulty)).decision!)
+              .dc,
+      }, {
+        10,
+        15,
+        20,
+        25
+      });
+    });
+
+    test('the character\'s own ability score is used when one is recorded', () {
+      final scores = AbilityScores.validate({
+        'strength': 8,
+        'dexterity': 16,
+        'constitution': 10,
+        'intelligence': 10,
+        'wisdom': 10,
+        'charisma': 10,
+      });
+
+      final request =
+          checkRequest(parseCheckDecision(asks()).decision!, scores: scores);
+
+      expect(request.abilityScore, 16);
+      expect(
+          const NarrativeCheckEngine()
+              .resolve(request)
+              .breakdown
+              .abilityModifier,
+          3);
+    });
+
+    test('a turn\'s seed is its own and does not change', () {
+      expect(checkSeed('turn-1'), checkSeed('turn-1'));
+      expect(checkSeed('turn-1'), isNot(checkSeed('turn-2')));
+      expect(checkSeed(''), isNonNegative);
+      expect(checkSeed('x' * 500), inInclusiveRange(0, 0x7fffffff));
+    });
+
+    test('the question is small: instructions, the scene and the action', () {
+      final messages = checkDecisionMessages(
+        playerInput: 'slip past the guard',
+        sceneContext: 'Scene: The Gate\nObjective: Get in.',
+        lastNarration: 'The guard yawns.',
+      );
+
+      expect([for (final message in messages) message.role],
+          ['system', 'user', 'user']);
+      expect(messages[0].content, checkDecisionInstructions);
+      expect(messages[1].content,
+          'Scene: The Gate\nObjective: Get in.\n\nWhat just happened:\nThe guard yawns.');
+      expect(messages[2].content, 'Player action: slip past the guard');
+      for (final difficulty in checkDifficulties.keys) {
+        expect(checkDecisionInstructions, contains('"$difficulty"'));
+      }
+      for (final ability in checkAbilities) {
+        expect(checkDecisionInstructions, contains('"$ability"'));
+      }
+
+      final bare = checkDecisionMessages(playerInput: 'wait');
+      expect([for (final message in bare) message.role], ['system', 'user']);
+      final long = checkDecisionMessages(
+          playerInput: 'wait', lastNarration: '${'a' * 5000}THE END');
+      expect(long[1].content.length, lessThan(1600));
+      expect(long[1].content, endsWith('THE END'));
+    });
+
+    test('a result is described with its dice, modifiers and outcome', () {
+      final plain = rolled();
+      final roll = plain.breakdown;
+      expect(
+          describeCheck(plain),
+          'Dexterity (stealth) check: d20 ${roll.selectedRoll} = ${roll.total} '
+          'against 15. ${roll.success ? 'Success' : 'Failure'}.');
+
+      final modified = rolled(
+          kind: 'saving_throw',
+          skill: null,
+          score: 7,
+          proficiency: 2,
+          other: 1,
+          advantage: 'advantage');
+      final rolls = modified.breakdown;
+      expect(
+          describeCheck(modified),
+          'Dexterity saving throw: d20 ${rolls.selectedRoll} '
+          '(rolled ${rolls.rolls[0]} and ${rolls.rolls[1]}), ability -2, '
+          'proficiency +2, other +1 = ${rolls.total} against 15. '
+          '${rolls.success ? 'Success' : 'Failure'}.');
+    });
+
+    test('the narration is told the result is final', () {
+      final easy = rolled(dc: 0);
+      final hopeless = rolled(dc: 100);
+
+      expect(checkResultInstruction(easy), startsWith('[rules result]\n'));
+      expect(checkResultInstruction(easy), contains(describeCheck(easy)));
+      expect(checkResultInstruction(easy), contains('Narrate a success'));
+      expect(checkResultInstruction(hopeless), contains('Narrate a failure'));
+      expect(checkResultInstruction(hopeless), contains('do not change'));
+    });
+  });
+
+  group('a direct turn', () {
+    late MemoryDatabase database;
+    late LocalTurnStore store;
+    late List<Map<String, dynamic>> requests;
+
+    setUp(() async {
+      database = MemoryDatabase();
+      store = LocalTurnStore(database, recapLabel: 'Recap');
+      requests = [];
+      await saveCampaignRows(database, campaignId);
+    });
+
+    /// A provider whose model sends each of [replies] in turn. A reply
+    /// that is an int is sent as that HTTP status.
+    DirectTurnProvider direct(List<Object> replies, {bool checks = true}) {
+      var next = 0;
+      return DirectTurnProvider(
+        store: store,
+        sx5: Sx5Loader(sourceUrl: ''),
+        narrativeChecks: checks,
+        openRouter: OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-test'),
+          httpClient: MockClient.streaming((request, body) async {
+            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>);
+            final reply = replies[next++];
+            if (reply is int) {
+              return http.StreamedResponse(const Stream.empty(), reply);
+            }
+            return sseResponse([
+              openRouterDelta(reply as String),
+              openRouterDone,
+            ]);
+          }),
+        ),
+      );
+    }
+
+    Future<(List<TurnEvent>, TurnTrace)> play(
+        TurnProvider provider, String input,
+        {String turnId = 'turn-1'}) async {
+      final trace = TurnTrace('r');
+      final events = await provider
+          .stream(trace,
+              campaignId: campaignId, playerInput: input, turnId: turnId)
+          .toList();
+      return (events, trace);
+    }
+
+    List<Map<String, dynamic>> messages(int request) =>
+        (requests[request]['messages'] as List).cast<Map<String, dynamic>>();
+
+    /// The result the engine rolls for turn [turnId] at [dc].
+    RuleCheckResult expected(String turnId, {int dc = 15, int score = 10}) =>
+        rolled(seed: checkSeed(turnId), dc: dc, score: score);
+
+    test('rolls the check the model asks for, before the narration', () async {
+      final provider = direct([asks(), narrates('You slip by.')]);
+
+      final (events, trace) = await play(provider, 'slip past the guard');
+
+      final result = expected('turn-1');
+      expect(events, [
+        TurnEvent.stateOutcome(describeCheck(result)),
+        const TurnEvent.narration('You slip by.'),
+      ]);
+      expect(trace.checkRolled, isTrue);
+      expect(trace.checkDecisionUnreadable, isFalse);
+
+      // The question: small, and with no room for a story.
+      expect(requests, hasLength(2));
+      expect([for (final message in messages(0)) message['role']],
+          ['system', 'user']);
+      expect(messages(0).first['content'], checkDecisionInstructions);
+      expect(messages(0).last['content'], 'Player action: slip past the guard');
+      expect(requests[0]['max_tokens'], checkDecisionOutputTokens);
+      expect(requests[0]['temperature'], 0);
+
+      // The narration's prompt ends with the engine's result.
+      expect(messages(1).last['role'], 'system');
+      expect(messages(1).last['content'], checkResultInstruction(result));
+      expect(messages(1)[messages(1).length - 2]['content'],
+          'Player action: slip past the guard');
+    });
+
+    test('records the check on the turn, and shows it when loaded', () async {
+      final provider = direct([asks(), narrates('You slip by.')]);
+
+      await play(provider, 'slip past the guard');
+
+      final result = expected('turn-1');
+      final turn = database.tables['turns']!.values.single;
+      expect(turn['rules_results'], [result.json]);
+      final outcome = (turn['outcomes'] as List).single as Map;
+      expect(outcome['kind'], 'rule_check');
+      expect(outcome['payload'], result.json);
+      final loaded = (await provider.loadTurns(campaignId)).single;
+      expect(loaded.checks, [describeCheck(result)]);
+      expect(loaded.narration, 'You slip by.');
+    });
+
+    test('plays on with no check when the model asks for none', () async {
+      final provider = direct([noCheck, narrates('You wait.')]);
+
+      final (events, trace) = await play(provider, 'wait');
+
+      expect(events, [const TurnEvent.narration('You wait.')]);
+      expect(trace.checkRolled, isFalse);
+      expect(trace.checkDecisionUnreadable, isFalse);
+      expect(messages(1).last['role'], 'user');
+      final turn = database.tables['turns']!.values.single;
+      expect(turn.containsKey('rules_results'), isFalse);
+      expect((await provider.loadTurns(campaignId)).single.checks, isEmpty);
+    });
+
+    test('plays on with no check when the answer cannot be read', () async {
+      final provider =
+          direct(['Roll for it! You rolled a 20.', narrates('You wait.')]);
+
+      final (events, trace) = await play(provider, 'wait');
+
+      expect(events, [const TurnEvent.narration('You wait.')]);
+      expect(trace.checkRolled, isFalse);
+      expect(trace.checkDecisionUnreadable, isTrue);
+      expect(database.tables['turns'], hasLength(1));
+    });
+
+    test('uses the scene, the last narration and the character\'s scores',
+        () async {
+      final provider = direct([
+        noCheck,
+        narrates('The guard yawns.'),
+        asks(),
+        narrates('You slip by.'),
+      ]);
+      await play(provider, 'watch the gate');
+      await EngineStateStore(database).saveMechanicalState(
+          campaignId,
+          userId,
+          MechanicalState.validate({
+            'ability_scores': {
+              'strength': 10,
+              'dexterity': 18,
+              'constitution': 10,
+              'intelligence': 10,
+              'wisdom': 10,
+              'charisma': 10,
+            },
+          }));
+
+      final (events, _) =
+          await play(provider, 'slip past the guard', turnId: 'turn-2');
+
+      expect(
+          messages(2)[1]['content'], 'What just happened:\nThe guard yawns.');
+      final result = expected('turn-2', score: 18);
+      expect(result.breakdown.abilityModifier, 4);
+      expect(events.first, TurnEvent.stateOutcome(describeCheck(result)));
+      expect(describeCheck(result), contains('ability +4'));
+    });
+
+    test('a turn tried again rolls the same dice', () async {
+      final provider = direct([
+        asks(),
+        jsonEncode({
+          'narration': 'You slip by.',
+          'proposals': [
+            {
+              'type': 'npc_state',
+              'updates': {
+                'emotions': {'trust': 9},
+              },
+            },
+          ],
+        }),
+        asks(),
+        narrates('You slip by.'),
+      ]);
+      final first = <TurnEvent>[];
+      await expectLater(
+          provider
+              .stream(TurnTrace('r'),
+                  campaignId: campaignId,
+                  playerInput: 'slip past the guard',
+                  turnId: 'turn-1')
+              .forEach(first.add),
+          throwsA(isA<TurnStreamException>()));
+      expect(database.tables['turns'] ?? const {}, isEmpty);
+
+      final (events, _) = await play(provider, 'slip past the guard');
+
+      expect(first.first, events.first);
+      expect(events.first,
+          TurnEvent.stateOutcome(describeCheck(expected('turn-1'))));
+      expect(database.tables['turns'], hasLength(1));
+    });
+
+    test('fails the turn when the question cannot be asked', () async {
+      final provider = direct([500]);
+
+      await expectLater(
+          play(provider, 'slip past the guard'),
+          throwsA(isA<TurnStreamException>()
+              .having((error) => error.httpStatus, 'httpStatus', 500)));
+
+      expect(requests, hasLength(1));
+      expect(database.tables['turns'] ?? const {}, isEmpty);
+    });
+
+    test('asks nothing when checks are off', () async {
+      final provider = direct([narrates('You wait.')], checks: false);
+
+      final (events, trace) = await play(provider, 'wait');
+
+      expect(events, [const TurnEvent.narration('You wait.')]);
+      expect(requests, hasLength(1));
+      expect(trace.checkRolled, isFalse);
+    });
+  });
+
+  group('conversation screen', () {
+    const check = 'Dexterity (stealth) check: d20 12 = 12 against 15. Failure.';
+
+    Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows a check between the action and its narration',
+        (tester) async {
+      await open(
+          tester,
+          FakeTurnProvider(turns: [
+            const TurnRecord(
+                id: 't1',
+                playerInput: 'slip past the guard',
+                narration: 'The guard spots you.',
+                checks: [check]),
+            const TurnRecord(
+                id: 't2', playerInput: 'run', narration: 'You run.'),
+          ]));
+
+      expect(find.text(check), findsOneWidget);
+      expect(find.byIcon(Icons.casino_outlined), findsOneWidget);
+      final action = tester.getTopLeft(find.text('slip past the guard')).dy;
+      final shown = tester.getTopLeft(find.text(check)).dy;
+      final narration = tester.getTopLeft(find.text('The guard spots you.')).dy;
+      expect(action, lessThan(shown));
+      expect(shown, lessThan(narration));
+    });
+
+    test('a stored result that cannot be read is not shown', () {
+      final result = rolled();
+      final record = TurnRecord.fromJson({
+        'id': 't1',
+        'player_input': 'slip',
+        'narration': 'Done.',
+        'rules_results': [
+          result.json,
+          'damaged',
+          {'check_kind': 'luck'},
+        ],
+      });
+
+      expect(record.checks, [describeCheck(result)]);
+      expect(TurnRecord.fromJson({'id': 't', 'rules_results': 'x'}).checks,
+          isEmpty);
+      expect(record.toJson().containsKey('checks'), isFalse);
+    });
+  });
+}

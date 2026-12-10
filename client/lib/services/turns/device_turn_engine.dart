@@ -70,7 +70,9 @@ class DeviceTurnEngine {
   /// campaign's approved outline is (see `outlinePosition`); a campaign
   /// with no approved outline has none. When a beat is active the prompt
   /// also asks the model to say when the beat is finished, and the result
-  /// names that beat: pass it to [save].
+  /// names that beat: pass it to [save]. With [check], the result of the
+  /// turn's narrative check (see [decideCheck]), the prompt ends by telling
+  /// the model that the result is final and the narration must follow it.
   ///
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
@@ -82,6 +84,7 @@ class DeviceTurnEngine {
     required String sx5Instructions,
     required ModelOverrides defaults,
     required TurnTrace trace,
+    RuleCheckResult? check,
   }) =>
       _readable(trace, () async {
         final position = outlinePosition(
@@ -109,9 +112,82 @@ class DeviceTurnEngine {
               env: env),
         );
         final beat = position?.beat;
-        return DeviceTurnPrompt(prompt.messages, prompt.model,
+        return DeviceTurnPrompt([
+          ...prompt.messages,
+          // The engine's own words, so as a system message: the result of
+          // the check is not the player's to state.
+          if (check != null)
+            ChatMessage('system', checkResultInstruction(check)),
+        ], prompt.model,
             beatId: beat?.status == BeatStatus.active ? beat?.id : null);
       });
+
+  /// Asks a model whether [playerInput] needs a narrative check before it
+  /// is narrated, and rolls the check when it does. Returns null when no
+  /// check applies.
+  ///
+  /// [complete] sends the messages and returns the model's whole reply.
+  /// The request is small: the scene, the last narration and the action.
+  /// The model chooses only the kind of check, the ability and a
+  /// difficulty; the engine sets the target number, takes the character's
+  /// ability score from their stored state (10 when none is recorded) and
+  /// rolls. The dice depend on [turnId] alone, so a turn that is tried
+  /// again gets the same roll.
+  ///
+  /// A reply that cannot be read asks for no check, and the turn goes on.
+  /// A failure of [complete] itself is the caller's to handle.
+  Future<TurnCheck?> decideCheck({
+    required Campaign campaign,
+    required List<Map<String, dynamic>> existing,
+    required String playerInput,
+    required String turnId,
+    required ModelOverrides defaults,
+    required TurnTrace trace,
+    required Future<String> Function(
+            List<ChatMessage> messages, ModelOverrides model)
+        complete,
+  }) async {
+    OutlinePosition? position;
+    AbilityScores? scores;
+    try {
+      position = outlinePosition(
+          await _store.engineState.approvedOutline(campaign.id));
+      scores = (await _store.engineState
+              .mechanicalState(campaign.id, campaign.userCharacterId))
+          ?.abilityScores;
+    } on EngineValueError {
+      // The check is decided without what could not be read.
+    } on TypeError {
+      // As above.
+    }
+    final scene = position?.scene;
+    final beat = position?.beat;
+    final settings = effectiveModelSettings(campaign, defaults: defaults);
+    final reply = parseCheckDecision(await complete(
+      checkDecisionMessages(
+        playerInput: playerInput,
+        sceneContext: [
+          if (scene != null)
+            'Scene: ${scene.title}\nObjective: ${scene.objective}',
+          if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
+        ].join('\n'),
+        lastNarration:
+            existing.isEmpty ? '' : _text(existing.last['narration']),
+      ),
+      ModelOverrides(
+        model: settings.model,
+        temperature: 0,
+        maxOutputTokens: checkDecisionOutputTokens,
+      ),
+    ));
+    trace.checkDecisionUnreadable = !reply.readable;
+    final decision = reply.decision;
+    if (decision == null) return null;
+    final request = checkRequest(decision,
+        scores: scores, seed: checkSeed(turnId), env: env);
+    trace.checkRolled = true;
+    return TurnCheck(request, NarrativeCheckEngine(env: env).resolve(request));
+  }
 
   /// Saves the turn [id] of [campaign] from the model's whole reply, [raw],
   /// of which the player saw [shown]. The reply's NPC state proposals are
@@ -123,6 +199,9 @@ class DeviceTurnEngine {
   /// approved outline on (see `advanceOutline`), saved in the same
   /// transaction. A beat proposal that may not be applied is left out and
   /// the turn is still saved: the story the player read stands either way.
+  ///
+  /// [check] is the narrative check rolled for the turn, or null. It is
+  /// recorded on the turn as a rules result and an outcome.
   ///
   /// Throws a [TurnStreamException] and saves nothing when the reply cannot
   /// be read (`model_invalid_output`), an NPC proposal may not be applied
@@ -136,6 +215,7 @@ class DeviceTurnEngine {
     required String shown,
     required TurnTrace trace,
     String? beatId,
+    TurnCheck? check,
   }) async {
     final AppliedTurn applied;
     try {
@@ -149,6 +229,8 @@ class DeviceTurnEngine {
           env: env,
         ),
         campaign,
+        // Seeded, so this is the roll the narration was given.
+        ruleChecks: [if (check != null) check.request],
         env: env,
       );
     } on TurnGenerationError catch (error) {
@@ -178,6 +260,12 @@ class DeviceTurnEngine {
       ],
       'applied_update_ids': appliedIds,
       'created_at': turn.createdAt,
+      if (turn.rulesResults.isNotEmpty) ...{
+        'rules_results': [
+          for (final result in turn.rulesResults) result.json,
+        ],
+        'outcomes': [for (final outcome in turn.outcomes) outcome.json],
+      },
     };
     try {
       // A number such as 1e999 reads as infinity, which cannot be stored.
@@ -325,6 +413,17 @@ class DeviceTurnEngine {
 
 /// [value] as stored text, or ''.
 String _text(Object? value) => value is String ? value : '';
+
+/// A narrative check rolled for a turn: what was rolled and the result.
+class TurnCheck {
+  const TurnCheck(this.request, this.result);
+
+  final NarrativeCheckRequest request;
+  final RuleCheckResult result;
+
+  /// The result as the player is shown it.
+  String get summary => describeCheck(result);
+}
 
 /// A turn's prompt, and the active beat it asked the model about.
 class DeviceTurnPrompt extends TurnPrompt {
