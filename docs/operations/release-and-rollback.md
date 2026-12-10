@@ -38,6 +38,16 @@ Review reports as they come in and again before promoting a build to the next st
 
 A problem with OpenRouter or a pilot's key is not a reason to roll back. Check OpenRouter's status, and the key and credit, first.
 
+## The pilot branch
+
+Pilot builds come from the `release/pilot` branch, not from `main` (#252). It was cut from `main` after #368, which gave Android release builds network access. M8's storage changes (#345 and later) go to `main` and stay off this branch, so pilots keep database schema 5 and bundle format 4.
+
+- **Fixes go to `main` first.** Merge the fix into `main`, then copy it to the branch with `git cherry-pick -x <commit>` on a branch made from `release/pilot`, and open a pull request against `release/pilot`. Run `pwsh tools/check.ps1` there as usual.
+- **Never copy a change that raises `schemaVersion` or the bundle `formatVersion`.** Pilots could not go back to an earlier pilot build without restoring from an export.
+- **Release work for the pilot goes there too:** the application ID and signing (#251), the Windows app identity (#369), and anything the pilot reports.
+- **Build from the branch:** `git fetch origin`, then `pwsh tools/check.ps1 -Release -Ref origin/release/pilot`. Tag each build given to pilots, for example `pilot-1`, so it can be rebuilt and rolled back to.
+- **When the pilot ends,** the next release comes from `main`, and the branch is deleted.
+
 ## Keeping the previous build
 
 A rollback needs the build it returns to.
