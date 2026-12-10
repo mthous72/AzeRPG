@@ -69,6 +69,21 @@ ThemeData _theme(ColorScheme colors, StorybookArt art) => ThemeData(
       colorScheme: colors,
       fontFamily: StorybookFonts.body,
       textTheme: _headings,
+      // Dialogs and sheets are parchment slips laid on the book (#335).
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(StorybookRadii.medium),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: StorybookRadii.medium),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+      ),
       extensions: [art],
     );
 

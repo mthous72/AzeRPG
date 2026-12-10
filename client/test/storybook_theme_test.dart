@@ -152,6 +152,56 @@ void main() {
       _expectContrast('candlelightColors', 'outline', colors.outline,
           'the tinted page', page, 3);
     });
+
+    // Text on the open book (#335) sits on the page-fill art, whose measured
+    // average is this parchment. Re-measure when the art changes (#367).
+    const pageFill = Color(0xFFF1E0BC);
+
+    test('day text meets AA on the page art', () {
+      for (final text in _textColors(storybookColors).entries) {
+        _expectContrast('storybookColors', text.key, text.value, 'page-fill',
+            pageFill, 4.5);
+      }
+      _expectContrast('storybookColors', 'outline', storybookColors.outline,
+          'page-fill', pageFill, 3);
+    });
+
+    test('candlelight text meets AA on the tinted page art', () {
+      final art = candlelightTheme().extension<StorybookArt>()!;
+      final page = Color.alphaBlend(art.pageTint, pageFill);
+      for (final text in _textColors(candlelightColors).entries) {
+        _expectContrast('candlelightColors', text.key, text.value,
+            'the tinted page-fill', page, 4.5);
+      }
+      _expectContrast('candlelightColors', 'outline', candlelightColors.outline,
+          'the tinted page-fill', page, 3);
+    });
+  });
+
+  group('slips', () {
+    final themes = {
+      'storybookTheme': storybookTheme(),
+      'candlelightTheme': candlelightTheme(),
+    };
+
+    for (final MapEntry(key: name, value: theme) in themes.entries) {
+      test('$name gives dialogs and sheets the parchment slip', () {
+        final colors = theme.colorScheme;
+        final dialog = theme.dialogTheme;
+        expect(dialog.backgroundColor, colors.surfaceContainerLow);
+        final dialogShape = dialog.shape! as RoundedRectangleBorder;
+        expect(dialogShape.borderRadius,
+            const BorderRadius.all(StorybookRadii.medium));
+        expect(dialogShape.side.color, colors.outlineVariant);
+
+        final sheet = theme.bottomSheetTheme;
+        expect(sheet.backgroundColor, colors.surfaceContainerLow);
+        final sheetShape = sheet.shape! as RoundedRectangleBorder;
+        expect(sheetShape.borderRadius,
+            const BorderRadius.vertical(top: StorybookRadii.medium));
+        expect(sheetShape.side.color, colors.outlineVariant);
+      });
+    }
   });
 
   group('shape', () {

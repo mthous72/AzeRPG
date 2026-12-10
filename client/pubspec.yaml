@@ -36,6 +36,22 @@ flutter:
   assets:
     - assets/fonts/im_fell_english/OFL.txt
     - assets/fonts/spectral/OFL.txt
+    # The open-book frame (#335). 2.0x/ and 3.0x/ variants are picked up
+    # automatically. Placement: docs/art/README.md. Covers are declared by
+    # the screens that draw them (#337, #338).
+    - assets/images/book/desk-walnut.webp
+    - assets/images/book/page-fill.webp
+    - assets/images/book/frame-nw.webp
+    - assets/images/book/frame-ne.webp
+    - assets/images/book/frame-sw.webp
+    - assets/images/book/frame-se.webp
+    - assets/images/book/frame-north.webp
+    - assets/images/book/frame-south.webp
+    - assets/images/book/frame-west.webp
+    - assets/images/book/frame-east.webp
+    - assets/images/book/spine.webp
+    - assets/images/book/spine-top.webp
+    - assets/images/book/spine-bottom.webp
 
   # Only the weights and styles the theme uses (lib/theme/storybook_theme.dart).
   fonts:

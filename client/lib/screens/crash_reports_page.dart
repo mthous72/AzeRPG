@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/crash/crash_reports.dart';
+import '../theme/open_book.dart';
 
 /// The crash reports kept on the device, newest first, to read, copy or
 /// clear. Nothing on this screen sends them anywhere.
@@ -59,24 +60,27 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
   @override
   Widget build(BuildContext context) {
     final reports = _reports;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Crash reports'), actions: [
+    return OpenBook.pages(
+      title: 'Crash reports',
+      actions: [
         IconButton(
           key: const Key('crash-reports-clear'),
           tooltip: 'Clear crash reports',
           onPressed: reports == null || reports.isEmpty ? null : _clear,
           icon: const Icon(Icons.delete_outline),
         ),
-      ]),
-      body: reports == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              const Text(
-                  'AzeRPG keeps a report on this device when something goes '
-                  'wrong. A report holds the kind of error and where in the '
-                  'app it happened, never your keys, characters or story. '
-                  'Nothing is sent: copy a report to share it.'),
-              const SizedBox(height: 16),
+      ],
+      left: const [
+        Text('AzeRPG keeps a report on this device when something goes '
+            'wrong. A report holds the kind of error and where in the '
+            'app it happened, never your keys, characters or story. '
+            'Nothing is sent: copy a report to share it.'),
+        // Separates the intro from the reports when they share one page.
+        SizedBox(height: 16),
+      ],
+      right: reports == null
+          ? const [Center(child: CircularProgressIndicator())]
+          : [
               if (reports.isEmpty)
                 const Text('No crash reports.', key: Key('crash-reports-none')),
               for (final (index, report) in reports.indexed)
@@ -100,7 +104,7 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
                     ],
                   ),
                 ),
-            ]),
+            ],
     );
   }
 }
