@@ -126,6 +126,10 @@ void main() {
           for (final outline in await engine.outlines(campaignId))
             outline.version
         ], expected['outline_versions']);
+        // Written before places were stored (schema v6): it has none.
+        if ((manifest['schema_version'] as int) < 6) {
+          expect(await engine.locations(campaignId), isEmpty);
+        }
       });
 
       test('an earlier snapshot restores', () async {
@@ -209,6 +213,10 @@ void main() {
           for (final outline in await engine.outlines(campaignId))
             outline.version
         ], expected['outline_versions']);
+        // Exported before places were (format 5): it has none.
+        if ((manifest['bundle_format_version'] as int? ?? 1) < 5) {
+          expect(await engine.locations(campaignId), isEmpty);
+        }
         final first =
             snapshots.reduce((a, b) => a.sequence < b.sequence ? a : b);
         await store.restoreSnapshot(

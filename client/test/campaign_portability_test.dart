@@ -135,6 +135,33 @@ Future<void> seedEngineState(LocalDatabaseApi db, String id,
         'visibility': 'player',
         'updated_at': '2026-12-01T00:00:01Z',
       })));
+  // A place from play, and one the player added beside it, which a
+  // snapshot does not keep.
+  await store.saveLocation(
+      id,
+      engine.Location.validate({
+        'id': _uuid(903),
+        'name': 'The Causeway',
+        'kind': 'wilderness',
+        'visibility': 'player',
+        'discovery': 'visited',
+        'source': 'play',
+        'source_turn_id': '$id-${prefix}1',
+        'created_at': '2026-12-01T00:00:01Z',
+        'updated_at': '2026-12-01T00:00:01Z',
+      }));
+  await store.saveLocation(
+      id,
+      engine.Location.validate({
+        'id': _uuid(904),
+        'name': 'Ferry Landing',
+        'links': [
+          {'to': _uuid(903), 'direction': 'north', 'distance': 'near'},
+        ],
+        'source': 'player',
+        'created_at': '2026-12-01T00:00:02Z',
+        'updated_at': '2026-12-01T00:00:02Z',
+      }));
   for (var i = turns; i >= 1; i--) {
     await store.saveJournalEntry(engine.JournalEntry.validate({
       // Unique to the campaign, as IDs the engine makes are.
@@ -266,8 +293,8 @@ void main() {
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
-      expect(document['format_version'], 4);
-      expect(document['database_schema'], 5);
+      expect(document['format_version'], 5);
+      expect(document['database_schema'], 6);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
           document['checksum'], CampaignBundle.checksumOf(document['content']));
@@ -591,10 +618,13 @@ void main() {
       expect(state.keys, [
         'campaign_facts',
         'journal_entries',
+        'locations',
         'mechanical_states',
         'npc_states',
         'outlines'
       ]);
+      expect([for (final row in state['locations']) row['location']['name']],
+          ['The Causeway', 'Ferry Landing']);
       expect([for (final row in state['campaign_facts']) row['kind']],
           ['memory', 'relationship']);
       expect([for (final row in state['outlines']) row['version']], [1, 2]);
@@ -617,6 +647,7 @@ void main() {
         'mechanical_states': <Object>[],
         'journal_entries': <Object>[],
         'campaign_facts': <Object>[],
+        'locations': <Object>[],
       });
     });
 
@@ -685,6 +716,14 @@ void main() {
       expect(kept.npcStates.single['id'], '$id:$npc');
       expect(kept.outline!['id'], '$id:2');
       expect(kept.campaignFacts, hasLength(2));
+      // The snapshot keeps the place from play only.
+      expect(
+          [for (final row in kept.locations) row['id']], ['$id:${_uuid(903)}']);
+      final places = await EngineStateStore(desktop).locations(id);
+      expect([for (final place in places) place.name],
+          ['The Causeway', 'Ferry Landing']);
+      expect(places.first.sourceTurnId, turnIds[0]);
+      expect(places.last.links.single.to, places.first.id);
 
       // The device's campaign and its rows are untouched.
       final original = jsonDecode(before) as Map<String, dynamic>;
@@ -873,6 +912,26 @@ void main() {
           () => expectRefused(
               (state) => state['campaign_facts'][1]['owner_id'] = 'c1-pc',
               'campaign facts that cannot be read'));
+      test(
+          'a place the engine cannot read',
+          () => expectRefused(
+              (state) => state['locations'][0]['location']['source'] = 'rumour',
+              'places that cannot be read'));
+      test(
+          'a place under another ID',
+          () => expectRefused((state) => state['locations'][0]['id'] = 'c1:x',
+              'places that cannot be read'));
+      test(
+          'a route to a place the file does not have',
+          () => expectRefused(
+              (state) => state['locations'][1]['location']['links'][0]['to'] =
+                  _uuid(999),
+              'places that do not fit together'));
+      test(
+          'two places with one name',
+          () => expectRefused(
+              (state) => state['locations'][1]['location']['name'] = 'causeway',
+              'places that do not fit together'));
     });
   });
 

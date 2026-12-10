@@ -80,15 +80,24 @@ class MemoryDatabase implements LocalDatabaseApi {
     ]) {
       tables[table]?.removeWhere((_, row) => inCampaign(row));
     }
+    tables[EngineTables.locations]?.removeWhere(
+        (_, row) => inCampaign(row) && LocationRows.rollsBack(row));
     for (final (table, rows) in [
       (EngineTables.outlines, state.outlines),
       (EngineTables.npcStates, state.npcStates),
       (EngineTables.mechanicalStates, state.mechanicalStates),
       (EngineTables.campaignFacts, state.campaignFacts),
+      (EngineTables.locations, state.locations),
     ]) {
       for (final row in rows) {
         await put(table, row['id'] as String, row);
       }
+    }
+    for (final row in LocationRows.repairedAfterRestore([
+      for (final row in (tables[EngineTables.locations] ?? const {}).values)
+        if (inCampaign(row)) _copy(row),
+    ])) {
+      await put(row.table, row.id, row.payload);
     }
   }
 

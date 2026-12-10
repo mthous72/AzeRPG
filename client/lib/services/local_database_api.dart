@@ -1,3 +1,6 @@
+import '../engine/engine.dart'
+    show EngineValueError, Location, LocationSource, withoutMissingReferences;
+
 /// What every local database offers: the app's database, and the
 /// in-memory one the tests use.
 abstract interface class LocalDatabaseApi {
@@ -53,8 +56,8 @@ class LocalChanges {
       clearedCampaigns.isEmpty && rows.isEmpty && settings.isEmpty;
 }
 
-/// The tables that hold a campaign's engine state (schema v4, and v5 for
-/// [campaignFacts]). Each has the
+/// The tables that hold a campaign's engine state (schema v4, v5 for
+/// [campaignFacts] and v6 for [locations]). Each has the
 /// `id`, `campaign_id`, `payload` and `updated_at` columns of `turns`.
 abstract final class EngineTables {
   /// One row per outline version: `{id, campaign_id, version, outline}`.
@@ -73,13 +76,73 @@ abstract final class EngineTables {
   /// `{id, campaign_id, kind, owner_id, record}` (see `CampaignFact`).
   static const campaignFacts = 'campaign_facts';
 
+  /// One row per place: `{id, campaign_id, location}` (see [LocationRows]).
+  static const locations = 'locations';
+
   static const all = [
     outlines,
     npcStates,
     mechanicalStates,
     journalEntries,
     campaignFacts,
+    locations,
   ];
+}
+
+/// The rows of the `locations` table. A row is `{id, campaign_id,
+/// location}`: its `id` is `<campaign>:<location ID>`, as a campaign
+/// fact's is, and `location` is the engine's `Location`.
+abstract final class LocationRows {
+  /// The row of [location] in campaign [campaignId].
+  static LocalRow of(String campaignId, Location location) {
+    final id = '$campaignId:${location.id}';
+    return (
+      table: EngineTables.locations,
+      id: id,
+      payload: {'id': id, 'campaign_id': campaignId, 'location': location.json},
+    );
+  }
+
+  /// The place in [row], validated, or null when the row is not a place
+  /// stored under its own ID.
+  static Location? read(Map<String, dynamic> row) {
+    try {
+      final location = Location.validate(row['location']);
+      final campaignId = row['campaign_id'];
+      return campaignId is String && row['id'] == '$campaignId:${location.id}'
+          ? location
+          : null;
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
+  /// Whether a snapshot keeps [row] and a restore rolls it back: the place
+  /// came from play. Places from anywhere else are left as they are.
+  static bool rollsBack(Map<String, dynamic> row) => switch (row['location']) {
+        {'source': LocationSource.play} => true,
+        _ => false,
+      };
+
+  /// What to write after a restore has changed a campaign's places to
+  /// [rows]: each readable place that names a parent or link target no
+  /// longer among them, without that reference. Unreadable rows are left
+  /// alone; reading leaves them out anyway.
+  static List<LocalRow> repairedAfterRestore(List<Map<String, dynamic>> rows) {
+    final readable = [
+      for (final row in rows)
+        if (read(row) case final location?) (row, location),
+    ];
+    final kept = withoutMissingReferences(
+        [for (final (_, location) in readable) location]);
+    return [
+      for (final (index, (row, location)) in readable.indexed)
+        if (!identical(kept[index], location))
+          of(row['campaign_id'] as String, kept[index]),
+    ];
+  }
 }
 
 /// The engine state a snapshot keeps, so that a restore can put it back:
@@ -87,6 +150,11 @@ abstract final class EngineTables {
 /// version, every NPC's and character's state and every campaign fact.
 /// Journal entries are not
 /// copied; a restore removes those of the turns it removes.
+///
+/// Of a campaign's places, only those from play are kept, and a restore
+/// rolls back only those (see [LocationRows.rollsBack]). The rest were
+/// made outside the turns, by hand or by an import, and a restore must not
+/// delete them.
 ///
 /// Other outline versions are not copied. They are history and do not
 /// change, so a restore only removes the versions made afterwards. The
@@ -99,12 +167,13 @@ class SnapshotState {
     this.npcStates = const [],
     this.mechanicalStates = const [],
     this.campaignFacts = const [],
+    this.locations = const [],
   });
 
   /// The state in [snapshot]'s `state`. A snapshot with none, as every
   /// snapshot taken before schema v4 is, holds no engine state: there was
   /// none when it was taken. Likewise one taken before schema v5 holds no
-  /// campaign facts.
+  /// campaign facts, and one taken before v6 no places.
   factory SnapshotState.of(Map<String, dynamic>? snapshot) {
     final state = snapshot?['state'];
     if (state is! Map) return const SnapshotState();
@@ -124,6 +193,7 @@ class SnapshotState {
       npcStates: rows(state['npc_states']),
       mechanicalStates: rows(state['mechanical_states']),
       campaignFacts: rows(state['campaign_facts']),
+      locations: rows(state['locations']),
     );
   }
 
@@ -150,6 +220,9 @@ class SnapshotState {
   /// The rows of `campaign_facts`.
   final List<Map<String, dynamic>> campaignFacts;
 
+  /// The rows of `locations` from play.
+  final List<Map<String, dynamic>> locations;
+
   /// The version of [outline], or 0 when there is none.
   int get outlineVersion => outline?['version'] as int? ?? 0;
 
@@ -160,5 +233,6 @@ class SnapshotState {
         'npc_states': npcStates,
         'mechanical_states': mechanicalStates,
         'campaign_facts': campaignFacts,
+        'locations': locations,
       };
 }

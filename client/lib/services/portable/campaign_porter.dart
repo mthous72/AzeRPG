@@ -103,7 +103,7 @@ class CampaignPorter {
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 5;
+  static const databaseSchema = 6;
 
   /// A bundle of the campaigns with [campaignIds], in that order, with their
   /// characters, turns, snapshots, recaps and engine state and the default
@@ -197,6 +197,7 @@ class CampaignPorter {
       journalEntries: await rows(
           EngineTables.journalEntries, (a, b) => byKey('created_at', a, b)),
       campaignFacts: await rows(EngineTables.campaignFacts, _compareIds),
+      locations: await rows(EngineTables.locations, _compareIds),
     );
   }
 
@@ -350,6 +351,7 @@ class CampaignPorter {
         (EngineTables.mechanicalStates, engineState.mechanicalStates),
         (EngineTables.journalEntries, engineState.journalEntries),
         (EngineTables.campaignFacts, engineState.campaignFacts),
+        (EngineTables.locations, engineState.locations),
       ]) {
         for (final row in engineRows) {
           final payload = renamed(row);

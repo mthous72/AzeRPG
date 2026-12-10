@@ -9,6 +9,7 @@ import '../../engine/engine.dart'
     show CampaignType, PlayStyle, isContentLimitsJson;
 import '../engine_campaign.dart'
     show additionalNpcIdsKey, campaignTypeKey, contentLimitsKey, playStyleKey;
+import '../local_database_api.dart' show LocationRows;
 
 /// A portable campaign bundle: one or more campaigns with everything needed
 /// to play them on another device. The format is documented in
@@ -31,8 +32,8 @@ class CampaignBundle {
   /// The bundle format this app writes. Older versions are upgraded when
   /// read; newer ones are refused. Version 2 added each campaign's engine
   /// state; version 3 its memories, relationships and world facts;
-  /// version 4 its other NPCs.
-  static const formatVersion = 4;
+  /// version 4 its other NPCs; version 5 its places.
+  static const formatVersion = 5;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -61,8 +62,9 @@ class CampaignBundle {
   static String checksumOf(Object? content) =>
       'sha256:${sha256.convert(utf8.encode(canonicalJson(content)))}';
 
-  /// The bundle as file bytes.
-  Uint8List encode({int databaseSchema = 5}) {
+  /// The bundle as file bytes. [databaseSchema] is the schema version of
+  /// the database it was exported from (`LocalDatabase.schemaVersion`).
+  Uint8List encode({required int databaseSchema}) {
     final document = {
       'format': format,
       'format_version': formatVersion,
@@ -131,7 +133,8 @@ class CampaignBundle {
   /// device that exported it. Version 2 has no campaign facts, and nothing
   /// is added for it either: a campaign with no `campaign_facts` has none.
   /// Version 3 has no other NPCs: a campaign with no `additional_npc_ids`
-  /// has none.
+  /// has none. Version 4 has no places: a campaign with no `locations` in
+  /// its engine state has none.
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -199,8 +202,8 @@ class CampaignBundle {
   }
 }
 
-/// A campaign's engine state in a bundle (format 2, and 3 for
-/// [campaignFacts]): the rows of the engine's tables, as the local
+/// A campaign's engine state in a bundle (format 2, 3 for [campaignFacts]
+/// and 5 for [locations]): the rows of the engine's tables, as the local
 /// database stores them.
 class BundledEngineState {
   const BundledEngineState({
@@ -209,6 +212,7 @@ class BundledEngineState {
     this.mechanicalStates = const [],
     this.journalEntries = const [],
     this.campaignFacts = const [],
+    this.locations = const [],
   });
 
   /// Every outline version, oldest first: `{id, campaign_id, version,
@@ -228,6 +232,10 @@ class BundledEngineState {
   /// owner_id, record}`, sorted by ID.
   final List<Map<String, dynamic>> campaignFacts;
 
+  /// Places: `{id, campaign_id, location}`, sorted by ID. Every place,
+  /// whatever its source.
+  final List<Map<String, dynamic>> locations;
+
   /// Every row, whatever its table.
   List<Map<String, dynamic>> get rows => [
         ...outlines,
@@ -235,6 +243,7 @@ class BundledEngineState {
         ...mechanicalStates,
         ...journalEntries,
         ...campaignFacts,
+        ...locations,
       ];
 
   bool get isEmpty => rows.isEmpty;
@@ -245,6 +254,7 @@ class BundledEngineState {
         'mechanical_states': mechanicalStates,
         'journal_entries': journalEntries,
         'campaign_facts': campaignFacts,
+        'locations': locations,
       };
 
   /// Reads and checks a campaign's `engine_state`. Every row must belong
@@ -337,12 +347,25 @@ class BundledEngineState {
         break;
       }
     }
+    // Each place must be readable, and the places must fit together: a
+    // parent or route to a place the file does not have would not play.
+    final locations = rows('locations', 'places');
+    final places = [
+      for (final row in locations)
+        if (LocationRows.read(row) case final place?) place,
+    ];
+    if (places.length != locations.length) {
+      problem('has places that cannot be read.');
+    } else if (engine.locationProblems(places).isNotEmpty) {
+      problem('has places that do not fit together.');
+    }
     return BundledEngineState(
       outlines: outlines,
       npcStates: npcStates,
       mechanicalStates: mechanicalStates,
       journalEntries: journalEntries,
       campaignFacts: campaignFacts,
+      locations: locations,
     );
   }
 

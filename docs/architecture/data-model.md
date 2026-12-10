@@ -14,7 +14,7 @@ Durable entities:
 - Memory
 - Journal entry
 - Snapshot
-- Location (engine model only; stored from #345)
+- Location
 
 Narrative state, mechanical state, campaign structure, and private director state must remain distinguishable. Model-generated updates are proposals; the engine validates and applies them explicitly.
 
@@ -25,7 +25,7 @@ between devices with its engine state.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 5. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 6. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -39,6 +39,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
 | `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}` | v5 |
+| `locations` | place: `{id, campaign_id, location}` (see [Locations](#locations)) | v6 |
 
 The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `MechanicalState`,
 `JournalEntry`). `EngineStateStore` (`client/lib/services/engine_state_store.dart`) writes them and
@@ -76,13 +77,25 @@ the engine state. Migrating from v3 adds the tables and changes no existing row.
 snapshot taken before v5 has no `campaign_facts`, and restoring it clears the campaign's facts;
 migrating from v4 adds the empty `campaign_facts` table.
 
+A snapshot keeps only the places from play (`locations`, those whose `source` is `play`), and a
+restore rolls back only those: it removes the campaign's places from play, puts back the ones the
+snapshot kept, as they were, and leaves places from anywhere else as they are. A place added by
+hand, imported, or kept from "Build map from the story so far" is never deleted by a restore. A
+place that is kept but whose parent or link target the restore removed loses that parent or link,
+so the places still fit together. A snapshot taken before v6 has no `locations`: restoring it
+removes the places from play and keeps the rest. Migrating from v5 adds the empty `locations`
+table.
+
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
 
 ## Locations
 
 A `Location` is a place in a campaign ([ADR-011](../decisions/ADR-011-locations-and-map.md)). The
-model and its rules are in the engine (`client/lib/engine/src/locations.dart`). It is not stored
-yet: the `locations` table and the bundle field come with #345.
+model and its rules are in the engine (`client/lib/engine/src/locations.dart`). Each is one row
+of the `locations` table: `{id, campaign_id, location}`, whose `id` is `<campaign>:<location ID>`,
+as a campaign fact's is. `EngineStateStore` writes them and validates what it reads; a row that
+cannot be read is left out, as a damaged fact is. It reads a campaign's places oldest first (by
+`created_at`, then ID), which is the order the layout places them in.
 
 | Field | Holds |
 |---|---|
@@ -122,6 +135,7 @@ unit apart.
 | Joined to nothing | In a cluster 6 units east of the connected places, in columns of four |
 
 A spot that is taken pushes the new place out: further along its link first, then to the nearest
-free spot. A place that has a position keeps it, so adding a place moves no other. Nothing calls
-the layout yet: storage (#345) runs it in the transaction of any change that adds a place or a
-link.
+free spot. A place that has a position keeps it, so adding a place moves no other. A change that
+adds a place or a link (a turn, #346; a hand edit, #351; an import, #356 and #357) runs the layout
+before it saves, in the same transaction. A restore needs none: it puts places back as they were
+stored, positions included.

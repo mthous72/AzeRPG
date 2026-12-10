@@ -436,6 +436,31 @@ List<LocationProblem> locationProblems(Iterable<Location> locations) {
   return problems;
 }
 
+/// [locations] with every parent and link that names a place not among
+/// them taken out. A location that loses one is a changed copy; the others
+/// are returned as they are, so `identical` tells which changed.
+///
+/// A snapshot restore uses this: it removes places from play that are
+/// newer than the snapshot, and a place it keeps must not point at them.
+List<Location> withoutMissingReferences(List<Location> locations) {
+  final ids = {for (final location in locations) location.id};
+  return [
+    for (final location in locations)
+      if ((location.parentId != null && !ids.contains(location.parentId)) ||
+          location.links.any((link) => !ids.contains(link.to)))
+        location.copyWith({
+          'parent_id':
+              ids.contains(location.parentId) ? location.parentId : null,
+          'links': [
+            for (final link in location.json['links'] as List)
+              if (ids.contains((link as Map)['to'])) link,
+          ],
+        })
+      else
+        location,
+  ];
+}
+
 /// A link between two places, read from one of them.
 class LocationRoute {
   const LocationRoute({

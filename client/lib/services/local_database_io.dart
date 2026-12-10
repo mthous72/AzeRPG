@@ -6,6 +6,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../engine/engine.dart' show LocationSource;
 import 'local_database_api.dart';
 
 /// The versioned local persistence boundary used by standalone builds.
@@ -62,6 +63,10 @@ class LocalDatabase implements LocalDatabaseApi {
             // are already there, so only the missing one is made.
             await _createEngineTables(db);
           }
+          if (oldVersion < 6) {
+            // Version 6 adds places, empty. No existing row changes.
+            await _createEngineTables(db);
+          }
         }, onDowngrade: (db, storedVersion, _) {
           // A newer build wrote this database. Opening it would lower its
           // version and let this build save rows without the fields it does
@@ -89,8 +94,8 @@ class LocalDatabase implements LocalDatabaseApi {
 
   /// The schema version. 2 added snapshots; 3 added recaps; 4 added the
   /// engine's state: outlines, NPC state, mechanical state and the journal;
-  /// 5 added campaign facts.
-  static const schemaVersion = 5;
+  /// 5 added campaign facts; 6 added places (`locations`).
+  static const schemaVersion = 6;
 
   /// The tables a campaign's rows are deleted from when it is replaced.
   static const _campaignTables = [
@@ -294,16 +299,34 @@ class LocalDatabase implements LocalDatabaseApi {
         await txn
             .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
       }
+      // Only places from play roll back; the rest are kept as they are.
+      await txn.delete(EngineTables.locations,
+          where:
+              "campaign_id = ? AND json_extract(payload, '\$.location.source') = ?",
+          whereArgs: [campaignId, LocationSource.play]);
       for (final (table, rows) in [
         (EngineTables.outlines, state.outlines),
         (EngineTables.npcStates, state.npcStates),
         (EngineTables.mechanicalStates, state.mechanicalStates),
         (EngineTables.campaignFacts, state.campaignFacts),
+        (EngineTables.locations, state.locations),
       ]) {
         for (final row in rows) {
           await txn.insert(table, _row(row['id'] as String, row),
               conflictAlgorithm: ConflictAlgorithm.replace);
         }
+      }
+      // A kept place may point at one the restore removed.
+      final places = await txn.query(EngineTables.locations,
+          columns: ['payload'],
+          where: 'campaign_id = ?',
+          whereArgs: [campaignId]);
+      for (final row in LocationRows.repairedAfterRestore([
+        for (final place in places)
+          jsonDecode(place['payload']! as String) as Map<String, dynamic>,
+      ])) {
+        await txn.insert(row.table, _row(row.id, row.payload),
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }

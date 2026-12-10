@@ -70,6 +70,8 @@ coordinates.
 
 ## Follow-up work
 
-- #345: store locations on the device and in bundles.
+- #345: store locations on the device and in bundles. Done: the `locations` table (database
+  schema 6) and bundle format 5. A snapshot keeps only the places from play, and a restore removes
+  any parent or link that points at a place it removed.
 - #346: turns propose new and updated locations.
 - #348: lay out the map from relative positions.
