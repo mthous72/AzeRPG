@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Automatic backup on Android 11 and older (#251). Android 12 and later use
+     data_extraction_rules.xml, which must say the same.
+
+     Only the campaign database is backed up. getApplicationDocumentsDirectory() is app_flutter/
+     on Android, and client/lib/services/local_database_io.dart names the file; change these
+     paths if either changes. Damaged copies (azerpg.sqlite3.corrupt-*) are left out.
+
+     flutter_secure_storage keeps the OpenRouter key in two shared-preferences files
+     (FlutterSecureStorage.xml and FlutterSecureKeyStorage.xml), encrypted with an Android
+     Keystore key that is never backed up, so a restored copy could not be read. They are left
+     out, and a restored app asks for the key again. With include elements only the included
+     paths are backed up, so no exclude element is needed (lint rejects one outside an included
+     path). -->
+<full-backup-content>
+    <include domain="root" path="app_flutter/azerpg.sqlite3"/>
+    <include domain="root" path="app_flutter/azerpg.sqlite3-wal"/>
+    <include domain="root" path="app_flutter/azerpg.sqlite3-journal"/>
+</full-backup-content>

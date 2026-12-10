@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Automatic backup and device-to-device transfer on Android 12 and later (#251). The same
+     rules as backup_rules.xml, which explains them. Keystore keys do not transfer between
+     devices either, so device transfer leaves out the secure-storage files too. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="root" path="app_flutter/azerpg.sqlite3"/>
+        <include domain="root" path="app_flutter/azerpg.sqlite3-wal"/>
+        <include domain="root" path="app_flutter/azerpg.sqlite3-journal"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="app_flutter/azerpg.sqlite3"/>
+        <include domain="root" path="app_flutter/azerpg.sqlite3-wal"/>
+        <include domain="root" path="app_flutter/azerpg.sqlite3-journal"/>
+    </device-transfer>
+</data-extraction-rules>

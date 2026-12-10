@@ -1,11 +1,33 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing (#251). The key and its passwords never enter the repository. They are in a
+// properties file that every checkout and the release build worktree (C:\azerpg-build) can
+// reach: the path in AZERPG_ANDROID_KEY_PROPERTIES, else ~/.azerpg/android-key.properties.
+// See docs/operations/android-release.md.
+val keyPropertiesFromEnv: String? =
+    System.getenv("AZERPG_ANDROID_KEY_PROPERTIES")?.takeIf { it.isNotBlank() }
+val keyPropertiesFile: File =
+    if (keyPropertiesFromEnv != null) File(keyPropertiesFromEnv)
+    else File(System.getProperty("user.home"), ".azerpg/android-key.properties")
+if (keyPropertiesFromEnv != null && !keyPropertiesFile.isFile) {
+    throw GradleException("AZERPG_ANDROID_KEY_PROPERTIES names $keyPropertiesFile, which does not exist.")
+}
+val releaseKey: Properties? =
+    if (keyPropertiesFile.isFile) Properties().apply { keyPropertiesFile.inputStream().use { load(it) } }
+    else null
+
+fun releaseKeyValue(name: String): String =
+    releaseKey?.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: throw GradleException("$keyPropertiesFile has no $name.")
+
 android {
-    namespace = "com.example.azerpg_client"
+    namespace = "io.github.mthous72.azerpg"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +37,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.azerpg_client"
+        // Permanent once the app is on Google Play: Android treats another ID as another app (#251).
+        applicationId = "io.github.mthous72.azerpg"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +51,28 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                // A relative storeFile is next to the properties file.
+                storeFile = keyPropertiesFile.parentFile.resolve(releaseKeyValue("storeFile"))
+                storePassword = releaseKeyValue("storePassword")
+                keyAlias = releaseKeyValue("keyAlias")
+                keyPassword = releaseKeyValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseKey != null) {
+                signingConfigs.getByName("release")
+            } else {
+                // No key on this computer, so `flutter run --release` still works.
+                // tools/check.ps1 -Release refuses to build without the key.
+                logger.warn("No Android release key at $keyPropertiesFile; release builds are signed with the debug key.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

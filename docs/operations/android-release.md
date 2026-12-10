@@ -1,0 +1,110 @@
+# Android release
+
+The Android app is `io.github.mthous72.azerpg` (#251). This page covers the release signing key,
+the build number, Google Play's internal testing track and the check that an update keeps a
+player's campaigns. [release-and-rollback.md](release-and-rollback.md) covers problem reports and
+rollback, and [android-device-smoke.md](../android-device-smoke.md) the device checks.
+
+## Signing key
+
+Google Play App Signing keeps the key that signs what players install; the key made here is the
+**upload key**, which signs what `tools/check.ps1 -Release` builds. Make it once, on the computer
+that builds releases, outside every checkout:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.azerpg" | Out-Null
+keytool -genkeypair -v -keystore "$HOME\.azerpg\azerpg-upload.jks" -storetype PKCS12 -alias azerpg-upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=AzeRPG upload key"
+```
+
+keytool asks for a password twice; type it there, never on the command line. (`keytool` comes
+with a JDK; if it is not on the PATH, run `flutter doctor -v` and use the `keytool.exe` next to
+the "Java binary" it lists.) Then create `%USERPROFILE%\.azerpg\android-key.properties` in
+Notepad:
+
+```
+storeFile=azerpg-upload.jks
+storePassword=<the password>
+keyAlias=azerpg-upload
+keyPassword=<the same password>
+```
+
+`storeFile` is relative to the properties file; for another location use an absolute path with
+forward slashes (`\` is an escape in this format). The key password is the store password,
+because PKCS12 keystores have one. To keep the files somewhere else, set the user environment
+variable `AZERPG_ANDROID_KEY_PROPERTIES` to the properties file's full path; a build then fails
+if that file is missing.
+
+Never put the keystore or the properties file in a repository, a synced checkout or a shared
+drive, and never paste the password into chat, an issue or a commit. The repository ignores
+`*.jks`, `*.keystore` and `*key.properties`.
+
+## Keeping the key
+
+Store a copy of `azerpg-upload.jks` and its password together in a password manager (or an
+encrypted offline backup). If the upload key is lost or leaks, Play can register a new one after
+a request from the Play Console account owner (Play Console → Test and release → App integrity →
+App signing → Request upload key reset); the app keeps its identity and players keep their data.
+
+## What builds use it
+
+`tools/check.ps1 -Release` refuses to build without the file and signs the bundle and the APK
+with it. Without the file, `flutter build`/`flutter run --release` on another computer sign with
+the debug key and print a warning; those builds are for testing only.
+
+## Build number
+
+Play refuses an upload whose version code is not higher than every earlier one. `-Release` sets
+the version code to the UTC build time as `yyDDDHHmm` (year, day of year, hour, minute; for
+example `263441530` is 15:30 UTC on 10 December 2026), so builds from `main` and from
+`release/pilot` both rise. Two builds in the same minute get the same number; pass
+`-BuildNumber` to choose one. The version name stays `0.1.0` from `pubspec.yaml`. The step's note
+in the summary table shows the number.
+
+## Play and direct installs
+
+Play installs are signed with Google's app signing key; APKs from `check.ps1` with the upload
+key. Android refuses to install one over the other, and refuses a lower version code over a
+higher one. A player uses one channel; pilots use the internal testing track. Installs of the old
+`com.example.azerpg_client` builds are a different app: export all campaigns there
+(**Resume campaign → Export all campaigns**), import them in the new app, then uninstall the old
+one.
+
+## Automatic backup
+
+Android backs up the campaign database to the player's Google account and restores it when the
+app is installed again; the OpenRouter key is never backed up
+(`client/android/app/src/main/res/xml/`). Backup is limited to 25 MB per app; a larger database
+is not backed up, and the player's exports are the safety net.
+
+## Play Console checklist (owner)
+
+In this order, with a tick and date when done:
+
+1. [ ] Create the app in Play Console: name AzeRPG, app (not game) or game as the owner chooses,
+   free.
+2. [ ] App content: privacy policy URL (the owner writes and publishes it), ads (none), app
+   access (play needs the player's own OpenRouter key; offline features need nothing), content
+   rating questionnaire, target audience, Data safety form. Facts for the form: the developer
+   collects no data; campaign content and the OpenRouter key stay on the device; turns are sent
+   over HTTPS to OpenRouter with the player's own key when the player plays; crash reports and
+   turn events stay on the device; the campaign database is included in Android backup to the
+   player's Google account; uninstalling deletes all app data.
+3. [ ] Test and release → Internal testing → create a release. Accept Play App Signing (Google
+   generates and keeps the app signing key). Upload `azerpg-android-<commit>.aab` from
+   `C:\azerpg-build\artifacts` (never an `-offline-` bundle). Release notes: the commit.
+4. [ ] Testers: create an email list, add the testers, copy the opt-in link and send it to them.
+5. [ ] Record here: the date, the first build number, and the SHA-256 fingerprints of the upload
+   and app signing certificates (App integrity → App signing; they are not secret).
+
+| Item | Value |
+| --- | --- |
+| First internal release (date) | |
+| First build number | |
+| Upload certificate SHA-256 | |
+| App signing certificate SHA-256 | |
+
+## Upgrade check
+
+After the first internal release is installed on a device and has a campaign with turns: build
+again (`-Release`, later build number), upload the new bundle to the same track, update the app
+from Play on the device, and check the campaign and its turns are there.
