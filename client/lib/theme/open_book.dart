@@ -171,6 +171,7 @@ class OpenBook extends StatefulWidget {
     required this.left,
     this.right = const [],
     this.actions = const [],
+    this.footer,
     super.key,
   });
 
@@ -182,12 +183,14 @@ class OpenBook extends StatefulWidget {
     required List<Widget> children,
     int? splitAt,
     List<Widget> actions = const [],
+    Widget? footer,
     Key? key,
   }) : this.pages(
           title: title,
           left: children.sublist(0, _split(children.length, splitAt)),
           right: children.sublist(_split(children.length, splitAt)),
           actions: actions,
+          footer: footer,
           key: key,
         );
 
@@ -202,6 +205,11 @@ class OpenBook extends StatefulWidget {
   /// Small controls (usually IconButtons with tooltips) at the top of the
   /// last page.
   final List<Widget> actions;
+
+  /// A strip pinned at the bottom of the last page, under its scrolling
+  /// content: a status message or a progress bar. It does not scroll. Null
+  /// for none.
+  final Widget? footer;
 
   /// The layout of the nearest OpenBook, so page content can adapt.
   /// [BookLayout.single] outside a book.
@@ -328,12 +336,25 @@ class _OpenBookState extends State<OpenBook> {
                   child: Semantics(
                     container: true,
                     sortKey: OrdinalSortKey(index + 1.0),
-                    child: _Page(
-                      key: Key('open-book-page-$index'),
-                      controller: _controllers[index],
-                      hasChrome: hasChrome,
-                      children: contents[index],
-                    ),
+                    // The same shape with or without a footer, so the page
+                    // keeps its scroll position when one appears.
+                    child: Column(children: [
+                      Expanded(
+                        child: _Page(
+                          key: Key('open-book-page-$index'),
+                          controller: _controllers[index],
+                          hasChrome: hasChrome,
+                          children: contents[index],
+                        ),
+                      ),
+                      if (index == geometry.pages.length - 1 &&
+                          widget.footer != null)
+                        _Footer(
+                          key: const Key('open-book-footer'),
+                          maxHeight: _belowChrome(page, hasChrome).height / 3,
+                          child: widget.footer!,
+                        ),
+                    ]),
                   ),
                 ),
               if (widget.actions.isNotEmpty)
@@ -529,6 +550,29 @@ class _Page extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The footer strip: page margins at the sides and bottom, at most a third
+/// of the page tall, scrolling on its own if its content is taller (large
+/// text).
+class _Footer extends StatelessWidget {
+  const _Footer({required this.maxHeight, required this.child, super.key});
+
+  final double maxHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            StorybookSpacing.page,
+            StorybookSpacing.small,
+            StorybookSpacing.page,
+            StorybookSpacing.page),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(primary: false, child: child),
+        ),
+      );
 }
 
 /// The screen's actions, right-aligned in the last page's chrome strip.

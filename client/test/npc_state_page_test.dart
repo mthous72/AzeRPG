@@ -1,5 +1,6 @@
 // The NPC state screen (#242): what the player may know of the primary
 // NPC, read from the local database, with director-only parts left out.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -16,6 +17,8 @@ import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -327,6 +330,94 @@ void main() {
     });
   });
 
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+
+    void useSize(WidgetTester tester, Size size) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Finder on(Key page, Finder finder) =>
+        find.descendant(of: find.byKey(page), matching: finder);
+
+    testWidgets('a wide window shows the player page left, the director right',
+        (tester) async {
+      useSize(tester, const Size(1280, 800));
+      await state.saveNpcState(campaignId, fullState());
+      await service.directorMode.set(campaignId, on: true);
+      await tester.pumpWidget(MaterialApp(
+          home: NpcStatePage(campaignId: campaignId, npcState: service)));
+      await tester.pumpAndSettle();
+
+      expect(on(page0, find.byKey(const Key('npc-goals'))), findsOneWidget);
+      expect(on(page1, find.byKey(const Key('director-mode'))), findsOneWidget);
+      expect(on(page1, find.byKey(const Key('npc-private-notes'))),
+          findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('NPC state'), findsOneWidget);
+    });
+
+    testWidgets('a phone at large text shows one page', (tester) async {
+      useSize(tester, const Size(412, 915));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await state.saveNpcState(campaignId, fullState());
+      await service.directorMode.set(campaignId, on: true);
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: NpcStatePage(campaignId: campaignId, npcState: service),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      final relationships = find.descendant(
+          of: find.byKey(const Key('npc-relationships')),
+          matching: find.byType(LinearProgressIndicator));
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('npc-relationships')), 200,
+          maxScrolls: 200,
+          scrollable: on(page0, find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      expect(relationships, findsWidgets);
+      for (final bar in tester.renderObjectList<RenderBox>(relationships)) {
+        expect(bar.size.width, greaterThan(0));
+      }
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('npc-director-facts')), 200,
+          maxScrolls: 200,
+          scrollable: on(page0, find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('npc-director-facts')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows a spinner in the book while loading', (tester) async {
+      final gate = Completer<void>();
+      await tester.pumpWidget(MaterialApp(
+          home: NpcStatePage(
+              campaignId: campaignId,
+              npcState: _GatedNpcState(database, gate))));
+      await tester.pump();
+
+      final book = find.byType(OpenBook);
+      expect(find.descendant(of: book, matching: find.text('NPC state')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: book, matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const Key('npc-empty')), findsOneWidget);
+    });
+  });
+
   group('from the play screen', () {
     /// A direct provider whose model sends [reply].
     DirectTurnProvider direct(String reply) => DirectTurnProvider(
@@ -402,4 +493,17 @@ void main() {
       expect(find.byTooltip('Reload campaign'), findsOneWidget);
     });
   });
+}
+
+/// An NPC state service whose loads wait for [gate].
+class _GatedNpcState extends NpcStateService {
+  _GatedNpcState(super.database, this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<NpcStateView> load(String campaignId) async {
+    await gate.future;
+    return super.load(campaignId);
+  }
 }

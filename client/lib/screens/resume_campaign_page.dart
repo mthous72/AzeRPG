@@ -17,6 +17,8 @@ import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/secure_key_store.dart';
 import '../services/turn_stream_client.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'conversation_page.dart';
 import 'journal_page.dart';
 import 'outline_review_page.dart';
@@ -256,53 +258,52 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
   Widget build(BuildContext context) {
     final portable = widget.porter != null;
     final idle = !_loading && !_working;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Resume campaign'),
-        bottom: _working
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(
-                    semanticsLabel: 'Exporting or importing'))
-            : null,
-        actions: [
-          if (portable) ...[
-            IconButton(
-                onPressed: idle ? _import : null,
-                tooltip: 'Import campaigns',
-                icon: const Icon(Icons.file_open_outlined)),
-            IconButton(
-                onPressed: idle && _campaigns.isNotEmpty
-                    ? () => _export(_campaigns)
-                    : null,
-                tooltip: 'Export all campaigns',
-                icon: const Icon(Icons.save_alt)),
-          ],
+    return OpenBook.pages(
+      title: 'Resume campaign',
+      actions: [
+        if (portable) ...[
           IconButton(
-              onPressed: idle ? _load : null,
-              tooltip: 'Refresh campaigns',
-              icon: const Icon(Icons.refresh)),
+              onPressed: idle ? _import : null,
+              tooltip: 'Import campaigns',
+              icon: const Icon(Icons.file_open_outlined)),
+          IconButton(
+              onPressed: idle && _campaigns.isNotEmpty
+                  ? () => _export(_campaigns)
+                  : null,
+              tooltip: 'Export all campaigns',
+              icon: const Icon(Icons.save_alt)),
         ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(children: [
+        IconButton(
+            onPressed: idle ? _load : null,
+            tooltip: 'Refresh campaigns',
+            icon: const Icon(Icons.refresh)),
+      ],
+      footer: _working
+          ? const LinearProgressIndicator(
+              semanticsLabel: 'Exporting or importing')
+          : null,
+      left: _loading
+          ? const [Center(child: CircularProgressIndicator())]
+          : [
+              Text('Choose a campaign to continue where you left off.',
+                  style: Theme.of(context).textTheme.bodyMedium),
               if (_offline)
                 const Text('Could not load campaigns from this device — '
                     'showing the last saved list'),
-              Expanded(
-                  child: _campaigns.isEmpty
-                      ? Center(
-                          child: Text(portable
-                              ? 'No saved campaigns found. Import one to '
-                                  'continue it here.'
-                              : 'No saved campaigns found.'))
-                      : ListView.builder(
-                          itemCount: _campaigns.length,
-                          itemBuilder: (context, index) =>
-                              _tile(_campaigns[index], idle),
-                        )),
-            ]),
+              // Separates the intro from the campaigns when they share one
+              // page.
+              const SizedBox(height: StorybookSpacing.medium),
+            ],
+      right: _loading
+          ? const []
+          : [
+              if (_campaigns.isEmpty)
+                Text(portable
+                    ? 'No saved campaigns found. Import one to '
+                        'continue it here.'
+                    : 'No saved campaigns found.'),
+              for (final campaign in _campaigns) _tile(campaign, idle),
+            ],
     );
   }
 
@@ -403,7 +404,7 @@ class _ImportConflictDialogState extends State<ImportConflictDialog> {
                   : 'This file has $total campaigns. Choose what to do with '
                       'the ones this device already has; the rest are added.'),
               for (final planned in widget.plan.conflicts) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: StorybookSpacing.page),
                 Semantics(
                     header: true,
                     child: Text(planned.campaign.title,
@@ -413,7 +414,7 @@ class _ImportConflictDialogState extends State<ImportConflictDialog> {
                       'Merge is not available: the two copies have different '
                       'turns.',
                       style: theme.textTheme.bodySmall),
-                const SizedBox(height: 8),
+                const SizedBox(height: StorybookSpacing.small),
                 SegmentedButton<ImportChoice>(
                   key: Key('import-choice-${planned.campaign.id}'),
                   segments: [
