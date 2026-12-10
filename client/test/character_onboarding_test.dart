@@ -29,6 +29,7 @@ class _CreationStore extends FakeCharacterStore {
     required String userCharacterId,
     required String primaryNpcId,
     String playStyle = 'rules',
+    String campaignType = 'adventure',
     Map<String, dynamic>? contentLimits,
   }) async {
     expect(userCharacterId, 'player-id');

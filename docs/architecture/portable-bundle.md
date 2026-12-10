@@ -19,7 +19,7 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   "content": {
     "campaigns": [
       {
-        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "additional_npc_ids": [ "..." ], "play_style": "rules", "content_limits": { "romance": true, "explicitness": "fade_to_black", "avoided_themes": [ "..." ], "handling": "steer" }, "prompt_settings": { } },
+        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "additional_npc_ids": [ "..." ], "play_style": "rules", "campaign_type": "adventure", "content_limits": { "romance": true, "explicitness": "fade_to_black", "avoided_themes": [ "..." ], "handling": "steer" }, "prompt_settings": { } },
         "characters": [ { "id": "...", "name": "...", "role": "user", "provenance": { }, "extensions": { } } ],
         "turns": [ { "id": "...", "campaign_id": "...", "sequence": 1, "player_input": "...", "narration": "...", "recap": "..." } ],
         "snapshots": [ { "id": "...", "campaign_id": "...", "sequence": 1, "created_at": "...", "state": { } } ],
@@ -108,6 +108,9 @@ A campaign's `content_limits`, when present, must be an object whose `romance` i
 `avoided_themes` is a list of at most 12 strings of at most 80 characters; each field may be
 left out. It was also added without a new format version: a build from before content limits
 ignores them, so its turns carry only the content boundaries.
+
+A campaign's `campaign_type`, when present, must be `adventure` or `relationship`; one with none is
+an adventure. It was added the same way, without a new format version.
 
 The importer also reads content from older databases:
 

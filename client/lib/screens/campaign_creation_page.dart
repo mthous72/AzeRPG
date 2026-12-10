@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show CampaignType;
 import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
@@ -8,6 +9,7 @@ import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/user_messages.dart';
 import 'character_setup_page.dart';
+import 'widgets/campaign_type_choice.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/messages.dart';
@@ -34,8 +36,9 @@ class CampaignCreationPage extends StatefulWidget {
   /// Passed to each [CharacterSetupPage]; null hides "Suggest fixes".
   final CardRepairer? cardRepairer;
 
-  /// Whether the player chooses the campaign's play style. The backend has
-  /// none, so the web build hides the choice and plays with rules.
+  /// Whether the player chooses the campaign's type and play style. The
+  /// backend has neither, so the web build hides the choices and plays
+  /// adventures with rules.
   final bool playStyles;
 
   /// Whether the player may set the campaign's content limits. The backend
@@ -50,6 +53,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final _title = TextEditingController();
   final _premise = TextEditingController();
   final Map<CharacterRole, SavedCharacter> _characters = {};
+  String _campaignType = CampaignType.adventure;
   String _playStyle = PlayStyle.rules;
 
   /// The limits the player set, or null when they left them alone: then
@@ -97,6 +101,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         primaryNpcId: _characters[CharacterRole.npc]!.id,
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
+        campaignType: _campaignType,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -120,6 +125,22 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               controller: _premise,
               maxLines: 4,
               decoration: const InputDecoration(labelText: 'Premise')),
+          if (widget.playStyles)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: CampaignTypeChoice(
+                  value: _campaignType,
+                  enabled: !_saving,
+                  // A relationship is usually played as a story alone, so
+                  // choosing one also picks Narrative; the player can
+                  // still change the play style.
+                  onChanged: (type) => setState(() {
+                        _campaignType = type;
+                        if (type == CampaignType.relationship) {
+                          _playStyle = PlayStyle.narrative;
+                        }
+                      })),
+            ),
           if (widget.playStyles)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),

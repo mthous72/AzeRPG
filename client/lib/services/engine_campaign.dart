@@ -73,6 +73,17 @@ ContentLimits? campaignContentLimits(Map<String, dynamic>? campaign) {
   return stored is Map ? ContentLimits.fromJson(stored) : null;
 }
 
+/// The key of a campaign row that holds its type (see [CampaignType]).
+/// Like [playStyleKey], it is the device's own.
+const campaignTypeKey = 'campaign_type';
+
+/// [campaign]'s type: Relationship only when the row says so, and
+/// Adventure for a row with none, or a value this app does not know.
+String campaignTypeOf(Map<String, dynamic>? campaign) =>
+    campaign?[campaignTypeKey] == CampaignType.relationship
+        ? CampaignType.relationship
+        : CampaignType.adventure;
+
 /// [value] as a name the engine accepts: trimmed, at most 200 characters,
 /// and [fallback] when it is empty.
 String engineTitle(Object? value, String fallback) {

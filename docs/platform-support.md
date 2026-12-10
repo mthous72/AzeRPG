@@ -184,6 +184,39 @@ again when it goes back to Rules. The style travels in the portable bundle. The 
 play styles, so the web build hides the choice and plays every campaign with rules, and offline
 turns, which use no mechanics, are the same in both styles.
 
+### Campaign types
+
+Each campaign on the device is one of two types (`client/lib/engine/src/campaign_type.dart`), kept
+in its row's `campaign_type`:
+
+- **Adventure**, the default and the type of every campaign made before campaign types: acts,
+  scenes and beats with objectives to reach, as described below.
+- **Relationship**: relationship roleplay, such as a friendship, a romance, a rivalry or family
+  drama. The story follows the arc of the relationship between the player character and the
+  primary NPC rather than a quest.
+
+A relationship campaign differs in four places:
+
+- **Outline.** In direct mode the outline's system message also asks for a relationship arc, such
+  as meeting, growing trust, a test or conflict, a turning point and a resolution, with acts as
+  its stages and beats as emotional milestones (a first confidence, an argument, a
+  reconciliation) whose objectives say how the relationship should change. Offline, a template arc
+  (`RelationshipOutlineProvider`) is spread across the acts, scenes and beats asked for; it always
+  starts with meeting and, with more than one beat, ends with the resolution.
+- **Prompt.** Every turn's engine instructions also tell the model to play the NPC as a person with
+  their own feelings, boundaries and life, never a quest giver, to favour conversation, small
+  moments and time passing, and to let the NPC's feelings change slowly and believably.
+- **Beats.** While a beat is active, the model is also told that a beat is finished when the
+  relationship changes the way its objective describes, not when a task is done.
+- **Pacing.** A stalled scene's suggestion is worded for the relationship ("give the relationship a
+  chance to move: ask a question, share something or let time pass") rather than "keep the scene
+  moving".
+
+The type is chosen on the new campaign page, and is not changed afterwards. Choosing
+**Relationship** also picks the Narrative [play style](#play-styles), which the player can change
+back. The type travels in the portable bundle. The backend has no campaign types, so the web build
+hides the choice and every campaign there is an adventure.
+
 ### Content limits
 
 Besides the free text content boundaries in its settings, each campaign on the device can have

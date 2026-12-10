@@ -54,8 +54,9 @@ abstract interface class CampaignStore {
   Future<List<CampaignSummary>> listCampaigns();
 
   /// Creates a campaign with the saved default campaign settings, if any,
-  /// played in [playStyle] (see `PlayStyle`). The backend has no play
-  /// styles: its campaigns are always played with rules.
+  /// played in [playStyle] (see `PlayStyle`), of [campaignType] (see
+  /// `CampaignType`). The backend has neither: its campaigns are always
+  /// adventures played with rules.
   ///
   /// [contentLimits], when given, is stored as the campaign's structured
   /// content limits (see `ContentLimits`). The backend has none, so it is
@@ -67,6 +68,7 @@ abstract interface class CampaignStore {
     required String primaryNpcId,
     String playStyle = 'rules',
     Map<String, dynamic>? contentLimits,
+    String campaignType = 'adventure',
   });
 
   /// Reads a character card. [content] is Base64 for `png` and text for

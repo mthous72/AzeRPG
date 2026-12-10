@@ -57,7 +57,9 @@ class CampaignOutlines {
 ///
 /// In direct mode a model writes the outline from the campaign and the
 /// player's brief. In offline mode the engine's template outline is used:
-/// it needs no network, and its text does not reflect the brief.
+/// it needs no network, and its text does not reflect the brief. A
+/// relationship campaign (see [CampaignType]) is planned as the arc of a
+/// relationship in both modes.
 class OutlineService {
   OutlineService({
     required LocalDatabaseApi database,
@@ -118,10 +120,12 @@ class OutlineService {
     }
     final OutlineDraft generated;
     try {
-      final limits = contentLimitsText(
-          campaignContentLimits(await _database.get('campaigns', campaignId)));
-      generated = await OutlineGenerator(_provider(campaign, limits))
-          .generate(campaign, request);
+      final row = await _database.get('campaigns', campaignId);
+      final relationship = campaignTypeOf(row) == CampaignType.relationship;
+      final limits = contentLimitsText(campaignContentLimits(row));
+      generated =
+          await OutlineGenerator(_provider(campaign, relationship, limits))
+              .generate(campaign, request);
     } on OutlineReplyError catch (error) {
       throw OutlineException(error.message, code: error.code);
     } on OpenRouterException catch (error) {
@@ -412,9 +416,12 @@ class OutlineService {
 
   /// [contentLimits] (see `contentLimitsText`) goes in the outline
   /// prompt's safety part.
-  OutlineProvider _provider(Campaign campaign, String contentLimits) {
+  OutlineProvider _provider(
+      Campaign campaign, bool relationship, String contentLimits) {
     if (mode != ProviderMode.direct) {
-      return DeterministicOutlineProvider(env: env);
+      return relationship
+          ? RelationshipOutlineProvider(env: env)
+          : DeterministicOutlineProvider(env: env);
     }
     final openRouter = _openRouter;
     if (openRouter == null) {
@@ -440,8 +447,8 @@ class OutlineService {
         messages: [
           {
             'role': 'system',
-            'content':
-                outlineSystemPrompt(campaign, contentLimits: contentLimits),
+            'content': outlineSystemPrompt(campaign,
+                relationship: relationship, contentLimits: contentLimits),
           },
           {'role': 'user', 'content': prompt},
         ],
