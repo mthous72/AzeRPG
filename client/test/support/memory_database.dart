@@ -118,6 +118,9 @@ class MemoryDatabase implements LocalDatabaseApi {
             ?.removeWhere((_, row) => row['campaign_id'] == campaignId);
       }
     }
+    for (final row in changes.deletedRows) {
+      tables[row.table]?.remove(row.id);
+    }
     for (final row in changes.rows) {
       await put(row.table, row.id, row.payload);
     }

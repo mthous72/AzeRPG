@@ -446,6 +446,9 @@ class LocalDatabase implements LocalDatabaseApi {
               .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
         }
       }
+      for (final row in changes.deletedRows) {
+        await txn.delete(row.table, where: 'id = ?', whereArgs: [row.id]);
+      }
       for (final row in changes.rows) {
         await txn.insert(row.table, _row(row.id, row.payload),
             conflictAlgorithm: ConflictAlgorithm.replace);
