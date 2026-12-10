@@ -16,11 +16,16 @@ import 'turn_provider.dart';
 /// player, and the proposals are validated and applied with the turn. A
 /// failed, cut-off or unreadable reply saves nothing. When SX-5 cannot be
 /// loaded the turn fails and nothing is sent.
+///
+/// With [narrativeChecks], a short request first asks the model whether
+/// the action needs a check. The engine rolls it, the player is shown the
+/// roll before the narration, and the narration is told to follow it.
 class DirectTurnProvider implements TurnProvider {
   DirectTurnProvider({
     LocalTurnStore? store,
     OpenRouterClient? openRouter,
     Sx5Loader? sx5,
+    this.narrativeChecks = false,
   })  : _store = store,
         _openRouter = openRouter,
         _sx5 = sx5 ?? Sx5Loader();
@@ -28,6 +33,9 @@ class DirectTurnProvider implements TurnProvider {
   final LocalTurnStore? _store;
   final OpenRouterClient? _openRouter;
   final Sx5Loader _sx5;
+
+  /// Whether each turn asks the model if the action needs a check.
+  final bool narrativeChecks;
 
   @override
   Stream<TurnEvent> stream(
@@ -62,17 +70,46 @@ class DirectTurnProvider implements TurnProvider {
       throw TurnStreamException(error.message,
           requestId: trace.requestId, code: Sx5Exception.code);
     }
+    final defaults = ModelOverrides(
+      model: openRouter.model,
+      temperature: openRouter.temperature,
+      maxOutputTokens: openRouter.maxOutputTokens,
+    );
+    final id = turnId ?? newRequestId();
+    TurnCheck? check;
+    if (narrativeChecks) {
+      try {
+        check = await engine.decideCheck(
+          campaign: campaign,
+          existing: existing,
+          playerInput: playerInput,
+          turnId: id,
+          defaults: defaults,
+          trace: trace,
+          complete: (messages, model) => openRouter.streamChat(
+            messages: [for (final message in messages) message.toJson()],
+            model: model.model,
+            temperature: model.temperature,
+            maxOutputTokens: model.maxOutputTokens,
+          ).join(),
+        );
+      } on OpenRouterException catch (error) {
+        throw TurnStreamException(error.message,
+            requestId: trace.requestId,
+            code: error.code,
+            httpStatus: error.httpStatus);
+      }
+      // Shown before the narration that follows from it.
+      if (check != null) yield TurnEvent.stateOutcome(check.summary);
+    }
     final prompt = await engine.prompt(
       campaign: campaign,
       existing: existing,
       playerInput: playerInput,
       sx5Instructions: sx5.instructions,
-      defaults: ModelOverrides(
-        model: openRouter.model,
-        temperature: openRouter.temperature,
-        maxOutputTokens: openRouter.maxOutputTokens,
-      ),
+      defaults: defaults,
       trace: trace,
+      check: check?.result,
     );
     final raw = StringBuffer();
     final narration = NarrationStream();
@@ -100,7 +137,6 @@ class DirectTurnProvider implements TurnProvider {
     // A short reply is held back until its format is known.
     final rest = narration.finish();
     if (rest.isNotEmpty) yield TurnEvent.narration(rest);
-    final id = turnId ?? newRequestId();
     final saved = await engine.save(
       campaign: campaign,
       existing: existing,
@@ -110,6 +146,7 @@ class DirectTurnProvider implements TurnProvider {
       shown: narration.emitted,
       trace: trace,
       beatId: prompt.beatId,
+      check: check,
     );
     trace.savedTurnId = id;
     for (final summary in saved.summaries) {

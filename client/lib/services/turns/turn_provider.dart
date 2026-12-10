@@ -84,6 +84,13 @@ class TurnTrace {
 
   /// How many of the model's beat proposals the engine refused.
   int beatProposalsRejected = 0;
+
+  /// Whether a narrative check was rolled for the turn.
+  bool checkRolled = false;
+
+  /// Whether the model's answer on a check could not be read. The turn is
+  /// then played without a check.
+  bool checkDecisionUnreadable = false;
 }
 
 /// Where one provider mode's turns are generated and kept.

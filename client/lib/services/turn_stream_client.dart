@@ -31,7 +31,9 @@ class TurnStreamClient {
   /// A client for [mode]. Backend mode talks to [baseUrl] and sends the key
   /// in [keyStore]; offline and direct modes keep turns in [localDatabase];
   /// direct mode streams from [openRouterClient], and downloads the SX-5
-  /// framework with [httpClient] unless [sx5Loader] is given.
+  /// framework with [httpClient] unless [sx5Loader] is given. With
+  /// [narrativeChecks], a direct turn first asks the model whether the
+  /// action needs a check.
   TurnStreamClient({
     required String baseUrl,
     http.Client? httpClient,
@@ -42,6 +44,7 @@ class TurnStreamClient {
     OpenRouterClient? openRouterClient,
     int? offlineSeed,
     Sx5Loader? sx5Loader,
+    bool narrativeChecks = false,
     NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
           switch (mode) {
@@ -61,6 +64,7 @@ class TurnStreamClient {
                           ? null
                           : LocalSettingsRepository(localDatabase),
                     ),
+                narrativeChecks: narrativeChecks,
               ),
             ProviderMode.offline => OfflineTurnProvider(
                 store:
@@ -166,6 +170,8 @@ class TurnStreamClient {
           'chunks': trace.events,
           'beat_advanced': trace.beatAdvanced,
           'beat_proposals_rejected': trace.beatProposalsRejected,
+          'check_rolled': trace.checkRolled,
+          'check_decision_unreadable': trace.checkDecisionUnreadable,
           'duration_ms': stopwatch.elapsedMilliseconds,
           if (errorType != null) 'error_type': errorType,
         },
