@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 
 import 'support/fakes.dart';
 
@@ -127,4 +129,108 @@ void main() {
       }
     });
   }
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+
+    void useSize(WidgetTester tester, Size size) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Finder on(Key page, Finder finder) =>
+        find.descendant(of: find.byKey(page), matching: finder);
+
+    Widget creation({ThemeData? theme}) => MaterialApp(
+          theme: theme,
+          home: CampaignCreationPage(
+              campaignStore: _CreationStore(),
+              onCreated: (_) {},
+              playStyles: true,
+              contentLimits: true),
+        );
+
+    testWidgets('a wide window shows the details left, the cast right',
+        (tester) async {
+      useSize(tester, const Size(1280, 800));
+      await tester.pumpWidget(creation());
+      await tester.pumpAndSettle();
+
+      expect(on(page0, find.widgetWithText(TextField, 'Campaign title')),
+          findsOneWidget);
+      expect(on(page0, find.byKey(const Key('campaign-type-choice'))),
+          findsOneWidget);
+      expect(on(page0, find.byKey(const Key('content-limits-section'))),
+          findsOneWidget);
+      expect(on(page1, find.text('Player character')), findsOneWidget);
+      expect(on(page1, find.text('Primary NPC')), findsOneWidget);
+      expect(on(page1, find.text('Create and play')), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byType(OpenBook), matching: find.text('New campaign')),
+          findsOneWidget);
+      expect(find.text('New campaign'), findsOneWidget);
+    });
+
+    testWidgets('a phone at large text shows one page', (tester) async {
+      useSize(tester, const Size(412, 915));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(creation(theme: storybookTheme()));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      final scrollable = on(page0, find.byType(Scrollable)).first;
+
+      // Open the content limits; romance is on, so every control shows.
+      final limits = find.byKey(const Key('content-limits-section'));
+      await tester.scrollUntilVisible(limits, 200,
+          maxScrolls: 200, scrollable: scrollable);
+      await tester.tap(find.text('Content limits'));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const Key('content-limits-explicitness')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final create = find.text('Create and play');
+      await tester.scrollUntilVisible(create, 200,
+          maxScrolls: 200, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(create, findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final setUp = find.widgetWithText(OutlinedButton, 'Set up').last;
+      await tester.scrollUntilVisible(setUp, -100,
+          maxScrolls: 200, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(setUp);
+      await tester.pumpAndSettle();
+      expect(find.byType(CharacterSetupPage), findsOneWidget);
+      expect(find.text('Primary NPC'), findsOneWidget);
+    });
+
+    testWidgets('the ribbon goes back', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => CampaignCreationPage(
+                    campaignStore: _CreationStore(), onCreated: (_) {}))),
+            child: const Text('Open'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignCreationPage), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignCreationPage), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+  });
 }

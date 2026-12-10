@@ -9,6 +9,8 @@ import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/campaign_type_choice.dart';
 import 'widgets/content_limits_editor.dart';
@@ -146,7 +148,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Padding(
-          padding: EdgeInsets.only(top: 12),
+          padding: EdgeInsets.only(top: StorybookSpacing.medium),
           child: Text('Opening greeting'),
         ),
         Text("Your story starts with this greeting from ${npc.name}'s card."),
@@ -170,9 +172,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('New campaign')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
+  Widget build(BuildContext context) => OpenBook.pages(
+        title: 'New campaign',
+        // The campaign's details on the left page; its cast and Create on
+        // the right. On one page the cast follows the details.
+        left: [
           TextField(
               controller: _title,
               decoration: const InputDecoration(labelText: 'Campaign title')),
@@ -182,7 +186,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               decoration: const InputDecoration(labelText: 'Premise')),
           if (widget.playStyles)
             Padding(
-              padding: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.only(top: StorybookSpacing.medium),
               child: CampaignTypeChoice(
                   value: _campaignType,
                   enabled: !_saving,
@@ -198,7 +202,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             ),
           if (widget.playStyles)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding:
+                  const EdgeInsets.symmetric(vertical: StorybookSpacing.medium),
               child: PlayStyleChoice(
                   value: _playStyle,
                   enabled: !_saving,
@@ -217,6 +222,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                     onChanged: (limits) => setState(() => _limits = limits)),
               ],
             ),
+        ],
+        right: [
           for (final role in CharacterRole.values)
             ListTile(
               title: Text(role.label),
@@ -232,6 +239,6 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           FilledButton(
               onPressed: _saving || _characters.length != 2 ? null : _create,
               child: Text(_saving ? 'Creating…' : 'Create and play')),
-        ]),
+        ],
       );
 }

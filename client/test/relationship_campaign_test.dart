@@ -414,6 +414,10 @@ void main() {
   group('the new campaign page', () {
     testWidgets('offers the campaign type, and a relationship picks Narrative',
         (tester) async {
+      // Tall enough that the play style shows on the book's left page.
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
           home: CampaignCreationPage(
               campaignStore: FakeCampaignStore(),

@@ -250,6 +250,80 @@ void main() {
     }
   });
 
+  // Segmented buttons and chips are boxes like the fields (#340). The
+  // colours they draw are already in the contrast table: onSecondaryContainer
+  // on secondaryContainer (a selected segment), onSurface on surface (an
+  // unselected segment, a chip label) and outline on surface (3:1).
+  group('shapes', () {
+    final themes = {
+      'storybookTheme': storybookTheme(),
+      'candlelightTheme': candlelightTheme(),
+    };
+
+    for (final MapEntry(key: name, value: theme) in themes.entries) {
+      test('$name gives segmented buttons small corners', () {
+        final style = theme.segmentedButtonTheme.style!;
+        final shape = style.shape!.resolve(const <WidgetState>{});
+        expect(shape, isA<RoundedRectangleBorder>());
+        expect((shape! as RoundedRectangleBorder).borderRadius,
+            const BorderRadius.all(StorybookRadii.small));
+        final side = style.side!.resolve(const <WidgetState>{});
+        expect(side!.color, theme.colorScheme.outline);
+      });
+
+      test('$name gives chips small corners', () {
+        final shape = theme.chipTheme.shape;
+        expect(shape, isA<RoundedRectangleBorder>());
+        final border = shape! as RoundedRectangleBorder;
+        expect(
+            border.borderRadius, const BorderRadius.all(StorybookRadii.small));
+        expect(border.side.color, theme.colorScheme.outlineVariant);
+      });
+
+      testWidgets('$name draws segmented buttons and chips', (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('One')),
+                    ButtonSegment(value: 1, label: Text('Two')),
+                  ],
+                  selected: const {0},
+                  onSelectionChanged: (_) {},
+                ),
+                const Chip(label: Text('Chip')),
+              ],
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Two'), findsOneWidget);
+        expect(find.text('Chip'), findsOneWidget);
+      });
+    }
+
+    for (final MapEntry(key: name, value: colors) in _schemes.entries) {
+      test('$name colours for segments and chips meet AA', () {
+        _expectContrast(
+            name,
+            'onSecondaryContainer',
+            colors.onSecondaryContainer,
+            'secondaryContainer',
+            colors.secondaryContainer,
+            4.5);
+        _expectContrast(name, 'onSurface', colors.onSurface, 'surface',
+            colors.surface, 4.5);
+        _expectContrast(
+            name, 'outline', colors.outline, 'surface', colors.surface, 3);
+      });
+    }
+  });
+
   group('shape', () {
     final themes = {
       'storybookTheme': storybookTheme(),

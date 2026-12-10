@@ -26,13 +26,13 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 
 ## Open-book frame
 
-`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings, OpenRouter settings, Campaign NPCs, NPC state, Journal, Restore snapshot, Resume campaign, the Places pages (`PlacesPage`, `PlaceDetailsPage` and `JournalEntryPage`, #349) and the map page (`MapPage`, #350) use it.
+`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings, OpenRouter settings, Campaign NPCs, NPC state, Journal, Restore snapshot, Resume campaign, the Places pages (`PlacesPage`, `PlaceDetailsPage` and `JournalEntryPage`, #349) the map page (`MapPage`, #350), campaign creation (`CampaignCreationPage`), character setup (`CharacterSetupPage`) and outline review (`OutlineReviewPage`) use it.
 
 - Use `OpenBook.pages(left: ..., right: ...)` for list and details, or any two facing pages. Use `OpenBook.flow(children: ...)` for one column; it starts the right page at `splitAt` (default: half the children).
 - At 720 logical pixels of width or more the book is a two-page spread; below that it is one page with the spine at the left, and `right` follows `left`. Read the layout with `OpenBook.layoutOf(context)` when page content must adapt.
 - The title is written as the first page's heading (a semantic header that names the route). There is no `AppBar`.
 - Put screen actions in `actions:`, as small `IconButton`s with tooltips. They sit at the top of the last page.
-- Use `footer:` for a status message or progress bar that must stay visible: it is pinned at the bottom of the last page, at most a third of the page tall. Results of actions are otherwise snack bars.
+- Use `footer:` for a status message, a progress bar, or a form's pinned error and buttons (character setup) that must stay visible: it is pinned at the bottom of the last page, at most a third of the page tall. Results of actions are otherwise snack bars.
 - Buttons that belong to a form (Save, Test, Reset) stay labelled buttons in the page content; `actions:` is for small icon actions.
 - The ribbon bookmark (tooltip `Back`, or `Close` for full-screen dialogs), Esc and Android back all call `Navigator.maybePop`, so guard leaving a screen with `PopScope`. With a text field focused, the first Esc only leaves the field.
 - Director-only content keeps `DirectorOnly`/`DirectorModeSwitch` from `screens/widgets/director_mode.dart`; on a spread, put it where the screen's plan says, never restyled per screen.
@@ -47,6 +47,7 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 - Read text styles from `Theme.of(context).textTheme`. Do not name a font family in a screen.
 - Take margins and gaps from `StorybookSpacing` and corner radii from `StorybookRadii`.
 - Text fields are outlined by the theme (`inputDecorationTheme`). Don't set `border` per field; give fields a `labelText`.
+- Segmented buttons and chips are shaped by the theme (`segmentedButtonTheme`, `chipTheme`). Don't set their shape per screen.
 - Read art tints from `Theme.of(context).extension<StorybookArt>()`.
 - When a screen uses a new pair of text or control color and background, add the pair to the contrast test in `client/test/storybook_theme_test.dart`. Text needs 4.5:1 and control outlines 3:1 (WCAG AA).
 - Adding a font or weight must keep `client/test/bundled_fonts_test.dart` passing: declare the file in `pubspec.yaml`, keep its license beside it, and stay within the font budget of 1.5 MiB. The four files total 999,468 bytes today.

@@ -92,6 +92,22 @@ ThemeData _theme(ColorScheme colors, StorybookArt art) => ThemeData(
         ),
         alignLabelWithHint: true,
       ),
+      // Segmented choices and chips are boxes like the fields (#340), not
+      // pills. Colours come from the scheme.
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(StorybookRadii.small),
+          ),
+          side: BorderSide(color: colors.outline),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(StorybookRadii.small),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+      ),
       extensions: [art],
     );
 

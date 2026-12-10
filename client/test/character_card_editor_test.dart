@@ -3,12 +3,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
+import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import 'support/fakes.dart';
 
@@ -562,4 +566,178 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+    const footer = Key('open-book-footer');
+
+    Finder on(Key key, Finder finder) =>
+        find.descendant(of: find.byKey(key), matching: finder);
+
+    Finder field(String label) => find.widgetWithText(TextField, label);
+
+    Future<void> pumpBook(WidgetTester tester,
+        {required Size size,
+        Future<CharacterCard> Function()? preview,
+        CardRepairer? repairer,
+        ThemeData? theme}) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = FakeCharacterStore(card: _cardJson(), preview: preview);
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => CharacterSetupPage(
+                          campaignStore: api,
+                          role: CharacterRole.npc,
+                          repairer: repairer,
+                          pickFile: () async => PlatformFile(
+                              name: 'mara.json',
+                              size: 2,
+                              bytes: Uint8List.fromList(utf8.encode('{}'))),
+                        ))),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a wide window shows the form left, the details right',
+        (tester) async {
+      await pumpBook(tester, size: const Size(1280, 900));
+
+      expect(on(page0, find.text('Import character card')), findsOneWidget);
+      expect(on(page0, field('Name')), findsOneWidget);
+      expect(on(page1, find.text('Diagnostics')), findsOneWidget);
+      expect(on(page1, find.text('Source')), findsOneWidget);
+      expect(on(page1, find.text('Preserved data')), findsOneWidget);
+      expect(on(footer, find.text('Attach character')), findsOneWidget);
+      expect(on(footer, find.text('Cancel')), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Primary NPC'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(OpenBook), matching: find.text('Primary NPC')),
+          findsOneWidget);
+    });
+
+    testWidgets('the progress bar and the error show in the footer',
+        (tester) async {
+      final reply = Completer<CharacterCard>();
+      await pumpBook(tester,
+          size: const Size(1280, 900), preview: () => reply.future);
+      await tester.tap(find.text('Import character card'));
+      await tester.pump();
+      expect(on(footer, find.byType(LinearProgressIndicator)), findsOneWidget);
+      expect(on(footer, find.text('Working…')), findsOneWidget);
+
+      reply.completeError(const CampaignApiException('bad'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(on(footer, find.text('Could not import this file: bad')),
+          findsOneWidget);
+    });
+
+    testWidgets('the ribbon and Esc ask before discarding unsaved edits',
+        (tester) async {
+      await pumpBook(tester, size: const Size(1280, 900));
+      await tester.enterText(field('Name'), 'Ilse');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CharacterSetupPage), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Ilse'), findsOneWidget);
+
+      // With the field focused, the first Esc only leaves the field.
+      await tester.showKeyboard(field('Name'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved changes?'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved changes?'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CharacterSetupPage), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('without edits the ribbon goes straight back', (tester) async {
+      await pumpBook(tester, size: const Size(1280, 900));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(CharacterSetupPage), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('a phone at large text shows one page', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpBook(tester,
+          size: const Size(412, 915),
+          theme: storybookTheme(),
+          repairer: _BookRepairer());
+      await tester.tap(find.text('Import character card'));
+      await tester.pumpAndSettle();
+      final scrollable = on(page0, find.byType(Scrollable)).first;
+      final suggest = find.byKey(const Key('suggest-fixes'));
+      await tester.scrollUntilVisible(suggest, -100,
+          maxScrolls: 200, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(suggest);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      expect(find.text('Suggested fixes'), findsOneWidget);
+
+      // The footer stays in view without scrolling the page.
+      final attach = on(footer, find.text('Attach character'));
+      expect(attach, findsOneWidget);
+      final screen = Offset.zero & tester.view.physicalSize;
+      expect(screen.contains(tester.getCenter(attach)), isTrue);
+      expect(screen.contains(tester.getBottomRight(attach)), isTrue);
+
+      final preserved = find.text('Preserved data');
+      await tester.scrollUntilVisible(preserved, 200,
+          maxScrolls: 400, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(preserved, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+/// Suggests a fix for two fields, so the phone test shows the list.
+class _BookRepairer implements CardRepairer {
+  @override
+  Future<List<CardRepairSuggestion>> suggest({
+    required Map<CardField, String> fields,
+    required List<CardDiagnostic> diagnostics,
+    required Map<CardField, String> warnings,
+    required CharacterRole slot,
+    bool narrative = false,
+  }) async =>
+      const [
+        CardRepairSuggestion(CardField.description,
+            'A cartographer who charts the reef for the harbour guild.',
+            reason: 'The description is short.'),
+        CardRepairSuggestion(CardField.level, '4',
+            reason: 'Her skills fit a higher level.'),
+      ];
 }

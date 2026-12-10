@@ -9,6 +9,8 @@ import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/local_randomizer.dart';
 import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
 import 'widgets/messages.dart';
 
@@ -285,75 +287,73 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _confirmLeave();
         },
-        child: Scaffold(
-          appBar: AppBar(
-            title: Text(widget.title ?? widget.role.label),
-            bottom: _busy
-                ? const PreferredSize(
-                    preferredSize: Size.fromHeight(4),
-                    child: LinearProgressIndicator(
-                        semanticsLabel: 'Working on the character'),
-                  )
-                : null,
-          ),
+        child: OpenBook.pages(
+          title: widget.title ?? widget.role.label,
+          // The form on the left page; the card's details face it on the
+          // right, and follow it on one page.
+          left: [
+            const Text(
+                'Create a character below or import a JSON, Markdown, or PNG card.'),
+            const SizedBox(height: StorybookSpacing.small),
+            Wrap(
+                spacing: StorybookSpacing.small,
+                runSpacing: StorybookSpacing.small,
+                children: [
+                  OutlinedButton(
+                      onPressed: _busy ? null : _import,
+                      child: const Text('Import character card')),
+                  OutlinedButton(
+                      onPressed: _busy ? null : _randomize,
+                      child: const Text('Randomize')),
+                  if (widget.generator case final generator?)
+                    OutlinedButton(
+                        onPressed:
+                            _busy ? null : () => _generateWithLlm(generator),
+                        child: const Text('Generate with LLM')),
+                  if (widget.repairer case final repairer?)
+                    OutlinedButton(
+                        key: const Key('suggest-fixes'),
+                        onPressed: _busy ? null : () => _suggestFixes(repairer),
+                        child: const Text('Suggest fixes')),
+                ]),
+            CharacterCardEditorView.form(
+                editor: _editor, enabled: !_busy, roleLabel: widget.roleLabel),
+            // Sets the details off from the form when they follow it on one
+            // page.
+            const SizedBox(height: StorybookSpacing.large),
+          ],
+          right: [CharacterCardEditorView.details(editor: _editor)],
           // The error and the actions stay in view while the form scrolls.
-          bottomNavigationBar: SafeArea(
-            child: Material(
-              elevation: 3,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: ErrorText(error),
-                      ),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      FilledButton(
-                          onPressed: _busy ? null : _attach,
-                          child: Text(_busy ? 'Working…' : widget.attachLabel)),
-                      TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => Navigator.of(context).maybePop(),
-                          child: const Text('Cancel')),
-                    ]),
-                  ],
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: StorybookSpacing.small),
+                  child: LinearProgressIndicator(
+                      semanticsLabel: 'Working on the character'),
                 ),
-              ),
-            ),
-          ),
-          body: SafeArea(
-            child: ListView(padding: const EdgeInsets.all(16), children: [
-              const Text(
-                  'Create a character below or import a JSON, Markdown, or PNG card.'),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton(
-                    onPressed: _busy ? null : _import,
-                    child: const Text('Import character card')),
-                OutlinedButton(
-                    onPressed: _busy ? null : _randomize,
-                    child: const Text('Randomize')),
-                if (widget.generator case final generator?)
-                  OutlinedButton(
-                      onPressed:
-                          _busy ? null : () => _generateWithLlm(generator),
-                      child: const Text('Generate with LLM')),
-                if (widget.repairer case final repairer?)
-                  OutlinedButton(
-                      key: const Key('suggest-fixes'),
-                      onPressed: _busy ? null : () => _suggestFixes(repairer),
-                      child: const Text('Suggest fixes')),
-              ]),
-              CharacterCardEditorView(
-                  editor: _editor,
-                  enabled: !_busy,
-                  roleLabel: widget.roleLabel),
-            ]),
+              if (error != null)
+                Padding(
+                  padding:
+                      const EdgeInsets.only(bottom: StorybookSpacing.small),
+                  child: ErrorText(error),
+                ),
+              Wrap(
+                  spacing: StorybookSpacing.small,
+                  runSpacing: StorybookSpacing.small,
+                  children: [
+                    FilledButton(
+                        onPressed: _busy ? null : _attach,
+                        child: Text(_busy ? 'Working…' : widget.attachLabel)),
+                    TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).maybePop(),
+                        child: const Text('Cancel')),
+                  ]),
+            ],
           ),
         ),
       ),
