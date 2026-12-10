@@ -5,14 +5,24 @@ import 'package:material_ui/material_ui.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
+import '../theme/storybook_theme.dart';
 
-/// The form for a [CharacterCardEditor], with the card's diagnostics,
-/// source and preserved data beside it on wide screens and below it on
-/// narrow ones. A narrative editor shows no game statistics: its form has
-/// more room for the story fields instead.
+/// One part of the form for a [CharacterCardEditor]: the form itself, or
+/// the card's diagnostics, source and preserved data. Character setup puts
+/// them on facing pages of the book; on one page the details follow the
+/// form. A narrative editor shows no game statistics: its form has more
+/// room for the story fields instead.
 class CharacterCardEditorView extends StatelessWidget {
-  const CharacterCardEditorView(
-      {required this.editor, this.enabled = true, this.roleLabel, super.key});
+  /// The form: the fields, suggested fixes, and Save, Undo and Restore.
+  const CharacterCardEditorView.form(
+      {required this.editor, this.enabled = true, this.roleLabel, super.key})
+      : _details = false;
+
+  /// The card's diagnostics, source and preserved data.
+  const CharacterCardEditorView.details({required this.editor, super.key})
+      : enabled = true,
+        roleLabel = null,
+        _details = true;
 
   final CharacterCardEditor editor;
 
@@ -23,36 +33,20 @@ class CharacterCardEditorView extends StatelessWidget {
   /// False while the page is busy; the fields and buttons are disabled.
   final bool enabled;
 
-  /// The width from which the details sit beside the form.
-  static const wideLayout = 840.0;
+  final bool _details;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: editor,
-        builder: (context, _) => LayoutBuilder(builder: (context, size) {
-          final form = _EditorForm(
-              editor: editor,
-              enabled: enabled,
-              roleLabel: roleLabel ?? editor.slot.label);
-          final details = _CardDetails(
-              card: editor.card,
-              diagnostics: editor.diagnostics,
-              narrative: editor.narrative);
-          if (size.maxWidth >= wideLayout) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 3, child: form),
-                const SizedBox(width: 24),
-                Expanded(flex: 2, child: details),
-              ],
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [form, const SizedBox(height: 24), details],
-          );
-        }),
+        builder: (context, _) => _details
+            ? _CardDetails(
+                card: editor.card,
+                diagnostics: editor.diagnostics,
+                narrative: editor.narrative)
+            : _EditorForm(
+                editor: editor,
+                enabled: enabled,
+                roleLabel: roleLabel ?? editor.slot.label),
       );
 }
 
@@ -62,7 +56,8 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        padding: const EdgeInsets.only(
+            top: StorybookSpacing.page, bottom: StorybookSpacing.small),
         child: Semantics(
           header: true,
           child: Text(text, style: Theme.of(context).textTheme.titleMedium),
@@ -88,7 +83,7 @@ class _EditorForm extends StatelessWidget {
 
   Widget _field(CardField field, {String? helper, int? maxLines = 1}) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: StorybookSpacing.medium),
         child: TextFormField(
           // A new revision (undo, restore, import) resets the field.
           key: ValueKey('${field.name}-${editor.revision}'),
@@ -113,7 +108,7 @@ class _EditorForm extends StatelessWidget {
       );
 
   Widget _numbers(List<CardField> fields) => Wrap(
-        spacing: 12,
+        spacing: StorybookSpacing.medium,
         children: [
           for (final field in fields)
             SizedBox(width: 180, child: _field(field)),
@@ -151,7 +146,7 @@ class _EditorForm extends StatelessWidget {
         _field(CardField.name),
         // The slot sets the role (#326); a card made for another says so.
         Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: StorybookSpacing.medium),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -188,29 +183,32 @@ class _EditorForm extends StatelessWidget {
         ] else ...[
           const _Heading('Mechanics'),
           const Text('Leave a field blank if the card does not use it.'),
-          const SizedBox(height: 8),
+          const SizedBox(height: StorybookSpacing.small),
           _numbers(CardField.mechanics),
           const _Heading('Ability scores'),
           const Text('Enter all six scores, or none.'),
-          const SizedBox(height: 8),
+          const SizedBox(height: StorybookSpacing.small),
           _numbers(CardField.abilities),
         ],
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.tonal(
-            onPressed: enabled && editor.isDirty ? editor.save : null,
-            child: const Text('Save changes'),
-          ),
-          OutlinedButton(
-            onPressed: enabled && editor.isDirty ? editor.undo : null,
-            child: const Text('Undo changes'),
-          ),
-          TextButton(
-            onPressed: enabled && (editor.isDirty || editor.hasSavedEdits)
-                ? editor.reload
-                : null,
-            child: const Text('Restore original'),
-          ),
-        ]),
+        Wrap(
+            spacing: StorybookSpacing.small,
+            runSpacing: StorybookSpacing.small,
+            children: [
+              FilledButton.tonal(
+                onPressed: enabled && editor.isDirty ? editor.save : null,
+                child: const Text('Save changes'),
+              ),
+              OutlinedButton(
+                onPressed: enabled && editor.isDirty ? editor.undo : null,
+                child: const Text('Undo changes'),
+              ),
+              TextButton(
+                onPressed: enabled && (editor.isDirty || editor.hasSavedEdits)
+                    ? editor.reload
+                    : null,
+                child: const Text('Restore original'),
+              ),
+            ]),
       ],
     );
   }
@@ -225,9 +223,9 @@ class _Suggestions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: StorybookSpacing.medium),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(StorybookSpacing.medium),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,

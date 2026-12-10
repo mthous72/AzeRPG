@@ -83,6 +83,11 @@ void main() {
     });
 
     testWidgets('generates through the given generator', (tester) async {
+      // Tall enough that the buttons stay on the book's page while the
+      // description field is focused.
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final generator = _FakeGenerator();
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(

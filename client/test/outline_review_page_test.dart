@@ -1,5 +1,6 @@
 // The outline review screen (#210): generating, reading, editing and
 // approving a campaign's outline, from the local database.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -16,6 +17,9 @@ import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
+import 'package:azerpg_client/screens/widgets/director_mode.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +44,22 @@ class _UnreachableStore extends FakeCampaignStore {
   @override
   Future<List<CampaignSummary>> listCampaigns() async =>
       throw const CampaignApiException('offline');
+}
+
+/// An outline service whose loads can be held back or made to fail.
+class _GatedOutlines extends OutlineService {
+  _GatedOutlines(LocalDatabaseApi database)
+      : super(database: database, mode: ProviderMode.offline);
+
+  Completer<void>? gate;
+  Object? failure;
+
+  @override
+  Future<CampaignOutlines> load(String campaignId) async {
+    await gate?.future;
+    if (failure case final failure?) throw failure;
+    return super.load(campaignId);
+  }
 }
 
 void main() {
@@ -472,6 +492,195 @@ void main() {
       expect(find.textContaining('Edrin offers a way in.'), findsOneWidget);
       expect(find.textContaining('Edrin lies.'), findsNothing);
       expect(find.textContaining('The guard is bribed.'), findsNothing);
+    });
+  });
+
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+
+    Finder on(Key page, Finder finder) =>
+        find.descendant(of: find.byKey(page), matching: finder);
+
+    Finder inBook(Finder finder) =>
+        find.descendant(of: find.byType(OpenBook), matching: finder);
+
+    Future<void> open(WidgetTester tester,
+        {required Size size,
+        OutlineService? outlines,
+        ThemeData? theme,
+        bool settle = true}) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        home: OutlineReviewPage(
+            campaignId: campaignId, outlines: outlines ?? service),
+      ));
+      if (settle) await tester.pumpAndSettle();
+    }
+
+    void useLargeText(WidgetTester tester) {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    testWidgets('a wide window splits the form across the spread',
+        (tester) async {
+      await open(tester, size: const Size(1280, 900));
+
+      expect(on(page0, find.byKey(const Key('outline-brief'))), findsOneWidget);
+      expect(on(page0, find.byKey(const Key('outline-mode'))), findsOneWidget);
+      expect(on(page1, find.byKey(const Key('outline-acts'))), findsOneWidget);
+      expect(on(page1, find.byKey(const Key('outline-mode-note'))),
+          findsOneWidget);
+      expect(on(page1, find.text('Generate outline')), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Campaign outline'), findsOneWidget);
+      expect(inBook(find.text('Campaign outline')), findsOneWidget);
+    });
+
+    testWidgets('a wide window continues the acts onto the right page',
+        (tester) async {
+      await service.generate(campaignId, {
+        ...parameters,
+        'act_count': 3,
+        'scenes_per_act': 2,
+      });
+      await open(tester, size: const Size(1280, 2400));
+
+      expect(
+          on(page0, find.byKey(const Key('outline-status'))), findsOneWidget);
+      expect(on(page0, find.byKey(const Key('director-mode'))), findsOneWidget);
+      for (final (act, page) in [(1, page0), (2, page0), (3, page1)]) {
+        expect(on(page, find.text('Act $act')), findsOneWidget,
+            reason: 'Act $act');
+        for (final scene in [1, 2]) {
+          expect(on(page, find.text('Act $act, Scene $scene')), findsOneWidget,
+              reason: 'Act $act, Scene $scene');
+        }
+      }
+      expect(on(page1, find.text('Approve')), findsOneWidget);
+      expect(on(page1, find.text('Regenerate')), findsOneWidget);
+    });
+
+    testWidgets('scenes are set in under their act, as in a contents page',
+        (tester) async {
+      await service.generate(campaignId, parameters);
+      await open(tester, size: const Size(1280, 2400));
+
+      final act = tester.getTopLeft(find.text('Act 1'));
+      final scene = tester.getTopLeft(find.text('Act 1, Scene 1'));
+      expect(scene.dx - act.dx, StorybookSpacing.page);
+      expect(scene.dy, greaterThan(act.dy));
+    });
+
+    testWidgets('shows a spinner in the book while loading', (tester) async {
+      final outlines = _GatedOutlines(database)..gate = Completer<void>();
+      await open(tester,
+          size: const Size(1280, 900), outlines: outlines, settle: false);
+      await tester.pump();
+
+      expect(inBook(find.text('Campaign outline')), findsOneWidget);
+      expect(inBook(find.byType(CircularProgressIndicator)), findsOneWidget);
+
+      outlines.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const Key('outline-form-intro')), findsOneWidget);
+    });
+
+    testWidgets('a failed load offers a retry in the book', (tester) async {
+      final outlines = _GatedOutlines(database)
+        ..failure = const OutlineException('The outline is unreadable.',
+            code: OutlineException.campaignInvalid);
+      await open(tester, size: const Size(1280, 900), outlines: outlines);
+
+      expect(inBook(find.text('The outline is unreadable.')), findsOneWidget);
+      expect(inBook(find.text('Try again')), findsOneWidget);
+
+      outlines.failure = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('outline-form-intro')), findsOneWidget);
+    });
+
+    testWidgets('a phone at large text shows the form on one page',
+        (tester) async {
+      useLargeText(tester);
+      await open(tester, size: const Size(412, 915), theme: storybookTheme());
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      final scrollable = on(page0, find.byType(Scrollable)).first;
+      final generate = find.text('Generate outline');
+      await tester.scrollUntilVisible(generate, 200,
+          maxScrolls: 200, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(generate, findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final beats = find.byKey(const Key('outline-beats'));
+      await tester.scrollUntilVisible(beats, -100,
+          maxScrolls: 200, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(beats);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('5').last);
+      await tester.pumpAndSettle();
+      expect(tester.widget<DropdownButton<int>>(beats).value, 5);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a phone at large text shows the outline on one page',
+        (tester) async {
+      await service.generate(campaignId, {
+        ...parameters,
+        'act_count': 2,
+        'scenes_per_act': 2,
+      });
+      await service.directorMode.set(campaignId, on: true);
+      useLargeText(tester);
+      await open(tester, size: const Size(412, 915), theme: storybookTheme());
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      final scrollable = on(page0, find.byType(Scrollable)).first;
+      final regenerate = find.text('Regenerate');
+      await tester.scrollUntilVisible(regenerate, 200,
+          maxScrolls: 400, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(regenerate, findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      const last = 'Beat 2.2.2';
+      final edit = find.byTooltip('Edit $last');
+      await tester.scrollUntilVisible(edit, -100,
+          maxScrolls: 400, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('beat-title')), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More for $last'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PopupMenuItem<String>), findsWidgets);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final notes = find.byType(DirectorOnly, skipOffstage: false);
+      expect(notes, findsWidgets);
+      for (final text in tester.widgetList<Text>(find.descendant(
+          of: notes,
+          matching: find.byType(Text, skipOffstage: false),
+          skipOffstage: false))) {
+        expect(text.style?.color, storybookColors.tertiary, reason: text.data);
+      }
     });
   });
 
