@@ -18,7 +18,7 @@
 2. Detect the source format.
 3. Parse and normalize fields.
 4. Show missing, conflicting, and inferred data.
-5. Generate a repair proposal.
+5. Generate a repair proposal (**Suggest fixes**, with a language model).
 6. Approve or edit proposed fields.
 7. Validate and assign the character to a campaign.
 
