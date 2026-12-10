@@ -43,7 +43,7 @@ A problem with OpenRouter or a pilot's key is not a reason to roll back. Check O
 A rollback needs the build it returns to.
 
 - **Android:** each release on the [Releases page](https://github.com/mthous72/AzeRPG/releases) keeps its APK. Do not delete or replace a release's APK after publishing it. `tools/check.ps1 -Release` also keeps each build in `C:\azerpg-build\artifacts`, but that folder is on one computer and is not a release record.
-- **Desktop:** publish each Windows and Linux build as a release asset beside the APK: a zip of the whole release folder. Keep the previous release's assets.
+- **Desktop:** publish each Windows and Linux build as a release asset beside the APK: for Windows the installer (`azerpg-windows-setup-<commit>.exe`) and the zip, for Linux the bundle archive. Keep the previous release's assets.
 - Note the release tag, the commit and the client's database `schemaVersion` (`client/lib/services/local_database_io.dart`) and portable bundle format in each release's notes. The rollback steps depend on whether those changed.
 
 ## Before a pilot installs an update
@@ -66,8 +66,8 @@ When unsure, use [Restore from an export](#restore-from-an-export).
 ### Reinstall over the data
 
 1. Ask pilots to export all campaigns from the bad build, if it still starts, as a further copy.
-2. **Desktop:** quit the app, replace the app folder or `.app` with the previous build, and start it. The database stays in the app-support folder (see [platform-support.md](../platform-support.md)).
-3. **Android:** install the previous APK over the bad one. This works only when both are signed with the same key. The current debug-signed APKs are not: each CI run signs with a new debug key, so Android refuses the install. Use [Restore from an export](#restore-from-an-export) until the app has its own release key.
+2. **Desktop:** quit the app. On Windows, run the previous release's installer: it installs over the bad build. With the zip, or on Linux, replace the app folder with the previous build. Then start it. The database stays in the app-support folder (see [platform-support.md](../platform-support.md)).
+3. **Android:** install the previous APK over the bad one. This works only when both are signed with the same key. The current debug-signed APKs may not be: each GitHub Actions run signed with a new debug key, so Android refuses one of those over another. APKs from `tools/check.ps1` on one computer share that computer's debug key. Use [Restore from an export](#restore-from-an-export) until the app has its own release key.
 4. Open **Resume campaign** and check that the campaigns and their latest turns are there.
 
 ### Restore from an export
