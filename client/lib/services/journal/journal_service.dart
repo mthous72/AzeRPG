@@ -37,6 +37,7 @@ class JournalItem {
     this.sceneTitle,
     this.beatTitle,
     this.placeName,
+    this.placeId,
     this.directorNotes = const [],
   });
 
@@ -66,6 +67,10 @@ class JournalItem {
 
   /// The place the turn ended at, when the player may know it.
   final String? placeName;
+
+  /// The ID of the place the turn ended at, or null. Never shown: use
+  /// [placeName] for what the player may read.
+  final String? placeId;
 
   /// The director's notes on that scene and beat. Always empty unless the
   /// journal was loaded for the director.
@@ -164,6 +169,10 @@ class JournalService {
       sceneTitle: scene?.title,
       beatTitle: beat?.title,
       placeName: place != null && place.playerVisible ? place.name : null,
+      placeId: switch (turn[placeKey]) {
+        final String id when id.isNotEmpty => id,
+        _ => null,
+      },
       directorNotes: director ? _directorNotes(scene, beat) : const [],
     );
   }

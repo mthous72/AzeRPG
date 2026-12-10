@@ -1,0 +1,162 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/engine.dart' show LocationDiscovery;
+import '../services/places/places_service.dart';
+import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
+import 'place_details_page.dart';
+import 'widgets/director_mode.dart';
+import 'widgets/messages.dart';
+import 'widgets/place_labels.dart';
+
+/// The places a campaign's story has reached or heard of (#349), each
+/// under the nearest known place it is inside, with the current place
+/// marked. With the campaign's director mode on, places hidden from the
+/// player are listed too, marked as director only.
+class PlacesPage extends StatefulWidget {
+  const PlacesPage({required this.campaignId, required this.places, super.key});
+
+  final String campaignId;
+  final PlacesService places;
+
+  @override
+  State<PlacesPage> createState() => _PlacesPageState();
+}
+
+class _PlacesPageState extends State<PlacesPage> {
+  PlacesView? _view;
+  bool _director = false;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final director = await widget.places.directorMode.isOn(widget.campaignId);
+      final view =
+          await widget.places.load(widget.campaignId, director: director);
+      if (!mounted) return;
+      setState(() {
+        _view = view;
+        _director = director;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _view = null;
+        _error = error is PlacesException
+            ? error.message
+            : describeFailure('That did not work', error);
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _setDirector(bool on) async {
+    try {
+      await widget.places.directorMode.set(widget.campaignId, on: on);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(describeFailure('That did not work', error));
+      return;
+    }
+    if (mounted) await _load();
+  }
+
+  void _open(String placeId) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => PlaceDetailsPage(
+            campaignId: widget.campaignId,
+            placeId: placeId,
+            places: widget.places)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final view = _view;
+    return OpenBook.pages(
+      title: 'Places',
+      actions: [
+        IconButton(
+            onPressed: _loading ? null : _load,
+            tooltip: 'Reload places',
+            icon: const Icon(Icons.refresh)),
+      ],
+      left: [
+        const Text('The places your story has reached or heard of. Open one '
+            'to read about it, its routes and the turns played there.'),
+        const SizedBox(height: StorybookSpacing.medium),
+        DirectorModeSwitch(
+          value: _director,
+          onChanged: _setDirector,
+          reveals: 'places hidden from the player and their director notes',
+        ),
+        if (view != null && !view.grouped) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          const Text(
+              'Some places do not fit together, so they are listed without '
+              'grouping or routes.',
+              key: Key('places-ungrouped')),
+        ],
+        // Separates the intro from the list when they share one page.
+        const SizedBox(height: StorybookSpacing.page),
+      ],
+      right: _loading
+          ? const [Center(child: CircularProgressIndicator())]
+          : view == null
+              ? [
+                  ErrorText(_error ?? 'The places could not be loaded.',
+                      key: const Key('places-error')),
+                  const SizedBox(height: StorybookSpacing.medium),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton(
+                        onPressed: _load, child: const Text('Try again')),
+                  ),
+                ]
+              : [
+                  if (view.places.isEmpty)
+                    const Text(
+                        'No places yet. Places are added as you play: when '
+                        'the story names a place or moves to one, it appears '
+                        'here.',
+                        key: Key('places-empty')),
+                  for (final item in view.places) _tile(item),
+                ],
+    );
+  }
+
+  Widget _tile(PlaceListItem item) {
+    final place = item.place;
+    return ListTile(
+      key: Key('place-${place.id}'),
+      contentPadding: EdgeInsets.only(left: item.depth * StorybookSpacing.page),
+      leading: ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
+      title: Text(place.name),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text([
+            placeKindLabel(place.kind, place.buildingType),
+            if (item.depth > 0 && item.parentName != null)
+              'In ${item.parentName}',
+            if (item.current) 'You are here',
+            if (place.discovery == LocationDiscovery.heardOf) 'Heard of',
+          ].join('\n')),
+          if (!place.playerVisible)
+            const DirectorOnly('Hidden from the player'),
+        ],
+      ),
+      onTap: () => _open(place.id),
+    );
+  }
+}

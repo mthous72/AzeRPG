@@ -127,6 +127,13 @@ ended at, and a turn with no move keeps the last one. Offline turns make no move
 the place too. The play screen shows `Place: <name>`, and later prompts start the scene context's
 place list with `Current place: <name>`. A hidden current place is never shown.
 
+The Places page lists the places the player knows, each under the nearest place it is inside
+that the player also knows. It marks the current place and places only heard of. A place's page
+shows its kind, description, what it is inside and contains, its routes to known places, its
+first and last visit as turn numbers, and the turns that ended there. Director mode also shows
+hidden places and their director notes. When the stored places do not fit together, the list is
+flat and has no routes.
+
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character

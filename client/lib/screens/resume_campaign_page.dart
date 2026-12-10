@@ -13,6 +13,7 @@ import '../services/local_cache.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/outlines/outline_service.dart';
+import '../services/places/places_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/secure_key_store.dart';
@@ -36,6 +37,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.outlines,
       this.npcState,
       this.journal,
+      this.places,
       this.cast,
       this.playStyle,
       this.contentLimits,
@@ -63,6 +65,9 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Opens a campaign's journal, here and from the conversation. Null
   /// when the journal is not kept on this device, which hides it.
   final JournalService? journal;
+
+  /// Passed to the play screen, which opens the campaign's places.
+  final PlacesService? places;
 
   /// Passed to the conversation, which opens the campaign's other NPCs.
   final CampaignCastService? cast;
@@ -346,6 +351,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               outlines: widget.outlines,
               npcState: widget.npcState,
               journal: widget.journal,
+              places: widget.places,
               cast: widget.cast,
               playStyle: widget.playStyle,
               contentLimits: widget.contentLimits,

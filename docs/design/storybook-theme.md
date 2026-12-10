@@ -26,7 +26,7 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 
 ## Open-book frame
 
-`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings and OpenRouter settings use it.
+`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings, OpenRouter settings and the Places pages (`PlacesPage`, `PlaceDetailsPage` and `JournalEntryPage`, #349) use it.
 
 - Use `OpenBook.pages(left: ..., right: ...)` for list and details, or any two facing pages. Use `OpenBook.flow(children: ...)` for one column; it starts the right page at `splitAt` (default: half the children).
 - At 720 logical pixels of width or more the book is a two-page spread; below that it is one page with the spine at the left, and `right` follows `left`. Read the layout with `OpenBook.layoutOf(context)` when page content must adapt.
