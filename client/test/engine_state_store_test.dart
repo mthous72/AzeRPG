@@ -1,11 +1,14 @@
 // A campaign's engine state is stored on the device, kept by each snapshot
 // and put back by a restore (#263). Every test runs against the device
 // database and against the test double, so the two cannot drift apart.
+import 'dart:convert';
+
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_storage.dart';
 import 'support/memory_database.dart';
@@ -42,9 +45,23 @@ JournalEntry entry(String turnId, String title) => JournalEntry.validate({
       'event_type': 'turn',
     });
 
+CampaignFact memoryOf(String content, {String campaign = campaignId}) =>
+    CampaignFact.memory(campaign, npcId,
+        Memory.validate({'content': content, 'visibility': 'player'}));
+
+CampaignFact feeling(double value, {String? id}) => CampaignFact.relationship(
+    campaignId,
+    Relationship.validate({
+      if (id != null) 'id': id,
+      'subject_id': npcId,
+      'object_id': userId,
+      'value': value,
+    }));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  useIsolatedAppStorage(perTest: true, prefix: 'azerpg-engine-state');
+  final storage =
+      useIsolatedAppStorage(perTest: true, prefix: 'azerpg-engine-state');
 
   final databases = <String, Future<LocalDatabaseApi> Function()>{
     'device database': LocalDatabase.open,
@@ -365,7 +382,82 @@ void main() {
         expect(await turns.listTurns(campaignId), hasLength(1));
       });
 
+      test(
+          'campaign facts are kept per campaign, and a damaged one is left out',
+          () async {
+        final remembered = memoryOf('The lantern was lit.');
+        await state.saveCampaignFact(remembered);
+        await state
+            .saveCampaignFact(memoryOf('Elsewhere.', campaign: otherCampaign));
+        await database.put(EngineTables.campaignFacts, '$campaignId:bad', {
+          'id': '$campaignId:bad',
+          'campaign_id': campaignId,
+          'kind': 'memory',
+          'owner_id': npcId,
+          'record': {'content': ''},
+        });
+
+        final facts = await state.campaignFacts(campaignId);
+        expect(
+            [for (final fact in facts) fact.toJson()], [remembered.toJson()]);
+        expect(facts.single.rowId, '$campaignId:${remembered.id}');
+      });
+
+      test('a restore puts campaign facts back', () async {
+        final first = feeling(0.1);
+        await play(1, engineRows: [
+          EngineStateStore.campaignFactRow(first),
+          EngineStateStore.campaignFactRow(memoryOf('Turn one.')),
+        ]);
+        await play(2, engineRows: [
+          // The same relationship, changed, and a new memory.
+          EngineStateStore.campaignFactRow(feeling(0.9, id: first.id)),
+          EngineStateStore.campaignFactRow(memoryOf('Turn two.')),
+        ]);
+        expect(await state.campaignFacts(campaignId), hasLength(3));
+        final kept = SnapshotState.of(
+            (await database.listCampaignItems('snapshots', campaignId))
+                .firstWhere((snapshot) => snapshot['sequence'] == 1));
+        expect(kept.campaignFacts, hasLength(2));
+
+        await restoreTo(1);
+
+        final facts = await state.campaignFacts(campaignId);
+        expect(facts, hasLength(2));
+        final relationship =
+            facts.map((fact) => fact.record).whereType<Relationship>().single;
+        expect(relationship.value, 0.1);
+        expect([
+          for (final fact in facts)
+            if (fact.record case final Memory memory) memory.content
+        ], [
+          'Turn one.'
+        ]);
+      });
+
+      test('restoring to a snapshot from before campaign facts clears them',
+          () async {
+        // As schema v4 wrote it: a snapshot whose state has no facts.
+        await play(1, engineRows: [
+          EngineStateStore.npcStateRow(campaignId, npc(['One'])),
+        ]);
+        final snapshot =
+            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final state4 = {...snapshot['state'] as Map}..remove('campaign_facts');
+        await database.put('snapshots', snapshot['id'] as String,
+            {...snapshot, 'state': state4});
+        await play(2, engineRows: [
+          EngineStateStore.campaignFactRow(memoryOf('Later.')),
+        ]);
+
+        await restoreTo(1);
+
+        expect(await state.campaignFacts(campaignId), isEmpty);
+        expect((await state.npcState(campaignId, npcId))?.goals, ['One']);
+      });
+
       test('replacing a campaign deletes its engine state', () async {
+        await state.saveCampaignFact(memoryOf('Gone.'));
         await state.saveOutline(outline());
         await state.saveNpcState(campaignId, npc(['Gone']));
         await state.saveMechanicalState(campaignId, userId, hitPoints(5));
@@ -383,6 +475,52 @@ void main() {
       });
     });
   }
+
+  test('a version 4 database gains campaign facts and keeps its state',
+      () async {
+    sqfliteFfiInit();
+    const tables = [
+      'outlines',
+      'npc_states',
+      'mechanical_states',
+      'journal_entries'
+    ];
+    final v4 = await databaseFactoryFfi.openDatabase(storage.databasePath,
+        options: OpenDatabaseOptions(
+            version: 4,
+            onCreate: (db, _) async {
+              for (final table in ['characters', 'campaigns']) {
+                await db.execute('CREATE TABLE $table (id TEXT PRIMARY KEY, '
+                    'payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+              }
+              for (final table in ['turns', 'snapshots', 'recaps', ...tables]) {
+                await db.execute('CREATE TABLE $table (id TEXT PRIMARY KEY, '
+                    'campaign_id TEXT NOT NULL, payload TEXT NOT NULL, '
+                    'updated_at TEXT NOT NULL)');
+              }
+              await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, '
+                  'value TEXT NOT NULL, updated_at TEXT NOT NULL)');
+              await db.execute('CREATE TABLE schema_meta (key TEXT PRIMARY '
+                  'KEY, value TEXT NOT NULL)');
+            }));
+    final row = EngineStateStore.npcStateRow(campaignId, npc(['Kept']));
+    await v4.insert('npc_states', {
+      'id': row.id,
+      'campaign_id': campaignId,
+      'payload': jsonEncode(row.payload),
+      'updated_at': '2026-12-01T00:00:00Z',
+    });
+    await v4.close();
+
+    final database = await LocalDatabase.open();
+    addTearDown(database.close);
+    final state = EngineStateStore(database);
+
+    expect((await state.npcState(campaignId, npcId))?.goals, ['Kept']);
+    expect(await state.campaignFacts(campaignId), isEmpty);
+    await state.saveCampaignFact(memoryOf('After the upgrade.'));
+    expect(await state.campaignFacts(campaignId), hasLength(1));
+  });
 
   test('a snapshot with a damaged state is read as having none', () {
     for (final state in [
@@ -415,6 +553,7 @@ void main() {
       'approved_outline': null,
       'npc_states': <Object>[],
       'mechanical_states': <Object>[],
+      'campaign_facts': <Object>[],
     });
   });
 }

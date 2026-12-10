@@ -28,16 +28,17 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
           "outlines": [ { "id": "<campaign>:1", "campaign_id": "...", "version": 1, "outline": { } } ],
           "npc_states": [ { "id": "<campaign>:<character>", "campaign_id": "...", "character_id": "...", "state": { } } ],
           "mechanical_states": [ { "id": "<campaign>:<character>", "campaign_id": "...", "character_id": "...", "state": { } } ],
-          "journal_entries": [ { "id": "...", "campaign_id": "...", "turn_id": "...", "title": "...", "summary": "..." } ]
+          "journal_entries": [ { "id": "...", "campaign_id": "...", "turn_id": "...", "title": "...", "summary": "..." } ],
+          "campaign_facts": [ { "id": "<campaign>:<fact>", "campaign_id": "...", "kind": "memory", "owner_id": "...", "record": { } } ]
         }
       }
     ],
     "settings": { "default_campaign_prompt_settings_v2": { } }
   },
-  "database_schema": 4,
+  "database_schema": 5,
   "exported_at": "2026-12-09T12:00:00.000Z",
   "format": "azerpg-campaign-bundle",
-  "format_version": 2
+  "format_version": 3
 }
 ```
 
@@ -48,7 +49,8 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
 - **`recap`** is null when none is stored. A missing recap is rebuilt from the turns when needed.
 - **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,
   oldest first; each NPC's state and each character's mechanical state, sorted by ID; and the
-  journal, oldest entry first. A campaign with no engine state has four empty lists. Each
+  journal, oldest entry first; and (format 3) the campaign's memories, relationships and world
+  facts, sorted by ID. A campaign with no engine state has five empty lists. Each
   snapshot's `state` is the engine state it kept
   ([data-model.md](data-model.md#the-device-database)).
 - **`settings`** holds only the default campaign settings.
@@ -77,7 +79,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 2. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 3. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
@@ -85,10 +87,13 @@ step in `CampaignBundle.upgrade` for each format change.
 | --- | --- |
 | 1 | Campaign, characters, turns, snapshots, recap and default settings. |
 | 2 | Adds `engine_state` to each campaign. |
+| 3 | Adds `campaign_facts` to each campaign's `engine_state`. |
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a
-format 2 file and asks for an update.
+format 2 file and asks for an update. A format 2 file imports with no campaign facts, as it had
+none, and a build that writes format 2 refuses a format 3 file, so facts are never dropped
+without a word.
 
 The importer also reads content from older databases:
 

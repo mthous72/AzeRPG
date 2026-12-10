@@ -1,0 +1,357 @@
+// Direct turns record memories, relationships and world facts for the
+// whole campaign (#241): in the turn's own transaction, told to the player
+// in plain words when the player may know them, listed in later prompts,
+// and put back by a restore.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/npc_state/npc_state_service.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+
+const tollMemory = {
+  'type': 'memory',
+  'updates': {
+    'character': 'Edrin',
+    'content': 'Ari paid the toll in silver.',
+    'visibility': 'player',
+  },
+  'reason': 'Ari paid.',
+};
+
+const secretMemory = {
+  'type': 'memory',
+  'updates': {
+    'character': 'Edrin',
+    'content': 'The silver was false.',
+    'visibility': 'director',
+  },
+  'reason': 'Edrin bit the coin.',
+};
+
+const trust = {
+  'type': 'relationship',
+  'updates': {
+    'from': 'Edrin',
+    'to': 'Ari',
+    'value': 0.5,
+    'label': 'owes a favour',
+    'visibility': 'player',
+  },
+  'reason': 'Ari helped.',
+};
+
+const dusk = {
+  'type': 'world_fact',
+  'updates': {
+    'statement': 'The harbour closes at dusk.',
+    'status': 'known',
+    'visibility': 'player',
+  },
+  'reason': 'Edrin said so.',
+};
+
+const smuggling = {
+  'type': 'world_fact',
+  'updates': {
+    'statement': 'Edrin smuggles salt.',
+    'status': 'private',
+    'visibility': 'director',
+  },
+  'reason': 'The ledger shows it.',
+};
+
+const waitProposal = {
+  'type': 'npc_state',
+  'updates': {
+    'goals': ['Keep the gate shut'],
+  },
+  'reason': 'Ari was polite.',
+};
+
+String reply(String narration, [List<Object?> proposals = const []]) =>
+    jsonEncode({'narration': narration, 'proposals': proposals});
+
+class Played {
+  final outcomes = <String>[];
+  final trace = TurnTrace('r');
+}
+
+void main() {
+  late MemoryDatabase database;
+  late LocalTurnStore store;
+  late EngineStateStore state;
+  late List<Map<String, dynamic>> requests;
+
+  setUp(() async {
+    database = MemoryDatabase();
+    store = LocalTurnStore(database, recapLabel: 'Recap');
+    state = EngineStateStore(database);
+    requests = [];
+    await saveCampaignRows(database, campaignId);
+  });
+
+  /// A direct provider whose model sends each of [replies] in turn.
+  DirectTurnProvider direct(List<String> replies) {
+    var next = 0;
+    return DirectTurnProvider(
+      store: store,
+      sx5: Sx5Loader(sourceUrl: ''),
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+              as Map<String, dynamic>);
+          return sseResponse([
+            openRouterDelta(replies[next++]),
+            openRouterDone,
+          ]);
+        }),
+      ),
+    );
+  }
+
+  Future<Played> play(TurnProvider provider, String input) async {
+    final played = Played();
+    await for (final event in provider.stream(played.trace,
+        campaignId: campaignId, playerInput: input)) {
+      if (event case TurnStateOutcome(:final summary)) {
+        played.outcomes.add(summary);
+      }
+    }
+    return played;
+  }
+
+  Map<String, dynamic> savedTurn(int index) =>
+      (database.tables['turns'] ?? const {}).values.toList()[index];
+
+  String message(int index) =>
+      ((requests.last['messages'] as List)[index] as Map)['content'] as String;
+
+  Future<List<CampaignFact>> facts() => state.campaignFacts(campaignId);
+
+  group('a turn that proposes facts', () {
+    test('records them with the turn and tells the player in plain words',
+        () async {
+      final played = await play(
+          direct([
+            reply('Edrin takes the coin.',
+                [waitProposal, tollMemory, secretMemory, trust, dusk]),
+          ]),
+          'pay the toll');
+
+      expect(played.outcomes, [
+        'Applied state updates: 1',
+        'Edrin remembers: Ari paid the toll in silver.',
+        'Edrin toward Ari: friendly (owes a favour)',
+        'New fact: The harbour closes at dusk.',
+      ]);
+      expect(played.trace.factsRecorded, 4);
+      expect(played.trace.factProposalsRejected, 0);
+      final stored = await facts();
+      expect(stored, hasLength(4));
+      expect({for (final fact in stored) fact.ownerId}, {'npc-c', null});
+      final turn = savedTurn(0);
+      expect(turn['applied_update_ids'], hasLength(5));
+      // The snapshot taken with the turn keeps them.
+      final snapshot =
+          (await database.listCampaignItems('snapshots', campaignId)).single;
+      expect(SnapshotState.of(snapshot).campaignFacts, hasLength(4));
+    });
+
+    test('never tells the player what only the director may know', () async {
+      final played = await play(
+          direct([
+            reply('Edrin bites the coin.', [secretMemory, smuggling]),
+          ]),
+          'pay the toll');
+
+      expect(played.outcomes, isEmpty);
+      expect(played.trace.factsRecorded, 2);
+      expect(await facts(), hasLength(2));
+    });
+
+    test('changes nothing when the turn cannot be saved', () async {
+      database.failNextChanges = true;
+
+      await expectLater(
+          play(
+              direct([
+                reply('Edrin takes the coin.', [tollMemory])
+              ]),
+              'pay the toll'),
+          throwsA(anything));
+
+      expect(database.tables['turns'] ?? const {}, isEmpty);
+      expect(await facts(), isEmpty);
+    });
+  });
+
+  group('a fact proposal the engine refuses', () {
+    test('is left out, and the turn is saved', () async {
+      final played = await play(
+          direct([
+            reply('Edrin takes the coin.', [
+              tollMemory,
+              {
+                'type': 'relationship',
+                'updates': {'from': 'Edrin', 'to': 'Mara', 'value': 0.5},
+              },
+              {
+                'type': 'world_fact',
+                'updates': {'statement': ''},
+              },
+            ]),
+          ]),
+          'pay the toll');
+
+      expect(
+          played.outcomes, ['Edrin remembers: Ari paid the toll in silver.']);
+      expect(played.trace.factsRecorded, 1);
+      expect(played.trace.factProposalsRejected, 2);
+      final turn = savedTurn(0);
+      expect(turn['narration'], 'Edrin takes the coin.');
+      expect(turn['proposed_updates'], hasLength(3));
+      expect(turn['applied_update_ids'], hasLength(1));
+      expect(await facts(), hasLength(1));
+    });
+
+    test('is left out when it repeats a known fact', () async {
+      final provider = direct([
+        reply('Edrin takes the coin.', [dusk]),
+        reply('Edrin says it again.', [dusk]),
+      ]);
+      await play(provider, 'pay the toll');
+
+      final again = await play(provider, 'ask again');
+
+      expect(again.outcomes, isEmpty);
+      expect(again.trace.factProposalsRejected, 1);
+      expect(await facts(), hasLength(1));
+      expect(database.tables['turns'], hasLength(2));
+    });
+  });
+
+  group('the prompt', () {
+    test('asks for facts and lists those the player may know', () async {
+      final provider = direct([
+        reply('Edrin takes the coin.',
+            [tollMemory, secretMemory, trust, dusk, smuggling]),
+        reply('Edrin waves.'),
+      ]);
+      await play(provider, 'pay the toll');
+      expect(message(0), contains(campaignFactsContract));
+
+      await play(provider, 'wave');
+
+      final context = message(1);
+      expect(
+          context,
+          contains('Known memories:\n'
+              '- Edrin remembers: Ari paid the toll in silver.\n'
+              'Known relationships:\n'
+              '- Edrin toward Ari: friendly (owes a favour)\n'
+              'Known world facts:\n'
+              '- The harbour closes at dusk.'));
+      expect(context, isNot(contains('false')));
+      expect(context, isNot(contains('smuggles')));
+      for (final item in requests.last['messages'] as List) {
+        expect((item as Map)['content'], isNot(contains('smuggles')));
+      }
+    });
+  });
+
+  test('a restore puts the facts back as the kept turn left them', () async {
+    final provider = direct([
+      reply('One.', [trust]),
+      reply('Two.', [
+        dusk,
+        {
+          'type': 'relationship',
+          'updates': {
+            'from': 'Edrin',
+            'to': 'Ari',
+            'value': -0.8,
+            'visibility': 'player',
+          },
+        },
+      ]),
+    ]);
+    await play(provider, 'one');
+    await play(provider, 'two');
+    expect(await facts(), hasLength(2));
+
+    await database.restoreCampaignTo(campaignId, 1);
+
+    final kept = await facts();
+    expect((kept.single.record as Relationship).value, 0.5);
+  });
+
+  group('the NPC state screen', () {
+    test('shows the facts that belong to the NPC', () async {
+      await play(
+          direct([
+            reply('Edrin takes the coin.',
+                [tollMemory, secretMemory, trust, dusk, smuggling]),
+          ]),
+          'pay the toll');
+      final service = NpcStateService(database);
+
+      final view = await service.load(campaignId);
+      expect(view.memories, ['Ari paid the toll in silver.']);
+      expect(view.relationships, [(name: 'Ari: owes a favour', value: 0.5)]);
+      expect(view.worldFacts, ['The harbour closes at dusk.']);
+      expect(view.directorMemories, isEmpty);
+      expect(view.directorWorldFacts, isEmpty);
+
+      await service.directorMode.set(campaignId, on: true);
+      final director = await service.load(campaignId);
+      expect(director.memories, ['Ari paid the toll in silver.']);
+      expect(director.directorMemories, ['The silver was false.']);
+      expect(director.directorWorldFacts, ['Edrin smuggles salt.']);
+    });
+
+    test('leaves out the facts of other characters', () async {
+      await play(
+          direct([
+            reply('Ari counts coins.', [
+              {
+                'type': 'memory',
+                'updates': {
+                  'character': 'Ari',
+                  'content': 'The purse is lighter.',
+                  'visibility': 'player',
+                },
+              },
+              {
+                'type': 'relationship',
+                'updates': {
+                  'from': 'Ari',
+                  'to': 'Edrin',
+                  'value': -0.5,
+                  'visibility': 'player',
+                },
+              },
+            ]),
+          ]),
+          'count coins');
+
+      final view = await NpcStateService(database).load(campaignId);
+      expect(view.isEmpty, isTrue);
+    });
+  });
+}

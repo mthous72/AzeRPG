@@ -179,6 +179,9 @@ class NpcStateService {
 
   /// The primary NPC of [campaignId] as the player may know them now,
   /// with the director-only parts when the campaign's director mode is on.
+  /// The campaign facts that belong to the NPC are shown with its state:
+  /// its memories, its relationships and the world's facts (see
+  /// [withCampaignFacts]).
   ///
   /// Throws an [NpcStateException]: `campaign_not_found` when the campaign
   /// is not on this device, `campaign_invalid` when it names no NPC or the
@@ -195,7 +198,12 @@ class NpcStateService {
     final name = jsonText(character?['name']);
     final NpcState? state;
     try {
-      state = await _state.npcState(campaignId, npcId);
+      state = withCampaignFacts(
+        npcId,
+        await _state.npcState(campaignId, npcId),
+        await _state.campaignFacts(campaignId, env: env),
+        names: await _names(campaignId),
+      );
     } on EngineValueError {
       throw _invalid;
     } on TypeError {
@@ -204,4 +212,62 @@ class NpcStateService {
     return NpcStateView.of(name.isEmpty ? unnamedNpc : name, state,
         director: await directorMode.isOn(campaignId));
   }
+
+  /// The names of the characters of [campaignId] by ID.
+  Future<Map<String, String>> _names(String campaignId) async {
+    final campaign = await _database.get('campaigns', campaignId);
+    return {
+      for (final key in ['user_character_id', 'primary_npc_id'])
+        if (campaign?[key] case final String id)
+          if (jsonText((await _database.get('characters', id))?['name'])
+              case final name when name.isNotEmpty)
+            id: name,
+    };
+  }
+
+  /// [state], the state of NPC [npcId], with the campaign [facts] that
+  /// belong to it added, each keeping its visibility: the NPC's memories,
+  /// its relationships, labelled with the other character's name from
+  /// [names], and every world fact. Null when there is neither a state nor
+  /// such a fact.
+  NpcState? withCampaignFacts(
+      String npcId, NpcState? state, List<CampaignFact> facts,
+      {Map<String, String> names = const {}}) {
+    final memories = <Map<String, dynamic>>[];
+    final relationships = <Map<String, dynamic>>[];
+    final worldFacts = <Map<String, dynamic>>[];
+    for (final fact in facts) {
+      switch (fact.record) {
+        case final Memory memory when fact.ownerId == npcId:
+          memories.add(memory.json);
+        case final Relationship relationship
+            when relationship.subjectId == npcId:
+          final other = names[relationship.objectId] ?? unnamedCharacter;
+          final label = relationship.label.trim();
+          relationships.add({
+            ...relationship.json,
+            'label': label.isEmpty ? other : '$other: $label',
+          });
+        case final WorldFact worldFact:
+          worldFacts.add(worldFact.json);
+      }
+    }
+    if (memories.isEmpty && relationships.isEmpty && worldFacts.isEmpty) {
+      return state;
+    }
+    final base =
+        (state ?? NpcState.validate({'character_id': npcId}, env)).json;
+    return NpcState.raw({
+      ...base,
+      'memories': [...base['memories'] as List, ...memories],
+      'relationship_records': [
+        ...base['relationship_records'] as List,
+        ...relationships,
+      ],
+      'world_facts': [...base['world_facts'] as List, ...worldFacts],
+    });
+  }
+
+  /// Names a character in a relationship when it has no name or is gone.
+  static const unnamedCharacter = 'Someone';
 }

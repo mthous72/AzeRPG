@@ -26,7 +26,7 @@ between devices with its engine state. Users exist only on the backend.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 4. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 5. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -39,6 +39,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
 | `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
+| `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}` | v5 |
 
 The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `MechanicalState`,
 `JournalEntry`). `EngineStateStore` (`client/lib/services/engine_state_store.dart`) writes them and
@@ -47,9 +48,18 @@ so the outline's history is kept. The latest version whose `review_status` is `a
 one the campaign is played by, and it records where the campaign is: the beat whose status is
 `active`, which its scene names in `active_beat_id`.
 
+A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `WorldFact` models in
+`record`, with its `kind` (`memory`, `relationship` or `world_fact`) and the character it belongs
+to in `owner_id`: the character who remembers a memory, the subject of a relationship, and null
+for a world fact. Its `id` is `<campaign>:<record id>`. A relationship between two characters
+is one row, which later turns update. Facts are campaign-level, so they can belong to any
+character or to the world; the primary NPC's own `NPCState` keeps its memories, relationship
+records and world facts as before. A row that cannot be read is left out when facts are read.
+
 A turn row holds its `sequence`, `player_input`, `narration` and `recap`. A turn played since #266
 also holds what the engine recorded for it: `proposed_updates` (the model's proposals, each with
-an `id`), `applied_update_ids` (those that changed the NPC's state) and `created_at`. A turn that
+an `id`), `applied_update_ids` (those the engine applied: NPC state, beat, mechanical change and fact proposals) and
+`created_at`. A turn that
 applies a proposal writes the NPC's `npc_states` row in the same transaction.
 
 Every turn played on the device also writes a `journal_entries` row in that transaction: the
@@ -58,11 +68,13 @@ turn's journal entry, which names the turn and the act, scene and beat the campa
 before that has no entry.
 
 A snapshot keeps the engine state as its turn left it, in `state`: the latest outline
-(`outline`), the approved outline when it is an earlier version (`approved_outline`), and every
-NPC and mechanical state row. A direct turn that finishes a beat writes the approved outline's
+(`outline`), the approved outline when it is an earlier version (`approved_outline`), every
+NPC and mechanical state row, and every campaign fact (`campaign_facts`). A direct turn that finishes a beat writes the approved outline's
 row in the turn's own transaction, so the snapshot holds the outline as that turn left it. Restoring a snapshot removes the later turns, their snapshots and
 journal entries, and the outline versions made since, and puts the kept rows back. A snapshot
 taken before v4 has no `state`: the campaign had no engine state then, so restoring it clears
-the engine state. Migrating from v3 adds the tables and changes no existing row.
+the engine state. Migrating from v3 adds the tables and changes no existing row. Likewise a
+snapshot taken before v5 has no `campaign_facts`, and restoring it clears the campaign's facts;
+migrating from v4 adds the empty `campaign_facts` table.
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.

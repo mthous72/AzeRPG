@@ -2,6 +2,7 @@
 /// `campaign_context.py` and the prompt types of `providers/protocol.py`.
 library;
 
+import 'campaign_facts.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outline_progress.dart';
@@ -224,6 +225,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// prompt has no such part, so it is off unless asked for. [mechanics]
 /// (see `mechanicsInstructions`) is added to the engine's instructions the
 /// same way.
+///
+/// With [campaignFacts], the model is also told how to propose campaign
+/// facts (see `applyFactProposals`), and [knownFacts], the facts the
+/// player may know (see `knownFactsText`), ends the scene context. Both
+/// are the device's own, like [beatProgress].
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -233,6 +239,8 @@ LoadedCampaignContext loadCampaignContext({
   Beat? beat,
   bool beatProgress = false,
   String mechanics = '',
+  bool campaignFacts = false,
+  String knownFacts = '',
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -246,6 +254,7 @@ LoadedCampaignContext loadCampaignContext({
   final sceneContext = [
     if (scene != null) 'Scene: ${scene.title}\nObjective: ${scene.objective}',
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
+    if (knownFacts.isNotEmpty) knownFacts,
   ].join('\n');
   final instructions = ProtectedInstructions(
     engine: [
@@ -253,6 +262,7 @@ LoadedCampaignContext loadCampaignContext({
       if (beatProgress && beat?.status == BeatStatus.active)
         beatProgressContract,
       if (mechanics.isNotEmpty) mechanics,
+      if (campaignFacts) campaignFactsContract,
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: rulesInstructions,

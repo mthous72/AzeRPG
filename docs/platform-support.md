@@ -68,6 +68,32 @@ a turn that was not asked for one, and a proposal for a beat that is no longer t
 (the player approved another outline while the model wrote). The turn's `applied_update_ids`
 names the proposals that were applied, so a refused one is in `proposed_updates` only.
 
+A direct turn can also record memories, relationships and world facts for the whole campaign
+(`client/lib/engine/src/campaign_facts.dart`). The engine instructions ask for them as
+proposals of the types `memory` (a character, what they remember, and optionally an importance),
+`relationship` (one character's feeling about another: a value from -1.0 to 1.0 and a short
+label) and `world_fact` (a statement and a status of `known`, `unknown` or `private`). Each has
+a visibility: `player` for what the player character saw or was told, `director` for anything
+else; a proposal that gives none is `director`. A proposal names a character by name or ID, and
+only the campaign's player character and primary NPC may be named. A memory belongs to the
+character who remembers it, a relationship to its subject, and a world fact to no one. A
+relationship replaces the one between the same two characters, in that direction.
+
+The engine checks each fact proposal and keeps the good ones in the turn's own transaction. It
+refuses, leaves out and counts a proposal with fields a fact does not have, one that names a
+character who is not in the campaign, a relationship of a character with itself, one the fact's
+model refuses (empty text, a value out of range, an unknown visibility or status), a memory or
+world fact already recorded, and any beyond five in one turn. As with a beat proposal, the turn
+is saved either way, because the story the player read stands.
+
+The player sees each fact they may know, in plain words, with the turn's outcome:
+`Edrin remembers: <memory>`, `Edrin toward Ari: friendly (<label>)` (hostile, wary, neutral,
+friendly or close, from the value) and `New fact: <statement>`. A fact whose visibility is
+`director`, and a world fact whose status is `private`, is never mentioned. Later prompts list
+the facts the player may know at the end of the scene context: the latest eight memories, eight
+relationships and eight world facts, each cut to 300 characters. The backend's prompt has
+neither the request for facts nor the list.
+
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character
@@ -243,6 +269,10 @@ its campaigns are on the backend.
 - It shows the NPC's goals, knowledge, emotions and relationships, and the memories,
   relationship records and world facts whose visibility is `player`. These are the same parts
   of the state a direct turn's prompt gives the model as public.
+- It also shows the campaign facts that belong to the NPC (see
+  [Turns on the device](#turns-on-the-device)): its memories, its relationships, named after the
+  other character, and the campaign's world facts, with the same rules for what only director
+  mode shows.
 - It shows the NPC's private notes, an entry whose visibility is `director`, or a world fact
   whose status is `private` only in [director mode](#director-mode).
 - Emotions and relationships are scores from -1.0 to 1.0, shown signed with a bar.

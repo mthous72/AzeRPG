@@ -75,7 +75,8 @@ class MemoryDatabase implements LocalDatabaseApi {
         inCampaign(row) && (row['version'] as int) > state.outlineVersion);
     for (final table in [
       EngineTables.npcStates,
-      EngineTables.mechanicalStates
+      EngineTables.mechanicalStates,
+      EngineTables.campaignFacts,
     ]) {
       tables[table]?.removeWhere((_, row) => inCampaign(row));
     }
@@ -83,6 +84,7 @@ class MemoryDatabase implements LocalDatabaseApi {
       (EngineTables.outlines, state.outlines),
       (EngineTables.npcStates, state.npcStates),
       (EngineTables.mechanicalStates, state.mechanicalStates),
+      (EngineTables.campaignFacts, state.campaignFacts),
     ]) {
       for (final row in rows) {
         await put(table, row['id'] as String, row);

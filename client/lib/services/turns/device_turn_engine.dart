@@ -70,7 +70,9 @@ class DeviceTurnEngine {
   /// campaign's approved outline is (see `outlinePosition`); a campaign
   /// with no approved outline has none. When a beat is active the prompt
   /// also asks the model to say when the beat is finished, and the result
-  /// names that beat: pass it to [save]. With [check], the result of the
+  /// names that beat: pass it to [save]. The prompt also lists the
+  /// campaign facts the player may know and asks the model to propose new
+  /// ones (see `applyFactProposals`). With [check], the result of the
   /// turn's narrative check (see [decideCheck]), the prompt ends by telling
   /// the model that the result is final and the narration must follow it.
   /// The engine's instructions also give both characters' hit points and
@@ -109,6 +111,10 @@ class DeviceTurnEngine {
                     player: await _mechanicalCharacter(campaign.id, user),
                     npc: await _mechanicalCharacter(campaign.id, npc),
                   ),
+            campaignFacts: true,
+            knownFacts: knownFactsText(
+                await _store.engineState.campaignFacts(campaign.id, env: env),
+                _names([user, npc])),
             env: env,
           );
         } on TurnContextError catch (error) {
@@ -257,11 +263,13 @@ class DeviceTurnEngine {
     final turn = applied.turn;
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
+    final (facts, names) = await _facts(campaign, turn);
     final mechanics = await _mechanics(turn, campaign);
     final appliedIds = [
       ...npcIds,
       if (advance?.appliedId case final id?) id,
       ...?mechanics?.appliedIds,
+      ...facts.appliedIds,
     ];
     final engineRows = <LocalRow>[
       if (npcIds.isNotEmpty)
@@ -278,6 +286,7 @@ class DeviceTurnEngine {
               turn.copyWith({'applied_update_ids': appliedIds}), advance)
           case final entry?)
         entry,
+      for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
     ];
     final engineTurn = <String, dynamic>{
       'proposed_updates': [
@@ -313,6 +322,8 @@ class DeviceTurnEngine {
     trace.mechanicalApplied = mechanics?.appliedIds.length ?? 0;
     trace.mechanicalRejected = mechanics?.rejected.length ?? 0;
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
+    trace.factsRecorded = facts.appliedIds.length;
+    trace.factProposalsRejected = facts.rejected.length;
     return SavedTurn(
       stateUpdates: npcIds.length,
       finishedBeat: advance?.finished,
@@ -323,8 +334,47 @@ class DeviceTurnEngine {
       rejectedBeatProposals: [
         for (final rejected in advance?.rejected ?? const []) rejected.problem,
       ],
+      factSummaries: facts.summaries(names),
     );
   }
+
+  /// What [turn]'s memory, relationship and world fact proposals change,
+  /// and the names of the characters they may name, by ID. A proposal that
+  /// may not be applied is left out and the turn is still saved, as a beat
+  /// proposal is; so is every one when the campaign's characters cannot be
+  /// read. A stored fact that cannot be read is left out (see
+  /// `EngineStateStore.campaignFacts`).
+  Future<(FactChanges, Map<String, String>)> _facts(
+      Campaign campaign, Turn turn) async {
+    if (!turn.proposedUpdates
+        .any((proposal) => factProposalTypes.contains(proposal.type))) {
+      return (const FactChanges(), const <String, String>{});
+    }
+    final List<Character> characters;
+    try {
+      characters = [
+        for (final id in [campaign.userCharacterId, campaign.primaryNpcId])
+          if (await _character(id) case final character?) character,
+      ];
+    } on EngineValueError {
+      return (const FactChanges(), const <String, String>{});
+    } on TypeError {
+      return (const FactChanges(), const <String, String>{});
+    }
+    final changes = applyFactProposals(
+      turn,
+      characters: characters,
+      existing: await _store.engineState.campaignFacts(campaign.id, env: env),
+      env: env,
+    );
+    return (changes, _names(characters));
+  }
+
+  /// The names of [characters] by ID.
+  static Map<String, String> _names(Iterable<Character?> characters) => {
+        for (final character in characters)
+          if (character != null) character.id: character.name,
+      };
 
   /// The row of [turn]'s journal entry, which names the act, scene and
   /// beat the campaign was at when the turn was played. The outline is not
@@ -592,6 +642,7 @@ class SavedTurn {
     this.finishedBeat,
     this.next,
     this.rejectedBeatProposals = const [],
+    this.factSummaries = const [],
     this.mechanicalChanges = const [],
   });
 
@@ -611,6 +662,10 @@ class SavedTurn {
   /// Why each beat proposal that was left out was refused.
   final List<String> rejectedBeatProposals;
 
+  /// The campaign facts the turn recorded that the player may know, in
+  /// plain words (see `describeFact`).
+  final List<String> factSummaries;
+
   /// What the player is told the turn changed.
   List<String> get summaries => [
         if (DeviceTurnEngine.outcomeSummary(stateUpdates) case final summary?)
@@ -618,5 +673,6 @@ class SavedTurn {
         ...mechanicalChanges,
         if (finishedBeat case final beat?)
           DeviceTurnEngine.beatSummary(beat, next),
+        ...factSummaries,
       ];
 }

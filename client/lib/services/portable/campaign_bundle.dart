@@ -26,8 +26,8 @@ class CampaignBundle {
 
   /// The bundle format this app writes. Older versions are upgraded when
   /// read; newer ones are refused. Version 2 added each campaign's engine
-  /// state.
-  static const formatVersion = 2;
+  /// state; version 3 its memories, relationships and world facts.
+  static const formatVersion = 3;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -57,7 +57,7 @@ class CampaignBundle {
       'sha256:${sha256.convert(utf8.encode(canonicalJson(content)))}';
 
   /// The bundle as file bytes.
-  Uint8List encode({int databaseSchema = 4}) {
+  Uint8List encode({int databaseSchema = 5}) {
     final document = {
       'format': format,
       'format_version': formatVersion,
@@ -123,7 +123,8 @@ class CampaignBundle {
   ///
   /// Version 1 has no engine state. Nothing is added for it: a campaign
   /// with no `engine_state` is read as having none, as it had on the
-  /// device that exported it.
+  /// device that exported it. Version 2 has no campaign facts, and nothing
+  /// is added for it either: a campaign with no `campaign_facts` has none.
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -191,14 +192,16 @@ class CampaignBundle {
   }
 }
 
-/// A campaign's engine state in a bundle (format 2): the rows of the
-/// engine's tables, as the local database stores them.
+/// A campaign's engine state in a bundle (format 2, and 3 for
+/// [campaignFacts]): the rows of the engine's tables, as the local
+/// database stores them.
 class BundledEngineState {
   const BundledEngineState({
     this.outlines = const [],
     this.npcStates = const [],
     this.mechanicalStates = const [],
     this.journalEntries = const [],
+    this.campaignFacts = const [],
   });
 
   /// Every outline version, oldest first: `{id, campaign_id, version,
@@ -214,9 +217,18 @@ class BundledEngineState {
   /// The journal, oldest entry first.
   final List<Map<String, dynamic>> journalEntries;
 
+  /// Memories, relationships and world facts: `{id, campaign_id, kind,
+  /// owner_id, record}`, sorted by ID.
+  final List<Map<String, dynamic>> campaignFacts;
+
   /// Every row, whatever its table.
-  List<Map<String, dynamic>> get rows =>
-      [...outlines, ...npcStates, ...mechanicalStates, ...journalEntries];
+  List<Map<String, dynamic>> get rows => [
+        ...outlines,
+        ...npcStates,
+        ...mechanicalStates,
+        ...journalEntries,
+        ...campaignFacts,
+      ];
 
   bool get isEmpty => rows.isEmpty;
 
@@ -225,6 +237,7 @@ class BundledEngineState {
         'npc_states': npcStates,
         'mechanical_states': mechanicalStates,
         'journal_entries': journalEntries,
+        'campaign_facts': campaignFacts,
       };
 
   /// Reads and checks a campaign's `engine_state`. Every row must belong
@@ -310,12 +323,32 @@ class BundledEngineState {
         break;
       }
     }
+    final campaignFacts = rows('campaign_facts', 'campaign facts');
+    for (final row in campaignFacts) {
+      if (!_readsFact(row)) {
+        problem('has campaign facts that cannot be read.');
+        break;
+      }
+    }
     return BundledEngineState(
       outlines: outlines,
       npcStates: npcStates,
       mechanicalStates: mechanicalStates,
       journalEntries: journalEntries,
+      campaignFacts: campaignFacts,
     );
+  }
+
+  /// Whether [row] is a campaign fact the engine reads, stored under its
+  /// own ID.
+  static bool _readsFact(Map<String, dynamic> row) {
+    try {
+      return engine.CampaignFact.read(row).rowId == row['id'];
+    } on engine.EngineValueError {
+      return false;
+    } on TypeError {
+      return false;
+    }
   }
 }
 

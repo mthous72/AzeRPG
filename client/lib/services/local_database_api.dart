@@ -53,7 +53,8 @@ class LocalChanges {
       clearedCampaigns.isEmpty && rows.isEmpty && settings.isEmpty;
 }
 
-/// The tables that hold a campaign's engine state (schema v4). Each has the
+/// The tables that hold a campaign's engine state (schema v4, and v5 for
+/// [campaignFacts]). Each has the
 /// `id`, `campaign_id`, `payload` and `updated_at` columns of `turns`.
 abstract final class EngineTables {
   /// One row per outline version: `{id, campaign_id, version, outline}`.
@@ -68,12 +69,23 @@ abstract final class EngineTables {
   /// One row per journal entry: the entry itself, which names its turn.
   static const journalEntries = 'journal_entries';
 
-  static const all = [outlines, npcStates, mechanicalStates, journalEntries];
+  /// One row per memory, relationship or world fact:
+  /// `{id, campaign_id, kind, owner_id, record}` (see `CampaignFact`).
+  static const campaignFacts = 'campaign_facts';
+
+  static const all = [
+    outlines,
+    npcStates,
+    mechanicalStates,
+    journalEntries,
+    campaignFacts,
+  ];
 }
 
 /// The engine state a snapshot keeps, so that a restore can put it back:
 /// the latest outline, the outline in play when that is an earlier
-/// version, and every NPC's and character's state. Journal entries are not
+/// version, every NPC's and character's state and every campaign fact.
+/// Journal entries are not
 /// copied; a restore removes those of the turns it removes.
 ///
 /// Other outline versions are not copied. They are history and do not
@@ -86,11 +98,13 @@ class SnapshotState {
     this.approvedOutline,
     this.npcStates = const [],
     this.mechanicalStates = const [],
+    this.campaignFacts = const [],
   });
 
   /// The state in [snapshot]'s `state`. A snapshot with none, as every
   /// snapshot taken before schema v4 is, holds no engine state: there was
-  /// none when it was taken.
+  /// none when it was taken. Likewise one taken before schema v5 holds no
+  /// campaign facts.
   factory SnapshotState.of(Map<String, dynamic>? snapshot) {
     final state = snapshot?['state'];
     if (state is! Map) return const SnapshotState();
@@ -109,6 +123,7 @@ class SnapshotState {
       approvedOutline: outline(state['approved_outline']),
       npcStates: rows(state['npc_states']),
       mechanicalStates: rows(state['mechanical_states']),
+      campaignFacts: rows(state['campaign_facts']),
     );
   }
 
@@ -132,6 +147,9 @@ class SnapshotState {
   /// The rows of `mechanical_states`.
   final List<Map<String, dynamic>> mechanicalStates;
 
+  /// The rows of `campaign_facts`.
+  final List<Map<String, dynamic>> campaignFacts;
+
   /// The version of [outline], or 0 when there is none.
   int get outlineVersion => outline?['version'] as int? ?? 0;
 
@@ -141,5 +159,6 @@ class SnapshotState {
         'approved_outline': approvedOutline,
         'npc_states': npcStates,
         'mechanical_states': mechanicalStates,
+        'campaign_facts': campaignFacts,
       };
 }

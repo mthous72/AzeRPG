@@ -85,6 +85,12 @@ class TurnTrace {
   /// How many of the model's beat proposals the engine refused.
   int beatProposalsRejected = 0;
 
+  /// How many memories, relationships and world facts the turn recorded.
+  int factsRecorded = 0;
+
+  /// How many of the model's fact proposals the engine refused.
+  int factProposalsRejected = 0;
+
   /// Whether a narrative check was rolled for the turn.
   bool checkRolled = false;
 
