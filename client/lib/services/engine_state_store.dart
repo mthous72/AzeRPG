@@ -83,6 +83,17 @@ class EngineStateStore {
     return versions.isEmpty ? null : versions.last;
   }
 
+  /// The outline a campaign is played by: the latest version the player
+  /// accepted, or null when none is. A draft or a rejected outline does
+  /// not steer play.
+  Future<OutlineDraft?> approvedOutline(String campaignId) async {
+    final accepted = [
+      for (final outline in await outlines(campaignId))
+        if (outline.reviewStatus == OutlineReviewStatus.accepted) outline,
+    ];
+    return accepted.isEmpty ? null : accepted.last;
+  }
+
   Future<void> saveNpcState(String campaignId, NpcState state) =>
       _put(npcStateRow(campaignId, state));
 

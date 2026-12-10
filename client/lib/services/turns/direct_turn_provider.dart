@@ -125,4 +125,10 @@ class DirectTurnProvider implements TurnProvider {
   @override
   Future<String> loadRecap(String campaignId) async =>
       await _store?.loadRecap(campaignId) ?? LocalRecap.empty;
+
+  @override
+  Future<CurrentScene?> loadScene(String campaignId) async => switch (_store) {
+        final store? => DeviceTurnEngine(store).currentScene(campaignId),
+        null => null,
+      };
 }

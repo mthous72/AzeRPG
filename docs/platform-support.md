@@ -40,8 +40,9 @@ A direct turn sends the engine's prompt. The protected layers (engine instructio
 output contract, SX-5, rules, and the campaign's content boundaries) are the system message. The
 campaign, the two characters with what the player may know of the NPC's state, and the active
 scene and beat are user content, followed by the earlier turns and the player's action. The
-active beat is the first active beat of the campaign's latest outline, or else its first planned
-one; a campaign with no outline, or a rejected one, has no scene layer.
+scene and beat are where the campaign is in its approved outline (see
+[Outlines on the device](#outlines-on-the-device)); a campaign with no approved outline has no
+scene layer.
 
 The model replies with narration and NPC state proposals. Only the narration is streamed to the
 player. When the reply ends, the engine validates the proposals and applies them to the primary
@@ -76,7 +77,24 @@ campaign's limit for a turn is lower.
 In offline mode the engine's template outline is saved. It needs no network, and its text does
 not reflect the brief.
 
-No screen calls the service yet: the outline review screen (#210) will.
+`OutlineService.review` records the player's decision on a draft. The latest version the player
+accepted is the approved outline, the one the campaign is played by; a draft or a rejected
+outline does not steer play. Accepting an outline starts it: its first planned beat becomes the
+active beat.
+
+The outline itself records where the campaign is. The active beat is the beat whose status is
+`active`, and its scene names it in `active_beat_id`; the act and scene are the ones that hold
+it. When no beat is active, the position is the first planned beat in story order (acts, then
+their scenes, then their beats). There is no second record of the position, so it is saved,
+exported and imported with the outline. Each direct turn's prompt carries the active scene and
+beat, and the conversation screen shows the scene's title and the beat's objective above the
+history in offline and direct mode. The backend tracks no position, so the web build shows none.
+
+A snapshot keeps a campaign's latest outline version only. An approved outline that has a newer
+draft after it is therefore not put back by a restore.
+
+No screen calls the service yet: the outline review screen (#210) will. Until then a campaign
+gets an approved outline only by importing a bundle that has one.
 
 ### SX-5 framework in direct mode
 

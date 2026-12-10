@@ -53,7 +53,9 @@ class DeviceTurnEngine {
   /// The prompt for the next turn of [campaign], after the turns
   /// [existing]: the engine's protected layers with [sx5Instructions], the
   /// campaign and its two characters, the active scene and beat, the
-  /// earlier turns and [playerInput].
+  /// earlier turns and [playerInput]. The scene and beat are where the
+  /// campaign's approved outline is (see `outlinePosition`); a campaign
+  /// with no approved outline has none.
   ///
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
@@ -67,8 +69,8 @@ class DeviceTurnEngine {
     required TurnTrace trace,
   }) =>
       _readable(trace, () async {
-        final (scene, beat) = activeSceneAndBeat(
-            await _store.engineState.latestOutline(campaign.id));
+        final position = outlinePosition(
+            await _store.engineState.approvedOutline(campaign.id));
         final LoadedCampaignContext context;
         try {
           context = loadCampaignContext(
@@ -76,8 +78,8 @@ class DeviceTurnEngine {
             user: await _character(campaign.userCharacterId),
             npc: await _character(campaign.primaryNpcId),
             sx5Instructions: sx5Instructions,
-            scene: scene,
-            beat: beat,
+            scene: position?.scene,
+            beat: position?.beat,
             env: env,
           );
         } on TurnContextError catch (error) {
@@ -164,6 +166,28 @@ class DeviceTurnEngine {
     return appliedIds.length;
   }
 
+  /// Where [campaignId] is in its approved outline, as the player is shown
+  /// it, or null when it has no approved outline, every beat is finished,
+  /// or the stored outline cannot be read.
+  Future<CurrentScene?> currentScene(String campaignId) async {
+    final OutlinePosition? position;
+    try {
+      position =
+          outlinePosition(await _store.engineState.approvedOutline(campaignId));
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+    if (position == null) return null;
+    final objective = position.beat.objective.trim();
+    return CurrentScene(
+      title: position.scene.title,
+      objective:
+          objective.isEmpty ? position.scene.objective.trim() : objective,
+    );
+  }
+
   /// What the player is told when [applied] proposals changed the NPC's
   /// state, as the backend words it, or null when none did.
   static String? outcomeSummary(int applied) =>
@@ -215,29 +239,3 @@ class DeviceTurnEngine {
 
 /// [value] as stored text, or ''.
 String _text(Object? value) => value is String ? value : '';
-
-/// The scene and beat a turn is played in: the first active beat of
-/// [outline] in story order (acts, then their scenes, then their beats),
-/// or else the first planned one, with the scene that holds it.
-///
-/// Neither when there is no outline, the player rejected it, or every beat
-/// is finished.
-(Scene?, Beat?) activeSceneAndBeat(OutlineDraft? outline) {
-  if (outline == null || outline.reviewStatus == OutlineReviewStatus.rejected) {
-    return (null, null);
-  }
-  final scenes = {for (final scene in outline.scenes) scene.id: scene};
-  final beats = {for (final beat in outline.beats) beat.id: beat};
-  final ordered = [
-    for (final act in outline.acts)
-      for (final sceneId in act.sceneIds)
-        for (final beatId in scenes[sceneId]?.beatIds ?? const <String>[])
-          if (beats[beatId] case final beat?) (scenes[sceneId]!, beat),
-  ];
-  for (final status in [BeatStatus.active, BeatStatus.planned]) {
-    for (final (scene, beat) in ordered) {
-      if (beat.status == status) return (scene, beat);
-    }
-  }
-  return (null, null);
-}

@@ -43,7 +43,9 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `MechanicalState`,
 `JournalEntry`). `EngineStateStore` (`client/lib/services/engine_state_store.dart`) writes them and
 validates what it reads. An outline holds its acts, scenes and beats, and each version is a row,
-so the outline's history is kept.
+so the outline's history is kept. The latest version whose `review_status` is `accepted` is the
+one the campaign is played by, and it records where the campaign is: the beat whose status is
+`active`, which its scene names in `active_beat_id`.
 
 A turn row holds its `sequence`, `player_input`, `narration` and `recap`. A turn played since #266
 also holds what the engine recorded for it: `proposed_updates` (the model's proposals, each with

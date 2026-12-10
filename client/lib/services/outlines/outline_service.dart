@@ -19,6 +19,9 @@ class OutlineException implements Exception {
   /// Direct mode has no OpenRouter client.
   static const directNotConfigured = 'direct_not_configured';
 
+  /// The campaign has no outline with the version asked for.
+  static const outlineNotFound = 'outline_not_found';
+
   /// What was asked for is not acceptable, such as an empty brief.
   static const requestInvalid = 'outline_request_invalid';
 
@@ -50,6 +53,9 @@ class OutlineService {
 
   /// Recorded as the reason a generated outline exists.
   static const generatedReason = 'Generated from campaign setup.';
+
+  /// Recorded as the source of a review and of the beat it starts.
+  static const reviewSource = 'review';
 
   final LocalDatabaseApi _database;
   final OpenRouterClient? _openRouter;
@@ -103,6 +109,59 @@ class OutlineService {
     );
     await _state.saveOutline(draft);
     return draft;
+  }
+
+  /// Records the player's review of outline [version] of [campaignId]
+  /// and saves it: accepted when [accept], rejected otherwise, with
+  /// [reason] in its change history.
+  ///
+  /// The latest accepted version is the outline the campaign is played
+  /// by. Accepting an outline starts it: its first planned beat becomes
+  /// the active beat, unless one already is. Rejecting an outline takes
+  /// it out of play and leaves its beats as they are.
+  ///
+  /// Throws an [OutlineException]: [OutlineException.outlineNotFound],
+  /// or [OutlineException.requestInvalid] for an empty reason.
+  Future<OutlineDraft> review(
+    String campaignId,
+    int version, {
+    required bool accept,
+    required String reason,
+  }) async {
+    OutlineDraft? draft;
+    try {
+      for (final stored in await _state.outlines(campaignId)) {
+        if (stored.version == version) draft = stored;
+      }
+    } on EngineValueError {
+      throw const OutlineException(_unreadable,
+          code: OutlineException.campaignInvalid);
+    }
+    if (draft == null) {
+      throw const OutlineException('This outline is no longer available.',
+          code: OutlineException.outlineNotFound);
+    }
+    final OutlineDraft reviewed;
+    try {
+      final started = accept
+          ? startOutline(draft, source: reviewSource, reason: reason, env: env)
+          : draft;
+      reviewed = started.withChange(
+        source: reviewSource,
+        reason: reason,
+        changes: {
+          'review_status': accept
+              ? OutlineReviewStatus.accepted
+              : OutlineReviewStatus.rejected,
+        },
+        env: env,
+      );
+    } on EngineValueError {
+      throw const OutlineException('Give a reason for the review.',
+          code: OutlineException.requestInvalid);
+    }
+    await _state.saveOutline(reviewed);
+    return reviewed;
   }
 
   Future<Campaign> _campaign(String campaignId) async {

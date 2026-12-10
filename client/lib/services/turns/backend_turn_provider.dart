@@ -146,6 +146,10 @@ class BackendTurnProvider implements TurnProvider {
     }
   }
 
+  /// The backend's engine is frozen (ADR-009) and tracks no position.
+  @override
+  Future<CurrentScene?> loadScene(String campaignId) async => null;
+
   @override
   Future<List<TurnRecord>> loadTurns(String campaignId) => requestJson(
         () => _httpClient.get(_routes.turns(campaignId)),

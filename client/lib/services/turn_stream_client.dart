@@ -177,4 +177,8 @@ class TurnStreamClient {
 
   Future<String> loadRecap(String campaignId) =>
       _provider.loadRecap(campaignId);
+
+  /// Where the campaign is in its approved outline, or null.
+  Future<CurrentScene?> loadScene(String campaignId) =>
+      _provider.loadScene(campaignId);
 }
