@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
 import '../services/character_generator.dart';
+import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
@@ -24,6 +25,7 @@ class CharacterSetupPage extends StatefulWidget {
       this.initial,
       this.title,
       this.attachLabel = 'Attach character',
+      this.repairer,
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
@@ -41,6 +43,10 @@ class CharacterSetupPage extends StatefulWidget {
   /// Writes a character from the description with a language model. Null
   /// hides "Generate with LLM", as in offline mode.
   final CharacterGenerator? generator;
+
+  /// Proposes fixes for the card with a language model. Null hides
+  /// "Suggest fixes", as in offline mode.
+  final CardRepairer? repairer;
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }
@@ -125,6 +131,29 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       },
       'Could not generate a character',
       hint: 'Configure an OpenRouter key or use the offline randomizer.',
+    );
+  }
+
+  /// Asks for fixes to the card as the form holds it, and shows them for
+  /// the player to use or dismiss.
+  Future<void> _suggestFixes(CardRepairer repairer) async {
+    await _busyWhile(
+      () async {
+        final suggestions = await repairer.suggest(
+          fields: _editor.fields,
+          diagnostics: _editor.card.diagnostics,
+          warnings: _editor.warnings,
+          slot: widget.role,
+        );
+        if (!mounted) return;
+        _editor.suggest(suggestions);
+        if (suggestions.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('No fixes to suggest.')));
+        }
+      },
+      'Could not suggest fixes',
+      hint: 'Check your OpenRouter key and try again.',
     );
   }
 
@@ -301,6 +330,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                       onPressed:
                           _busy ? null : () => _generateWithLlm(generator),
                       child: const Text('Generate with LLM')),
+                if (widget.repairer case final repairer?)
+                  OutlinedButton(
+                      key: const Key('suggest-fixes'),
+                      onPressed: _busy ? null : () => _suggestFixes(repairer),
+                      child: const Text('Suggest fixes')),
               ]),
               CharacterCardEditorView(editor: _editor, enabled: !_busy),
             ]),

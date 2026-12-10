@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
 import '../services/character_generator.dart';
+import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/user_messages.dart';
 import 'character_setup_page.dart';
@@ -15,6 +16,7 @@ class CampaignCreationPage extends StatefulWidget {
       {required this.campaignStore,
       required this.onCreated,
       this.characterGenerator,
+      this.cardRepairer,
       super.key});
 
   final CampaignStore campaignStore;
@@ -22,6 +24,9 @@ class CampaignCreationPage extends StatefulWidget {
 
   /// Passed to each [CharacterSetupPage]; null hides "Generate with LLM".
   final CharacterGenerator? characterGenerator;
+
+  /// Passed to each [CharacterSetupPage]; null hides "Suggest fixes".
+  final CardRepairer? cardRepairer;
 
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
@@ -47,7 +52,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           builder: (_) => CharacterSetupPage(
               campaignStore: widget.campaignStore,
               role: role,
-              generator: widget.characterGenerator)),
+              generator: widget.characterGenerator,
+              repairer: widget.cardRepairer)),
     );
     if (character != null && mounted) {
       setState(() => _characters[role] = character);

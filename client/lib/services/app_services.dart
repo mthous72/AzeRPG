@@ -5,6 +5,7 @@ import 'campaigns/campaign_store.dart';
 import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
+import 'characters/card_repair.dart';
 import 'journal/journal_service.dart';
 import 'local_cache.dart';
 import 'local_database.dart';
@@ -129,7 +130,9 @@ class AppServices {
   late final CampaignCastService? campaignCastService =
       switch (campaignStorage) {
     final database? => CampaignCastService(database,
-        characters: campaignStore, generator: characterGenerator),
+        characters: campaignStore,
+        generator: characterGenerator,
+        repairer: cardRepairer),
     null => null,
   };
 
@@ -164,6 +167,13 @@ class AppServices {
       mode == ProviderMode.offline
           ? null
           : OpenRouterCharacterGenerator(openRouterClient);
+
+  /// Card repair with a language model, like [characterGenerator]: null in
+  /// offline mode, and asked directly with the stored key in the other
+  /// modes, since the client reads cards itself.
+  late final CardRepairer? cardRepairer = mode == ProviderMode.offline
+      ? null
+      : OpenRouterCardRepairer(openRouterClient);
 
   /// Closes the HTTP client when these services created it.
   void close() {

@@ -1,6 +1,7 @@
 import '../../engine/engine.dart'
     show EngineValueError, MechanicalState, maxCampaignNpcs;
 import '../character_generator.dart';
+import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
@@ -63,7 +64,7 @@ class CampaignCast {
 /// changes it in every campaign that has it.
 class CampaignCastService {
   CampaignCastService(this._database,
-      {required this.characters, this.generator});
+      {required this.characters, this.generator, this.repairer});
 
   final LocalDatabaseApi _database;
 
@@ -73,6 +74,10 @@ class CampaignCastService {
 
   /// Writes a new NPC with a language model; null hides it.
   final CharacterGenerator? generator;
+
+  /// Proposes fixes for an NPC's card with a language model; null hides
+  /// it.
+  final CardRepairer? repairer;
 
   /// The NPCs of [campaignId]. Throws a [CastException] when it is not on
   /// this device.

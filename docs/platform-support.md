@@ -353,6 +353,26 @@ direct mode. It reads the local database each time it opens
   device (`campaign_not_found`) shows a message and a **Try again** button. Outlines that cannot
   be read only cost the entries their scene and beat titles.
 
+### Card repair
+
+The character page's **Suggest fixes** button asks a language model to repair the card being
+edited (`client/lib/services/characters/card_repair.dart`). Like **Generate with LLM**, it is
+shown in `direct` and `backend` mode and hidden in `offline` mode, and it asks OpenRouter
+directly with the stored key: the client reads cards itself, so the backend's repair route is
+not used.
+
+- The request holds the form's current fields, the card's diagnostics and the editor's warnings.
+  The model answers `{"proposals": [{"field", "value", "reason"}]}`, naming fields by the keys
+  the instructions list.
+- The app keeps a fix only when the editor could save it: a known field, a value of the field's
+  kind and range (whole numbers in range, list items, text within its length), one fix a field,
+  and at most 20. A fix that leaves the field as it is is dropped. A reply that is not that JSON
+  shows **Could not suggest fixes**; an empty list shows **No fixes to suggest.**
+- The fixes are listed above the form. **Use** puts a fix's value in its field, where the player
+  can still edit it; **Dismiss** drops it; **Use all** uses every one. Nothing changes until the
+  player saves. A saved change to an imported card marks it `repaired`, as any edit does.
+- A new card (import, generate, randomize) clears the fixes shown for the old one.
+
 ### SX-5 framework in direct mode
 
 Every direct-mode turn carries the SX-5 framework in its system prompt. The app does not ship the

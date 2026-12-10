@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
 
@@ -122,6 +123,8 @@ class _EditorForm extends StatelessWidget {
               ),
             ),
         ]),
+        if (editor.suggestions.isNotEmpty)
+          _Suggestions(editor: editor, enabled: enabled),
         _field(CardField.name),
         Semantics(
           container: true,
@@ -180,6 +183,76 @@ class _EditorForm extends StatelessWidget {
           ),
         ]),
       ],
+    );
+  }
+}
+
+/// The fixes a language model proposed, each with Use and Dismiss. Using
+/// one puts its value in the form, where the player can still edit it.
+class _Suggestions extends StatelessWidget {
+  const _Suggestions({required this.editor, required this.enabled});
+  final CharacterCardEditor editor;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(children: [
+                const Expanded(child: _Heading('Suggested fixes')),
+                TextButton(
+                  key: const Key('repair-use-all'),
+                  onPressed: enabled ? editor.useAllSuggestions : null,
+                  child: const Text('Use all'),
+                ),
+              ]),
+              const Text(
+                  'Review each fix. A fix you use fills its field; save to keep it.'),
+              for (final suggestion in editor.suggestions)
+                _SuggestionTile(
+                    suggestion: suggestion, editor: editor, enabled: enabled),
+            ],
+          ),
+        ),
+      );
+}
+
+class _SuggestionTile extends StatelessWidget {
+  const _SuggestionTile(
+      {required this.suggestion, required this.editor, required this.enabled});
+  final CardRepairSuggestion suggestion;
+  final CharacterCardEditor editor;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = editor.text(suggestion.field).trim();
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text('${suggestion.field.label}: ${suggestion.value}',
+          maxLines: 4, overflow: TextOverflow.ellipsis),
+      subtitle: Text(current.isEmpty
+          ? '${suggestion.reason} (Now empty.)'
+          : '${suggestion.reason} (Now: $current)'),
+      trailing: Wrap(spacing: 4, children: [
+        TextButton(
+          key: Key('repair-use-${suggestion.field.name}'),
+          onPressed: enabled ? () => editor.useSuggestion(suggestion) : null,
+          child: const Text('Use'),
+        ),
+        IconButton(
+          key: Key('repair-dismiss-${suggestion.field.name}'),
+          tooltip: 'Dismiss',
+          onPressed:
+              enabled ? () => editor.dismissSuggestion(suggestion) : null,
+          icon: const Icon(Icons.close),
+        ),
+      ]),
     );
   }
 }
