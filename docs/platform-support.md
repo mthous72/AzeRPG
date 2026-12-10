@@ -134,6 +134,13 @@ first and last visit as turn numbers, and the turns that ended there. Director m
 hidden places and their director notes. When the stored places do not fit together, the list is
 flat and has no routes.
 
+The map shows the same places at their laid-out positions, each with its marker and name, and the
+routes between them. It opens fitted to the page and centred on the current place. Drag to move
+it, and pinch, scroll or use the zoom buttons to zoom. The current place has a ring and
+`You are here`. Places only heard of are faded. Director mode also shows hidden places. Tap a
+place to open its page. Open the map from the play screen's `Map` button or the `Map | Places`
+switch.
+
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character

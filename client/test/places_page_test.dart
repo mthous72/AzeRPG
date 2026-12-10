@@ -4,6 +4,7 @@ import 'package:azerpg_client/engine/engine.dart'
     show Location, LocationDiscovery, LocationKind, LocationSource;
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/journal_entry_page.dart';
+import 'package:azerpg_client/screens/map_page.dart';
 import 'package:azerpg_client/screens/place_details_page.dart';
 import 'package:azerpg_client/screens/places_page.dart';
 import 'package:azerpg_client/screens/widgets/director_mode.dart';
@@ -194,7 +195,8 @@ void main() {
       final semantics = tester.ensureSemantics();
       await openList(tester);
 
-      expect(tester.getSemantics(find.text('Places')),
+      // The first: the Map | Places switch also says Places.
+      expect(tester.getSemantics(find.text('Places').first),
           isSemantics(label: 'Places', isHeader: true, namesRoute: true));
       semantics.dispose();
     });
@@ -242,6 +244,20 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(PlaceDetailsPage), findsOneWidget);
+    });
+
+    testWidgets('the Map switch replaces the list with the map',
+        (tester) async {
+      await savePlace('Town');
+      await openList(tester);
+
+      await tester.tap(find.descendant(
+          of: find.byKey(const Key('places-view-switch')),
+          matching: find.text('Map')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MapPage), findsOneWidget);
+      expect(find.byType(PlacesPage), findsNothing);
     });
 
     testWidgets('tapping a place opens its details', (tester) async {
@@ -445,10 +461,29 @@ void main() {
       expect(find.byType(ConversationPage), findsOneWidget);
     });
 
+    testWidgets('the Map button opens the map', (tester) async {
+      final harbour = await savePlace('Harbour');
+      await turn(1, place: harbour);
+      await openPlay(tester, places: places);
+
+      await tester.tap(find.byTooltip('Map'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MapPage), findsOneWidget);
+      expect(find.text('Harbour'), findsOneWidget);
+      expect(find.text('You are here'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(MapPage), findsNothing);
+      expect(find.byType(ConversationPage), findsOneWidget);
+    });
+
     testWidgets('without a places service there is no way in', (tester) async {
       await openPlay(tester);
 
       expect(find.byTooltip('Places'), findsNothing);
+      expect(find.byTooltip('Map'), findsNothing);
       expect(find.byTooltip('Reload campaign'), findsOneWidget);
     });
   });

@@ -9,6 +9,11 @@ Image Generation in Codex. Pillow was used to prepare working masters, crop
 the pieces, resize them and encode the WebP files. The launcher icon was made
 from the closed oxblood book with Pillow on December 10, 2026.
 
+Also covers: every image in assets/images/map (the map marker glyphs, at
+every density). They were generated for AzeRPG on December 10, 2026 with
+OpenAI Image Generation in Codex. ImageMagick was used to slice them, clean
+up their opacity and resize them.
+
 Rights source: OpenAI Terms of Use, Ownership of content
 (https://openai.com/policies/terms-of-use/#content). As between the user and
 OpenAI, the user owns the generated output to the extent permitted by law.

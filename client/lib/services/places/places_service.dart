@@ -120,11 +120,69 @@ class PlaceDetails {
   final List<JournalItem> entries;
 }
 
-/// Reads a campaign's places for the Places pages (#349).
+/// One place on the map, at its position in map units.
+class MapPlace {
+  const MapPlace({
+    required this.place,
+    required this.x,
+    required this.y,
+    required this.current,
+  });
+
+  final Location place;
+
+  /// Map units: x grows east, y grows south.
+  final double x;
+  final double y;
+
+  /// Whether the story is at this place now.
+  final bool current;
+}
+
+/// A route drawn between two shown places, as one line.
+class MapRoute {
+  const MapRoute({required this.from, required this.to});
+
+  /// The IDs of the place that holds the link and the place it leads to.
+  final String from;
+  final String to;
+}
+
+/// What the map draws.
+class PlacesMap {
+  const PlacesMap({
+    required this.places,
+    required this.routes,
+    required this.unplaced,
+    required this.grouped,
+    required this.director,
+  });
+
+  /// Shown places with a position, in stored order.
+  final List<MapPlace> places;
+
+  /// Routes whose two ends are both in [places], each once.
+  final List<MapRoute> routes;
+
+  /// Shown places with no position. Only when not [grouped]: otherwise
+  /// every place is laid out.
+  final int unplaced;
+
+  /// See [PlacesView.grouped]. When false the map has no routes.
+  final bool grouped;
+
+  /// Whether the map was made for the director, so also holds hidden
+  /// places.
+  final bool director;
+}
+
+/// Reads a campaign's places for the Places pages (#349) and the map
+/// (#350).
 ///
 /// This is the one place that decides what a reader may see of the places.
 /// Unless [director] is set, a place hidden from the player is never named:
-/// it is not listed, not given as a parent, and routes to it are left out.
+/// it is not listed, not given as a parent, not drawn on the map, and
+/// routes to it are left out.
 class PlacesService {
   PlacesService(LocalDatabaseApi database)
       : _database = database,
@@ -137,8 +195,9 @@ class PlacesService {
   final DirectorModeStore directorMode;
 
   static const _invalid = PlacesException(
-      "This campaign's places could not be read.",
-      code: PlacesException.campaignInvalid);
+    "This campaign's places could not be read.",
+    code: PlacesException.campaignInvalid,
+  );
 
   final LocalDatabaseApi _database;
   final EngineStateStore _state;
@@ -171,8 +230,11 @@ class PlacesService {
   /// set.
   ///
   /// Throws a [PlacesException], as [load] does.
-  Future<PlaceDetails?> details(String campaignId, String placeId,
-      {bool director = false}) async {
+  Future<PlaceDetails?> details(
+    String campaignId,
+    String placeId, {
+    bool director = false,
+  }) async {
     final read = await _read(campaignId, director: director);
     final place = read.byId[placeId];
     if (place == null) return null;
@@ -197,9 +259,10 @@ class PlacesService {
               for (final route in map.routesOf(placeId))
                 if (read.byId[route.to] case final to?)
                   PlaceRoute(
-                      to: to,
-                      direction: route.direction,
-                      distance: route.distance),
+                    to: to,
+                    direction: route.direction,
+                    distance: route.distance,
+                  ),
             ],
       firstVisit: visits.isEmpty ? null : visits.first,
       lastVisit: visits.isEmpty ? null : visits.last,
@@ -210,11 +273,63 @@ class PlacesService {
     );
   }
 
+  /// The places of [campaignId] the reader may know, laid out for the map.
+  ///
+  /// Places with no saved position are laid out now with [layOutMap], from
+  /// all places, so they sit where the next turn would put them. Those
+  /// positions are not saved. When the places do not fit together, only
+  /// places with a saved position are drawn, with no routes.
+  ///
+  /// Throws a [PlacesException], as [load] does.
+  Future<PlacesMap> map(String campaignId, {bool director = false}) async {
+    final read = await _read(campaignId, director: director);
+    final current = latestPlaceId(await _turns(campaignId));
+    // Over all places, hidden ones too, so the positions match what a turn
+    // would save; hidden places are left out after.
+    final laidOut = read.map == null ? null : layOutMap(read.map!).map;
+    final placed = <MapPlace>[];
+    var unplaced = 0;
+    for (final shown in read.shown) {
+      final place = laidOut?[shown.id] ?? shown;
+      final position = place.position;
+      if (position == null) {
+        unplaced++;
+        continue;
+      }
+      placed.add(
+        MapPlace(
+          place: place,
+          x: position.x,
+          y: position.y,
+          current: place.id == current,
+        ),
+      );
+    }
+    final onMap = {for (final item in placed) item.place.id};
+    return PlacesMap(
+      places: placed,
+      // A link is held by one end only, so each route is listed once.
+      routes: read.map == null
+          ? const []
+          : [
+              for (final item in placed)
+                for (final link in item.place.links)
+                  if (onMap.contains(link.to))
+                    MapRoute(from: item.place.id, to: link.to),
+            ],
+      unplaced: unplaced,
+      grouped: read.map != null,
+      director: director,
+    );
+  }
+
   /// The campaign's places, those shown, and the map when they fit.
   Future<_Places> _read(String campaignId, {required bool director}) async {
     if (await _database.get('campaigns', campaignId) == null) {
-      throw const PlacesException('This campaign is not on this device.',
-          code: PlacesException.campaignNotFound);
+      throw const PlacesException(
+        'This campaign is not on this device.',
+        code: PlacesException.campaignNotFound,
+      );
     }
     final List<Location> all;
     try {
@@ -248,8 +363,10 @@ class PlacesService {
 
   /// The campaign's journal. Entries are extra: a journal that cannot be
   /// read gives none, and the place still shows.
-  Future<List<JournalItem>> _entries(String campaignId,
-      {required bool director}) async {
+  Future<List<JournalItem>> _entries(
+    String campaignId, {
+    required bool director,
+  }) async {
     try {
       return await _journal.load(campaignId, director: director);
     } on JournalException {
