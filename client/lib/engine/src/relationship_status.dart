@@ -1,0 +1,244 @@
+/// How the relationship between the player character and the primary NPC
+/// is going, in words the player may see: a band such as "warming to you",
+/// how it moved on a turn, and what else a turn changed that the player
+/// may know.
+///
+/// The backend has no relationship campaigns (ADR-009: new engine
+/// features are built here), so this has no parity fixtures.
+library;
+
+import 'models.dart';
+import 'py_text.dart';
+
+/// How the NPC feels about the player character, from least to most warm.
+/// Each band covers part of the relationship score, which runs from -1.0
+/// to 1.0:
+///
+/// | Band | Score |
+/// | --- | --- |
+/// | [hostile] | -1.0 to -0.5 |
+/// | [wary] | above -0.5 to -0.15 |
+/// | [uncertain] | above -0.15, below 0.15; also no score yet |
+/// | [warming] | 0.15, below 0.5 |
+/// | [close] | 0.5 to 1.0 |
+abstract final class RelationshipBand {
+  static const hostile = 'hostile';
+  static const wary = 'wary';
+  static const uncertain = 'uncertain';
+  static const warming = 'warming';
+  static const close = 'close';
+
+  /// Least to most warm.
+  static const values = [hostile, wary, uncertain, warming, close];
+
+  /// The band of [score]; [uncertain] when there is none.
+  static String of(double? score) {
+    if (score == null) return uncertain;
+    if (score <= -0.5) return hostile;
+    if (score <= -0.15) return wary;
+    if (score < 0.15) return uncertain;
+    if (score < 0.5) return warming;
+    return close;
+  }
+
+  /// [band]'s place in [values]: higher is warmer.
+  static int rank(String band) => values.indexOf(band);
+
+  /// How [npc] feels about the player in [band], as a phrase that follows
+  /// the NPC's name, such as "is warming to you".
+  static String phrase(String band) => switch (band) {
+        hostile => 'is hostile toward you',
+        wary => 'is wary of you',
+        warming => 'is warming to you',
+        close => 'is close to you',
+        _ => 'is unsure about you',
+      };
+}
+
+/// A score moves when it changes by more than this.
+const _moved = 0.001;
+
+/// An emotion's change is told the player when it is at least this large.
+const relationshipEmotionStep = 0.2;
+
+/// A memory is cut to this many characters when the player is told of it.
+const relationshipMemoryLength = 200;
+
+/// The names under which a model may record how the NPC feels about the
+/// player character besides the character's own name.
+const _playerNames = {'player', 'the player', 'you', 'user'};
+
+/// How the NPC feels about the player character named [playerName] in
+/// [relationships], or null when it holds no such score. The name is
+/// matched without regard to case or surrounding spaces.
+double? playerScore(Map<String, Object?>? relationships, String playerName) {
+  if (relationships == null) return null;
+  final wanted = playerName.trim().toLowerCase();
+  double? fallback;
+  for (final entry in relationships.entries) {
+    final value = entry.value;
+    if (value is! num) continue;
+    final key = entry.key.trim().toLowerCase();
+    if (key == wanted) return value.toDouble();
+    if (_playerNames.contains(key)) fallback ??= value.toDouble();
+  }
+  return fallback;
+}
+
+/// Added to a relationship campaign's engine instructions: where the model
+/// keeps how [npcName] feels about [playerName], so the player can be
+/// shown it.
+String relationshipScoreContract(String npcName, String playerName) =>
+    'Keep how $npcName feels about $playerName in an "npc_state" proposal\'s "relationships", '
+    'under the name "$playerName", from -1.0 (hostile) to 1.0 (close). '
+    'Change it in small steps, and only when what happens between them justifies it. '
+    '"relationships" replaces the whole object, so repeat every other entry you want to keep.';
+
+/// How the relationship stood before and after one turn.
+class RelationshipMove {
+  const RelationshipMove(this.before, this.after);
+
+  /// The score before and after the turn, or null when there was none.
+  final double? before;
+  final double? after;
+
+  String get band => RelationshipBand.of(after);
+
+  /// 1 when the NPC feels warmer about the player than before, -1 when
+  /// cooler, and 0 when the score did not move.
+  int get direction {
+    final delta = (after ?? 0) - (before ?? 0);
+    if (delta > _moved) return 1;
+    if (delta < -_moved) return -1;
+    return 0;
+  }
+}
+
+/// How the turn whose applied proposals are [turnIds] moved the
+/// relationship recorded in [state], from the proposals in its update
+/// history. A turn that changed nothing gives a move with no direction.
+RelationshipMove lastRelationshipMove(
+    NpcState? state, String playerName, Iterable<String> turnIds) {
+  final ids = turnIds.toSet();
+  double? current;
+  double? before;
+  var seen = false;
+  for (final proposal in state?.updateHistory ?? const []) {
+    if (!seen && ids.contains(proposal.id)) {
+      before = current;
+      seen = true;
+    }
+    final relationships = proposal.updates['relationships'];
+    if (relationships is Map) {
+      current = playerScore(relationships.cast<String, Object?>(), playerName);
+    }
+  }
+  final after = state == null
+      ? null
+      : playerScore(
+          state.json['relationships'] as Map<String, Object?>?, playerName);
+  return RelationshipMove(seen ? before : after, after);
+}
+
+/// The warmest band the relationship reached in [state]'s update history
+/// before the proposal [untilId], or in the whole history when it is
+/// null. A relationship with no score yet is [RelationshipBand.uncertain].
+String warmestBand(NpcState? state, String playerName, {String? untilId}) {
+  var warmest = RelationshipBand.rank(RelationshipBand.uncertain);
+  for (final proposal in state?.updateHistory ?? const []) {
+    if (proposal.id == untilId) break;
+    final relationships = proposal.updates['relationships'];
+    if (relationships is! Map) continue;
+    final band = RelationshipBand.of(
+        playerScore(relationships.cast<String, Object?>(), playerName));
+    final rank = RelationshipBand.rank(band);
+    if (rank > warmest) warmest = rank;
+  }
+  return RelationshipBand.values[warmest];
+}
+
+/// Whether a turn that moved the relationship from [before] to [after]
+/// reached a warmer band than it ever had: a milestone for the journal.
+/// Only [RelationshipBand.warming] and warmer count.
+bool isRelationshipMilestone(
+    NpcState? before, NpcState? after, String playerName) {
+  final band = RelationshipBand.of(after == null
+      ? null
+      : playerScore(
+          after.json['relationships'] as Map<String, Object?>?, playerName));
+  final rank = RelationshipBand.rank(band);
+  if (rank < RelationshipBand.rank(RelationshipBand.warming)) return false;
+  final current = RelationshipBand.of(before == null
+      ? null
+      : playerScore(
+          before.json['relationships'] as Map<String, Object?>?, playerName));
+  return rank >
+      [
+        RelationshipBand.rank(warmestBand(before, playerName)),
+        RelationshipBand.rank(current),
+      ].reduce((a, b) => a > b ? a : b);
+}
+
+/// The status line of a relationship campaign: how [npcName] feels about
+/// the player now, and how the last turn moved it. It has no numbers.
+String relationshipStatusLine(String npcName, RelationshipMove move) {
+  final line = '$npcName ${RelationshipBand.phrase(move.band)}';
+  return switch (move.direction) {
+    1 => '$line (closer this turn)',
+    -1 => '$line (more distant this turn)',
+    _ => line,
+  };
+}
+
+/// What a turn that changed [npcName]'s state from [before] to [after]
+/// changed that the player may know, in plain words: how the relationship
+/// with the player character moved, the memories the player may see that
+/// the NPC gained, and emotions that changed by at least
+/// [relationshipEmotionStep]. Private notes, goals and memories only the
+/// director may see are never told. Empty when nothing the player may
+/// know changed.
+List<String> relationshipChanges(
+  NpcState? before,
+  NpcState? after,
+  String npcName,
+  String playerName,
+) {
+  if (after == null) return const [];
+  double? score(NpcState? state) => state == null
+      ? null
+      : playerScore(
+          state.json['relationships'] as Map<String, Object?>?, playerName);
+  final move = RelationshipMove(score(before), score(after));
+  final known = {for (final memory in before?.memories ?? const []) memory.id};
+  final emotionsBefore = before?.emotions ?? const <String, double>{};
+  return [
+    if (move.direction == 1) '$npcName trusts you more.',
+    if (move.direction == -1) '$npcName trusts you less.',
+    if (move.direction != 0 &&
+        RelationshipBand.of(move.before) != RelationshipBand.of(move.after))
+      '$npcName ${RelationshipBand.phrase(move.band).replaceFirst('is ', 'is now ')}.',
+    for (final memory in after.memories)
+      if (!known.contains(memory.id) && memory.visibility == Visibility.player)
+        '$npcName remembers: ${_cut(memory.content)}',
+    for (final name in after.emotions.keys.toList()..sort())
+      if (_emotionChange(emotionsBefore[name], after.emotions[name]!)
+          case final change?)
+        '$npcName feels $change ${pyStrip(name).toLowerCase()}.',
+  ];
+}
+
+/// "more" or "less" for an emotion that moved from [before] to [after] by
+/// at least [relationshipEmotionStep], or null.
+String? _emotionChange(double? before, double after) {
+  final delta = after - (before ?? 0);
+  if (delta >= relationshipEmotionStep - _moved) return 'more';
+  if (delta <= -relationshipEmotionStep + _moved) return 'less';
+  return null;
+}
+
+String _cut(String text) {
+  final trimmed = pyStrip(text);
+  return trimmed.length <= relationshipMemoryLength
+      ? trimmed
+      : '${trimmed.substring(0, relationshipMemoryLength)}…';
+}

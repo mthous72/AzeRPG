@@ -24,6 +24,10 @@ abstract final class JournalEventType {
   /// The NPC's state changed.
   static const stateUpdate = 'state_update';
 
+  /// In a relationship campaign, the relationship reached a warmer band
+  /// than it ever had (see `isRelationshipMilestone`).
+  static const relationshipMilestone = 'relationship_milestone';
+
   /// The turn finished a beat of the outline.
   static const beatFinished = 'beat_finished';
 }
@@ -35,7 +39,8 @@ const journalNoNarration = 'The player took an action.';
 ///
 /// [position] is where the campaign was in its approved outline when the
 /// turn was played, or null when it had no outline or the outline was
-/// finished: the entry names that act, scene and beat. [beatFinished] says
+/// finished: the entry names that act, scene and beat. [relationshipMilestone]
+/// says the turn was a milestone of a relationship campaign. [beatFinished] says
 /// the turn finished that beat.
 ///
 /// The entry holds only what the player wrote and was shown, cut to the
@@ -44,6 +49,7 @@ JournalEntry turnJournalEntry(
   Turn turn, {
   OutlinePosition? position,
   bool beatFinished = false,
+  bool relationshipMilestone = false,
   EngineEnv env = const EngineEnv(),
 }) {
   var narration = pyStrip(turn.narration);
@@ -54,6 +60,9 @@ JournalEntry turnJournalEntry(
   }
   if ((turn.json['applied_update_ids'] as List).isNotEmpty) {
     eventType = JournalEventType.stateUpdate;
+  }
+  if (relationshipMilestone) {
+    eventType = JournalEventType.relationshipMilestone;
   }
   if (beatFinished) eventType = JournalEventType.beatFinished;
   return JournalEntry.validate({

@@ -38,7 +38,9 @@ scene layer.
 The model replies with narration and NPC state proposals. Only the narration is streamed to the
 player. When the reply ends, the engine validates the proposals and applies them to the primary
 NPC's state, and the turn, its snapshot, the recap and the new state are saved in one
-transaction. The player sees `Applied state updates: N` when N proposals changed the state. A
+transaction. The player sees `Applied state updates: N` when N proposals changed the state (in a
+relationship campaign, what changed in plain words instead; see
+[How the relationship is going](#how-the-relationship-is-going)). A
 reply that cannot be read (`model_invalid_output`) or proposes a change the engine refuses
 (`model_invalid_update`) fails the turn and saves nothing. A reply in plain text is still
 accepted as narration with no proposals.
@@ -205,6 +207,31 @@ A relationship campaign differs in four places:
 The type is chosen on the new campaign page, and is not changed afterwards. Choosing
 **Relationship** also picks the Narrative [play style](#play-styles), which the player can change
 back. The type travels in the portable bundle.
+
+#### How the relationship is going
+
+In a relationship campaign the player can follow the relationship while playing
+(`client/lib/engine/src/relationship_status.dart`):
+
+- **Where it is kept.** Every turn tells the model to keep how the primary NPC feels about the
+  player character in its `npc_state` proposals' `relationships`, under the player character's
+  name, from -1.0 to 1.0, changed in small steps. A score under `player`, `the player`, `you` or
+  `user` is read too.
+- **On the play screen.** The first status line says how the NPC feels, in one of five bands, and
+  how the last turn moved it, with no numbers: for example "Mara is warming to you (closer this
+  turn)". The bands are *hostile* (-1.0 to -0.5), *wary* (to -0.15), *unsure* (between -0.15 and
+  0.15, and before any score), *warming* (from 0.15) and *close* (from 0.5). The move is worked out
+  from the NPC's update history, so it follows a restore.
+- **After a turn.** In place of `Applied state updates: N`, the player is told what changed that
+  they may know: "Mara trusts you more", "Mara is now warming to you" when the band changed,
+  "Mara remembers: …" for each new memory the player may see, and "Mara feels more hope" for an
+  emotion that moved by 0.2 or more. Private notes, goals and memories only the director may see
+  are never told; a turn that changed only those says nothing.
+- **In the journal.** A turn that first brings the relationship to *warming* or *close* (a band it
+  never reached before) has the `event_type` `relationship_milestone`, shown as "A milestone in
+  the relationship". A turn that finishes a beat of the arc stays `beat_finished`.
+
+Only the primary NPC is followed; the campaign's other NPCs are not. An adventure is as before.
 
 ### Content limits
 
@@ -396,7 +423,8 @@ journal entry allows. It needs no model request. It names the act, scene and bea
 was at when the turn was played (`act_id`, `scene_id`, `beat_id`): for a turn that finishes a
 beat, that is the beat it finished. A campaign with no approved outline, or one whose outline
 is finished, has entries with no place. An entry's `event_type` is `beat_finished`,
-`state_update`, `rule_resolution` or `narrative`, the first that applies. A restore removes
+`relationship_milestone` (a relationship campaign only), `state_update`, `rule_resolution` or
+`narrative`, the first that applies. A restore removes
 the entries of the turns it removes, and the portable bundle carries the journal.
 
 The journal screen (`client/lib/screens/journal_page.dart`) shows the campaign's turns in

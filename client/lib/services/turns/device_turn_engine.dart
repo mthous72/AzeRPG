@@ -297,6 +297,11 @@ class DeviceTurnEngine {
     final mechanics = narrative ? null : await _mechanics(turn, campaign);
     final warnings =
         continuityWarnings(turn, player: continuity, mechanics: mechanics);
+    // A relationship campaign tells the player what changed in words, and
+    // journals the turns that warm the relationship more than ever.
+    final relationship = npcIds.isNotEmpty && await isRelationship(campaign.id)
+        ? await _relationship(campaign, applied.campaign.primaryNpcState)
+        : null;
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
         for (final outcome in turn.outcomes) outcome.json,
@@ -320,7 +325,8 @@ class DeviceTurnEngine {
             mechanics!.characters[target]!.characterId,
             mechanics.characters[target]!.state),
       if (await _journalRow(
-              turn.copyWith({'applied_update_ids': appliedIds}), advance)
+              turn.copyWith({'applied_update_ids': appliedIds}), advance,
+              milestone: relationship?.milestone ?? false)
           case final entry?)
         entry,
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
@@ -364,6 +370,7 @@ class DeviceTurnEngine {
     trace.continuityWarningsRejected = warnings.rejected.length;
     return SavedTurn(
       stateUpdates: npcIds.length,
+      stateChanges: relationship?.changes,
       finishedBeat: advance?.finished,
       next: advance?.next,
       mechanicalChanges: [
@@ -456,6 +463,21 @@ class DeviceTurnEngine {
           if (character != null) character.id: character.name,
       };
 
+  /// What a relationship campaign's turn that left the primary NPC in
+  /// [after] changed, as the player is told it, and whether it is a
+  /// milestone; null when the campaign's characters cannot be read.
+  Future<({List<String> changes, bool milestone})?> _relationship(
+      Campaign campaign, NpcState? after) async {
+    final user = await _character(campaign.userCharacterId);
+    final npc = await _character(campaign.primaryNpcId);
+    if (user == null || npc == null) return null;
+    final before = campaign.primaryNpcState;
+    return (
+      changes: relationshipChanges(before, after, npc.name, user.name),
+      milestone: isRelationshipMilestone(before, after, user.name),
+    );
+  }
+
   /// The row of [turn]'s journal entry, which names the act, scene and
   /// beat the campaign was at when the turn was played. The outline is not
   /// saved until the turn is, so the stored one is still that place.
@@ -463,7 +485,8 @@ class DeviceTurnEngine {
   /// The journal is extra: an outline that cannot be read gives an entry
   /// with no place, and an entry that cannot be made gives no row, so the
   /// turn is saved either way.
-  Future<LocalRow?> _journalRow(Turn turn, OutlineAdvance? advance) async {
+  Future<LocalRow?> _journalRow(Turn turn, OutlineAdvance? advance,
+      {bool milestone = false}) async {
     OutlinePosition? position;
     try {
       position = outlinePosition(
@@ -477,6 +500,7 @@ class DeviceTurnEngine {
       return EngineStateStore.journalEntryRow(turnJournalEntry(turn,
           position: position,
           beatFinished: advance?.changed ?? false,
+          relationshipMilestone: milestone,
           env: env));
     } on EngineValueError {
       return null;
@@ -595,8 +619,51 @@ class DeviceTurnEngine {
   /// showing the player: a line for each character below their maximum hit
   /// points or with a condition. Empty when there is nothing to show or the
   /// stored state cannot be read.
+  ///
+  /// A relationship campaign's first line says how the primary NPC feels
+  /// about the player character and how the last turn moved it (see
+  /// `relationshipStatusLine`).
   Future<List<String>> status(String campaignId) async {
-    if (await isNarrative(campaignId)) return const [];
+    final relationship = await _relationshipStatus(campaignId);
+    if (await isNarrative(campaignId)) {
+      return [if (relationship != null) relationship];
+    }
+    final mechanics = await _mechanicsStatus(campaignId);
+    return [if (relationship != null) relationship, ...mechanics];
+  }
+
+  /// The relationship line of a relationship campaign, or null for an
+  /// adventure or a campaign that cannot be read.
+  Future<String?> _relationshipStatus(String campaignId) async {
+    if (!await isRelationship(campaignId)) return null;
+    try {
+      final campaign = await _store.engineCampaign(campaignId, env: env);
+      if (campaign == null) return null;
+      final user = await _character(campaign.userCharacterId);
+      final npc = await _character(campaign.primaryNpcId);
+      if (user == null || npc == null) return null;
+      final turns = await _store.listTurns(campaignId);
+      int sequence(Map<String, dynamic> row) =>
+          row['sequence'] is num ? (row['sequence'] as num).toInt() : 0;
+      turns.sort((a, b) => sequence(a).compareTo(sequence(b)));
+      final lastIds = turns.isEmpty
+          ? const <String>[]
+          : [
+              for (final id in turns.last['applied_update_ids'] is List
+                  ? turns.last['applied_update_ids'] as List
+                  : const [])
+                if (id is String) id,
+            ];
+      return relationshipStatusLine(npc.name,
+          lastRelationshipMove(campaign.primaryNpcState, user.name, lastIds));
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
+  Future<List<String>> _mechanicsStatus(String campaignId) async {
     try {
       final campaign = await _store.engineCampaign(campaignId, env: env);
       if (campaign == null) return const [];
@@ -782,6 +849,7 @@ class DeviceTurnPrompt extends TurnPrompt {
 class SavedTurn {
   const SavedTurn({
     this.stateUpdates = 0,
+    this.stateChanges,
     this.finishedBeat,
     this.next,
     this.rejectedBeatProposals = const [],
@@ -795,6 +863,11 @@ class SavedTurn {
 
   /// How many proposals changed the NPC's state.
   final int stateUpdates;
+
+  /// In a relationship campaign, what the NPC's state changes were, in
+  /// words the player may read (see `relationshipChanges`); they take the
+  /// place of the count. Null in an adventure.
+  final List<String>? stateChanges;
 
   /// The beat the turn finished, in its new status, or null.
   final Beat? finishedBeat;
@@ -811,7 +884,10 @@ class SavedTurn {
 
   /// What the player is told the turn changed.
   List<String> get summaries => [
-        if (DeviceTurnEngine.outcomeSummary(stateUpdates) case final summary?)
+        if (stateChanges case final changes?)
+          ...changes
+        else if (DeviceTurnEngine.outcomeSummary(stateUpdates)
+            case final summary?)
           summary,
         ...mechanicalChanges,
         if (finishedBeat case final beat?)

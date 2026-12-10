@@ -10,6 +10,7 @@ import 'models.dart';
 import 'outline_progress.dart';
 import 'campaign_type.dart';
 import 'play_style.dart';
+import 'relationship_status.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'turn_history.dart';
@@ -253,7 +254,9 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// With [relationship], the campaign is relationship roleplay (see
 /// [CampaignType]): [relationshipInstructions] join the engine's
 /// instructions, and an active beat is finished when the relationship
-/// changes ([relationshipBeatContract]).
+/// changes ([relationshipBeatContract]). The model is also told where to
+/// keep how the NPC feels about the player character
+/// ([relationshipScoreContract]), so the player can be shown it.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -296,6 +299,7 @@ LoadedCampaignContext loadCampaignContext({
       if (relationship && beatProgress && beat?.status == BeatStatus.active)
         relationshipBeatContract,
       if (relationship) relationshipInstructions,
+      if (relationship) relationshipScoreContract(npc.name, user.name),
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
       if (continuity)
