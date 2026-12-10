@@ -1,4 +1,7 @@
-"""Prepare working masters while preserving the generated originals."""
+"""Prepare working masters in memory from the unchanged generated originals."""
+
+import argparse
+from pathlib import Path
 
 from PIL import Image, ImageStat
 
@@ -37,30 +40,43 @@ def overlap_repeat(image, overlap=144):
     return image
 
 
+MASTER_SIZES = {
+    "desk-walnut": (2048, 2048),
+    "paper-grain": (1024, 1024),
+    "open-book": (3840, 2160),
+    "closed-oxblood": (2160, 3160),
+}
+
+
+def prepare_master(name):
+    """Return the working master for one generated source, without saving it."""
+    size = MASTER_SIZES[name]
+    with Image.open(SOURCE / f"{name}-source.png") as original:
+        image = original.resize(size, Image.Resampling.LANCZOS)
+    if name == "desk-walnut":
+        # Remove broad horizontal lighting bands while retaining wood grain.
+        gray = image.convert("L")
+        target = ImageStat.Stat(gray).mean[0]
+        for y in range(image.height):
+            box = (0, y, image.width, y + 1)
+            offset = (target - ImageStat.Stat(gray.crop(box)).mean[0]) * 0.82
+            lookup = [max(0, min(255, round(value + offset))) for value in range(256)]
+            image.paste(image.crop(box).point(lookup * 3), box)
+        image = overlap_repeat(image).resize(size, Image.Resampling.LANCZOS)
+        image = periodic(image, width=4)
+    elif name == "paper-grain":
+        image = periodic(image.convert("RGB"))
+    return image
+
+
 def main():
-    for name, size in {
-        "desk-walnut": (2048, 2048),
-        "paper-grain": (1024, 1024),
-        "open-book": (3840, 2160),
-        "closed-oxblood": (2160, 3160),
-    }.items():
-        with Image.open(SOURCE / f"{name}-source.png") as original:
-            image = original.resize(size, Image.Resampling.LANCZOS)
-        if name == "desk-walnut":
-            # Remove broad horizontal lighting bands while retaining wood grain.
-            gray = image.convert("L")
-            target = ImageStat.Stat(gray).mean[0]
-            for y in range(image.height):
-                box = (0, y, image.width, y + 1)
-                offset = (target - ImageStat.Stat(gray.crop(box)).mean[0]) * 0.82
-                lookup = [max(0, min(255, round(value + offset))) for value in range(256)]
-                image.paste(image.crop(box).point(lookup * 3), box)
-        if name == "desk-walnut":
-            image = overlap_repeat(image).resize(size, Image.Resampling.LANCZOS)
-            image = periodic(image, width=4)
-        elif name == "paper-grain":
-            image = periodic(image.convert("RGB"))
-        image.save(SOURCE / f"{name}-master.png")
+    """Save the working masters to a directory for inspection; the build doesn't need them."""
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    for name in MASTER_SIZES:
+        prepare_master(name).save(args.output / f"{name}-master.png")
 
 
 if __name__ == "__main__":

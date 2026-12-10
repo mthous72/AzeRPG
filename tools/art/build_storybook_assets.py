@@ -1,4 +1,4 @@
-"""Build the M7 runtime WebPs from immutable PNG masters (requires Pillow)."""
+"""Build the M7 runtime WebPs from the generated PNG sources (requires Pillow)."""
 
 import json
 from pathlib import Path
@@ -23,7 +23,9 @@ SIZES = {
 
 
 def read(name):
-    with Image.open(SOURCE / f"{name}-master.png") as image:
+    from prepare_storybook_masters import prepare_master
+
+    with prepare_master(name) as image:
         expected = SOURCE_DIMENSIONS.get(name)
         if expected is not None and image.size != expected:
             raise ValueError(f"{name} source must be {expected}, got {image.size}")
