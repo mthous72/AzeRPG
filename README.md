@@ -14,14 +14,14 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 
 `tools/check.ps1 -Release` builds Windows as a zip and an installer (see [Local checks](#local-checks)). The installer installs for the current user into `%LOCALAPPDATA%\Programs\AzeRPG` without admin rights, adds a Start menu shortcut (and a desktop one if you choose), installs over any earlier or later version, and leaves your campaigns in place when uninstalled. Both carry the Visual C++ runtime, so they start on a PC without it.
 
-Release builds currently play in **offline** mode; playing them through OpenRouter is tracked in #323.
+Release builds play through OpenRouter with your own key: save it in **OpenRouter settings** on the home screen. Until a key is saved, the play screen says play needs OpenRouter and links to the settings.
 
 ## Features
 
 **Play**
 
 - Two provider modes:
-  - **offline:** local, deterministic, no network;
+  - **offline:** local, deterministic placeholder turns with no network, for tests and development;
   - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes.
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
@@ -141,7 +141,6 @@ Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted
 
 ## Roadmap
 
-- Release builds that play through OpenRouter, with a play screen that says when it isn't connected (#323)
 - Pick the OpenRouter model from its list, with prices (#324)
 - Open a new campaign with a welcome and an opening scene (#325)
 - Characters, Journal and Play hub screens
