@@ -44,7 +44,7 @@ A map of the places the story has visited. Turns propose locations, the engine c
 M7 and M8 are being built before the MVP release, so the milestone numbers are not the order of work. The order is:
 
 1. **Android release setup (#251).** The application ID, signing and the internal testing track come first, because the application ID cannot change once the app is installed. A performance baseline follows (#362).
-2. **The pilot (#252), alongside M7.** The release gate needs neither the storybook look nor the map. Run it before M8's storage changes reach a build.
+2. **The pilot (#252), alongside M7.** The release gate needs neither the storybook look nor the map. Run it before M8's storage changes reach a build. Pilot builds come from the `release/pilot` branch, which keeps M8's storage changes out ([release-and-rollback.md](operations/release-and-rollback.md#the-pilot-branch)).
 3. **M7,** in this order: theme (#332), open-book frame (#335), play screen (#339), main menu (#337), the remaining screens (#340), then transitions (#338). Art polish (#363) fits in where the frame needs it. Performance is measured again when M7 is done (#362).
 4. **M8.** The engine work (#344, #345, #346, #348) does not touch the screens and can run alongside M7. The current place (#347) changes the play screen, so it follows #339. The Places list (#349) and the map view (#350) need the open-book frame and the theme.
 
