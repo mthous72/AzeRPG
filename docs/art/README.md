@@ -4,22 +4,41 @@ The four original layouts are in [concepts](concepts/). The reusable WebP pieces
 
 | Asset | Placement |
 | --- | --- |
-| `desk-walnut` | Repeat in both directions behind the books. |
+| `desk-walnut` | Repeat the 512 × 512 logical-pixel tile in both directions behind the books. |
+| `cover-oxblood-closed` | Static menu book with spine, page block and bookmark. |
 | `cover-oxblood` | Transparent front cover for #338. Pivot on the left edge. Preserve the outer 50 logical pixels when resizing the cover for the portrait menu. |
 | `campaign-green`, `campaign-brown` | Transparent campaign books for #337. Preserve aspect ratio, place independently, and render the campaign labels as live text. |
 | `frame-nw/ne/sw/se` | Fixed corners, 40 × 34 logical pixels. |
 | `frame-north/south`, `frame-west/east` | Repeat horizontal and vertical edges on their long axis. Clip the final repeat to fit. |
-| `page-fill` | Repeat in both directions behind the entire frame so the feathered inner edges blend into it. Use the full frame with this fill for portrait and insert the spine for a wide spread. |
+| `page-fill` | Repeat the 256 × 256 logical-pixel parchment tile behind the frame, inset 8 logical pixels from its outer edge. |
 | `spine`, `spine-top`, `spine-bottom` | Repeat the 26 × 35 logical-pixel spine vertically. Align the fixed caps with the top and bottom borders. |
 
 For #335, reserve 40 logical pixels at the outer sides and 34 at top and bottom, then add the screen's usual content margin. In a wide spread, reserve the full 26-pixel spine and add margin on both sides of it. Verify these insets with text scaling on a tall portrait phone and a wide window.
 
 For #332, use the same WebPs in candlelight mode. Apply the theme's dark brown tint to the desk and border, use a dim parchment surface for the reading area, and check text and control contrast with the chosen theme colors.
 
-The wide source was upscaled 2× before extracting pieces. The largest sprite variants are 1080 pixels wide and were resampled from the generated atlas. Check sharpness and transitions between pieces in the Flutter compositor before release.
+For portrait, place the spine and its caps at the left edge, omit the west edge and both west corners, and start the horizontal border strips under the midpoint of the caps. Keep the right edge and right corners. Reserve 26 logical pixels for the spine before adding the content margin.
+
+## Rebuild and preview
+
+The untouched generated PNGs are in [source](source/). The generator returned smaller images than requested, so the build first prepares a working master from each one in memory: it enlarges the book and desk inputs once and corrects the texture wrap boundaries. From there it only downsamples. The masters aren't committed, because the build recreates them exactly. The slice coordinates are in `source/slices.json`.
+
+The frame pieces have a few pixels of transparent margin on their outer sides. Inset `page-fill` 8 logical pixels inside the frame's outer edge, as `preview_storybook.py` does, or a thin cream line shows around the book.
+
+Install Pillow, then run these commands from the repository root.
+
+```sh
+python tools/art/build_storybook_assets.py
+python tools/art/preview_storybook.py /tmp/m7-previews
+python tools/art/preview_texture.py client/assets/images/book/3.0x/desk-walnut.webp /tmp/m7-desk-repeat.jpg
+```
+
+To look at the working masters, run `python tools/art/prepare_storybook_masters.py /tmp/m7-masters`.
 
 ## Art credits
 
 All four concept PNGs and the source artwork for every WebP above and its density variants were generated for AzeRPG on December 10, 2026 with OpenAI Image Generation in Codex. The book and cover sprites came from a transparent sprite atlas. The desk, frame, page and spine came from the wide open-book concept. Pillow was used for cropping, mirrored tiling, resizing and WebP encoding.
+
+The replacement desk, closed oxblood book, open book and paper grain sources were generated on December 10, 2026 with OpenAI Image Generation in Codex. Pillow was used to prepare working masters, crop the pieces and encode the WebPs.
 
 Rights source: [OpenAI Terms of Use, Ownership of content](https://openai.com/policies/terms-of-use/#content). As between the user and OpenAI, the user owns the generated output to the extent permitted by law. This records the source of the project's rights and does not designate the artwork CC0.
