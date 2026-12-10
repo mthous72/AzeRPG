@@ -116,26 +116,41 @@ void main() {
       expect(e.hasSavedEdits, isTrue);
     });
 
-    test('checks the name and the role for the slot', () {
+    test('checks the name; the slot sets the role (#326)', () {
       final e = editor(slot: CharacterRole.user)..setText(CardField.name, ' ');
       expect(e.errors[CardField.name], 'Enter a character name.');
-      expect(e.roleError, 'This slot needs a player character.');
-      e
-        ..setText(CardField.name, 'Mara')
-        ..role = CharacterRole.user;
+      expect(e.role, CharacterRole.user);
+      expect(e.cardRole, CharacterRole.npc);
+      expect(e.roleChanged, isTrue);
+      expect(e.card.role, 'user');
+
+      e.setText(CardField.name, 'Mara');
       expect(e.isValid, isTrue);
+      expect(e.save(), isTrue);
+      expect(e.card.role, 'user');
     });
 
-    test('an ambiguous role starts unchosen and is resolved by choosing', () {
+    test('a card made for its slot is not marked as changed', () {
+      final e = editor(slot: CharacterRole.npc);
+      expect(e.cardRole, CharacterRole.npc);
+      expect(e.roleChanged, isFalse);
+      expect(e.isDirty, isFalse);
+      expect(e.hasEditsExcept(const {}), isFalse);
+    });
+
+    test('an ambiguous role takes the slot\'s, with no diagnostic left', () {
       final e = editor(diagnostics: [_ambiguousRole]);
-      expect(e.role, isNull);
-      expect(e.visibleRoleError, isNull);
-      expect(e.save(), isFalse);
-      expect(e.visibleRoleError, 'Choose a role for this character.');
-      e.role = CharacterRole.npc;
-      expect(e.save(), isTrue);
+      expect(e.role, CharacterRole.npc);
+      expect(e.cardRole, isNull);
+      expect(e.roleChanged, isTrue);
       expect(e.card.hasAmbiguousRole, isFalse);
+      expect(e.isDirty, isFalse);
+      expect(e.save(), isTrue);
       expect(e.card.role, 'npc');
+
+      e.replace(CharacterCard.fromJson(_cardJson(role: 'npc')));
+      expect(e.cardRole, CharacterRole.npc);
+      expect(e.roleChanged, isFalse);
     });
 
     test('warns about a missing description and NPC goals without blocking',
@@ -266,43 +281,85 @@ void main() {
 
     Finder field(String label) => find.widgetWithText(TextField, label);
 
-    Finder roleSegment(CharacterRole role) => find.descendant(
-        of: find.byType(SegmentedButton<CharacterRole>),
-        matching: find.text(role.label));
-
     Future<void> tapText(WidgetTester tester, String text) async {
       await tester.tap(find.text(text));
       await tester.pumpAndSettle();
     }
 
     for (final slot in CharacterRole.values) {
-      testWidgets('an ambiguous card is confirmed as a ${slot.label}',
+      final other = CharacterRole.values.firstWhere((r) => r != slot);
+
+      testWidgets('an ambiguous card attaches as a ${slot.label} (#326)',
           (tester) async {
         await pumpPage(tester,
             slot: slot, card: _cardJson(diagnostics: [_ambiguousRole]));
         await import(tester);
 
+        expect(find.byType(SegmentedButton<CharacterRole>), findsNothing);
+        expect(find.text('Role: ${slot.label}'), findsOneWidget);
+        expect(find.textContaining('This card did not say who it is for'),
+            findsOneWidget);
         expect(
             find.text(
                 'Role is missing or ambiguous; confirm the selected role.'),
-            findsOneWidget);
-        await tapText(tester, 'Attach character');
-        expect(find.text('Choose a role for this character.'), findsOneWidget);
-        expect(saved, isEmpty);
+            findsNothing);
 
-        final other = CharacterRole.values.firstWhere((r) => r != slot);
-        await tester.tap(roleSegment(other));
-        await tester.pumpAndSettle();
-        expect(find.text('This slot needs a ${slot.label.toLowerCase()}.'),
-            findsOneWidget);
-
-        await tester.tap(roleSegment(slot));
-        await tester.pumpAndSettle();
         await tapText(tester, 'Attach character');
         expect(saved.single['role'], slot.wire);
         expect(find.byType(CharacterSetupPage), findsNothing);
       });
+
+      testWidgets('a card made as a ${other.label} attaches as a ${slot.label}',
+          (tester) async {
+        await pumpPage(tester, slot: slot, card: _cardJson(role: other.wire));
+        await import(tester);
+
+        expect(find.text('Role: ${slot.label}'), findsOneWidget);
+        expect(find.byKey(const Key('character-role-note')), findsOneWidget);
+        expect(
+            tester
+                .widget<Text>(find.byKey(const Key('character-role-note')))
+                .data,
+            slot == CharacterRole.user
+                ? 'This card was made as a primary NPC; it will be used as '
+                    'a player character.'
+                : 'This card was made as a player character; it will be '
+                    'used as a primary NPC.');
+
+        await tapText(tester, 'Attach character');
+        expect(saved.single['role'], slot.wire);
+      });
     }
+
+    testWidgets('a card made for its slot shows no note', (tester) async {
+      await pumpPage(tester, slot: CharacterRole.npc);
+      await import(tester);
+
+      expect(find.text('Role: Primary NPC'), findsOneWidget);
+      expect(find.byKey(const Key('character-role-note')), findsNothing);
+    });
+
+    testWidgets('the cast page\'s NPCs are labelled NPC', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+          home: CharacterSetupPage(
+        campaignStore: FakeCharacterStore(card: _cardJson(role: 'user')),
+        role: CharacterRole.npc,
+        roleLabel: 'NPC',
+        pickFile: () async => PlatformFile(
+            name: 'mara.json',
+            size: 2,
+            bytes: Uint8List.fromList(utf8.encode('{}'))),
+      )));
+      await import(tester);
+
+      expect(find.text('Role: NPC'), findsOneWidget);
+      expect(
+          tester
+              .widget<Text>(find.byKey(const Key('character-role-note')))
+              .data,
+          'This card was made as a player character; it will be used as an '
+          'NPC.');
+    });
 
     testWidgets('invalid mechanics are shown by field until corrected',
         (tester) async {
