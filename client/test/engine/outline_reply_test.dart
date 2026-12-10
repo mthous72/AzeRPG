@@ -1,0 +1,315 @@
+// Reading a model's outline reply into an OutlineDraft (#232).
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const campaignId = 'c';
+
+OutlineRequest request({
+  String mode = 'guided',
+  int acts = 1,
+  int scenes = 2,
+  int beats = 2,
+}) =>
+    OutlineRequest.validate({
+      'mode': mode,
+      'brief': 'Reach the harbour before the storm.',
+      'campaign_id': campaignId,
+      'act_count': acts,
+      'scenes_per_act': scenes,
+      'beats_per_scene': beats,
+    });
+
+Map<String, dynamic> beat(String title) => {
+      'title': title,
+      'objective': 'Decide whether to trust Edrin.',
+      'player_summary': 'Edrin offers a way through the gate.',
+      'director_notes': 'Edrin is paid by the smugglers.',
+      'possible_outcomes': [
+        {
+          'label': 'Trust',
+          'player_summary': 'The gate opens.',
+          'director_notes': 'The smugglers learn of it.',
+        },
+      ],
+    };
+
+/// A reply in the contract's shape with the counts given.
+Map<String, dynamic> outline({int acts = 1, int scenes = 2, int beats = 2}) => {
+      'acts': [
+        for (var a = 1; a <= acts; a++)
+          {
+            'title': 'The Storm Road $a',
+            'purpose': 'Get to the harbour.',
+            'scenes': [
+              for (var s = 1; s <= scenes; s++)
+                {
+                  'title': 'The Gate $a.$s',
+                  'objective': 'Get past the harbour gate.',
+                  'director_notes': 'The gate closes at dusk.',
+                  'beats': [
+                    for (var b = 1; b <= beats; b++) beat('Offer $a.$s.$b'),
+                  ],
+                },
+            ],
+          },
+      ],
+      'generation_notes': ['Kept to one act.', '  ', 7],
+    };
+
+Matcher refused(String problem) => throwsA(isA<OutlineReplyError>()
+    .having((error) => error.problem, 'problem', contains(problem))
+    .having((error) => error.code, 'code', outlineInvalidReply));
+
+void main() {
+  test('a reply in the contract becomes a draft outline', () {
+    final draft = parseOutlineReply(jsonEncode(outline()), request());
+
+    expect(draft.campaignId, campaignId);
+    expect(draft.version, 1);
+    expect(draft.mode, 'guided');
+    expect(draft.brief, 'Reach the harbour before the storm.');
+    expect(draft.reviewStatus, OutlineReviewStatus.draft);
+    expect(draft.acts.single.title, 'The Storm Road 1');
+    expect([for (final scene in draft.scenes) scene.title],
+        ['The Gate 1.1', 'The Gate 1.2']);
+    expect(draft.beats, hasLength(4));
+    expect(draft.beats.first.objective, 'Decide whether to trust Edrin.');
+    expect(draft.beats.first.possibleOutcomes.single.label, 'Trust');
+    expect(draft.generationNotes, ['Kept to one act.']);
+    expect(OutlineDraft.validate(draft.json).json, draft.json);
+  });
+
+  test('the engine builds the structure: links, IDs and statuses', () {
+    final reply = outline();
+    final first = (reply['acts'] as List).first['scenes'][0]['beats'][0]
+        as Map<String, dynamic>;
+    // What a model might add is not carried over.
+    first['id'] = 'not-an-id';
+    first['status'] = 'completed';
+    first['transition_history'] = ['x'];
+
+    final draft = parseOutlineReply(jsonEncode(reply), request());
+
+    final sceneIds = [for (final scene in draft.scenes) scene.id];
+    expect(draft.acts.single.sceneIds, sceneIds);
+    final beatIds = [for (final item in draft.beats) item.id];
+    expect(beatIds.toSet(), hasLength(4));
+    expect([for (final scene in draft.scenes) ...scene.beatIds], beatIds);
+    for (final scene in draft.scenes) {
+      expect(scene.activeBeatId, scene.beatIds.first);
+    }
+    for (final item in draft.beats) {
+      expect(item.status, BeatStatus.planned);
+      expect(item.transitionHistory, isEmpty);
+    }
+  });
+
+  test('a reply wrapped in a code fence is read', () {
+    final draft = parseOutlineReply(
+        '```json\n${jsonEncode(outline())}\n```\n', request());
+
+    expect(draft.beats, hasLength(4));
+  });
+
+  test('optional text may be left out', () {
+    final reply = {
+      'acts': [
+        {
+          'title': 'One',
+          'scenes': [
+            {
+              'title': 'Gate',
+              'beats': [
+                {'title': 'Offer', 'objective': 'Choose.'},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    final draft =
+        parseOutlineReply(jsonEncode(reply), request(scenes: 1, beats: 1));
+
+    expect(draft.acts.single.purpose, '');
+    expect(draft.beats.single.playerSummary, '');
+    expect(draft.beats.single.possibleOutcomes, isEmpty);
+    expect(draft.generationNotes, isEmpty);
+  });
+
+  test('every mode keeps its mode and brief', () {
+    for (final mode in OutlineMode.values) {
+      final draft =
+          parseOutlineReply(jsonEncode(outline()), request(mode: mode));
+      expect(draft.mode, mode);
+    }
+  });
+
+  group('a reply that is refused', () {
+    test('text that is not JSON', () {
+      expect(() => parseOutlineReply('Here is your outline!', request()),
+          refused('not JSON'));
+      expect(() => parseOutlineReply('{"acts": [', request()),
+          refused('not JSON'));
+    });
+
+    test('JSON that is not an object, or has no acts', () {
+      expect(() => parseOutlineReply('[1]', request()),
+          refused('not a JSON object'));
+      expect(() => parseOutlineReply('{}', request()),
+          refused('acts of the reply is not a list'));
+      expect(() => parseOutlineReply('{"acts": ["x"]}', request()),
+          refused('acts of the reply is not a list'));
+    });
+
+    test('the wrong number of acts, scenes or beats', () {
+      expect(() => parseOutlineReply(jsonEncode(outline(acts: 2)), request()),
+          refused('the reply has 2 acts, not the 1 asked for'));
+      expect(() => parseOutlineReply(jsonEncode(outline(scenes: 3)), request()),
+          refused('an act has 3 scenes, not the 2 asked for'));
+      expect(() => parseOutlineReply(jsonEncode(outline(beats: 1)), request()),
+          refused('a scene has 1 beats, not the 2 asked for'));
+    });
+
+    test('a missing title or objective', () {
+      final reply = outline();
+      ((reply['acts'] as List).first['scenes'][0]['beats'][0] as Map)
+          .remove('objective');
+
+      expect(() => parseOutlineReply(jsonEncode(reply), request()),
+          refused('Beat has a field that is missing or not acceptable'));
+    });
+
+    test('a title that is too long', () {
+      final reply = outline();
+      (reply['acts'] as List).first['title'] = 'T' * 201;
+
+      expect(() => parseOutlineReply(jsonEncode(reply), request()),
+          refused('Act has a field'));
+    });
+
+    test('text of the wrong type', () {
+      final reply = outline();
+      (reply['acts'] as List).first['scenes'][0]['objective'] = 12;
+
+      expect(() => parseOutlineReply(jsonEncode(reply), request()),
+          refused('Scene has a field'));
+    });
+
+    test('outcomes that are not objects', () {
+      final reply = outline();
+      (reply['acts'] as List).first['scenes'][0]['beats'][0]
+          ['possible_outcomes'] = ['win'];
+
+      expect(() => parseOutlineReply(jsonEncode(reply), request()),
+          refused('possible_outcomes is not a list of objects'));
+    });
+
+    test('director notes repeated in a beat\'s player summary', () {
+      final reply = outline();
+      (reply['acts'] as List).first['scenes'][0]['beats'][1]['player_summary'] =
+          'Edrin smiles. edrin is paid by the SMUGGLERS. He waves you on.';
+
+      expect(() => parseOutlineReply(jsonEncode(reply), request()),
+          refused('the player summary of a beat repeats its director notes'));
+    });
+
+    test('director notes repeated in an outcome\'s player summary', () {
+      final reply = outline();
+      final outcome = (reply['acts'] as List).first['scenes'][0]['beats'][0]
+          ['possible_outcomes'][0] as Map<String, dynamic>;
+      outcome['player_summary'] = 'The smugglers learn of it.';
+
+      expect(
+          () => parseOutlineReply(jsonEncode(reply), request()),
+          refused('the player summary of a possible outcome repeats its '
+              'director notes'));
+    });
+
+    test('the error never quotes the reply', () {
+      final reply = outline();
+      (reply['acts'] as List).first['title'] = 'SECRET-${'T' * 300}';
+
+      try {
+        parseOutlineReply(jsonEncode(reply), request());
+        fail('not refused');
+      } on OutlineReplyError catch (error) {
+        expect(error.message, isNot(contains('SECRET')));
+        expect(error.problem, isNot(contains('SECRET')));
+        expect(error.toString(), isNot(contains('SECRET')));
+      }
+    });
+  });
+
+  test('a request without a campaign is a caller error', () {
+    final noCampaign =
+        OutlineRequest.validate({'mode': 'guided', 'brief': 'Reach it.'});
+
+    expect(() => parseOutlineReply(jsonEncode(outline()), noCampaign),
+        throwsA(isA<InvalidInputError>()));
+  });
+
+  test('the generator accepts what the model provider returns', () async {
+    final campaign = Campaign.validate({
+      'id': campaignId,
+      'title': 'Ash Coast',
+      'user_character_id': 'u',
+      'primary_npc_id': 'n',
+    });
+    String? sent;
+    final provider = ModelOutlineProvider((prompt, _) async {
+      sent = prompt;
+      return jsonEncode(outline());
+    });
+
+    final draft = await OutlineGenerator(provider).generate(
+        campaign,
+        OutlineRequest.validate({
+          'mode': 'surprise_me',
+          'brief': 'Reach the harbour before the storm.',
+          'scenes_per_act': 2,
+          'beats_per_scene': 2,
+        }));
+
+    expect(draft.campaignId, campaignId);
+    expect(draft.mode, 'surprise_me');
+    expect(sent, contains('Brief: Reach the harbour before the storm.'));
+    expect(sent, contains('Acts: 1; scenes per act: 2; beats per scene: 2'));
+  });
+
+  group('what the model is asked for', () {
+    final campaign = Campaign.validate({
+      'id': campaignId,
+      'title': 'Ash Coast',
+      'user_character_id': 'u',
+      'primary_npc_id': 'n',
+    });
+
+    test('the system prompt holds the contract', () {
+      expect(outlineSystemPrompt(campaign), outlineInstructions);
+      expect(outlineInstructions, contains(outlineOutputContract));
+      expect(outlineOutputContract, contains('"director_notes"'));
+    });
+
+    test('content boundaries are part of the system prompt', () {
+      final bounded = campaign.copyWith({
+        'prompt_settings': {'content_boundaries': 'No gore.'},
+      });
+
+      expect(outlineSystemPrompt(bounded), endsWith('[safety]\nNo gore.'));
+    });
+
+    test('a larger outline is given more output tokens', () {
+      final small = outlineOutputTokens(request(scenes: 1, beats: 1));
+      final usual = outlineOutputTokens(request(scenes: 2, beats: 3));
+      final largest =
+          outlineOutputTokens(request(acts: 6, scenes: 8, beats: 12));
+
+      expect(small, lessThan(usual));
+      expect(usual, greaterThan(1500));
+      expect(largest, 32768);
+    });
+  });
+}

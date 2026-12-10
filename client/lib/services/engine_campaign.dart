@@ -1,0 +1,72 @@
+import '../engine/engine.dart';
+import 'campaign_prompt_settings.dart' as device;
+import 'engine_state_store.dart';
+import 'json_coerce.dart';
+import 'local_database.dart';
+
+/// The stored campaign [campaignId] as the engine reads it, with its
+/// primary NPC's state, or null when it is not in [database].
+///
+/// The stored row is the device's own shape, so only the fields the engine
+/// knows are passed on. Throws an [EngineValueError] or a [TypeError] when
+/// the row or the stored state is not in a form the engine can read.
+Future<Campaign?> loadEngineCampaign(
+  LocalDatabaseApi database,
+  String campaignId, {
+  EngineEnv env = const EngineEnv(),
+}) async {
+  final row = await database.get('campaigns', campaignId);
+  if (row == null) return null;
+  final npcId = row['primary_npc_id'];
+  final state = npcId is String && npcId.isNotEmpty
+      ? await EngineStateStore(database).npcState(campaignId, npcId)
+      : null;
+  return Campaign.validate({
+    'id': campaignId,
+    'title': engineTitle(row['title'], 'Untitled campaign'),
+    'premise': row['premise'] is String ? row['premise'] : '',
+    'user_character_id': row['user_character_id'],
+    'primary_npc_id': npcId,
+    if (state != null) 'primary_npc_state': state.json,
+    'prompt_settings': enginePromptSettings(row['prompt_settings']),
+  }, env);
+}
+
+/// [value] as a name the engine accepts: trimmed, at most 200 characters,
+/// and [fallback] when it is empty.
+String engineTitle(Object? value, String fallback) {
+  final text = jsonText(value);
+  if (text.isEmpty) return fallback;
+  return text.length <= 200 ? text : text.substring(0, 200);
+}
+
+/// A campaign's stored prompt settings as the engine's
+/// `CampaignPromptSettings` JSON.
+///
+/// The player's text, content boundaries included, is passed on unchanged.
+/// A model setting outside the engine's limits is left unset, so the turn
+/// uses the default instead of failing.
+Map<String, dynamic> enginePromptSettings(Object? stored) {
+  final settings = device.CampaignPromptSettings.fromJson(jsonMap(stored));
+  final model = settings.modelSettings;
+  final name = model.model?.trim();
+  final temperature = model.temperature;
+  final tokens = model.maxOutputTokens;
+  return {
+    ...settings.toJson(),
+    'model_settings': {
+      'model': name == null || name.isEmpty || name.length > 200 ? null : name,
+      'temperature': temperature != null &&
+              temperature >= device.minTemperature &&
+              temperature <= device.maxTemperature
+          ? temperature
+          : null,
+      'max_output_tokens': tokens != null &&
+              tokens >= device.minOutputTokens &&
+              tokens <= device.maxOutputTokensLimit
+          ? tokens
+          : null,
+    },
+    'prompt_version': settings.promptVersion < 1 ? 1 : settings.promptVersion,
+  };
+}

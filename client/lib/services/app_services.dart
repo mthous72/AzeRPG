@@ -7,6 +7,7 @@ import 'character_generator.dart';
 import 'local_cache.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
+import 'outlines/outline_service.dart';
 import 'portable/campaign_porter.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
@@ -100,6 +101,17 @@ class AppServices {
         settings: settingsRepository,
         timeout: timeouts.request,
       ),
+  };
+
+  /// Generates outlines for campaigns kept on this device; null when
+  /// they live on the backend or there is no local storage.
+  late final OutlineService? outlineService = switch (campaignStorage) {
+    final database? => OutlineService(
+        database: database,
+        mode: mode,
+        openRouter: openRouterClient,
+      ),
+    null => null,
   };
 
   /// Exports and imports campaigns kept on this device; null when they
