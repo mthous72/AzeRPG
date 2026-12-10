@@ -24,6 +24,7 @@ export 'src/py_json.dart' show pyJsonDecode;
 export 'src/py_random.dart';
 export 'src/rules.dart';
 export 'src/schema.dart';
+export 'src/stall.dart';
 export 'src/timestamp.dart';
 export 'src/turn_history.dart';
 export 'src/turn_output.dart';
