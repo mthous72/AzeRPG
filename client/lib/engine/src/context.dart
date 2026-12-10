@@ -2,6 +2,7 @@
 /// `campaign_context.py` and the prompt types of `providers/protocol.py`.
 library;
 
+import 'campaign_facts.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outline_progress.dart';
@@ -222,6 +223,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// With [beatProgress], a turn whose [beat] is active also asks the model
 /// to say when the beat is finished (see `advanceOutline`). The backend's
 /// prompt has no such part, so it is off unless asked for.
+///
+/// With [campaignFacts], the model is also told how to propose campaign
+/// facts (see `applyFactProposals`), and [knownFacts], the facts the
+/// player may know (see `knownFactsText`), ends the scene context. Both
+/// are the device's own, like [beatProgress].
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -230,6 +236,8 @@ LoadedCampaignContext loadCampaignContext({
   Scene? scene,
   Beat? beat,
   bool beatProgress = false,
+  bool campaignFacts = false,
+  String knownFacts = '',
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -243,11 +251,15 @@ LoadedCampaignContext loadCampaignContext({
   final sceneContext = [
     if (scene != null) 'Scene: ${scene.title}\nObjective: ${scene.objective}',
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
+    if (knownFacts.isNotEmpty) knownFacts,
   ].join('\n');
   final instructions = ProtectedInstructions(
-    engine: beatProgress && beat?.status == BeatStatus.active
-        ? '$engineInstructions\n\n$beatProgressContract'
-        : engineInstructions,
+    engine: [
+      engineInstructions,
+      if (beatProgress && beat?.status == BeatStatus.active)
+        beatProgressContract,
+      if (campaignFacts) campaignFactsContract,
+    ].join('\n\n'),
     sx5: sx5Instructions,
     rules: rulesInstructions,
     safety: campaign.promptSettings.contentBoundaries,

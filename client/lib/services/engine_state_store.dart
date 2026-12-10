@@ -2,8 +2,9 @@ import '../engine/engine.dart';
 import 'local_database.dart';
 
 /// A campaign's engine state in the local database: its outlines, each
-/// NPC's state, each character's mechanical state and the journal
-/// (schema v4, [EngineTables]).
+/// NPC's state, each character's mechanical state, the journal (schema v4)
+/// and its memories, relationships and world facts (schema v5), in
+/// [EngineTables].
 ///
 /// What is read is validated, as the backend validates what it loads, so a
 /// number stored as `0` is read as `0.0` and a stored row that no longer
@@ -45,6 +46,13 @@ class EngineStateStore {
         table: EngineTables.journalEntries,
         id: entry.id,
         payload: entry.json,
+      );
+
+  /// The row of a campaign fact: the fact itself.
+  static LocalRow campaignFactRow(CampaignFact fact) => (
+        table: EngineTables.campaignFacts,
+        id: fact.rowId,
+        payload: fact.toJson(),
       );
 
   static LocalRow _stateRow(String table, String campaignId, String characterId,
@@ -131,6 +139,34 @@ class EngineStateStore {
       });
   }
 
+  Future<void> saveCampaignFact(CampaignFact fact) =>
+      _put(campaignFactRow(fact));
+
+  /// A campaign's memories, relationships and world facts, in the order of
+  /// their row IDs. A row that cannot be read is left out: facts add to
+  /// play, so one damaged row does not stop it.
+  Future<List<CampaignFact>> campaignFacts(String campaignId,
+      {EngineEnv env = const EngineEnv()}) async {
+    final rows = [
+      ...await _database.listCampaignItems(
+          EngineTables.campaignFacts, campaignId),
+    ]..sort((a, b) => '${a['id']}'.compareTo('${b['id']}'));
+    return [
+      for (final row in rows)
+        if (_fact(row, env) case final fact?) fact,
+    ];
+  }
+
+  static CampaignFact? _fact(Map<String, dynamic> row, EngineEnv env) {
+    try {
+      return CampaignFact.read(row, env);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   /// The engine state to keep in a snapshot taken now. [pending] are rows
   /// about to be written with the snapshot; each replaces the stored row
   /// with its ID.
@@ -162,6 +198,7 @@ class EngineStateStore {
           : accepted.last,
       npcStates: await rows(EngineTables.npcStates),
       mechanicalStates: await rows(EngineTables.mechanicalStates),
+      campaignFacts: await rows(EngineTables.campaignFacts),
     );
   }
 }

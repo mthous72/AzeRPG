@@ -1,3 +1,4 @@
+import 'package:azerpg_client/services/local_database_io.dart' as native;
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_recap.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
@@ -50,10 +51,11 @@ void main() {
       client.streamTurn(campaignId: campaignId, playerInput: input).toList();
 
   group('schema', () {
-    test('a fresh database is at version 4 with a recaps table', () async {
+    test('a fresh database is at the current version with a recaps table',
+        () async {
       final database = await LocalDatabase.open();
 
-      expect(await userVersion(), 4);
+      expect(await userVersion(), native.LocalDatabase.schemaVersion);
       await LocalRecapRepository(database)
           .save('c', const StoredRecap(summary: 'S', throughSequence: 1));
       expect((await LocalRecapRepository(database).read('c'))?.summary, 'S');
@@ -91,7 +93,7 @@ void main() {
 
       final database = await LocalDatabase.open();
 
-      expect(await userVersion(), 4);
+      expect(await userVersion(), native.LocalDatabase.schemaVersion);
       final turns = await LocalTurnRepository(database).listForCampaign('c');
       expect(turns.single['narration'], 'A quiet road.');
       // The first request builds the recap from the old turns and stores it.

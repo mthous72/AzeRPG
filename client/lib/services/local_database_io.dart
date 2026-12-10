@@ -57,6 +57,11 @@ class LocalDatabase implements LocalDatabaseApi {
             // earlier version has no engine state until it is next played.
             await _createEngineTables(db);
           }
+          if (oldVersion < 5) {
+            // Version 5 adds campaign facts, empty. The other engine tables
+            // are already there, so only the missing one is made.
+            await _createEngineTables(db);
+          }
         }, onOpen: (db) async {
           final result = await db.rawQuery('PRAGMA integrity_check');
           if (result.isEmpty || result.first.values.first != 'ok') {
@@ -78,8 +83,9 @@ class LocalDatabase implements LocalDatabaseApi {
   }
 
   /// The schema version. 2 added snapshots; 3 added recaps; 4 added the
-  /// engine's state: outlines, NPC state, mechanical state and the journal.
-  static const schemaVersion = 4;
+  /// engine's state: outlines, NPC state, mechanical state and the journal;
+  /// 5 added campaign facts.
+  static const schemaVersion = 5;
 
   /// The tables a campaign's rows are deleted from when it is replaced.
   static const _campaignTables = [
@@ -277,7 +283,8 @@ class LocalDatabase implements LocalDatabaseApi {
           whereArgs: [campaignId, state.outlineVersion]);
       for (final table in [
         EngineTables.npcStates,
-        EngineTables.mechanicalStates
+        EngineTables.mechanicalStates,
+        EngineTables.campaignFacts,
       ]) {
         await txn
             .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
@@ -286,6 +293,7 @@ class LocalDatabase implements LocalDatabaseApi {
         (EngineTables.outlines, state.outlines),
         (EngineTables.npcStates, state.npcStates),
         (EngineTables.mechanicalStates, state.mechanicalStates),
+        (EngineTables.campaignFacts, state.campaignFacts),
       ]) {
         for (final row in rows) {
           await txn.insert(table, _row(row['id'] as String, row),

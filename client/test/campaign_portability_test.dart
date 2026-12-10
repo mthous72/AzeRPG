@@ -75,8 +75,9 @@ Future<void> seedCampaign(LocalDatabaseApi db, String id,
 
 /// Gives campaign [id], as [seedCampaign] saved it, engine state: two
 /// outline versions, state for its NPC that names its first turn, hit
-/// points for its player character and a journal entry for each turn. The
-/// snapshot of the last turn keeps the state.
+/// points for its player character, a journal entry for each turn and two
+/// campaign facts that name the NPC, the player character and the first
+/// turn. The snapshot of the last turn keeps the state.
 Future<void> seedEngineState(LocalDatabaseApi db, String id,
     {int turns = 2,
     String prefix = 't',
@@ -112,6 +113,27 @@ Future<void> seedEngineState(LocalDatabaseApi db, String id,
       '$id-pc',
       engine.MechanicalState.validate(
           {'hit_points_current': 7, 'hit_points_maximum': 10}));
+  await store.saveCampaignFact(engine.CampaignFact.memory(
+      id,
+      '$id-npc',
+      engine.Memory.validate({
+        'id': _uuid(901),
+        'content': 'Mara paid the ferryman.',
+        'visibility': 'player',
+        'source_turn_id': '$id-${prefix}1',
+        'created_at': '2026-12-01T00:00:01Z',
+      })));
+  await store.saveCampaignFact(engine.CampaignFact.relationship(
+      id,
+      engine.Relationship.validate({
+        'id': _uuid(902),
+        'subject_id': '$id-npc',
+        'object_id': '$id-pc',
+        'value': 0.4,
+        'label': 'owes a favour',
+        'visibility': 'player',
+        'updated_at': '2026-12-01T00:00:01Z',
+      })));
   for (var i = turns; i >= 1; i--) {
     await store.saveJournalEntry(engine.JournalEntry.validate({
       // Unique to the campaign, as IDs the engine makes are.
@@ -153,6 +175,7 @@ Future<Map<String, dynamic>> engineStateOf(LocalDatabaseApi db, String id,
     'npc': (await store.npcState(id, npc))?.json,
     'mechanical': (await store.mechanicalState(id, pc))?.json,
     'journal': [for (final e in await store.journal(id)) e.json],
+    'facts': [for (final f in await store.campaignFacts(id)) f.toJson()],
   };
 }
 
@@ -242,8 +265,8 @@ void main() {
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
-      expect(document['format_version'], 2);
-      expect(document['database_schema'], 4);
+      expect(document['format_version'], 3);
+      expect(document['database_schema'], 5);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
           document['checksum'], CampaignBundle.checksumOf(document['content']));
@@ -336,7 +359,7 @@ void main() {
       await expectRefused(utf8.encode('not json'), contains('damaged'));
       await expectRefused(utf8.encode('{"format":"other"}'),
           contains('not an AzeRPG campaign export'));
-      await expectRefused(fileWith(contentOf(await exportPhone()), version: 3),
+      await expectRefused(fileWith(contentOf(await exportPhone()), version: 4),
           contains('newer version of AzeRPG'));
       await expectRefused(
           utf8.encode('{"format":"azerpg-campaign-bundle","format_version":1}'),
@@ -519,8 +542,15 @@ void main() {
       final state =
           ((content['campaigns'] as List).single as Map)['engine_state'] as Map;
 
-      expect(state.keys,
-          ['journal_entries', 'mechanical_states', 'npc_states', 'outlines']);
+      expect(state.keys, [
+        'campaign_facts',
+        'journal_entries',
+        'mechanical_states',
+        'npc_states',
+        'outlines'
+      ]);
+      expect([for (final row in state['campaign_facts']) row['kind']],
+          ['memory', 'relationship']);
       expect([for (final row in state['outlines']) row['version']], [1, 2]);
       expect([for (final row in state['journal_entries']) row['title']],
           ['Entry 1', 'Entry 2']);
@@ -540,6 +570,7 @@ void main() {
         'npc_states': <Object>[],
         'mechanical_states': <Object>[],
         'journal_entries': <Object>[],
+        'campaign_facts': <Object>[],
       });
     });
 
@@ -582,6 +613,10 @@ void main() {
       expect(state['npc']['goals'], ['Guard the marsh']);
       expect(state['npc']['memories'][0]['source_turn_id'], turnIds[0]);
       expect(state['mechanical'], source['mechanical']);
+      final facts = (state['facts'] as List).cast<Map<String, dynamic>>();
+      expect([for (final f in facts) f['owner_id']], [npc, npc]);
+      expect(facts[0]['record']['source_turn_id'], turnIds[0]);
+      expect(facts[1]['record']['object_id'], pc);
       final journal = (state['journal'] as List).cast<Map<String, dynamic>>();
       expect([for (final e in journal) e['turn_id']], turnIds);
       expect([for (final e in journal) e['campaign_id']], [id, id]);
@@ -603,6 +638,7 @@ void main() {
           (await desktop.listCampaignItems('snapshots', id)).last);
       expect(kept.npcStates.single['id'], '$id:$npc');
       expect(kept.outline!['id'], '$id:2');
+      expect(kept.campaignFacts, hasLength(2));
 
       // The device's campaign and its rows are untouched.
       final original = jsonDecode(before) as Map<String, dynamic>;
@@ -659,6 +695,27 @@ void main() {
           choices: {'c1': ImportChoice.merge});
 
       expect(jsonEncode(desktop.tables), before);
+    });
+
+    test('a format 2 export imports with no campaign facts', () async {
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+      (campaign['engine_state'] as Map).remove('campaign_facts');
+      for (final snapshot in campaign['snapshots'] as List) {
+        ((snapshot as Map)['state'] as Map?)?.remove('campaign_facts');
+      }
+
+      await importTo(desktop, fileWith(content, version: 2));
+
+      expect(desktop.tables[EngineTables.campaignFacts], isNull);
+      expect((await stateOf(desktop, 'c1'))['npc'],
+          (await stateOf(phone, 'c1'))['npc']);
+      // Restoring to a snapshot from before campaign facts leaves none.
+      await EngineStateStore(desktop).saveCampaignFact(
+          (await EngineStateStore(phone).campaignFacts('c1')).first);
+      await desktop.restoreCampaignTo('c1', 2);
+      expect(await desktop.listCampaignItems(EngineTables.campaignFacts, 'c1'),
+          isEmpty);
     });
 
     test('a format 1 export imports with no engine state', () async {
@@ -750,6 +807,26 @@ void main() {
           () => expectRefused(
               (state) => state['journal_entries'][0]['turn_id'] = 'c1-t9',
               'a journal entry of a turn it does not have'));
+      test(
+          'a campaign fact the engine cannot read',
+          () => expectRefused(
+              (state) => state['campaign_facts'][0]['record']['content'] = '',
+              'campaign facts that cannot be read'));
+      test(
+          'a campaign fact of an unknown kind',
+          () => expectRefused(
+              (state) => state['campaign_facts'][0]['kind'] = 'rumour',
+              'campaign facts that cannot be read'));
+      test(
+          'a campaign fact under another ID',
+          () => expectRefused(
+              (state) => state['campaign_facts'][0]['id'] = 'c1:other',
+              'campaign facts that cannot be read'));
+      test(
+          'a relationship whose owner is not its subject',
+          () => expectRefused(
+              (state) => state['campaign_facts'][1]['owner_id'] = 'c1-pc',
+              'campaign facts that cannot be read'));
     });
   });
 
@@ -818,6 +895,7 @@ void main() {
           await engineStateOf(database, 'c1', pc: 'c1-pc', npc: 'c1-npc');
       expect((await copied())['outlines'], hasLength(2));
       expect((await copied())['journal'], hasLength(2));
+      expect((await copied())['facts'], hasLength(2));
       expect((await copied())['mechanical'], original['mechanical']);
 
       // Turn 1's snapshot is from before engine state: restoring to it
@@ -825,6 +903,7 @@ void main() {
       await database.restoreCampaignTo(id, 1);
       expect((await copied())['outlines'], isEmpty);
       expect((await copied())['npc'], isNull);
+      expect((await copied())['facts'], isEmpty);
       expect((await copied())['journal'], hasLength(1));
       expect(await engineStateOf(database, 'c1', pc: 'c1-pc', npc: 'c1-npc'),
           original);
