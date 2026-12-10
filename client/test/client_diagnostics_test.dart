@@ -1,19 +1,18 @@
 // Client turn diagnostics: correlated, categorised and free of content (#94).
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'support/app_storage.dart';
-import 'support/sse.dart';
 import 'support/turn_stream.dart';
 import 'support/fakes.dart';
 
@@ -44,26 +43,32 @@ class _Records {
   }
 }
 
-http.StreamedResponse _response(String body,
-        {int status = 200, String? requestId = 'server-req-1'}) =>
-    http.StreamedResponse(Stream.value(utf8.encode(body)), status,
-        headers: {if (requestId != null) 'x-request-id': requestId});
+/// Plays each turn with the next of [turns].
+class _Scripted implements TurnProvider {
+  _Scripted(this.turns);
 
-/// A turn stream of [events], with the backend's request ID.
-http.StreamedResponse _events(List<String> events,
-        {String? requestId = 'server-req-1'}) =>
-    sseResponse(events,
-        headers: {if (requestId != null) 'x-request-id': requestId});
+  final List<Stream<TurnEvent> Function(TurnTrace trace)> turns;
+  var _next = 0;
 
-TurnStreamClient _backend(_Records logs, http.Client httpClient,
-        {Duration idleTimeout = const Duration(seconds: 40)}) =>
-    TurnStreamClient(
-      baseUrl: 'http://localhost:8000',
-      httpClient: httpClient,
-      logger: logs.logger,
-      keyStore: InMemorySecureKeyStore()..writeOpenRouterKey(_key),
-      timeouts: NetworkTimeouts(turnIdle: idleTimeout),
-    );
+  @override
+  Stream<TurnEvent> stream(TurnTrace trace,
+          {required String campaignId,
+          required String playerInput,
+          String? turnId}) =>
+      turns[_next++](trace);
+
+  @override
+  Future<List<TurnRecord>> loadTurns(String campaignId) async => const [];
+
+  @override
+  Future<CurrentScene?> loadScene(String campaignId) async => null;
+
+  @override
+  Future<List<String>> loadStatus(String campaignId) async => const [];
+
+  @override
+  Future<String> loadRecap(String campaignId) async => '';
+}
 
 Stream<String> _turn(TurnStreamClient client, {String? turnId}) => client
     .streamTurn(campaignId: _campaignId, playerInput: _input, turnId: turnId);
@@ -72,174 +77,40 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useIsolatedAppStorage();
 
-  group('backend mode', () {
-    test('a completed turn logs its request ID, status and chunks', () async {
+  group('turn logging', () {
+    test('a completed turn logs its mode, outcome and chunks', () async {
       final logs = _Records();
-      String? sentId;
-      final client = _backend(logs, MockClient.streaming((request, _) async {
-        sentId = request.headers['X-Request-ID'];
-        return _events([
-          turnText('The $_narration '),
-          turnText('is calm.'),
-          turnComplete('t-1'),
-        ], requestId: sentId);
-      }));
+      final client = TurnStreamClient.withProvider(
+          _Scripted([
+            (_) => Stream.fromIterable(const [
+                  TurnEvent.narration(_narration),
+                  TurnEvent.narration('More.'),
+                ]),
+          ]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
 
-      final narration = await _turn(client).join();
+      await _turn(client).drain<void>();
 
-      expect(narration, 'The $_narration is calm.');
       final event = logs.turn;
-      expect(event['level'], 'info');
-      expect(event['logger'], 'azerpg.client');
-      expect(event['request_id'], sentId);
-      expect(sentId, matches(RegExp(r'^[a-z0-9]+-[a-z0-9]+$')));
-      expect(event['provider_mode'], 'backend');
-      expect(event['operation'], 'turn');
+      expect(event['provider_mode'], 'direct');
       expect(event['outcome'], 'ok');
-      expect(event['category'], isNull);
-      expect(event['http_status'], 200);
-      expect(event['attempt'], 1);
-      expect(event['retry'], isFalse);
       expect(event['chunks'], 2);
-      expect(event['duration_ms'], isA<int>());
+      expect(event['attempt'], 1);
+      expect(event['retry'], false);
       logs.expectNoContent();
-    });
-
-    test('a backend error keeps its code for operators and its safe message',
-        () async {
-      final logs = _Records();
-      final client = _backend(
-          logs,
-          MockClient.streaming((_, __) async => _events([
-                'event: error\ndata: ${jsonEncode({
-                      'error': 'OpenRouter returned HTTP 429',
-                      'code': 'provider_rate_limited',
-                    })}'
-              ])));
-
-      await expectLater(
-        _turn(client).drain<void>(),
-        throwsA(isA<TurnStreamException>()
-            .having((e) => e.message, 'message', 'OpenRouter returned HTTP 429')
-            .having((e) => e.code, 'code', 'provider_rate_limited')
-            .having((e) => e.requestId, 'requestId', 'server-req-1')),
-      );
-      final event = logs.turn;
-      expect(event['level'], 'warning');
-      expect(event['outcome'], 'error');
-      expect(event['category'], 'provider_rate_limited');
-      expect(event['request_id'], 'server-req-1');
-    });
-
-    test('an untrusted error code is replaced', () async {
-      final logs = _Records();
-      final client = _backend(
-          logs,
-          MockClient.streaming((_, __) async => _events([
-                'event: error\ndata: ${jsonEncode({
-                      'error': 'Failed',
-                      'code': 'Bad Code $_key',
-                    })}'
-              ])));
-
-      await expectLater(
-          _turn(client).drain<void>(), throwsA(isA<TurnStreamException>()));
-      expect(logs.turn['category'], 'server_reported_error');
-      logs.expectNoContent();
-    });
-
-    test('HTTP failures are categorised with their status', () async {
-      for (final (status, category) in [
-        (401, 'server_key_required'),
-        (404, 'campaign_not_found'),
-        (409, 'turn_conflict'),
-        (503, 'server_unavailable'),
-        (500, 'server_error'),
-      ]) {
-        final logs = _Records();
-        final client = _backend(
-            logs,
-            MockClient.streaming((_, __) async =>
-                _response('{"detail": "$_narration"}', status: status)));
-
-        await expectLater(
-          _turn(client).drain<void>(),
-          throwsA(isA<TurnStreamException>()
-              .having((e) => e.httpStatus, 'httpStatus', status)
-              .having(
-                  (e) => e.message, 'message', isNot(contains(_narration)))),
-        );
-        expect(logs.turn['category'], category);
-        expect(logs.turn['http_status'], status);
-      }
-    });
-
-    test('an unreachable server is categorised', () async {
-      final logs = _Records();
-      final client = _backend(
-          logs,
-          MockClient.streaming(
-              (_, __) async => throw const SocketException('refused')));
-
-      await expectLater(
-          _turn(client).drain<void>(), throwsA(isA<TurnStreamException>()));
-      expect(logs.turn['category'], 'server_unreachable');
-      expect(logs.turn['http_status'], isNull);
-    });
-
-    test('a malformed stream is categorised without quoting it', () async {
-      final logs = _Records();
-      final client = _backend(
-          logs,
-          MockClient.streaming((_, __) async =>
-              _response('data: {"text": "$_narration" broken\n\n')));
-
-      await expectLater(
-        _turn(client).drain<void>(),
-        throwsA(isA<TurnStreamException>()
-            .having((e) => e.code, 'code', 'stream_malformed')
-            .having((e) => e.message, 'message', isNot(contains(_narration)))),
-      );
-      expect(logs.turn['category'], 'stream_malformed');
-      logs.expectNoContent();
-    });
-
-    test('a stream that ends early is a disconnection', () async {
-      final logs = _Records();
-      final client = _backend(logs,
-          MockClient.streaming((_, __) async => _events([turnText('Half')])));
-
-      await expectLater(
-          _turn(client).drain<void>(), throwsA(isA<TurnStreamException>()));
-      expect(logs.turn['category'], 'stream_disconnected');
-      expect(logs.turn['chunks'], 1);
-    });
-
-    test('a stalled stream is logged as a timeout', () async {
-      final logs = _Records();
-      final body = StreamController<List<int>>();
-      final client = _backend(
-          logs,
-          MockClient.streaming(
-              (_, __) async => http.StreamedResponse(body.stream, 200)),
-          idleTimeout: const Duration(milliseconds: 20));
-
-      await expectLater(
-          _turn(client).drain<void>(), throwsA(isA<TimeoutException>()));
-      expect(logs.turn['outcome'], 'timeout');
-      expect(logs.turn['category'], 'stream_idle_timeout');
-      await body.close();
     });
 
     test('a retry of the same turn is counted', () async {
       final logs = _Records();
-      var calls = 0;
-      final client = _backend(logs, MockClient.streaming((_, __) async {
-        calls++;
-        return calls == 1
-            ? _response('', status: 503)
-            : _events([turnText('Done.'), turnComplete('t-1')]);
-      }));
+      final client = TurnStreamClient.withProvider(
+          _Scripted([
+            (_) => Stream.error(const TurnStreamException('Busy.',
+                code: 'openrouter_unavailable', httpStatus: 503)),
+            (_) => Stream.value(const TurnEvent.narration('Done.')),
+          ]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
 
       await expectLater(_turn(client, turnId: 't-1').drain<void>(),
           throwsA(isA<TurnStreamException>()));
@@ -249,20 +120,22 @@ void main() {
       expect([for (final e in events) e['attempt']], [1, 2]);
       expect([for (final e in events) e['retry']], [false, true]);
       expect([for (final e in events) e['outcome']], ['error', 'ok']);
+      expect(events.first['category'], 'openrouter_unavailable');
+      expect(events.first['http_status'], 503);
     });
 
     test('cancelling a turn is logged as cancelled', () async {
       final logs = _Records();
-      final body = StreamController<List<int>>();
-      final client = _backend(
-          logs,
-          MockClient.streaming(
-              (_, __) async => http.StreamedResponse(body.stream, 200)));
+      final body = StreamController<TurnEvent>();
+      final client = TurnStreamClient.withProvider(
+          _Scripted([(_) => body.stream]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
       final firstChunk = Completer<void>();
       final subscription = _turn(client).listen((_) {
         if (!firstChunk.isCompleted) firstChunk.complete();
       });
-      body.add(utf8.encode(sseBody([turnText('Partial')])));
+      body.add(const TurnEvent.narration('Partial'));
       await firstChunk.future;
 
       await subscription.cancel();
@@ -283,7 +156,6 @@ void main() {
     Future<String> campaign() => seedLocalCampaign(database);
 
     TurnStreamClient direct(_Records logs, int status) => TurnStreamClient(
-          baseUrl: '',
           mode: ProviderMode.direct,
           localDatabase: database,
           logger: logs.logger,

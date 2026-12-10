@@ -31,6 +31,15 @@ class OpenRouterException implements Exception {
   String toString() => 'OpenRouterException: $message';
 }
 
+/// The OpenRouter API the app talks to. Set at build time with
+/// `--dart-define=AZERPG_OPENROUTER_BASE_URL=<url>` only for a smoke run
+/// against a fake (see docs/operations/release-recovery-smoke.md): the
+/// player's key goes there.
+const configuredOpenRouterBaseUrl = String.fromEnvironment(
+  'AZERPG_OPENROUTER_BASE_URL',
+  defaultValue: 'https://openrouter.ai/api/v1',
+);
+
 class OpenRouterClient {
   OpenRouterClient({
     required SecureKeyStore keyStore,

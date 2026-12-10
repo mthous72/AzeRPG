@@ -6,7 +6,7 @@ AzeRPG is an Android-first, AI-directed tabletop roleplaying app. A Flutter clie
 
 The client plays complete campaigns with local storage on Android and desktop, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend is retired; it stays in the repository until it is removed (#304).
 
-GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK, Linux and web builds.
+GitHub Actions is turned off for now. Run the checks under [Development and testing](#development-and-testing) locally before merging. The workflows in `.github/workflows/` still describe the full CI gate, including the Android APK and the Linux and desktop builds.
 
 ## Download
 
@@ -16,10 +16,9 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 
 **Play**
 
-- Three provider modes:
+- Two provider modes:
   - **offline:** local, deterministic, no network;
-  - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes;
-  - **backend:** the web build's mode, being removed with the web build (#303).
+  - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes.
 - Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
 - Resume a campaign with its history and recap, and restore it to an earlier snapshot.
 - Campaign outlines of acts, scenes and beats: generate one from a brief (written by a model in direct mode), edit its beats, and approve it. The approved outline's current scene and beat guide each turn and show on the play screen.
@@ -77,14 +76,6 @@ Android APKs are published on the [Releases page](https://github.com/mthous72/Az
 
 ## Development and testing
 
-### Demo
-
-Start a credential-free mock backend and the Flutter web client in backend mode:
-
-```bash
-./scripts/run_demo.sh
-```
-
 ### Backend
 
 ```bash
@@ -110,8 +101,7 @@ flutter pub get
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
-flutter build web --release
-flutter run -d chrome --dart-define=AZERPG_PROVIDER_MODE=backend --dart-define=AZERPG_API_URL=http://localhost:8000
+flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux, -d macos, or an Android device
 ```
 
 Run `flutter pub get` before `dart format`: the format check depends on the SDK version in `pubspec.yaml`.
@@ -122,11 +112,10 @@ The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=
 |---|---|---|---|
 | `offline` (default) | The local database | Deterministic local generation; no network | Android, desktop |
 | `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device | Android, desktop |
-| `backend` | The backend at `AZERPG_API_URL` | The backend. A stored key is sent with each turn, only over HTTPS or to a server on the same machine | Web only |
 
 In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used.
 
-Browsers have no local database, so the web build supports `backend` mode only. The Android and desktop apps have no `backend` mode: built with it, they show a screen that says so and do not start. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
+Every build keeps its campaigns on the device ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)); any other mode name is read as `offline`. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
 
 Play a campaign from **New campaign** or **Resume campaign** on the home screen.
 

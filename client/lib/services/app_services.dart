@@ -4,7 +4,6 @@ import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/content_limits_service.dart';
 import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
-import 'campaigns/http_campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
 import 'crash/crash_reports.dart';
@@ -25,12 +24,11 @@ import 'turn_stream_client.dart';
 ///
 /// Every page gets its clients from here instead of building its own, so they
 /// share one HTTP client and one key store, and the provider mode is decided
-/// in one place.
+/// in one place. Every build keeps its campaigns in [database] (ADR-010).
 class AppServices {
   AppServices({
     required this.mode,
-    this.localDatabase,
-    this.baseUrl = configuredApiUrl,
+    required this.database,
     SecureKeyStore? keyStore,
     http.Client? httpClient,
     this.timeouts = NetworkTimeouts.standard,
@@ -38,19 +36,17 @@ class AppServices {
         _ownsHttpClient = httpClient == null,
         httpClient = httpClient ?? http.Client();
 
-  /// The services for the mode and server this build was configured with.
-  factory AppServices.configured({LocalDatabase? localDatabase}) => AppServices(
+  /// The services for the mode this build was configured with.
+  factory AppServices.configured({required LocalDatabaseApi database}) =>
+      AppServices(
         mode: ProviderMode.parse(configuredProviderMode),
-        localDatabase: localDatabase,
+        database: database,
       );
 
   final ProviderMode mode;
 
-  /// The app's database, or null when the build has none (the web build).
-  final LocalDatabase? localDatabase;
-
-  /// The AzeRPG backend, used in backend mode.
-  final String baseUrl;
+  /// The app's database: campaigns, characters, turns and settings.
+  final LocalDatabaseApi database;
 
   /// Where the OpenRouter key is kept.
   final SecureKeyStore keyStore;
@@ -62,33 +58,18 @@ class AppServices {
   final http.Client httpClient;
   final bool _ownsHttpClient;
 
-  /// The database campaigns, characters and turns are stored in, or null when
-  /// they live on the backend.
-  LocalDatabase? get campaignStorage =>
-      mode.storesLocally ? localDatabase : null;
+  /// The app's settings, such as the default campaign settings.
+  late final SettingsRepository settingsRepository =
+      LocalSettingsRepository(database);
 
-  /// Offline and direct modes need local storage, which the web build lacks.
-  bool get storageUnavailable => mode.storesLocally && localDatabase == null;
-
-  /// Default campaign settings stay on the device in every mode, so backend
-  /// campaigns get them too. Null when the build has no local storage.
-  late final SettingsRepository? settingsRepository = switch (localDatabase) {
-    final database? => LocalSettingsRepository(database),
-    null => null,
-  };
-
-  /// The default settings new campaigns copy, or null when the build has
-  /// no local storage.
-  late final DefaultPromptSettingsStore? defaultPromptSettings =
-      switch (settingsRepository) {
-    final settings? => DefaultPromptSettingsStore(settings),
-    null => null,
-  };
+  /// The default settings new campaigns copy.
+  late final DefaultPromptSettingsStore defaultPromptSettings =
+      DefaultPromptSettingsStore(settingsRepository);
 
   /// The campaign list, conversation history and pending turns kept for
-  /// offline use: in the database, or secure storage on the web build.
+  /// offline use, in the database.
   late final LocalCacheStore cache =
-      LocalCacheStore.forDevice(database: localDatabase);
+      LocalCacheStore.forDevice(database: database);
 
   /// The crash reports kept on the device, in [cache]. They are never sent.
   late final CrashReportStore crashReports = CrashReportStore(cache);
@@ -97,87 +78,50 @@ class AppServices {
   /// and character generation.
   late final OpenRouterClient openRouterClient = OpenRouterClient(
     keyStore: keyStore,
+    baseUrl: configuredOpenRouterBaseUrl,
     httpClient: httpClient,
     timeout: timeouts.openRouter,
   );
 
-  /// The local store in offline and direct modes, the backend otherwise.
-  late final CampaignStore campaignStore = switch (campaignStorage) {
-    final database? =>
-      LocalCampaignStore.fromDatabase(database, settings: settingsRepository),
-    null => HttpCampaignStore(
-        baseUrl: baseUrl,
-        httpClient: httpClient,
-        settings: settingsRepository,
-        timeout: timeouts.request,
-      ),
-  };
+  /// The campaigns, characters and snapshots on this device.
+  late final CampaignStore campaignStore =
+      LocalCampaignStore.fromDatabase(database, settings: settingsRepository);
 
-  /// Generates outlines for campaigns kept on this device; null when
-  /// they live on the backend or there is no local storage.
-  late final OutlineService? outlineService = switch (campaignStorage) {
-    final database? => OutlineService(
-        database: database,
-        mode: mode,
-        openRouter: openRouterClient,
-      ),
-    null => null,
-  };
+  /// Generates and edits campaign outlines.
+  late final OutlineService outlineService = OutlineService(
+    database: database,
+    mode: mode,
+    openRouter: openRouterClient,
+  );
 
-  /// Reads the primary NPC's state for campaigns kept on this device;
-  /// null when they live on the backend or there is no local storage.
-  late final NpcStateService? npcStateService = switch (campaignStorage) {
-    final database? => NpcStateService(database),
-    null => null,
-  };
+  /// Reads the primary NPC's state.
+  late final NpcStateService npcStateService = NpcStateService(database);
 
-  /// Reads and changes the other NPCs of campaigns kept on this device;
-  /// null when they live on the backend or there is no local storage.
-  /// Each campaign's play style, in offline and direct mode. Null when
-  /// campaigns live on the backend, which has none.
-  late final PlayStyleService? playStyleService = switch (campaignStorage) {
-    final database? => PlayStyleService(database),
-    null => null,
-  };
+  /// Each campaign's play style.
+  late final PlayStyleService playStyleService = PlayStyleService(database);
 
-  /// Each campaign's structured content limits, in offline and direct mode.
-  /// Null when campaigns live on the backend, which has none.
-  late final ContentLimitsService? contentLimitsService =
-      switch (campaignStorage) {
-    final database? => ContentLimitsService(database),
-    null => null,
-  };
+  /// Each campaign's structured content limits.
+  late final ContentLimitsService contentLimitsService =
+      ContentLimitsService(database);
 
-  late final CampaignCastService? campaignCastService =
-      switch (campaignStorage) {
-    final database? => CampaignCastService(database,
-        characters: campaignStore,
-        generator: characterGenerator,
-        repairer: cardRepairer),
-    null => null,
-  };
+  /// Reads and changes each campaign's other NPCs.
+  late final CampaignCastService campaignCastService = CampaignCastService(
+      database,
+      characters: campaignStore,
+      generator: characterGenerator,
+      repairer: cardRepairer);
 
-  /// Reads the journal of campaigns kept on this device; null when they
-  /// live on the backend or there is no local storage.
-  late final JournalService? journalService = switch (campaignStorage) {
-    final database? => JournalService(database),
-    null => null,
-  };
+  /// Reads each campaign's journal.
+  late final JournalService journalService = JournalService(database);
 
-  /// Exports and imports campaigns kept on this device; null when they
-  /// live on the backend or there is no local storage.
-  late final CampaignPorter? campaignPorter = switch (campaignStorage) {
-    final database? => CampaignPorter(database),
-    null => null,
-  };
+  /// Exports and imports campaigns.
+  late final CampaignPorter campaignPorter = CampaignPorter(database);
 
   late final TurnStreamClient turnStream = TurnStreamClient(
     narrativeChecks: true,
-    baseUrl: baseUrl,
     httpClient: httpClient,
     mode: mode,
-    keyStore: keyStore,
-    localDatabase: campaignStorage,
+    localDatabase: database,
     openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,
     timeouts: timeouts,
   );
@@ -190,8 +134,7 @@ class AppServices {
           : OpenRouterCharacterGenerator(openRouterClient);
 
   /// Card repair with a language model, like [characterGenerator]: null in
-  /// offline mode, and asked directly with the stored key in the other
-  /// modes, since the client reads cards itself.
+  /// offline mode, and asked directly with the stored key in direct mode.
   late final CardRepairer? cardRepairer = mode == ProviderMode.offline
       ? null
       : OpenRouterCardRepairer(openRouterClient);

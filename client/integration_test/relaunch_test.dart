@@ -31,8 +31,8 @@ void main() {
     useSmokeDirectory();
     final database = await LocalDatabase.open();
     final api = LocalCampaignStore.fromDatabase(database);
-    final turns = TurnStreamClient(
-        baseUrl: '', mode: ProviderMode.offline, localDatabase: database);
+    final turns =
+        TurnStreamClient(mode: ProviderMode.offline, localDatabase: database);
 
     // 5. Resume the campaign saved by the first launch.
     await tester.pumpWidget(AzeRpgApp(localDatabase: database));

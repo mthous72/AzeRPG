@@ -190,7 +190,7 @@ class FakeTurnProvider implements TurnProvider {
   FakeTurnProvider({
     List<TurnRecord>? turns,
     this.recap = '',
-    this.mode = ProviderMode.backend,
+    this.mode = ProviderMode.direct,
   }) : turns = turns ?? [];
 
   List<TurnRecord> turns;

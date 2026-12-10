@@ -4,12 +4,10 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
-import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
-import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -217,15 +215,6 @@ void main() {
       final messages = sent['messages'] as List;
       expect((messages.first as Map)['content'], cardRepairInstructions);
       expect((messages.last as Map)['content'], contains('"name":"Mara"'));
-    });
-
-    test('is offered in every mode but offline', () {
-      AppServices services(ProviderMode mode) =>
-          AppServices(mode: mode, keyStore: InMemorySecureKeyStore());
-
-      expect(services(ProviderMode.offline).cardRepairer, isNull);
-      expect(services(ProviderMode.direct).cardRepairer, isNotNull);
-      expect(services(ProviderMode.backend).cardRepairer, isNotNull);
     });
   });
 

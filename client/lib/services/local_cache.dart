@@ -7,16 +7,11 @@ import 'local_database.dart';
 
 /// Small values the app keeps on the device so it can show something while
 /// offline: the campaign list, conversation history and a pending turn. None
-/// of it is secret, so it lives in the local database. Secure storage is used
-/// only where there is no database (the web build).
+/// of it is secret, so it lives in the local database.
 abstract interface class LocalCacheStore {
-  /// The cache on [database], or on [storage] (the platform's secure storage
-  /// by default) when there is no database.
-  factory LocalCacheStore.forDevice(
-      {LocalDatabase? database, FlutterSecureStorage? storage}) {
-    if (database != null) return DatabaseCacheStore(database);
-    return SecureStorageCacheStore(storage ?? const FlutterSecureStorage());
-  }
+  /// The cache on [database].
+  factory LocalCacheStore.forDevice({required LocalDatabaseApi database}) =>
+      DatabaseCacheStore(database);
 
   Future<String?> read(String key);
 
@@ -27,7 +22,7 @@ abstract interface class LocalCacheStore {
 class DatabaseCacheStore implements LocalCacheStore {
   DatabaseCacheStore(this._database);
 
-  final LocalDatabase _database;
+  final LocalDatabaseApi _database;
 
   @override
   Future<String?> read(String key) => _database.getSetting<String>(key);
@@ -37,7 +32,9 @@ class DatabaseCacheStore implements LocalCacheStore {
       _database.putSetting(key, value);
 }
 
-/// Keeps cached values in secure storage, for builds without a database.
+/// Keeps cached values in secure storage. The app keeps its cache in the
+/// database ([DatabaseCacheStore]); this one keeps a cache in memory-backed
+/// storage for tests and tools.
 class SecureStorageCacheStore implements LocalCacheStore {
   SecureStorageCacheStore(this._storage);
 

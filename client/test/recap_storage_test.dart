@@ -42,7 +42,6 @@ void main() {
 
   TurnStreamClient offlineClient(LocalDatabase database, {int seed = 7}) =>
       TurnStreamClient(
-          baseUrl: '',
           mode: ProviderMode.offline,
           localDatabase: database,
           offlineSeed: seed);

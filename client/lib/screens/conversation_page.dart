@@ -42,16 +42,13 @@ class ConversationPage extends StatefulWidget {
   /// this device, which hides it.
   final CampaignCastService? cast;
 
-  /// Changes the campaign's play style. Null hides the button, as in the
-  /// web build.
+  /// Changes the campaign's play style. Null hides the button.
   final PlayStyleService? playStyle;
 
-  /// Changes the campaign's content limits. Null hides the button, as in
-  /// the web build.
+  /// Changes the campaign's content limits. Null hides the button.
   final ContentLimitsService? contentLimits;
 
-  /// Opens the campaign's outline. Null when outlines are not kept on
-  /// this device (backend mode and the web build), which hides it.
+  /// Opens the campaign's outline. Null hides it.
   final OutlineService? outlines;
 
   /// Opens what the player may know of the primary NPC. Null when NPC

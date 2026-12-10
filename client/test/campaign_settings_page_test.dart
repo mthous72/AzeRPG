@@ -1,12 +1,7 @@
-import 'dart:convert';
-
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
-import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 
 import 'support/fakes.dart';
 
@@ -136,41 +131,6 @@ void main() {
     final saved =
         campaigns.saved.single['prompt_settings'] as Map<String, dynamic>;
     expect(CampaignPromptSettings.fromJson(saved).storyTone, 'Grim');
-  });
-
-  test('backend campaigns send the saved defaults as prompt_settings',
-      () async {
-    Map<String, dynamic>? body;
-    final client = HttpCampaignStore(
-      baseUrl: 'http://test',
-      settings: MemorySettingsRepository()
-        ..values[defaultCampaignPromptSettingsKey] =
-            const CampaignPromptSettings(worldRules: 'Magic costs blood')
-                .toJson(),
-      httpClient: MockClient((request) async {
-        body = jsonDecode(request.body) as Map<String, dynamic>;
-        return http.Response(
-          jsonEncode({'id': 'c1', 'title': 'Ash Coast'}),
-          201,
-        );
-      }),
-    );
-
-    await client.createCampaign(
-      title: 'Ash Coast',
-      premise: '',
-      userCharacterId: 'user',
-      primaryNpcId: 'npc',
-    );
-
-    final sent = body!['prompt_settings'] as Map<String, dynamic>;
-    expect(sent['world_rules'], 'Magic costs blood');
-    // Unset model settings are sent as null: the server's settings apply.
-    expect(sent['model_settings'], {
-      'model': null,
-      'temperature': null,
-      'max_output_tokens': null,
-    });
   });
 
   test('settings saved before #159 keep meaning "use the default"', () async {

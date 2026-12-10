@@ -2,12 +2,8 @@
 import 'dart:async';
 
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
-import 'package:azerpg_client/services/campaigns/http_campaign_store.dart';
 import 'package:azerpg_client/services/json_http.dart';
-import 'package:azerpg_client/services/network_timeouts.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
-import 'package:azerpg_client/services/turns/backend_turn_provider.dart';
-import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -72,75 +68,6 @@ void main() {
         throwsException,
       );
       expect(seen?.statusCode, 409);
-    });
-  });
-
-  group('HttpCampaignStore', () {
-    test('an unreadable body is a CampaignApiException', () async {
-      for (final body in ['not json', '{"id": 1}', '[1]', '[{"id": 1}]']) {
-        final store = HttpCampaignStore(
-            baseUrl: 'http://test', httpClient: _answer(body));
-        await expectLater(
-          store.listCampaigns(),
-          throwsA(isA<CampaignApiException>().having((error) => error.message,
-              'message', 'The campaign server sent an unreadable reply')),
-          reason: body,
-        );
-      }
-    });
-
-    test('any send error is a CampaignApiException', () async {
-      final store = HttpCampaignStore(
-        baseUrl: 'http://test',
-        httpClient: MockClient((_) async => throw StateError('broken')),
-      );
-      await expectLater(
-          store.listSnapshots('c1'), throwsA(isA<CampaignApiException>()));
-    });
-  });
-
-  group('BackendTurnProvider loads', () {
-    BackendTurnProvider provider(http.Client client) => BackendTurnProvider(
-          baseUrl: 'http://test',
-          httpClient: client,
-          timeouts: const NetworkTimeouts(
-            request: Duration(milliseconds: 10),
-            recap: Duration(milliseconds: 10),
-          ),
-        );
-
-    Matcher failsWith(String code, String message) =>
-        throwsA(isA<TurnStreamException>()
-            .having((error) => error.code, 'code', code)
-            .having((error) => error.message, 'message', message));
-
-    test('turns and the recap read the body', () async {
-      final turns = await provider(_answer('[{"id": "t1"}]')).loadTurns('c1');
-      expect(turns.map((turn) => turn.id), ['t1']);
-      expect(await provider(_answer('{"summary": "So far."}')).loadRecap('c1'),
-          'So far.');
-    });
-
-    test('a timeout or a dropped connection is a TurnStreamException',
-        () async {
-      await expectLater(
-          provider(_never).loadTurns('c1'),
-          failsWith(
-              'server_timeout', 'The campaign server did not respond in time'));
-      await expectLater(
-          provider(MockClient((_) async => throw http.ClientException('x')))
-              .loadRecap('c1'),
-          failsWith(
-              'server_unreachable', 'Unable to reach the campaign server'));
-    });
-
-    test('an error status or unreadable body keeps the load message', () async {
-      await expectLater(provider(_answer('{}', 500)).loadTurns('c1'),
-          failsWith('server_error', 'Unable to reload the campaign'));
-      await expectLater(provider(_answer('{"turns": []}')).loadTurns('c1'),
-          failsWith('response_malformed', 'Unable to reload the campaign'));
-      await expectLater(provider(_answer('{"summary": 3}')).loadRecap('c1'),
-          failsWith('response_malformed', 'Unable to load the recap'));
     });
   });
 

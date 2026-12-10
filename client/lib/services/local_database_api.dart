@@ -1,5 +1,5 @@
-/// What every local database offers, so the native database and the web
-/// stub cannot drift apart.
+/// What every local database offers: the app's database, and the
+/// in-memory one the tests use.
 abstract interface class LocalDatabaseApi {
   Future<void> close();
 

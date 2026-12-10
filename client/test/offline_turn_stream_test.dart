@@ -18,7 +18,6 @@ void main() {
     final campaignId = 'offline-test-${DateTime.now().microsecondsSinceEpoch}';
     await saveCampaignRows(database, campaignId);
     final client = TurnStreamClient(
-      baseUrl: '',
       mode: ProviderMode.offline,
       localDatabase: database,
       offlineSeed: 42,
@@ -50,7 +49,6 @@ void main() {
     final campaignId = 'replay-test-${DateTime.now().microsecondsSinceEpoch}';
     await saveCampaignRows(database, campaignId);
     final client = TurnStreamClient(
-      baseUrl: '',
       mode: ProviderMode.offline,
       localDatabase: database,
       offlineSeed: 3,
@@ -84,7 +82,6 @@ void main() {
     final campaignId = 'restore-test-${DateTime.now().microsecondsSinceEpoch}';
     await saveCampaignRows(database, campaignId);
     final client = TurnStreamClient(
-      baseUrl: '',
       mode: ProviderMode.offline,
       localDatabase: database,
       offlineSeed: 7,

@@ -6,12 +6,10 @@ import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
-import 'package:azerpg_client/services/network_timeouts.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
-import 'package:azerpg_client/services/turns/backend_turn_provider.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
@@ -189,16 +187,6 @@ void main() {
 
       expect(scene, isNotNull);
       expect(scene!.pacing, isNull);
-    });
-
-    test('the backend offers none', () async {
-      expect(
-          await BackendTurnProvider(
-            baseUrl: 'http://backend.test',
-            httpClient: MockClient((_) async => throw StateError('no call')),
-            timeouts: NetworkTimeouts.standard,
-          ).loadScene(campaignId),
-          isNull);
     });
   });
 

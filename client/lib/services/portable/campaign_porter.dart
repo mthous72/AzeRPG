@@ -102,7 +102,7 @@ class CampaignPorter {
   final String Function() _newId;
 
   /// The local database schema a bundle records. Kept in step with
-  /// LocalDatabase.schemaVersion (which the web build does not have).
+  /// LocalDatabase.schemaVersion.
   static const databaseSchema = 5;
 
   /// A bundle of the campaigns with [campaignIds], in that order, with their

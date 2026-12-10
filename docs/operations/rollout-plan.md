@@ -10,8 +10,7 @@ Use separate configuration and data stores for each environment. AzeRPG does not
 
 Before milestone exit, run `./scripts/first_session_smoke.sh` and confirm the `first-session-smoke`
 CI artifact. The deterministic mock path verifies character setup, campaign creation, one streamed
-turn, persistence, and reloadable history. For a local browser demo, run `./scripts/run_demo.sh`;
-Chrome is the supported pre-Android target. This gate uses no production credentials and does not
+turn, persistence, and reloadable history. This gate uses no production credentials and does not
 require an Android build.
 
 Native clients use OS-backed secure storage. Android uses Android Keystore-backed storage. Desktop uses the platform credential vault where available. Web storage is explicitly labeled lower security and must not claim hardware-backed protection.
