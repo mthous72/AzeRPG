@@ -11,7 +11,10 @@ request.
 separate worktree (-BuildRoot), so this checkout is not touched and uncommitted changes are
 not built:
 
-  - Windows: flutter build windows --release, then the desktop integration tests.
+  - Windows: flutter build windows --release, with the Visual C++ runtime DLLs copied into
+    the release folder, then the desktop integration tests. The folder is zipped, and
+    tools/windows_installer.iss builds an installer from it with Inno Setup 6. The installer
+    is skipped when Inno Setup is not found, unless -RequireInstaller is set.
   - Android: flutter build apk --release.
   - Linux: flutter build linux --release, inside WSL. Skipped when WSL cannot start, unless
     -RequireLinux is set.
@@ -39,6 +42,9 @@ param(
     [string]$BuildRoot = 'C:\azerpg-build',
     [string]$WslDistro = '',
     [switch]$RequireLinux,
+    # ISCC.exe; found on the PATH or in Inno Setup 6's install folders when not given.
+    [string]$InnoSetup = '',
+    [switch]$RequireInstaller,
     # Set by the pre-push hook: skips the gate when this exact tree already passed it.
     [switch]$FromHook
 )
@@ -171,11 +177,44 @@ if ($Release -and -not $script:failed) {
 
     Push-Location $client
     try {
+        $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
         Invoke-Step 'Windows release build' {
             Invoke-Native flutter build windows --release
+            # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
+            # starts on a PC that does not have it installed.
+            foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+                Copy-Item (Join-Path $env:WINDIR "System32\$dll") $windowsRelease -Force
+            }
             $zip = Join-Path $artifacts "azerpg-windows-$short.zip"
-            Compress-Archive -Path 'build\windows\x64\runner\Release\*' -DestinationPath $zip -Force
+            Compress-Archive -Path "$windowsRelease\*" -DestinationPath $zip -Force
             $zip
+        }
+        $iscc = $InnoSetup
+        if (-not $iscc) {
+            $iscc = @(
+                (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+                "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+                "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+                "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+            ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+        }
+        if ($iscc) {
+            Invoke-Step 'Windows installer' {
+                $version = (Select-String -Path 'pubspec.yaml' -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
+                $name = "azerpg-windows-setup-$short"
+                Invoke-Native $iscc /Q "/DSourceDir=$windowsRelease" "/DAppVersion=$version" "/DOutputDir=$artifacts" "/DOutputName=$name" (Join-Path $PSScriptRoot 'windows_installer.iss')
+                Join-Path $artifacts "$name.exe"
+            }
+        }
+        else {
+            $why = 'Inno Setup 6 was not found; install it or pass -InnoSetup <path to ISCC.exe>'
+            if ($RequireInstaller) {
+                Invoke-Step 'Windows installer' { throw $why }
+            }
+            else {
+                Write-Host "`n==> Windows installer: skipped. $why." -ForegroundColor Yellow
+                Add-Result 'Windows installer' 'skip' 0 $why
+            }
         }
         Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows }
         Invoke-Step 'Android release APK' {

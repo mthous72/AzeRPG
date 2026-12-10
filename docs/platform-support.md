@@ -578,11 +578,30 @@ Prerequisites:
 
 SQLite on desktop comes from `sqflite_common_ffi`. Windows loads `sqlite3.dll` if one is beside
 the app or on the path and otherwise the `winsqlite3.dll` built into Windows 10 and 11, so the
-release folder needs no extra DLL.
+release folder needs no extra DLL for SQLite. It does need the Visual C++ runtime
+(`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`): `tools/check.ps1 -Release` copies
+them into the release folder, so the zip and the installer start on a PC without it.
 
 Generated projects use Flutter's default organization, so the app-support folder is
 `%APPDATA%\com.example\azerpg_client` on Windows. Choosing a real `--org` later moves that folder, so existing desktop data
 would need migrating.
+
+### Windows installer
+
+`tools/check.ps1 -Release` builds `azerpg-windows-setup-<commit>.exe` from the release folder
+with [Inno Setup 6](https://jrsoftware.org/isinfo.php) and `tools/windows_installer.iss`, beside
+the zip. Without Inno Setup the step is skipped with a warning (`-RequireInstaller` makes it a
+failure, and `-InnoSetup <path to ISCC.exe>` points at a copy that is not installed).
+
+- It installs for the current user, with no admin rights, into
+  `%LOCALAPPDATA%\Programs\AzeRPG`, and adds a Start menu shortcut and, if chosen, a desktop
+  shortcut. The app is listed in Windows' installed apps, where it is uninstalled.
+- The app version is `version` in `client/pubspec.yaml`. Any installer, newer or older, installs
+  over the installed copy: that is how a rollback reinstalls the previous build.
+- Uninstalling removes the program, never the player's data in the app-support folder.
+- The installer is not code-signed, so Windows SmartScreen warns about an unknown publisher:
+  choose **More info**, then **Run anyway**.
+- `/VERYSILENT` installs without questions, and `/DIR=<folder>` installs elsewhere.
 
 ### Desktop offline smoke
 
