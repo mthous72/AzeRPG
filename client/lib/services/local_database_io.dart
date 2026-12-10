@@ -62,6 +62,11 @@ class LocalDatabase implements LocalDatabaseApi {
             // are already there, so only the missing one is made.
             await _createEngineTables(db);
           }
+        }, onDowngrade: (db, storedVersion, _) {
+          // A newer build wrote this database. Opening it would lower its
+          // version and let this build save rows without the fields it does
+          // not know, so it is refused and left as it is (#311).
+          throw LocalDatabaseNewerException(storedVersion);
         }, onOpen: (db) async {
           final result = await db.rawQuery('PRAGMA integrity_check');
           if (result.isEmpty || result.first.values.first != 'ok') {
@@ -329,6 +334,19 @@ class LocalDatabase implements LocalDatabaseApi {
 }
 
 /// The local database file failed its integrity check.
+/// The database was written by a newer build: its stored version is above
+/// [LocalDatabase.schemaVersion]. It is not opened and not changed.
+class LocalDatabaseNewerException implements Exception {
+  const LocalDatabaseNewerException(this.storedVersion);
+
+  /// The schema version the database was written at.
+  final int storedVersion;
+
+  @override
+  String toString() => 'Local database is at schema version $storedVersion, '
+      'newer than ${LocalDatabase.schemaVersion}';
+}
+
 class LocalDatabaseCorruptException implements Exception {
   const LocalDatabaseCorruptException();
 

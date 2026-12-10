@@ -33,7 +33,8 @@ Future<void> startApp() async {
     localDatabase = await LocalDatabase.open();
   } catch (error) {
     debugPrint('local database failed to open: $error');
-    runApp(StartupErrorApp(onRetry: startApp));
+    runApp(StartupErrorApp(
+        onRetry: startApp, newerData: error is LocalDatabaseNewerException));
     return;
   }
   final services = AppServices.configured(database: localDatabase);
@@ -45,9 +46,22 @@ Future<void> startApp() async {
 
 /// Shown when local storage cannot be opened at startup.
 class StartupErrorApp extends StatelessWidget {
-  const StartupErrorApp({required this.onRetry, super.key});
+  const StartupErrorApp(
+      {required this.onRetry, this.newerData = false, super.key});
 
   final Future<void> Function() onRetry;
+
+  /// The saved data was written by a newer version of the app, which this
+  /// one must not open.
+  final bool newerData;
+
+  static const _message = 'AzeRPG could not open its saved data. Close other '
+      'copies of AzeRPG, check that the app can write to its data folder, '
+      'then try again. Your saved data has not been changed.';
+
+  static const _newerMessage = 'Your saved data comes from a newer version '
+      'of AzeRPG, and this version cannot open it safely. Install the newer '
+      'version again to keep playing. Your saved data has not been changed.';
 
   @override
   Widget build(BuildContext context) {
@@ -62,12 +76,9 @@ class StartupErrorApp extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'AzeRPG could not open its saved data. Close other copies '
-                  'of AzeRPG, check that the app can write to its data '
-                  'folder, then try again. Your saved data has not been '
-                  'changed.',
-                  key: Key('startup-error'),
+                Text(
+                  newerData ? _newerMessage : _message,
+                  key: const Key('startup-error'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
