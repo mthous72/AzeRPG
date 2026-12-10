@@ -7,6 +7,7 @@ import 'character_generator.dart';
 import 'local_cache.dart';
 import 'local_database.dart';
 import 'openrouter_client.dart';
+import 'npc_state/npc_state_service.dart';
 import 'outlines/outline_service.dart';
 import 'portable/campaign_porter.dart';
 import 'provider_mode.dart';
@@ -111,6 +112,13 @@ class AppServices {
         mode: mode,
         openRouter: openRouterClient,
       ),
+    null => null,
+  };
+
+  /// Reads the primary NPC's state for campaigns kept on this device;
+  /// null when they live on the backend or there is no local storage.
+  late final NpcStateService? npcStateService = switch (campaignStorage) {
+    final database? => NpcStateService(database),
     null => null,
   };
 

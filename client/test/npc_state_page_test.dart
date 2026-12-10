@@ -1,0 +1,405 @@
+// The NPC state screen (#242): what the player may know of the primary
+// NPC, read from the local database, with director-only parts left out.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/npc_state_page.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/npc_state/npc_state_service.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+const npcId = 'npc-c';
+
+/// A state with something of every kind, public and not.
+NpcState fullState() => NpcState.validate({
+      'character_id': npcId,
+      'goals': ['Keep the gate shut'],
+      'knowledge': ['The tide turns at dusk'],
+      'emotions': {'trust': 0.5, 'fear': -0.25},
+      'relationships': {'Ari': 0.4},
+      'relationship_records': [
+        {
+          'subject_id': npcId,
+          'object_id': 'user-c',
+          'value': -0.6,
+          'label': 'Rival of the pilot',
+          'visibility': 'player',
+        },
+        {
+          'subject_id': npcId,
+          'object_id': 'user-c',
+          'value': 0.2,
+          'visibility': 'player',
+        },
+        {
+          'subject_id': npcId,
+          'object_id': 'user-c',
+          'value': 0.9,
+          'label': 'Secretly Ari\'s uncle',
+          'visibility': 'director',
+        },
+      ],
+      'world_facts': [
+        {'statement': 'The harbour chain is down.', 'visibility': 'player'},
+        {'statement': 'The lighthouse is a trap.', 'visibility': 'director'},
+        {
+          'statement': 'The ledger is forged.',
+          'visibility': 'player',
+          'status': 'private',
+        },
+      ],
+      'private_notes': ['Plans to sell the key'],
+      'memories': [
+        {'content': 'Ari asked about the gate.', 'visibility': 'player'},
+        {'content': 'Took a bribe last winter.', 'visibility': 'director'},
+      ],
+    });
+
+const hidden = [
+  'uncle',
+  'lighthouse',
+  'ledger',
+  'sell the key',
+  'bribe',
+];
+
+void main() {
+  late MemoryDatabase database;
+  late EngineStateStore state;
+  late NpcStateService service;
+
+  setUp(() async {
+    database = MemoryDatabase();
+    state = EngineStateStore(database);
+    service = NpcStateService(database);
+    await saveCampaignRows(database, campaignId);
+  });
+
+  Matcher failsWith(String code) => throwsA(
+      isA<NpcStateException>().having((error) => error.code, 'code', code));
+
+  group('service', () {
+    test('an NPC nothing has happened to has an empty state', () async {
+      final view = await service.load(campaignId);
+
+      expect(view.name, 'Edrin');
+      expect(view.isEmpty, isTrue);
+    });
+
+    test('gives what the player may know, and nothing else', () async {
+      await state.saveNpcState(campaignId, fullState());
+
+      final view = await service.load(campaignId);
+
+      expect(view.isEmpty, isFalse);
+      expect(view.goals, ['Keep the gate shut']);
+      expect(view.knowledge, ['The tide turns at dusk']);
+      expect(view.emotions, [
+        (name: 'fear', value: -0.25),
+        (name: 'trust', value: 0.5),
+      ]);
+      expect(view.relationships, [
+        (name: 'Ari', value: 0.4),
+        (name: 'Rival of the pilot', value: -0.6),
+        (name: NpcStateView.unnamedRelationship, value: 0.2),
+      ]);
+      expect(view.memories, ['Ari asked about the gate.']);
+      expect(view.worldFacts, ['The harbour chain is down.']);
+    });
+
+    test('a state with only director parts is empty to the player', () async {
+      await state.saveNpcState(
+          campaignId,
+          NpcState.validate({
+            'character_id': npcId,
+            'private_notes': ['Plans to sell the key'],
+            'memories': [
+              {'content': 'Took a bribe.', 'visibility': 'director'},
+            ],
+          }));
+
+      expect((await service.load(campaignId)).isEmpty, isTrue);
+    });
+
+    test('reads the state as it is now each time', () async {
+      expect((await service.load(campaignId)).goals, isEmpty);
+
+      await state.saveNpcState(
+          campaignId,
+          NpcState.validate({
+            'character_id': npcId,
+            'goals': ['Wait']
+          }));
+
+      expect((await service.load(campaignId)).goals, ['Wait']);
+    });
+
+    test('an NPC with no name, or no character, still has a name to show',
+        () async {
+      await database.put('characters', npcId, {'id': npcId, 'name': '  '});
+      expect((await service.load(campaignId)).name, NpcStateService.unnamedNpc);
+
+      database.tables['characters']!.remove(npcId);
+      expect((await service.load(campaignId)).name, NpcStateService.unnamedNpc);
+    });
+
+    test('does not show another campaign\'s NPC', () async {
+      await saveCampaignRows(database, 'other');
+      await state.saveNpcState(
+          'other',
+          NpcState.validate({
+            'character_id': 'npc-other',
+            'goals': ['Leave'],
+          }));
+
+      expect((await service.load(campaignId)).isEmpty, isTrue);
+    });
+
+    test('a campaign that is not on the device is reported', () async {
+      await expectLater(service.load('missing'),
+          failsWith(NpcStateException.campaignNotFound));
+    });
+
+    test('a campaign with no NPC, or an unreadable state, is reported',
+        () async {
+      await database.put(EngineTables.npcStates, '$campaignId:$npcId', {
+        'id': '$campaignId:$npcId',
+        'campaign_id': campaignId,
+        'character_id': npcId,
+        'state': {'character_id': npcId, 'goals': 'not a list'},
+      });
+      await expectLater(service.load(campaignId),
+          failsWith(NpcStateException.campaignInvalid));
+
+      await saveCampaignRows(database, campaignId,
+          campaign: {'primary_npc_id': null});
+      await expectLater(service.load(campaignId),
+          failsWith(NpcStateException.campaignInvalid));
+    });
+  });
+
+  test('scores are shown signed, to two places', () {
+    expect(NpcStatePage.score(0.5), '+0.50');
+    expect(NpcStatePage.score(-0.25), '-0.25');
+    expect(NpcStatePage.score(1), '+1.00');
+    expect(NpcStatePage.score(0), '0.00');
+    expect(NpcStatePage.score(-0.001), '0.00');
+  });
+
+  group('screen', () {
+    Future<void> open(WidgetTester tester, {NpcStateService? from}) async {
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        home: NpcStatePage(campaignId: campaignId, npcState: from ?? service),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Finder within(String key, String text) => find.descendant(
+        of: find.byKey(Key(key)), matching: find.textContaining(text));
+
+    testWidgets('shows each part of the state the player may know',
+        (tester) async {
+      await state.saveNpcState(campaignId, fullState());
+
+      await open(tester);
+
+      expect(
+          tester.widget<Text>(find.byKey(const Key('npc-name'))).data, 'Edrin');
+      expect(find.byKey(const Key('npc-empty')), findsNothing);
+      expect(within('npc-goals', 'Keep the gate shut'), findsOneWidget);
+      expect(within('npc-knowledge', 'The tide turns at dusk'), findsOneWidget);
+      expect(within('npc-emotions', 'trust: +0.50'), findsOneWidget);
+      expect(within('npc-emotions', 'fear: -0.25'), findsOneWidget);
+      expect(within('npc-relationships', 'Ari: +0.40'), findsOneWidget);
+      expect(within('npc-relationships', 'Rival of the pilot: -0.60'),
+          findsOneWidget);
+      expect(
+          within('npc-memories', 'Ari asked about the gate.'), findsOneWidget);
+      expect(within('npc-facts', 'The harbour chain is down.'), findsOneWidget);
+    });
+
+    testWidgets('never shows private notes or director-only entries',
+        (tester) async {
+      await state.saveNpcState(campaignId, fullState());
+
+      await open(tester);
+
+      for (final text in hidden) {
+        expect(find.textContaining(text), findsNothing, reason: text);
+      }
+    });
+
+    testWidgets('leaves out the parts that have nothing', (tester) async {
+      await state.saveNpcState(
+          campaignId,
+          NpcState.validate({
+            'character_id': npcId,
+            'goals': ['Wait']
+          }));
+
+      await open(tester);
+
+      expect(find.byKey(const Key('npc-goals')), findsOneWidget);
+      for (final key in [
+        'npc-knowledge',
+        'npc-emotions',
+        'npc-relationships',
+        'npc-memories',
+        'npc-facts',
+        'npc-empty',
+      ]) {
+        expect(find.byKey(Key(key)), findsNothing, reason: key);
+      }
+    });
+
+    testWidgets('says so when nothing is recorded yet', (tester) async {
+      await open(tester);
+
+      expect(find.byKey(const Key('npc-empty')), findsOneWidget);
+      expect(find.byKey(const Key('npc-goals')), findsNothing);
+      expect(find.byKey(const Key('npc-error')), findsNothing);
+    });
+
+    testWidgets('reports a state it cannot read, and tries again',
+        (tester) async {
+      final row = {
+        'id': '$campaignId:$npcId',
+        'campaign_id': campaignId,
+        'character_id': npcId,
+        'state': {'character_id': npcId, 'goals': 'not a list'},
+      };
+      await database.put(EngineTables.npcStates, '$campaignId:$npcId', row);
+
+      await open(tester);
+
+      expect(find.byKey(const Key('npc-error')), findsOneWidget);
+      expect(find.text("This campaign's saved data could not be read."),
+          findsOneWidget);
+      expect(find.byKey(const Key('npc-name')), findsNothing);
+
+      await state.saveNpcState(
+          campaignId,
+          NpcState.validate({
+            'character_id': npcId,
+            'goals': ['Wait']
+          }));
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('npc-error')), findsNothing);
+      expect(within('npc-goals', 'Wait'), findsOneWidget);
+    });
+
+    testWidgets('reload shows what changed since it opened', (tester) async {
+      await open(tester);
+      expect(find.byKey(const Key('npc-empty')), findsOneWidget);
+
+      await state.saveNpcState(
+          campaignId,
+          NpcState.validate({
+            'character_id': npcId,
+            'goals': ['Wait']
+          }));
+      await tester.tap(find.byTooltip('Reload NPC state'));
+      await tester.pumpAndSettle();
+
+      expect(within('npc-goals', 'Wait'), findsOneWidget);
+    });
+  });
+
+  group('from the play screen', () {
+    /// A direct provider whose model sends [reply].
+    DirectTurnProvider direct(String reply) => DirectTurnProvider(
+          store: LocalTurnStore(database, recapLabel: 'Recap'),
+          sx5: Sx5Loader(sourceUrl: ''),
+          openRouter: OpenRouterClient(
+            keyStore: FakeKeyStore(key: 'sk-test'),
+            httpClient: MockClient.streaming((request, body) async =>
+                sseResponse([openRouterDelta(reply), openRouterDone])),
+          ),
+        );
+
+    Future<void> openPlay(WidgetTester tester,
+        {NpcStateService? npcState}) async {
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: campaignId,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: TurnStreamClient.withProvider(direct('Unused.'),
+              mode: ProviderMode.direct),
+          npcState: npcState,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens the NPC state as the last turn left it', (tester) async {
+      await openPlay(tester, npcState: service);
+      await tester.tap(find.byTooltip('NPC state'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('npc-empty')), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // A direct turn whose reply changes the NPC's state.
+      final reply = jsonEncode({
+        'narration': 'Edrin nods.',
+        'proposals': [
+          {
+            'type': 'npc_state',
+            'updates': {
+              'goals': ['Keep the gate shut'],
+              'private_notes': ['Plans to sell the key'],
+              'memory': {
+                'content': 'Ari asked about the gate.',
+                'visibility': 'player',
+              },
+            },
+            'reason': 'Ari was polite.',
+          },
+        ],
+      });
+      await tester.runAsync(() => direct(reply)
+          .stream(TurnTrace('r'),
+              campaignId: campaignId, playerInput: 'ask about the gate')
+          .drain<void>());
+
+      await tester.tap(find.byTooltip('NPC state'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Keep the gate shut'), findsOneWidget);
+      expect(find.textContaining('Ari asked about the gate.'), findsOneWidget);
+      expect(find.textContaining('sell the key'), findsNothing);
+    });
+
+    testWidgets('without an NPC state service there is no way in',
+        (tester) async {
+      await openPlay(tester);
+
+      expect(find.byTooltip('NPC state'), findsNothing);
+      expect(find.byTooltip('Reload campaign'), findsOneWidget);
+    });
+  });
+}
