@@ -15,7 +15,10 @@ not built:
     the release folder, then the desktop integration tests. The folder is zipped, and
     tools/windows_installer.iss builds an installer from it with Inno Setup 6. The installer
     is skipped when Inno Setup is not found, unless -RequireInstaller is set.
-  - Android: flutter build apk --release.
+  - Android: flutter build appbundle --release (for Google Play) and flutter build apk
+    --release (for direct installs), signed with the release key, which must exist (see
+    docs/operations/android-release.md). Both get a version code that rises with every
+    build: the UTC build time as yyDDDHHmm, or -BuildNumber.
   - Linux: flutter build linux --release, inside WSL. Skipped when WSL cannot start, unless
     -RequireLinux is set.
 
@@ -37,6 +40,10 @@ Runs the quality gate, then builds Windows, Android and Linux from HEAD.
 .EXAMPLE
 pwsh tools/check.ps1 -Release -SkipQuality -Ref v0.3.0
 Builds the release apps from a tag without running the quality gate.
+
+.EXAMPLE
+pwsh tools/check.ps1 -Release -Ref origin/release/pilot -BuildNumber 263441531
+Builds the pilot branch with a chosen Android version code.
 #>
 [CmdletBinding()]
 param(
@@ -51,6 +58,10 @@ param(
     # ISCC.exe; found on the PATH or in Inno Setup 6's install folders when not given.
     [string]$InnoSetup = '',
     [switch]$RequireInstaller,
+    # Android version code. Defaults to the UTC build time as yyDDDHHmm, so every build is
+    # higher than the last, also when an older ref is rebuilt for a rollback (#251).
+    [ValidateRange(1, 2100000000)]
+    [int]$BuildNumber = 0,
     # Set by the pre-push hook: skips the gate when this exact tree already passed it.
     [switch]$FromHook
 )
@@ -156,6 +167,10 @@ if ($Release -and -not $script:failed) {
     $tag = if ($ProviderMode -eq 'offline') { "offline-$short" } else { $short }
     $artifacts = Join-Path $BuildRoot 'artifacts'
     $client = Join-Path $BuildRoot 'client'
+    if (-not $BuildNumber) {
+        $now = (Get-Date).ToUniversalTime()
+        $BuildNumber = [int]('{0:yy}{1:000}{0:HHmm}' -f $now, $now.DayOfYear)
+    }
     if ($Ref -eq 'HEAD' -and -not (Test-CleanTree)) {
         Write-Host "Building $short as committed; uncommitted changes are not built." -ForegroundColor Yellow
     }
@@ -186,6 +201,19 @@ if ($Release -and -not $script:failed) {
             Pop-Location
         }
         $BuildRoot
+    }
+
+    # Android release builds are signed with the release key (#251). Its properties file is
+    # outside every checkout; docs/operations/android-release.md says how to make it.
+    Invoke-Step 'Android release key' {
+        $keyProperties = $env:AZERPG_ANDROID_KEY_PROPERTIES
+        if (-not $keyProperties) { $keyProperties = Join-Path $HOME '.azerpg\android-key.properties' }
+        if (-not (Test-Path $keyProperties -PathType Leaf)) {
+            throw "No Android release key properties at $keyProperties. See docs/operations/android-release.md."
+        }
+        # Named explicitly, so Gradle fails instead of falling back to the debug key.
+        $env:AZERPG_ANDROID_KEY_PROPERTIES = (Resolve-Path $keyProperties).Path
+        $keyProperties
     }
 
     Push-Location $client
@@ -230,11 +258,39 @@ if ($Release -and -not $script:failed) {
             }
         }
         Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows }
-        Invoke-Step 'Android release APK' {
-            Invoke-Native flutter build apk --release $modeDefine
-            $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
-            Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
-            $apk
+        $buildNumberArg = "--build-number=$BuildNumber"
+        # After building a bundle, Flutter runs the SDK's apkanalyzer.bat, which fails when the
+        # SDK path contains a space (the default under C:\Users\<First Last>\). Give Flutter the
+        # SDK's short 8.3 path for the Android steps. A `flutter config --android-sdk` setting
+        # takes precedence over ANDROID_HOME, so set that one to a path without spaces yourself.
+        $savedAndroidHome = $env:ANDROID_HOME
+        try {
+            $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android\sdk')) |
+                Where-Object { $_ -and (Test-Path $_ -PathType Container) } | Select-Object -First 1
+            if ($sdk -and $sdk.Contains(' ')) {
+                $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($sdk).ShortPath
+                if ($short.Contains(' ')) {
+                    Write-Host "`n==> Android SDK path has a space and no short name: $sdk. The app bundle step may fail." -ForegroundColor Yellow
+                }
+                else {
+                    $env:ANDROID_HOME = $short
+                }
+            }
+            Invoke-Step 'Android app bundle' {
+                Invoke-Native flutter build appbundle --release $modeDefine $buildNumberArg
+                $aab = Join-Path $artifacts "azerpg-android-$tag.aab"
+                Copy-Item 'build\app\outputs\bundle\release\app-release.aab' $aab -Force
+                "$aab (build $BuildNumber)"
+            }
+            Invoke-Step 'Android release APK' {
+                Invoke-Native flutter build apk --release $modeDefine $buildNumberArg
+                $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
+                Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
+                "$apk (build $BuildNumber)"
+            }
+        }
+        finally {
+            $env:ANDROID_HOME = $savedAndroidHome
         }
     }
     finally {
