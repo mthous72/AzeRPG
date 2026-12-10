@@ -82,11 +82,12 @@ void main() {
   });
 
   /// A direct provider whose model sends each of [replies] in turn.
-  DirectTurnProvider direct(List<String> replies) {
+  DirectTurnProvider direct(List<String> replies, {bool checks = false}) {
     var next = 0;
     return DirectTurnProvider(
       store: store,
       sx5: Sx5Loader(sourceUrl: ''),
+      narrativeChecks: checks,
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async =>
@@ -474,6 +475,54 @@ void main() {
       // The director's notes are never on this screen.
       expect(
           find.textContaining('Keep the primary NPC reactive.'), findsNothing);
+    });
+
+    testWidgets('director mode adds the notes of the director, marked',
+        (tester) async {
+      await tester.runAsync(approve);
+      await playTurns(tester, ['first']);
+      final turn =
+          (await tester.runAsync(() => store.listTurns(campaignId)))!.single;
+      final notes = find.byKey(Key('journal-director-${turn['id']}'));
+      await open(tester);
+      expect(notes, findsNothing);
+      expect(find.textContaining('Director only'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('director-mode')));
+      await tester.pumpAndSettle();
+
+      expect(notes, findsOneWidget);
+      expect(
+          find.descendant(
+              of: notes,
+              matching: find.textContaining('Director only: Keep the primary')),
+          findsWidgets);
+      expect(await tester.runAsync(() => journal.directorMode.isOn(campaignId)),
+          isTrue);
+      // The entry itself is unchanged.
+      expect(find.text('Turn: first'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('director-mode')));
+      await tester.pumpAndSettle();
+      expect(notes, findsNothing);
+    });
+
+    testWidgets('a turn with a check is marked', (tester) async {
+      await tester.runAsync(() async {
+        final provider = direct([
+          '{"check": {"kind": "skill", "ability": "dexterity", '
+              '"skill": "stealth", "difficulty": "moderate"}}',
+          reply('You slip by.'),
+        ], checks: true);
+        await play(provider, 'slip past');
+      });
+      await open(tester);
+
+      final tile = tester.widget<ListTile>(find.byType(ListTile));
+      expect(
+          (tile.subtitle! as Text).data,
+          'A check was rolled'
+          '${String.fromCharCode(10)}You slip by.');
     });
 
     testWidgets('shows turns from before the journal was kept', (tester) async {

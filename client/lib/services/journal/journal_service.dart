@@ -2,6 +2,7 @@ import '../../engine/engine.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import '../settings/director_mode_store.dart';
 
 /// A campaign's journal could not be shown. [message] is safe to show the
 /// player; [code] is the category for diagnostics.
@@ -74,7 +75,12 @@ class JournalItem {
 class JournalService {
   JournalService(LocalDatabaseApi database, {this.env = const EngineEnv()})
       : _database = database,
-        _state = EngineStateStore(database);
+        _state = EngineStateStore(database),
+        directorMode = DirectorModeStore(database);
+
+  /// Each campaign's director mode: whether the journal screen also shows
+  /// the director's notes.
+  final DirectorModeStore directorMode;
 
   static const _invalid = JournalException(
       "This campaign's saved data could not be read.",

@@ -3,13 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/engine.dart' show JournalEventType;
 import '../services/journal/journal_service.dart';
 import '../services/user_messages.dart';
+import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
 
 /// A campaign's journal, in order: its timeline. Each turn is one entry,
 /// under the scene the campaign was at when it was played.
 ///
-/// It shows what the player did and was told, and never the director's
-/// notes.
+/// It shows what the player did and was told. With the campaign's
+/// director mode on, each entry also shows the director's notes on its
+/// scene and beat, marked as director only.
 class JournalPage extends StatefulWidget {
   const JournalPage(
       {required this.campaignId, required this.journal, super.key});
@@ -32,6 +34,7 @@ class JournalPage extends StatefulWidget {
 
 class _JournalPageState extends State<JournalPage> {
   List<JournalItem>? _items;
+  bool _director = false;
   bool _loading = true;
   String? _error;
 
@@ -44,10 +47,14 @@ class _JournalPageState extends State<JournalPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final items = await widget.journal.load(widget.campaignId);
+      final director =
+          await widget.journal.directorMode.isOn(widget.campaignId);
+      final items =
+          await widget.journal.load(widget.campaignId, director: director);
       if (!mounted) return;
       setState(() {
         _items = items;
+        _director = director;
         _error = null;
       });
     } catch (error) {
@@ -61,6 +68,17 @@ class _JournalPageState extends State<JournalPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _setDirector(bool on) async {
+    try {
+      await widget.journal.directorMode.set(widget.campaignId, on: on);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(describeFailure('That did not work', error));
+      return;
+    }
+    if (mounted) await _load();
   }
 
   @override
@@ -92,14 +110,21 @@ class _JournalPageState extends State<JournalPage> {
 
   Widget _timeline(List<JournalItem> items) {
     final theme = Theme.of(context);
+    final directorSwitch = DirectorModeSwitch(
+      value: _director,
+      onChanged: _setDirector,
+      reveals: "the director's notes on each entry's scene and beat",
+    );
     if (items.isEmpty) {
-      return const Center(
-          child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                  'Nothing has happened yet. Each turn you play is added '
-                  'here, in order.',
-                  key: Key('journal-empty'))));
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        directorSwitch,
+        const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+                'Nothing has happened yet. Each turn you play is added '
+                'here, in order.',
+                key: Key('journal-empty'))),
+      ]);
     }
     String? scene;
     var first = true;
@@ -137,12 +162,23 @@ class _JournalPageState extends State<JournalPage> {
           item.summary,
         ].join('\n')),
       ));
+      if (item.directorNotes.isNotEmpty) {
+        children.add(Column(
+          key: Key('journal-director-${item.turnId}'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final notes in item.directorNotes) DirectorOnly(notes),
+          ],
+        ));
+      }
     }
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text(
           'The campaign so far, oldest turn first. To go back to an earlier '
           'turn, restore its snapshot from the campaign list.',
           style: theme.textTheme.bodySmall),
+      const SizedBox(height: 8),
+      directorSwitch,
       ...children,
     ]);
   }
