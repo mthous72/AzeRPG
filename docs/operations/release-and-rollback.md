@@ -1,0 +1,94 @@
+# Releases: problem reports and rollback
+
+Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)). There is no server to watch and no telemetry, so monitoring a release means collecting what pilots report. Rolling back means putting the previous build back on their device without losing their campaigns.
+
+This page covers both. [observability.md](observability.md) lists the events and categories, and [rollout-plan.md](rollout-plan.md) gives the stages a release goes through.
+
+## How a pilot's problems reach us
+
+The app sends nothing anywhere. A pilot reports a problem by sharing one of three things:
+
+| What | Where the pilot finds it | What it tells us |
+|---|---|---|
+| **The request ID** | Every failed turn ends its message with `(Request <id>)`. | When and how the turn failed. The message names the cause, such as the key, credit, rate limit or network. |
+| **A crash report** | Home screen → **Crash reports**. Open a report and copy it. | The error's type, where it was caught, and the first 20 stack frames, with file paths cut to file names. The latest 20 reports are kept until the pilot clears them. |
+| **A campaign export** | **Resume campaign** → export one campaign. | The campaign as the engine sees it, for a problem with play itself. Only ask for one when the pilot agrees to share the story: unlike the other two, it holds their campaign text. |
+
+Ask pilots to send reports through the channel agreed for the pilot, such as a GitHub issue or a direct message. A report should say:
+
+- the build: the release tag, or the APK's or desktop download's file name;
+- the device and the operating system version;
+- the provider mode (offline or direct) and, in direct mode, the campaign's model;
+- what they did and what they saw, with the request ID or the crash report.
+
+Never ask for an OpenRouter key, and never paste a whole log without searching it first (see the redaction spot check in [observability.md](observability.md#reviewing-reports)).
+
+### Turn logs need a debug or profile build
+
+The `turn_stream` events go to `dart:developer`'s log. A release build has no service to receive that log, so a pilot on a release build cannot copy their turn events. To read them, reproduce the problem on a debug or profile build with `flutter logs` or the IDE's console. Keeping recent turn events on the device, as crash reports are, is follow-up work (#310).
+
+### Reviewing a release
+
+Review reports as they come in and again before promoting a build to the next stage. Use the checklist in [observability.md](observability.md#reviewing-reports). A release is a candidate for rollback when any of these hold:
+
+- It crashes on start, or a crash report repeats across pilots.
+- Campaigns fail to load or resume (`campaign_invalid`, `storage_unavailable`, or the startup error screen).
+- Turns fail for every pilot in a way the previous build did not, such as a `client_unexpected` or `turn_failed` category, or a model reply the engine now refuses.
+
+A problem with OpenRouter or a pilot's key is not a reason to roll back. Check OpenRouter's status, and the key and credit, first.
+
+## Keeping the previous build
+
+A rollback needs the build it returns to.
+
+- **Android:** each release on the [Releases page](https://github.com/mthous72/AzeRPG/releases) keeps its APK. Do not delete or replace a release's APK after publishing it. The `build-apk` workflow's artifact expires after 14 days, so it cannot be relied on as the previous build.
+- **Desktop:** publish each Windows, macOS and Linux build as a release asset beside the APK: a zip of the whole release folder, or the `.app`. Keep the previous release's assets.
+- Note the release tag, the commit and the client's database `schemaVersion` (`client/lib/services/local_database_io.dart`) and portable bundle format in each release's notes. The rollback steps depend on whether those changed.
+
+## Before a pilot installs an update
+
+Ask each pilot to export all their campaigns before installing a new build: **Resume campaign** → **Export all campaigns**. Keep the file somewhere outside the app, such as Downloads or cloud storage.
+
+That export is the rollback's safety net. The previous build can always import it, because it wrote it. A file exported by a newer build may be in a format the previous build refuses (see [Portable bundle](../architecture/portable-bundle.md)).
+
+## Rolling back
+
+### Decide which path applies
+
+Compare the bad release with the one you are returning to:
+
+- **Same `schemaVersion` and bundle format:** the previous build reads everything the bad one wrote. Use [Reinstall over the data](#reinstall-over-the-data).
+- **Either one is higher in the bad release:** the previous build cannot safely open the newer database. Today it opens it without a warning and may drop what it does not know when it saves; #311 makes it refuse. Use [Restore from an export](#restore-from-an-export).
+
+When unsure, use [Restore from an export](#restore-from-an-export).
+
+### Reinstall over the data
+
+1. Ask pilots to export all campaigns from the bad build, if it still starts, as a further copy.
+2. **Desktop:** quit the app, replace the app folder or `.app` with the previous build, and start it. The database stays in the app-support folder (see [platform-support.md](../platform-support.md)).
+3. **Android:** install the previous APK over the bad one. This works only when both are signed with the same key. The current debug-signed APKs are not: each CI run signs with a new debug key, so Android refuses the install. Use [Restore from an export](#restore-from-an-export) until the app has its own release key.
+4. Open **Resume campaign** and check that the campaigns and their latest turns are there.
+
+### Restore from an export
+
+1. If the bad build still starts, export all campaigns from it. Keep the file even if the previous build cannot import it: a fixed release can.
+2. Remove the bad build and its data:
+   - **Android:** uninstall the app. This deletes its campaigns and its stored OpenRouter key.
+   - **Desktop:** quit the app, then move its app-support folder aside (do not delete it) and replace the app with the previous build.
+3. Install and start the previous build.
+4. **Resume campaign** → **Import campaigns**: pick the export made before the update. Then try the export from step 1: if the previous build accepts it, it holds the newer turns too.
+5. In direct mode, enter the OpenRouter key again in **OpenRouter settings**.
+6. Open each campaign and check its turns, snapshots and outline.
+
+Turns played on the bad build are lost if the previous build refuses its export. Tell pilots this before they roll back. Their export from the bad build, and the desktop folder moved aside, are kept for the fixed release to import.
+
+### After a rollback
+
+- Record what happened in the release's issue: the build, what went wrong, the path used, and whether any campaign lost turns.
+- Fix forward. The fixed release must open the bad release's database and import its exports, so no pilot is left with data only a broken build can read. Add the bad release's database and export to `fixtures/upgrade` (see its [README](../../fixtures/upgrade/README.md)).
+
+## Rehearsal
+
+The rollback steps above have not been rehearsed on a device. Before the first pilot release, run [Restore from an export](#restore-from-an-export) on one Android device and one desktop, with a campaign that has several turns and a snapshot. Record the builds used and the result here.
+
+The parts the tests already cover: exports import with their turns, snapshots and engine state, and data saved by every earlier release loads in the current one (`client/test/upgrade_fixtures_test.dart`, `client/test/campaign_portability_test.dart`).

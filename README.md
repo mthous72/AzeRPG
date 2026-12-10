@@ -90,7 +90,7 @@ The app's logs are JSON lines with a level, a logger and, for a turn, its reques
 
 When a turn fails, the player sees a message saying what to do next, followed by `(Request <id>)`. Include that ID when reporting a failure: it finds the log line for the turn.
 
-[docs/operations/observability.md](docs/operations/observability.md) lists the events, fields and error codes, plus an operator review checklist. [docs/operations/release-recovery-smoke.md](docs/operations/release-recovery-smoke.md) covers provider failures and recovery, including the device-run procedure for release builds.
+[docs/operations/observability.md](docs/operations/observability.md) lists the events, fields and error codes, plus an operator review checklist. [docs/operations/release-recovery-smoke.md](docs/operations/release-recovery-smoke.md) covers provider failures and recovery, including the device-run procedure for release builds. [docs/operations/release-and-rollback.md](docs/operations/release-and-rollback.md) covers how pilots report problems and how to roll back a bad release.
 
 ## Security
 
