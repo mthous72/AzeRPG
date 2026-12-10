@@ -1,0 +1,561 @@
+// The outline review screen (#210): generating, reading, editing and
+// approving a campaign's outline, from the local database.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/outline_review_page.dart';
+import 'package:azerpg_client/screens/resume_campaign_page.dart';
+import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/outlines/outline_service.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+
+const parameters = <String, dynamic>{
+  'mode': 'guided',
+  'brief': 'Reach the harbour.',
+  'act_count': 1,
+  'scenes_per_act': 1,
+  'beats_per_scene': 2,
+};
+
+/// A campaign store whose list cannot be loaded, so the saved list shows.
+class _UnreachableStore extends FakeCampaignStore {
+  @override
+  Future<List<CampaignSummary>> listCampaigns() async =>
+      throw const CampaignApiException('offline');
+}
+
+void main() {
+  late MemoryDatabase database;
+  late EngineStateStore state;
+  late OutlineService service;
+
+  setUp(() async {
+    database = MemoryDatabase();
+    state = EngineStateStore(database);
+    service = OutlineService(database: database, mode: ProviderMode.offline);
+    await saveCampaignRows(database, campaignId);
+  });
+
+  Matcher failsWith(String code) => throwsA(
+      isA<OutlineException>().having((error) => error.code, 'code', code));
+
+  group('service', () {
+    test('load gives the newest outline and the version in play', () async {
+      var loaded = await service.load(campaignId);
+      expect(loaded.latest, isNull);
+      expect(loaded.approvedVersion, isNull);
+
+      await service.generate(campaignId, parameters);
+      loaded = await service.load(campaignId);
+      expect(loaded.latest!.version, 1);
+      expect(loaded.approvedVersion, isNull);
+
+      await service.review(campaignId, 1, accept: true, reason: 'Good.');
+      await service.generate(campaignId, parameters);
+      loaded = await service.load(campaignId);
+      expect(loaded.latest!.version, 2);
+      expect(loaded.latest!.reviewStatus, OutlineReviewStatus.draft);
+      expect(loaded.approvedVersion, 1);
+    });
+
+    test('load reports a stored outline that cannot be read', () async {
+      await database.put(EngineTables.outlines, '$campaignId:1', {
+        'id': '$campaignId:1',
+        'campaign_id': campaignId,
+        'version': 1,
+        'outline': {'campaign_id': campaignId, 'acts': 'none'},
+      });
+
+      await expectLater(service.load(campaignId),
+          failsWith(OutlineException.campaignInvalid));
+    });
+
+    test('editing a beat changes its title and summary, and records it',
+        () async {
+      final draft = await service.generate(campaignId, parameters);
+      final beat = draft.beats.first;
+
+      final edited = await service.editBeat(campaignId, 1, beat.id,
+          title: '  The offer  ', playerSummary: ' Edrin offers a way in. ');
+
+      final changed = edited.beats.first;
+      expect(changed.id, beat.id);
+      expect(changed.title, 'The offer');
+      expect(changed.playerSummary, 'Edrin offers a way in.');
+      expect(changed.objective, beat.objective);
+      expect(changed.directorNotes, beat.directorNotes);
+      expect(changed.status, beat.status);
+      expect(edited.beats.last.json, draft.beats.last.json);
+      expect(edited.version, 1);
+      expect(edited.reviewStatus, OutlineReviewStatus.draft);
+      expect(edited.changeHistory.last.source, 'user');
+      expect(edited.changeHistory.last.reason, OutlineService.beatEditedReason);
+      expect((await state.outlines(campaignId)).single.json, edited.json);
+    });
+
+    test('an edit keeps an approved outline approved and in place', () async {
+      await service.generate(campaignId, parameters);
+      final accepted =
+          await service.review(campaignId, 1, accept: true, reason: 'Good.');
+
+      final edited = await service.editBeat(
+          campaignId, 1, accepted.beats.first.id,
+          title: 'The offer', playerSummary: '');
+
+      expect(edited.reviewStatus, OutlineReviewStatus.accepted);
+      expect(edited.beats.first.status, BeatStatus.active);
+      expect(edited.beats.first.transitionHistory, hasLength(1));
+    });
+
+    test('a title the engine refuses saves nothing', () async {
+      final draft = await service.generate(campaignId, parameters);
+
+      for (final title in ['   ', 'T' * 201]) {
+        await expectLater(
+            service.editBeat(campaignId, 1, draft.beats.first.id,
+                title: title, playerSummary: 'x'),
+            failsWith(OutlineException.requestInvalid));
+      }
+      expect((await state.outlines(campaignId)).single.json, draft.json);
+    });
+
+    test('an outline or beat that is gone is reported', () async {
+      final draft = await service.generate(campaignId, parameters);
+
+      await expectLater(
+          service.editBeat(campaignId, 2, draft.beats.first.id,
+              title: 'x', playerSummary: ''),
+          failsWith(OutlineException.outlineNotFound));
+      await expectLater(
+          service.editBeat(campaignId, 1, 'no-such-beat',
+              title: 'x', playerSummary: ''),
+          failsWith(OutlineException.outlineNotFound));
+    });
+  });
+
+  group('screen', () {
+    Future<void> open(WidgetTester tester, {OutlineService? outlines}) async {
+      // Tall enough that the whole outline and its buttons are built.
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        home: OutlineReviewPage(
+            campaignId: campaignId, outlines: outlines ?? service),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> generate(WidgetTester tester,
+        {String brief = 'Reach the harbour.'}) async {
+      await tester.enterText(find.byKey(const Key('outline-brief')), brief);
+      await tester.tap(find.text('Generate outline'));
+      await tester.pumpAndSettle();
+    }
+
+    String text(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(Key(key))).data!;
+
+    testWidgets('a campaign with no outline is offered the form',
+        (tester) async {
+      await open(tester);
+
+      expect(text(tester, 'outline-form-intro'),
+          contains('This campaign has no outline yet.'));
+      expect(text(tester, 'outline-mode-note'),
+          contains('Offline mode makes a template outline'));
+      expect(find.text('Cancel'), findsNothing);
+      expect(find.byKey(const Key('outline-status')), findsNothing);
+    });
+
+    testWidgets('the brief is required', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.text('Generate outline'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Describe the campaign you want in the brief.'),
+          findsOneWidget);
+      expect(await state.outlines(campaignId), isEmpty);
+    });
+
+    testWidgets('generating shows the draft, without director notes',
+        (tester) async {
+      await open(tester);
+
+      await generate(tester);
+
+      expect(
+          text(tester, 'outline-status'), 'Version 1: draft, not yet approved');
+      expect(text(tester, 'outline-play-note'),
+          'Until you approve an outline, none guides play.');
+      expect(find.text('Brief: Reach the harbour.'), findsOneWidget);
+      expect(find.text('Act 1'), findsOneWidget);
+      expect(find.text('Act 1, Scene 2'), findsOneWidget);
+      expect(find.text('Objective: Advance the campaign brief.'),
+          findsNWidgets(2));
+      expect(find.text('Beat 1.1.1'), findsOneWidget);
+      expect(find.textContaining('A consequential moment unfolds.'),
+          findsNWidgets(6));
+      expect(
+          find.textContaining('Keep the primary NPC reactive.'), findsNothing);
+      expect(find.textContaining('Adjust pacing'), findsNothing);
+      expect(find.textContaining('Advance the next scene.'), findsNothing);
+      final stored = (await state.outlines(campaignId)).single;
+      expect(stored.brief, 'Reach the harbour.');
+      expect(stored.mode, OutlineMode.guided);
+    });
+
+    testWidgets('the mode and sizes chosen are what is generated',
+        (tester) async {
+      await open(tester);
+      await tester.tap(find.text('Surprise me'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Adds twists'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('outline-acts')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2').last);
+      await tester.pumpAndSettle();
+
+      await generate(tester);
+
+      final stored = (await state.outlines(campaignId)).single;
+      expect(stored.mode, OutlineMode.surpriseMe);
+      expect(stored.acts, hasLength(2));
+      expect(find.text('Act 2'), findsOneWidget);
+    });
+
+    testWidgets('approving starts the outline', (tester) async {
+      await service.generate(campaignId, parameters);
+      await open(tester);
+
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+
+      expect(text(tester, 'outline-status'), 'Version 1: approved');
+      expect(text(tester, 'outline-play-note'),
+          'The campaign is played by this outline.');
+      expect(find.textContaining('Current beat'), findsOneWidget);
+      expect(find.text('Approve'), findsNothing);
+      expect(find.text('Outline approved. Play starts at "Beat 1.1.1".'),
+          findsOneWidget);
+      final approved = (await state.approvedOutline(campaignId))!;
+      expect(
+          approved.changeHistory.last.reason, OutlineReviewPage.approvedReason);
+      expect(outlinePosition(approved)!.beat.status, BeatStatus.active);
+    });
+
+    testWidgets('a beat\'s title and summary can be edited', (tester) async {
+      await service.generate(campaignId, parameters);
+      await open(tester);
+
+      await tester.tap(find.byTooltip('Edit Beat 1.1.1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('beat-title')), '');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Give the beat a title.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('beat-title')), 'The offer');
+      await tester.enterText(
+          find.byKey(const Key('beat-summary')), 'Edrin offers a way in.');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('The offer'), findsOneWidget);
+      expect(find.text('Beat 1.1.1'), findsNothing);
+      expect(find.textContaining('Edrin offers a way in.'), findsOneWidget);
+      final beat = (await state.outlines(campaignId)).single.beats.first;
+      expect(beat.title, 'The offer');
+      expect(beat.playerSummary, 'Edrin offers a way in.');
+    });
+
+    testWidgets('cancelling an edit changes nothing', (tester) async {
+      final draft = await service.generate(campaignId, parameters);
+      await open(tester);
+
+      await tester.tap(find.byTooltip('Edit Beat 1.1.1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('beat-title')), 'Changed');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Beat 1.1.1'), findsOneWidget);
+      expect((await state.outlines(campaignId)).single.json, draft.json);
+    });
+
+    testWidgets('regenerating makes the next version and keeps the old one',
+        (tester) async {
+      await service.generate(campaignId, parameters);
+      await service.review(campaignId, 1, accept: true, reason: 'Good.');
+      await open(tester);
+
+      await tester.tap(find.text('Regenerate'));
+      await tester.pumpAndSettle();
+
+      expect(
+          text(tester, 'outline-form-intro'), contains('Version 1 is kept.'));
+      final brief = tester
+          .widget<TextField>(find.byKey(const Key('outline-brief')))
+          .controller!
+          .text;
+      expect(brief, 'Reach the harbour.');
+      // The sizes are those of the outline being replaced.
+      expect(
+          tester
+              .widget<DropdownButton<int>>(
+                  find.byKey(const Key('outline-beats')))
+              .value,
+          2);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(text(tester, 'outline-status'), 'Version 1: approved');
+
+      await tester.tap(find.text('Regenerate'));
+      await tester.pumpAndSettle();
+      await generate(tester, brief: 'Find the ship.');
+
+      expect(
+          text(tester, 'outline-status'), 'Version 2: draft, not yet approved');
+      expect(text(tester, 'outline-play-note'),
+          'The campaign is being played by version 1.');
+      expect([for (final o in await state.outlines(campaignId)) o.version],
+          [1, 2]);
+      expect((await state.approvedOutline(campaignId))!.version, 1);
+    });
+
+    testWidgets('approving over an outline in play asks first', (tester) async {
+      await service.generate(campaignId, parameters);
+      await service.review(campaignId, 1, accept: true, reason: 'Good.');
+      await service.generate(campaignId, parameters);
+      await open(tester);
+
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+      expect(find.text('Replace the outline in play?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect((await state.approvedOutline(campaignId))!.version, 1);
+
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Approve').last);
+      await tester.pumpAndSettle();
+
+      expect(text(tester, 'outline-status'), 'Version 2: approved');
+      expect((await state.approvedOutline(campaignId))!.version, 2);
+    });
+
+    testWidgets('an outline that is gone reloads what is there',
+        (tester) async {
+      await service.generate(campaignId, parameters);
+      await open(tester);
+      // As a snapshot restore would remove it.
+      database.tables[EngineTables.outlines]!.clear();
+
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This outline is no longer available.'), findsOneWidget);
+      expect(find.byKey(const Key('outline-form-intro')), findsOneWidget);
+    });
+
+    testWidgets('an outline that cannot be read offers a retry',
+        (tester) async {
+      await database.put(EngineTables.outlines, '$campaignId:1', {
+        'id': '$campaignId:1',
+        'campaign_id': campaignId,
+        'version': 1,
+        'outline': {'campaign_id': campaignId, 'acts': 'none'},
+      });
+      await open(tester);
+
+      expect(find.text("This campaign's saved data could not be read."),
+          findsOneWidget);
+
+      database.tables[EngineTables.outlines]!.clear();
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('outline-form-intro')), findsOneWidget);
+    });
+
+    testWidgets('direct mode: a bad reply is shown and nothing is saved',
+        (tester) async {
+      var calls = 0;
+      final direct = OutlineService(
+        database: database,
+        mode: ProviderMode.direct,
+        openRouter: OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-test'),
+          httpClient: MockClient.streaming((_, body) async {
+            await body.drain<void>();
+            calls++;
+            final reply = calls == 1
+                ? 'Sorry, no.'
+                : jsonEncode({
+                    'acts': [
+                      {
+                        'title': 'The Storm Road',
+                        'scenes': [
+                          {
+                            'title': 'The Harbour Gate',
+                            'director_notes': 'The guard is bribed.',
+                            'beats': [
+                              {
+                                'title': 'The offer',
+                                'objective': 'Decide whether to trust Edrin.',
+                                'player_summary': 'Edrin offers a way in.',
+                                'director_notes': 'Edrin lies.',
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  });
+            return sseResponse([openRouterDelta(reply), openRouterDone]);
+          }),
+        ),
+      );
+      await tester.runAsync(() async {});
+      await open(tester, outlines: direct);
+      expect(text(tester, 'outline-mode-note'),
+          contains('A model writes the outline'));
+      for (final key in ['outline-scenes', 'outline-beats']) {
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('1').last);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.runAsync(() async {
+        await tester.enterText(
+            find.byKey(const Key('outline-brief')), 'Reach the harbour.');
+        await tester.tap(find.text('Generate outline'));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pumpAndSettle();
+
+      expect(
+          find.textContaining('could not be used. Try again.'), findsOneWidget);
+      expect(find.byKey(const Key('outline-brief')), findsOneWidget);
+      expect(await state.outlines(campaignId), isEmpty);
+
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Generate outline'));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pumpAndSettle();
+
+      expect(
+          text(tester, 'outline-status'), 'Version 1: draft, not yet approved');
+      expect(find.text('The Harbour Gate'), findsOneWidget);
+      expect(find.textContaining('Edrin offers a way in.'), findsOneWidget);
+      expect(find.textContaining('Edrin lies.'), findsNothing);
+      expect(find.textContaining('The guard is bribed.'), findsNothing);
+    });
+  });
+
+  group('from the campaign list', () {
+    Future<void> openList(WidgetTester tester,
+        {OutlineService? outlines}) async {
+      final storage = MemoryStorage();
+      storage.values['campaign_list'] =
+          '[{"id":"$campaignId","title":"Ash Coast"}]';
+      await tester.pumpWidget(MaterialApp(
+          home: ResumeCampaignPage(
+        campaignStore: _UnreachableStore(),
+        streamClient: RecoveryProvider(offline: true).client,
+        cache: SecureStorageCacheStore(storage),
+        outlines: outlines,
+      )));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('each campaign opens its outline', (tester) async {
+      await service.generate(campaignId, parameters);
+      await openList(tester, outlines: service);
+
+      await tester.tap(find.byTooltip('Outline of Ash Coast'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Campaign outline'), findsOneWidget);
+      expect(find.byKey(const Key('outline-status')), findsOneWidget);
+    });
+
+    testWidgets('without an outline service there is no way in',
+        (tester) async {
+      await openList(tester);
+
+      expect(find.byTooltip('Outline of Ash Coast'), findsNothing);
+      expect(find.byTooltip('Restore snapshot'), findsOneWidget);
+    });
+  });
+
+  group('from the play screen', () {
+    Future<void> openPlay(WidgetTester tester,
+        {OutlineService? outlines}) async {
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final client = TurnStreamClient.withProvider(
+          OfflineTurnProvider(
+              store: LocalTurnStore(database, recapLabel: 'Offline recap')),
+          mode: ProviderMode.offline);
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: campaignId,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: client,
+          outlines: outlines,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('approving an outline shows its scene on return',
+        (tester) async {
+      await openPlay(tester, outlines: service);
+      expect(find.byKey(const Key('current-scene')), findsNothing);
+
+      await tester.tap(find.byTooltip('Campaign outline'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('outline-brief')), 'Reach the harbour.');
+      await tester.tap(find.text('Generate outline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Text>(find.byKey(const Key('current-scene'))).data,
+          'Scene: Act 1, Scene 1\nObjective: Create a meaningful decision.');
+    });
+
+    testWidgets('without an outline service there is no way in',
+        (tester) async {
+      await openPlay(tester);
+
+      expect(find.byTooltip('Campaign outline'), findsNothing);
+    });
+  });
+}
