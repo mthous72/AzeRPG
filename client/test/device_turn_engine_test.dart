@@ -141,7 +141,9 @@ void main() {
       expect(system, contains(structuredOutputContract));
       expect(system, contains('[sx5]\n${Sx5Framework.builtIn.instructions}'));
       expect(system, contains('[rules]\n$rulesInstructions'));
-      expect(system, endsWith('[safety]\nNo gore.'));
+      // The safety layer: the boundaries, then the always-on content limits.
+      expect(
+          system, endsWith('[safety]\nNo gore.\n\n${contentLimitsText(null)}'));
       expect(system, isNot(contains('Rhyme everything.')));
       final context = contents()[1];
       expect(context, contains('[campaign]\nAsh Coast\nA storm is coming.'));

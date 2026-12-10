@@ -5,6 +5,7 @@
 /// here), so this has no parity fixtures.
 library;
 
+import 'content_limits.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outline.dart';
@@ -59,12 +60,14 @@ class OutlineReplyError extends EngineError {
 }
 
 /// The system message for an outline of [campaign]: [outlineInstructions]
-/// and the campaign's content boundaries.
-String outlineSystemPrompt(Campaign campaign) {
-  final boundaries = campaign.promptSettings.contentBoundaries;
-  return pyStrip(boundaries).isEmpty
+/// and the campaign's content boundaries, followed by [contentLimits] (see
+/// `contentLimitsText`) when given.
+String outlineSystemPrompt(Campaign campaign, {String contentLimits = ''}) {
+  final safety = withContentLimits(
+      campaign.promptSettings.contentBoundaries, contentLimits);
+  return pyStrip(safety).isEmpty
       ? outlineInstructions
-      : '$outlineInstructions\n\n[safety]\n$boundaries';
+      : '$outlineInstructions\n\n[safety]\n$safety';
 }
 
 /// A rough upper bound on the tokens an outline for [request] needs, so a

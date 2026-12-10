@@ -118,7 +118,9 @@ class OutlineService {
     }
     final OutlineDraft generated;
     try {
-      generated = await OutlineGenerator(_provider(campaign))
+      final limits = contentLimitsText(
+          campaignContentLimits(await _database.get('campaigns', campaignId)));
+      generated = await OutlineGenerator(_provider(campaign, limits))
           .generate(campaign, request);
     } on OutlineReplyError catch (error) {
       throw OutlineException(error.message, code: error.code);
@@ -408,7 +410,9 @@ class OutlineService {
 
   static const _unreadable = "This campaign's saved data could not be read.";
 
-  OutlineProvider _provider(Campaign campaign) {
+  /// [contentLimits] (see `contentLimitsText`) goes in the outline
+  /// prompt's safety part.
+  OutlineProvider _provider(Campaign campaign, String contentLimits) {
     if (mode != ProviderMode.direct) {
       return DeterministicOutlineProvider(env: env);
     }
@@ -434,7 +438,11 @@ class OutlineService {
       final reply = StringBuffer();
       await for (final chunk in openRouter.streamChat(
         messages: [
-          {'role': 'system', 'content': outlineSystemPrompt(campaign)},
+          {
+            'role': 'system',
+            'content':
+                outlineSystemPrompt(campaign, contentLimits: contentLimits),
+          },
           {'role': 'user', 'content': prompt},
         ],
         model: settings.model,

@@ -135,6 +135,8 @@ class DeviceTurnEngine {
                 _names([user, npc, for (final other in cast) other.character])),
             continuity: true,
             narrative: narrative,
+            contentLimits: contentLimitsText(
+                campaignContentLimits(await _store.campaign(campaign.id))),
             env: env,
           );
         } on TurnContextError catch (error) {

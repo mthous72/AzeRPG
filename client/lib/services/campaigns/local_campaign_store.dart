@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
 import '../engine_campaign.dart';
-import '../../engine/engine.dart' show PlayStyle;
+import '../../engine/engine.dart' show ContentLimits, PlayStyle;
 import '../ids.dart';
 import '../local_database.dart';
 import '../settings/default_prompt_settings_store.dart';
@@ -63,6 +63,7 @@ class LocalCampaignStore implements CampaignStore {
     required String userCharacterId,
     required String primaryNpcId,
     String playStyle = PlayStyle.rules,
+    Map<String, dynamic>? contentLimits,
   }) async {
     final promptSettings = await _defaults?.forNewCampaign();
     final id = newLocalId();
@@ -75,6 +76,8 @@ class LocalCampaignStore implements CampaignStore {
       if (promptSettings != null) 'prompt_settings': promptSettings,
       playStyleKey:
           PlayStyle.values.contains(playStyle) ? playStyle : PlayStyle.rules,
+      if (contentLimits != null)
+        contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
     };
     await _campaigns.save(payload);
     return CampaignSummary.fromJson(payload);

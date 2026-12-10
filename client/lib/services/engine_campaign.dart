@@ -62,6 +62,17 @@ String campaignPlayStyle(Map<String, dynamic>? campaign) =>
         ? PlayStyle.narrative
         : PlayStyle.rules;
 
+/// The key of a campaign row that holds its structured content limits
+/// (see [ContentLimits]). Like [playStyleKey], it is the device's own.
+const contentLimitsKey = 'content_limits';
+
+/// [campaign]'s content limits, or null when it has none stored or the row
+/// is null.
+ContentLimits? campaignContentLimits(Map<String, dynamic>? campaign) {
+  final stored = campaign?[contentLimitsKey];
+  return stored is Map ? ContentLimits.fromJson(stored) : null;
+}
+
 /// [value] as a name the engine accepts: trimmed, at most 200 characters,
 /// and [fallback] when it is empty.
 String engineTitle(Object? value, String fallback) {

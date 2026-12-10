@@ -133,7 +133,9 @@ void main() {
           ['system', 'user']);
       final system = messages.first['content'] as String;
       expect(system, startsWith(outlineInstructions));
-      expect(system, endsWith('[safety]\nNo gore.'));
+      // The safety layer: the boundaries, then the always-on content limits.
+      expect(
+          system, endsWith('[safety]\nNo gore.\n\n${contentLimitsText(null)}'));
       expect(system, isNot(contains('Reach the harbour')));
       final user = messages.last['content'] as String;
       expect(

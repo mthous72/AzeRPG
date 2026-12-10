@@ -3,6 +3,7 @@
 library;
 
 import 'campaign_facts.dart';
+import 'content_limits.dart';
 import 'continuity_warnings.dart';
 import 'errors.dart';
 import 'models.dart';
@@ -242,6 +243,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// [PlayStyle]): [narrativeInstructions] take the rules layer's place, and
 /// the contradictions asked for name no hit points. The caller passes no
 /// [mechanics] for it.
+///
+/// [contentLimits], the campaign's structured content limits (see
+/// `contentLimitsText`), follows the content boundaries in the protected
+/// safety layer, so campaign instructions cannot override it. It is the
+/// device's own, so it is empty unless given.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -257,6 +263,7 @@ LoadedCampaignContext loadCampaignContext({
   String knownFacts = '',
   bool continuity = false,
   bool narrative = false,
+  String contentLimits = '',
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -286,7 +293,8 @@ LoadedCampaignContext loadCampaignContext({
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: narrative ? narrativeInstructions : rulesInstructions,
-    safety: campaign.promptSettings.contentBoundaries,
+    safety: withContentLimits(
+        campaign.promptSettings.contentBoundaries, contentLimits),
   );
   return LoadedCampaignContext(ContextAssembler(instructions, env: env)
       .assemble(campaign, user, npc, sceneContext: sceneContext));

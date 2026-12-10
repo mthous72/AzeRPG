@@ -329,6 +329,7 @@ class FakeCampaignStore implements CampaignStore {
     required String userCharacterId,
     required String primaryNpcId,
     String playStyle = 'rules',
+    Map<String, dynamic>? contentLimits,
   }) =>
       throw UnimplementedError();
 

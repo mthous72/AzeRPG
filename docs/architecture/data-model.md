@@ -32,7 +32,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 
 | Table | One row per | Since |
 |---|---|---|
-| `characters`, `campaigns`, `turns`, `settings` | character, campaign, turn, setting. A campaign row may list its other NPCs, by character ID, in `additional_npc_ids`, and holds its play style, `rules` or `narrative`, in `play_style` (both device only; the engine's `Campaign` has only its two characters and no play style; a row with no `play_style` is played with rules) | v1 |
+| `characters`, `campaigns`, `turns`, `settings` | character, campaign, turn, setting. A campaign row may list its other NPCs, by character ID, in `additional_npc_ids`, and holds its play style, `rules` or `narrative`, in `play_style` (both device only; the engine's `Campaign` has only its two characters and no play style; a row with no `play_style` is played with rules). It may also hold its structured content limits in `content_limits` (device only; a row with none has only the adults-only rule) | v1 |
 | `snapshots` | restore point, one per turn | v2 |
 | `recaps` | campaign: its latest recap | v3 |
 | `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |

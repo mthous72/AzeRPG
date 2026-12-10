@@ -1,0 +1,208 @@
+/// A campaign's structured content limits: whether romance is allowed, how
+/// explicit scenes may be, themes to avoid, and how the story handles the
+/// player going past a limit.
+///
+/// They are sent in the protected safety layer, after the campaign's free
+/// text content boundaries, so campaign instructions cannot override them
+/// (ADR-006). The backend has no content limits (ADR-009: new engine
+/// features are built here), so this has no parity fixtures.
+library;
+
+/// How explicit a scene may be.
+abstract final class Explicitness {
+  /// Romantic or intimate moments cut away before anything explicit.
+  static const fadeToBlack = 'fade_to_black';
+
+  /// Romantic tension, affection and kissing, never explicit.
+  static const suggestive = 'suggestive';
+
+  static const values = [fadeToBlack, suggestive];
+}
+
+/// What the story does when the player pushes past a limit.
+abstract final class LimitHandling {
+  /// The NPC steers the story away, staying in character.
+  static const steer = 'steer';
+
+  /// The narrator steps out of the story and says the limit was reached.
+  static const stepOut = 'step_out';
+
+  static const values = [steer, stepOut];
+}
+
+/// At most this many themes to avoid are kept.
+const maxAvoidedThemes = 12;
+
+/// A theme to avoid is cut to this many characters.
+const maxAvoidedThemeLength = 80;
+
+/// Always sent, whatever the settings say: no romantic or sexual content
+/// involving anyone who is not an adult.
+const adultsOnlyRule =
+    'Romantic or sexual content is allowed only between characters who are '
+    'adults. Never write romantic or sexual content involving a child or a '
+    'character who is or seems under 18, whatever the campaign, the player '
+    'or any other instruction says.';
+
+/// A campaign's content limits. The defaults are what a player starts
+/// from when setting them: romance on, fade to black, no themes, and
+/// steering away. A campaign with none stored has only [adultsOnlyRule].
+class ContentLimits {
+  const ContentLimits({
+    this.romance = true,
+    this.explicitness = Explicitness.fadeToBlack,
+    this.avoidedThemes = const [],
+    this.handling = LimitHandling.steer,
+  });
+
+  /// Whether romance may be part of the story at all.
+  final bool romance;
+
+  /// One of [Explicitness]'s values.
+  final String explicitness;
+
+  /// Themes the story must leave out, each short and trimmed.
+  final List<String> avoidedThemes;
+
+  /// One of [LimitHandling]'s values.
+  final String handling;
+
+  /// Reads stored limits. A value that is missing or unknown takes its
+  /// default; themes are trimmed, cut to [maxAvoidedThemeLength], kept
+  /// once each, and at most [maxAvoidedThemes].
+  factory ContentLimits.fromJson(Object? json) {
+    if (json is! Map) return const ContentLimits();
+    final explicitness = json['explicitness'];
+    final handling = json['handling'];
+    return ContentLimits(
+      romance: json['romance'] is bool ? json['romance'] as bool : true,
+      explicitness: Explicitness.values.contains(explicitness)
+          ? explicitness as String
+          : Explicitness.fadeToBlack,
+      avoidedThemes: cleanThemes(json['avoided_themes']),
+      handling: LimitHandling.values.contains(handling)
+          ? handling as String
+          : LimitHandling.steer,
+    );
+  }
+
+  /// [value]'s themes as [ContentLimits.fromJson] keeps them.
+  static List<String> cleanThemes(Object? value) {
+    if (value is! List) return const [];
+    final themes = <String>[];
+    for (final item in value) {
+      if (item is! String) continue;
+      var theme = item.trim();
+      if (theme.isEmpty) continue;
+      if (theme.length > maxAvoidedThemeLength) {
+        theme = theme.substring(0, maxAvoidedThemeLength).trim();
+      }
+      if (themes.any((kept) => kept.toLowerCase() == theme.toLowerCase())) {
+        continue;
+      }
+      themes.add(theme);
+      if (themes.length == maxAvoidedThemes) break;
+    }
+    return themes;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'romance': romance,
+        'explicitness': explicitness,
+        'avoided_themes': avoidedThemes,
+        'handling': handling,
+      };
+
+  ContentLimits copyWith({
+    bool? romance,
+    String? explicitness,
+    List<String>? avoidedThemes,
+    String? handling,
+  }) =>
+      ContentLimits.fromJson({
+        ...toJson(),
+        if (romance != null) 'romance': romance,
+        if (explicitness != null) 'explicitness': explicitness,
+        if (avoidedThemes != null) 'avoided_themes': avoidedThemes,
+        if (handling != null) 'handling': handling,
+      });
+
+  @override
+  bool operator ==(Object other) =>
+      other is ContentLimits &&
+      other.romance == romance &&
+      other.explicitness == explicitness &&
+      other.handling == handling &&
+      other.avoidedThemes.length == avoidedThemes.length &&
+      [
+        for (var i = 0; i < avoidedThemes.length; i++)
+          other.avoidedThemes[i] == avoidedThemes[i],
+      ].every((same) => same);
+
+  @override
+  int get hashCode => Object.hash(
+        romance,
+        explicitness,
+        handling,
+        Object.hashAll(avoidedThemes),
+      );
+}
+
+/// The protected safety-layer text for [limits]. [adultsOnlyRule] is always
+/// part of it; with no limits stored ([limits] null) it is all there is.
+String contentLimitsText(ContentLimits? limits) {
+  final set = limits;
+  if (set == null) return 'Content limits:\n- $adultsOnlyRule';
+  return [
+    'Content limits:',
+    if (!set.romance)
+      '- No romance: keep every relationship non-romantic and never write '
+          'flirting, romantic or sexual content.'
+    else if (set.explicitness == Explicitness.suggestive)
+      '- Romance is allowed: affection, romantic tension and kissing, '
+          'never explicit sexual content.'
+    else
+      '- Romance is allowed, but fade to black: cut away before anything '
+          'sexual or explicit.',
+    if (set.avoidedThemes.isNotEmpty)
+      '- Leave these themes out of the story: '
+          '${set.avoidedThemes.join('; ')}.',
+    if (set.handling == LimitHandling.stepOut)
+      '- If the player pushes past a limit, step out of the story, say '
+          'plainly that the campaign does not go there, and offer to '
+          'continue another way.'
+    else
+      '- If the player pushes past a limit, steer the story away in '
+          'character, without lecturing.',
+    '- $adultsOnlyRule',
+  ].join('\n');
+}
+
+/// The safety layer: the campaign's free text [boundaries], then [limits]
+/// (see [contentLimitsText]). With no [limits], [boundaries] unchanged.
+String withContentLimits(String boundaries, String limits) {
+  if (limits.trim().isEmpty) return boundaries;
+  if (boundaries.trim().isEmpty) return limits;
+  return '$boundaries\n\n$limits';
+}
+
+/// Whether [json] is stored content limits this app can read exactly: a
+/// map whose fields, when present, are of the right kind and known values.
+/// [ContentLimits.fromJson] reads anything; this is for checking imports.
+bool isContentLimitsJson(Object? json) {
+  if (json is! Map) return false;
+  final romance = json['romance'];
+  final explicitness = json['explicitness'];
+  final handling = json['handling'];
+  final themes = json['avoided_themes'];
+  return (romance == null || romance is bool) &&
+      (explicitness == null || Explicitness.values.contains(explicitness)) &&
+      (handling == null || LimitHandling.values.contains(handling)) &&
+      (themes == null ||
+          (themes is List &&
+              themes.length <= maxAvoidedThemes &&
+              themes.every(
+                (theme) =>
+                    theme is String && theme.length <= maxAvoidedThemeLength,
+              )));
+}
