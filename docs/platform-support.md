@@ -642,7 +642,12 @@ looks. Run them on the release build, not the debug build the smoke uses.
 | Release app starts and creates its database | Pass: `azerpg.sqlite3` created in `%APPDATA%\com.example\azerpg_client`. On 2026-12-10 the release build also opened the database the 2026-12-09 build left there and upgraded it |
 | Offline smoke steps 1 to 7 (`integration_test`) | Pass: 5 of 5 tests |
 | Secure storage write, read, delete, and read after relaunch | Pass |
-| File picker (card import) | Pass on 2026-12-09: release build, **Import character card** opened the native dialog and previewed the selected card. Not repeated on 2026-12-10 |
+| File picker (card import) | Pass on 2026-12-09, and again on 2026-12-10 on the installed release build: **Import character card** opened the native dialog and previewed the selected card |
+| Installer wizard (#319) | Pass on 2026-12-10, `azerpg-windows-setup-7150ecb.exe`: SmartScreen warned about an unknown publisher, no admin prompt, Start menu and desktop shortcuts, listed as "AzeRPG 0.1.0" in installed apps, and the app launched with **AzeRPG** in its title bar (#321) |
+| Install over an installed copy | Pass: the campaign played before the reinstall was still there |
+| Uninstall | Pass: shortcuts and the program folder removed; after reinstalling, the campaign was still there |
+| Turn events screen (#310) | Pass: one entry per turn, copied as one JSON line each with no player input or story text, and cleared |
+| Starts on a PC without the Visual C++ runtime | Not run yet; Windows Sandbox is a clean PC for it |
 
 Windows was validated on 2026-12-09, and the automated checks were run again on 2026-12-10 at
 commit `3ce62e8`, after the web build and the backend were removed (#303, #304). The release
@@ -650,3 +655,9 @@ build, the release app's start and the integration tests passed again. The file 
 needs a person and was not repeated. Windows 11 (26H2, build 26300). The 2026-12-09 smoke found that an offline retry of a turn already saved under
 the same ID saved it again at a new sequence number; offline mode now replays it, as direct
 mode does.
+
+On 2026-12-10 the installer build (`7150ecb`, offline mode) was also checked by hand. The checks
+above passed. The testing found four gaps in play, filed as #323 (release builds play through
+OpenRouter, and the play screen says when it is not connected), #324 (pick the model from
+OpenRouter's list, with prices), #325 (open a new campaign with an opening scene) and #326
+(remove the role selector from character setup).
