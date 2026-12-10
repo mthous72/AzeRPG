@@ -93,6 +93,41 @@ void main() {
     });
   });
 
+  group('the folders open() moves data from (#391)', () {
+    test('are none under AppStorage, so a test never reads the real ones', () {
+      expect(LocalDatabase.legacyFoldersOverride, isNotNull);
+      expect(LocalDatabase.legacyFolders, isEmpty);
+    });
+
+    test('open() moves the database and saved keys from a folder it is given',
+        () async {
+      final old = Directory('${root.path}/Roaming/com.example/AzeRPG')
+        ..createSync(recursive: true);
+      // An older build saved a campaign and a key in its own folder.
+      storage.pointPathProviderAt((call) async => old.path);
+      final before = await LocalDatabase.open();
+      await before.put('campaigns', 'c1', {'id': 'c1', 'title': 'Ash Coast'});
+      await before.close();
+      File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
+
+      LocalDatabase.legacyFoldersOverride = [old.path];
+      addTearDown(() => LocalDatabase.legacyFoldersOverride = const []);
+      storage.pointPathProviderAt((call) async =>
+          call.method == 'getApplicationSupportDirectory'
+              ? support.path
+              : documents.path);
+      final migrated = await LocalDatabase.open();
+
+      expect(await migrated.list('campaigns'), [
+        {'id': 'c1', 'title': 'Ash Coast'}
+      ]);
+      expect(
+          File('${support.path}/flutter_secure_storage.dat').readAsStringSync(),
+          'keys');
+      expect(File('${old.path}/azerpg.sqlite3').existsSync(), isFalse);
+    });
+  });
+
   group('migrateLegacyFolder', () {
     late Directory old;
 

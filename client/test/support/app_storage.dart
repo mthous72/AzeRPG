@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:azerpg_client/services/local_database_io.dart'
+    show LocalDatabase;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -11,6 +13,9 @@ const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 /// `flutter test` runs test files in parallel. Files that pointed
 /// `path_provider` at the shared system temp folder all opened the same
 /// `azerpg.sqlite3` and could lock each other; each file now gets its own.
+///
+/// It also stops [LocalDatabase.open] looking in the folders earlier builds
+/// used, which come from the real environment, not `path_provider` (#391).
 class AppStorage {
   Directory? _dir;
 
@@ -33,6 +38,9 @@ class AppStorage {
   Future<void> _create(String prefix) async {
     _dir = await Directory.systemTemp.createTemp(prefix);
     pointPathProviderAt((call) async => dir.path);
+    // path_provider is mocked, but the folders earlier builds used come from
+    // the real environment: a test would move a player's data (#391).
+    LocalDatabase.legacyFoldersOverride = const [];
   }
 
   /// Closes every database file under [dir] a test left open, so the folder
@@ -64,7 +72,9 @@ class AppStorage {
 }
 
 /// Points `path_provider` at a new temp folder and, afterwards, closes the
-/// shared [LocalDatabase] and deletes the folder.
+/// shared [LocalDatabase] and deletes the folder. It also stops
+/// [LocalDatabase.open] looking in the real folders earlier builds used, so
+/// a test never moves a player's data (#391).
 ///
 /// Call it at the top of `main()`. By default one folder serves the whole
 /// file, so data persists between its tests as it did before; pass

@@ -23,6 +23,14 @@ import '../test/support/turn_stream.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() async {
+    // A smoke folder left by an earlier run. path_provider is not replaced
+    // here: the first test reads the real app-support path.
+    if (await smokeDirectory.exists()) {
+      await smokeDirectory.delete(recursive: true);
+    }
+  });
+
   test('the real app-support folder is the per-user app data folder', () async {
     // Read before the smoke folder replaces path_provider; nothing is written.
     final support = (await getApplicationSupportDirectory()).path;
@@ -36,6 +44,9 @@ void main() {
   });
 
   test('secure storage writes and reads back a value', () async {
+    // The probe is kept in the smoke folder, so the player's key file is
+    // never rewritten (#391).
+    useSmokeDirectory();
     const storage = FlutterSecureStorage();
     await storage.write(key: secureProbeKey, value: secureProbeValue);
     // A second instance reads through the platform store, not a cache.
@@ -44,9 +55,6 @@ void main() {
   });
 
   testWidgets('plays offline and is interrupted mid-turn', (tester) async {
-    if (await smokeDirectory.exists()) {
-      await smokeDirectory.delete(recursive: true);
-    }
     useSmokeDirectory();
     final database = await LocalDatabase.open();
     final api = LocalCampaignStore.fromDatabase(database);

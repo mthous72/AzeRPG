@@ -141,8 +141,7 @@ class LocalDatabase implements LocalDatabaseApi {
     final support = await getApplicationSupportDirectory();
     await support.create(recursive: true);
     final file = path.join(support.path, _fileName);
-    for (final folder in legacySupportFolders(
-        os: Platform.operatingSystem, environment: Platform.environment)) {
+    for (final folder in legacyFolders) {
       if (await migrateLegacyFolder(from: folder, to: support.path)) break;
     }
     final documents = await getApplicationDocumentsDirectory();
@@ -150,6 +149,21 @@ class LocalDatabase implements LocalDatabaseApi {
         from: path.join(documents.path, _fileName), to: file);
     return file;
   }
+
+  /// The earlier app-support folders [open] moves data from, instead of
+  /// the real ones. Null in the app. Tests set it, because `path_provider`
+  /// is mocked there but the real folders come from the process
+  /// environment, so a test run would move a player's data (#391).
+  @visibleForTesting
+  static List<String>? legacyFoldersOverride;
+
+  /// The folders [open] moves data from: [legacyFoldersOverride], or the
+  /// real ones from [legacySupportFolders].
+  @visibleForTesting
+  static List<String> get legacyFolders =>
+      legacyFoldersOverride ??
+      legacySupportFolders(
+          os: Platform.operatingSystem, environment: Platform.environment);
 
   /// The app-support folders earlier builds used on [os], newest first.
   ///

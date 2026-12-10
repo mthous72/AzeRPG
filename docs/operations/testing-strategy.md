@@ -23,7 +23,9 @@ tests use it. Tests that need a model's reply use `FakeOpenRouterClient` or a `F
 Client tests that touch the local database call `useIsolatedAppStorage()` from
 `client/test/support/app_storage.dart` at the top of `main()`. It points `path_provider` at a new
 temp folder for that file, then closes the shared `LocalDatabase` and deletes the folder.
-`flutter test` runs files in parallel, so a file that used the shared system temp folder could
+It also sets `LocalDatabase.legacyFoldersOverride` to none, so `LocalDatabase.open()` never looks
+in the real folders earlier builds used (#391); a test that mocks `path_provider` itself must do
+the same. `flutter test` runs files in parallel, so a file that used the shared system temp folder could
 lock another file's SQLite database. Pass `perTest: true` for a fresh folder per test, and use
 `pointPathProviderAt` when a test needs separate documents and app-support folders.
 
@@ -67,7 +69,9 @@ cd client && flutter test test/credential_boundaries_test.dart
 ```
 
 They produce no files to keep. `tools/check.ps1` runs them as part of `flutter test`; run it
-before merging.
+before merging. It runs `flutter test` with `APPDATA` and `XDG_DATA_HOME` pointed at a stand-in
+folder holding decoys of the data earlier builds kept, and fails if a test moved or changed one
+(#391).
 
 ## Release recovery smoke
 

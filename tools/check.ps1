@@ -4,8 +4,9 @@ Runs AzeRPG's checks and release builds on this computer, in place of GitHub Act
 
 .DESCRIPTION
 With no switches, runs the quality gate in client/: flutter pub get, dart format,
-flutter analyze and flutter test. This is what the `quality` workflow ran on every pull
-request.
+flutter analyze and flutter test. The tests run with APPDATA and XDG_DATA_HOME pointed at a
+stand-in folder holding decoys of the data earlier builds kept, and the step fails if a test
+moved or changed one (#391). This is what the `quality` workflow ran on every pull request.
 
 -Release also builds the release apps from a commit (HEAD by default). The builds run in a
 separate worktree (-BuildRoot), so this checkout is not touched and uncommitted changes are
@@ -149,7 +150,42 @@ if (-not $SkipQuality) {
         Invoke-Step 'flutter pub get' { Invoke-Native flutter pub get }
         Invoke-Step 'dart format' { Invoke-Native dart format --output=none --set-exit-if-changed . }
         Invoke-Step 'flutter analyze' { Invoke-Native flutter analyze }
-        Invoke-Step 'flutter test' { Invoke-Native flutter test --reporter failures-only }
+        Invoke-Step 'flutter test' {
+            # Tests run with APPDATA and XDG_DATA_HOME pointed at a stand-in folder holding
+            # decoys where builds before #369 kept their data. A test that read the real
+            # folders would move a player's data; here it moves a decoy and the step fails (#391).
+            $standIn = Join-Path ([IO.Path]::GetTempPath()) "azerpg-check-appdata-$([guid]::NewGuid().ToString('N'))"
+            $decoys = 'com.example\AzeRPG\azerpg.sqlite3', 'com.example\AzeRPG\flutter_secure_storage.dat', 'com.example\azerpg_client\azerpg.sqlite3'
+            foreach ($decoy in $decoys) {
+                $file = Join-Path $standIn $decoy
+                New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+                Set-Content -Path $file -Value "azerpg check decoy: $decoy" -NoNewline
+            }
+            $savedAppData = $env:APPDATA
+            $savedDataHome = $env:XDG_DATA_HOME
+            $savedSuppress = $env:FLUTTER_SUPPRESS_ANALYTICS
+            $moved = @()
+            try {
+                $env:APPDATA = $standIn
+                $env:XDG_DATA_HOME = $standIn
+                # Flutter keeps its settings and analytics state under APPDATA; the stand-in has none.
+                $env:FLUTTER_SUPPRESS_ANALYTICS = 'true'
+                Invoke-Native flutter test --reporter failures-only
+            }
+            finally {
+                $env:APPDATA = $savedAppData
+                $env:XDG_DATA_HOME = $savedDataHome
+                $env:FLUTTER_SUPPRESS_ANALYTICS = $savedSuppress
+                $moved = @($decoys | Where-Object {
+                        $file = Join-Path $standIn $_
+                        -not (Test-Path $file) -or (Get-Content $file -Raw) -ne "azerpg check decoy: $_"
+                    })
+                Remove-Item $standIn -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            if ($moved) {
+                throw "flutter test moved or changed files in the folders earlier builds used: $($moved -join ', ') (#391)"
+            }
+        }
     }
     finally {
         Pop-Location
