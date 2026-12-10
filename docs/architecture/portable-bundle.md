@@ -28,16 +28,17 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
           "npc_states": [ { "id": "<campaign>:<character>", "campaign_id": "...", "character_id": "...", "state": { } } ],
           "mechanical_states": [ { "id": "<campaign>:<character>", "campaign_id": "...", "character_id": "...", "state": { } } ],
           "journal_entries": [ { "id": "...", "campaign_id": "...", "turn_id": "...", "title": "...", "summary": "..." } ],
-          "campaign_facts": [ { "id": "<campaign>:<fact>", "campaign_id": "...", "kind": "memory", "owner_id": "...", "record": { } } ]
+          "campaign_facts": [ { "id": "<campaign>:<fact>", "campaign_id": "...", "kind": "memory", "owner_id": "...", "record": { } } ],
+          "locations": [ { "id": "<campaign>:<location>", "campaign_id": "...", "location": { } } ]
         }
       }
     ],
     "settings": { "default_campaign_prompt_settings_v2": { } }
   },
-  "database_schema": 5,
+  "database_schema": 6,
   "exported_at": "2026-12-09T12:00:00.000Z",
   "format": "azerpg-campaign-bundle",
-  "format_version": 4
+  "format_version": 5
 }
 ```
 
@@ -80,7 +81,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 4. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 5. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
@@ -90,6 +91,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 2 | Adds `engine_state` to each campaign. |
 | 3 | Adds `campaign_facts` to each campaign's `engine_state`. |
 | 4 | Adds each campaign's other NPCs: `additional_npc_ids` and their characters. |
+| 5 | Adds `locations` to each campaign's `engine_state`: every place, whatever its source. |
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a
@@ -99,6 +101,10 @@ without a word. A format 3 file imports with no other NPCs, and a build that wri
 refuses a format 4 file, which it would import with other NPCs that name the wrong characters.
 Each ID in `additional_npc_ids` must be one of the campaign's characters, an NPC, and neither of
 its two main characters; an import that gives a character a new ID gives the list the new ID.
+A format 4 file imports with no places, as it had none, and a build that writes format 4 refuses
+a format 5 file, so places are never dropped without a word. Each place must be one the engine
+reads, stored under its own ID, and a campaign's places must fit together (ADR-011): a parent or
+route to a place the file does not have is refused.
 A campaign's `play_style`, when present, must be `rules` or `narrative`; one with none is played
 with rules. It was added without a new format version: a build from before play styles imports a
 Narrative campaign and plays it with rules, and loses nothing it stores.

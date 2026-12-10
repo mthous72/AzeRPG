@@ -459,7 +459,7 @@ void main() {
 
       final read = CampaignBundle.decode(file);
 
-      expect(CampaignBundle.formatVersion, 4);
+      expect(CampaignBundle.formatVersion, greaterThan(3));
       expect(additionalNpcIds(read.campaigns.single.campaign), isEmpty);
     });
   });

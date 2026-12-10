@@ -2,9 +2,9 @@ import '../engine/engine.dart';
 import 'local_database.dart';
 
 /// A campaign's engine state in the local database: its outlines, each
-/// NPC's state, each character's mechanical state, the journal (schema v4)
-/// and its memories, relationships and world facts (schema v5), in
-/// [EngineTables].
+/// NPC's state, each character's mechanical state, the journal (schema v4),
+/// its memories, relationships and world facts (schema v5) and its places
+/// (schema v6), in [EngineTables].
 ///
 /// What is read is validated, as the backend validates what it loads, so a
 /// number stored as `0` is read as `0.0` and a stored row that no longer
@@ -54,6 +54,10 @@ class EngineStateStore {
         id: fact.rowId,
         payload: fact.toJson(),
       );
+
+  /// The row of a place in a campaign (see [LocationRows]).
+  static LocalRow locationRow(String campaignId, Location location) =>
+      LocationRows.of(campaignId, location);
 
   static LocalRow _stateRow(String table, String campaignId, String characterId,
       Map<String, dynamic> state) {
@@ -167,6 +171,27 @@ class EngineStateStore {
     }
   }
 
+  Future<void> saveLocation(String campaignId, Location location) =>
+      _put(locationRow(campaignId, location));
+
+  /// A campaign's places, oldest first (by `created_at`, then ID), so that
+  /// the map lays them out in the order the story found them. A row that
+  /// cannot be read is left out, as a damaged campaign fact is.
+  ///
+  /// The places are not checked against each other here: build a
+  /// `LocationMap` from them for that.
+  Future<List<Location>> locations(String campaignId) async {
+    final rows =
+        await _database.listCampaignItems(EngineTables.locations, campaignId);
+    return [
+      for (final row in rows)
+        if (LocationRows.read(row) case final location?) location,
+    ]..sort((a, b) {
+        final byTime = a.createdAt.compareTo(b.createdAt);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
+  }
+
   /// The engine state to keep in a snapshot taken now. [pending] are rows
   /// about to be written with the snapshot; each replaces the stored row
   /// with its ID.
@@ -199,6 +224,10 @@ class EngineStateStore {
       npcStates: await rows(EngineTables.npcStates),
       mechanicalStates: await rows(EngineTables.mechanicalStates),
       campaignFacts: await rows(EngineTables.campaignFacts),
+      locations: [
+        for (final row in await rows(EngineTables.locations))
+          if (LocationRows.rollsBack(row)) row,
+      ],
     );
   }
 }

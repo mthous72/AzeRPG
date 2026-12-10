@@ -402,6 +402,33 @@ void main() {
     });
   });
 
+  group('a place left pointing at one that is gone', () {
+    test('loses that parent and link, and keeps the rest', () {
+      final kept = withoutMissingReferences([
+        place(village, 'Village'),
+        place(keep, 'Keep', parent: mill, links: [link(village), link(mill)]),
+        place(hall, 'Hall', parent: village),
+      ]);
+
+      expect(kept[0].json, place(village, 'Village').json);
+      expect(kept[1].parentId, isNull);
+      expect([for (final l in kept[1].links) l.to], [village]);
+      expect(kept[2].parentId, village);
+      expect(LocationMap(kept).locations, hasLength(3));
+    });
+
+    test('is returned as it is when nothing is missing', () {
+      final places = [
+        place(village, 'Village', links: [link(mill)]),
+        place(mill, 'Mill', parent: village),
+      ];
+      final kept = withoutMissingReferences(places);
+
+      expect(identical(kept[0], places[0]), isTrue);
+      expect(identical(kept[1], places[1]), isTrue);
+    });
+  });
+
   group('a link', () {
     final map = LocationMap([
       place(village, 'Saltwick', links: [

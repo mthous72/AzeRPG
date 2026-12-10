@@ -58,6 +58,31 @@ CampaignFact feeling(double value, {String? id}) => CampaignFact.relationship(
       'value': value,
     }));
 
+String placeId(int n) =>
+    '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}';
+
+Location place(int n, String name,
+        {String source = LocationSource.play,
+        int? parent,
+        List<int> linksTo = const [],
+        String createdAt = '2026-12-01T00:00:00Z',
+        String description = ''}) =>
+    Location.validate({
+      'id': placeId(n),
+      'name': name,
+      'description': description,
+      'parent_id': parent == null ? null : placeId(parent),
+      'links': [
+        for (final to in linksTo) {'to': placeId(to)},
+      ],
+      'source': source,
+      'created_at': createdAt,
+      'updated_at': createdAt,
+    });
+
+LocalRow placeRow(Location location) =>
+    EngineStateStore.locationRow(campaignId, location);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final storage =
@@ -456,7 +481,103 @@ void main() {
         expect((await state.npcState(campaignId, npcId))?.goals, ['One']);
       });
 
+      test('places are kept per campaign, oldest first', () async {
+        await state.saveLocation(
+            campaignId, place(2, 'Mill', createdAt: '2026-12-02T00:00:00Z'));
+        await state.saveLocation(
+            campaignId, place(1, 'Village', createdAt: '2026-12-01T00:00:00Z'));
+        await state.saveLocation(otherCampaign, place(3, 'Elsewhere'));
+        // Damaged, and stored under another place's ID: both left out.
+        await database.put(EngineTables.locations, '$campaignId:bad', {
+          'id': '$campaignId:bad',
+          'campaign_id': campaignId,
+          'location': {'name': 'No source'},
+        });
+        final misfiled = placeRow(place(4, 'Misfiled'));
+        await database.put(EngineTables.locations, '$campaignId:other',
+            {...misfiled.payload, 'id': '$campaignId:other'});
+
+        final places = await state.locations(campaignId);
+        expect([for (final p in places) p.name], ['Village', 'Mill']);
+        expect(placeRow(places.first).id, '$campaignId:${placeId(1)}');
+        expect([for (final p in await state.locations(otherCampaign)) p.name],
+            ['Elsewhere']);
+      });
+
+      test('a snapshot keeps only the places from play', () async {
+        await play(1, engineRows: [
+          placeRow(place(1, 'Village')),
+          placeRow(place(2, 'Garden', source: LocationSource.player)),
+          placeRow(place(3, 'Lore Tower', source: LocationSource.lorebook)),
+        ]);
+
+        final kept = SnapshotState.of(
+            (await database.listCampaignItems('snapshots', campaignId)).single);
+        expect([for (final row in kept.locations) row['id']],
+            ['$campaignId:${placeId(1)}']);
+      });
+
+      test('a restore rolls back places from play and keeps the rest',
+          () async {
+        await play(1, engineRows: [
+          placeRow(place(1, 'Village', description: 'As it was.')),
+        ]);
+        // After turn 1: a later place from play, the village changed, and
+        // places from elsewhere, some pointing at the later place.
+        await play(2, engineRows: [
+          placeRow(place(1, 'Village', description: 'Changed.')),
+          placeRow(place(2, 'Mill', linksTo: [1])),
+        ]);
+        await state.saveLocation(campaignId,
+            place(3, 'Garden', source: LocationSource.player, linksTo: [2, 1]));
+        await state.saveLocation(campaignId,
+            place(4, 'Shed', source: LocationSource.story, parent: 2));
+        await state.saveLocation(campaignId,
+            place(5, 'Hut', source: LocationSource.card, parent: 1));
+        await state.saveLocation(otherCampaign, place(2, 'Mill'));
+
+        await restoreTo(1);
+
+        final places = {
+          for (final p in await state.locations(campaignId)) p.name: p,
+        };
+        expect(
+            places.keys, unorderedEquals(['Village', 'Garden', 'Shed', 'Hut']));
+        expect(places['Village']!.description, 'As it was.');
+        // The removed mill is no longer linked to, nor anything's parent.
+        expect([for (final link in places['Garden']!.links) link.to],
+            [placeId(1)]);
+        expect(places['Garden']!.source, LocationSource.player);
+        expect(places['Shed']!.parentId, isNull);
+        expect(places['Hut']!.parentId, placeId(1));
+        // What is left fits together, and another campaign is untouched.
+        expect(LocationMap(places.values).locations, hasLength(4));
+        expect([for (final p in await state.locations(otherCampaign)) p.name],
+            ['Mill']);
+      });
+
+      test('restoring to a snapshot from before places keeps the rest',
+          () async {
+        // As schema v5 wrote it: a snapshot whose state has no places.
+        await play(1);
+        final snapshot =
+            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final state5 = {...snapshot['state'] as Map}..remove('locations');
+        await database.put('snapshots', snapshot['id'] as String,
+            {...snapshot, 'state': state5});
+        await play(2, engineRows: [placeRow(place(1, 'Village'))]);
+        await state.saveLocation(campaignId,
+            place(2, 'Garden', source: LocationSource.player, linksTo: [1]));
+
+        await restoreTo(1);
+
+        final places = await state.locations(campaignId);
+        expect([for (final p in places) p.name], ['Garden']);
+        expect(places.single.links, isEmpty);
+      });
+
       test('replacing a campaign deletes its engine state', () async {
+        await state.saveLocation(campaignId, place(1, 'Gone'));
         await state.saveCampaignFact(memoryOf('Gone.'));
         await state.saveOutline(outline());
         await state.saveNpcState(campaignId, npc(['Gone']));
@@ -522,6 +643,52 @@ void main() {
     expect(await state.campaignFacts(campaignId), hasLength(1));
   });
 
+  test('a version 5 database gains places and keeps its facts', () async {
+    sqfliteFfiInit();
+    const tables = [
+      'outlines',
+      'npc_states',
+      'mechanical_states',
+      'journal_entries',
+      'campaign_facts',
+    ];
+    final v5 = await databaseFactoryFfi.openDatabase(storage.databasePath,
+        options: OpenDatabaseOptions(
+            version: 5,
+            onCreate: (db, _) async {
+              for (final table in ['characters', 'campaigns']) {
+                await db.execute('CREATE TABLE $table (id TEXT PRIMARY KEY, '
+                    'payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+              }
+              for (final table in ['turns', 'snapshots', 'recaps', ...tables]) {
+                await db.execute('CREATE TABLE $table (id TEXT PRIMARY KEY, '
+                    'campaign_id TEXT NOT NULL, payload TEXT NOT NULL, '
+                    'updated_at TEXT NOT NULL)');
+              }
+              await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, '
+                  'value TEXT NOT NULL, updated_at TEXT NOT NULL)');
+              await db.execute('CREATE TABLE schema_meta (key TEXT PRIMARY '
+                  'KEY, value TEXT NOT NULL)');
+            }));
+    final fact = EngineStateStore.campaignFactRow(memoryOf('Kept.'));
+    await v5.insert('campaign_facts', {
+      'id': fact.id,
+      'campaign_id': campaignId,
+      'payload': jsonEncode(fact.payload),
+      'updated_at': '2026-12-01T00:00:00Z',
+    });
+    await v5.close();
+
+    final database = await LocalDatabase.open();
+    addTearDown(database.close);
+    final state = EngineStateStore(database);
+
+    expect(await state.campaignFacts(campaignId), hasLength(1));
+    expect(await state.locations(campaignId), isEmpty);
+    await state.saveLocation(campaignId, place(1, 'After the upgrade'));
+    expect(await state.locations(campaignId), hasLength(1));
+  });
+
   test('a snapshot with a damaged state is read as having none', () {
     for (final state in [
       null,
@@ -554,6 +721,7 @@ void main() {
       'npc_states': <Object>[],
       'mechanical_states': <Object>[],
       'campaign_facts': <Object>[],
+      'locations': <Object>[],
     });
   });
 }
