@@ -547,7 +547,8 @@ campaign** in `offline` and `direct` modes. See
 [architecture/portable-bundle.md](architecture/portable-bundle.md).
 
 On Android, run the device procedure in `docs/android-device-smoke.md` to verify the file
-picker can read a selected card and that app data remains available after force-stop/relaunch.
+picker can read a selected card, that a direct-mode turn reaches OpenRouter, and that app data
+remains available after force-stop/relaunch.
 The app stores its SQLite database (`azerpg.sqlite3`) in a directory chosen by platform:
 
 - **Android and iOS:** `getApplicationDocumentsDirectory()`. On Android this is app-private
@@ -561,9 +562,29 @@ overwrites a database already there, and if the move stops part way, the next st
 it. Copies set aside after a corruption check (`azerpg.sqlite3.corrupt-*`) stay where they
 are.
 
+## Android project
+
+The repository keeps the Android project in `client/android/` (#368), so its settings last
+between builds. Two of them differ from what `flutter create` generates, both in
+`app/src/main/AndroidManifest.xml`:
+
+- The `INTERNET` permission. Flutter adds it to debug and profile builds only, and a release
+  build needs it to reach OpenRouter.
+- The app's name, "AzeRPG".
+
+The application ID is still `com.example.azerpg_client` and release builds are signed with the
+debug key; both change in #251. `local.properties`, the Gradle wrapper and key files are not
+committed (see `client/android/.gitignore`). Flutter writes the first two when they are missing.
+
+| Check | Result |
+| --- | --- |
+| Release APK lists `android.permission.INTERNET` and the label "AzeRPG" (`aapt2`) | Pass on 2026-12-10, built from the #368 change before it was committed |
+| Same release APK on the Android Emulator: Pixel 6 virtual device, Android 16 (API 36), x86_64 | Pass on 2026-12-10. **Test connection** reached OpenRouter. A new campaign's opening and one player turn completed in direct mode (`openai/gpt-4o-mini`), and both were there after force-stop, relaunch and **Resume campaign**. The release APK from `main` before #368, on the same emulator, failed **Test connection** with "Unable to reach OpenRouter" |
+| Direct-mode turn on a physical device (`docs/android-device-smoke.md`) | Not run yet |
+
 ## Desktop builds
 
-The repository does not keep generated platform folders. Generate the one you need in
+The Windows and Linux folders are not kept in the repository. Generate the one you need in
 `client/`, then build:
 
 | Platform | Generate | Build | Output |
@@ -574,8 +595,9 @@ The repository does not keep generated platform folders. Generate the one you ne
 title, and the description and product name Task Manager shows. The exe keeps its name,
 `azerpg_client.exe`. `tools/check.ps1 -Release` runs it before every Windows build.
 
-`flutter create` also adds `windows/**` to `analysis_options.yaml` and may
-touch `pubspec.lock`; do not commit those changes or the generated folder.
+`flutter create` also adds `windows/**` to `analysis_options.yaml`, writes `.metadata`,
+`README.md`, `.gitignore` and `test/widget_test.dart` in `client/`, and may touch
+`pubspec.lock`; do not commit those changes or the generated folder.
 
 Prerequisites:
 
