@@ -145,9 +145,12 @@ Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted
 
 ## Roadmap
 
-- Pick the OpenRouter model from its list, with prices (#324)
-- Open a new campaign with a welcome and an opening scene (#325)
+[docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work.
+
+- The Android internal testing release and the MVP pilot
+- A storybook look for every screen (M7)
+- A campaign map that builds itself from play (M8)
 - Characters, Journal and Play hub screens
 - Fuller state tracking for the additional NPCs
-- Campaign maps, avatar-based character interaction and richer scene presentation
+- Avatar-based character interaction and richer scene presentation
 - Advanced tactical combat, multiplayer and public campaign sharing
