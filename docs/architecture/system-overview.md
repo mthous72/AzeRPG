@@ -1,8 +1,10 @@
 # System Overview
 
 The campaign engine runs where the campaign is stored ([ADR-009](../decisions/ADR-009-engine-on-device.md)).
-Android and desktop keep campaigns on the device and run the engine there; the backend serves the
-web build, which has no local database.
+Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)):
+Android and desktop keep campaigns on the device and run the engine there, and no AzeRPG server is
+needed. The web build is dropped and the backend retired; until they are removed (#303, #304) the
+code below the line is still in the repository.
 
 ```
 Flutter client (Android, desktop)
