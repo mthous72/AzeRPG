@@ -594,6 +594,45 @@ void main() {
         }
         expect((await state.npcState(otherCampaign, npcId))?.goals, ['Kept']);
       });
+
+      test('changes delete rows before they put rows', () async {
+        await state.saveLocation(campaignId, place(1, 'Gone'));
+        await state.saveLocation(campaignId, place(2, 'Kept'));
+        await state.saveLocation(campaignId, place(3, 'Old'));
+
+        await database.applyChanges(LocalChanges(
+          deletedRows: [
+            (table: EngineTables.locations, id: placeRow(place(1, 'Gone')).id),
+            (table: EngineTables.locations, id: placeRow(place(3, 'Old')).id),
+            // A row that is not there is passed over.
+            (table: EngineTables.locations, id: '$campaignId:missing'),
+          ],
+          rows: [placeRow(place(3, 'New'))],
+        ));
+
+        expect([for (final p in await state.locations(campaignId)) p.name],
+            ['Kept', 'New']);
+      });
+
+      // The test double cannot fail part way; see failNextChanges.
+      if (name == 'device database') {
+        test('a failed change deletes nothing', () async {
+          await state.saveLocation(campaignId, place(1, 'Kept'));
+          await expectLater(
+            database.applyChanges(LocalChanges(
+              deletedRows: [
+                (table: EngineTables.locations, id: placeRow(place(1, 'K')).id),
+              ],
+              rows: [
+                (table: 'no_such_table', id: 'x', payload: const {'id': 'x'}),
+              ],
+            )),
+            throwsA(anything),
+          );
+          expect([for (final p in await state.locations(campaignId)) p.name],
+              ['Kept']);
+        });
+      }
     });
   }
 

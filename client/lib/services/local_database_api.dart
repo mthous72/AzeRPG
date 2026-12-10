@@ -38,6 +38,7 @@ typedef LocalRow = ({String table, String id, Map<String, dynamic> payload});
 class LocalChanges {
   const LocalChanges({
     this.clearedCampaigns = const {},
+    this.deletedRows = const [],
     this.rows = const [],
     this.settings = const {},
   });
@@ -46,6 +47,9 @@ class LocalChanges {
   /// first.
   final Set<String> clearedCampaigns;
 
+  /// Rows to delete, after the cleared campaigns and before [rows].
+  final List<({String table, String id})> deletedRows;
+
   /// Rows to insert or replace, after the deletions.
   final List<LocalRow> rows;
 
@@ -53,7 +57,10 @@ class LocalChanges {
   final Map<String, Object> settings;
 
   bool get isEmpty =>
-      clearedCampaigns.isEmpty && rows.isEmpty && settings.isEmpty;
+      clearedCampaigns.isEmpty &&
+      deletedRows.isEmpty &&
+      rows.isEmpty &&
+      settings.isEmpty;
 }
 
 /// The tables that hold a campaign's engine state (schema v4, v5 for
