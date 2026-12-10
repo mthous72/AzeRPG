@@ -7,6 +7,8 @@ import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
 import 'crash/crash_reports.dart';
+import 'crash/turn_events.dart';
+import 'diagnostic_logger.dart';
 import 'characters/card_repair.dart';
 import 'journal/journal_service.dart';
 import 'local_cache.dart';
@@ -74,6 +76,10 @@ class AppServices {
   /// The crash reports kept on the device, in [cache]. They are never sent.
   late final CrashReportStore crashReports = CrashReportStore(cache);
 
+  /// The latest turn events kept on the device, in [cache], for problem
+  /// reports (#310). They are never sent.
+  late final TurnEventStore turnEvents = TurnEventStore(cache);
+
   /// OpenRouter with the stored key, for direct turns, the connection test
   /// and character generation.
   late final OpenRouterClient openRouterClient = OpenRouterClient(
@@ -124,6 +130,7 @@ class AppServices {
     localDatabase: database,
     openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,
     timeouts: timeouts,
+    logger: DiagnosticLogger(sink: turnEvents.sink),
   );
 
   /// Character generation with a language model. Null in offline mode, which

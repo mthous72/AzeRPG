@@ -65,6 +65,13 @@ class DiagnosticLogger {
       target(record);
       return;
     }
+    writeToLog(record);
+  }
+
+  /// Writes [record] to `dart:developer`'s log, where a logger with no
+  /// [sink] writes it. A sink that also keeps records calls this.
+  static void writeToLog(DiagnosticRecord record) {
+    final level = record.level;
     developer.log(
       record.toJson(),
       name: 'azerpg.$level',

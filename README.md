@@ -101,7 +101,7 @@ Play a campaign from **New campaign** or **Resume campaign** on the home screen.
 The app's logs are JSON lines with a level, a logger and, for a turn, its request ID.
 
 - **Never logged:** keys, `Authorization` values, prompts, player input, generated text and game state.
-- **Turn events:** the app logs one `turn_stream` event per turn, with the request ID, a failure category and the attempt number.
+- **Turn events:** the app logs one `turn_stream` event per turn, with the request ID, a failure category and the attempt number. It keeps the latest 100 on the device: **Turn events** on the home screen lists them and copies them for a problem report.
 
 When a turn fails, the player sees a message saying what to do next, followed by `(Request <id>)`. Include that ID when reporting a failure: it finds the log line for the turn.
 
