@@ -371,6 +371,10 @@ void main() {
 
     expect(find.text('Edrin is warming to you (closer this turn)'),
         findsOneWidget);
-    expect(find.textContaining(RegExp(r'\d')), findsNothing);
+    // No numbers, apart from the session's cost.
+    final numbers = find.textContaining(RegExp(r'\d'));
+    final cost = find.descendant(
+        of: find.byKey(const Key('session-cost')), matching: numbers);
+    expect(numbers.evaluate().length, cost.evaluate().length);
   });
 }

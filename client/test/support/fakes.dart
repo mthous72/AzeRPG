@@ -163,6 +163,7 @@ class FakeOpenRouterClient implements OpenRouterClient {
     String? model,
     double? temperature,
     int? maxOutputTokens,
+    void Function(OpenRouterUsage usage)? onUsage,
   }) async* {}
 
   @override
@@ -171,6 +172,7 @@ class FakeOpenRouterClient implements OpenRouterClient {
     String? model,
     double? temperature,
     int? maxOutputTokens,
+    void Function(OpenRouterUsage usage)? onUsage,
   }) async* {}
 
   @override
