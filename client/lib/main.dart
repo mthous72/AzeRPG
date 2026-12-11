@@ -50,21 +50,30 @@ Future<void> startApp() async {
   // Uncaught errors are kept on the device from here on (see
   // docs/operations/observability.md).
   CrashReporter(services.crashReports).install();
-  // The first frame already shows the saved Advanced features choice.
-  await services.advancedFeatures.load();
+  // The first frame already shows the saved Advanced features and theme
+  // choices.
+  await Future.wait(
+      [services.advancedFeatures.load(), services.themeChoice.load()]);
   runApp(AzeRpgApp(services: services));
 }
 
 /// Shown when local storage cannot be opened at startup.
 class StartupErrorApp extends StatelessWidget {
   const StartupErrorApp(
-      {required this.onRetry, this.newerData = false, super.key});
+      {required this.onRetry,
+      this.newerData = false,
+      this.themeMode = ThemeMode.system,
+      super.key});
 
   final Future<void> Function() onRetry;
 
   /// The saved data was written by a newer version of the app, which this
   /// one must not open.
   final bool newerData;
+
+  /// The theme to use. Storage could not be opened, so the saved choice is
+  /// unknown: startup leaves this as [ThemeMode.system] (#466).
+  final ThemeMode themeMode;
 
   static const _message = 'AzeRPG could not open its saved data. Close other '
       'copies of AzeRPG, check that the app can write to its data folder, '
@@ -80,6 +89,7 @@ class StartupErrorApp extends StatelessWidget {
       title: appTitle,
       theme: storybookTheme(),
       darkTheme: candlelightTheme(),
+      themeMode: themeMode,
       // The home route: the book shows no ribbon and Esc does nothing.
       home: OpenBook.pages(
         title: appTitle,
@@ -122,27 +132,38 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   final _bookRoutes = BookRouteObserver();
 
   @override
+  void initState() {
+    super.initState();
+    // Already loaded by startApp; this covers an app built on a database.
+    unawaited(_services.themeChoice.load());
+  }
+
+  @override
   void dispose() {
     if (widget.services == null) _services.close();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: appTitle,
-      theme: storybookTheme(),
-      darkTheme: candlelightTheme(),
-      home: CampaignsPage(services: _services),
-      navigatorObservers: [_bookRoutes],
-      routes: {
-        '/campaigns': (_) => CampaignsPage(services: _services),
-        // The one place for providers and keys (#449). The old OpenRouter
-        // page and its '/settings' route are gone: OpenRouter is a card here.
-        '/providers': (_) => _ProvidersRoute(services: _services),
-      },
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _services.themeChoice,
+        builder: (context, _) => MaterialApp(
+          title: appTitle,
+          theme: storybookTheme(),
+          darkTheme: candlelightTheme(),
+          // Follow system, storybook or candlelight, from Tools › Theme (#466).
+          themeMode: _services.themeChoice.mode,
+          home: CampaignsPage(services: _services),
+          navigatorObservers: [_bookRoutes],
+          routes: {
+            '/campaigns': (_) => CampaignsPage(services: _services),
+            // The one place for providers and keys (#449). The old OpenRouter
+            // page and its '/settings' route are gone: OpenRouter is a card
+            // here.
+            '/providers': (_) => _ProvidersRoute(services: _services),
+          },
+        ),
+      );
 }
 
 class CampaignsPage extends StatefulWidget {
@@ -169,6 +190,16 @@ class _CampaignsPageState extends State<CampaignsPage> {
       debugPrint('advanced features setting not saved: $error');
       if (mounted) {
         context.showMessage('Advanced features could not be saved. '
+            'The change applies until AzeRPG closes.');
+      }
+    });
+  }
+
+  void _setTheme(ThemeMode mode) {
+    services.themeChoice.set(mode).catchError((Object error) {
+      debugPrint('theme setting not saved: $error');
+      if (mounted) {
+        context.showMessage('The theme could not be saved. '
             'The change applies until AzeRPG closes.');
       }
     });
@@ -325,7 +356,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: services.advancedFeatures,
+        // The Tools menu shows the current theme too (#466).
+        listenable:
+            Listenable.merge([services.advancedFeatures, services.themeChoice]),
         builder: (context, _) => _buildHome(context),
       );
 
@@ -387,6 +420,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
                       providers,
                       ('Credits and licenses', () => _openCredits(context)),
                     ],
+              theme: services.themeChoice.mode,
+              onThemeChanged: _setTheme,
               advanced: advanced,
               onAdvancedChanged: _setAdvancedFeatures,
             ),
@@ -437,21 +472,34 @@ class _MenuGrid extends StatelessWidget {
   }
 }
 
-/// The support screens and the Advanced features switch, behind one quiet
-/// "Tools" button. Providers is here in both modes (#449); with Advanced
-/// features on the home shows it too.
+/// The support screens, the theme and the Advanced features switch, behind
+/// one quiet "Tools" button. Providers is here in both modes (#449); with
+/// Advanced features on the home shows it too.
 class _ToolsMenu extends StatelessWidget {
   const _ToolsMenu({
     required this.entries,
+    required this.theme,
+    required this.onThemeChanged,
     required this.advanced,
     required this.onAdvancedChanged,
   });
 
   final List<(String, VoidCallback)> entries;
 
+  /// The chosen theme (#466).
+  final ThemeMode theme;
+  final ValueChanged<ThemeMode> onThemeChanged;
+
   /// Whether Advanced features is ticked (#430).
   final bool advanced;
   final ValueChanged<bool> onAdvancedChanged;
+
+  /// The theme choices, in menu order (#466).
+  static const _themeChoices = [
+    (ThemeMode.system, 'Follow system'),
+    (ThemeMode.light, 'Storybook'),
+    (ThemeMode.dark, 'Candlelight'),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -459,6 +507,22 @@ class _ToolsMenu extends StatelessWidget {
       menuChildren: [
         for (final (label, onPressed) in entries)
           MenuItemButton(onPressed: onPressed, child: Text(label)),
+        SubmenuButton(
+          key: const Key('theme-menu'),
+          menuChildren: [
+            for (final (mode, label) in _themeChoices)
+              RadioMenuButton<ThemeMode>(
+                key: Key('theme-${mode.name}'),
+                value: mode,
+                groupValue: theme,
+                onChanged: (mode) {
+                  if (mode != null) onThemeChanged(mode);
+                },
+                child: Text(label),
+              ),
+          ],
+          child: const Text('Theme'),
+        ),
         CheckboxMenuButton(
           key: const Key('advanced-features'),
           value: advanced,

@@ -32,6 +32,7 @@ import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
 import 'settings/default_prompt_settings_store.dart';
 import 'settings/story_text_size_store.dart';
+import 'settings/theme_choice_store.dart';
 import 'turn_stream_client.dart';
 
 /// The services the app's pages share, built once at startup.
@@ -88,6 +89,10 @@ class AppServices {
   /// (#430). The home listens to it.
   late final AdvancedFeaturesStore advancedFeatures =
       AdvancedFeaturesStore(database);
+
+  /// The app's theme, one setting of this device (#466). The app listens
+  /// to it.
+  late final ThemeChoiceStore themeChoice = ThemeChoiceStore(database);
 
   /// The campaign list, conversation history and pending turns kept for
   /// offline use, in the database.
@@ -276,9 +281,11 @@ class AppServices {
       : OpenRouterCardRepairer.routed(modelRouter);
 
   /// Closes the HTTP client when these services created it, and releases
-  /// [advancedFeatures], whose only listener is the home, gone by now.
+  /// [advancedFeatures] and [themeChoice], whose only listeners are the home
+  /// and the app, gone by now.
   void close() {
     if (_ownsHttpClient) httpClient.close();
     advancedFeatures.dispose();
+    themeChoice.dispose();
   }
 }

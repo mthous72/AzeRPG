@@ -39,6 +39,7 @@ const _simpleActions = ['New campaign', 'Continue'];
 const _simpleTools = [
   'Providers',
   'Credits and licenses',
+  'Theme',
   'Advanced features',
 ];
 
