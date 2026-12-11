@@ -10,7 +10,7 @@ The app's look is defined in one file, `client/lib/theme/storybook_theme.dart` (
 | Spectral (regular, italic, medium) | `StorybookFonts.body` | Everything else: body text, buttons, fields and labels. |
 | Platform monospace (`monospace`, then Consolas, Courier New, DejaVu Sans Mono, Noto Sans Mono) | `StorybookFonts.mono`, read as `textTheme.code` | Copyable diagnostic text: crash reports and turn events. Not bundled; looks differ per platform. |
 
-Both are bundled under `client/assets/fonts/`, unmodified, with their licenses ([CREDITS.md](../../CREDITS.md)). Text sizes are the Material 3 defaults.
+Both are bundled under `client/assets/fonts/`, unmodified, with their licenses ([CREDITS.md](../../CREDITS.md)). Text sizes are the Material 3 defaults. The play screen's story text (transcript and input line) can be scaled by the player (#418) through a `MediaQuery` text scaler around those areas. Restyles must keep the transcript and the input inside it and must not set literal font sizes that bypass it.
 
 ## Colors
 

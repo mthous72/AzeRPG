@@ -25,6 +25,7 @@ import 'portable/campaign_porter.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
 import 'settings/default_prompt_settings_store.dart';
+import 'settings/story_text_size_store.dart';
 import 'turn_stream_client.dart';
 
 /// The services the app's pages share, built once at startup.
@@ -72,6 +73,9 @@ class AppServices {
   /// The default settings new campaigns copy.
   late final DefaultPromptSettingsStore defaultPromptSettings =
       DefaultPromptSettingsStore(settingsRepository);
+
+  /// The play screen's story text size, one setting of this device (#418).
+  late final StoryTextSizeStore storyTextSize = StoryTextSizeStore(database);
 
   /// The campaign list, conversation history and pending turns kept for
   /// offline use, in the database.
