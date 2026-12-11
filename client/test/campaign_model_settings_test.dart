@@ -159,7 +159,7 @@ void main() {
       final record = records.single;
       expect(record.fields['event'], campaignModelChangedEvent);
       expect(record.fields['model'], 'anthropic/claude-3.5-sonnet');
-      expect(record.fields['previous_model'], 'openai/gpt-4o-mini');
+      expect(record.fields['previous_model'], 'anthropic/claude-haiku-5.5');
       expect(record.fields['temperature'], 0.7);
       expect(record.fields['max_output_tokens'], 2048);
       expect(record.toJson(), isNot(contains(campaignId)));
@@ -176,7 +176,8 @@ void main() {
     test('the next turn reads the new model', () async {
       await saveCampaignRows(database, campaignId);
       final before = await loadEngineCampaign(database, campaignId);
-      expect(effectiveModelSettings(before!).model, 'openai/gpt-4o-mini');
+      expect(
+          effectiveModelSettings(before!).model, 'anthropic/claude-haiku-5.5');
 
       await service.set(campaignId,
           const CampaignModelSettings(model: 'anthropic/claude-3.5-sonnet'));

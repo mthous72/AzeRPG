@@ -55,12 +55,13 @@ void main() {
       (tester) async {
     await _openPage(tester, catalog: _catalog());
 
-    expect(_text(tester, 'model-chosen'), 'Default: OpenAI: GPT-4o-mini');
+    expect(
+        _text(tester, 'model-chosen'), 'Default: Anthropic: Claude Haiku 5.5');
     expect(_text(tester, 'model-price'),
-        r'$0.15 in, $0.60 out per million tokens · 128K context');
-    // 4,000 x $0.15/M + 2,048 x $0.60/M = $0.0018.
+        r'$0.10 in, $0.50 out per million tokens · 1M context');
+    // 4,000 x $0.10/M + 2,048 x $0.50/M = $0.0014.
     expect(_text(tester, 'model-turn-cost'),
-        r'Estimated cost per turn: about $0.0018');
+        r'Estimated cost per turn: about $0.0014');
     expect(
         find.text('Estimate for about 4,000 prompt tokens and up to 2,048 '
             'output tokens.'),
@@ -102,15 +103,17 @@ void main() {
     await tester.enterText(
         find.widgetWithText(TextField, 'Maximum output tokens'), '1000');
     await tester.pump();
-    // 4,000 x $0.15/M + 1,000 x $0.60/M = $0.0012.
+    // 4,000 x $0.10/M + 1,000 x $0.50/M = $0.0009.
     expect(_text(tester, 'model-turn-cost'),
-        r'Estimated cost per turn: about $0.0012');
+        r'Estimated cost per turn: about $0.0009');
   });
 
   testWidgets('keeps a model that is no longer listed, and marks it',
       (tester) async {
     await _openPage(tester, catalog: _catalog());
     await tester.tap(find.text('Choose model'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('model-meta/llama:free')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('model-meta/llama:free')));
     await tester.pumpAndSettle();
@@ -185,14 +188,15 @@ void main() {
 
     await tester.tap(find.text('Choose model'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('4 models, updated'), findsOneWidget);
+    expect(find.textContaining('5 models, updated'), findsOneWidget);
     await tester.tap(find.text('Refresh list'));
     await tester.pumpAndSettle();
     expect(requests, hasLength(1));
 
     await tester.tap(find.text('Use the default model'));
     await tester.pumpAndSettle();
-    expect(_text(tester, 'model-chosen'), 'Default: OpenAI: GPT-4o-mini');
+    expect(
+        _text(tester, 'model-chosen'), 'Default: Anthropic: Claude Haiku 5.5');
   });
 
   testWidgets('an offline build keeps the typed model field', (tester) async {

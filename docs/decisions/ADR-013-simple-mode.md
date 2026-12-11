@@ -45,7 +45,8 @@ on.
    ([#436](https://github.com/mthous72/AzeRPG/issues/436)).
 3. **Simple-mode defaults.** Campaign type adventure. Play style narrative, so imported cards are
    not blocked by rules-mode stat checks: the simple creation page sets both
-   ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model `openai/gpt-4o-mini`. Content
+   ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model: the default,
+   `anthropic/claude-haiku-5.5` (`openai/gpt-4o-mini` before 2026-12-11). Content
    limits: only the adults-only rule. Prompt settings unchanged. The main NPC card's first
    greeting opens the campaign; with no NPC, the opening is generated in direct mode and the
    template offline.

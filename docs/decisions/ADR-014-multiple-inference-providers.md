@@ -112,7 +112,8 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
     and lists Google AI Studio, Groq and OpenRouter first under "Easy to start (free, no card)".
     **Use for stories** on a provider that can play (key saved, or a custom provider that needs
     none) writes its ID into the default campaign settings' `provider`, with a null model (the
-    provider's default: OpenRouter's `openai/gpt-4o-mini`, another provider's first catalog
+    provider's default: OpenRouter's `anthropic/claude-haiku-5.5`, `openai/gpt-4o-mini` before
+    2026-12-11; another provider's first catalog
     model), keeping the rest of the defaults. One provider at a time; new campaigns copy it,
     existing campaigns keep the provider they stored. With no choice saved it is OpenRouter, as
     before. When the provider used for stories cannot play, the first key saved makes its

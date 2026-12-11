@@ -58,6 +58,7 @@ The same goes for `schemas.json`: change a model's entry only when the model is 
 ### Changed by hand
 
 - **#432:** `Campaign.primary_npc_id` is optional on the device, because a simple-mode campaign may have no primary NPC. In `models.json`, the case "campaign missing fields" no longer lists a missing `primary_npc_id`. `schemas.json` is unchanged: `_deviceOptional` in the schema test lists the field instead.
+- **2026-12-11, default model:** in `constants.json`, `default_model` is `anthropic/claude-haiku-5.5`, not the backend's `openai/gpt-4o-mini`. In play-tests gpt-4o-mini narrated in a choose-your-own-adventure style and Haiku did not. A campaign that leaves its model unset now plays on Haiku.
 
 ## Where the port differs
 

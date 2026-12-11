@@ -16,6 +16,9 @@ const modelsReply = '''
   {"id": "openai/gpt-4o-mini", "name": "OpenAI: GPT-4o-mini",
    "context_length": 128000,
    "pricing": {"prompt": "0.00000015", "completion": "0.0000006"}},
+  {"id": "anthropic/claude-haiku-5.5", "name": "Anthropic: Claude Haiku 5.5",
+   "context_length": 1000000,
+   "pricing": {"prompt": "0.0000001", "completion": "0.0000005"}},
   {"id": "anthropic/claude-opus", "name": "Anthropic: Claude Opus",
    "context_length": 200000,
    "pricing": {"prompt": "0.000015", "completion": "0.000075"}},
@@ -185,6 +188,7 @@ void main() {
           requests.single.url.toString(), 'https://example.test/api/v1/models');
       expect(requests.single.headers['authorization'], 'Bearer sk-or-v1-test');
       expect(models.map((m) => m.name), [
+        'Anthropic: Claude Haiku 5.5',
         'Anthropic: Claude Opus',
         'Auto Router',
         'Meta: Llama (free)',
@@ -228,7 +232,7 @@ void main() {
 
       expect(await catalog.cached(), isNull);
       final first = await catalog.load();
-      expect(first.models, hasLength(4));
+      expect(first.models, hasLength(5));
       expect(first.fetchedAt, DateTime.utc(2026, 12, 10, 9));
       expect(cache.values, contains(OpenRouterModelCatalog.cacheKey));
 
@@ -245,7 +249,7 @@ void main() {
         client: modelsClient(requests: []),
         cache: MemoryCache()..failWrites = true,
       );
-      expect((await catalog.refresh()).models, hasLength(4));
+      expect((await catalog.refresh()).models, hasLength(5));
     });
 
     test('ignores an unreadable kept list', () async {
