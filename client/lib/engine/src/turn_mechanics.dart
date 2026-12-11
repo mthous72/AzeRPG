@@ -44,14 +44,25 @@ class MechanicalCharacter {
     required this.characterId,
     required this.name,
     required this.state,
+    this.identity,
   });
 
   final String characterId;
   final String name;
   final MechanicalState state;
 
-  MechanicalCharacter withState(MechanicalState state) =>
-      MechanicalCharacter(characterId: characterId, name: name, state: state);
+  /// Who the character is in the rules, from a fifth edition character
+  /// sheet (#406), such as `level 3 elf wizard (Evoker)`; null without one.
+  final String? identity;
+
+  MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
+      characterId: characterId, name: name, state: state, identity: identity);
+
+  /// [summary], after [identity] when there is one.
+  String get _line {
+    final who = identity?.trim() ?? '';
+    return who.isEmpty ? summary : '$who; $summary';
+  }
 
   /// The character's hit points and conditions in a few words, such as
   /// `7 of 10 hit points; poisoned`, or `no hit points recorded`.
@@ -79,11 +90,11 @@ String mechanicsInstructions({
   List<MechanicalCharacter> others = const [],
 }) =>
     'Current state, kept by the engine:\n'
-    '- ${player.name} (the player character): ${player.summary}\n'
-    '- ${npc.name} (the NPC): ${npc.summary}\n'
+    '- ${player.name} (the player character): ${player._line}\n'
+    '- ${npc.name} (the NPC): ${npc._line}\n'
     '${[
       for (final other in others)
-        '- ${other.name} (another NPC): ${other.summary}\n'
+        '- ${other.name} (another NPC): ${other._line}\n'
     ].join()}'
     'When this turn\'s narration hurts, heals or changes the condition of ${others.isEmpty ? 'either' : 'any'} of them, add one proposal for each change:\n'
     '{"type": "mechanical_change", "updates": {"character": ${others.isEmpty ? '"player" or "npc"' : '"player", "npc" or the name of another NPC'}, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'

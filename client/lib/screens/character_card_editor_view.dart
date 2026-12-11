@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show characterSheetKey, characterSheetOf;
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
@@ -15,13 +16,18 @@ import '../theme/storybook_theme.dart';
 class CharacterCardEditorView extends StatelessWidget {
   /// The form: the fields, suggested fixes, and Save, Undo and Restore.
   const CharacterCardEditorView.form(
-      {required this.editor, this.enabled = true, this.roleLabel, super.key})
+      {required this.editor,
+      this.enabled = true,
+      this.roleLabel,
+      this.onBuildSheet,
+      super.key})
       : _details = false;
 
   /// The card's diagnostics, source and preserved data.
   const CharacterCardEditorView.details({required this.editor, super.key})
       : enabled = true,
         roleLabel = null,
+        onBuildSheet = null,
         _details = true;
 
   final CharacterCardEditor editor;
@@ -32,6 +38,10 @@ class CharacterCardEditorView extends StatelessWidget {
 
   /// False while the page is busy; the fields and buttons are disabled.
   final bool enabled;
+
+  /// Opens the fifth edition sheet builder (#406). Null hides the Character
+  /// sheet section: no SRD rules, or a narrative editor.
+  final VoidCallback? onBuildSheet;
 
   final bool _details;
 
@@ -46,7 +56,8 @@ class CharacterCardEditorView extends StatelessWidget {
             : _EditorForm(
                 editor: editor,
                 enabled: enabled,
-                roleLabel: roleLabel ?? editor.slot.label),
+                roleLabel: roleLabel ?? editor.slot.label,
+                onBuildSheet: onBuildSheet),
       );
 }
 
@@ -67,10 +78,120 @@ class _Heading extends StatelessWidget {
 
 class _EditorForm extends StatelessWidget {
   const _EditorForm(
-      {required this.editor, required this.enabled, required this.roleLabel});
+      {required this.editor,
+      required this.enabled,
+      required this.roleLabel,
+      this.onBuildSheet});
   final CharacterCardEditor editor;
   final bool enabled;
   final String roleLabel;
+  final VoidCallback? onBuildSheet;
+
+  /// The stat a sheet derives for [field], for the fields a player may
+  /// override in the form.
+  static const _overridable = {
+    CardField.armorClass: 'armor_class',
+    CardField.hitPointsMaximum: 'hit_points_maximum',
+    CardField.speed: 'speed',
+  };
+
+  /// The helper under a number field while the draft has a sheet.
+  String? _sheetHelper(CardField field) {
+    if (editor.isSheetDriven(field)) return 'Set by the character sheet';
+    final stat = _overridable[field];
+    final derived = stat == null ? null : editor.sheetStats?.derived[stat];
+    if (derived == null) return null;
+    return 'Change to override the sheet (derived $derived)';
+  }
+
+  /// "Level 3 Elf Wizard (Evoker), Sage", with the SRD names when the rules
+  /// are loaded.
+  String _sheetSummary() {
+    final sheet = editor.sheet!;
+    final rules = editor.rules;
+    String words(String key) => key
+        .split('-')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+    final cls = rules?.classNamed(sheet.classKey);
+    final species =
+        rules?.speciesNamed(sheet.species)?.name ?? words(sheet.species);
+    final background = rules?.backgroundNamed(sheet.background)?.name ??
+        words(sheet.background);
+    final subclass = sheet.subclass == null
+        ? ''
+        : ' (${cls?.subclass.key == sheet.subclass ? cls!.subclass.name : words(sheet.subclass!)})';
+    return 'Level ${sheet.level} $species ${cls?.name ?? words(sheet.classKey)}'
+        '$subclass, $background';
+  }
+
+  Future<void> _confirmRemoveSheet(BuildContext context) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove the character sheet?'),
+        content:
+            const Text("The numbers stay; the sheet's choices are removed."),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep the sheet')),
+          TextButton(
+              key: const Key('confirm-remove-sheet'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (remove ?? false) editor.removeSheet();
+  }
+
+  List<Widget> _sheetSection(BuildContext context) {
+    final build = onBuildSheet;
+    if (build == null || editor.narrative) return const [];
+    final hasSheet = editor.sheet != null;
+    return [
+      const _Heading('Character sheet'),
+      if (!hasSheet) ...[
+        const Text('Build a fifth edition character sheet from the SRD 5.2.1 '
+            'rules, or fill in the numbers below by hand.'),
+        const SizedBox(height: StorybookSpacing.small),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            key: const Key('build-sheet'),
+            onPressed: enabled ? build : null,
+            child: const Text('Build character sheet'),
+          ),
+        ),
+      ] else ...[
+        Text(_sheetSummary(), key: const Key('sheet-summary')),
+        for (final problem in editor.sheetErrors.values)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(problem,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        const SizedBox(height: StorybookSpacing.small),
+        Wrap(
+          spacing: StorybookSpacing.small,
+          runSpacing: StorybookSpacing.small,
+          children: [
+            OutlinedButton(
+              key: const Key('edit-sheet'),
+              onPressed: enabled ? build : null,
+              child: const Text('Edit character sheet'),
+            ),
+            TextButton(
+              key: const Key('remove-sheet'),
+              onPressed: enabled ? () => _confirmRemoveSheet(context) : null,
+              child: const Text('Remove sheet'),
+            ),
+          ],
+        ),
+      ],
+    ];
+  }
 
   /// [label] after "a" or "an", as in "an NPC" or "a player character".
   static String _article(String label) {
@@ -88,7 +209,7 @@ class _EditorForm extends StatelessWidget {
           // A new revision (undo, restore, import) resets the field.
           key: ValueKey('${field.name}-${editor.revision}'),
           initialValue: editor.text(field),
-          enabled: enabled,
+          enabled: enabled && !editor.isSheetDriven(field),
           maxLines: maxLines,
           minLines: 1,
           keyboardType: field.kind == CardFieldKind.number
@@ -99,7 +220,7 @@ class _EditorForm extends StatelessWidget {
           decoration: InputDecoration(
             labelText: field.label,
             errorText: editor.visibleError(field),
-            helperText: editor.warnings[field] ?? helper,
+            helperText: editor.warnings[field] ?? helper ?? _sheetHelper(field),
             helperMaxLines: 2,
             errorMaxLines: 2,
           ),
@@ -181,6 +302,7 @@ class _EditorForm extends StatelessWidget {
               helper: 'How they talk: tone, habits, favourite words.',
               maxLines: 3),
         ] else ...[
+          ..._sheetSection(context),
           const _Heading('Mechanics'),
           const Text('Leave a field blank if the card does not use it.'),
           const SizedBox(height: StorybookSpacing.small),
@@ -320,15 +442,53 @@ class _CardDetails extends StatelessWidget {
       (value is List && value.isEmpty) ||
       (value is String && value.isEmpty);
 
+  /// Whether the saved card has a character sheet the form shows. Never in
+  /// a narrative editor; an invalid sheet is listed as preserved data.
+  bool get _hasSheet => !narrative && characterSheetOf(card.character) != null;
+
+  /// The mechanics a sheet writes, listed apart from the preserved data.
+  static const _sheetMechanics = [
+    'saving_throws',
+    'skills',
+    'proficiencies',
+    'inventory',
+    'resources',
+  ];
+
+  /// What the card's sheet wrote, and its overrides, as (name, value) pairs.
+  List<(String, Object?)> get _fromSheet {
+    if (!_hasSheet) return const [];
+    final mechanical = card.mechanical;
+    final sheet = characterSheetOf(card.character)!;
+    return [
+      if (mechanical is Map)
+        for (final key in _sheetMechanics)
+          if (!_isEmpty(mechanical[key])) ('mechanical.$key', mechanical[key]),
+      if (sheet.overrides.isNotEmpty) ('overrides', sheet.overrides),
+      if (sheet.overrideHistory.isNotEmpty)
+        (
+          'override history',
+          [
+            for (final record in sheet.overrideHistory)
+              '${record.stat}: ${record.value ?? 'removed'} '
+                  '(derived ${record.derived}) at ${record.createdAt}'
+                  '${record.reason.isEmpty ? '' : ': ${record.reason}'}',
+          ].join('\n')
+        ),
+    ];
+  }
+
   /// Extension data and the mechanics the form does not edit, one level
   /// deep, as (name, value) pairs.
   List<(String, Object?)> get _preserved {
     final extensions = card.character['extensions'];
     final mechanical = card.mechanical;
+    final hasSheet = _hasSheet;
     return [
       if (extensions is Map)
         for (final entry in extensions.entries)
-          if (narrative && entry.key == 'story')
+          if ((narrative && entry.key == 'story') ||
+              (entry.key == characterSheetKey && (narrative || hasSheet)))
             ...const <(String, Object?)>[]
           else if (entry.value is Map && (entry.value as Map).isNotEmpty)
             for (final inner in (entry.value as Map).entries)
@@ -337,7 +497,9 @@ class _CardDetails extends StatelessWidget {
             (entry.key.toString(), entry.value),
       if (mechanical is Map && !narrative)
         for (final entry in mechanical.entries)
-          if (!_editedMechanics.contains(entry.key) && !_isEmpty(entry.value))
+          if (!_editedMechanics.contains(entry.key) &&
+              !(hasSheet && _sheetMechanics.contains(entry.key)) &&
+              !_isEmpty(entry.value))
             ('mechanical.${entry.key}', entry.value),
     ];
   }
@@ -347,6 +509,7 @@ class _CardDetails extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final provenance = card.provenance;
     final preserved = _preserved;
+    final fromSheet = _fromSheet;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -384,6 +547,18 @@ class _CardDetails extends StatelessWidget {
           ])
             if (provenance[key] case final value? when !_isEmpty(value))
               Text('$label: $value'),
+        if (fromSheet.isNotEmpty) ...[
+          const _Heading('From the character sheet'),
+          const Text('Set by the sheet; change them in the sheet builder.'),
+          for (final (name, value) in fromSheet)
+            ListTile(
+              key: Key('sheet-data-$name'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(name),
+              subtitle: Text(_preview(value),
+                  maxLines: 6, overflow: TextOverflow.ellipsis),
+            ),
+        ],
         const _Heading('Preserved data'),
         if (preserved.isEmpty)
           const Text('No extra data.')

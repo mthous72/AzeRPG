@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show MechanicalState, SrdRules;
 import '../services/campaigns/campaign_store.dart';
 import '../services/character_generator.dart';
 import '../services/characters/card_repair.dart';
@@ -8,10 +9,12 @@ import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/local_randomizer.dart';
+import '../services/srd_rules_loader.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
+import 'character_sheet_builder_page.dart';
 import 'widgets/messages.dart';
 
 /// Creates, imports or generates the character for one campaign slot, lets
@@ -30,6 +33,7 @@ class CharacterSetupPage extends StatefulWidget {
       this.repairer,
       this.narrative = false,
       this.roleLabel,
+      this.rulesLoader,
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
@@ -58,6 +62,10 @@ class CharacterSetupPage extends StatefulWidget {
 
   /// What the character is, as shown; the role's label by default.
   final String? roleLabel;
+
+  /// Loads the SRD 5.2.1 rules for the fifth edition sheet builder (#406)
+  /// in a rules campaign; [SrdRulesLoader.shared] by default.
+  final SrdRulesLoader? rulesLoader;
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }
@@ -73,6 +81,47 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   bool _busy = false;
   String? _error;
   final _randomizer = LocalCharacterRandomizer();
+
+  /// The rules for the sheet builder, once loaded (rules campaigns only).
+  SrdRules? _rules;
+  String? _rulesError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.narrative) _loadRules();
+  }
+
+  Future<void> _loadRules() async {
+    try {
+      final rules = await (widget.rulesLoader ?? SrdRulesLoader.shared).load();
+      if (!mounted) return;
+      setState(() => _rules = rules);
+      _editor.rules = rules;
+    } catch (_) {
+      if (mounted) {
+        setState(() => _rulesError = 'Could not load the SRD rules data.');
+      }
+    }
+  }
+
+  /// Opens the sheet builder and applies the sheet it returns.
+  Future<void> _buildSheet() async {
+    final rules = _rules;
+    if (rules == null) return;
+    MechanicalState? existing;
+    try {
+      final mechanical = _editor.card.character['mechanical'];
+      if (mechanical is Map) existing = MechanicalState.validate(mechanical);
+    } catch (_) {
+      // A card's mechanics that do not validate seed nothing.
+    }
+    final sheet = await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => CharacterSheetBuilderPage(
+          rules: rules, initial: _editor.sheet, existing: existing),
+    ));
+    if (sheet != null && mounted) _editor.applySheet(sheet);
+  }
 
   /// Starts editing [character]; a generated or randomized character has
   /// the requested role already.
@@ -315,8 +364,17 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                         onPressed: _busy ? null : () => _suggestFixes(repairer),
                         child: const Text('Suggest fixes')),
                 ]),
+            if (_rulesError case final message? when !widget.narrative)
+              Padding(
+                padding: const EdgeInsets.only(top: StorybookSpacing.small),
+                child: ErrorText(message),
+              ),
             CharacterCardEditorView.form(
-                editor: _editor, enabled: !_busy, roleLabel: widget.roleLabel),
+                editor: _editor,
+                enabled: !_busy,
+                roleLabel: widget.roleLabel,
+                onBuildSheet:
+                    widget.narrative || _rules == null ? null : _buildSheet),
             // Sets the details off from the form when they follow it on one
             // page.
             const SizedBox(height: StorybookSpacing.large),

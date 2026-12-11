@@ -2,6 +2,18 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../engine/engine.dart'
+    show
+        CharacterSheet,
+        SheetStats,
+        SrdRules,
+        characterSheetKey,
+        characterSheetOf,
+        checkSheet,
+        deriveSheet,
+        formatTimestamp,
+        sheetMechanical,
+        withOverride;
 import '../json_coerce.dart';
 import 'card_repair.dart';
 import 'character_card.dart';
@@ -124,18 +136,34 @@ enum CardField {
 /// neither shows nor checks the card's mechanics, and keeps whatever
 /// mechanics the card has exactly as they are, so the character still has
 /// them in a rules campaign. It edits the extra story fields instead.
+///
+/// In a rules campaign the card may carry a fifth edition character sheet
+/// (#406, ADR-012) at `extensions.character_sheet`. The editor keeps a draft
+/// of it beside the text fields ([sheet], [applySheet], [removeSheet]).
+/// Saving writes the values derived from it into `mechanical`, and records
+/// a changed armor class, maximum hit points or speed as an override of the
+/// sheet. A narrative editor never loads, changes or checks a sheet, and a
+/// card without one is saved exactly as before.
 class CharacterCardEditor extends ChangeNotifier {
   CharacterCardEditor(
-      {required CharacterCard card, required this.slot, this.narrative = false})
+      {required CharacterCard card,
+      required this.slot,
+      this.narrative = false,
+      SrdRules? rules,
+      DateTime Function()? clock})
       : _original = _forSlot(card, slot),
-        cardRole = _declaredRole(card) {
+        cardRole = _declaredRole(card),
+        _rules = rules,
+        _clock = clock ?? (() => DateTime.now().toUtc()) {
     _saved = _original;
     _loadDraft(_saved);
   }
 
   /// A new, blank character for [slot], for a player who types one in.
   factory CharacterCardEditor.blank(CharacterRole slot,
-          {bool narrative = false}) =>
+          {bool narrative = false,
+          SrdRules? rules,
+          DateTime Function()? clock}) =>
       CharacterCardEditor(
           card: CharacterCard(character: {
             'name': '',
@@ -143,7 +171,9 @@ class CharacterCardEditor extends ChangeNotifier {
             'description': '',
           }),
           slot: slot,
-          narrative: narrative);
+          narrative: narrative,
+          rules: rules,
+          clock: clock);
 
   /// The slot the character is for. It sets the character's role (#326):
   /// a card made for another role, or one that did not say, takes it.
@@ -172,6 +202,101 @@ class CharacterCardEditor extends ChangeNotifier {
 
   CharacterCard _original;
   late CharacterCard _saved;
+  SrdRules? _rules;
+  final DateTime Function() _clock;
+  CharacterSheet? _sheetDraft;
+
+  /// The SRD rules a sheet is derived with, or null until they are loaded.
+  /// Without them a sheet is kept on the card but not derived or checked.
+  SrdRules? get rules => _rules;
+  set rules(SrdRules? value) {
+    if (identical(_rules, value)) return;
+    _rules = value;
+    notifyListeners();
+  }
+
+  /// The draft's character sheet, or null when it has none. Always null in
+  /// a narrative editor, and for a card whose sheet does not validate (that
+  /// value is kept on the card as it is).
+  CharacterSheet? get sheet => _sheetDraft;
+
+  /// The draft sheet's numbers, or null without a sheet, without [rules],
+  /// or when the sheet cannot be derived.
+  SheetStats? get sheetStats {
+    final sheet = _sheetDraft;
+    final rules = _rules;
+    if (sheet == null || rules == null) return null;
+    try {
+      return deriveSheet(sheet, rules);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Makes [sheet] the draft's sheet and fills the number fields with the
+  /// values it gives (its overrides included). Needs [rules].
+  void applySheet(CharacterSheet sheet) {
+    final rules = _rules;
+    if (narrative) throw StateError('a narrative character has no sheet');
+    if (rules == null) throw StateError('the SRD rules are not loaded');
+    final stats = deriveSheet(sheet, rules);
+    _sheetDraft = sheet;
+    final values = {
+      CardField.level: '${stats.level}',
+      CardField.armorClass: '${stats.armorClass}',
+      CardField.hitPointsMaximum: '${stats.hitPointsMaximum}',
+      CardField.proficiencyBonus: '${stats.proficiencyBonus}',
+      CardField.speed: '${stats.speed}',
+      CardField.hitDice: stats.hitDice,
+      for (final field in CardField.abilities)
+        field: '${stats.abilityScores.json[field.key]}',
+    };
+    final current = int.tryParse(text(CardField.hitPointsCurrent).trim());
+    if (current == null || current > stats.hitPointsMaximum) {
+      values[CardField.hitPointsCurrent] = '${stats.hitPointsMaximum}';
+    }
+    _draft.addAll(values);
+    _touched.addAll(values.keys);
+    _revision++;
+    notifyListeners();
+  }
+
+  /// Removes the draft's sheet. The number fields keep their values, which
+  /// are saved as plain values.
+  void removeSheet() {
+    if (_sheetDraft == null) return;
+    _sheetDraft = null;
+    _revision++;
+    notifyListeners();
+  }
+
+  /// The fields a sheet sets, shown read-only while the draft has one:
+  /// level, proficiency bonus, hit dice and the ability scores. They change
+  /// through the sheet builder.
+  bool isSheetDriven(CardField field) =>
+      _sheetDraft != null &&
+      (field == CardField.level ||
+          field == CardField.proficiencyBonus ||
+          field == CardField.hitDice ||
+          field.ability);
+
+  /// The problems with the draft sheet's choices under [rules], keyed
+  /// `character_sheet.<n>`. Empty without a sheet or rules.
+  Map<String, String> get sheetErrors {
+    final sheet = _sheetDraft;
+    final rules = _rules;
+    if (sheet == null || rules == null) return const {};
+    final problems = checkSheet(sheet, rules);
+    return {
+      for (var i = 0; i < problems.length; i++)
+        '$characterSheetKey.$i': problems[i],
+    };
+  }
+
+  /// Whether the draft's sheet differs from [card]'s.
+  bool _sheetChangedFrom(CharacterCard card) =>
+      !narrative &&
+      !_sameJson(_sheetDraft?.json, characterSheetOf(card.character)?.json);
   final Map<CardField, String> _draft = {};
   final Set<CardField> _touched = {};
   bool _submitted = false;
@@ -248,15 +373,17 @@ class CharacterCardEditor extends ChangeNotifier {
   /// The draft differs from the saved card.
   bool get isDirty {
     final saved = _draftOf(_saved);
-    return CardField.values.any((f) => text(f) != (saved.fields[f] ?? ''));
+    return CardField.values.any((f) => text(f) != (saved.fields[f] ?? '')) ||
+        _sheetChangedFrom(_saved);
   }
 
   /// The draft differs from the original card in a field other than
   /// [except], so replacing the card would lose the player's work.
   bool hasEditsExcept(Set<CardField> except) {
     final original = _draftOf(_original).fields;
-    return CardField.values
-        .any((f) => !except.contains(f) && text(f) != (original[f] ?? ''));
+    return CardField.values.any(
+            (f) => !except.contains(f) && text(f) != (original[f] ?? '')) ||
+        _sheetChangedFrom(_original);
   }
 
   /// The saved card differs from the original.
@@ -334,7 +461,7 @@ class CharacterCardEditor extends ChangeNotifier {
   String? visibleError(CardField field) =>
       _submitted || _touched.contains(field) ? errors[field] : null;
 
-  bool get isValid => errors.isEmpty;
+  bool get isValid => errors.isEmpty && sheetErrors.isEmpty;
 
   /// Saves the draft when it is valid and returns whether it did; otherwise
   /// shows every error.
@@ -396,6 +523,7 @@ class CharacterCardEditor extends ChangeNotifier {
     _draft
       ..clear()
       ..addAll(draft.fields);
+    _sheetDraft = narrative ? null : characterSheetOf(card.character);
     _revision++;
   }
 
@@ -446,6 +574,16 @@ class CharacterCardEditor extends ChangeNotifier {
       // The card's mechanics are kept exactly as they are.
       return character;
     }
+    final sheet = _sheetDraft;
+    final rules = _rules;
+    if (sheet != null && rules != null) {
+      _writeSheet(character, sheet, rules);
+      return character;
+    }
+    if (sheet == null && characterSheetOf(character) != null) {
+      // The player removed the sheet: its choices go, its numbers stay.
+      _removeSheet(character);
+    }
     final hadMechanics = character['mechanical'] is Map;
     final mechanical =
         Map<String, dynamic>.from(jsonMap(character['mechanical']));
@@ -471,6 +609,51 @@ class CharacterCardEditor extends ChangeNotifier {
       character['mechanical'] = mechanical;
     }
     return character;
+  }
+
+  /// Writes [sheet] and the values derived from it into [character]. A
+  /// changed armor class, maximum hit points or speed becomes an override
+  /// of the sheet; a blank one, or the derived value, removes it.
+  void _writeSheet(
+      Map<String, dynamic> character, CharacterSheet sheet, SrdRules rules) {
+    final now = formatTimestamp(_clock());
+    var stats = deriveSheet(sheet, rules);
+    for (final (field, stat) in const [
+      (CardField.armorClass, 'armor_class'),
+      (CardField.hitPointsMaximum, 'hit_points_maximum'),
+      (CardField.speed, 'speed'),
+    ]) {
+      final derived = stats.derived[stat]!;
+      final raw = text(field).trim();
+      sheet = withOverride(
+          sheet, stat, raw.isEmpty ? null : int.parse(raw), derived,
+          now: now);
+    }
+    stats = deriveSheet(sheet, rules);
+    final mechanical =
+        sheetMechanical(stats, Map.of(jsonMap(character['mechanical'])));
+    final current = int.tryParse(text(CardField.hitPointsCurrent).trim());
+    final maximum = mechanical['hit_points_maximum'] as int;
+    mechanical['hit_points_current'] =
+        current == null || current > maximum ? maximum : current;
+    character['mechanical'] = mechanical;
+    character['extensions'] = {
+      ...jsonMap(character['extensions']),
+      characterSheetKey: sheet.toJson(),
+    };
+  }
+
+  /// Deletes the sheet from [character]'s extensions, and the extensions
+  /// when nothing else is left in them.
+  void _removeSheet(Map<String, dynamic> character) {
+    final extensions =
+        Map<String, dynamic>.from(jsonMap(character['extensions']))
+          ..remove(characterSheetKey);
+    if (extensions.isEmpty) {
+      character.remove('extensions');
+    } else {
+      character['extensions'] = extensions;
+    }
   }
 
   /// Puts the extra story fields in [character]'s `extensions.story`,

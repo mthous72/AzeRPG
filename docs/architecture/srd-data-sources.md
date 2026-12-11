@@ -1,0 +1,77 @@
+# SRD 5.2.1 Data Sources for Character Sheets
+
+Research note for [#406](https://github.com/mthous72/AzeRPG/issues/406): where AzeRPG's fifth edition
+character sheet data comes from, and why. The decision is recorded in
+[ADR-012](../decisions/ADR-012-srd-character-sheets.md); the attribution and what is bundled are in
+[CREDITS.md](../../CREDITS.md#game-rules-content).
+
+## Sources compared
+
+| Source | License (code / content) | Format | SRD 5.2.1 coverage | Maintenance |
+| --- | --- | --- | --- | --- |
+| **5e-bits/5e-srd-api**, `packages/5e-database/src/2024/en/` | MIT code; its README still says the material is OGL 1.0a | Flat JSON, one file per type (`5e-SRD-Classes.json`, `5e-SRD-Levels.json`, `5e-SRD-Spells.json`, ...) | Complete: 12 classes, 12 subclasses, 240 class level rows (plus subclass rows), 339 spells, 9 species, 4 backgrounds, 17 feats, equipment | Active monorepo. The older `5e-bits/5e-database` repository was archived on 2026-10-02 |
+| **Open5e API v2**, document `srd-2024` | The document is listed as CC-BY-4.0 (`licenses: [{key: cc-by-40}]`) | REST JSON (`/v2/classes/`, `/v2/spells/`, `/v2/species/`, `/v2/backgrounds/`, `/v2/feats/`, `/v2/items/`, `/v2/armor/`, `/v2/weapons/`) | 12 classes and 12 subclasses (with per-level class table columns), 339 spells, 9 species, 4 backgrounds, 17 feats, 13 armor, 38 weapons, items | Volunteer-run. `open5e-2024` is a different, OGL document |
+| **foundryvtt/dnd5e**, `packs/_source/*24` | MIT code; the README says the SRD 5.2 material is CC-BY-4.0 | YAML per document, with class features as Foundry "advancements" | 12 class folders and the 2024 compendium packs | Very active. Whether every 2024 pack entry is SRD-only was not verified |
+| **SRD 5.2.1 Markdown sites** (dmdocs.vercel.app, rules.omnisgm.com) | State CC-BY-4.0 SRD 5.2.1 | Markdown or HTML pages | Full text, not structured | Third-party sites |
+| **OrcPub / Dungeon Master's Vault** | EPL-2.0 | Clojure entity, template and modifier model on Datomic | SRD 5.1-era content | Community; activity not confirmed |
+| **Dart packages** (pub.dev `faerun`, `dnd5e`, `fiveesrd`) | Various | An API client, or placeholders | No Flutter character builder found | — |
+
+## Builder data models
+
+Foundry models a class as a list of "advancements" (hit points, item grants, scale values, ability
+score improvements, subclass choice) that a character applies level by level. It handles every
+case, multiclassing included, but its schema is large and tied to Foundry's document model.
+
+5e-bits and Open5e both give a flat table per class: one row per level with the proficiency bonus,
+features gained, spell slots, and cantrip and prepared spell counts. AzeRPG models one class per
+character with a fixed set of derived values (ADR-012), so a flat per-level table is all it needs.
+The bundled asset keeps that shape: each class has `levels[1..20]` with `proficiency_bonus`,
+`features`, `cantrips`, `prepared_spells`, `spell_slots` (nine counts) and `asi`.
+
+## Licensing findings
+
+The SRD 5.2.1 is released by Wizards of the Coast under the Creative Commons Attribution 4.0
+International License. Its legal page (read from the official PDF,
+https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf) requires this statement,
+verbatim:
+
+> This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of
+> the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the
+> Creative Commons Attribution 4.0 International License, available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+It also asks that no other attribution to Wizards be given, and allows a work to call itself
+"compatible with fifth edition". AzeRPG's interface and docs use "fifth edition" and "SRD 5.2.1"
+only.
+
+- **Open5e `srd-2024`** lists CC-BY-4.0 in its own document record, so every value converted from
+  it is traceable to a source that states the SRD's license.
+- **5e-bits** is MIT code, but its README says the material is OGL 1.0a. That text predates the
+  2024 data. To keep the bundled data's license plain, nothing from 5e-bits is bundled: it is used
+  only to cross-check the conversion.
+- **Foundry** was not used.
+
+CC-BY-4.0 also asks that changes be indicated. `client/assets/srd/LICENSE.txt` says what AzeRPG
+bundles and that it was converted to JSON by `tools/srd/convert_srd.py`, with the license's
+disclaimer.
+
+## Conversion findings
+
+`tools/srd/convert_srd.py` converts Open5e `srd-2024` and compares it with the 5e-bits 2024 data.
+On 2026-12-10 the proficiency bonus, spell slots, cantrip and prepared counts of all 240 class
+levels, every class's saving throws and spellcasting ability, and all 339 spells (name, level and
+class lists) agreed, after two corrections made in the script:
+
+- Open5e's `saving_throws` field lists the primary abilities for Fighter and Monk. The script reads
+  the saving throws from each class's core traits table instead, which is also Open5e data.
+- Open5e's core traits tables split some words in two (`In sight`, `Ar mor`), from PDF extraction.
+  The script fixes the five it finds and prints each fix.
+
+Equipment names that match no item (packs of choice, holy symbols, arcane and druidic foci, the
+spellbook) are kept as names, and the script prints them for review.
+
+## Decision
+
+Convert Open5e `srd-2024` (CC-BY-4.0) with a reproducible Python script, cross-check it against
+5e-bits, and commit one trimmed JSON asset of names and numbers. See
+[ADR-012](../decisions/ADR-012-srd-character-sheets.md).

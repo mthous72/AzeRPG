@@ -1,0 +1,491 @@
+/// A fifth edition character sheet built from the SRD 5.2.1 (#406).
+///
+/// A [CharacterSheet] holds a player's choices (class, level, species,
+/// background, ability scores, skills, equipment and spells) and the
+/// derived values they chose to override, with a record of each override.
+/// It is kept on the character card at `extensions.character_sheet`
+/// ([characterSheetKey]). The values derived from it (`sheet_derivation.dart`)
+/// are written into the card's ordinary `mechanical` state, so code that
+/// knows nothing of sheets sees an ordinary character.
+///
+/// The backend has no counterpart (ADR-009, ADR-012), so this has no parity
+/// fixtures and its schemas are not in `engineSchemas`.
+library;
+
+import 'ability_generation.dart';
+import 'models.dart';
+import 'schema.dart';
+import 'srd_rules.dart';
+
+/// Where a card keeps its sheet, under `extensions`.
+const characterSheetKey = 'character_sheet';
+
+/// The ruleset every sheet names.
+const characterSheetRuleset = srdRuleset;
+
+/// How a sheet's base ability scores were made.
+abstract final class AbilityMethod {
+  static const standardArray = 'standard_array';
+  static const pointBuy = 'point_buy';
+
+  /// 4d6, dropping the lowest die, once per ability.
+  static const rolled = 'rolled';
+  static const manual = 'manual';
+  static const values = [standardArray, pointBuy, rolled, manual];
+}
+
+/// Derived values a player may override. A save (`saving_throws.<ability>`)
+/// and a skill (`skills.<skill key>`) may be overridden too.
+const overridableStats = [
+  'armor_class',
+  'hit_points_maximum',
+  'speed',
+  'spell_save_dc',
+  'spell_attack_bonus',
+];
+
+final _skillPath = RegExp(r'^skills\.[a-z]+(?:-[a-z]+)*$');
+
+/// Whether [stat] names a value a sheet may override.
+bool isOverridableStat(String stat) =>
+    overridableStats.contains(stat) ||
+    (stat.startsWith('saving_throws.') &&
+        abilityKeys.contains(stat.substring('saving_throws.'.length))) ||
+    _skillPath.hasMatch(stat);
+
+/// Whether [bonuses] has the shape background bonuses take: +2 and +1, or
+/// +1 three times, on different abilities.
+bool isBonusShape(Map<String, int> bonuses) {
+  final values = bonuses.values.where((v) => v != 0).toList()..sort();
+  final shape = values.join(',');
+  return shape == '1,2' || shape == '1,1,1';
+}
+
+Field _nullable(String name, FieldType type) =>
+    Field(name, type.nullable, orElse: (_) => null);
+Field _list(String name, FieldType item) =>
+    Field(name, ListType(item), orElse: (_) => <dynamic>[]);
+Field _map(String name, FieldType value) =>
+    Field(name, MapType(value), orElse: (_) => <String, dynamic>{});
+
+/// One thing a sheet's character carries. [item] is the SRD item key, or
+/// null for something the data has no item for.
+class SheetItem extends EngineModel {
+  const SheetItem.raw(super.json);
+  factory SheetItem.validate(Object? input,
+          [EngineEnv env = const EngineEnv()]) =>
+      SheetItem.raw(schema.validate(input, env));
+
+  static final schema = Schema('SheetItem', [
+    _nullable('item', const StrType(min: 1, max: 100)),
+    Field('name', const StrType(min: 1, max: 200)),
+    Field('quantity', const IntType(ge: 1), orElse: (_) => 1),
+    Field('equipped', const BoolType(), orElse: (_) => false),
+  ]);
+
+  String? get item => json['item'] as String?;
+  String get name => json['name'] as String;
+  int get quantity => json['quantity'] as int;
+  bool get equipped => json['equipped'] as bool;
+}
+
+/// A spell a sheet's character has: a cantrip, or a prepared spell.
+class SheetSpell extends EngineModel {
+  const SheetSpell.raw(super.json);
+  factory SheetSpell.validate(Object? input,
+          [EngineEnv env = const EngineEnv()]) =>
+      SheetSpell.raw(schema.validate(input, env));
+
+  static final schema = Schema('SheetSpell', [
+    Field('spell', const StrType(min: 1, max: 100)),
+    Field('prepared', const BoolType(), orElse: (_) => true),
+  ]);
+
+  String get spell => json['spell'] as String;
+  bool get prepared => json['prepared'] as bool;
+}
+
+/// A record of one override: the derived value, the value set (null when
+/// the override was removed), who set it, why and when.
+class SheetOverride extends EngineModel {
+  const SheetOverride.raw(super.json);
+  factory SheetOverride.validate(Object? input,
+          [EngineEnv env = const EngineEnv()]) =>
+      SheetOverride.raw(schema.validate(input, env));
+
+  static final schema = Schema('SheetOverride', [
+    Field('stat', const StrType(min: 1, max: 60)),
+    _nullable('derived', const IntType()),
+    _nullable('value', const IntType()),
+    Field('source', const StrType(min: 1, max: 100), orElse: (_) => 'player'),
+    Field('reason', const StrType(max: 2000), orElse: (_) => ''),
+    Field('created_at', const TimeType(), orElse: (env) => env.now()),
+  ]);
+
+  String get stat => json['stat'] as String;
+  int? get derived => json['derived'] as int?;
+  int? get value => json['value'] as int?;
+  String get source => json['source'] as String;
+  String get reason => json['reason'] as String;
+  String get createdAt => json['created_at'] as String;
+}
+
+const _key = StrType(min: 1, max: 50);
+
+class CharacterSheet extends EngineModel {
+  const CharacterSheet.raw(super.json);
+  factory CharacterSheet.validate(Object? input,
+          [EngineEnv env = const EngineEnv()]) =>
+      CharacterSheet.raw(schema.validate(input, env));
+
+  static final schema = Schema(
+    'CharacterSheet',
+    [
+      Field('schema_version', const IntType(), orElse: (_) => 1),
+      Field('ruleset', const EnumType([characterSheetRuleset])),
+      Field('class', _key),
+      _nullable('subclass', const StrType(max: 50)),
+      Field('level', const IntType(ge: 1, le: 20)),
+      Field('species', _key),
+      Field('species_detail', const StrType(max: 100), orElse: (_) => ''),
+      Field('background', _key),
+      Field('ability_method', const EnumType(AbilityMethod.values)),
+      Field('base_scores', ModelType(() => AbilityScores.schema)),
+      _list('rolled_sets', const ListType(IntType(ge: 1, le: 6))),
+      _map('background_bonuses', const IntType(ge: 0, le: 2)),
+      _map('improvements', const IntType(ge: 0, le: 20)),
+      _list('skill_proficiencies', _key),
+      _list('saving_throw_proficiencies', _key),
+      _nullable('class_equipment', const StrType(max: 5)),
+      _nullable('background_equipment', const StrType(max: 5)),
+      _list('equipment', ModelType(() => SheetItem.schema)),
+      Field('gold', const IntType(ge: 0), orElse: (_) => 0),
+      _list('spells', ModelType(() => SheetSpell.schema)),
+      _list('other_proficiencies', const StrType(min: 1, max: 200)),
+      _map('overrides', const IntType()),
+      _list('override_history', ModelType(() => SheetOverride.schema)),
+    ],
+    after: (value) {
+      final level = value['level'] as int;
+      final subclass = value['subclass'] as String?;
+      final hasSubclass = subclass != null && subclass.isNotEmpty;
+      if (level >= 3 && !hasSubclass) {
+        return 'a character of level 3 or higher has a subclass';
+      }
+      if (level < 3 && hasSubclass) {
+        return 'a character below level 3 has no subclass';
+      }
+      for (final key in (value['background_bonuses'] as Map).keys) {
+        if (!abilityKeys.contains(key)) return 'unknown ability $key';
+      }
+      for (final key in (value['improvements'] as Map).keys) {
+        if (!abilityKeys.contains(key)) return 'unknown ability $key';
+      }
+      for (final key in (value['overrides'] as Map).keys) {
+        if (!isOverridableStat(key as String)) {
+          return '$key cannot be overridden';
+        }
+      }
+      return null;
+    },
+  );
+
+  CharacterSheet copyWith(Map<String, dynamic> changes) =>
+      CharacterSheet.raw(schema.updated(json, changes));
+
+  int get schemaVersion => json['schema_version'] as int;
+  String get ruleset => json['ruleset'] as String;
+  String get classKey => json['class'] as String;
+  String? get subclass => json['subclass'] as String?;
+  int get level => json['level'] as int;
+  String get species => json['species'] as String;
+  String get speciesDetail => json['species_detail'] as String;
+  String get background => json['background'] as String;
+  String get abilityMethod => json['ability_method'] as String;
+  Map<String, int> get baseScores =>
+      (json['base_scores'] as Map).cast<String, int>();
+  List<List<int>> get rolledSets => [
+        for (final set in json['rolled_sets'] as List) (set as List).cast<int>()
+      ];
+  Map<String, int> get backgroundBonuses =>
+      (json['background_bonuses'] as Map).cast<String, int>();
+  Map<String, int> get improvements =>
+      (json['improvements'] as Map).cast<String, int>();
+  List<String> get skillProficiencies =>
+      (json['skill_proficiencies'] as List).cast<String>();
+  List<String> get savingThrowProficiencies =>
+      (json['saving_throw_proficiencies'] as List).cast<String>();
+  String? get classEquipment => json['class_equipment'] as String?;
+  String? get backgroundEquipment => json['background_equipment'] as String?;
+  List<SheetItem> get equipment => [
+        for (final item in json['equipment'] as List)
+          SheetItem.raw(item as Map<String, dynamic>)
+      ];
+  int get gold => json['gold'] as int;
+  List<SheetSpell> get spells => [
+        for (final spell in json['spells'] as List)
+          SheetSpell.raw(spell as Map<String, dynamic>)
+      ];
+  List<String> get otherProficiencies =>
+      (json['other_proficiencies'] as List).cast<String>();
+  Map<String, int> get overrides =>
+      (json['overrides'] as Map).cast<String, int>();
+  List<SheetOverride> get overrideHistory => [
+        for (final record in json['override_history'] as List)
+          SheetOverride.raw(record as Map<String, dynamic>)
+      ];
+}
+
+/// The sheet kept on [character] (a card's character as JSON), or null when
+/// it has none, or has one that does not validate. Never throws: an old
+/// card, imported data or a sheet from a later format is simply not a
+/// sheet here, and is kept as it is by whoever saves the card.
+CharacterSheet? characterSheetOf(Map<String, dynamic>? character) {
+  if (character == null) return null;
+  final extensions = character['extensions'];
+  if (extensions is! Map) return null;
+  final sheet = extensions[characterSheetKey];
+  if (sheet is! Map) return null;
+  try {
+    return CharacterSheet.validate(sheet);
+  } on Object {
+    return null;
+  }
+}
+
+/// [sheet] with [stat] overridden to [value], and the change recorded.
+///
+/// A null [value], or one equal to [derived], removes the override (and is
+/// recorded with a null value) when there is one; otherwise nothing
+/// changes. Setting the value the override already has changes nothing.
+CharacterSheet withOverride(
+  CharacterSheet sheet,
+  String stat,
+  int? value,
+  int derived, {
+  String reason = '',
+  required String now,
+}) {
+  if (!isOverridableStat(stat)) {
+    throw ArgumentError.value(stat, 'stat', 'cannot be overridden');
+  }
+  final overrides = Map<String, int>.of(sheet.overrides);
+  final current = overrides[stat];
+  final removing = value == null || value == derived;
+  if (removing ? current == null : current == value) return sheet;
+  if (removing) {
+    overrides.remove(stat);
+  } else {
+    overrides[stat] = value;
+  }
+  return sheet.copyWith({
+    'overrides': overrides,
+    'override_history': [
+      ...sheet.json['override_history'] as List,
+      SheetOverride.validate({
+        'stat': stat,
+        'derived': derived,
+        'value': removing ? null : value,
+        'source': 'player',
+        'reason': reason,
+        'created_at': now,
+      }).json,
+    ],
+  });
+}
+
+/// A short identity for the prompt, such as `level 3 elf wizard (Evoker)`,
+/// made from the sheet's keys alone so the turn engine needs no rules data.
+String sheetIdentity(CharacterSheet sheet) {
+  String words(String key) => key.replaceAll('-', ' ');
+  String title(String key) => [
+        for (final word in key.split('-'))
+          if (word.isNotEmpty) '${word[0].toUpperCase()}${word.substring(1)}',
+      ].join(' ');
+  final subclass = sheet.subclass;
+  return [
+    'level ${sheet.level} ${words(sheet.species)} ${words(sheet.classKey)}',
+    if (subclass != null && subclass.isNotEmpty) ' (${title(subclass)})',
+  ].join();
+}
+
+// --- Checking a sheet against the rules -------------------------------------
+
+/// The skills an Elf may take with Keen Senses.
+const keenSensesSkills = ['insight', 'perception', 'survival'];
+
+/// How many Ability Score Improvement points [cls] gives by [level].
+int improvementPoints(SrdClass cls, int level) =>
+    2 *
+    [for (var n = 1; n <= level; n++) cls.level(n)].where((l) => l.asi).length;
+
+/// How many skills a species adds: Human (Skillful) and Elf (Keen Senses)
+/// each add one.
+int speciesSkillCount(String species) =>
+    species == 'human' || species == 'elf' ? 1 : 0;
+
+/// What is wrong with [sheet]'s choices under [rules], in words a player can
+/// act on. Empty when the sheet is complete.
+List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
+  final problems = <String>[];
+  final cls = rules.classNamed(sheet.classKey);
+  final species = rules.speciesNamed(sheet.species);
+  final background = rules.backgroundNamed(sheet.background);
+  if (cls == null) problems.add('Unknown class "${sheet.classKey}".');
+  if (species == null) problems.add('Unknown species "${sheet.species}".');
+  if (background == null) {
+    problems.add('Unknown background "${sheet.background}".');
+  }
+  if (cls != null &&
+      sheet.subclass != null &&
+      sheet.subclass != cls.subclass.key) {
+    problems.add('${cls.name} has no subclass "${sheet.subclass}".');
+  }
+
+  // Background ability bonuses.
+  if (background != null) {
+    final bonuses = sheet.backgroundBonuses;
+    final outside = bonuses.entries.where(
+        (e) => e.value != 0 && !background.abilityOptions.contains(e.key));
+    if (outside.isNotEmpty) {
+      problems.add('${background.name} bonuses may only go to '
+          '${background.abilityOptions.map(_title).join(', ')}.');
+    } else if (!isBonusShape(bonuses)) {
+      problems.add('Give the background bonuses as +2 and +1, or +1 to all '
+          'three of its abilities.');
+    }
+  }
+
+  // Base scores.
+  final base = sheet.baseScores;
+  switch (sheet.abilityMethod) {
+    case AbilityMethod.pointBuy:
+      if (base.values.any((v) => v < 8 || v > 15)) {
+        problems.add('Point buy scores are 8 to 15.');
+      } else if (pointBuyCost(base) > pointBuyBudget) {
+        problems.add('Point buy spends at most $pointBuyBudget points '
+            '(${pointBuyCost(base)} spent).');
+      }
+    case AbilityMethod.standardArray:
+      final sorted = base.values.toList()..sort((a, b) => b.compareTo(a));
+      if (sorted.join(',') != standardArray.join(',')) {
+        problems.add('Assign each standard array score '
+            '(${standardArray.join(', ')}) once.');
+      }
+    case AbilityMethod.rolled:
+      final sets = sheet.rolledSets;
+      final valid = sets.length == 6 &&
+          sets.every((s) => s.length == 4) &&
+          [
+            for (var i = 0; i < 6; i++)
+              keepHighestThree(sets[i]) == base[abilityKeys[i]]
+          ].every((ok) => ok);
+      if (!valid) {
+        problems.add('Each rolled score is the highest three of its four '
+            'dice.');
+      }
+  }
+
+  // Ability Score Improvements.
+  if (cls != null) {
+    final allowed = improvementPoints(cls, sheet.level);
+    final spent = sheet.improvements.values.fold(0, (a, b) => a + b);
+    if (spent > allowed) {
+      problems.add(allowed == 0
+          ? 'Ability Score Improvements start at level 4.'
+          : 'Spend at most $allowed Ability Score Improvement points '
+              '($spent spent).');
+    }
+  }
+
+  // Skills.
+  if (cls != null && background != null) {
+    final chosen = sheet.skillProficiencies.toSet();
+    final unknown = chosen.where((k) => rules.skill(k) == null);
+    if (unknown.isNotEmpty) problems.add('Unknown skill "${unknown.first}".');
+    final missing =
+        background.skills.where((k) => !chosen.contains(k)).toList();
+    if (missing.isNotEmpty) {
+      problems.add('${background.name} gives ${missing.join(', ')}.');
+    }
+    final extra = chosen.difference(background.skills.toSet());
+    final speciesCount = speciesSkillCount(sheet.species);
+    final expected = cls.skillChoices.count + speciesCount;
+    if (extra.length != expected ||
+        chosen.length != sheet.skillProficiencies.length) {
+      problems.add('Choose ${cls.skillChoices.count} ${cls.name} '
+          'skill${cls.skillChoices.count == 1 ? '' : 's'}'
+          '${speciesCount == 0 ? '' : ' and 1 ${species?.name ?? sheet.species} skill'}.');
+    } else {
+      final from = cls.skillChoices.from;
+      final offList = from.isEmpty
+          ? <String>[]
+          : extra.where((k) => !from.contains(k)).toList();
+      if (offList.length > speciesCount) {
+        problems.add('${cls.name} skills come from its list.');
+      } else if (sheet.species == 'elf' &&
+          (offList.any((k) => !keenSensesSkills.contains(k)) ||
+              !extra.any(keenSensesSkills.contains))) {
+        problems.add('Keen Senses gives Insight, Perception or Survival.');
+      }
+    }
+  }
+
+  // Spells.
+  if (cls != null) {
+    final row = cls.level(sheet.level);
+    final spells = sheet.spells;
+    if (cls.spellcasting == null && spells.isNotEmpty) {
+      problems.add('${cls.name} does not cast spells.');
+    } else if (spells.isNotEmpty) {
+      var cantrips = 0;
+      var prepared = 0;
+      for (final chosen in spells) {
+        final spell = rules.spell(chosen.spell);
+        if (spell == null) {
+          problems.add('Unknown spell "${chosen.spell}".');
+          continue;
+        }
+        if (!spell.classes.contains(cls.key)) {
+          problems.add('${spell.name} is not on the ${cls.name} list.');
+        }
+        if (spell.level == 0) {
+          cantrips++;
+        } else {
+          prepared++;
+          if (spell.level > row.highestSlotLevel) {
+            problems.add('${spell.name} is level ${spell.level}; a level '
+                '${sheet.level} ${cls.name} casts up to level '
+                '${row.highestSlotLevel}.');
+          }
+        }
+      }
+      if (cantrips > row.cantrips) {
+        problems.add('Choose at most ${row.cantrips} cantrips '
+            '($cantrips chosen).');
+      }
+      if (prepared > row.preparedSpells) {
+        problems.add('Prepare at most ${row.preparedSpells} spells '
+            '($prepared chosen).');
+      }
+    }
+  }
+
+  // Equipment options.
+  if (cls != null &&
+      sheet.classEquipment != null &&
+      cls.equipmentOption(sheet.classEquipment) == null) {
+    problems.add('${cls.name} has no equipment option '
+        '"${sheet.classEquipment}".');
+  }
+  if (background != null &&
+      sheet.backgroundEquipment != null &&
+      background.equipmentOption(sheet.backgroundEquipment) == null) {
+    problems.add('${background.name} has no equipment option '
+        '"${sheet.backgroundEquipment}".');
+  }
+  return problems;
+}
+
+String _title(String key) =>
+    key.isEmpty ? key : '${key[0].toUpperCase()}${key.substring(1)}';
