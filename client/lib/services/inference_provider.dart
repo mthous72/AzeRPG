@@ -46,8 +46,13 @@ class InferenceProvider {
     this.extraHeaders = const {},
   });
 
-  /// A stable ID, such as `openrouter`, for saved settings and keys.
+  /// A stable ID, such as `openrouter`, for saved settings and keys. It
+  /// matches [idPattern].
   final String id;
+
+  /// What a provider [id] may hold: lower-case letters, digits and `-`, as
+  /// the bundled catalog's IDs do. The key store names its entries by ID.
+  static final idPattern = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$');
 
   /// The name shown to the player and used in error messages.
   final String name;

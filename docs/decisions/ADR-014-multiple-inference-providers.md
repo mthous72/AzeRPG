@@ -49,11 +49,18 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
    the reader it was given, at request time, and sends it only to its provider's base URL. The
    OpenRouter key is read only for OpenRouter. The rest of ADR-007 holds for every provider: keys
    are kept in platform secure storage, never logged, exported or put in crash reports, and no
-   AzeRPG server exists to receive them (ADR-010). A key for each provider is
-   [#444](https://github.com/mthous72/AzeRPG/issues/444).
+   AzeRPG server exists to receive them (ADR-010).
 6. **Provider mode is unchanged.** `ProviderMode` still chooses `offline` or `direct` by build
    type (#438). `direct` now means "a real model through an inference provider"; it is OpenRouter
    until a player can choose another ([#446](https://github.com/mthous72/AzeRPG/issues/446)).
+7. **A key for each provider** ([#444](https://github.com/mthous72/AzeRPG/issues/444)).
+   `SecureKeyStore` saves, reads, replaces and deletes one key per provider ID, and says which
+   providers have one without reading the keys. OpenRouter's key keeps its storage name,
+   `openrouter_api_key`, so a key saved by an older version is used as it is, with no migration;
+   other keys are stored as `provider_api_key_<id>`. A provider's setup values, such as
+   Cloudflare's account ID, are kept next to its key (`provider_setup_<id>`) and checked as the
+   catalog checks them. `SecureKeyStore.keyReaderFor(id)` reads one provider's key, and
+   `AppServices.clientFor(provider)` gives each client the reader for its own provider only.
 
 ## Consequences
 
@@ -73,7 +80,7 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
 
 - [#443](https://github.com/mthous72/AzeRPG/issues/443): the bundled catalog of free providers
   and models, as `InferenceProvider` descriptions.
-- [#444](https://github.com/mthous72/AzeRPG/issues/444): a saved key for each provider; the
+- [#444](https://github.com/mthous72/AzeRPG/issues/444) (done): a saved key for each provider; the
   OpenRouter key carries over.
 - [#445](https://github.com/mthous72/AzeRPG/issues/445): the Providers page.
 - [#446](https://github.com/mthous72/AzeRPG/issues/446): choose a provider and model per campaign

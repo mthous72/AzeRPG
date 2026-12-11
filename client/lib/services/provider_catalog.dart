@@ -84,7 +84,7 @@ class CatalogProvider {
 
   factory CatalogProvider.fromJson(Map<String, dynamic> json) {
     final id = _string(json, 'id');
-    if (!RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$').hasMatch(id)) {
+    if (!InferenceProvider.idPattern.hasMatch(id)) {
       throw FormatException('Bad provider ID: "$id"');
     }
     final tierName = _string(json, 'tier');
@@ -185,7 +185,7 @@ class CatalogProvider {
     final url = baseUrl.replaceAllMapped(_placeholder, (match) {
       final field = match.group(1)!;
       final value = setup[field]?.trim() ?? '';
-      if (!RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(value)) {
+      if (!setupValuePattern.hasMatch(value)) {
         throw ArgumentError.value(
             value, field, value.isEmpty ? 'Missing for $name' : 'Not valid');
       }
@@ -195,6 +195,13 @@ class CatalogProvider {
   }
 
   static final _placeholder = RegExp(r'\{([a-z][a-z0-9_]{0,31})\}');
+
+  /// What a setup field's name may hold, as a placeholder in [baseUrl].
+  static final setupFieldPattern = RegExp(r'^[a-z][a-z0-9_]{0,31}$');
+
+  /// What a setup value may hold: letters, digits, `-` and `_`, so it cannot
+  /// change the host or path a key is sent to.
+  static final setupValuePattern = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
 }
 
 /// The whole catalog, with its source and attribution.

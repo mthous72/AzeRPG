@@ -22,6 +22,7 @@ import 'outlines/outline_service.dart';
 import 'places/places_service.dart';
 import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
+import 'provider_catalog.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
@@ -58,7 +59,7 @@ class AppServices {
   /// The app's database: campaigns, characters, turns and settings.
   final LocalDatabaseApi database;
 
-  /// Where the OpenRouter key is kept.
+  /// Where each provider's key is kept (#444).
   final SecureKeyStore keyStore;
 
   /// How long every service waits for the network.
@@ -104,6 +105,28 @@ class AppServices {
     httpClient: httpClient,
     timeout: timeouts.openRouter,
   );
+
+  /// A chat client for [provider] that reads only [provider]'s key, at
+  /// request time, and sends it only to [provider]'s base URL (#444,
+  /// ADR-014). OpenRouter gets [openRouterClient].
+  InferenceClient clientFor(InferenceProvider provider) =>
+      provider.id == InferenceProvider.openRouter.id
+          ? openRouterClient
+          : InferenceClient(
+              provider: provider,
+              readKey: keyStore.keyReaderFor(provider.id),
+              httpClient: httpClient,
+              timeout: timeouts.openRouter,
+            );
+
+  /// [clientFor] the catalog's [provider], with the setup values saved next
+  /// to its key, such as Cloudflare's account ID. Throws an [ArgumentError]
+  /// when one is missing.
+  Future<InferenceClient> clientForCatalog(CatalogProvider provider) async =>
+      clientFor(provider.toInferenceProvider(
+          setup: provider.setupFields.isEmpty
+              ? const {}
+              : await keyStore.readProviderSetup(provider.id)));
 
   /// OpenRouter's model list for the model picker, kept in [cache]. Null in
   /// offline mode, which makes no network requests.
