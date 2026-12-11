@@ -474,8 +474,19 @@ import your cards and play. On, it is the full app.
   campaign: an exported bundle does not carry it, and deleting a campaign keeps it.
 - If it cannot be saved, the change still applies until the app closes, and the home says so.
 - It changes only what the screens show. Every turn saves the same memory either way, and
-  turning it on shows everything saved while it was off. The play screen is the first simple
-  screen (#431); the others follow in #432, #434–#436.
+  turning it on shows everything saved while it was off. The play screen (#431), creation
+  (#432, #433), the key step (#434), the home and the campaign list (#435) are simple; #436
+  follows.
+- **The home.** Off, it shows **New campaign** and **Continue** on the closed books. **Tools**
+  holds **OpenRouter settings**, **Credits and licenses** and **Advanced features**. **Campaign
+  settings**, **Crash reports** and **Turn events** are hidden. Credits and licenses shows in both
+  modes, because the SRD 5.2.1 CC-BY and the font licenses require attribution. On, the home is
+  **New campaign**, **Resume campaign**, **Campaign settings** and **OpenRouter settings**, with
+  **Crash reports**, **Turn events** and **Credits and licenses** under **Tools** (#435).
+- **Continue.** Off, the campaign list is titled **Continue**: tap a campaign to play it, or
+  **Delete** it (it asks first, without suggesting export). **Refresh campaigns** stays. Import,
+  **Export all campaigns**, and each campaign's Export, Outline, Journal and **Restore snapshot**
+  are hidden (#435).
 - **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
   **Recap**, **Cancel**, the pacing suggestion, check results in the story, and the banners that
   say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Campaign NPCs**
@@ -654,20 +665,27 @@ macOS is deprecated for now (#315).
 
 ## Offline smoke checklist
 
-Run this checklist against a release build with no provider configured:
+Run this checklist against a release build with no provider configured.
+
+First, on a fresh install, check the simple home: only **New campaign** and **Continue**, and
+**Tools** holds **OpenRouter settings**, **Credits and licenses** and **Advanced features**. Then
+tick **Tools › Advanced features**: the numbered steps use the full app.
 
 1. Launch the app and open **Campaign settings**. Use **Randomize settings**, note the seed, apply, undo, then
    enter the same seed again and confirm it reproduces the same proposal.
 2. Create or import a local character card.
 3. Generate a character with the deterministic randomizer.
 4. Save the campaign and start a turn.
-5. Kill and relaunch the app; use **Resume campaign**.
+5. Kill and relaunch the app; confirm **Advanced features** is still ticked and use **Resume
+   campaign**.
 6. Confirm the turn, recap, snapshots, and restore flow are available.
 7. Interrupt a turn, relaunch, and confirm retry/recovery uses the saved turn ID.
 
 8. On **Resume campaign**, export a campaign, then import the file. Choose **Keep both** and
    confirm the copy opens with the same turns.
-9. Tick **Tools › Advanced features**, kill and relaunch the app, and confirm it is still ticked.
+9. Untick **Tools › Advanced features**: the home shows only **New campaign** and **Continue**,
+   **Continue** shows each campaign with **Delete** only, and **Tools** still has **Credits and
+   licenses**.
 
 Campaigns move between devices as a portable bundle, exported and imported from **Resume
 campaign** in `offline` and `direct` modes. See
@@ -800,9 +818,10 @@ flutter test integration_test -d windows
   value to secure storage in the smoke folder and reads it back, reproduces a campaign settings proposal from its
   seed (step 1), imports a JSON character card (2), generates a character with the
   deterministic randomizer (3), saves a campaign and plays a turn (4), then starts a second
-  turn and ends the app after its first chunk (7). It also starts the app on that database.
-- `relaunch_test.dart` reads the secure-storage value back, opens **Resume campaign** and finds
-  the campaign (5), retries the interrupted turn by its ID and checks it is replayed, not saved
+  turn and ends the app after its first chunk (7). It also starts the app on that database and
+  checks the simple home of a fresh install: **New campaign** and **Continue** only.
+- `relaunch_test.dart` reads the secure-storage value back, opens **Continue** and finds the
+  campaign with its **Delete** (5), retries the interrupted turn by its ID and checks it is replayed, not saved
   twice (7), and checks the recap, snapshots and a restore (6). It then deletes its data.
 
 The smoke keeps its database and its secure-storage entry in a temporary `azerpg-desktop-smoke`

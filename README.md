@@ -14,7 +14,7 @@ Android builds are signed with AzeRPG's release key. Pilots install the app from
 
 `tools/check.ps1 -Release` builds Windows as a zip and an installer (see [Local checks](#local-checks)). The installer installs for the current user into `%LOCALAPPDATA%\Programs\AzeRPG` without admin rights, adds a Start menu shortcut (and a desktop one if you choose), installs over any earlier or later version, and leaves your campaigns in place when uninstalled. Both carry the Visual C++ runtime, so they start on a PC without it.
 
-Release builds play through OpenRouter with your own key. With no key saved, **New campaign** asks for it first (**Connect OpenRouter**), then goes straight on to creation; you can also save or change it in **OpenRouter settings** on the home screen. If the key goes missing later, the play screen says play needs OpenRouter and links to the settings.
+Release builds play through OpenRouter with your own key. With no key saved, **New campaign** asks for it first (**Connect OpenRouter**), then goes straight on to creation; you can also save or change it in **OpenRouter settings** under **Tools** on the home screen (on the home screen itself with Advanced features on). If the key goes missing later, the play screen says play needs OpenRouter and links to the settings.
 
 ## Features
 
@@ -65,7 +65,7 @@ Release builds play through OpenRouter with your own key. With no key saved, **N
 
 - Structured, redacted JSON logs: one event per turn, with a stable failure category and the turn's request ID.
 - Player-facing errors that say what to do next.
-- **Crash reports** and **Turn events** screens on the home screen, to read and copy what the device kept for a problem report.
+- **Crash reports** and **Turn events** screens under **Tools** on the home screen with Advanced features on, to read and copy what the device kept for a problem report.
 - Credential-boundary tests prove the OpenRouter key never reaches databases, logs, exceptions, stream events or responses.
 - A release recovery smoke procedure against a fake OpenRouter that fails on purpose (`tools/fake_openrouter.py`).
 
@@ -127,14 +127,14 @@ In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=A
 
 Every build keeps its campaigns on the device ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)); any other mode name is read as `offline`. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
 
-Play a campaign from **New campaign** or **Resume campaign** on the home screen.
+Play a campaign from **New campaign** or **Continue** (**Resume campaign** with Advanced features on) on the home screen.
 
 ## Diagnostics
 
 The app's logs are JSON lines with a level, a logger and, for a turn, its request ID.
 
 - **Never logged:** keys, `Authorization` values, prompts, player input, generated text and game state.
-- **Turn events:** the app logs one `turn_stream` event per turn, with the request ID, a failure category and the attempt number. It keeps the latest 100 on the device: **Turn events** on the home screen lists them and copies them for a problem report.
+- **Turn events:** the app logs one `turn_stream` event per turn, with the request ID, a failure category and the attempt number. It keeps the latest 100 on the device: **Turn events**, under **Tools** on the home screen with Advanced features on, lists them and copies them for a problem report.
 
 When a turn fails, the player sees a message saying what to do next, followed by `(Request <id>)`. Include that ID when reporting a failure: it finds the log line for the turn.
 

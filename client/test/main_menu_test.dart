@@ -1,14 +1,21 @@
 // The main menu on closed books (#337) and its Credits and licenses entry
-// (#371).
+// (#371). With Advanced features off, the simple home (#435).
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/credits_page.dart';
+import 'package:azerpg_client/screens/openrouter_settings_page.dart';
 import 'package:azerpg_client/services/app_build.dart';
+import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/theme/closed_books.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/advanced_features.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 const _mainActions = [
   'New campaign',
@@ -18,6 +25,39 @@ const _mainActions = [
 ];
 
 const _tools = ['Crash reports', 'Turn events', 'Credits and licenses'];
+
+const _simpleActions = ['New campaign', 'Continue'];
+
+const _simpleTools = [
+  'OpenRouter settings',
+  'Credits and licenses',
+  'Advanced features',
+];
+
+/// Pumps the app with Advanced features off, as on a fresh install. Every
+/// service is in memory: no real storage or key is touched (#389).
+Future<void> _pumpSimpleMenu(WidgetTester tester, Size size,
+    {double textScale = 1}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final services = AppServices(
+    mode: ProviderMode.direct,
+    database: MemoryDatabase(),
+    keyStore: InMemorySecureKeyStore(),
+    httpClient: MockClient((_) async => http.Response('', 503)),
+  );
+  addTearDown(services.close);
+  await tester.pumpWidget(AzeRpgApp(services: services));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openTools(WidgetTester tester) async {
+  await tester.tap(find.text('Tools'));
+  await tester.pumpAndSettle();
+}
 
 const _sizes = {
   'phone portrait': Size(412, 915),
@@ -156,6 +196,125 @@ void main() {
               of: find.text('New campaign'),
               matching: find.byType(ColorFiltered)),
           findsNothing);
+    });
+  });
+
+  group('CampaignsPage, Advanced off (#435)', () {
+    for (final MapEntry(key: name, value: size) in _sizes.entries) {
+      testWidgets('New campaign and Continue only, 48-pixel buttons: $name',
+          (tester) async {
+        await _pumpSimpleMenu(tester, size);
+
+        expect(tester.takeException(), isNull);
+        for (final label in [..._simpleActions, 'Tools']) {
+          final button = find.ancestor(
+              of: find.text(label),
+              matching: find.bySubtype<ButtonStyleButton>());
+          expect(button, findsOneWidget, reason: label);
+          final rect = tester.getRect(button);
+          expect(rect.height, greaterThanOrEqualTo(48 - 0.01), reason: label);
+          expect((Offset.zero & size).contains(rect.center), isTrue,
+              reason: '$label at $rect');
+        }
+        for (final hidden in [
+          'Resume campaign',
+          'Campaign settings',
+          'OpenRouter settings',
+        ]) {
+          expect(find.text(hidden), findsNothing, reason: hidden);
+        }
+      });
+    }
+
+    testWidgets('large text scrolls the card, not the screen', (tester) async {
+      await _pumpSimpleMenu(tester, const Size(412, 915), textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      for (final label in [..._simpleActions, 'Tools']) {
+        await tester.scrollUntilVisible(find.text(label), 100,
+            scrollable: find.byType(Scrollable).first);
+        expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+      }
+    });
+
+    testWidgets('Tools holds OpenRouter settings, the credits and the switch',
+        (tester) async {
+      await _pumpSimpleMenu(tester, const Size(1280, 800));
+
+      await _openTools(tester);
+
+      for (final label in _simpleTools) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Crash reports'), findsNothing);
+      expect(find.text('Turn events'), findsNothing);
+      // In that order, with the switch last (#430).
+      final tops = [
+        for (final label in _simpleTools) tester.getRect(find.text(label)).top
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+    });
+
+    testWidgets('Tools › OpenRouter settings opens the key page',
+        (tester) async {
+      await _pumpSimpleMenu(tester, const Size(1280, 800));
+
+      await _openTools(tester);
+      await tester.tap(find.text('OpenRouter settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OpenRouterSettingsPage), findsOneWidget);
+    });
+
+    testWidgets('Tools › Credits and licenses shows the app and its version',
+        (tester) async {
+      await _pumpSimpleMenu(tester, const Size(1280, 800));
+
+      await _openTools(tester);
+      await tester.tap(find.text('Credits and licenses'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CreditsPage), findsOneWidget);
+      expect(find.text(appVersionLabel()), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(OpenBook),
+              matching: find.text('Credits and licenses')),
+          findsOneWidget);
+    });
+
+    testWidgets('ticking Advanced features brings back the full home',
+        (tester) async {
+      await _pumpSimpleMenu(tester, const Size(1280, 800));
+
+      await _openTools(tester);
+      await tester.tap(find.text('Advanced features'));
+      await tester.pumpAndSettle();
+
+      for (final label in _mainActions) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Continue'), findsNothing);
+      await _openTools(tester);
+      for (final label in _tools) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      // Only the home's button: OpenRouter settings left Tools.
+      expect(find.text('OpenRouter settings'), findsOneWidget);
+
+      await tester.tap(find.text('Advanced features'));
+      await tester.pumpAndSettle();
+
+      for (final label in _simpleActions) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      for (final hidden in [
+        'Resume campaign',
+        'Campaign settings',
+        'OpenRouter settings',
+      ]) {
+        expect(find.text(hidden), findsNothing, reason: hidden);
+      }
     });
   });
 }

@@ -331,7 +331,8 @@ void main() {
     }
 
     Future<bool> resume(WidgetTester tester) async {
-      await tester.tap(find.text('Resume campaign'));
+      // Continue, or Resume campaign with Advanced features on (#435).
+      await tester.tap(find.byKey(const Key('home-continue')));
       await settle(tester);
       final page = find.byType(ResumeCampaignPage);
       final advanced = tester.widget<ResumeCampaignPage>(page).advancedFeatures;
