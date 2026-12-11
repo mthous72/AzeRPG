@@ -393,8 +393,8 @@ void main() {
     test('a larger outline is given more output tokens', () {
       final small = outlineOutputTokens(request(scenes: 1, beats: 1));
       final usual = outlineOutputTokens(request(scenes: 2, beats: 3));
-      final largest =
-          outlineOutputTokens(request(acts: 6, scenes: 8, beats: 12));
+      final largest = outlineOutputTokens(
+          request(acts: maxOutlineActs, scenes: 8, beats: 12));
 
       expect(small, lessThan(usual));
       expect(usual, greaterThan(1500));

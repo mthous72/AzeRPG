@@ -314,6 +314,14 @@ void main() {
       expect(draft.scenes, hasLength(2));
       expect(draft.beats, hasLength(6));
     });
+
+    test('three acts are generated (#410)', () async {
+      final draft =
+          await offline().generate(campaignId, {...parameters, 'act_count': 3});
+
+      expect(draft.acts, hasLength(3));
+      expect((await stored()).single.json, draft.json);
+    });
   });
 
   group('scene places (#352)', () {
@@ -507,7 +515,8 @@ void main() {
       for (final bad in [
         {...parameters, 'brief': ''},
         {...parameters, 'mode': 'random'},
-        {...parameters, 'act_count': 7},
+        // More than 3 acts (#410).
+        {...parameters, 'act_count': 4},
         {...parameters, 'surprise': true},
       ]) {
         await expectLater(direct([reply()]).generate(campaignId, bad),

@@ -138,6 +138,42 @@ void main() {
       // Every version of the outline along the way was a valid one.
       expect(OutlineDraft.validate(current.json).json, current.json);
     });
+
+    test('an outline saved with more than 3 acts still loads and plays (#410)',
+        () {
+      // A request for 4 acts is refused now; `raw` builds the kind of
+      // outline saved before the limit was lowered.
+      final draft = const DeterministicOutlineProvider().build(
+        OutlineRequest.raw({
+          'mode': 'guided',
+          'brief': 'Reach the harbour.',
+          'campaign_id': 'c',
+          'act_count': 4,
+          'scenes_per_act': 1,
+          'beats_per_scene': 1,
+          'constraints': <String>[],
+        }),
+      );
+      final saved = OutlineDraft.validate(draft.json);
+      expect(saved.json, draft.json);
+      expect(saved.acts, hasLength(4));
+
+      var current = startOutline(saved, source: 'review', reason: 'Approved.');
+      String? lastActive;
+      for (var count = 0; count < current.beats.length; count++) {
+        final beat = outlinePosition(current)!.beat;
+        lastActive = beat.title;
+        current = advanceOutline(current, turn([finish('completed')]),
+                offeredBeatId: beat.id)
+            .outline;
+      }
+
+      expect(lastActive, 'Beat 4.1.1');
+      expect(outlinePosition(current), isNull);
+      expect({for (final beat in current.beats) beat.status},
+          {BeatStatus.completed});
+      expect(OutlineDraft.validate(current.json).json, current.json);
+    });
   });
 
   group('a beat proposal is rejected', () {

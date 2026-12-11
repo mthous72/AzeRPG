@@ -184,7 +184,9 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     setState(() {
       _brief.text = outline.brief;
       _mode = outline.mode;
-      _acts = outline.acts.length.clamp(1, 6);
+      // An outline saved with more acts (before #410) regenerates with the most
+      // allowed.
+      _acts = outline.acts.length.clamp(1, maxOutlineActs);
       _scenes = firstAct.sceneIds.length.clamp(1, 8);
       _beats = (firstScene?.beatIds.length ?? 3).clamp(1, 12);
       _formOpen = true;
@@ -472,7 +474,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         const SizedBox(height: StorybookSpacing.medium),
       ],
       right: [
-        _sizeField('Acts', 'outline-acts', _acts, 6, (n) => _acts = n),
+        _sizeField(
+            'Acts', 'outline-acts', _acts, maxOutlineActs, (n) => _acts = n),
         _sizeField('Scenes in each act', 'outline-scenes', _scenes, 8,
             (n) => _scenes = n),
         _sizeField('Beats in each scene', 'outline-beats', _beats, 12,
