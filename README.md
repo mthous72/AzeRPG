@@ -33,7 +33,7 @@ Release builds play through OpenRouter with your own key. With no key saved, **N
 - Two campaign types:
   - **Adventure;**
   - **Relationship:** the outline follows a relationship arc, the NPC is played as a person with their own feelings, and the play screen says in plain words how the relationship is going and how the last turn moved it. Milestones are recorded in the journal.
-- One player character, a primary NPC, and up to 6 more NPCs, managed from the play screen's **Campaign NPCs**. A campaign made from cards in simple mode may start with no NPC, or with up to 6, the first being the primary NPC. A character's role comes from the slot it fills.
+- One player character, a primary NPC, and up to 6 more NPCs, managed from the play screen's **Campaign NPCs**. A campaign made from cards in simple mode may start with no NPC, or with up to 6, the first being the primary NPC; in simple mode, **Campaign NPCs** adds more NPC cards during play, up to 6 NPCs counting the primary NPC. A character's role comes from the slot it fills.
 - Character cards from JSON, Markdown or PNG (`chara`/`ccv3`), with diagnostics and approval-based repair, and a full character editor. There's also a deterministic character randomizer.
 - Content limits: romance on or off, how far romantic scenes may go, themes to avoid, and how the NPC handles a crossed limit. They are sent as protected instructions that campaign instructions cannot override, and romantic content is only ever between adult characters.
 - **Simple mode** by default: import your cards and play. **Tools › Advanced features** brings back every other feature ([ADR-013](docs/decisions/ADR-013-simple-mode.md)).

@@ -38,7 +38,9 @@ on.
    form. It has a short explanation, the `openrouter.ai/keys` address with **Copy link**, and
    **Save and continue**. Saving goes straight to creation. The step is skipped when a key is
    saved and never shown in an `offline` build. It applies with Advanced features on too, and the
-   play screen's connect banner stays as the fallback.
+   play screen's connect banner stays as the fallback. During play, **Campaign NPCs** under More
+   adds NPC cards with the same import-only step, up to 6 NPCs counting the main NPC
+   ([#436](https://github.com/mthous72/AzeRPG/issues/436)).
 3. **Simple-mode defaults.** Campaign type adventure. Play style narrative, so imported cards are
    not blocked by rules-mode stat checks: the simple creation page sets both
    ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model `openai/gpt-4o-mini`. Content
@@ -76,8 +78,14 @@ on.
   the one fixture case changed by hand. Such a campaign's prompt names no primary NPC, its
   `npc_state` proposals are skipped, its bundle has no `primary_npc_id`, and the Campaign NPCs and
   NPC state screens say in a plain sentence that it has no main NPC. An NPC added later joins the
-  cast; it is not made the main NPC. An older app refuses such a bundle as "missing its primary
-  NPC". A campaign with a primary NPC, which is every campaign made before #432, is unchanged.
+  cast; it is not made the main NPC (#436): a main NPC cannot be removed or replaced, it is in
+  every scene, and promotion would change the story's framing mid-play. An older app refuses such
+  a bundle as "missing its primary NPC". A campaign with a primary NPC, which is every campaign
+  made before #432, is unchanged.
+- Simple mode counts the main NPC toward the limit of 6, at creation and during play (#436).
+  Advanced keeps 6 *other* NPCs besides the main NPC, so a campaign may show as full in simple
+  mode and not in Advanced. A card refused during play, for a name another of the campaign's
+  characters has, stays in the device library, as at creation.
 - The Advanced creation page is unchanged and still requires a primary NPC.
 - The key step (#434) has no **Test connection**: a key only has to be non-blank, so setup works
   offline. A key that OpenRouter rejects, or one deleted later, still surfaces through the play
@@ -101,7 +109,9 @@ on.
 - [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list: the
   home shows New campaign and Continue; Tools holds OpenRouter settings, Credits and licenses and
   Advanced features; Continue keeps tap to play and Delete (done).
-- [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play.
+- [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play: Campaign NPCs
+  lists the NPCs and adds NPC cards with the import-only step, up to 6 counting the main NPC;
+  Edit, Remove and saved NPCs stay behind Advanced (done).
 - [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden.
 - [#438](https://github.com/mthous72/AzeRPG/issues/438): the provider mode.
 - [#439](https://github.com/mthous72/AzeRPG/issues/439), after the pilot.

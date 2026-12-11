@@ -11,6 +11,7 @@ import 'package:azerpg_client/screens/character_setup_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/engine_campaign.dart' show playStyleKey;
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
@@ -24,6 +25,7 @@ import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
+import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +33,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/png_fixtures.dart';
 import 'support/sse.dart';
 
 const campaignId = 'c';
@@ -66,11 +69,15 @@ MechanicalState hp(int current, int maximum,
 Scene scene(String title, {String objective = 'Cross the bay.'}) =>
     Scene.validate({'title': title, 'objective': objective});
 
+/// The campaign [campaignId] with [others] as its other NPCs; [narrative]
+/// plays it with no game mechanics, as simple-mode campaigns are.
 Future<MemoryDatabase> seeded(
-    {List<Map<String, dynamic>> others = const []}) async {
+    {List<Map<String, dynamic>> others = const [],
+    bool narrative = false}) async {
   final database = MemoryDatabase();
   await saveCampaignRows(database, campaignId, campaign: {
     additionalNpcIdsKey: [for (final other in others) other['id']],
+    if (narrative) playStyleKey: PlayStyle.narrative,
   });
   for (final other in others) {
     await database.put('characters', other['id'] as String, other);
@@ -80,8 +87,9 @@ Future<MemoryDatabase> seeded(
 
 /// [seeded], with no primary NPC (#432): the row has no `primary_npc_id`.
 Future<MemoryDatabase> seededAlone(
-    {List<Map<String, dynamic>> others = const []}) async {
-  final database = await seeded(others: others);
+    {List<Map<String, dynamic>> others = const [],
+    bool narrative = false}) async {
+  final database = await seeded(others: others, narrative: narrative);
   final row = (await database.get('campaigns', campaignId))!;
   await database.put(
       'campaigns', campaignId, {...row}..remove('primary_npc_id'));
@@ -94,6 +102,50 @@ CampaignCastService service(MemoryDatabase database) =>
           campaigns: LocalCampaignRepository(database),
           characters: LocalCharacterRepository(database),
         ));
+
+/// A JSON character card named [name], as the file picker returns it.
+PlatformFile cardFile(String name) {
+  final bytes = utf8.encode(jsonEncode(charaCardV2(name: name)));
+  return PlatformFile(
+      name: '${name.toLowerCase().trim()}.json',
+      size: bytes.length,
+      bytes: bytes);
+}
+
+/// Plays turns of the campaign in [database] with the model's [replies],
+/// adding each request the model is sent to [requests].
+DirectTurnProvider directTurns(MemoryDatabase database,
+    List<Map<String, dynamic>> requests, List<String> replies) {
+  var next = 0;
+  return DirectTurnProvider(
+    store: LocalTurnStore(database, recapLabel: 'Recap'),
+    sx5: Sx5Loader(sourceUrl: ''),
+    openRouter: OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-test'),
+      httpClient: MockClient.streaming((request, body) async {
+        requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+            as Map<String, dynamic>);
+        return sseResponse([openRouterDelta(replies[next++]), openRouterDone]);
+      }),
+    ),
+  );
+}
+
+/// Plays one turn of [input]; returns the summaries of its state changes.
+Future<List<String>> playTurn(TurnProvider provider, String input) async {
+  final outcomes = <String>[];
+  await for (final event in provider.stream(TurnTrace('r'),
+      campaignId: campaignId, playerInput: input, turnId: 't1')) {
+    if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
+  }
+  return outcomes;
+}
+
+/// The messages of the one request in [requests], joined.
+String promptOf(List<Map<String, dynamic>> requests) => [
+      for (final message in requests.single['messages'] as List)
+        (message as Map)['content'] as String,
+    ].join('\n');
 
 void main() {
   group('engine', () {
@@ -321,6 +373,51 @@ void main() {
           isTrue);
     });
 
+    test('counting the main NPC, a campaign is full at 6 NPCs (#436)',
+        () async {
+      final fewer = [
+        for (var i = 0; i < maxCampaignNpcs - 1; i++) npc('n$i', 'Npc $i'),
+      ];
+      final withMain = await seeded(others: fewer);
+      await withMain.put('characters', 'late', npc('late', 'Late'));
+      await expectLater(
+          service(withMain).add(campaignId, 'late', countMainNpc: true),
+          throwsA(isA<CastException>().having((e) => e.message, 'message',
+              'A campaign can have at most $maxCampaignNpcs NPCs.')));
+      final full = await service(withMain).load(campaignId);
+      expect(full.npcCount, maxCampaignNpcs);
+      expect(full.isFullCountingMainNpc, isTrue);
+      expect(full.isFull, isFalse);
+
+      // With the default, the main NPC is not counted.
+      await service(withMain).add(campaignId, 'late');
+      expect(
+          (await withMain.get('campaigns', campaignId))![additionalNpcIdsKey],
+          hasLength(maxCampaignNpcs));
+
+      final alone = await seededAlone(others: fewer);
+      await alone.put('characters', 'late', npc('late', 'Late'));
+      await service(alone).add(campaignId, 'late', countMainNpc: true);
+      final row = (await alone.get('campaigns', campaignId))!;
+      expect(row[additionalNpcIdsKey], hasLength(maxCampaignNpcs));
+      expect(row.containsKey('primary_npc_id'), isFalse);
+    });
+
+    test('a name clash says which name (#436)', () async {
+      final database = await seeded();
+      await database.put('characters', 'twin', npc('twin', ' edrin '));
+
+      await expectLater(
+          service(database).add(campaignId, 'twin'),
+          throwsA(isA<CastNameClash>()
+              .having((e) => e.name, 'name', 'edrin')
+              .having(
+                  (e) => e.message,
+                  'message',
+                  'Another character in this campaign is already called '
+                      'edrin. Rename one so the story can tell them apart.')));
+    });
+
     test('an ID that is not a stored NPC is not listed', () {
       expect(
           additionalNpcIds({
@@ -341,36 +438,13 @@ void main() {
       requests = [];
     }
 
-    DirectTurnProvider direct(List<String> replies) {
-      var next = 0;
-      return DirectTurnProvider(
-        store: LocalTurnStore(database, recapLabel: 'Recap'),
-        sx5: Sx5Loader(sourceUrl: ''),
-        openRouter: OpenRouterClient(
-          keyStore: FakeKeyStore(key: 'sk-test'),
-          httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
-          }),
-        ),
-      );
-    }
+    DirectTurnProvider direct(List<String> replies) =>
+        directTurns(database, requests, replies);
 
-    Future<List<String>> play(TurnProvider provider, String input) async {
-      final outcomes = <String>[];
-      await for (final event in provider.stream(TurnTrace('r'),
-          campaignId: campaignId, playerInput: input, turnId: 't1')) {
-        if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
-      }
-      return outcomes;
-    }
+    Future<List<String>> play(TurnProvider provider, String input) =>
+        playTurn(provider, input);
 
-    String prompt() => [
-          for (final message in requests.single['messages'] as List)
-            (message as Map)['content'] as String,
-        ].join('\n');
+    String prompt() => promptOf(requests);
 
     test('describes the other NPCs to the model', () async {
       await seed([
@@ -695,26 +769,198 @@ void main() {
           isFalse);
     });
 
-    testWidgets('a new NPC is set up with Advanced features as given (#430)',
+    testWidgets('with Advanced features off, Add opens the import step (#436)',
         (tester) async {
       final database = (await tester.runAsync(seeded))!;
       await tester.pumpWidget(MaterialApp(
           home: CampaignCastPage(
               campaignId: campaignId,
               cast: service(database),
-              advancedFeatures: false)));
+              advancedFeatures: false,
+              // The picker stays open, so the step stays on screen.
+              pickFile: () => Completer<PlatformFile?>().future)));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('cast-add')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('cast-new')));
-      await tester.pumpAndSettle();
 
+      expect(find.byKey(const Key('cast-new')), findsNothing);
+      expect(find.byType(SimpleDialog), findsNothing);
       expect(
           tester
               .widget<CharacterSetupPage>(find.byType(CharacterSetupPage))
               .advancedFeatures,
           isFalse);
+    });
+  });
+
+  group('simple mode (#436)', () {
+    late List<PlatformFile> files;
+
+    setUp(() => files = []);
+
+    Future<void> open(WidgetTester tester, MemoryDatabase database) async {
+      // A fresh page for each database, so none keeps the last one's state.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(
+          home: CampaignCastPage(
+              campaignId: campaignId,
+              cast: service(database),
+              advancedFeatures: false,
+              pickFile: () async => files.isEmpty ? null : files.removeAt(0))));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapKey(WidgetTester tester, Key key) async {
+      final finder = find.byKey(key);
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    /// Imports the card named [name] with **Add NPC card** and uses it.
+    Future<void> addCard(WidgetTester tester, String name) async {
+      files.add(cardFile(name));
+      await tapKey(tester, const Key('cast-add'));
+      final use = find.text('Use this character');
+      await tester.ensureVisible(use);
+      await tester.pumpAndSettle();
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(find.byType(CharacterSetupPage), findsNothing);
+    }
+
+    Future<List<String>> ids(MemoryDatabase database) async => [
+          for (final id in (await database.get(
+              'campaigns', campaignId))![additionalNpcIdsKey] as List)
+            id as String,
+        ];
+
+    Future<List<String>> names(MemoryDatabase database) async => [
+          for (final id in await ids(database))
+            (await database.get('characters', id))!['name'] as String,
+        ];
+
+    /// The prompt of one direct turn of the campaign in [database].
+    Future<String> nextPrompt(
+        WidgetTester tester, MemoryDatabase database) async {
+      final requests = <Map<String, dynamic>>[];
+      await tester.runAsync(() => playTurn(
+          directTurns(database, requests, [reply('You wait.')]), 'wait'));
+      return promptOf(requests);
+    }
+
+    ButtonStyleButton add(WidgetTester tester) =>
+        tester.widget<ButtonStyleButton>(find.byKey(const Key('cast-add')));
+
+    testWidgets('adds an NPC card', (tester) async {
+      final database = (await tester.runAsync(() => seeded(narrative: true)))!;
+      await open(tester, database);
+
+      expect(find.text('Add NPC card'), findsOneWidget);
+      expect(find.text('Add an NPC'), findsNothing);
+      await addCard(tester, 'Cora');
+
+      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.text('Cora'), findsOneWidget);
+      expect(await names(database), ['Cora']);
+      expect(find.byKey(Key('cast-member-${(await ids(database)).single}')),
+          findsOneWidget);
+      expect(find.byTooltip('Edit Cora'), findsNothing);
+      expect(find.byTooltip('Remove Cora'), findsNothing);
+    });
+
+    testWidgets('the next turn\'s prompt includes it', (tester) async {
+      final database = (await tester.runAsync(() => seeded(narrative: true)))!;
+      await open(tester, database);
+      await addCard(tester, 'Cora');
+
+      final prompt = await nextPrompt(tester, database);
+
+      expect(prompt, contains('Other NPCs in this campaign'));
+      expect(prompt, contains('- Cora:'));
+    });
+
+    testWidgets('with no main NPC, it joins and is not made the main NPC',
+        (tester) async {
+      final database =
+          (await tester.runAsync(() => seededAlone(narrative: true)))!;
+      await open(tester, database);
+      await addCard(tester, 'Cora');
+
+      final row = (await database.get('campaigns', campaignId))!;
+      expect(row.containsKey('primary_npc_id'), isFalse);
+      expect(await names(database), ['Cora']);
+      final intro =
+          tester.widget<Text>(find.byKey(const Key('cast-intro'))).data!;
+      expect(intro, startsWith('This campaign has no main NPC.'));
+      expect(await nextPrompt(tester, database), contains('- Cora:'));
+    });
+
+    testWidgets('the limit of 6 counts the main NPC', (tester) async {
+      List<Map<String, dynamic>> others(int count) =>
+          [for (var i = 0; i < count; i++) npc('n$i', 'Npc $i')];
+      const note = 'A campaign can have at most $maxCampaignNpcs NPCs.';
+
+      var database = (await tester.runAsync(
+          () => seeded(others: others(maxCampaignNpcs - 1), narrative: true)))!;
+      await open(tester, database);
+      expect(add(tester).onPressed, isNull);
+      expect(find.text(note), findsOneWidget);
+
+      database = (await tester.runAsync(() =>
+          seededAlone(others: others(maxCampaignNpcs - 1), narrative: true)))!;
+      await open(tester, database);
+      expect(add(tester).onPressed, isNotNull);
+      expect(find.text(note), findsNothing);
+
+      database = (await tester.runAsync(() =>
+          seededAlone(others: others(maxCampaignNpcs), narrative: true)))!;
+      await open(tester, database);
+      expect(add(tester).onPressed, isNull);
+      expect(find.text(note), findsOneWidget);
+    });
+
+    testWidgets('refuses a card named as the main NPC or the player',
+        (tester) async {
+      final database = (await tester.runAsync(() => seeded(narrative: true)))!;
+      await open(tester, database);
+
+      for (final name in ['edrin', 'ARI']) {
+        await addCard(tester, name);
+        expect(
+            find.text('Another character is already called $name. '
+                'Choose a different card.'),
+            findsOneWidget,
+            reason: name);
+        expect(await ids(database), isEmpty, reason: name);
+      }
+    });
+
+    testWidgets('refuses the same card twice', (tester) async {
+      final database = (await tester.runAsync(() => seeded(narrative: true)))!;
+      await open(tester, database);
+
+      await addCard(tester, 'Cora');
+      await addCard(tester, 'Cora');
+
+      expect(
+          find.text('Another character is already called Cora. '
+              'Choose a different card.'),
+          findsOneWidget);
+      expect(await names(database), ['Cora']);
+    });
+
+    testWidgets('cancelling the picker changes nothing', (tester) async {
+      final database = (await tester.runAsync(() => seeded(narrative: true)))!;
+      await open(tester, database);
+
+      await tapKey(tester, const Key('cast-add'));
+
+      expect(find.byType(CharacterSetupPage), findsNothing);
+      expect(find.byType(CampaignCastPage), findsOneWidget);
+      expect(await ids(database), isEmpty);
     });
   });
 

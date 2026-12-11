@@ -23,6 +23,16 @@ class CastException implements Exception {
   String toString() => message;
 }
 
+/// An NPC that cannot join because another of the campaign's characters
+/// already has its [name], without regard to case: the story could not
+/// tell them apart.
+class CastNameClash extends CastException {
+  const CastNameClash(this.name, String message) : super(message);
+
+  /// The NPC's name, trimmed.
+  final String name;
+}
+
 /// One of a campaign's other NPCs, with their hit points and conditions in
 /// the campaign when they are worth showing.
 class CastNpc {
@@ -66,7 +76,16 @@ class CampaignCast {
   /// already one of the campaign's, by name.
   final List<SavedCharacter> candidates;
 
+  /// Whether there are as many other NPCs as a campaign can have
+  /// (Advanced features on): the primary NPC is not counted.
   bool get isFull => members.length >= maxCampaignNpcs;
+
+  /// Every NPC of the campaign, the primary NPC included.
+  int get npcCount => members.length + (hasPrimaryNpc ? 1 : 0);
+
+  /// Whether the campaign has as many NPCs as it can have, counting the
+  /// primary NPC, as simple mode counts them (#432, #436).
+  bool get isFullCountingMainNpc => npcCount >= maxCampaignNpcs;
 }
 
 /// Reads and changes the other NPCs of campaigns kept on this device. The
@@ -132,9 +151,16 @@ class CampaignCastService {
 
   /// Adds the saved NPC [characterId] to [campaignId]'s other NPCs; one
   /// already there stays where it is. Throws a [CastException] when it
-  /// cannot join: it is not an NPC, is the primary NPC, has the name of
-  /// another of the campaign's characters, or the campaign is full.
-  Future<void> add(String campaignId, String characterId) async {
+  /// cannot join: it is not an NPC, is the primary NPC, the campaign is
+  /// full, or (a [CastNameClash]) it has the name of another of the
+  /// campaign's characters.
+  ///
+  /// A campaign is full at [maxCampaignNpcs] other NPCs; with
+  /// [countMainNpc], as in simple mode (#436), at [maxCampaignNpcs] NPCs
+  /// counting the primary NPC. An NPC added to a campaign with no primary
+  /// NPC joins the others: it is never made the primary NPC.
+  Future<void> add(String campaignId, String characterId,
+      {bool countMainNpc = false}) async {
     final campaign = await _campaign(campaignId);
     final ids = additionalNpcIds(campaign);
     if (ids.contains(characterId)) return;
@@ -145,7 +171,14 @@ class CampaignCastService {
     if (characterId == campaign['primary_npc_id']) {
       throw const CastException('This is already the campaign\'s primary NPC.');
     }
-    if (ids.length >= maxCampaignNpcs) {
+    if (countMainNpc) {
+      final hasPrimary = campaign['primary_npc_id'] != null &&
+          campaign['primary_npc_id'] != '';
+      if (ids.length + (hasPrimary ? 1 : 0) >= maxCampaignNpcs) {
+        throw const CastException(
+            'A campaign can have at most $maxCampaignNpcs NPCs.');
+      }
+    } else if (ids.length >= maxCampaignNpcs) {
       throw const CastException(
           'A campaign can have at most $maxCampaignNpcs other NPCs.');
     }
@@ -159,8 +192,10 @@ class CampaignCastService {
       if (id is! String) continue;
       final other = await _database.get('characters', id);
       if (jsonText(other?['name']).trim().toLowerCase() == name) {
-        throw CastException('Another character in this campaign is already '
-            'called ${jsonText(character['name']).trim()}. '
+        final shown = jsonText(character['name']).trim();
+        throw CastNameClash(
+            shown,
+            'Another character in this campaign is already called $shown. '
             'Rename one so the story can tell them apart.');
       }
     }

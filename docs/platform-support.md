@@ -475,8 +475,8 @@ import your cards and play. On, it is the full app.
 - If it cannot be saved, the change still applies until the app closes, and the home says so.
 - It changes only what the screens show. Every turn saves the same memory either way, and
   turning it on shows everything saved while it was off. The play screen (#431), creation
-  (#432, #433), the key step (#434), the home and the campaign list (#435) are simple; #436
-  follows.
+  (#432, #433), the key step (#434), the home and the campaign list (#435) and the Campaign NPCs
+  screen (#436) are simple.
 - **The home.** Off, it shows **New campaign** and **Continue** on the closed books. **Tools**
   holds **OpenRouter settings**, **Credits and licenses** and **Advanced features**. **Campaign
   settings**, **Crash reports** and **Turn events** are hidden. Credits and licenses shows in both
@@ -509,6 +509,15 @@ import your cards and play. On, it is the full app.
   the diagnostics, provenance and preserved-data panels are hidden. **Use this character** saves
   the card exactly as the full app does, with its provenance and preserved data; the portrait is
   shown for the review only and is not saved. Editing a saved character keeps the full editor.
+- **Campaign NPCs.** Off, the screen lists the campaign's other NPCs, each with its name and
+  status line and no buttons, and one **Add NPC card** button (#436). It opens the import-only
+  character step at once; **Use this character** adds the NPC to the campaign, and the next turn's
+  prompt includes it. A campaign has at most 6 NPCs here, counting the main NPC: at 6 the button
+  is disabled with `A campaign can have at most 6 NPCs.` A card whose name the player character,
+  the main NPC or another NPC already has, without regard to case, is refused with
+  `Another character is already called <name>. Choose a different card.` The card stays in the
+  device library. An NPC added to a campaign with no main NPC joins the others; it is never made
+  the main NPC. Picking saved NPCs, **Edit** and **Remove** are hidden.
 
 ### NPC state on the device
 
@@ -538,8 +547,10 @@ A campaign kept on the device may have up to 6 other NPCs besides its primary NP
 screen's **Campaign NPCs** button opens them (`client/lib/screens/campaign_cast_page.dart`), in
 offline and direct mode.
 
-- The player adds a saved NPC from the device's characters, or creates a new one with the
-  character editor, and edits or removes one there. An NPC is a character of the device's
+- With [Advanced features](#advanced-features) on, the player adds a saved NPC from the device's
+  characters, or creates a new one with the character editor, and edits or removes one there.
+  Off, the screen only lists them and adds NPC cards, up to 6 NPCs counting the main NPC
+  (#436). An NPC is a character of the device's
   library, so an edit changes it in every campaign that has it. Removing one keeps the
   character, and what the campaign recorded about them, in case they join again.
 - An NPC cannot join when another of the campaign's characters has the same name, without
