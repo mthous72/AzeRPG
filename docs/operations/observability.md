@@ -94,6 +94,37 @@ One when the player keeps places from the review. It carries counts only.
 
 Neither event is kept on the Turn events screen.
 
+## `outline_generated`
+
+One each time a campaign outline is generated, in either mode, when the request ends (#408). It carries identifiers and counts only, never the brief, reply text, titles, place names or the campaign ID. It is kept on the Turn events screen.
+
+| Field | Meaning |
+|---|---|
+| `outcome` | `ok`, or `error` when no outline was saved. |
+| `category` | On an error: `outline_invalid_reply`; a `provider_*` category such as `provider_truncated` or `provider_auth`; `outline_request_invalid`; `direct_not_configured`; `campaign_not_found`; `campaign_invalid`; or `client_unexpected`. |
+| `http_status` | OpenRouter's status, when one arrived. |
+| `problem` | For `outline_invalid_reply`: the check the reply failed. It names fields and counts, such as `a scene has 1 beats, not the 3 asked for`, and never quotes the reply. |
+| `provider_mode` | `direct` or `offline`. |
+| `model` | Direct mode: the model asked, from the campaign's model settings. |
+| `act_count`, `scenes_per_act`, `beats_per_scene` | The size asked for, once the parameters were accepted. |
+| `repairs` | The repairs made to a model's reply, comma-separated, or null when there were none (see below). |
+| `places_named` | The scenes whose reply named a place. |
+| `duration_ms` | Time from the start of the request until it ended. |
+
+A less exact model's reply is read where that is safe, and each repair is recorded by a fixed identifier:
+
+| Repair | Meaning |
+|---|---|
+| `surrounding_text_removed` | Prose before or after the JSON object, or after a code fence, was ignored. |
+| `wrapper_removed` | The outline was the only entry of a wrapper object. |
+| `extra_items_trimmed` | Acts, scenes or beats beyond those asked for were dropped. |
+| `non_object_items_dropped` | Acts, scenes or beats that were not objects were dropped. |
+| `text_coerced` | A number or boolean was read as text. |
+| `title_shortened` | A title or outcome label over 200 characters was cut. |
+| `objective_from_title` | A missing or empty beat objective became the beat's title. |
+| `placeholder_notes_cleared` | Director notes such as "None" or "n/a" were taken as no notes. |
+| `outcomes_repaired` | `possible_outcomes` was not a list of objects: text items became labels, one object became a list, anything else was dropped. |
+
 ## Categories
 
 These names are stable: tests and reports may depend on them.
@@ -130,7 +161,7 @@ These names are stable: tests and reports may depend on them.
 | `campaign_not_found` | The campaign is not in the local database. |
 | `campaign_invalid` | The stored campaign, a character or its engine state is not in a form the engine can read. Nothing was sent. |
 | `turn_invalid` | The engine refused the turn itself, such as an empty action. Nothing was saved. |
-| `outline_invalid_reply` | Direct mode: the model's reply was not a usable outline (not in the format, the wrong number of acts, scenes or beats, or director notes in a player summary). Nothing was saved; asking again can succeed. |
+| `outline_invalid_reply` | Direct mode: the model's reply was not a usable outline (no JSON object, fewer acts, scenes or beats than asked for, a missing title, or director notes in a player summary). `outline_generated` names the check in `problem`. Nothing was saved; asking again, or another model, can succeed. |
 | `outline_request_invalid` | The outline parameters were refused, such as an empty brief. Nothing was sent. |
 | `outline_edit_refused` | A beat could not be split, replaced or moved as asked, such as a beat that is finished. Nothing was saved. |
 | `story_map_invalid_reply` | Direct mode: the model's reply to **Build map from the story so far** was not a list of places. Nothing was saved; asking again can succeed. |
@@ -174,11 +205,11 @@ The app keeps a report of each uncaught error on the device (`client/lib/service
 
 ## Turn events on the device
 
-A release build has no service to receive `dart:developer`'s log, so the app also keeps the latest `turn_stream` and `campaign_model_changed` events on the device (#310, #334, `client/lib/services/crash/turn_events.dart`).
+A release build has no service to receive `dart:developer`'s log, so the app also keeps the latest `turn_stream`, `campaign_model_changed` and `outline_generated` events on the device (#310, #334, #408, `client/lib/services/crash/turn_events.dart`).
 
 - Each is the record the logger writes, already redacted, with the time it was kept added. No other event or message is kept.
 - The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.
-- Nothing is sent anywhere. The **Turn events** screen, from the home screen, lists turns by outcome and category, and model changes as "Model changed" with the new model; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
+- Nothing is sent anywhere. The **Turn events** screen, from the home screen, lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
 
 ## Retention
 

@@ -4,6 +4,8 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/crash/turn_events.dart';
+import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
@@ -15,6 +17,7 @@ import 'package:http/testing.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/outline_replies.dart';
 import 'support/sse.dart';
 
 const campaignId = 'c';
@@ -100,11 +103,13 @@ void main() {
   /// A direct-mode service whose model answers with each of [replies] in
   /// turn, or with [respond].
   OutlineService direct(List<String> replies,
-      {Future<http.StreamedResponse> Function()? respond}) {
+      {Future<http.StreamedResponse> Function()? respond,
+      DiagnosticLogger logger = const DiagnosticLogger()}) {
     var next = 0;
     return OutlineService(
       database: database,
       mode: ProviderMode.direct,
+      logger: logger,
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
@@ -123,8 +128,10 @@ void main() {
     );
   }
 
-  OutlineService offline() =>
-      OutlineService(database: database, mode: ProviderMode.offline);
+  OutlineService offline(
+          {DiagnosticLogger logger = const DiagnosticLogger()}) =>
+      OutlineService(
+          database: database, mode: ProviderMode.offline, logger: logger);
 
   Matcher failsWith(String code) => throwsA(
       isA<OutlineException>().having((error) => error.code, 'code', code));
@@ -232,7 +239,7 @@ void main() {
     });
 
     test('a reply that is not a usable outline saves nothing', () async {
-      final service = direct(['Sorry, I cannot do that.', reply(beats: 3)]);
+      final service = direct(['Sorry, I cannot do that.', reply(beats: 1)]);
 
       await expectLater(service.generate(campaignId, parameters),
           failsWith(outlineInvalidReply));
@@ -522,6 +529,210 @@ void main() {
           .generate(campaignId, {...parameters, 'campaign_id': 'other'});
 
       expect(draft.campaignId, campaignId);
+    });
+  });
+
+  group('diagnostics (#408)', () {
+    late List<DiagnosticRecord> records;
+    late DiagnosticLogger logger;
+
+    setUp(() {
+      records = [];
+      logger = DiagnosticLogger(sink: records.add);
+    });
+
+    Map<String, Object?> logged() {
+      final events = [
+        for (final record in records)
+          if (record.fields['event'] == outlineGeneratedEvent) record.fields,
+      ];
+      expect(events, hasLength(1));
+      return events.single;
+    }
+
+    test('an outline logs its outcome, model and sizes', () async {
+      await direct([reply()], logger: logger).generate(campaignId, parameters);
+
+      final event = logged();
+      expect(event['outcome'], 'ok');
+      expect(event['category'], isNull);
+      expect(event['provider_mode'], 'direct');
+      expect(event['model'], isNotNull);
+      expect(event['model'], requests.single['model']);
+      expect(event['act_count'], 1);
+      expect(event['scenes_per_act'], 1);
+      expect(event['beats_per_scene'], 2);
+      expect(event['places_named'], 0);
+      expect(event['repairs'], isNull);
+      expect(event['problem'], isNull);
+      expect(event['duration_ms'], isA<int>());
+      expect(records.single.level, 'info');
+    });
+
+    test('a reply with prose logs its repair', () async {
+      await direct(['Here is your outline:\n${reply()}'], logger: logger)
+          .generate(campaignId, parameters);
+
+      expect(logged()['repairs'], contains('surrounding_text_removed'));
+    });
+
+    test('an unusable reply logs its category and problem', () async {
+      await expectLater(
+          direct(['{"acts": []}'], logger: logger)
+              .generate(campaignId, parameters),
+          failsWith(outlineInvalidReply));
+
+      final event = logged();
+      expect(event['outcome'], 'error');
+      expect(event['category'], outlineInvalidReply);
+      expect(event['problem'], contains('not the 1 asked for'));
+      expect(records.single.level, 'warning');
+    });
+
+    test('the event never holds the reply or the brief', () async {
+      final leaky = jsonDecode(reply()) as Map<String, dynamic>;
+      final beat = leaky['acts'][0]['scenes'][0]['beats'][0] as Map;
+      beat['title'] = 'SECRET title';
+      beat['director_notes'] = 'SECRET plan';
+      beat['player_summary'] = 'Everyone knows the SECRET plan.';
+
+      await expectLater(
+          direct([jsonEncode(leaky)], logger: logger)
+              .generate(campaignId, parameters),
+          failsWith(outlineInvalidReply));
+
+      final text = records.single.toJson();
+      expect(text, isNot(contains('SECRET')));
+      expect(text, isNot(contains('harbour before the storm')));
+      expect(logged()['problem'], contains('repeats its director notes'));
+    });
+
+    test('a cut-off reply logs provider_truncated, handled as before',
+        () async {
+      final service = direct([],
+          logger: logger,
+          respond: () async => sseResponse(
+              [openRouterDelta('{"acts": [', finishReason: 'length')]));
+
+      await expectLater(service.generate(campaignId, parameters),
+          failsWith('provider_truncated'));
+
+      expect(logged()['category'], 'provider_truncated');
+      expect(await stored(), isEmpty);
+    });
+
+    test('a rejected key logs its status', () async {
+      final service = direct([],
+          logger: logger, respond: () async => sseResponse([], status: 401));
+
+      await expectLater(service.generate(campaignId, parameters),
+          throwsA(isA<OutlineException>()));
+
+      expect(logged()['http_status'], 401);
+      expect(logged()['outcome'], 'error');
+    });
+
+    test('offline mode logs no model', () async {
+      await offline(logger: logger).generate(campaignId, parameters);
+
+      final event = logged();
+      expect(event['provider_mode'], 'offline');
+      expect(event['outcome'], 'ok');
+      expect(event['model'], isNull);
+      expect(event['repairs'], isNull);
+    });
+  });
+
+  group('less exact models (#408)', () {
+    late List<DiagnosticRecord> records;
+    late DiagnosticLogger logger;
+    final size = {...parameters, ...defaultOutlineSize};
+
+    setUp(() {
+      records = [];
+      logger = DiagnosticLogger(sink: records.add);
+    });
+
+    Map<String, Object?> logged() => records.single.fields;
+
+    Future<List<Location>> places() =>
+        EngineStateStore(database).locations(campaignId);
+
+    for (final (name, build, repair) in [
+      ('indented JSON after prose', novaStyleReply, 'surrounding_text_removed'),
+      (
+        'a fence followed by prose',
+        fencedWithTrailingProse,
+        'surrounding_text_removed'
+      ),
+      (
+        'placeholder director notes',
+        placeholderNotesReply,
+        'placeholder_notes_cleared'
+      ),
+      ('an extra beat', extraBeatReply, 'extra_items_trimmed'),
+      ('a beat with no objective', noObjectiveReply, 'objective_from_title'),
+      ('a wrapper object', wrappedReply, 'wrapper_removed'),
+    ]) {
+      test('$name is saved', () async {
+        final draft =
+            await direct([build()], logger: logger).generate(campaignId, size);
+
+        expect(draft.scenes, hasLength(2));
+        expect(draft.beats, hasLength(6));
+        expect(await stored(), hasLength(1));
+        expect(logged()['outcome'], 'ok');
+        expect('${logged()['repairs']}'.split(','), contains(repair));
+        expect(logged()['places_named'], 2);
+        expect([for (final place in await places()) place.name],
+            containsAll(outlineReplyPlaces));
+      });
+    }
+
+    test('placeholder kinds copied literally never refuse the outline',
+        () async {
+      final draft = await direct([literalKindReply()], logger: logger)
+          .generate(campaignId, size);
+
+      expect(draft.beats, hasLength(6));
+      expect(await stored(), hasLength(1));
+      expect(logged()['outcome'], 'ok');
+      // Each scene has a stored place, or none: the bad kind is dropped.
+      final ids = {for (final place in await places()) place.id};
+      for (final scene in draft.scenes) {
+        final id = scene.locationId;
+        if (id != null) expect(ids, contains(id));
+      }
+    });
+
+    group('still refused, nothing saved, problem logged', () {
+      for (final (name, raw, problem) in [
+        (
+          'a reply with only prose',
+          'I could not write an outline this time.',
+          'not JSON'
+        ),
+        (
+          'a scene with 1 beat where 3 were asked for',
+          jsonEncode(outlineReply(beatsInFirstScene: 1)),
+          'a scene has 1 beats, not the 3 asked for'
+        ),
+        (
+          'real director notes in a player summary',
+          jsonEncode(outlineReply(notes: 'A nervous dockhand offers to talk')),
+          'the player summary of a beat repeats its director notes'
+        ),
+      ]) {
+        test(name, () async {
+          await expectLater(
+              direct([raw], logger: logger).generate(campaignId, size),
+              failsWith(outlineInvalidReply));
+
+          expect(await stored(), isEmpty);
+          expect(logged()['category'], outlineInvalidReply);
+          expect(logged()['problem'], contains(problem));
+        });
+      }
     });
   });
 }
