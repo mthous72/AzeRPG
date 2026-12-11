@@ -120,7 +120,8 @@ on.
   step is the Providers page, "Connect a provider").
 - [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list: the
   home shows New campaign and Continue; Tools holds Providers (OpenRouter settings until #449),
-  Credits and licenses and Advanced features; Continue keeps tap to play and Delete (done).
+  Credits and licenses and Advanced features (and, since #466, Theme, in both modes, just
+  above Advanced features); Continue keeps tap to play and Delete (done).
 - [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play: Campaign NPCs
   lists the NPCs and adds NPC cards with the import-only step, up to 6 counting the main NPC;
   Edit, Remove and saved NPCs stay behind Advanced (done).

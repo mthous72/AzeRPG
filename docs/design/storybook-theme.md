@@ -1,6 +1,6 @@
 # Storybook theme
 
-The app's look is defined in one file, `client/lib/theme/storybook_theme.dart` (#332). Both apps in `client/lib/main.dart` use `storybookTheme()` by day and `candlelightTheme()` when the system is in dark mode. There is no in-app theme setting.
+The app's look is defined in one file, `client/lib/theme/storybook_theme.dart` (#332). Both apps in `client/lib/main.dart` pass `storybookTheme()` as the light theme, `candlelightTheme()` as the dark theme, and a `themeMode` that picks between them. The player chooses the theme under **Tools › Theme** (#466): **Follow system** (the default: storybook by day, candlelight in system dark mode), **Storybook** (always light) or **Candlelight** (always dark). It is one setting of this device, kept in the local database's settings (`ThemeChoiceStore`), shared by every campaign and not exported. The startup error screen cannot read it, because it is shown when that database cannot open, so it always follows the system.
 
 ## Fonts
 

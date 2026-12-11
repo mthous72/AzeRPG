@@ -1,14 +1,20 @@
 // The storybook theme (#332): WCAG AA contrast in both color schemes, the
 // theme's shape, and both apps in light and dark.
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:azerpg_client/main.dart';
+import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/settings/theme_choice_store.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/advanced_features.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 /// WCAG 2.1 contrast ratio of two opaque colors.
 double contrast(Color a, Color b) {
@@ -572,12 +578,16 @@ void main() {
   });
 
   group('apps', () {
-    void expectStorybookApp(WidgetTester tester) {
+    void expectStorybookApp(WidgetTester tester,
+        {ThemeMode mode = ThemeMode.system}) {
       final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.theme!.colorScheme, storybookColors);
       expect(app.darkTheme!.colorScheme, candlelightColors);
-      expect(app.themeMode, ThemeMode.system);
+      expect(app.themeMode, mode);
     }
+
+    ThemeData themeOfHome(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(CampaignsPage)));
 
     void useDarkMode(WidgetTester tester) {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
@@ -628,6 +638,94 @@ void main() {
       final message = find.byKey(const Key('startup-error'));
       expect(message, findsOneWidget);
       expect(Theme.of(tester.element(message)).colorScheme, candlelightColors);
+    });
+
+    testWidgets(
+        'the app uses candlelight when Candlelight is chosen, even by '
+        'day', (tester) async {
+      await tester.pumpWidget(AzeRpgApp(
+          localDatabase: withAdvancedFeatures(
+              MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark')));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester, mode: ThemeMode.dark);
+      expect(themeOfHome(tester).brightness, Brightness.dark);
+      expect(themeOfHome(tester).colorScheme, candlelightColors);
+    });
+
+    testWidgets(
+        'the app uses the storybook theme when Storybook is chosen, '
+        'even in dark mode', (tester) async {
+      useDarkMode(tester);
+      await tester.pumpWidget(AzeRpgApp(
+          localDatabase: withAdvancedFeatures(
+              MemoryDatabase()..settings[ThemeChoiceStore.key] = 'light')));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester, mode: ThemeMode.light);
+      expect(themeOfHome(tester).brightness, Brightness.light);
+      expect(themeOfHome(tester).colorScheme, storybookColors);
+    });
+
+    testWidgets('with Follow system the app follows a live dark-mode switch',
+        (tester) async {
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
+      await tester.pumpAndSettle();
+      expect(themeOfHome(tester).brightness, Brightness.light);
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(themeOfHome(tester).brightness, Brightness.dark);
+      expect(themeOfHome(tester).colorScheme, candlelightColors);
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(themeOfHome(tester).brightness, Brightness.light);
+      expect(themeOfHome(tester).colorScheme, storybookColors);
+    });
+
+    testWidgets('a theme change applies at once', (tester) async {
+      final services = AppServices(
+          mode: ProviderMode.offline,
+          database: withAdvancedFeatures(),
+          keyStore: InMemorySecureKeyStore());
+      addTearDown(services.close);
+      await tester.pumpWidget(AzeRpgApp(services: services));
+      await tester.pumpAndSettle();
+      expect(themeOfHome(tester).brightness, Brightness.light);
+
+      unawaited(services.themeChoice.set(ThemeMode.dark));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester, mode: ThemeMode.dark);
+      expect(themeOfHome(tester).brightness, Brightness.dark);
+      expect(themeOfHome(tester).colorScheme, candlelightColors);
+    });
+
+    testWidgets(
+        'the startup error screen uses candlelight when told to, even '
+        'by day', (tester) async {
+      await tester.pumpWidget(
+          StartupErrorApp(onRetry: () async {}, themeMode: ThemeMode.dark));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester, mode: ThemeMode.dark);
+      final message = find.byKey(const Key('startup-error'));
+      expect(Theme.of(tester.element(message)).colorScheme, candlelightColors);
+    });
+
+    testWidgets(
+        'the startup error screen uses storybook when told to, even '
+        'in dark mode', (tester) async {
+      useDarkMode(tester);
+      await tester.pumpWidget(
+          StartupErrorApp(onRetry: () async {}, themeMode: ThemeMode.light));
+      await tester.pumpAndSettle();
+
+      expectStorybookApp(tester, mode: ThemeMode.light);
+      final message = find.byKey(const Key('startup-error'));
+      expect(Theme.of(tester.element(message)).colorScheme, storybookColors);
     });
   });
 }
