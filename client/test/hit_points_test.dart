@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'engine/srd_support.dart' as srd;
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
@@ -241,6 +242,33 @@ void main() {
         expect(text, contains('"$type"'));
       }
     });
+
+    test('a character sheet adds an identity to the line (#406)', () {
+      final player = MechanicalCharacter(
+          characterId: userId,
+          name: 'Ari',
+          state: hp(6, 10),
+          identity: 'level 3 elf wizard (Evoker)');
+      final npc = MechanicalCharacter(
+          characterId: npcId,
+          name: 'Edrin',
+          state: MechanicalState.validate(const {}));
+      final text = mechanicsInstructions(player: player, npc: npc);
+      expect(
+          text,
+          contains('- Ari (the player character): level 3 elf wizard '
+              '(Evoker); 6 of 10 hit points; no conditions\n'));
+      // Without an identity, the line is as it always was.
+      final plain = mechanicsInstructions(
+          player: MechanicalCharacter(
+              characterId: userId, name: 'Ari', state: hp(6, 10)),
+          npc: npc);
+      expect(
+          plain,
+          contains('- Ari (the player character): '
+              '6 of 10 hit points; no conditions\n'));
+      expect(player.withState(hp(5, 10)).identity, player.identity);
+    });
   });
 
   group('a direct turn', () {
@@ -305,6 +333,45 @@ void main() {
     String system(int request) =>
         ((requests[request]['messages'] as List).first as Map)['content']
             as String;
+
+    test('names a sheet character in the mechanics block (#406)', () async {
+      await database.put('characters', userId, {
+        ...(await database.get('characters', userId))!,
+        'extensions': {
+          characterSheetKey: srd.sheetJson(
+              cls: 'wizard',
+              subclass: 'evoker',
+              level: 3,
+              species: 'elf',
+              background: 'sage',
+              base: [
+                8,
+                13,
+                14,
+                15,
+                12,
+                10
+              ],
+              bonuses: {
+                'intelligence': 2,
+                'wisdom': 1
+              },
+              skills: [
+                'arcana',
+                'history',
+                'investigation',
+                'medicine',
+                'perception',
+              ]),
+        },
+      });
+      await play(direct([reply('You wait.')]), 'wait');
+
+      expect(
+          system(0),
+          contains('- Ari (the player character): level 3 elf wizard '
+              '(Evoker); 12 of 12 hit points; no conditions'));
+    });
 
     test('tells the model the state, starting from the card', () async {
       await play(direct([reply('You wait.')]), 'wait');

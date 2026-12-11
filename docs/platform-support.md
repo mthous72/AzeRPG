@@ -157,7 +157,10 @@ ends with the result as a system message that says it is final, so the narration
 The check is saved on the turn (`rules_results` and `outcomes`), and the conversation shows it
 between the action and the narration whenever the campaign is opened. An answer that cannot be
 read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
-would for the narration request. Checks do not yet use proficiency, advantage or conditions.
+would for the narration request. When the player character has a fifth edition character sheet
+(#406, [ADR-012](decisions/ADR-012-srd-character-sheets.md)), a skill check or saving throw the
+sheet marks proficient adds the proficiency bonus from their mechanical state, and the roll shows
+it (`proficiency +3`). Checks do not use advantage or conditions.
 
 Each direct turn also keeps the two characters' hit points and conditions
 (`client/lib/engine/src/turn_mechanics.dart`). The engine instructions give both characters' current

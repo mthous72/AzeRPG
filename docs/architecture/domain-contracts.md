@@ -31,8 +31,10 @@ The codes are the categories listed in [observability.md](../operations/observab
 
 - **Campaign**: durable play container linking one user character, a primary NPC, prompt settings,
   and active outline references.
-- **Character**: normalized user or NPC identity, optionally with D&D-compatible mechanics and
-  import provenance. Characters are imported or created before campaign attachment.
+- **Character**: normalized user or NPC identity, optionally with fifth-edition-compatible
+  mechanics and import provenance. The mechanics may come from an SRD 5.2.1 character sheet
+  ([ADR-012](../decisions/ADR-012-srd-character-sheets.md)). Characters are imported or created
+  before campaign attachment.
 - **Act / Scene / Beat**: ordered outline hierarchy. Acts contain scenes; scenes contain beats;
   beats carry objectives, player-safe summaries, director notes, outcomes, and status history.
 - **Turn**: immutable persisted player input, narration, LLM proposals, deterministic outcomes, and
