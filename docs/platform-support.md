@@ -473,8 +473,16 @@ import your cards and play. On, it is the full app.
   campaign: an exported bundle does not carry it, and deleting a campaign keeps it.
 - If it cannot be saved, the change still applies until the app closes, and the home says so.
 - It changes only what the screens show. Every turn saves the same memory either way, and
-  turning it on shows everything saved while it was off. For now it hides nothing; the
-  simple-mode screens follow in #431–#436.
+  turning it on shows everything saved while it was off. The play screen is the first simple
+  screen (#431); the others follow in #432–#436.
+- **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
+  **Recap**, **Cancel**, the pacing suggestion, check results in the story, and the banners that
+  say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Campaign NPCs**
+  and **Reload campaign** are under **More actions** at every window width. A thin progress bar
+  shows while a turn plays, in place of the `Status:` line. The session cost, place, scene and
+  objective, character status, turn outcomes, continuity warnings and the Outline, NPC state,
+  Play style, Content limits, Model, Journal, Places and Map buttons are hidden; they are still
+  worked out and saved each turn.
 
 ### NPC state on the device
 

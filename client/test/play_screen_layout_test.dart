@@ -1,7 +1,8 @@
 // The play screen on phones (#424): the app bar keeps every action within
 // the window, under More on a narrow one, and the rows above and below the
 // story scroll inside a share of the body, so the story keeps its height at
-// system text size 200%.
+// system text size 200%. With Advanced features off (#431) the app bar
+// shows Recap and More only, and the developer rows are hidden.
 import 'dart:async';
 
 import 'package:azerpg_client/screens/campaign_cast_page.dart';
@@ -12,6 +13,7 @@ import 'package:azerpg_client/screens/npc_state_page.dart';
 import 'package:azerpg_client/screens/outline_review_page.dart';
 import 'package:azerpg_client/screens/places_page.dart';
 import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
+import 'package:azerpg_client/screens/widgets/story_text_size.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/campaigns/content_limits_service.dart';
@@ -24,6 +26,7 @@ import 'package:azerpg_client/services/npc_state/npc_state_service.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/current_scene.dart';
@@ -55,7 +58,22 @@ const _labels = [
 /// The actions shown as icons on a narrow window; the rest are under More.
 const _phoneIcons = ['Recap', 'Journal', 'Map'];
 
+/// The actions shown as icons with Advanced features off (#431), at every
+/// width; [_simpleMenu] is under More.
+const _simpleIcons = ['Recap'];
+
+/// The actions under More with Advanced features off (#431).
+const _simpleMenu = ['Campaign NPCs', 'Reload campaign'];
+
+const _wide = [Size(1280, 800), Size(800, 600)];
+
 const _phones = [Size(412, 915), Size(320, 568)];
+
+const _check = 'Perception check: 14, success.';
+
+const _warning = 'Ari has no rope.';
+
+const _outcome = 'Ari takes 1 damage (11/12 hit points).';
 
 const _long = 'The storm rolls in off the grey water and the harbor bells '
     'ring out across the docks while gulls wheel overhead.';
@@ -65,7 +83,7 @@ void main() {
   // a test ever opens LocalDatabase.
 
   group('app bar', () {
-    for (final size in const [Size(1280, 800), Size(800, 600)]) {
+    for (final size in _wide) {
       testWidgets('shows every action on ${_name(size)}', (tester) async {
         await _pumpPlay(tester, size: size);
 
@@ -239,7 +257,220 @@ void main() {
       }
     }
   });
+
+  group('simple mode (#431)', () {
+    for (final size in [..._wide, ..._phones]) {
+      final name = _name(size);
+
+      testWidgets('shows only Recap and More on $name', (tester) async {
+        await _pumpPlay(tester, size: size, advancedFeatures: false);
+
+        for (final label in _simpleIcons) {
+          expect(_within(tester.getRect(find.byTooltip(label)), size), isTrue,
+              reason: label);
+        }
+        final more = find.byKey(const Key('play-more'));
+        expect(_within(tester.getRect(more), size), isTrue);
+        for (final label in _labels) {
+          if (_simpleIcons.contains(label)) continue;
+          expect(find.byTooltip(label), findsNothing, reason: label);
+        }
+
+        await _openMore(tester);
+        for (final label in _labels) {
+          final item = find.widgetWithText(MenuItemButton, label);
+          if (_simpleMenu.contains(label)) {
+            expect(item, findsOneWidget, reason: label);
+            expect(_within(tester.getRect(item), size), isTrue, reason: label);
+          } else {
+            expect(item, findsNothing, reason: label);
+          }
+        }
+        expect(find.byType(MenuItemButton), findsNWidgets(_simpleMenu.length));
+      });
+
+      testWidgets('hides the developer rows on $name', (tester) async {
+        await _pumpPlay(tester,
+            size: size, advancedFeatures: false, provider: _fullProvider());
+
+        for (final key in _developerKeys) {
+          expect(find.byKey(Key(key)), findsNothing, reason: key);
+        }
+        expect(find.textContaining('HP'), findsNothing);
+        expect(find.textContaining('Status:'), findsNothing);
+        expect(find.text(_warning), findsNothing);
+
+        expect(find.text('climb the wall'), findsOneWidget);
+        expect(find.text('You climb the harbour wall.'), findsOneWidget);
+        expect(find.text(_check), findsOneWidget);
+        expect(find.byKey(const Key('pacing-prompt')), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(find.byTooltip('Send'), findsOneWidget);
+        expect(find.byType(StoryTextSizeButton), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('shows the developer rows with Advanced on on $name',
+          (tester) async {
+        await _pumpPlay(tester, size: size, provider: _fullProvider());
+
+        for (final key in _developerKeys) {
+          expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+        }
+        expect(find.textContaining('HP'), findsNWidgets(2));
+        expect(find.textContaining('Status:'), findsOneWidget);
+      });
+
+      for (final advanced in const [false, true]) {
+        testWidgets(
+            '${advanced ? 'shows' : 'hides'} state outcomes with Advanced '
+            '${advanced ? 'on' : 'off'} on $name', (tester) async {
+          await _pumpPlay(tester,
+              size: size,
+              advancedFeatures: advanced,
+              provider:
+                  _Provider(recap: 'Recap: So far.', outcomes: [_outcome]));
+          await tester.enterText(find.byType(TextField), 'open the door');
+          await tester.tap(find.byTooltip('Send'));
+          // Checked while the turn streams, as in turn_providers_test.dart:
+          // not pumpAndSettle, which does not return while the bar shows.
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.text(_outcome), advanced ? findsOneWidget : findsNothing);
+          expect(find.byKey(const Key('turn-progress')),
+              advanced ? findsNothing : findsOneWidget);
+        });
+      }
+
+      testWidgets('shows a progress bar while a turn plays on $name',
+          (tester) async {
+        final provider = _Provider(recap: 'Recap: So far.', hang: true);
+        await _pumpPlay(tester,
+            size: size, advancedFeatures: false, provider: provider);
+        expect(find.byKey(const Key('turn-progress')), findsNothing);
+
+        await tester.enterText(find.byType(TextField), 'open the door');
+        await tester.tap(find.byTooltip('Send'));
+        // Not pumpAndSettle: the bar animates while the turn plays.
+        await tester.pump();
+
+        expect(find.byKey(const Key('turn-progress')), findsOneWidget);
+        expect(find.bySemanticsLabel('Playing the turn'), findsOneWidget);
+        final cancel = find.widgetWithText(TextButton, 'Cancel');
+        expect(cancel, findsOneWidget);
+        expect(find.textContaining('Status:'), findsNothing);
+
+        await tester.tap(cancel);
+        await _pumpFrames(tester);
+
+        expect(find.byKey(const Key('turn-progress')), findsNothing);
+        expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Dismiss'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        // The cancelled turn no longer listens, so closing never finishes.
+        unawaited(provider.never.close());
+      });
+
+      for (final label in _simpleMenu) {
+        testWidgets('More opens $label on $name', (tester) async {
+          final provider = _Provider(recap: 'Recap: So far.');
+          await _pumpPlay(tester,
+              size: size, advancedFeatures: false, provider: provider);
+          final loads = provider.loads;
+
+          await _openMore(tester);
+          await tester.tap(find.widgetWithText(MenuItemButton, label));
+          await _pumpFrames(tester);
+
+          if (label == 'Reload campaign') {
+            expect(provider.loads, greaterThan(loads));
+            expect(find.byKey(const Key('turn-progress')), findsNothing);
+            return;
+          }
+          expect(
+              tester
+                  .widget<CampaignCastPage>(find.byType(CampaignCastPage))
+                  .advancedFeatures,
+              isFalse);
+          await tester.binding.handlePopRoute();
+          await _pumpFrames(tester);
+          expect(find.byType(CampaignCastPage), findsNothing);
+          expect(find.byType(ConversationPage), findsOneWidget);
+        });
+      }
+    }
+
+    for (final size in _phones) {
+      for (final system in const [1.0, 2.0]) {
+        final config = '${_name(size)} with system text size $system';
+
+        testWidgets('reaches Retry on $config', (tester) async {
+          final provider = await _pumpStalledAndFailed(tester,
+              size: size, system: system, advancedFeatures: false);
+          final retry = find.widgetWithText(TextButton, 'Retry');
+
+          await tester.ensureVisible(retry);
+          await tester.pumpAndSettle();
+          expect(retry.hitTestable(), findsOneWidget);
+          final played = provider.turnIds.length;
+          await tester.tap(retry);
+          await tester.pumpAndSettle();
+          expect(provider.turnIds.length, played + 1);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('reaches Dismiss on the suggestion on $config',
+            (tester) async {
+          await _pumpStalledAndFailed(tester,
+              size: size, system: system, advancedFeatures: false);
+          final dismiss = find.byKey(const Key('pacing-dismiss'));
+
+          await tester.ensureVisible(dismiss);
+          await tester.pumpAndSettle();
+          expect(dismiss.hitTestable(), findsOneWidget);
+          await tester.tap(dismiss);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('pacing-prompt')), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final size in [_phones.first, _wide.first]) {
+      testWidgets('says play needs OpenRouter on ${_name(size)}',
+          (tester) async {
+        await _pumpPlay(tester,
+            size: size,
+            advancedFeatures: false,
+            keyStore: InMemorySecureKeyStore());
+
+        expect(find.byKey(const Key('connect-openrouter')), findsOneWidget);
+        expect(
+            tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      });
+    }
+
+    testWidgets('keeps the offline notice', (tester) async {
+      await _pumpPlay(tester,
+          size: _phones.first,
+          advancedFeatures: false,
+          provider:
+              _Provider(recap: 'Recap: So far.', mode: ProviderMode.offline));
+
+      expect(find.byKey(const Key('offline-notice')), findsOneWidget);
+      expect(find.byKey(const Key('session-cost')), findsNothing);
+    });
+  });
 }
+
+/// The keys of the rows and notices Advanced features off hides (#431).
+const _developerKeys = [
+  'session-cost',
+  'current-place',
+  'current-scene',
+  'continuity-warning',
+];
 
 /// The actions under More on a narrow window.
 final _menuLabels = [
@@ -287,12 +518,20 @@ Future<void> _pumpFrames(WidgetTester tester) async {
 }
 
 /// Counts loads, and plays each turn as told: an error when [fail], a
-/// stream that never ends when [hang], otherwise nothing.
+/// stream that never ends when [hang], otherwise [outcomes] as state
+/// outcomes.
 class _Provider extends FakeTurnProvider {
-  _Provider({super.turns, super.recap, this.fail = false, this.hang = false});
+  _Provider(
+      {super.turns,
+      super.recap,
+      super.mode,
+      this.fail = false,
+      this.hang = false,
+      this.outcomes = const []});
 
   final bool fail;
   final bool hang;
+  final List<String> outcomes;
   final never = StreamController<TurnEvent>();
   int loads = 0;
 
@@ -306,7 +545,8 @@ class _Provider extends FakeTurnProvider {
   Stream<TurnEvent> play(String playerInput, String? turnId) {
     if (fail) return Stream.error(const TurnStreamException('Busy.'));
     if (hang) return never.stream;
-    return const Stream.empty();
+    return Stream.fromIterable(
+        [for (final outcome in outcomes) TurnEvent.stateOutcome(outcome)]);
   }
 }
 
@@ -325,12 +565,35 @@ _Provider _stalledProvider({bool fail = false}) =>
               message: 'Talk to the guard, or look for another way in.'))
       ..status = const ['Ari: 12/12 HP', 'Edrin: 8/10 HP, poisoned'];
 
+/// A stalled scene and two status lines as in [_stalledProvider], with a
+/// place and, first, a turn with a check and a continuity warning: every row
+/// and notice the play screen has.
+_Provider _fullProvider() {
+  final provider = _stalledProvider()..place = 'The Harbour';
+  provider.turns = [
+    const TurnRecord(
+        id: 'checked',
+        playerInput: 'climb the wall',
+        narration: 'You climb the harbour wall.',
+        checks: [_check],
+        warnings: [_warning]),
+    ...provider.turns,
+  ];
+  return provider;
+}
+
 /// Pumps the play screen with every row shown: a stalled scene, two status
 /// lines and the banner of a failed turn.
 Future<_Provider> _pumpStalledAndFailed(WidgetTester tester,
-    {required Size size, required double system}) async {
+    {required Size size,
+    required double system,
+    bool advancedFeatures = true}) async {
   final provider = _stalledProvider(fail: true);
-  await _pumpPlay(tester, size: size, system: system, provider: provider);
+  await _pumpPlay(tester,
+      size: size,
+      system: system,
+      provider: provider,
+      advancedFeatures: advancedFeatures);
   await tester.enterText(find.byType(TextField), 'open the door');
   await tester.tap(find.byTooltip('Send'));
   await tester.pumpAndSettle();
@@ -340,12 +603,15 @@ Future<_Provider> _pumpStalledAndFailed(WidgetTester tester,
 }
 
 /// Pumps the play screen in a [size] window at [system] text size, with
-/// every service on one [database] and the storybook theme.
+/// every service on one [database] and the storybook theme, with Advanced
+/// features as given (#431).
 Future<void> _pumpPlay(WidgetTester tester,
     {required Size size,
     double system = 1,
     bool modelSettings = true,
+    bool advancedFeatures = true,
     MemoryDatabase? database,
+    SecureKeyStore? keyStore,
     _Provider? provider}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -376,6 +642,8 @@ Future<void> _pumpPlay(WidgetTester tester,
       contentLimits: ContentLimitsService(db),
       modelSettings: modelSettings ? CampaignModelSettingsService(db) : null,
       textSize: StoryTextSizeStore(db),
+      keyStore: keyStore,
+      advancedFeatures: advancedFeatures,
     ),
   ));
   await tester.pumpAndSettle();
