@@ -3,8 +3,10 @@
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/credits_page.dart';
 import 'package:azerpg_client/screens/openrouter_settings_page.dart';
+import 'package:azerpg_client/screens/providers_page.dart';
 import 'package:azerpg_client/services/app_build.dart';
 import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/theme/closed_books.dart';
 import 'package:azerpg_client/theme/open_book.dart';
@@ -24,7 +26,12 @@ const _mainActions = [
   'OpenRouter settings',
 ];
 
-const _tools = ['Crash reports', 'Turn events', 'Credits and licenses'];
+const _tools = [
+  'Providers',
+  'Crash reports',
+  'Turn events',
+  'Credits and licenses',
+];
 
 const _simpleActions = ['New campaign', 'Continue'];
 
@@ -167,6 +174,64 @@ void main() {
       }
     });
 
+    testWidgets('Tools › Providers opens the Providers page (#445)',
+        (tester) async {
+      // One page, so the list is in the page's one scroll view.
+      tester.view.physicalSize = const Size(600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final keyStore = InMemorySecureKeyStore();
+      await keyStore.writeOpenRouterKey('sk-or-v1-saved');
+      final services = AppServices(
+        mode: ProviderMode.direct,
+        database: withAdvancedFeatures(),
+        keyStore: keyStore,
+        httpClient: MockClient((_) async => http.Response('', 503)),
+      );
+      addTearDown(services.close);
+      await tester.pumpWidget(AzeRpgApp(services: services));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      // The catalog asset is read with real I/O, outside the fake clock.
+      await tester.runAsync(ProviderCatalogLoader.shared.load);
+      keyStore.readIds.clear();
+      await tester.tap(find.text('Providers'));
+      // The menu closes, then the page is pushed.
+      for (var frame = 0; frame < 10; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // The page waits for the catalog, which finished outside the fake
+      // clock: real turns let that wait through.
+      for (var turn = 0;
+          turn < 20 &&
+              find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+          turn++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProvidersPage), findsOneWidget);
+      // The OpenRouter key saved before the page existed shows as saved.
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('provider-openrouter')), 200,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('open-book-page-0')),
+                  matching: find.byType(Scrollable))
+              .first);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('provider-status-openrouter')),
+              matching: find.text('Key saved')),
+          findsOneWidget);
+      // No key value was read to list the providers.
+      expect(keyStore.readIds, isEmpty);
+    });
+
     testWidgets('Credits and licenses shows the app and its version',
         (tester) async {
       await _pumpMenu(tester, const Size(1280, 800));
@@ -248,6 +313,8 @@ void main() {
       }
       expect(find.text('Crash reports'), findsNothing);
       expect(find.text('Turn events'), findsNothing);
+      // Play uses OpenRouter only until a provider can be chosen (#446).
+      expect(find.text('Providers'), findsNothing);
       // In that order, with the switch last (#430).
       final tops = [
         for (final label in _simpleTools) tester.getRect(find.text(label)).top

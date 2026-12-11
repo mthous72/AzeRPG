@@ -9,6 +9,7 @@ import 'screens/credits_page.dart';
 import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/openrouter_settings_page.dart';
+import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/widgets/messages.dart';
 import 'services/app_build.dart';
@@ -18,6 +19,8 @@ import 'services/crash/crash_reports.dart';
 import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
+import 'services/provider_catalog.dart';
+import 'services/providers_controller.dart';
 import 'services/provider_mode.dart';
 import 'services/secure_key_store.dart';
 import 'theme/closed_books.dart';
@@ -132,6 +135,7 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
       routes: {
         '/campaigns': (_) => CampaignsPage(services: _services),
         '/settings': (_) => _OpenRouterSettingsRoute(services: _services),
+        '/providers': (_) => _ProvidersRoute(services: _services),
       },
     );
   }
@@ -339,6 +343,13 @@ class _CampaignsPageState extends State<CampaignsPage> {
               // licenses require attribution (#435).
               entries: advanced
                   ? [
+                      // The free providers (#445). Play still uses
+                      // OpenRouter, so simple mode keeps OpenRouter settings
+                      // only until a provider can be chosen (#446).
+                      (
+                        'Providers',
+                        () => Navigator.of(context).pushNamed('/providers')
+                      ),
                       ('Crash reports', () => _openCrashReports(context)),
                       ('Turn events', () => _openTurnEvents(context)),
                       ('Credits and licenses', () => _openCredits(context)),
@@ -475,4 +486,31 @@ class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
   @override
   Widget build(BuildContext context) =>
       OpenRouterSettingsPage(controller: _controller, onSaved: widget.onSaved);
+}
+
+/// Owns the Providers page's controller so it is disposed with the route.
+class _ProvidersRoute extends StatefulWidget {
+  const _ProvidersRoute({required this.services});
+
+  final AppServices services;
+
+  @override
+  State<_ProvidersRoute> createState() => _ProvidersRouteState();
+}
+
+class _ProvidersRouteState extends State<_ProvidersRoute> {
+  late final ProvidersController _controller = ProvidersController(
+    keyStore: widget.services.keyStore,
+    loadCatalog: ProviderCatalogLoader.shared.load,
+    clientFor: widget.services.clientForCatalog,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ProvidersPage(controller: _controller);
 }
