@@ -20,6 +20,7 @@ import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
 import 'services/provider_mode.dart';
 import 'services/secure_key_store.dart';
+import 'theme/book_transitions.dart';
 import 'theme/closed_books.dart';
 import 'theme/open_book.dart';
 import 'theme/storybook_theme.dart';
@@ -116,6 +117,9 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   late final AppServices _services = widget.services ??
       AppServices.configured(database: widget.localDatabase!);
 
+  /// Tells the book transitions which screens open from the menu (#338).
+  final _bookRoutes = BookRouteObserver();
+
   @override
   void dispose() {
     if (widget.services == null) _services.close();
@@ -129,6 +133,7 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
       theme: storybookTheme(),
       darkTheme: candlelightTheme(),
       home: CampaignsPage(services: _services),
+      navigatorObservers: [_bookRoutes],
       routes: {
         '/campaigns': (_) => CampaignsPage(services: _services),
         '/settings': (_) => _OpenRouterSettingsRoute(services: _services),
@@ -215,14 +220,17 @@ class _CampaignsPageState extends State<CampaignsPage> {
           advancedFeatures: services.advancedFeatures.isOn,
           onCreated: (campaign) {
             unawaited(CampaignListCache(services.cache).remember(campaign));
-            Navigator.of(context).pop();
-            _openConversation(context, campaign.id);
+            // One page turn from creation to play, not a close and an open.
+            _openConversation(context, campaign.id, replace: true);
           },
         ),
       );
 
-  void _openConversation(BuildContext context, String campaignId) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  /// Opens play. With [replace], it takes the place of the screen on top.
+  void _openConversation(BuildContext context, String campaignId,
+      {bool replace = false}) {
+    final navigator = Navigator.of(context);
+    final route = MaterialPageRoute<void>(
       builder: (_) => ConversationPage(
         campaignId: campaignId,
         cache: services.cache,
@@ -241,7 +249,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
         playOpening: true,
         advancedFeatures: services.advancedFeatures.isOn,
       ),
-    ));
+    );
+    unawaited(
+        replace ? navigator.pushReplacement(route) : navigator.push(route));
   }
 
   void _openCrashReports(BuildContext context) {
