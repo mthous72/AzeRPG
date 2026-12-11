@@ -37,12 +37,14 @@ void main() {
     final turns =
         TurnStreamClient(mode: ProviderMode.offline, localDatabase: database);
 
-    // 5. Resume the campaign saved by the first launch.
+    // 5. Continue the campaign saved by the first launch, from the simple
+    // home (#435).
     await tester.pumpWidget(AzeRpgApp(localDatabase: database));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Resume campaign'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text(smokeCampaignTitle), findsOneWidget);
+    expect(find.byTooltip('Delete $smokeCampaignTitle'), findsOneWidget);
 
     final campaign = (await api.listCampaigns())
         .singleWhere((item) => item.title == smokeCampaignTitle);

@@ -299,6 +299,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
   Widget _buildHome(BuildContext context) {
     final advanced = services.advancedFeatures.isOn;
     // The main actions first, then the support screens, quieter, under Tools.
+    // Simple mode keeps New campaign and Continue only (#435).
     final actions = [
       FilledButton.icon(
         onPressed: () => unawaited(_openNewCampaign(context)),
@@ -306,20 +307,23 @@ class _CampaignsPageState extends State<CampaignsPage> {
         label: const Text('New campaign'),
       ),
       FilledButton.icon(
+        key: const Key('home-continue'),
         onPressed: () => _openResume(context),
         icon: const Icon(Icons.bookmark_outline),
-        label: const Text('Resume campaign'),
+        label: Text(advanced ? 'Resume campaign' : 'Continue'),
       ),
-      OutlinedButton.icon(
-        onPressed: () => _openCampaignSettings(context),
-        icon: const Icon(Icons.tune),
-        label: const Text('Campaign settings'),
-      ),
-      OutlinedButton.icon(
-        onPressed: () => Navigator.of(context).pushNamed('/settings'),
-        icon: const Icon(Icons.key_outlined),
-        label: const Text('OpenRouter settings'),
-      ),
+      if (advanced) ...[
+        OutlinedButton.icon(
+          onPressed: () => _openCampaignSettings(context),
+          icon: const Icon(Icons.tune),
+          label: const Text('Campaign settings'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).pushNamed('/settings'),
+          icon: const Icon(Icons.key_outlined),
+          label: const Text('OpenRouter settings'),
+        ),
+      ],
     ];
     return ClosedBooks(
       title: appTitle,
@@ -331,11 +335,21 @@ class _CampaignsPageState extends State<CampaignsPage> {
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: _ToolsMenu(
-              entries: [
-                ('Crash reports', () => _openCrashReports(context)),
-                ('Turn events', () => _openTurnEvents(context)),
-                ('Credits and licenses', () => _openCredits(context)),
-              ],
+              // Credits stays in both modes: the SRD 5.2.1 CC-BY and font
+              // licenses require attribution (#435).
+              entries: advanced
+                  ? [
+                      ('Crash reports', () => _openCrashReports(context)),
+                      ('Turn events', () => _openTurnEvents(context)),
+                      ('Credits and licenses', () => _openCredits(context)),
+                    ]
+                  : [
+                      (
+                        'OpenRouter settings',
+                        () => Navigator.of(context).pushNamed('/settings')
+                      ),
+                      ('Credits and licenses', () => _openCredits(context)),
+                    ],
               advanced: advanced,
               onAdvancedChanged: _setAdvancedFeatures,
             ),
@@ -387,7 +401,8 @@ class _MenuGrid extends StatelessWidget {
 }
 
 /// The support screens and the Advanced features switch, behind one quiet
-/// "Tools" button.
+/// "Tools" button. With Advanced features off it also holds OpenRouter
+/// settings, which then leaves the home (#435).
 class _ToolsMenu extends StatelessWidget {
   const _ToolsMenu({
     required this.entries,

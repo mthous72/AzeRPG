@@ -444,6 +444,132 @@ void main() {
       expect(storage.values['campaign_list'], contains('"c2"'));
     });
   });
+
+  group('Advanced off (#435)', () {
+    late MemoryDatabase device;
+
+    setUp(() => device = MemoryDatabase());
+
+    Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
+          await seedCampaign(device, 'c1', title: 'Marsh Lights');
+          await seedCampaign(device, 'c2', title: 'Ash Road');
+        });
+
+    /// The page with every service, as the app passes them, in simple mode.
+    Future<void> open(WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: storybookTheme(),
+          home: ResumeCampaignPage(
+            campaignStore: _DeviceCampaigns(device),
+            streamClient: RecoveryProvider(offline: true).client,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            porter: CampaignPorter(device),
+            deleter: CampaignDeleter(device),
+            outlines:
+                OutlineService(database: device, mode: ProviderMode.offline),
+            journal: JournalService(device),
+            advancedFeatures: false,
+          )));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is titled Continue and keeps only Refresh', (tester) async {
+      await seed(tester);
+      await open(tester);
+
+      expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Resume campaign'), findsNothing);
+      expect(find.byTooltip('Refresh campaigns'), findsOneWidget);
+      expect(find.byTooltip('Import campaigns'), findsNothing);
+      expect(find.byTooltip('Export all campaigns'), findsNothing);
+    });
+
+    testWidgets('each campaign has Delete only', (tester) async {
+      await seed(tester);
+      await open(tester);
+
+      expect(find.text('Marsh Lights'), findsOneWidget);
+      expect(find.byTooltip('Delete Marsh Lights'), findsOneWidget);
+      for (final hidden in [
+        'Export Marsh Lights',
+        'Outline of Marsh Lights',
+        'Journal of Marsh Lights',
+        'Restore snapshot',
+      ]) {
+        expect(find.byTooltip(hidden), findsNothing, reason: hidden);
+      }
+    });
+
+    testWidgets('Delete asks first, without suggesting export', (tester) async {
+      await seed(tester);
+      await open(tester);
+
+      await tester.tap(find.byTooltip('Delete Marsh Lights'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete "Marsh Lights"?'), findsOneWidget);
+      expect(find.textContaining('It cannot be undone.'), findsOneWidget);
+      expect(find.textContaining('export it first'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('delete-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.text('Marsh Lights'), findsOneWidget);
+      expect(device.tables['campaigns']!.containsKey('c1'), isTrue);
+
+      await tester.tap(find.byTooltip('Delete Marsh Lights'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('delete-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Marsh Lights'), findsNothing);
+      expect(find.text('Ash Road'), findsOneWidget);
+      expect(find.text('Deleted "Marsh Lights".'), findsOneWidget);
+      expect(device.tables['campaigns']!.containsKey('c1'), isFalse);
+    });
+
+    testWidgets('tapping a campaign plays it', (tester) async {
+      await seed(tester);
+      await open(tester);
+
+      await tester.tap(find.text('Marsh Lights'));
+      await tester.pumpAndSettle();
+
+      final page =
+          tester.widget<ConversationPage>(find.byType(ConversationPage));
+      expect(page.campaignId, 'c1');
+      expect(page.advancedFeatures, isFalse);
+    });
+
+    testWidgets('an empty list does not suggest importing', (tester) async {
+      await open(tester);
+
+      expect(find.text('No saved campaigns found.'), findsOneWidget);
+      expect(find.textContaining('Import'), findsNothing);
+    });
+
+    testWidgets('a phone at large text shows the campaigns', (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await seed(tester);
+      await open(tester);
+
+      expect(tester.takeException(), isNull);
+      final delete = find.byTooltip('Delete Ash Road');
+      await tester.scrollUntilVisible(delete, 100,
+          maxScrolls: 200,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('open-book-page-0')),
+                  matching: find.byType(Scrollable))
+              .first);
+      await tester.pumpAndSettle();
+      expect(delete, findsOneWidget);
+      expect(find.text('Marsh Lights'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
 
 const _intro = 'Choose a campaign to continue where you left off.';

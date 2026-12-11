@@ -27,15 +27,17 @@ Verify, with networking disabled:
    (Advanced on).
 3. Selecting a JSON or Markdown card returns to the app and shows the card's review (Advanced
    off) or import diagnostics (Advanced on).
-4. **Campaign settings** can be saved, **Randomize settings** proposes reviewable settings from a
+4. (Advanced on) **Campaign settings** can be saved, **Randomize settings** proposes reviewable settings from a
    seed with networking off, and the deterministic randomizer can generate a card.
 
 Then turn networking on:
 
-5. Open **OpenRouter settings** and choose **Test connection**. The test succeeds.
+5. Open **OpenRouter settings** (under **Tools** with Advanced off, on the home with it on) and
+   choose **Test connection**. The test succeeds.
 6. Start a campaign and play one turn. The narration streams in and the turn completes (#368).
    Use a low-cost model.
-7. Force-stop the app, relaunch it, and use **Resume campaign**.
+7. Force-stop the app, relaunch it, and use **Continue** (Advanced off) or **Resume campaign**
+   (Advanced on).
 8. The saved turn, recap, and recovery state remain available.
 
 With an offline test build (`-ProviderMode offline`, `azerpg-android-offline-<commit>.apk`),
@@ -57,8 +59,9 @@ which the device used.
    It reports `Package io.github.mthous72.azerpg with result: Success`.
 10. Uninstall the app (`adb uninstall io.github.mthous72.azerpg`), then install it again the same
     way as before. Android restores the backup during the install.
-11. Open the app. **Resume campaign** lists the campaign with its turns. **OpenRouter settings**
-    has no saved key, and the play screen says play needs OpenRouter.
+11. Open the app. **Continue** (Advanced off) or **Resume campaign** (Advanced on) lists the
+    campaign with its turns. **OpenRouter settings** (under **Tools** with Advanced off, on the
+    home with it on) has no saved key, and the play screen says play needs OpenRouter.
 12. Save the key again and play one turn. `adb logcat -d | grep InvalidKeyException` prints
     nothing.
 

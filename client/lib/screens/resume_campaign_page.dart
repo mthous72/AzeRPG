@@ -108,8 +108,10 @@ class ResumeCampaignPage extends StatefulWidget {
   final SaveBundle? saveBundle;
 
   /// Whether the advanced features are shown (#430, ADR-013). The full app
-  /// by default. Simple mode passes false; the simple-mode tickets decide
-  /// what it hides. Passed to the play screen.
+  /// by default. Simple mode passes false, which titles the page Continue
+  /// and hides Import, Export all, and each campaign's Export, Outline,
+  /// Journal and Restore snapshot, keeping tap to play and Delete (#435).
+  /// Passed to the play screen.
   final bool advancedFeatures;
 
   @override
@@ -281,7 +283,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     final confirmed = await showDialog<bool>(
         context: context,
         builder: (_) => DeleteCampaignDialog(
-            title: campaign.title, canExport: widget.porter != null));
+            title: campaign.title,
+            canExport: widget.porter != null && widget.advancedFeatures));
     if (confirmed != true || !mounted) return;
     final deleted = await _whileWorking(() async {
       try {
@@ -302,10 +305,12 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
 
   @override
   Widget build(BuildContext context) {
-    final portable = widget.porter != null;
+    final advanced = widget.advancedFeatures;
+    // Simple mode hides export and import (#435).
+    final portable = widget.porter != null && advanced;
     final idle = !_loading && !_working;
     return OpenBook.pages(
-      title: 'Resume campaign',
+      title: advanced ? 'Resume campaign' : 'Continue',
       actions: [
         if (portable) ...[
           IconButton(
@@ -348,66 +353,72 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                     ? 'No saved campaigns found. Import one to '
                         'continue it here.'
                     : 'No saved campaigns found.'),
-              for (final campaign in _campaigns) _tile(campaign, idle),
+              for (final campaign in _campaigns)
+                _tile(campaign, idle: idle, portable: portable),
             ],
     );
   }
 
-  Widget _tile(CampaignSummary campaign, bool idle) => ListTile(
-      title: Text(campaign.title),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (widget.porter != null)
-          IconButton(
-              tooltip: 'Export ${campaign.title}',
-              icon: const Icon(Icons.save_alt),
-              onPressed: idle ? () => _export([campaign]) : null),
-        if (widget.outlines case final outlines?)
-          IconButton(
-              tooltip: 'Outline of ${campaign.title}',
-              icon: const Icon(Icons.account_tree_outlined),
-              onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                      builder: (_) => OutlineReviewPage(
-                          campaignId: campaign.id, outlines: outlines)))),
-        if (widget.journal case final journal?)
-          IconButton(
-              tooltip: 'Journal of ${campaign.title}',
-              icon: const Icon(Icons.menu_book_outlined),
-              onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                      builder: (_) => JournalPage(
-                          campaignId: campaign.id, journal: journal)))),
-        IconButton(
-            tooltip: 'Restore snapshot',
-            icon: const Icon(Icons.history),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SnapshotRestorePage(
-                    campaignId: campaign.id,
-                    campaignStore: widget.campaignStore)))),
-        if (widget.deleter != null)
-          IconButton(
-              tooltip: 'Delete ${campaign.title}',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: idle ? () => _delete(campaign) : null),
-      ]),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => ConversationPage(
-              campaignId: campaign.id,
-              streamClient: widget.streamClient,
-              cache: _cache,
-              outlines: widget.outlines,
-              npcState: widget.npcState,
-              journal: widget.journal,
-              places: widget.places,
-              cast: widget.cast,
-              playStyle: widget.playStyle,
-              contentLimits: widget.contentLimits,
-              modelSettings: widget.modelSettings,
-              models: widget.models,
-              keyStore: widget.keyStore,
-              textSize: widget.textSize,
-              playOpening: true,
-              advancedFeatures: widget.advancedFeatures))));
+  Widget _tile(CampaignSummary campaign,
+          {required bool idle, required bool portable}) =>
+      ListTile(
+          title: Text(campaign.title),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (portable)
+              IconButton(
+                  tooltip: 'Export ${campaign.title}',
+                  icon: const Icon(Icons.save_alt),
+                  onPressed: idle ? () => _export([campaign]) : null),
+            if (widget.outlines case final outlines?
+                when widget.advancedFeatures)
+              IconButton(
+                  tooltip: 'Outline of ${campaign.title}',
+                  icon: const Icon(Icons.account_tree_outlined),
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => OutlineReviewPage(
+                              campaignId: campaign.id, outlines: outlines)))),
+            if (widget.journal case final journal? when widget.advancedFeatures)
+              IconButton(
+                  tooltip: 'Journal of ${campaign.title}',
+                  icon: const Icon(Icons.menu_book_outlined),
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => JournalPage(
+                              campaignId: campaign.id, journal: journal)))),
+            if (widget.advancedFeatures)
+              IconButton(
+                  tooltip: 'Restore snapshot',
+                  icon: const Icon(Icons.history),
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => SnapshotRestorePage(
+                              campaignId: campaign.id,
+                              campaignStore: widget.campaignStore)))),
+            if (widget.deleter != null)
+              IconButton(
+                  tooltip: 'Delete ${campaign.title}',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: idle ? () => _delete(campaign) : null),
+          ]),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => ConversationPage(
+                  campaignId: campaign.id,
+                  streamClient: widget.streamClient,
+                  cache: _cache,
+                  outlines: widget.outlines,
+                  npcState: widget.npcState,
+                  journal: widget.journal,
+                  places: widget.places,
+                  cast: widget.cast,
+                  playStyle: widget.playStyle,
+                  contentLimits: widget.contentLimits,
+                  modelSettings: widget.modelSettings,
+                  models: widget.models,
+                  keyStore: widget.keyStore,
+                  textSize: widget.textSize,
+                  playOpening: true,
+                  advancedFeatures: widget.advancedFeatures))));
 }
 
 /// Asks whether to delete a campaign for good. Pops true to delete.

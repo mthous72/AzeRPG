@@ -118,9 +118,18 @@ void main() {
             turnId: interruptedTurnId)
         .first;
 
-    // The app starts on this database and shows its home screen.
+    // The app starts on this database and shows the simple home of a fresh
+    // install: Advanced features is off (#435).
     await tester.pumpWidget(AzeRpgApp(localDatabase: database));
     await tester.pumpAndSettle();
-    expect(find.text('Resume campaign'), findsOneWidget);
+    expect(find.text('New campaign'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    for (final hidden in [
+      'Resume campaign',
+      'Campaign settings',
+      'OpenRouter settings',
+    ]) {
+      expect(find.text(hidden), findsNothing, reason: hidden);
+    }
   });
 }

@@ -82,6 +82,8 @@ on.
 - The key step (#434) has no **Test connection**: a key only has to be non-blank, so setup works
   offline. A key that OpenRouter rejects, or one deleted later, still surfaces through the play
   screen's connect banner and error messages.
+- **Credits and licenses** is under **Tools** in both modes (#435): the SRD 5.2.1 CC-BY and the
+  font licenses require attribution, so simple mode cannot hide it.
 
 ## Follow-up work
 
@@ -96,7 +98,9 @@ on.
   #436 push the same page with Advanced off (done).
 - [#434](https://github.com/mthous72/AzeRPG/issues/434): the OpenRouter key first: with no key in
   `direct` mode, New campaign shows Connect OpenRouter, then goes straight to creation (done).
-- [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list.
+- [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list: the
+  home shows New campaign and Continue; Tools holds OpenRouter settings, Credits and licenses and
+  Advanced features; Continue keeps tap to play and Delete (done).
 - [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play.
 - [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden.
 - [#438](https://github.com/mthous72/AzeRPG/issues/438): the provider mode.

@@ -262,7 +262,7 @@ The app keeps a report of each uncaught error on the device (`client/lib/service
 
 - A report holds only the time, where the error was caught (`flutter` or `platform`, with the Flutter library that reported it), the error's type, and its first 20 stack frames. It never holds the error's message, which may quote a prompt, a card or narration. Frames have file paths cut to the file name, so no account name is kept, pass through `redact`, and are cut to 300 characters.
 - The latest 20 reports are kept in the app's local cache (the local database). A report that cannot be read is skipped.
-- Nothing is sent anywhere, so recording needs no opt-in. The **Crash reports** screen, from the home screen, lists them; the player can read and copy a report to share it, or clear them all.
+- Nothing is sent anywhere, so recording needs no opt-in. The **Crash reports** screen, from **Tools** on the home screen with Advanced features on, lists them; the player can read and copy a report to share it, or clear them all.
 - Errors before local storage opens, such as a database that cannot be opened, are not recorded; the startup error screen covers that case.
 
 ## Turn events on the device
@@ -271,7 +271,7 @@ A release build has no service to receive `dart:developer`'s log, so the app als
 
 - Each is the record the logger writes, already redacted, with the time it was kept added. No other event or message is kept.
 - The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.
-- Nothing is sent anywhere. The **Turn events** screen, from the home screen, lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
+- Nothing is sent anywhere. The **Turn events** screen, from **Tools** on the home screen with Advanced features on, lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
 
 ## Retention
 

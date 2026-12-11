@@ -32,7 +32,16 @@
 6. Approve or edit proposed fields.
 7. Validate and assign the character to a campaign.
 
-## Recover a campaign
+## Continue a campaign (Advanced features off)
+
+1. Choose **Continue** on the home screen. It lists the campaigns on this device.
+2. Tap a campaign to play it from where you left off.
+3. To remove one, choose its **Delete**. It asks first, and once confirmed the deletion is
+   permanent (see below).
+
+## Recover a campaign (Advanced features on)
+
+It uses the journal and **Restore snapshot**, which show with Advanced features on.
 
 1. Open the campaign.
 2. Read the latest recap and current objective.
@@ -43,7 +52,8 @@
    the snapshot list beside it restores to a turn.
 5. Continue play.
 
-A campaign's row in Resume campaign also has **Delete**. It asks first, and once confirmed the
-deletion is permanent: the campaign, its turns, snapshots, journal, outline and places leave the
-device, and its characters stay. When export is available, the confirmation suggests exporting
-the campaign first to keep a copy.
+In both modes, a campaign's row in the campaign list (**Continue**, or **Resume campaign** with
+Advanced features on) has **Delete**. It asks first, and once confirmed the deletion is
+permanent: the campaign, its turns, snapshots, journal, outline and places leave the device, and
+its characters stay. With Advanced features on, where export is available, the confirmation
+suggests exporting the campaign first to keep a copy.
