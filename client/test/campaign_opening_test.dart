@@ -32,18 +32,21 @@ void main() {
     expect(
         text, startsWith('Open the campaign. The player has not acted yet.'));
     expect(text, contains('where Ari is, who Edrin is and how they meet'));
-    expect(text, contains("End by inviting Ari's first action."));
+    expect(text, contains('without asking what Ari does or listing choices.'));
+    expect(text, isNot(contains('inviting')));
     expect(text, endsWith('Do not act or speak for Ari.'));
     expect(text, isNot(contains('Player action:')));
   });
 
-  test('with an NPC, the texts are as they were (#432)', () {
+  test('with an NPC, the texts name the NPC (#432)', () {
     expect(
         openingInstruction(userName: 'Ari', npcName: 'Edrin'),
         'Open the campaign. The player has not acted yet. '
         'Set the opening scene: where Ari is, who Edrin is and how they meet, '
         'and the hook from the premise. '
-        "End by inviting Ari's first action. Do not act or speak for Ari.");
+        'End on a moment Ari can respond to, such as a line of dialogue '
+        'or something that happens, without asking what Ari does or '
+        'listing choices. Do not act or speak for Ari.');
   });
 
   test('with no NPC, the texts name none (#432)', () {
@@ -52,7 +55,9 @@ void main() {
         'Open the campaign. The player has not acted yet. '
         'Set the opening scene: where Ari is, who or what they find there, '
         'and the hook from the premise. '
-        "End by inviting Ari's first action. Do not act or speak for Ari.");
+        'End on a moment Ari can respond to, such as a line of dialogue '
+        'or something that happens, without asking what Ari does or '
+        'listing choices. Do not act or speak for Ari.');
     expect(
       templateOpening(
           userName: 'Ari', npcName: null, premise: 'A storm is coming.'),

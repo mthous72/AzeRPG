@@ -198,6 +198,8 @@ void main() {
       expect(system, contains(structuredOutputContract));
       expect(system, contains('[sx5]\n${Sx5Framework.builtIn.instructions}'));
       expect(system, contains('[rules]\n$rulesInstructions'));
+      // Every turn asks for third-person narration with no closing menu.
+      expect(system, contains("Write the narration as the story's narrator."));
       // The safety layer: the boundaries, then the always-on content limits.
       expect(
           system, endsWith('[safety]\nNo gore.\n\n${contentLimitsText(null)}'));
