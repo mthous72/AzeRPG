@@ -1,6 +1,7 @@
 // Turn events on the device (#310): the latest `turn_stream` events are kept
 // so a release build can share them with a problem report. They hold no
 // content, and nothing is sent anywhere.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
@@ -12,6 +13,8 @@ import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/theme/open_book.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +36,33 @@ DiagnosticRecord turnRecord(int i, {String outcome = 'ok'}) =>
       'outcome': outcome,
       'category': outcome == 'ok' ? null : 'stream_idle_timeout',
     });
+
+/// A store whose events arrive only when [events] completes.
+class _WaitingStore extends TurnEventStore {
+  _WaitingStore(this.events) : super(SecureStorageCacheStore(MemoryStorage()));
+
+  final Completer<List<Map<String, Object?>>> events;
+
+  @override
+  Future<List<Map<String, Object?>>> load() => events.future;
+}
+
+const _page0 = Key('open-book-page-0');
+const _page1 = Key('open-book-page-1');
+
+/// Sizes the test view and pumps [home] in an app with the storybook theme.
+Future<void> pumpBook(WidgetTester tester, Size size, Widget home,
+    {double? textScale, bool settle = true}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  if (textScale != null) {
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+  await tester.pumpWidget(MaterialApp(theme: storybookTheme(), home: home));
+  if (settle) await tester.pumpAndSettle();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -304,6 +334,145 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(TurnEventsPage), findsOneWidget);
+    });
+  });
+
+  // Turn events on the open book (#340): intro left, events right.
+  group('book', () {
+    late MemoryStorage storage;
+
+    setUp(() => storage = MemoryStorage());
+
+    void keep(int count) {
+      storage.values[TurnEventStore.key] = jsonEncode([
+        for (var i = count - 1; i >= 0; i--)
+          {
+            'time': '2026-12-10T09:${30 + i}:00.000Z',
+            ...turnRecord(i, outcome: i.isEven ? 'ok' : 'timeout').fields,
+          },
+      ]);
+    }
+
+    TurnEventStore makeStore() =>
+        TurnEventStore(SecureStorageCacheStore(storage));
+
+    testWidgets('spread: intro on the left, events on the right',
+        (tester) async {
+      keep(2);
+      await pumpBook(
+          tester, const Size(1280, 800), TurnEventsPage(store: makeStore()));
+
+      expect(
+          find.descendant(
+              of: find.byKey(_page0),
+              matching: find.textContaining('AzeRPG keeps a short record')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(_page1),
+              matching: find.byKey(const Key('turn-event-0'))),
+          findsOneWidget);
+      expect(find.byKey(const Key('turn-events-copy')), findsOneWidget);
+      expect(find.byKey(const Key('turn-events-clear')), findsOneWidget);
+      expect(find.byTooltip('Copy turn events'), findsOneWidget);
+      expect(find.byTooltip('Clear turn events'), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Turn events'), findsOneWidget);
+    });
+
+    testWidgets('code: event JSON is in the monospace face', (tester) async {
+      keep(2);
+      await pumpBook(
+          tester, const Size(1280, 800), TurnEventsPage(store: makeStore()));
+
+      await tester.tap(find.byKey(const Key('turn-event-0')));
+      await tester.pumpAndSettle();
+      final text = tester.widget<SelectableText>(find.descendant(
+          of: find.byKey(const Key('turn-event-0')),
+          matching: find.byType(SelectableText)));
+      expect(text.style!.fontFamily, StorybookFonts.mono);
+    });
+
+    testWidgets('loading: spinner and heading in the book, actions off',
+        (tester) async {
+      final events = Completer<List<Map<String, Object?>>>();
+      await pumpBook(tester, const Size(1280, 800),
+          TurnEventsPage(store: _WaitingStore(events)),
+          settle: false);
+      await tester.pump();
+
+      expect(
+          find.descendant(
+              of: find.byType(OpenBook),
+              matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(OpenBook), matching: find.text('Turn events')),
+          findsOneWidget);
+      for (final key in ['turn-events-copy', 'turn-events-clear']) {
+        expect(
+            tester.widget<IconButton>(find.byKey(Key(key))).onPressed, isNull);
+      }
+      events.complete(const []);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('turn-events-none')), findsOneWidget);
+    });
+
+    testWidgets('phone: fits one page at large text', (tester) async {
+      keep(20);
+      await pumpBook(
+          tester, const Size(412, 915), TurnEventsPage(store: makeStore()),
+          textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_page1), findsNothing);
+
+      final scrollable = find
+          .descendant(of: find.byKey(_page0), matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('turn-event-0')), 200,
+          maxScrolls: 500, scrollable: scrollable);
+      await tester.ensureVisible(find.byKey(const Key('turn-event-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('turn-event-0')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('turn-event-0')),
+              matching: find.byType(SelectableText)),
+          findsOneWidget);
+
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('turn-event-19')), 200,
+          maxScrolls: 500, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('back: returns to the screen that opened it', (tester) async {
+      keep(1);
+      final store = makeStore();
+      await pumpBook(
+          tester,
+          const Size(1280, 800),
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => TurnEventsPage(store: store))),
+              child: const Text('Home'),
+            ),
+          ));
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TurnEventsPage), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(TurnEventsPage), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
     });
   });
 }

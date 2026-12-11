@@ -126,6 +126,26 @@ void main() {
         }
       });
 
+      test('$name notes meet AA', () {
+        final theme =
+            name == 'storybookColors' ? storybookTheme() : candlelightTheme();
+        final snackBar = theme.snackBarTheme;
+        final banner = theme.bannerTheme;
+        final note = snackBar.backgroundColor!;
+        _expectContrast(name, 'snack bar text',
+            snackBar.contentTextStyle!.color!, 'snack bar', note, 4.5);
+        _expectContrast(name, 'snack bar action', snackBar.actionTextColor!,
+            'snack bar', note, 4.5);
+        _expectContrast(name, 'disabled snack bar action',
+            snackBar.disabledActionTextColor!, 'snack bar', note, 4.5);
+        _expectContrast(name, 'snack bar close icon', snackBar.closeIconColor!,
+            'snack bar', note, 4.5);
+        _expectContrast(name, 'banner text', theme.colorScheme.onSurface,
+            'banner', banner.backgroundColor!, 4.5);
+        _expectContrast(name, 'banner button', theme.colorScheme.primary,
+            'banner', banner.backgroundColor!, 4.5);
+      });
+
       test('$name outlines meet 3:1 on every surface', () {
         for (final surface in _surfaces(colors).entries) {
           _expectContrast(
@@ -202,6 +222,90 @@ void main() {
         expect(sheetShape.side.color, colors.outlineVariant);
       });
     }
+  });
+
+  // Snack bars and banners are parchment notes laid on the page (#340).
+  group('notes', () {
+    final themes = {
+      'storybookTheme': storybookTheme(),
+      'candlelightTheme': candlelightTheme(),
+    };
+
+    for (final MapEntry(key: name, value: theme) in themes.entries) {
+      test('$name makes snack bars parchment notes', () {
+        final colors = theme.colorScheme;
+        final snackBar = theme.snackBarTheme;
+        expect(snackBar.backgroundColor, colors.surfaceContainerHighest);
+        expect(snackBar.behavior, SnackBarBehavior.floating);
+        final shape = snackBar.shape! as RoundedRectangleBorder;
+        expect(
+            shape.borderRadius, const BorderRadius.all(StorybookRadii.medium));
+        expect(shape.side.color, colors.outlineVariant);
+        expect(snackBar.contentTextStyle!.fontFamily, StorybookFonts.body);
+        expect(snackBar.contentTextStyle!.color, colors.onSurface);
+        expect(snackBar.actionTextColor, colors.primary);
+      });
+
+      test('$name makes banners parchment notes', () {
+        final colors = theme.colorScheme;
+        final banner = theme.bannerTheme;
+        expect(banner.backgroundColor, colors.surfaceContainerHighest);
+        expect(banner.dividerColor, colors.outlineVariant);
+      });
+
+      testWidgets('$name draws snack bars and banners', (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  MaterialBanner(
+                    content: const Text('No key'),
+                    actions: [
+                      TextButton(
+                          onPressed: () {}, child: const Text('Settings')),
+                    ],
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: const Text('Saved.'),
+                      action: SnackBarAction(label: 'Undo', onPressed: () {}),
+                    )),
+                    child: const Text('Show'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ));
+        await tester.tap(find.text('Show'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final bannerMaterial = tester.widget<Material>(find
+            .ancestor(of: find.text('No key'), matching: find.byType(Material))
+            .first);
+        expect(bannerMaterial.color, theme.colorScheme.surfaceContainerHighest);
+        expect(find.text('Saved.'), findsOneWidget);
+        expect(find.text('Undo'), findsOneWidget);
+      });
+    }
+  });
+
+  group('code', () {
+    test('the code style is the monospace face at body-small size', () {
+      final text = storybookTheme().textTheme;
+      final code = text.code!;
+      expect(code.fontFamily, StorybookFonts.mono);
+      expect(code.fontFamilyFallback, StorybookFonts.monoFallback);
+      expect(code.fontSize, text.bodySmall!.fontSize);
+    });
+
+    test('a bare theme has the code style too', () {
+      expect(ThemeData().textTheme.code, isNotNull);
+    });
   });
 
   group('fields', () {

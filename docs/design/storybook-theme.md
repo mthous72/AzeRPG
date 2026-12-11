@@ -8,6 +8,7 @@ The app's look is defined in one file, `client/lib/theme/storybook_theme.dart` (
 | --- | --- | --- |
 | IM Fell English | `StorybookFonts.heading` | Headings: the `display*`, `headline*` and `titleLarge` text styles, which cover app bar and dialog titles. |
 | Spectral (regular, italic, medium) | `StorybookFonts.body` | Everything else: body text, buttons, fields and labels. |
+| Platform monospace (`monospace`, then Consolas, Courier New, DejaVu Sans Mono, Noto Sans Mono) | `StorybookFonts.mono`, read as `textTheme.code` | Copyable diagnostic text: crash reports and turn events. Not bundled; looks differ per platform. |
 
 Both are bundled under `client/assets/fonts/`, unmodified, with their licenses ([CREDITS.md](../../CREDITS.md)). Text sizes are the Material 3 defaults.
 
@@ -26,7 +27,7 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 
 ## Open-book frame
 
-`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings, OpenRouter settings, Campaign NPCs, NPC state, Journal, Restore snapshot, Resume campaign, the Places pages (`PlacesPage`, `PlaceDetailsPage` and `JournalEntryPage`, #349) the map page (`MapPage`, #350), campaign creation (`CampaignCreationPage`), character setup (`CharacterSetupPage`) and outline review (`OutlineReviewPage`) use it.
+`OpenBook` (`client/lib/theme/open_book.dart`, #335) lays a screen on an open book on the walnut desk. It replaces the screen's `Scaffold` and `AppBar`. Crash reports, Campaign settings, OpenRouter settings, Campaign NPCs, NPC state, Journal, Restore snapshot, Resume campaign, the Places pages (`PlacesPage`, `PlaceDetailsPage` and `JournalEntryPage`, #349) the map page (`MapPage`, #350), campaign creation (`CampaignCreationPage`), character setup (`CharacterSetupPage`), outline review (`OutlineReviewPage`), Turn events, the startup error screen (`StartupErrorApp`), and Credits and licenses (`CreditsPage`, `LicenseTextPage`) use it.
 
 - Use `OpenBook.pages(left: ..., right: ...)` for list and details, or any two facing pages. Use `OpenBook.flow(children: ...)` for one column; it starts the right page at `splitAt` (default: half the children).
 - At 720 logical pixels of width or more the book is a two-page spread; below that it is one page with the spine at the left, and `right` follows `left`. Read the layout with `OpenBook.layoutOf(context)` when page content must adapt.
@@ -37,6 +38,7 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 - The ribbon bookmark (tooltip `Back`, or `Close` for full-screen dialogs), Esc and Android back all call `Navigator.maybePop`, so guard leaving a screen with `PopScope`. With a text field focused, the first Esc only leaves the field.
 - Director-only content keeps `DirectorOnly`/`DirectorModeSwitch` from `screens/widgets/director_mode.dart`; on a spread, put it where the screen's plan says, never restyled per screen.
 - Dialogs and bottom sheets get the parchment-slip look from the theme (`dialogTheme`, `bottomSheetTheme`). Don't style them per screen.
+- Snack bars and banners are parchment notes from the theme (`snackBarTheme`, `bannerTheme`). Don't style them per screen; show results with `context.showMessage` (`screens/widgets/messages.dart`).
 - The book owns page scrolling: pass widgets, not a `ListView`. Each page scrolls on its own inside the fixed frame.
 - Use `OpenBook.canvas(canvas: ..., left: ...)` for a page that pans or zooms, such as the map (#350). The canvas is never put in a scroll view. In a spread it fills the right page and `left` scrolls on the left page; on one page the heading and `left` sit above it and scroll on their own past 40% of the page. A canvas page has no `footer`.
 - The book keeps its own `Scaffold`, so `ScaffoldMessenger` snack bars and the keyboard inset still work.
@@ -45,6 +47,7 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 
 - Read colors from `Theme.of(context).colorScheme`. Do not write a color literal in a screen.
 - Read text styles from `Theme.of(context).textTheme`. Do not name a font family in a screen.
+- Set copyable diagnostic text in `textTheme.code`; don't name a monospace family in a screen.
 - Take margins and gaps from `StorybookSpacing` and corner radii from `StorybookRadii`.
 - Text fields are outlined by the theme (`inputDecorationTheme`). Don't set `border` per field; give fields a `labelText`.
 - Segmented buttons and chips are shaped by the theme (`segmentedButtonTheme`, `chipTheme`). Don't set their shape per screen.

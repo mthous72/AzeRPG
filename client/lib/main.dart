@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
+import 'screens/credits_page.dart';
 import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/openrouter_settings_page.dart';
@@ -17,6 +18,7 @@ import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
 import 'theme/closed_books.dart';
+import 'theme/open_book.dart';
 import 'theme/storybook_theme.dart';
 
 Future<void> main() async {
@@ -71,28 +73,21 @@ class StartupErrorApp extends StatelessWidget {
       title: appTitle,
       theme: storybookTheme(),
       darkTheme: candlelightTheme(),
-      home: Scaffold(
-        appBar: AppBar(title: const Text(appTitle)),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  newerData ? _newerMessage : _message,
-                  key: const Key('startup-error'),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: onRetry,
-                  child: const Text('Try again'),
-                ),
-              ],
+      // The home route: the book shows no ribbon and Esc does nothing.
+      home: OpenBook.pages(
+        title: appTitle,
+        left: [
+          Text(newerData ? _newerMessage : _message,
+              key: const Key('startup-error')),
+          const SizedBox(height: StorybookSpacing.page),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton(
+              onPressed: onRetry,
+              child: const Text('Try again'),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -223,12 +218,13 @@ class CampaignsPage extends StatelessWidget {
   }
 
   void _openCredits(BuildContext context) {
-    showLicensePage(
-      context: context,
-      applicationName: appTitle,
-      applicationVersion: appVersionLabel(),
-      applicationLegalese: 'Fonts and artwork: see their licenses below.',
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CreditsPage(
+        name: appTitle,
+        version: appVersionLabel(),
+        legalese: 'Fonts and artwork: see their licenses below.',
+      ),
+    ));
   }
 
   @override

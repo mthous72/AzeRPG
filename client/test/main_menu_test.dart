@@ -1,8 +1,10 @@
 // The main menu on closed books (#337) and its Credits and licenses entry
 // (#371).
 import 'package:azerpg_client/main.dart';
+import 'package:azerpg_client/screens/credits_page.dart';
 import 'package:azerpg_client/services/app_build.dart';
 import 'package:azerpg_client/theme/closed_books.dart';
+import 'package:azerpg_client/theme/open_book.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -134,8 +136,13 @@ void main() {
       await tester.tap(find.text('Credits and licenses'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(LicensePage), findsOneWidget);
+      expect(find.byType(CreditsPage), findsOneWidget);
       expect(find.text(appVersionLabel()), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(OpenBook),
+              matching: find.text('Credits and licenses')),
+          findsOneWidget);
     });
 
     testWidgets('candlelight tints the books but not the menu', (tester) async {
