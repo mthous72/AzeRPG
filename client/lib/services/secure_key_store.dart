@@ -14,7 +14,7 @@ import 'provider_catalog.dart';
 /// but they belong to the key.
 ///
 /// The OpenRouter methods are the same calls for [openRouterId], kept for
-/// the OpenRouter settings page and the play screen.
+/// the play screen and older callers.
 abstract class SecureKeyStore {
   /// The ID of OpenRouter, whose key was the only one before #444.
   static const openRouterId = 'openrouter';

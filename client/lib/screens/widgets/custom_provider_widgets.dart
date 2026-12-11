@@ -6,6 +6,7 @@ import '../../services/custom_providers.dart';
 import '../../services/providers_controller.dart';
 import '../../theme/storybook_theme.dart';
 import 'messages.dart';
+import 'story_provider_widgets.dart';
 
 /// The custom providers on the Providers page (#447): a heading, the "Add a
 /// custom provider" button and one tile per provider.
@@ -152,6 +153,8 @@ class CustomProviderTile extends StatelessWidget {
               spacing: 6,
               runSpacing: 4,
               children: [
+                if (controller.isStoryProvider(_id))
+                  UsedForStoriesBadge(providerId: _id),
                 Chip(
                   key: Key('custom-status-$_id'),
                   avatar: Icon(statusIcon, size: 16),
@@ -211,6 +214,11 @@ class CustomProviderTile extends StatelessWidget {
               padding: const EdgeInsets.only(top: StorybookSpacing.small),
               child: ErrorText(error),
             ),
+          const SizedBox(height: StorybookSpacing.small),
+          UseForStoriesButton(
+              controller: controller,
+              providerId: _id,
+              providerName: provider.name),
         ],
       ),
     );

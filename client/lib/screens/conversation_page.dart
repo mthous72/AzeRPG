@@ -335,13 +335,6 @@ class _ConversationPageState extends State<ConversationPage> {
     _hadError = hasError;
   }
 
-  /// Opens OpenRouter settings, then checks for a key again.
-  Future<void> _openSettings() async {
-    await Navigator.of(context).pushNamed('/settings');
-    await _checkConnection();
-    _maybePlayOpening();
-  }
-
   @override
   void dispose() {
     if (widget.textSize != null) {
@@ -680,7 +673,8 @@ class _ConversationPageState extends State<ConversationPage> {
                                     },
                                   )
                                 else
-                                  _ConnectBanner(onOpenSettings: _openSettings)
+                                  _ConnectBanner(
+                                      onOpenProviders: _openProviders)
                               else if (controller.errorMessage != null)
                                 _TurnErrorBanner(controller: controller),
                             ]),
@@ -959,25 +953,26 @@ class _ContentLimitsDialogState extends State<_ContentLimitsDialog> {
       );
 }
 
-/// Says play needs OpenRouter, in direct mode with no key saved (#323).
+/// Says an OpenRouter campaign has no key saved, in direct mode (#323),
+/// and opens the Providers page, where every key is kept (#449).
 class _ConnectBanner extends StatelessWidget {
-  const _ConnectBanner({required this.onOpenSettings});
+  const _ConnectBanner({required this.onOpenProviders});
 
-  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenProviders;
 
   @override
   Widget build(BuildContext context) => MaterialBanner(
         key: const Key('connect-openrouter'),
         leading: const Icon(Icons.link_off),
         content: const Text(
-            'AzeRPG plays through OpenRouter, and no OpenRouter key is saved. '
-            'Nothing can happen in the story until you connect: save your '
-            'key in OpenRouter settings.'),
+            'This campaign plays through OpenRouter, and no OpenRouter key '
+            'is saved. Nothing can happen in the story until you save one '
+            'on the Providers page.'),
         actions: [
           TextButton(
-              key: const Key('connect-openrouter-settings'),
-              onPressed: onOpenSettings,
-              child: const Text('OpenRouter settings')),
+              key: const Key('connect-openrouter-providers'),
+              onPressed: onOpenProviders,
+              child: const Text('Providers')),
         ],
       );
 }

@@ -4,10 +4,12 @@
 // this controller never holds a key value.
 import 'package:flutter/foundation.dart';
 
+import 'campaign_prompt_settings.dart';
 import 'custom_providers.dart';
 import 'inference_client.dart';
 import 'provider_catalog.dart';
 import 'secure_key_store.dart';
+import 'settings/default_prompt_settings_store.dart';
 
 /// Where a provider's key stands, as the Providers page shows it.
 enum ProviderKeyStatus {
@@ -59,18 +61,25 @@ class ProvidersController extends ChangeNotifier {
     required CatalogClientFactory clientFor,
     CustomProviderStore? customStore,
     CustomClientFactory? customClientFor,
+    DefaultPromptSettingsStore? defaults,
   })  : _keyStore = keyStore,
         _loadCatalog = loadCatalog,
         _clientFor = clientFor,
         _customStore = customStore,
-        _customClientFor = customClientFor;
+        _customClientFor = customClientFor,
+        _defaults = defaults;
 
   final SecureKeyStore _keyStore;
   final Future<ProviderCatalog> Function() _loadCatalog;
   final CatalogClientFactory _clientFor;
   final CustomProviderStore? _customStore;
   final CustomClientFactory? _customClientFor;
+
+  /// The default campaign settings, where "Use for stories" is kept (#449).
+  final DefaultPromptSettingsStore? _defaults;
   List<CustomProvider> _customs = const [];
+  String _storyProvider = openRouterProviderId;
+  String? _storyError;
 
   ProviderCatalog? _catalog;
   String? _loadError;
@@ -94,6 +103,91 @@ class ProvidersController extends ChangeNotifier {
 
   /// Whether [providerId] has a saved key.
   bool hasKey(String providerId) => _withKeys.contains(providerId);
+
+  /// Whether the page offers "Use for stories": the default campaign
+  /// settings can be read and written (#449).
+  bool get supportsStoryChoice => _defaults != null;
+
+  /// The provider new campaigns tell their story with: the default campaign
+  /// settings' provider, OpenRouter when none is saved (as before).
+  String get storyProvider => _storyProvider;
+
+  /// Whether [providerId] is marked "Used for stories".
+  bool isStoryProvider(String providerId) =>
+      supportsStoryChoice && providerId == _storyProvider;
+
+  /// Why the story choice could not be read or saved, or null.
+  String? get storyError => _storyError;
+
+  /// Whether [providerId] can tell a story now: it has a model, and a key
+  /// is saved, or it is a custom provider that needs none. A catalog
+  /// provider also needs its setup values, such as Cloudflare's account ID.
+  bool canPlay(String providerId) {
+    if (CustomProvider.isCustomId(providerId)) {
+      final custom = _customs.where((p) => p.id == providerId).firstOrNull;
+      return custom != null &&
+          custom.models.isNotEmpty &&
+          (!custom.needsKey || hasKey(providerId));
+    }
+    if (!hasKey(providerId)) return false;
+    // OpenRouter plays with its key, whatever the catalog says.
+    if (providerId == openRouterProviderId) return true;
+    final provider = _catalog?.provider(providerId);
+    if (provider == null || provider.models.isEmpty) return false;
+    final values = setup(providerId);
+    return provider.setupFields
+        .every((field) => (values[field] ?? '').trim().isNotEmpty);
+  }
+
+  /// Whether the provider marked "Used for stories" can tell a story now.
+  bool get storyProviderReady => canPlay(_storyProvider);
+
+  /// Makes [providerId] the provider new campaigns use (#449): the default
+  /// campaign settings name it with its default model (OpenRouter's default
+  /// model, or the provider's first free model in the catalog). The rest
+  /// of the defaults, and every existing campaign, are kept as they are.
+  Future<bool> useForStories(String providerId) async {
+    final store = _defaults;
+    if (store == null) return false;
+    try {
+      final current = await store.load() ?? const CampaignPromptSettings();
+      final model = current.modelSettings;
+      if (model.provider != providerId) {
+        await store.save(CampaignPromptSettings(
+          storyTone: current.storyTone,
+          worldRules: current.worldRules,
+          customInstructions: current.customInstructions,
+          contentBoundaries: current.contentBoundaries,
+          promptVersion: current.promptVersion,
+          modelSettings: CampaignModelSettings(
+            // The old model belongs to the old provider.
+            temperature: model.temperature,
+            maxOutputTokens: model.maxOutputTokens,
+            provider: providerId,
+            tasks: model.tasks,
+            backup: model.backup,
+          ),
+        ));
+      }
+      _storyProvider = providerId;
+      _storyError = null;
+      return true;
+    } catch (_) {
+      _storyError = 'The provider for stories could not be saved';
+      return false;
+    } finally {
+      _notify();
+    }
+  }
+
+  /// After a key or a custom provider is saved: when the provider for
+  /// stories cannot play, [providerId] takes its place, so the first key a
+  /// player saves is the one stories use.
+  Future<void> _chooseIfNoneReady(String providerId) async {
+    if (supportsStoryChoice && !storyProviderReady && canPlay(providerId)) {
+      await useForStories(providerId);
+    }
+  }
 
   ProviderKeyStatus status(String providerId) {
     if (_tested[providerId] case final tested?) return tested;
@@ -140,6 +234,17 @@ class ProvidersController extends ChangeNotifier {
     } catch (_) {
       _loadError = 'The provider list could not be read';
     }
+    if (_defaults case final defaults?) {
+      try {
+        _storyProvider = (await defaults.load())?.modelSettings.provider ??
+            openRouterProviderId;
+        _storyError = null;
+      } catch (_) {
+        // As a new campaign does with unreadable defaults.
+        _storyProvider = openRouterProviderId;
+        _storyError = 'The provider for stories could not be read';
+      }
+    }
     _notify();
   }
 
@@ -151,6 +256,7 @@ class ProvidersController extends ChangeNotifier {
       _withKeys = {..._withKeys, provider.id};
       _tested.remove(provider.id);
       _messages.remove(provider.id);
+      await _chooseIfNoneReady(provider.id);
       return true;
     } on ArgumentError {
       _messages[provider.id] = 'Paste a key first';
@@ -352,6 +458,7 @@ class ProvidersController extends ChangeNotifier {
       _messages.remove(provider.id);
       _notify();
     }
+    await _chooseIfNoneReady(provider.id);
     return null;
   }
 

@@ -16,7 +16,7 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 | Mode | Campaigns and characters | Turns | Platforms |
 | --- | --- | --- | --- |
 | `offline` | Local database | Deterministic placeholder narration, run through the device engine. Default for debug builds: `flutter run`, `flutter test` and the integration tests | Android, desktop |
-| `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings**, run through the device engine. Default for release and profile builds | Android, desktop |
+| `direct` | Local database | Streamed from the provider each campaign uses (OpenRouter unless another is chosen) with the key saved on the **Providers** page, run through the device engine. Default for release and profile builds | Android, desktop |
 
 With no define, the build type decides (#438). Pass `--dart-define=AZERPG_PROVIDER_MODE=offline`
 for an offline release build (what `-ProviderMode offline` does) or `=direct` to play from a
@@ -25,10 +25,10 @@ debug run.
 Release builds from `tools/check.ps1 -Release` are `direct`: the script still passes `direct`
 explicitly (#323, #438), so older refs build in direct mode too. `-ProviderMode offline` builds
 an offline test build instead, named with `-offline`. Offline turns never change the story, so
-the play screen says they are placeholder text. In `direct` mode with no key saved, **New
-campaign** asks for the key first (**Connect OpenRouter**), then goes straight on to creation
-(#434). If the key is missing later, the play screen says play needs OpenRouter, links to
-**OpenRouter settings** and disables sending; a turn that fails because the key was deleted shows
+the play screen says they are placeholder text. In `direct` mode, while the provider used for
+stories has no key, **New campaign** shows the Providers page first (**Connect a provider**),
+then goes straight on to creation (#434, #449). If the key is missing later, the play screen
+says the campaign's provider has no key, links to **Providers** and disables sending; a turn that fails because the key was deleted shows
 the same message. The desktop integration tests run in `offline` mode.
 
 Every distribution is standalone ([ADR-010](decisions/ADR-010-standalone-distributions.md)): the
@@ -483,11 +483,12 @@ import your cards and play. On, it is the full app.
   (#432, #433), the key step (#434), the home and the campaign list (#435) and the Campaign NPCs
   screen (#436) are simple.
 - **The home.** Off, it shows **New campaign** and **Continue** on the closed books. **Tools**
-  holds **OpenRouter settings**, **Credits and licenses** and **Advanced features**. **Campaign
+  holds **Providers**, **Credits and licenses** and **Advanced features**. **Campaign
   settings**, **Crash reports** and **Turn events** are hidden. Credits and licenses shows in both
   modes, because the SRD 5.2.1 CC-BY and the font licenses require attribution. On, the home is
-  **New campaign**, **Resume campaign**, **Campaign settings** and **OpenRouter settings**, with
-  **Crash reports**, **Turn events** and **Credits and licenses** under **Tools** (#435).
+  **New campaign**, **Resume campaign**, **Campaign settings** and **Providers**, with
+  **Providers**, **Crash reports**, **Turn events** and **Credits and licenses** under **Tools**
+  (#435, #449).
 - **Continue.** Off, the campaign list is titled **Continue**: tap a campaign to play it, or
   **Delete** it (it asks first, without suggesting export). **Refresh campaigns** stays. Import,
   **Export all campaigns**, and each campaign's Export, Outline, Journal and **Restore snapshot**
@@ -684,7 +685,7 @@ macOS is deprecated for now (#315).
 Run this checklist against a release build with no provider configured.
 
 First, on a fresh install, check the simple home: only **New campaign** and **Continue**, and
-**Tools** holds **OpenRouter settings**, **Credits and licenses** and **Advanced features**. Then
+**Tools** holds **Providers**, **Credits and licenses** and **Advanced features**. Then
 tick **Tools › Advanced features**: the numbered steps use the full app.
 
 1. Launch the app and open **Campaign settings**. Use **Randomize settings**, note the seed, apply, undo, then

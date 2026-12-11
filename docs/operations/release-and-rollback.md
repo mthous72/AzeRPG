@@ -88,7 +88,7 @@ When unsure, use [Restore from an export](#restore-from-an-export).
    - **Desktop:** quit the app, then move its app-support folder aside (do not delete it) and replace the app with the previous build.
 3. Install and start the previous build.
 4. Tick **Tools › Advanced features** (in a build that has it), then **Resume campaign** → **Import campaigns**: pick the export made before the update. Then try the export from step 1: if the previous build accepts it, it holds the newer turns too.
-5. In direct mode, enter the OpenRouter key again in **OpenRouter settings**, under **Tools** with Advanced features off.
+5. In direct mode, save the provider's key again on the **Providers** page, under **Tools**.
 6. Open each campaign and check its turns, snapshots and outline.
 
 Turns played on the bad build are lost if the previous build refuses its export. Tell pilots this before they roll back. Their export from the bad build, and the desktop folder moved aside, are kept for the fixed release to import.

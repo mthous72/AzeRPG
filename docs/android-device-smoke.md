@@ -21,8 +21,9 @@ Record the device, its Android version and the build number (Settings → Apps �
 Verify, with networking disabled:
 
 1. The app launches to the AzeRPG campaign shell.
-2. With no key saved, **New campaign** first shows **Connect OpenRouter** (#434). Saving a key
-   needs no network: enter your OpenRouter key and choose **Save and continue**. Then **Import**
+2. With no key saved, **New campaign** first shows **Connect a provider**, the Providers page
+   (#434, #449). Saving a key needs no network: open **OpenRouter** (or another provider), paste
+   the key, choose **Save key**, then **Continue**. Then **Import**
    opens the Android document picker (Advanced off), or **Set up → Import character card** does
    (Advanced on).
 3. Selecting a JSON or Markdown card returns to the app and shows the card's review (Advanced
@@ -32,8 +33,8 @@ Verify, with networking disabled:
 
 Then turn networking on:
 
-5. Open **OpenRouter settings** (under **Tools** with Advanced off, on the home with it on) and
-   choose **Test connection**. The test succeeds.
+5. Open **Providers** (under **Tools**; on the home too with Advanced on), open the provider
+   marked **Used for stories** and choose **Test key**. The test succeeds.
 6. Start a campaign and play one turn. The narration streams in and the turn completes (#368).
    Use a low-cost model.
 7. Force-stop the app, relaunch it, and use **Continue** (Advanced off) or **Resume campaign**
@@ -60,8 +61,8 @@ which the device used.
 10. Uninstall the app (`adb uninstall io.github.mthous72.azerpg`), then install it again the same
     way as before. Android restores the backup during the install.
 11. Open the app. **Continue** (Advanced off) or **Resume campaign** (Advanced on) lists the
-    campaign with its turns. **OpenRouter settings** (under **Tools** with Advanced off, on the
-    home with it on) has no saved key, and the play screen says play needs OpenRouter.
+    campaign with its turns. **Providers** (under **Tools**) shows **No key** for OpenRouter,
+    and the play screen says the campaign has no OpenRouter key saved.
 12. Save the key again and play one turn. `adb logcat -d | grep InvalidKeyException` prints
     nothing.
 

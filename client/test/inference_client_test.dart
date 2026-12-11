@@ -280,6 +280,6 @@ void main() {
     expect(fake.provider.reportsCost, isTrue);
     expect(fake.baseUrl, 'https://fake.test/v1');
     expect(OpenRouterClient.statusError(401).message,
-        'OpenRouter rejected the key. Check it in OpenRouter settings.');
+        'OpenRouter rejected the key. Check it on the Providers page.');
   });
 }

@@ -98,10 +98,34 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
     backup, if it is ready (`ModelRouter.readiness`) and is not the same provider and model.
     Never a second switch, never after narration began. Turn events record the limit, the
     providers' IDs and what became of the backup. Older apps ignore `backup` (format unchanged).
+11. **One Providers page, in both modes**
+    ([#449](https://github.com/mthous72/AzeRPG/issues/449); plan
+    `thoughts/shared/plans/2026-12-11-issue-449-one-providers-page-plan.md`). Testing showed
+    players could not find where other providers' keys go: the Providers page was only under
+    Tools with Advanced features on, while simple mode, the key step and the play screen still
+    showed a separate "OpenRouter settings" page. The Providers page is now the only place for
+    providers and keys. It is under **Tools** in both modes and on the home with Advanced
+    features on; the OpenRouter settings page, its controller and its `/settings` route are
+    gone, and OpenRouter is a card on the page like any other (its **Get a key** opens
+    `openrouter.ai/keys`; its key keeps the `openrouter_api_key` name). The page's top says
+    "Save a key for any provider below. Stories use the provider marked 'Used for stories'."
+    and lists Google AI Studio, Groq and OpenRouter first under "Easy to start (free, no card)".
+    **Use for stories** on a provider that can play (key saved, or a custom provider that needs
+    none) writes its ID into the default campaign settings' `provider`, with a null model (the
+    provider's default: OpenRouter's `openai/gpt-4o-mini`, another provider's first catalog
+    model), keeping the rest of the defaults. One provider at a time; new campaigns copy it,
+    existing campaigns keep the provider they stored. With no choice saved it is OpenRouter, as
+    before. When the provider used for stories cannot play, the first key saved makes its
+    provider the one used. The key step before the first campaign (#434) is this page, titled
+    "Connect a provider", with **Continue** once the provider used for stories can play; it is
+    shown in `direct` mode whenever that provider is not ready (`ModelRouter.readiness`), and
+    never offline. In advanced mode the per-campaign and per-task picker (decision 8) starts from
+    the same defaults. Messages that named OpenRouter settings now name the Providers page.
 
 ## Consequences
 
-- OpenRouter players see no change: the same requests, headers, key check, model list and cost.
+- OpenRouter players see no change in play: the same requests, headers, key check, model list and
+  cost. Their key is on OpenRouter's card on the Providers page instead of a page of its own.
 - A provider whose `GET /models` needs no key can pass the key test with a wrong key; the test
   then shows only that the provider can be reached. The first turn's 401 still reports a rejected
   key.
@@ -119,7 +143,8 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
   and models, as `InferenceProvider` descriptions.
 - [#444](https://github.com/mthous72/AzeRPG/issues/444) (done): a saved key for each provider; the
   OpenRouter key carries over.
-- [#445](https://github.com/mthous72/AzeRPG/issues/445): the Providers page.
+- [#445](https://github.com/mthous72/AzeRPG/issues/445) (done): the Providers page; since #449 the
+  only place for keys, in both modes (decision 11).
 - [#446](https://github.com/mthous72/AzeRPG/issues/446) (done): choose a provider and model per
   campaign and task.
 - [#447](https://github.com/mthous72/AzeRPG/issues/447) (done): a custom OpenAI-compatible

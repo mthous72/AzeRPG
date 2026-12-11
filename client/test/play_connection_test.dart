@@ -1,5 +1,5 @@
 // Play needs OpenRouter (#323): in direct mode with no key saved, the play
-// screen says so, links to OpenRouter settings and blocks sending. An offline
+// screen says so, links to the Providers page and blocks sending. An offline
 // build says its narration is a placeholder.
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -26,17 +26,17 @@ void main() {
 
   setUp(() => keyStore = InMemorySecureKeyStore());
 
-  /// Opens the play screen. '/settings' stands in for OpenRouter settings:
-  /// it saves [keyOnSettings], if given, and closes.
+  /// Opens the play screen. '/providers' stands in for the Providers page:
+  /// it saves [keyOnProviders], if given, and closes.
   Future<void> open(WidgetTester tester, FakeTurnProvider provider,
-      {String? keyOnSettings, bool withKeyStore = true}) async {
+      {String? keyOnProviders, bool withKeyStore = true}) async {
     await tester.pumpWidget(MaterialApp(
       routes: {
-        '/settings': (context) => Scaffold(
+        '/providers': (context) => Scaffold(
               body: TextButton(
                 onPressed: () async {
-                  if (keyOnSettings != null) {
-                    await keyStore.writeOpenRouterKey(keyOnSettings);
+                  if (keyOnProviders != null) {
+                    await keyStore.writeOpenRouterKey(keyOnProviders);
                   }
                   if (context.mounted) Navigator.of(context).pop();
                 },
@@ -64,15 +64,15 @@ void main() {
   testWidgets(
       'with no key saved, says play needs OpenRouter and blocks sending',
       (tester) async {
-    await open(tester, FakeTurnProvider(), keyOnSettings: 'sk-or-test-key');
+    await open(tester, FakeTurnProvider(), keyOnProviders: 'sk-or-test-key');
 
     expect(find.byKey(_banner), findsOneWidget);
     expect(find.textContaining('no OpenRouter key is saved'), findsOneWidget);
     expect(sendEnabled(tester), isFalse);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
 
-    // Saving a key in OpenRouter settings lets play start.
-    await tester.tap(find.byKey(const Key('connect-openrouter-settings')));
+    // Saving a key on the Providers page lets play start.
+    await tester.tap(find.byKey(const Key('connect-openrouter-providers')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
@@ -81,11 +81,11 @@ void main() {
     expect(sendEnabled(tester), isTrue);
   });
 
-  testWidgets('stays blocked when settings close without a key',
+  testWidgets('stays blocked when Providers closes without a key',
       (tester) async {
     await open(tester, FakeTurnProvider());
 
-    await tester.tap(find.byKey(const Key('connect-openrouter-settings')));
+    await tester.tap(find.byKey(const Key('connect-openrouter-providers')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();

@@ -3,13 +3,18 @@
 // provider. Keys go to an in-memory store and links to a fake opener: no
 // test touches real secure storage, %APPDATA% or a browser.
 import 'package:azerpg_client/screens/providers_page.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/providers_controller.dart';
+import 'package:azerpg_client/services/secure_key_store.dart';
+import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 CatalogProvider _provider(
   String id,
@@ -73,10 +78,23 @@ class _Harness {
   _Harness({
     ProviderCatalog? catalog,
     this.linkOpens = true,
-  }) : catalog = catalog ?? _catalog;
+    SecureKeyStore? keyStore,
+    this.defaults,
+    this.onContinue,
+  })  : catalog = catalog ?? _catalog,
+        keys = keyStore ?? InMemorySecureKeyStore();
 
   final ProviderCatalog catalog;
-  final store = InMemorySecureKeyStore();
+  final SecureKeyStore keys;
+
+  /// The in-memory key store, when no other was given.
+  InMemorySecureKeyStore get store => keys as InMemorySecureKeyStore;
+
+  /// The default campaign settings, for "Use for stories" (#449).
+  final DefaultPromptSettingsStore? defaults;
+
+  /// Makes the page the step before the first campaign.
+  final VoidCallback? onContinue;
   final opened = <Uri>[];
 
   /// The base URL of each client the page asked for, in order.
@@ -85,15 +103,16 @@ class _Harness {
   bool unreachable = false;
   bool linkOpens;
   late final controller = ProvidersController(
-    keyStore: store,
+    keyStore: keys,
     loadCatalog: () async => catalog,
     clientFor: (provider) async {
       // As AppServices.clientForCatalog: setup values from the store.
       final described = provider.toInferenceProvider(
-          setup: await store.readProviderSetup(provider.id));
+          setup: await keys.readProviderSetup(provider.id));
       clientUrls.add(described.baseUrl);
       return FakeOpenRouterClient(accepts: accepts, unreachable: unreachable);
     },
+    defaults: defaults,
   );
 
   Future<void> pump(WidgetTester tester,
@@ -109,6 +128,7 @@ class _Harness {
           opened.add(uri);
           return linkOpens;
         },
+        onContinue: onContinue,
       ),
     ));
     await tester.pumpAndSettle();
@@ -141,9 +161,15 @@ void main() {
     ];
     expect(headings, orderedEquals([...headings]..sort()));
     double top(String id) => tester.getTopLeft(_tile(id)).dy;
+    // The easy first picks lead, in their own order, before every tier.
     expect(top('groq'), lessThan(top('openrouter')));
-    expect(tester.getTopLeft(find.text('Free allowance that refills')).dy,
-        allOf(greaterThan(top('groq')), lessThan(top('openrouter'))));
+    expect(top('openrouter'), lessThan(headings.first));
+    expect(tester.getTopLeft(find.byKey(const Key('providers-easy'))).dy,
+        lessThan(top('groq')));
+    expect(
+        tester.getTopLeft(find.text('Free allowance that refills')).dy,
+        allOf(greaterThan(top('cloudflare-workers-ai')),
+            lessThan(top('phoney'))));
     expect(
         top('trialco'),
         greaterThan(tester
@@ -414,6 +440,199 @@ void main() {
     expect(_status('groq', 'Key tested OK'), findsOneWidget);
     expect(harness.clientUrls, ['https://api.groq.com/openai/v1']);
     expect(find.textContaining('RPM'), findsNothing);
+  });
+
+  // What the OpenRouter settings page did, on OpenRouter's card (#449).
+  group("OpenRouter's card", () {
+    testWidgets(
+        'an OpenRouter key saved before shows as saved, and Get a key '
+        'opens openrouter.ai/keys', (tester) async {
+      final harness = _Harness();
+      await harness.store.writeOpenRouterKey('sk-or-v1-old');
+      await harness.pump(tester);
+
+      expect(_status('openrouter', 'Key saved'), findsOneWidget);
+      await _expand(tester, 'OpenRouter');
+      expect(find.text('Replace OpenRouter key'), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('provider-get-key-openrouter')));
+      expect(harness.opened.single, Uri.parse(openRouterKeysUrl));
+    });
+
+    testWidgets('Save stays off for a blank key and saves the OpenRouter key',
+        (tester) async {
+      final harness = _Harness();
+      await harness.pump(tester);
+      await _expand(tester, 'OpenRouter');
+      FilledButton save() => tester.widget<FilledButton>(
+          find.byKey(const Key('provider-save-openrouter')));
+
+      expect(save().onPressed, isNull);
+      await tester.enterText(
+          find.byKey(const Key('provider-key-openrouter')), '   ');
+      await tester.pump();
+      expect(save().onPressed, isNull);
+
+      await tester.enterText(
+          find.byKey(const Key('provider-key-openrouter')), 'sk-or-v1-new');
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-openrouter')));
+
+      // Kept under the name older versions use (#444).
+      expect(await harness.store.readOpenRouterKey(), 'sk-or-v1-new');
+      expect(find.text('OpenRouter key saved securely on this device'),
+          findsOneWidget);
+      expect(_status('openrouter', 'Key saved'), findsOneWidget);
+    });
+
+    testWidgets(
+        'unreachable keeps Test and Remove usable; a rejected key says so; '
+        'Remove deletes it', (tester) async {
+      final harness = _Harness()..unreachable = true;
+      await harness.store.writeOpenRouterKey('sk-or-v1-test');
+      await harness.pump(tester);
+      await _expand(tester, 'OpenRouter');
+
+      await _tap(tester, find.byKey(const Key('provider-test-openrouter')));
+      expect(find.text('Unable to reach OpenRouter'), findsOneWidget);
+      expect(_status('openrouter', 'Key not tested'), findsOneWidget);
+      expect(
+          tester
+              .widget<OutlinedButton>(
+                  find.byKey(const Key('provider-test-openrouter')))
+              .onPressed,
+          isNotNull);
+
+      harness
+        ..unreachable = false
+        ..accepts = false;
+      await _tap(tester, find.byKey(const Key('provider-test-openrouter')));
+      expect(find.text('OpenRouter rejected the key'), findsOneWidget);
+      expect(_status('openrouter', 'Key rejected'), findsOneWidget);
+
+      await _tap(tester, find.byKey(const Key('provider-remove-openrouter')));
+      await _tap(tester, find.byKey(const Key('provider-remove-confirm')));
+      expect(await harness.store.readOpenRouterKey(), isNull);
+      expect(
+          find.text('OpenRouter key removed from this device'), findsOneWidget);
+      expect(_status('openrouter', 'No key'), findsOneWidget);
+    });
+
+    testWidgets('unavailable secure storage shows an error, not a spinner',
+        (tester) async {
+      final harness = _Harness(keyStore: FakeKeyStore.failing());
+      await harness.pump(tester);
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Secure key storage is not available on this device'),
+          findsOneWidget);
+    });
+  });
+
+  group('Use for stories (#449)', () {
+    DefaultPromptSettingsStore defaultsIn(MemoryDatabase database) =>
+        DefaultPromptSettingsStore(LocalSettingsRepository(database));
+
+    testWidgets(
+        'says where keys go; OpenRouter tells stories until another '
+        "provider's key is saved while OpenRouter has none", (tester) async {
+      final defaults = defaultsIn(MemoryDatabase());
+      final harness = _Harness(defaults: defaults);
+      await harness.pump(tester);
+
+      expect(
+          find.text('Save a key for any provider below. Stories use the '
+              "provider marked 'Used for stories'."),
+          findsOneWidget);
+      expect(
+          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+      await _expand(tester, 'Groq');
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('provider-use-groq')))
+              .onPressed,
+          isNull);
+
+      await tester.enterText(find.byKey(const Key('provider-key-groq')), 'g');
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-groq')));
+
+      expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+      expect(find.byKey(const Key('provider-story-openrouter')), findsNothing);
+      expect(
+          find.text('Groq key saved. New campaigns tell their story with '
+              'Groq.'),
+          findsOneWidget);
+      final saved = (await defaults.load())!.modelSettings;
+      expect(saved.provider, 'groq');
+      // Groq's default: the catalog's first free model.
+      expect(saved.model, isNull);
+    });
+
+    testWidgets(
+        'with an OpenRouter key, a new key changes nothing until Use for '
+        'stories, which keeps the rest of the defaults', (tester) async {
+      final defaults = defaultsIn(MemoryDatabase());
+      await defaults.save(const CampaignPromptSettings(
+        storyTone: 'Grim',
+        modelSettings: CampaignModelSettings(
+            model: 'anthropic/claude-x', temperature: 0.9),
+      ));
+      final harness = _Harness(defaults: defaults);
+      await harness.store.writeOpenRouterKey('sk-or-v1-old');
+      await harness.pump(tester);
+
+      await _expand(tester, 'Groq');
+      await tester.enterText(find.byKey(const Key('provider-key-groq')), 'g');
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-groq')));
+      expect(
+          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+      expect((await defaults.load())!.modelSettings.provider, 'openrouter');
+
+      await _tap(tester, find.byKey(const Key('provider-use-groq')));
+
+      expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+      expect(find.byKey(const Key('provider-story-note-groq')), findsOneWidget);
+      final saved = (await defaults.load())!;
+      expect(saved.storyTone, 'Grim');
+      expect(saved.modelSettings.provider, 'groq');
+      expect(saved.modelSettings.model, isNull);
+      expect(saved.modelSettings.temperature, 0.9);
+
+      await _expand(tester, 'OpenRouter');
+      await _tap(tester, find.byKey(const Key('provider-use-openrouter')));
+      final back = (await defaults.load())!.modelSettings;
+      expect(back.provider, 'openrouter');
+      // OpenRouter's default model, stored as before #446.
+      expect(back.model, isNull);
+      expect(back.toJson().containsKey('provider'), isFalse);
+    });
+
+    testWidgets(
+        'as the step before the first campaign, Continue waits for a '
+        'provider that can play', (tester) async {
+      var continued = 0;
+      final harness = _Harness(
+          defaults: defaultsIn(MemoryDatabase()),
+          onContinue: () => continued++);
+      await harness.pump(tester);
+
+      expect(find.text('Connect a provider'), findsOneWidget);
+      FilledButton next() => tester.widget<FilledButton>(find.ancestor(
+          of: find.text('Continue'), matching: find.bySubtype<FilledButton>()));
+      expect(next().onPressed, isNull);
+      expect(find.text('Save a key for a provider below to continue.'),
+          findsOneWidget);
+
+      await _expand(tester, 'Groq');
+      await tester.enterText(find.byKey(const Key('provider-key-groq')), 'g');
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-groq')));
+
+      expect(find.text('Your story will use Groq.'), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('providers-continue')));
+      expect(continued, 1);
+    });
   });
 
   group('plainWording', () {

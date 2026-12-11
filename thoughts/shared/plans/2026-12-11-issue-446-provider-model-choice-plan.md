@@ -77,7 +77,9 @@ Fifth child of epic #449 (play with free inference providers). Builds on #442 (A
    client's key read, also before anything is sent, so nothing is saved and no turn is half done.
 9. **Cost.** A non-OpenRouter campaign's usage line reads "Session usage: no requests yet" and then
    tokens only (#442's `SessionCost`), never `$0.00`.
-10. **Simple mode stays OpenRouter-only in its UI.** No provider picker, no Providers page in its
+10. **Superseded by #449** (ADR-014 decision 11): simple mode has the Providers page and its
+    "Use for stories" choice, and the key step is the Providers page whenever the provider used
+    for stories cannot play. Originally: **Simple mode stays OpenRouter-only in its UI.** No provider picker, no Providers page in its
     Tools menu: simple mode stays simple. It plays whatever the campaign stores; a fresh install,
     and anything created in simple mode with default settings, is OpenRouter, so nothing changes
     there. If advanced mode set another provider and its key is missing, the same banner appears

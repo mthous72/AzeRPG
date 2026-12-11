@@ -23,6 +23,11 @@ Fourth child of epic #449 (play with free inference providers). Builds on #442 (
 
 ## Decisions
 
+> **Superseded in part by #449** (`2026-12-11-issue-449-one-providers-page-plan.md`, ADR-014
+> decision 11): decisions 1-3 no longer hold. The Providers page is in Tools in both modes (and
+> on the advanced home), the OpenRouter settings page and its entry points are gone, and the page
+> has "Use for stories" instead of saying play uses OpenRouter.
+
 1. **Placement.** The Providers page is a new route `/providers`, listed first in the **Tools**
    menu with **Advanced features on**. Simple mode does not show it: it plays with OpenRouter
    only, and its Tools menu keeps "OpenRouter settings". When #446 lets a campaign use

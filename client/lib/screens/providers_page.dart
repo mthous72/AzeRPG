@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/campaign_prompt_settings.dart' show openRouterProviderId;
 import '../services/provider_catalog.dart';
 import '../services/providers_controller.dart';
 import '../services/rate_limits.dart' show plainWording;
@@ -10,6 +11,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/custom_provider_widgets.dart';
 import 'widgets/messages.dart';
+import 'widgets/story_provider_widgets.dart';
 
 export '../services/rate_limits.dart' show plainWording;
 
@@ -25,21 +27,42 @@ Future<bool> openLinkExternally(Uri uri) async {
   }
 }
 
-/// The free providers from the bundled catalog (#445, epic #449): what each
-/// one gives for free, what sign-up needs, a link to get a key, and the key
-/// itself, saved, tested or removed here. The only time a player leaves the
+/// Where a player creates an OpenRouter key: OpenRouter's card links here
+/// rather than to the catalog's home page.
+const openRouterKeysUrl = 'https://openrouter.ai/keys';
+
+/// Easy first providers, shown first under "Easy to start" when the catalog
+/// has them: free, no card, and a key in a minute (#449).
+const recommendedProviderIds = ['google-ai-studio', 'groq', 'openrouter'];
+
+/// The one place for providers and keys, in simple and advanced mode
+/// (#445, #449): the free providers from the bundled catalog, what each one
+/// gives for free, what sign-up needs, a link to get a key, and the key
+/// itself, saved, tested or removed here, and which provider tells new
+/// campaigns' stories ("Use for stories"). The only time a player leaves the
 /// app is to sign up.
 class ProvidersPage extends StatefulWidget {
   const ProvidersPage({
     super.key,
     required this.controller,
     this.openLink = openLinkExternally,
+    this.onContinue,
+    this.advanced = false,
   });
 
   final ProvidersController controller;
 
   /// Opens sign-up pages. Tests pass a fake.
   final LinkOpener openLink;
+
+  /// Makes the page the step before the first campaign (#434, #449):
+  /// titled "Connect a provider", with Continue, which is enabled once the
+  /// provider used for stories can play.
+  final VoidCallback? onContinue;
+
+  /// Advanced features are on: the page says where a campaign's own
+  /// provider is chosen (#446).
+  final bool advanced;
 
   @override
   State<ProvidersPage> createState() => _ProvidersPageState();
@@ -101,7 +124,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
 
   @override
   Widget build(BuildContext context) {
-    const title = 'Providers';
+    final keyStep = widget.onContinue != null;
+    final title = keyStep ? 'Connect a provider' : 'Providers';
     final catalog = _controller.catalog;
     if (!_loaded || catalog == null) {
       return OpenBook.pages(
@@ -119,28 +143,68 @@ class _ProvidersPageState extends State<ProvidersPage> {
       for (final provider in catalog.providers)
         if (_shown(provider)) provider,
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    // The easy first picks lead the list, in their own order, and leave
+    // their tiers.
+    final easy = [
+      for (final id in recommendedProviderIds)
+        if (shown.where((p) => p.id == id).firstOrNull case final provider?)
+          provider,
+    ];
+    final rest = [
+      for (final provider in shown)
+        if (!easy.contains(provider)) provider,
+    ];
+    Widget tile(CatalogProvider provider) => _ProviderTile(
+          key: ValueKey('provider-${provider.id}'),
+          provider: provider,
+          controller: _controller,
+          open: _open,
+        );
 
     return OpenBook.pages(
       title: title,
       left: [
+        if (keyStep) ...[
+          const Text(
+            'AzeRPG tells your story with an AI model from a provider. Pick '
+            'a free provider, get a key from its site, paste it here.',
+            key: Key('providers-key-step-intro'),
+          ),
+          const SizedBox(height: StorybookSpacing.small),
+          _ContinueButton(
+              controller: _controller, onContinue: widget.onContinue!),
+          const SizedBox(height: StorybookSpacing.medium),
+        ],
+        Text(
+          _controller.supportsStoryChoice
+              ? 'Save a key for any provider below. Stories use the '
+                  "provider marked 'Used for stories'."
+              : 'Save a key for any provider below.',
+          key: const Key('providers-where-keys'),
+          style: textTheme.titleSmall,
+        ),
+        if (_controller.storyError case final error?) ErrorText(error),
+        const SizedBox(height: StorybookSpacing.small),
         const Text(
-          'Free AI providers you can play with. Get a key from a provider, '
-          'paste it here and test it. Keys stay on this device in secure '
-          'storage, and each key is sent only to its own provider.',
+          'A key is a password a provider gives you for its AI. Get one '
+          'with Get a key, then paste it here. Keys stay on this device in '
+          'secure storage, and each key is sent only to its own provider.',
         ),
         if (kIsWeb) ...[
           const SizedBox(height: StorybookSpacing.small),
           const Text('Browser storage provides weaker protection than '
               'Android Keystore or native credential vaults.'),
         ],
-        const SizedBox(height: StorybookSpacing.small),
-        const Text(
-          'Choose which provider tells each story in Campaign settings, '
-          "or with a campaign's Model button. A campaign can use one "
-          'provider for its turns and another for its outline or '
-          'character cards. Campaigns made before keep using OpenRouter.',
-          key: Key('providers-play-note'),
-        ),
+        if (widget.advanced) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          const Text(
+            "Use for stories sets the provider new campaigns start with. A "
+            "campaign's own choice is in Campaign settings and its Model "
+            'button: one provider for its turns and another for its outline '
+            'or character cards. Campaigns made before keep their provider.',
+            key: Key('providers-play-note'),
+          ),
+        ],
         const SizedBox(height: StorybookSpacing.small),
         Text(
           'Free tiers change, and some providers may use your prompts to '
@@ -182,12 +246,20 @@ class _ProvidersPageState extends State<ProvidersPage> {
         const SizedBox(height: StorybookSpacing.page),
       ],
       right: [
+        if (easy.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
+            child: Text('Easy to start (free, no card)',
+                key: const Key('providers-easy'), style: textTheme.titleMedium),
+          ),
+          for (final provider in easy) tile(provider),
+        ],
         if (_controller.supportsCustom)
           CustomProvidersSection(controller: _controller),
         if (shown.isEmpty)
           const Text('No provider matches.', key: Key('providers-none')),
         for (final tier in tierHeadings.keys)
-          if (shown.where((p) => p.tier == tier).toList() case final providers
+          if (rest.where((p) => p.tier == tier).toList() case final providers
               when providers.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(
@@ -196,13 +268,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
                   key: Key('providers-tier-${tier.name}'),
                   style: textTheme.titleMedium),
             ),
-            for (final provider in providers)
-              _ProviderTile(
-                key: ValueKey('provider-${provider.id}'),
-                provider: provider,
-                controller: _controller,
-                open: _open,
-              ),
+            for (final provider in providers) tile(provider),
           ],
       ],
     );
@@ -296,9 +362,13 @@ class _ProviderTileState extends State<_ProviderTile> {
   }
 
   Future<void> _saveKey() async {
+    final wasUsed = _controller.isStoryProvider(_id);
     if (await _controller.saveKey(_provider, _keyField.text)) {
       _keyField.clear();
-      _show('${_provider.name} key saved securely on this device');
+      _show(!wasUsed && _controller.isStoryProvider(_id)
+          ? '${_provider.name} key saved. New campaigns tell their story '
+              'with ${_provider.name}.'
+          : '${_provider.name} key saved securely on this device');
     }
   }
 
@@ -370,6 +440,8 @@ class _ProviderTileState extends State<_ProviderTile> {
               spacing: 6,
               runSpacing: 4,
               children: [
+                if (_controller.isStoryProvider(_id))
+                  UsedForStoriesBadge(providerId: _id),
                 _KeyStatusBadge(status: status, providerId: _id),
                 for (final badge in signUpBadges(_provider)) _Badge(badge),
                 if (_provider.flags.isNotEmpty)
@@ -412,7 +484,10 @@ class _ProviderTileState extends State<_ProviderTile> {
           Wrap(
             spacing: StorybookSpacing.small,
             children: [
-              if (_provider.signUpUrl case final url?)
+              if ((_id == openRouterProviderId
+                      ? openRouterKeysUrl
+                      : _provider.signUpUrl)
+                  case final url?)
                 FilledButton.tonalIcon(
                   key: Key('provider-get-key-$_id'),
                   onPressed: () => widget.open(url),
@@ -507,9 +582,53 @@ class _ProviderTileState extends State<_ProviderTile> {
               padding: const EdgeInsets.only(top: StorybookSpacing.small),
               child: ErrorText(error),
             ),
+          const SizedBox(height: StorybookSpacing.small),
+          UseForStoriesButton(
+              controller: _controller,
+              providerId: _id,
+              providerName: _provider.name),
         ],
       ),
     );
+  }
+}
+
+/// Continue on the step before the first campaign: enabled once the
+/// provider used for stories can play (#449).
+class _ContinueButton extends StatelessWidget {
+  const _ContinueButton({required this.controller, required this.onContinue});
+
+  final ProvidersController controller;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = controller.storyProviderReady;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FilledButton.icon(
+          key: const Key('providers-continue'),
+          onPressed: ready ? onContinue : null,
+          icon: const Icon(Icons.arrow_forward),
+          label: const Text('Continue'),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          ready
+              ? 'Your story will use ${_nameOf(controller)}.'
+              : 'Save a key for a provider below to continue.',
+          key: const Key('providers-continue-note'),
+        ),
+      ],
+    );
+  }
+
+  static String _nameOf(ProvidersController controller) {
+    final id = controller.storyProvider;
+    return controller.catalog?.provider(id)?.name ??
+        controller.customProviders.where((p) => p.id == id).firstOrNull?.name ??
+        (id == openRouterProviderId ? 'OpenRouter' : id);
   }
 }
 

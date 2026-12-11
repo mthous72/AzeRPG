@@ -8,7 +8,7 @@ import '../../theme/storybook_theme.dart';
 import 'messages.dart';
 
 const _noKeyMessage =
-    'Save an OpenRouter key in OpenRouter settings to choose from its models.';
+    'Save an OpenRouter key on the Providers page to choose from its models.';
 
 /// The model field of the campaign settings: the chosen model with its
 /// prices and a rough cost per turn, and a button that opens a searchable

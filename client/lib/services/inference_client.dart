@@ -108,7 +108,7 @@ class InferenceException implements Exception {
     }
     final (message, code) = switch (status) {
       401 || 403 => (
-          '$provider rejected the key. Check it in $provider settings.',
+          '$provider rejected the key. Check it on the Providers page.',
           'provider_auth'
         ),
       402 => (

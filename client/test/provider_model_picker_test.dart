@@ -211,7 +211,6 @@ void main() {
                   child: const Text('Done'),
                 ),
               ),
-          '/settings': (context) => const Scaffold(body: Text('OR settings')),
         },
         home: ConversationPage(
           campaignId: _campaignId,

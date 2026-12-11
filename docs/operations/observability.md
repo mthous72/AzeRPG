@@ -203,7 +203,7 @@ These names are stable: tests and reports may depend on them.
 
 | Category | Meaning | Usual cause |
 |---|---|---|
-| `provider_key_missing` | No OpenRouter key is saved. Nothing was sent. | The player has not set a key in **OpenRouter settings**. |
+| `provider_key_missing` | No key is saved for the campaign's provider. Nothing was sent. | The player has not saved that provider's key on the **Providers** page. |
 | `provider_auth` | OpenRouter returned 401 or 403. | Missing, wrong or revoked key. |
 | `provider_payment_required` | 402. | No credit left on the key's account. |
 | `provider_rate_limited` | 429, or a 403 or in-stream error that names a rate limit (#448). | Too many requests for the key or model: a free per-minute limit. |
