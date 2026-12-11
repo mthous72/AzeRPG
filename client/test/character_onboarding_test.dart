@@ -91,6 +91,14 @@ void main() {
           : <Map<String, String>>[];
       final client = FakeCharacterStore(
           card: {'character': character, 'diagnostics': diagnostics});
+      if (scenario == 'repair') {
+        // The Save button sits at the bottom of a long form (#401). A tall
+        // view keeps it on screen, so the tap lands without scrolling.
+        tester.view
+          ..physicalSize = const Size(800, 2400)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+      }
       await tester.pumpWidget(MaterialApp(
           home: CharacterSetupPage(
         campaignStore: client,
@@ -105,9 +113,13 @@ void main() {
       if (scenario == 'repair') {
         await tester.enterText(
             find.widgetWithText(TextField, 'Description'), 'Revised');
-        await tester.ensureVisible(find.text('Save changes'));
+        await tester.pump();
+        expect(find.text('Unsaved changes'), findsOneWidget);
         await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();
+        // Only Save changes produces these; Attach would save too (#401).
+        expect(find.text('Changes saved'), findsOneWidget);
+        expect(find.text('Repair status: repaired'), findsOneWidget);
       }
       await tester.ensureVisible(find.text('Attach character'));
       await tester.tap(find.text('Attach character'));
