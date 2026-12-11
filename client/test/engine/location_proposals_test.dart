@@ -1,6 +1,7 @@
 // Turns propose new and updated places (#346, ADR-011): the engine matches
 // each proposal to a known place, checks it against the map, lays new
 // places out and keeps the good ones. The prompt lists the places.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -109,8 +110,14 @@ void main() {
         locate({'name': 'Cellar', 'kind': 'room', 'building_type': 'inn'}),
       ]);
 
-      expect(changes.created.single.buildingType, BuildingType.tavern);
-      expect(problems(changes), ['not a valid change']);
+      final [anchor, cellar] = changes.created;
+      expect(anchor.buildingType, BuildingType.tavern);
+      // The cellar is kept as a room, without the building type (#407).
+      expect(cellar.kind, LocationKind.room);
+      expect(cellar.buildingType, isNull);
+      expect(changes.rejected, isEmpty);
+      expect([for (final part in changes.dropped) part.problem],
+          ['only a building has a building type']);
       expect(changes.summaries, ['New place: The Rusty Anchor']);
     });
 
@@ -459,16 +466,28 @@ void main() {
           'parent': 'Zzq Nowhere',
           'links': [link('Zzq Elsewhere')],
         }),
-        locate({'name': 'Zzq Hall', 'kind': 'zzq'}),
+        // Before the third place, so the cap does not refuse it first.
         locate({'name': ''}),
+        locate({'name': 'Zzq Hall', 'kind': 'zzq'}),
         locate({'name': 'Zzq Gate', 'links': 'zzq'}),
       ], existing: [
         place(village, 'Saltmarsh', aliases: ['Zzq Saltmarsh']),
       ]);
 
-      expect(changes.appliedIds, hasLength(1));
-      expect(changes.rejected, hasLength(4));
-      expect(changes.dropped, hasLength(3));
+      // The stray field and the unknown kind are left out, and their places
+      // kept (#407).
+      expect([for (final place in changes.created) place.name],
+          ['Zzq Keep', 'Zzq Tower', 'Zzq Hall']);
+      expect(problems(changes), ['it names no place', 'more than 3 in a turn']);
+      expect([
+        for (final part in changes.dropped) part.part
+      ], [
+        LocationPart.field,
+        LocationPart.alias,
+        LocationPart.parent,
+        LocationPart.link,
+        LocationPart.value,
+      ]);
       for (final problem in [
         ...problems(changes),
         for (final part in changes.dropped) part.problem,
@@ -507,6 +526,254 @@ void main() {
 
       expect(changes.summaries,
           ['New place: Saltmarsh', 'Place revealed: The Rusty Anchor']);
+    });
+  });
+
+  group('a loose proposal (#407)', () {
+    test('reads enum values in another case or spelling', () {
+      final changes = apply([
+        locate({
+          'name': 'Saltmarsh',
+          'kind': 'Settlement',
+          'visibility': 'Player',
+          'discovery': 'heard of',
+        }),
+      ]);
+
+      final created = changes.created.single;
+      expect(created.kind, LocationKind.settlement);
+      expect(created.visibility, Visibility.player);
+      expect(created.discovery, LocationDiscovery.heardOf);
+      expect(changes.dropped, isEmpty);
+      expect(changes.repairs, {LocationRepair.valueCaseFixed});
+    });
+
+    test('ignores blank, null and placeholder fields', () {
+      final changes = apply([
+        locate({
+          'name': 'The Rusty Anchor',
+          'aliases': null,
+          'kind': '',
+          'building_type': '',
+          'description': null,
+          'parent': '',
+          'links': 'none',
+          'visibility': null,
+          'discovery': 'N/A',
+        }),
+      ]);
+
+      final created = changes.created.single;
+      expect(created.kind, LocationKind.other);
+      expect(created.buildingType, isNull);
+      expect(created.visibility, Visibility.director);
+      expect(created.discovery, LocationDiscovery.heardOf);
+      expect(created.parentId, isNull);
+      expect(changes.dropped, isEmpty);
+      expect(changes.repairs, {LocationRepair.blankValueIgnored});
+    });
+
+    test('makes a place with a building type and no kind a building', () {
+      final changes = apply([
+        locate({'name': 'The Rusty Anchor', 'building_type': 'tavern'}),
+      ]);
+
+      final created = changes.created.single;
+      expect(created.kind, LocationKind.building);
+      expect(created.buildingType, BuildingType.tavern);
+      expect(changes.repairs, {LocationRepair.kindFromBuildingType});
+    });
+
+    test('drops a kind the engine does not know, and the place is other', () {
+      final changes = apply([
+        locate({'name': 'Saltmarsh', 'kind': 'town'}),
+      ]);
+
+      expect(changes.created.single.kind, LocationKind.other);
+      final dropped = changes.dropped.single;
+      expect(dropped.part, LocationPart.value);
+      expect(dropped.problem, 'kind is not one the engine knows');
+    });
+
+    test('reads a single alias', () {
+      final changes = apply([
+        locate({'name': 'The Rusty Anchor', 'aliases': 'the tavern'}),
+      ]);
+
+      expect(changes.created.single.aliases, ['the tavern']);
+      expect(changes.repairs, {LocationRepair.aliasesWrapped});
+    });
+
+    test('reads a single link, and compass words in other forms', () {
+      for (final (way, expected) in [
+        ('north-east', CompassDirection.northEast),
+        ('NE', CompassDirection.northEast),
+        ('northeast', CompassDirection.northEast),
+        ('South West', CompassDirection.southWest),
+      ]) {
+        final changes = apply([
+          locate({
+            'name': 'The Mill',
+            'links': {'to': 'Saltmarsh', 'direction': way, 'distance': 'Near'},
+          }),
+        ], existing: [
+          place(village, 'Saltmarsh')
+        ]);
+
+        final held = changes.created.single.links.single;
+        expect(held.to, village, reason: way);
+        expect(held.direction, expected, reason: way);
+        expect(held.distance, LinkDistance.near, reason: way);
+        expect(changes.dropped, isEmpty, reason: way);
+        expect(changes.repairs,
+            {LocationRepair.linksWrapped, LocationRepair.valueCaseFixed},
+            reason: way);
+      }
+    });
+
+    test('keeps a link without a distance it does not know', () {
+      final changes = apply([
+        locate({
+          'name': 'The Mill',
+          'links': [
+            {'to': 'Saltmarsh', 'direction': 'north', 'distance': 'close'},
+          ],
+        }),
+      ], existing: [
+        place(village, 'Saltmarsh')
+      ]);
+
+      final held = changes.created.single.links.single;
+      expect(held.direction, CompassDirection.north);
+      expect(held.distance, isNull);
+      final dropped = changes.dropped.single;
+      expect(dropped.part, LocationPart.link);
+      expect(dropped.problem, 'its distance is not one the engine knows');
+    });
+
+    test('ignores a reason inside updates', () {
+      final changes = apply([
+        locate({'name': 'The Mill', 'reason': 'Ari saw it.'}),
+      ]);
+
+      expect(changes.created.single.name, 'The Mill');
+      expect(changes.dropped, isEmpty);
+      expect(changes.repairs, {LocationRepair.reasonInUpdatesIgnored});
+    });
+
+    test('drops a field a place does not have, and keeps the place', () {
+      final changes = apply([
+        locate({'name': 'The Ferry', 'owner': 'Edrin'}),
+      ]);
+
+      expect(changes.created.single.name, 'The Ferry');
+      final dropped = changes.dropped.single;
+      expect(dropped.part, LocationPart.field);
+      expect(dropped.problem, 'a place has no such field');
+    });
+
+    test('reads a field name in camel case', () {
+      final changes = apply([
+        locate({
+          'name': 'The Rusty Anchor',
+          'kind': 'building',
+          'buildingType': 'inn',
+        }),
+      ]);
+
+      expect(changes.created.single.buildingType, BuildingType.inn);
+      expect(changes.repairs, {LocationRepair.keyFixed});
+    });
+
+    test('records only repairs it lists', () {
+      final changes = apply([
+        locate({
+          'Name': 'The Rusty Anchor',
+          'Kind': 'Building',
+          'building-type': 'Tavern',
+          'aliases': 'the tavern',
+          'parent': '',
+          'links': {'to': 'Saltmarsh', 'direction': 'NE', 'way': 'road'},
+          'reason': 'x',
+        }),
+        locate({'name': 'Cellar', 'building_type': 'inn'}),
+      ], existing: [
+        place(village, 'Saltmarsh')
+      ]);
+
+      expect(changes.rejected, isEmpty);
+      expect(changes.repairs, isNotEmpty);
+      expect(locationRepairs, containsAll(changes.repairs));
+      expect(changes.repairs, {
+        LocationRepair.keyFixed,
+        LocationRepair.reasonInUpdatesIgnored,
+        LocationRepair.blankValueIgnored,
+        LocationRepair.valueCaseFixed,
+        LocationRepair.kindFromBuildingType,
+        LocationRepair.aliasesWrapped,
+        LocationRepair.linksWrapped,
+      });
+    });
+
+    test('still creates a hidden place hidden', () {
+      final changes = apply([
+        locate({'name': 'The Vault', 'visibility': 'Director'}),
+      ]);
+
+      expect(changes.created.single.playerVisible, isFalse);
+      expect(changes.summaries, isEmpty);
+    });
+
+    test('never reveals a place for a visibility it does not know', () {
+      final changes = apply([
+        locate({'name': 'The Vault', 'visibility': 'everyone'}),
+        locate({
+          'name': 'The Rusty Anchor',
+          'visibility': 'everyone',
+          'description': 'Smoky.',
+        }),
+      ], existing: [
+        place(anchor, 'The Rusty Anchor', visibility: Visibility.director),
+      ]);
+
+      expect(changes.created.single.playerVisible, isFalse);
+      expect(changes.updated.single.playerVisible, isFalse);
+      expect(changes.revealedIds, isEmpty);
+      expect(changes.summaries, isEmpty);
+      expect({for (final part in changes.dropped) part.problem},
+          {'visibility is not one the engine knows'});
+    });
+  });
+
+  group('the contracts', () {
+    /// The example object in [contract], with each `"<...>"` placeholder
+    /// as `"x"`.
+    Object? example(String contract) {
+      final start = contract.indexOf('{');
+      final end = balancedObjectEnd(contract, start)!;
+      final object = contract
+          .substring(start, end)
+          .replaceAll(RegExp(r'"<[^"]*>"'), '"x"');
+      return jsonDecode(object);
+    }
+
+    test('give their examples as valid JSON', () {
+      for (final contract in [locationContract, moveContract]) {
+        expect(example(contract), isA<Map<String, dynamic>>(),
+            reason: contract);
+      }
+    });
+
+    test('a placeholder copied as written is left out as a value', () {
+      final changes = apply([
+        locate({
+          'name': 'The Rusty Anchor',
+          'kind': '<region, settlement, building, room, wilderness or other>',
+        }),
+      ]);
+
+      expect(changes.created.single.kind, LocationKind.other);
+      expect(changes.dropped.single.part, LocationPart.value);
     });
   });
 

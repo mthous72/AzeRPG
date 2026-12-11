@@ -336,6 +336,37 @@ void main() {
           isFalse);
     });
 
+    test('a reply already read is used as it is given (#407)', () {
+      final built = buildTurn(
+        campaign: campaign(),
+        playerInput: 'look',
+        raw: 'Sure! {"narration":"x","proposals":[{"type":"move"}]}',
+        shown: 'x',
+        parsed: (
+          narration: 'x',
+          proposals: [
+            {
+              'type': 'move',
+              'updates': {'name': 'The Mill'}
+            },
+          ],
+        ),
+      );
+      expect(built.narration, 'x');
+      expect(built.proposedUpdates.single.payload, {'name': 'The Mill'});
+
+      expect(
+          () => buildTurn(
+                campaign: campaign(),
+                playerInput: 'look',
+                raw: '{"narration":"x"}',
+                shown: 'y',
+                parsed: (narration: 'x', proposals: const []),
+              ),
+          throwsA(isA<TurnGenerationError>()
+              .having((error) => error.code, 'code', invalidOutput)));
+    });
+
     test('a new turn gets an ID when none is given', () {
       final built = buildTurn(
           campaign: campaign(), playerInput: 'look', raw: 'ok', shown: 'ok');

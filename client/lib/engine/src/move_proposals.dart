@@ -22,6 +22,23 @@ const moveContract = 'When the scene moves to another place, add a proposal: '
     'Name a known place, or one this turn proposes. Propose at most one move a turn: '
     'the place the turn ends at.';
 
+/// Repair words for [MoveChanges.repairs]: what a turn's move proposals
+/// needed to be read (#407). Never model text.
+abstract final class MoveRepair {
+  /// The place was under `place`, `location`, `destination` or `to`.
+  static const nameKeyFixed = 'move_name_key_fixed';
+
+  /// Fields a move does not have were ignored.
+  static const fieldsIgnored = 'move_fields_ignored';
+}
+
+/// Every [MoveRepair] word.
+const moveRepairs = {MoveRepair.nameKeyFixed, MoveRepair.fieldsIgnored};
+
+/// The fields a move may name its place under when it has no `name`, in
+/// the order they are tried.
+const _nameKeys = ['place', 'location', 'destination', 'to'];
+
 /// What a turn's move proposals did.
 class MoveChanges {
   const MoveChanges({
@@ -31,6 +48,7 @@ class MoveChanges {
     this.appliedIds = const [],
     this.rejected = const [],
     this.map,
+    this.repairs = const {},
   });
 
   /// The current place after the turn, or null when there is none.
@@ -53,6 +71,9 @@ class MoveChanges {
   /// The places after the move.
   final LocationMap? map;
 
+  /// The [MoveRepair] words for what the proposals needed (#407).
+  final Set<String> repairs;
+
   /// Whether the turn changed the current place.
   bool get moved => placeId != null && placeId != previousId;
 
@@ -71,10 +92,12 @@ class MoveChanges {
 /// turn's location proposals). [currentId] is the place the last turn
 /// ended at; it is dropped when [map] no longer has it.
 ///
-/// A move names a known place by name or alias and has no other field.
-/// One that names no known place, or has another field, is rejected. When
-/// several are good the last one wins, as the place the turn ended at, and
-/// the earlier ones are rejected. The place moved to is made player-visible
+/// A move names a known place by name or alias. When it has no `name`, the
+/// first text among `place`, `location`, `destination` and `to` is its name
+/// (#407); other fields are ignored. One that names no known place is
+/// rejected, so a move never makes up a place. When several are good the
+/// last one wins, as the place the turn ended at, and the earlier ones are
+/// rejected. The place moved to is made player-visible
 /// and visited. A move to the current place is applied too: it changes
 /// nothing more than that.
 ///
@@ -93,16 +116,26 @@ MoveChanges applyMoveProposals(
       if (proposal.type == moveProposal) proposal,
   ];
   final rejected = <RejectedLocationProposal>[];
+  final repairs = <String>{};
   TurnProposal? chosen;
   Location? target;
   for (final proposal in proposals) {
     final payload = proposal.payload;
-    if (!payload.keys.every((key) => key == 'name')) {
-      rejected.add(
-          RejectedLocationProposal(proposal, 'it has fields a move does not'));
-      continue;
+    var name = payload['name'];
+    var nameKey = 'name';
+    if (name == null) {
+      for (final key in _nameKeys) {
+        if (payload[key] case final String value) {
+          name = value;
+          nameKey = key;
+          repairs.add(MoveRepair.nameKeyFixed);
+          break;
+        }
+      }
     }
-    final name = payload['name'];
+    if (payload.keys.any((key) => key != 'name' && key != nameKey)) {
+      repairs.add(MoveRepair.fieldsIgnored);
+    }
     if (name is! String || pyStrip(name).isEmpty) {
       rejected.add(RejectedLocationProposal(proposal, 'it names no place'));
       continue;
@@ -126,6 +159,7 @@ MoveChanges applyMoveProposals(
       previousId: previousId,
       rejected: rejected,
       map: map,
+      repairs: repairs,
     );
   }
 
@@ -136,6 +170,7 @@ MoveChanges applyMoveProposals(
       appliedIds: [chosen.id],
       rejected: rejected,
       map: map,
+      repairs: repairs,
     );
   }
   try {
@@ -156,6 +191,7 @@ MoveChanges applyMoveProposals(
       appliedIds: [chosen.id],
       rejected: rejected,
       map: next,
+      repairs: repairs,
     );
   } on EngineValueError {
     // LocationMapError is one.
@@ -167,6 +203,7 @@ MoveChanges applyMoveProposals(
         RejectedLocationProposal(chosen, 'not a valid move'),
       ],
       map: map,
+      repairs: repairs,
     );
   }
 }

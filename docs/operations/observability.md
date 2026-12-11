@@ -34,10 +34,22 @@ One per turn, in both provider modes, logged when the turn ends.
 | `places_created` | How many places the turn's location proposals created. Always 0 in offline mode. |
 | `places_updated` | How many known places the turn changed, revealed ones included. Always 0 in offline mode. |
 | `location_proposals_rejected` | How many of the model's location proposals the engine refused. The turn is saved all the same. |
-| `location_parts_dropped` | How many parts of applied location proposals the engine left out: an alias another place has, or a parent or link it could not use. |
+| `location_parts_dropped` | How many parts of applied location proposals the engine left out: an alias another place has, a parent or link it could not use, or a field or value it does not know. |
 | `location_contradictions` | How many proposed links pointed another way than the map's. The map is kept. |
 | `moved` | `true` when the turn changed the campaign's current place. Always `false` in offline mode. |
 | `move_proposals_rejected` | How many of the model's move proposals the engine refused. The turn is saved all the same. |
+| `reply_format` | Where the reply's JSON was: `structured` (the reply was the JSON object), `structured_after_text` (text came before it and was hidden from the player) or `plain` (no JSON object, so no proposals). Offline turns are `structured`. Empty for a replayed turn. |
+| `reply_repairs` | What the reply needed to be read, comma-joined, or empty: see [Repair words](#repair-words). |
+| `reply_problem` | Why the reply could not be read, or empty: `not_json` (the object does not decode), `cut_off` (it never closes), `no_narration` (no narration text), `proposals_not_a_list` or `proposal_not_an_object`. The turn then fails with `model_invalid_output`. |
+| `proposals_read` | How many proposals the reply held, of any type. |
+| `location_proposals_read` | How many of them were location proposals. |
+| `move_proposals_read` | How many of them were move proposals. |
+| `unknown_proposal_types` | Proposal types the engine does not know, as short lower-case words (anything else is `other`), at most five, comma-joined. Empty when there were none. |
+| `location_rejection_reasons` | Why location proposals were refused: the engine's fixed words, joined with `; `, such as `it names no place`. Never the model's text. |
+| `location_drop_reasons` | Why parts of applied location proposals were left out, the same way, such as `kind is not one the engine knows`. |
+| `location_repairs` | What the location proposals needed to be read, comma-joined: see [Repair words](#repair-words). |
+| `move_rejection_reasons` | Why move proposals were refused, the same way, such as `no known place has that name`. |
+| `move_repairs` | What the move proposals needed to be read, comma-joined: see [Repair words](#repair-words). |
 | `check_rolled` | `true` when a narrative check was rolled for the turn. Always `false` in offline mode. |
 | `check_decision_unreadable` | `true` when the model's answer on whether a check is needed could not be read. The turn is then played without a check. |
 | `mechanical_applied` | How many hit point and condition changes the engine applied. Always 0 in offline mode. |
@@ -45,6 +57,54 @@ One per turn, in both provider modes, logged when the turn ends.
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (the primary NPC card's greeting, no model call), `generated` (direct mode) or `template` (offline mode). Kept on replay. |
+
+The place and reply fields hold counts and fixed words only: a place's name may come from the model, so it is never logged, and neither is the narration.
+
+### Why did a turn add no places?
+
+Read the turn's `turn_stream` fields in this order (#407):
+
+1. `reply_format: plain` means the model did not reply in JSON, so the turn had no proposals.
+2. `location_proposals_read: 0` with `proposals_read` above 0 means it proposed other things. `unknown_proposal_types` shows any types the engine does not know.
+3. `location_proposals_rejected` above 0 means the proposals were refused, and `location_rejection_reasons` says why. `location_drop_reasons` says which parts of applied ones were left out.
+
+A `reply_problem` means the reply could not be read at all, and the turn failed.
+
+### Repair words
+
+The engine reads replies from less exact models where it can do so without guessing (#407), and records what it fixed.
+
+`reply_repairs`:
+
+| Word | Meaning |
+|---|---|
+| `text_before_removed` | Text before the JSON object was hidden from the player. |
+| `text_after_removed` | Text after the JSON object was ignored. |
+| `proposals_key_case` | The proposals were under a key such as `Proposals`. |
+| `proposals_wrapped` | A single proposal object was read as a list of one. |
+| `proposals_null` | A `null` proposals value was read as none. |
+| `proposal_type_normalized` | A location or move type was spelled another way, such as `Location`, `place` or `MOVE`. |
+| `proposal_fields_moved` | A location or move proposal had its fields beside `type`, or a move gave its place as the whole `updates`. |
+| `reason_dropped` | A location or move `reason` that was not text was left out, or a long one was cut. |
+
+`location_repairs`:
+
+| Word | Meaning |
+|---|---|
+| `key_fixed` | A field name was spelled another way, such as `buildingType`, or a link had fields a link does not. |
+| `reason_in_updates_ignored` | A `reason`, `type` or `id` inside `updates` was ignored. |
+| `blank_value_ignored` | A blank, `null` or placeholder value such as `none` was ignored. |
+| `value_case_fixed` | A value was spelled another way, such as `Settlement`, `heard of` or `NE`. |
+| `kind_from_building_type` | A building type with no kind made the place a building. |
+| `aliases_wrapped` | A single alias was read as a list of one. |
+| `links_wrapped` | A single link was read as a list of one. |
+
+`move_repairs`:
+
+| Word | Meaning |
+|---|---|
+| `move_name_key_fixed` | The place was under `place`, `location`, `destination` or `to`. |
+| `move_fields_ignored` | Fields a move does not have were ignored. |
 
 ## `campaign_model_changed`
 

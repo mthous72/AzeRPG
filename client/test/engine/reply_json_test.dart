@@ -71,6 +71,16 @@ void main() {
     expect(readReplyObject('$noise $object', maxStarts: 4)['n'], 2);
   });
 
+  test('balancedObjectEnd finds the closing brace, or null when cut off', () {
+    const nested = '{"a": {"b": [1, {"c": 2}]}}';
+    expect(balancedObjectEnd('x $nested y', 2), 2 + nested.length);
+
+    const braceInString = r'{"t": "a } b \" {"} tail';
+    expect(balancedObjectEnd(braceInString, 0), braceInString.indexOf(' tail'));
+
+    expect(balancedObjectEnd('{"a": {"b": 1}', 0), isNull);
+  });
+
   group('refused', () {
     for (final (name, raw) in [
       ('no object', 'Here is your outline!'),
