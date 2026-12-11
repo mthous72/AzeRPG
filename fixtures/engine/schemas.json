@@ -1020,7 +1020,7 @@
    },
    {
     "name": "act_count",
-    "type": "int[ge=1,le=6]",
+    "type": "int[ge=1,le=3]",
     "default": 1
    },
    {
@@ -1056,7 +1056,7 @@
    },
    {
     "name": "act_count",
-    "type": "int[ge=1,le=6]",
+    "type": "int[ge=1,le=3]",
     "default": 1
    },
    {

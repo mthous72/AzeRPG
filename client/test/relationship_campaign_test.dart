@@ -78,16 +78,17 @@ void main() {
   group('the template arc', () {
     test('runs from meeting to resolution across the beats asked for', () {
       final draft = const RelationshipOutlineProvider()
-          .build(request(acts: 5, scenes: 1, beats: 2));
+          .build(request(acts: 1, scenes: 5, beats: 2));
+      // At most 3 acts may be asked for (#410).
+      final threeActs = const RelationshipOutlineProvider()
+          .build(request(acts: maxOutlineActs, scenes: 1, beats: 2));
 
       expect([
-        for (final act in draft.acts) act.title
+        for (final act in threeActs.acts) act.title
       ], [
         'Act 1: Meeting',
         'Act 2: Growing trust',
-        'Act 3: A test',
-        'Act 4: A turning point',
-        'Act 5: Resolution',
+        'Act 3: Resolution',
       ]);
       expect([
         for (final beat in draft.beats) beat.title

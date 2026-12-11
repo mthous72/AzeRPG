@@ -20,6 +20,10 @@ const playerInputMaxLength = 10000;
 const journalTitleMaxLength = 200;
 const journalSummaryMaxLength = 2000;
 
+/// The most acts an outline request may ask for (#410). Outlines saved
+/// with more still load and play: `OutlineDraft` has no upper limit.
+const maxOutlineActs = 3;
+
 /// The model settings used when neither the campaign nor the app sets them.
 const defaultModel = 'openai/gpt-4o-mini';
 const defaultTemperature = 0.7;
@@ -855,7 +859,7 @@ class PacingSuggestion extends EngineModel {
 List<Field> _outlineParameters() => [
       _required('mode', const EnumType(OutlineMode.values)),
       _required('brief', const StrType(min: 1, max: 10000)),
-      _optional('act_count', const IntType(ge: 1, le: 6), 1),
+      _optional('act_count', const IntType(ge: 1, le: maxOutlineActs), 1),
       _optional('scenes_per_act', const IntType(ge: 1, le: 8), 2),
       _optional('beats_per_scene', const IntType(ge: 1, le: 12), 3),
       _list('constraints', _text),
