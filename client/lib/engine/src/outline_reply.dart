@@ -5,6 +5,8 @@
 /// here), so this has no parity fixtures.
 library;
 
+import 'dart:convert';
+
 import 'campaign_type.dart';
 import 'content_limits.dart';
 import 'errors.dart';
@@ -31,7 +33,7 @@ const outlineOutputContract =
     '      {"label": "<short name>", "player_summary": "<what the player may be told>", '
     '"director_notes": "<director-only guidance>"}]}]}]}],\n'
     ' "generation_notes": ["<optional note about the outline>"]}\n'
-    'Give exactly the number of acts, scenes per act and beats per scene asked for.\n'
+    'Give exactly the acts, scenes per act and beats per scene asked for in this message.\n'
     'Every title and objective must be specific to this campaign and its brief.\n'
     'The player can read "player_summary". The player never sees "director_notes": '
     'put secrets, twists and plans there, and never repeat them in a "player_summary".\n'
@@ -91,13 +93,128 @@ String outlineSystemPrompt(Campaign campaign,
       : '$instructions\n\n[safety]\n$safety';
 }
 
-/// A rough upper bound on the tokens an outline for [request] needs, so a
-/// large outline is not cut off at a turn's output limit.
-int outlineOutputTokens(OutlineParameters request) {
-  final scenes = request.actCount * request.scenesPerAct;
-  final beats = scenes * request.beatsPerScene;
-  final estimate = 400 + request.actCount * 80 + scenes * 160 + beats * 220;
-  return estimate > 32768 ? 32768 : estimate;
+/// The output tokens each act of a model's outline may use (#412). An
+/// outline is written one act at a time, so each request gets this much
+/// room whatever the outline's size or the campaign's limit for a turn.
+const outlineActOutputTokens = 10000;
+
+/// The user message asking for act [act] (from 1) of [request]'s outline:
+/// [prompt] (see `OutlineGenerator.buildPrompt`), then what this reply
+/// holds, then the acts already [written], so the model continues them and
+/// reuses their places' names (#412).
+String outlineActPrompt(String prompt, OutlineParameters request, int act,
+    List<GeneratedOutline> written) {
+  final total = request.actCount;
+  final buffer = StringBuffer(prompt)
+    ..write('\n\nThe outline is written one act at a time. Write act $act of '
+        '$total now: reply with {"acts": [...]} holding only that act, with '
+        '${request.scenesPerAct} scenes of ${request.beatsPerScene} beats each.');
+  if (written.isNotEmpty) {
+    buffer
+      ..write('\nThe acts already written follow. Continue the story from '
+          'them and do not repeat them. A scene at a place they name gives '
+          'that place\'s name.\n')
+      ..write(outlineActsText(written));
+  }
+  if (act == total && total > 1) {
+    buffer.write('\nThis is the last act: bring the campaign to its end.');
+  }
+  return buffer.toString();
+}
+
+/// The acts already [written], as compact JSON in the contract's shape
+/// (#412): titles, purposes, objectives, notes, player summaries and each
+/// scene's place name and kind. IDs, links, statuses, possible outcomes
+/// and place descriptions are left out.
+String outlineActsText(List<GeneratedOutline> written) {
+  final acts = <Map<String, Object?>>[];
+  for (final part in written) {
+    final draft = part.draft;
+    final scenes = {for (final scene in draft.scenes) scene.id: scene};
+    final beats = {for (final beat in draft.beats) beat.id: beat};
+    for (final act in draft.acts) {
+      acts.add({
+        'title': act.title,
+        'purpose': act.purpose,
+        'scenes': [
+          for (final sceneId in act.sceneIds)
+            if (scenes[sceneId] case final scene?)
+              {
+                'title': scene.title,
+                'objective': scene.objective,
+                'director_notes': scene.directorNotes,
+                if (_placeSummary(part.scenePlaces[scene.id]) case final place?)
+                  'location': place,
+                'beats': [
+                  for (final beatId in scene.beatIds)
+                    if (beats[beatId] case final beat?)
+                      {
+                        'title': beat.title,
+                        'objective': beat.objective,
+                        'player_summary': beat.playerSummary,
+                        'director_notes': beat.directorNotes,
+                      },
+                ],
+              },
+        ],
+      });
+    }
+  }
+  return jsonEncode({'acts': acts});
+}
+
+/// A scene's [place] as shown to the model in a later act: its name, and
+/// its kind when it has one. Null when it has no name.
+Map<String, Object?>? _placeSummary(Map<String, dynamic>? place) {
+  final name = place?['name'];
+  if (name is! String || pyStrip(name).isEmpty) return null;
+  final kind = place?['kind'];
+  return {
+    'name': name,
+    if (kind is String && pyStrip(kind).isNotEmpty) 'kind': kind,
+  };
+}
+
+/// One outline for [request] from [parts], each a one-act outline read
+/// with [readOutlineReply], in act order (#412). Acts, scenes, beats and
+/// generation notes keep their order; the scenes' places and the repairs
+/// are combined.
+GeneratedOutline mergeOutlineActs(
+    List<GeneratedOutline> parts, OutlineRequest request,
+    {EngineEnv env = const EngineEnv()}) {
+  final campaignId = request.campaignId;
+  if (campaignId == null) {
+    throw const InvalidInputError('campaign id is required');
+  }
+  try {
+    final draft = OutlineDraft.validate({
+      'campaign_id': campaignId,
+      'version': 1,
+      'mode': request.mode,
+      'brief': request.brief,
+      'acts': [
+        for (final part in parts)
+          for (final act in part.draft.acts) act.json
+      ],
+      'scenes': [
+        for (final part in parts)
+          for (final scene in part.draft.scenes) scene.json
+      ],
+      'beats': [
+        for (final part in parts)
+          for (final beat in part.draft.beats) beat.json
+      ],
+      'generation_notes': [
+        for (final part in parts) ...part.draft.generationNotes
+      ],
+    }, env);
+    return GeneratedOutline(draft,
+        scenePlaces: {for (final part in parts) ...part.scenePlaces},
+        repairs: {for (final part in parts) ...part.repairs});
+  } on ValidationError catch (error) {
+    throw OutlineReplyError('${error.model} has a field that is missing or '
+        'not acceptable: ${error.issues.first.loc.join('.')}');
+  }
 }
 
 /// Every repair [readOutlineReply] may make to a model's reply, as recorded
@@ -420,17 +537,36 @@ void _checkNoLeak(Object? notes, Object? summary, String where) {
   }
 }
 
-/// Writes outlines with a model: sends the prompt through [complete] and
-/// reads the reply with [readOutlineReply].
-class ModelOutlineProvider implements OutlineProvider {
-  const ModelOutlineProvider(this.complete, {this.env = const EngineEnv()});
+/// Called before act [act] of [total] is asked for (#412).
+typedef OutlineActProgress = void Function(int act, int total);
 
-  /// Sends an outline prompt to the model and returns its whole reply.
+/// Writes outlines with a model, one act at a time (#412): each act is one
+/// prompt sent through [complete] (see [outlineActPrompt]) and read with
+/// [readOutlineReply]; the acts are merged with [mergeOutlineActs]. Any
+/// act that fails fails the outline.
+class ModelOutlineProvider implements OutlineProvider {
+  const ModelOutlineProvider(this.complete,
+      {this.env = const EngineEnv(), this.onAct});
+
+  /// Sends one act's prompt to the model and returns its whole reply.
+  /// [request] asks for one act.
   final Future<String> Function(String prompt, OutlineRequest request) complete;
   final EngineEnv env;
 
+  /// Called before each act is asked for.
+  final OutlineActProgress? onAct;
+
   @override
   Future<GeneratedOutline> generate(
-          String prompt, OutlineRequest request) async =>
-      readOutlineReply(await complete(prompt, request), request, env: env);
+      String prompt, OutlineRequest request) async {
+    final one = request.copyWith({'act_count': 1});
+    final written = <GeneratedOutline>[];
+    for (var act = 1; act <= request.actCount; act++) {
+      onAct?.call(act, request.actCount);
+      final raw =
+          await complete(outlineActPrompt(prompt, request, act, written), one);
+      written.add(readOutlineReply(raw, one, env: env));
+    }
+    return mergeOutlineActs(written, request, env: env);
+  }
 }

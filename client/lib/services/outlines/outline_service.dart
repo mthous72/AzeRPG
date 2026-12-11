@@ -132,13 +132,20 @@ class OutlineService {
   /// be reached, or its reply is not a usable outline
   /// (`outline_invalid_reply`): asking again can succeed.
   ///
+  /// In direct mode the model writes the outline one act at a time
+  /// (#412), each act with up to `outlineActOutputTokens` output tokens and
+  /// the acts already written; [onProgress] is called before each act. A
+  /// failure in any act saves nothing.
+  ///
   /// Logs one `outline_generated` event (#408).
   Future<OutlineDraft> generate(
-      String campaignId, Map<String, dynamic> parameters) async {
+      String campaignId, Map<String, dynamic> parameters,
+      {OutlineActProgress? onProgress}) async {
     final watch = Stopwatch()..start();
     final fields = <String, Object?>{};
     try {
-      final draft = await _generate(campaignId, parameters, fields);
+      final draft = await _generate(campaignId, parameters, fields,
+          onProgress: onProgress);
       _logGenerated(fields, watch, outcome: 'ok');
       return draft;
     } on OutlineException catch (error) {
@@ -153,7 +160,8 @@ class OutlineService {
   }
 
   Future<OutlineDraft> _generate(String campaignId,
-      Map<String, dynamic> parameters, Map<String, Object?> fields) async {
+      Map<String, dynamic> parameters, Map<String, Object?> fields,
+      {OutlineActProgress? onProgress}) async {
     fields['provider_mode'] = mode.name;
     final campaign = await _campaign(campaignId);
     final OutlineRequest request;
@@ -195,9 +203,18 @@ class OutlineService {
           ? await _readCast(row)
           : const <OutlineCastCard>[];
       if (mode == ProviderMode.direct) fields['cast_cards'] = cast.length;
+      void onAct(int act, int total) {
+        fields['acts_written'] = act - 1;
+        onProgress?.call(act, total);
+      }
+
       generated = await OutlineGenerator(_provider(campaign, relationship,
-              limits, outlinePlacesText(map), outlineCastText(cast)))
+              limits, outlinePlacesText(map), outlineCastText(cast),
+              onAct: onAct))
           .generate(campaign, request);
+      if (mode == ProviderMode.direct) {
+        fields['acts_written'] = request.actCount;
+      }
     } on OutlineReplyError catch (error) {
       fields['problem'] = error.problem;
       throw OutlineException(error.message, code: error.code);
@@ -258,6 +275,7 @@ class OutlineService {
         'act_count': fields['act_count'],
         'scenes_per_act': fields['scenes_per_act'],
         'beats_per_scene': fields['beats_per_scene'],
+        'acts_written': fields['acts_written'],
         'repairs': fields['repairs'],
         'places_named': fields['places_named'],
         'cast_cards': fields['cast_cards'],
@@ -647,9 +665,11 @@ class OutlineService {
   /// [contentLimits] (see `contentLimitsText`) goes in the outline
   /// prompt's safety part, [places] (see `outlinePlacesText`) before it,
   /// and [cast] (see `outlineCastText`) after the places. Only a model is
-  /// told them.
+  /// told them. In direct mode [onAct] is called before each act is asked
+  /// for (#412).
   OutlineProvider _provider(Campaign campaign, bool relationship,
-      String contentLimits, String places, String cast) {
+      String contentLimits, String places, String cast,
+      {OutlineActProgress? onAct}) {
     if (mode != ProviderMode.direct) {
       return relationship
           ? RelationshipOutlineProvider(env: env)
@@ -668,10 +688,9 @@ class OutlineService {
         maxOutputTokens: openRouter.maxOutputTokens,
       ),
     );
-    return ModelOutlineProvider((prompt, request) async {
-      // An outline is far longer than a turn, so it gets the room its size
-      // needs even when the campaign's limit for a turn is lower.
-      final needed = outlineOutputTokens(request);
+    return ModelOutlineProvider((prompt, _) async {
+      // Each act of an outline gets `outlineActOutputTokens` (#412),
+      // whatever the campaign's limit for a turn.
       // Streamed, so a long reply is held to the idle timeout, not to the
       // timeout of one whole request, and a cut-off reply is reported.
       final reply = StringBuffer();
@@ -689,13 +708,11 @@ class OutlineService {
         ],
         model: settings.model,
         temperature: settings.temperature,
-        maxOutputTokens: settings.maxOutputTokens > needed
-            ? settings.maxOutputTokens
-            : needed,
+        maxOutputTokens: outlineActOutputTokens,
       )) {
         reply.write(chunk);
       }
       return reply.toString();
-    }, env: env);
+    }, env: env, onAct: onAct);
   }
 }

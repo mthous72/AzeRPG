@@ -85,6 +85,45 @@ String placedReply(List<Object?> locations) => jsonEncode({
       ],
     });
 
+/// A one-act reply titled `Act [act] title`, with a scene for each of
+/// [locations] (its `location` left out for `#none`) and one beat each
+/// (#412).
+String actReply(int act, {List<Object?> locations = const [#none]}) =>
+    jsonEncode({
+      'acts': [
+        {
+          'title': 'Act $act title',
+          'purpose': 'Part $act of the journey.',
+          'scenes': [
+            for (final (i, location) in locations.indexed)
+              {
+                'title': 'Scene $act.${i + 1}',
+                'objective': 'Get past the gate.',
+                'director_notes': 'The gate closes at dusk.',
+                if (location != #none) 'location': location,
+                'beats': [
+                  {
+                    'title': 'Offer $act.${i + 1}',
+                    'objective': 'Decide whether to trust Edrin.',
+                    'player_summary': 'Edrin offers a way through.',
+                    'director_notes': 'Edrin is paid by the smugglers.',
+                  },
+                ],
+              },
+          ],
+        },
+      ],
+      'generation_notes': ['Act $act written.'],
+    });
+
+/// Three acts of one scene of one beat each (#412).
+final threeActs = <String, dynamic>{
+  ...parameters,
+  'act_count': 3,
+  'scenes_per_act': 1,
+  'beats_per_scene': 1,
+};
+
 Map<String, dynamic> placedParameters(int scenes) => {
       ...parameters,
       'scenes_per_act': scenes,
@@ -190,21 +229,28 @@ void main() {
       expect(requests.single['stream'], isTrue);
     });
 
-    test('an outline gets the output tokens its size needs', () async {
+    test('each act gets 10,000 output tokens, whatever the turn limit (#412)',
+        () async {
       await direct([reply()]).generate(campaignId, parameters);
-      final small = requests.single['max_tokens'] as int;
+      expect(requests.single['max_tokens'], outlineActOutputTokens,
+          reason: 'the default limit for a turn is 2048');
 
-      expect(small, 2048, reason: 'never below the limit for a turn');
+      await direct([actReply(1), actReply(2), actReply(3)])
+          .generate(campaignId, threeActs);
+      expect(requests, hasLength(4));
+      for (final request in requests) {
+        expect(request['max_tokens'], outlineActOutputTokens);
+      }
 
-      await expectLater(
-          direct([reply()]).generate(campaignId, {
-            ...parameters,
-            'act_count': 3,
-            'scenes_per_act': 4,
-            'beats_per_scene': 6,
-          }),
-          failsWith(outlineInvalidReply));
-      expect(requests.last['max_tokens'], greaterThan(small));
+      requests.clear();
+      await saveCampaignRows(database, campaignId, campaign: {
+        'prompt_settings': {
+          'model_settings': {'max_output_tokens': 16000},
+        },
+      });
+      await direct([reply()]).generate(campaignId, parameters);
+      expect(outlineActOutputTokens, 10000);
+      expect(requests.single['max_tokens'], 10000);
     });
 
     test('each mode tells the model how to treat the brief', () async {
@@ -422,6 +468,125 @@ void main() {
             outlineSystemPrompt(campaign!,
                 contentLimits: contentLimitsText(null)));
         expect((await stored()).single.json, draft.json);
+      });
+    });
+
+    group('act by act (#412)', () {
+      String userText(int i) =>
+          (requests[i]['messages'] as List).last['content'] as String;
+      String systemText(int i) =>
+          (requests[i]['messages'] as List).first['content'] as String;
+      Future<List<Location>> places() =>
+          EngineStateStore(database).locations(campaignId);
+
+      test('a three-act outline is written from three replies', () async {
+        final draft = await direct([actReply(1), actReply(2), actReply(3)])
+            .generate(campaignId, threeActs);
+
+        expect(requests, hasLength(3));
+        expect([for (final act in draft.acts) act.title],
+            ['Act 1 title', 'Act 2 title', 'Act 3 title']);
+        expect(draft.scenes, hasLength(3));
+        expect(draft.beats, hasLength(3));
+        expect(draft.version, 1);
+        expect(draft.generationNotes,
+            ['Act 1 written.', 'Act 2 written.', 'Act 3 written.']);
+        expect((await stored()).single.json, draft.json);
+      });
+
+      test('each later request holds the acts already written', () async {
+        await direct([actReply(1), actReply(2), actReply(3)])
+            .generate(campaignId, threeActs);
+
+        expect(userText(0), contains('Write act 1 of 3'));
+        expect(userText(0), isNot(contains('already written')));
+        expect(userText(1), contains('Write act 2 of 3'));
+        expect(userText(1), contains('Act 1 title'));
+        expect(userText(2), contains('Act 1 title'));
+        expect(userText(2), contains('Act 2 title'));
+        expect(userText(2), contains('This is the last act'));
+        // The system message is the same for every act and keeps the cast.
+        expect(systemText(1), systemText(0));
+        expect(systemText(2), systemText(0));
+        expect(systemText(0), contains(outlineCastHeading));
+        expect(systemText(0), contains('"name":"Ari"'));
+      });
+
+      test('a bad reply for act 2 saves nothing', () async {
+        await expectLater(
+            direct([
+              actReply(1, locations: ['The Old Mill']),
+              'Sorry, I cannot do that.',
+            ]).generate(campaignId, threeActs),
+            failsWith(outlineInvalidReply));
+
+        expect(requests, hasLength(2));
+        expect(await stored(), isEmpty);
+        expect(await places(), isEmpty);
+      });
+
+      test('a cut-off reply for act 2 saves nothing', () async {
+        var calls = 0;
+        final service = direct([], respond: () async {
+          calls++;
+          if (calls == 1) {
+            return sseResponse([openRouterDelta(actReply(1)), openRouterDone]);
+          }
+          return sseResponse(
+              [openRouterDelta('{"acts": [', finishReason: 'length')]);
+        });
+
+        await expectLater(service.generate(campaignId, threeActs),
+            failsWith('provider_truncated'));
+
+        expect(calls, 2);
+        expect(await stored(), isEmpty);
+      });
+
+      test('a place named in act 1 is reused by act 3 (#352)', () async {
+        final known = Location.validate({
+          'name': 'Saltmarsh',
+          'source': LocationSource.player,
+          'visibility': 'player',
+          'position': {'x': 0.0, 'y': 0.0},
+        });
+        await EngineStateStore(database).saveLocation(campaignId, known);
+
+        final draft = await direct([
+          actReply(1, locations: [
+            {'name': 'The Old Mill', 'kind': 'building'},
+          ]),
+          actReply(2, locations: ['saltmarsh']),
+          actReply(3, locations: ['the old mill']),
+        ]).generate(campaignId, threeActs);
+
+        final saved = await places();
+        expect(saved, hasLength(2));
+        final mill = saved.singleWhere((place) => place.name == 'The Old Mill');
+        expect([for (final scene in draft.scenes) scene.locationId],
+            [mill.id, known.id, mill.id]);
+        expect(userText(1), contains('The Old Mill'));
+        expect(userText(2), contains('The Old Mill'));
+      });
+
+      test('progress is reported before each act', () async {
+        final progress = <(int, int)>[];
+        void record(int act, int total) => progress.add((act, total));
+
+        await direct([actReply(1), actReply(2), actReply(3)])
+            .generate(campaignId, threeActs, onProgress: record);
+        expect(progress, [(1, 3), (2, 3), (3, 3)]);
+
+        progress.clear();
+        await expectLater(
+            direct([actReply(1), 'Sorry, I cannot do that.'])
+                .generate(campaignId, threeActs, onProgress: record),
+            failsWith(outlineInvalidReply));
+        expect(progress, [(1, 3), (2, 3)]);
+
+        progress.clear();
+        await offline().generate(campaignId, threeActs, onProgress: record);
+        expect(progress, isEmpty);
       });
     });
 
@@ -810,6 +975,25 @@ void main() {
       expect(event['model'], isNull);
       expect(event['repairs'], isNull);
       expect(event['cast_cards'], isNull);
+      expect(event['acts_written'], isNull);
+    });
+
+    test('direct mode logs how many acts were written (#412)', () async {
+      await direct([actReply(1), actReply(2), actReply(3)], logger: logger)
+          .generate(campaignId, threeActs);
+
+      expect(logged()['outcome'], 'ok');
+      expect(logged()['acts_written'], 3);
+    });
+
+    test('a failure in act 2 logs one act written (#412)', () async {
+      await expectLater(
+          direct([actReply(1), 'Sorry, I cannot do that.'], logger: logger)
+              .generate(campaignId, threeActs),
+          failsWith(outlineInvalidReply));
+
+      expect(logged()['category'], outlineInvalidReply);
+      expect(logged()['acts_written'], 1);
     });
 
     test('direct mode logs how many cards it sent (#411)', () async {
