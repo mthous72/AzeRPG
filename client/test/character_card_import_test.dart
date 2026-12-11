@@ -75,6 +75,12 @@ void main() {
 
     testWidgets('shows a safe error for a damaged PNG and blocks saving',
         (tester) async {
+      // Save changes sits at the bottom of a long form (#427). A tall view
+      // keeps it on screen, so the tap lands without scrolling.
+      tester.view
+        ..physicalSize = const Size(800, 2400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final png = (PngBuilder()..tEXt('chara', 'not base64 !!!')).build();
       await pumpSetup(
           tester, PlatformFile(name: 'bad.png', size: png.length, bytes: png));
@@ -85,9 +91,12 @@ void main() {
       // source-card error.
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
       await tester.pump();
-      await tester.ensureVisible(find.text('Save changes'));
+      expect(find.text('Unsaved changes'), findsOneWidget);
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
+      // Only Save changes produces these; Attach would save too (#427).
+      expect(find.text('Changes saved'), findsOneWidget);
+      expect(find.text('Repair status: repaired'), findsOneWidget);
       expect(find.text('PNG has no embedded JSON character metadata'),
           findsOneWidget);
       await tester.ensureVisible(find.text('Attach character'));
