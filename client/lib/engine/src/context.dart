@@ -251,8 +251,10 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// protected instructions, so it never reaches the player's context.
 /// [currentPlace], the place the scene is at (see `currentPlaceText`), goes
 /// just before [knownPlaces], and the model is also told how to propose a
-/// move (see `applyMoveProposals`). All of these are the device's own, like
-/// [campaignFacts].
+/// move (see `applyMoveProposals`). [scenePlace], where the outline plans
+/// the active scene (see `scenePlaceText`, #352), follows [hiddenPlaces] in
+/// the engine's protected instructions too. All of these are the device's
+/// own, like [campaignFacts].
 ///
 /// With [narrative], the campaign is played with no game mechanics (see
 /// [PlayStyle]): [narrativeInstructions] take the rules layer's place, and
@@ -287,6 +289,7 @@ LoadedCampaignContext loadCampaignContext({
   String currentPlace = '',
   String knownPlaces = '',
   String hiddenPlaces = '',
+  String scenePlace = '',
   bool continuity = false,
   bool narrative = false,
   String contentLimits = '',
@@ -324,6 +327,7 @@ LoadedCampaignContext loadCampaignContext({
       if (locations) locationContract,
       if (locations) moveContract,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
+      if (locations && scenePlace.isNotEmpty) scenePlace,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,
     ].join('\n\n'),

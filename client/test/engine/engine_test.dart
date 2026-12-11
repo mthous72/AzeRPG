@@ -185,6 +185,28 @@ void main() {
       expect(prompt.messages.last.content, 'Player action: Open the gate');
     });
 
+    test('the scene\'s planned place is protected engine text (#352)', () {
+      const hint = 'The outline plans this scene at The Sunken Vault.';
+      LoadedCampaignContext load({bool locations = true}) =>
+          loadCampaignContext(
+            campaign: campaign(),
+            user: character(userId, 'Mara', CharacterRole.user),
+            npc: character(npcId, 'Edrin', CharacterRole.npc),
+            sx5Instructions: 'SX-5 text',
+            locations: locations,
+            hiddenPlaces: 'Hidden places.',
+            scenePlace: hint,
+          );
+
+      final assembly = load().assembly;
+      final engine = assembly.layers
+          .singleWhere((layer) => layer.name == PromptLayerName.engine);
+      expect(engine.content, contains('Hidden places.\n\n$hint'));
+      expect(assembly.contextText, isNot(contains('Sunken Vault')));
+      expect(load(locations: false).assembly.text,
+          isNot(contains('Sunken Vault')));
+    });
+
     test('a missing character is a context error', () {
       expect(
         () => loadCampaignContext(
@@ -479,8 +501,10 @@ void main() {
         'brief': 'Reach the harbour.',
         'act_count': 2,
       });
-      final draft = await const OutlineGenerator(DeterministicOutlineProvider())
-          .generate(campaign(), request);
+      final generated =
+          await const OutlineGenerator(DeterministicOutlineProvider())
+              .generate(campaign(), request);
+      final draft = generated.draft;
       expect(draft.campaignId, campaignId);
       expect(draft.acts, hasLength(2));
       expect(draft.scenes, hasLength(4));
@@ -489,6 +513,84 @@ void main() {
       expect({for (final beat in draft.beats) beat.id}, hasLength(12));
       // It validates again as it stands, as stored JSON will be.
       expect(OutlineDraft.validate(draft.json).json, draft.json);
+    });
+
+    test('the template outline sets every scene at a generic place (#352)',
+        () async {
+      final request = OutlineRequest.validate({
+        'mode': 'guided',
+        'brief': 'Reach the harbour.',
+        'act_count': 3,
+        'scenes_per_act': 3,
+        'campaign_id': campaignId,
+      });
+      final generated =
+          await const DeterministicOutlineProvider().generate('', request);
+      final scenes = generated.draft.scenes;
+      expect(scenes, hasLength(9));
+      expect(generated.scenePlaces.keys, [for (final s in scenes) s.id]);
+      final names = [
+        for (final scene in scenes) generated.scenePlaces[scene.id]!['name'],
+      ];
+      expect(names.first, 'The crossroads');
+      expect(names[7], 'The harbour');
+      // Eight places, in turn.
+      expect(names[8], names.first);
+      for (final place in generated.scenePlaces.values) {
+        expect(place.keys, unorderedEquals(['name', 'kind']));
+        expect(LocationKind.values, contains(place['kind']));
+      }
+      // The template outline itself is unchanged.
+      expect(generated.draft.scenes.first.locationId, isNull);
+    });
+
+    test('the relationship template sets each scene at its stage\'s place',
+        () async {
+      final request = OutlineRequest.validate({
+        'mode': 'guided',
+        'brief': 'b',
+        'act_count': 5,
+        'scenes_per_act': 1,
+        'campaign_id': campaignId,
+      });
+      final generated =
+          await const RelationshipOutlineProvider().generate('', request);
+      final scenes = generated.draft.scenes;
+      expect(scenes, hasLength(5));
+      expect([
+        for (final scene in scenes) generated.scenePlaces[scene.id]!['name'],
+      ], [
+        'The meeting place',
+        'A quiet corner',
+        'The crossroads',
+        'The high place',
+        'The old haunt',
+      ]);
+      expect(scenes.first.title, startsWith('Meeting'));
+      expect(scenes.last.title, startsWith('Resolution'));
+      for (final place in generated.scenePlaces.values) {
+        expect(place['kind'], LocationKind.other);
+      }
+    });
+
+    test('a short relationship arc still ends at the resolution\'s place',
+        () async {
+      final generated = await const RelationshipOutlineProvider().generate(
+          '',
+          OutlineRequest.validate({
+            'mode': 'guided',
+            'brief': 'b',
+            'act_count': 1,
+            'scenes_per_act': 2,
+            'campaign_id': campaignId,
+          }));
+      expect([
+        for (final scene in generated.draft.scenes)
+          generated.scenePlaces[scene.id]!['name'],
+      ], [
+        'The meeting place',
+        'The old haunt'
+      ]);
     });
 
     test('an outline for another campaign is refused', () async {
@@ -524,6 +626,7 @@ class _FixedProvider implements OutlineProvider {
   final OutlineDraft draft;
 
   @override
-  Future<OutlineDraft> generate(String prompt, OutlineRequest request) async =>
-      draft;
+  Future<GeneratedOutline> generate(
+          String prompt, OutlineRequest request) async =>
+      GeneratedOutline(draft);
 }

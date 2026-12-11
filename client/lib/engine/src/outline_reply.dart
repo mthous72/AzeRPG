@@ -20,7 +20,12 @@ const outlineOutputContract =
     'Respond with exactly one JSON object and nothing else: no Markdown and no code fences.\n'
     '{"acts": [{"title": "<act title>", "purpose": "<what the act is for>", "scenes": [\n'
     '  {"title": "<scene title>", "objective": "<what the scene should achieve>", '
-    '"director_notes": "<director-only guidance>", "beats": [\n'
+    '"director_notes": "<director-only guidance>", '
+    '"location": {"name": "<the place where the scene happens>", '
+    '"kind": "region", "settlement", "building", "room", "wilderness" or "other", '
+    '"building_type": "castle", "manor", "house", "inn" or "tavern" (only for a building), '
+    '"description": "<what the player may read about the place once they find it>"}, '
+    '"beats": [\n'
     '    {"title": "<beat title>", "objective": "<what the beat should achieve>", '
     '"player_summary": "<what the player may be told>", '
     '"director_notes": "<director-only guidance>", "possible_outcomes": [\n'
@@ -30,7 +35,10 @@ const outlineOutputContract =
     'Give exactly the number of acts, scenes per act and beats per scene asked for.\n'
     'Every title and objective must be specific to this campaign and its brief.\n'
     'The player can read "player_summary". The player never sees "director_notes": '
-    'put secrets, twists and plans there, and never repeat them in a "player_summary".';
+    'put secrets, twists and plans there, and never repeat them in a "player_summary".\n'
+    'Every scene names the place where it happens. Scenes at the same place give the same name; '
+    'when the campaign already has a place for a scene, use that place\'s name. '
+    'Never put secrets in a place\'s name or description.';
 
 /// The protected instructions for an outline request: sent as the system
 /// message, never edited by players.
@@ -64,11 +72,16 @@ class OutlineReplyError extends EngineError {
 /// and the campaign's content boundaries, followed by [contentLimits] (see
 /// `contentLimitsText`) when given. With [relationship], the outline
 /// follows the arc of a relationship ([relationshipOutlineInstructions]).
+/// [places] (see `outlinePlacesText`), when not empty, follows the
+/// instructions, before the safety part.
 String outlineSystemPrompt(Campaign campaign,
-    {bool relationship = false, String contentLimits = ''}) {
-  final instructions = relationship
+    {bool relationship = false,
+    String contentLimits = '',
+    String places = ''}) {
+  final planned = relationship
       ? '$outlineInstructions\n\n$relationshipOutlineInstructions'
       : outlineInstructions;
+  final instructions = places.isEmpty ? planned : '$planned\n\n$places';
   final safety = withContentLimits(
       campaign.promptSettings.contentBoundaries, contentLimits);
   return pyStrip(safety).isEmpty
@@ -81,7 +94,7 @@ String outlineSystemPrompt(Campaign campaign,
 int outlineOutputTokens(OutlineParameters request) {
   final scenes = request.actCount * request.scenesPerAct;
   final beats = scenes * request.beatsPerScene;
-  final estimate = 400 + request.actCount * 80 + scenes * 120 + beats * 220;
+  final estimate = 400 + request.actCount * 80 + scenes * 160 + beats * 220;
   return estimate > 32768 ? 32768 : estimate;
 }
 
@@ -95,6 +108,14 @@ int outlineOutputTokens(OutlineParameters request) {
 /// contract's shape, has the wrong number of acts, scenes or beats, has a
 /// field the models refuse, or repeats director notes in a player summary.
 OutlineDraft parseOutlineReply(String raw, OutlineRequest request,
+        {EngineEnv env = const EngineEnv()}) =>
+    readOutlineReply(raw, request, env: env).draft;
+
+/// Like [parseOutlineReply], and also reads the place each scene names
+/// (#352) into [GeneratedOutline.scenePlaces]. A scene's place is read
+/// leniently: a missing or unusable `location` gives the scene no place
+/// and never refuses the outline.
+GeneratedOutline readOutlineReply(String raw, OutlineRequest request,
     {EngineEnv env = const EngineEnv()}) {
   final campaignId = request.campaignId;
   if (campaignId == null) {
@@ -112,6 +133,7 @@ OutlineDraft parseOutlineReply(String raw, OutlineRequest request,
   final acts = <Map<String, dynamic>>[];
   final scenes = <Map<String, dynamic>>[];
   final beats = <Map<String, dynamic>>[];
+  final scenePlaces = <String, Map<String, dynamic>>{};
   try {
     for (final actReply
         in _items(payload, 'acts', 'the reply', request.actCount)) {
@@ -129,6 +151,9 @@ OutlineDraft parseOutlineReply(String raw, OutlineRequest request,
         }, env);
         scenes.add(scene);
         (act['scene_ids'] as List).add(scene['id']);
+        if (_scenePlace(sceneReply) case final place?) {
+          scenePlaces[scene['id'] as String] = place;
+        }
         for (final beatReply
             in _items(sceneReply, 'beats', 'a scene', request.beatsPerScene)) {
           _checkNoLeak(beatReply, 'a beat');
@@ -163,7 +188,7 @@ OutlineDraft parseOutlineReply(String raw, OutlineRequest request,
       }
     }
     final notes = payload['generation_notes'] ?? const [];
-    return OutlineDraft.validate({
+    final draft = OutlineDraft.validate({
       'campaign_id': campaignId,
       'version': 1,
       'mode': request.mode,
@@ -177,6 +202,7 @@ OutlineDraft parseOutlineReply(String raw, OutlineRequest request,
             if (note is String && pyStrip(note).isNotEmpty) note,
       ],
     }, env);
+    return GeneratedOutline(draft, scenePlaces: scenePlaces);
   } on ValidationError catch (error) {
     // The issues name fields; their messages can quote the reply.
     throw OutlineReplyError('${error.model} has a field that is missing or '
@@ -198,6 +224,27 @@ List<Map<String, dynamic>> _items(
   return items.cast<Map<String, dynamic>>();
 }
 
+/// The fields of a scene's place that are read; the rest are dropped.
+const _scenePlaceFields = ['kind', 'building_type', 'description'];
+
+/// The place [scene] names under `location`, as a location proposal's
+/// `updates`: a name alone, or a name with any of [_scenePlaceFields].
+/// Null when it names no place; this never throws.
+Map<String, dynamic>? _scenePlace(Map<String, dynamic> scene) {
+  final location = scene['location'];
+  if (location is String) {
+    return pyStrip(location).isEmpty ? null : {'name': location};
+  }
+  if (location is! Map) return null;
+  final name = location['name'];
+  if (name is! String || pyStrip(name).isEmpty) return null;
+  return {
+    'name': name,
+    for (final key in _scenePlaceFields)
+      if (location.containsKey(key)) key: location[key],
+  };
+}
+
 /// The text under [key], or '' when the model left it out.
 Object? _text(Map<String, dynamic> item, String key) => item[key] ?? '';
 
@@ -214,7 +261,7 @@ void _checkNoLeak(Map<String, dynamic> item, String where) {
 }
 
 /// Writes outlines with a model: sends the prompt through [complete] and
-/// reads the reply with [parseOutlineReply].
+/// reads the reply with [readOutlineReply].
 class ModelOutlineProvider implements OutlineProvider {
   const ModelOutlineProvider(this.complete, {this.env = const EngineEnv()});
 
@@ -223,6 +270,7 @@ class ModelOutlineProvider implements OutlineProvider {
   final EngineEnv env;
 
   @override
-  Future<OutlineDraft> generate(String prompt, OutlineRequest request) async =>
-      parseOutlineReply(await complete(prompt, request), request, env: env);
+  Future<GeneratedOutline> generate(
+          String prompt, OutlineRequest request) async =>
+      readOutlineReply(await complete(prompt, request), request, env: env);
 }

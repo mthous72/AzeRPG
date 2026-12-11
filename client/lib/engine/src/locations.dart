@@ -47,7 +47,7 @@ abstract final class LocationDiscovery {
 
 /// Where a location came from.
 abstract final class LocationSource {
-  /// A turn proposed it.
+  /// A turn, or an outline's scene, proposed it.
   static const play = 'play';
 
   /// It was imported with a character card.

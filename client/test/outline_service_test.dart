@@ -53,6 +53,40 @@ String reply({int beats = 2, String title = 'The Harbour Gate'}) => jsonEncode({
       ],
     });
 
+/// A reply with one act and a scene for each of [locations], each scene's
+/// `location` set to it (left out for `#none`).
+String placedReply(List<Object?> locations) => jsonEncode({
+      'acts': [
+        {
+          'title': 'The Storm Road',
+          'purpose': 'Get to the harbour.',
+          'scenes': [
+            for (final (i, location) in locations.indexed)
+              {
+                'title': 'Scene ${i + 1}',
+                'objective': 'Get past the gate.',
+                'director_notes': 'The gate closes at dusk.',
+                if (location != #none) 'location': location,
+                'beats': [
+                  {
+                    'title': 'Offer',
+                    'objective': 'Decide whether to trust Edrin.',
+                    'player_summary': 'Edrin offers a way through.',
+                    'director_notes': 'Edrin is paid by the smugglers.',
+                  },
+                ],
+              },
+          ],
+        },
+      ],
+    });
+
+Map<String, dynamic> placedParameters(int scenes) => {
+      ...parameters,
+      'scenes_per_act': scenes,
+      'beats_per_scene': 1,
+    };
+
 void main() {
   late MemoryDatabase database;
   late List<Map<String, dynamic>> requests;
@@ -279,6 +313,176 @@ void main() {
       expect(draft.acts, hasLength(1));
       expect(draft.scenes, hasLength(2));
       expect(draft.beats, hasLength(6));
+    });
+  });
+
+  group('scene places (#352)', () {
+    EngineStateStore state() => EngineStateStore(database);
+    Future<Map<String, Location>> placesById() async => {
+          for (final place in await state().locations(campaignId))
+            place.id: place,
+        };
+
+    test('direct: the outline and its new hidden places are saved together',
+        () async {
+      final draft = await direct([
+        placedReply([
+          {'name': 'The Rusty Anchor', 'kind': 'building'},
+          'The harbour gate',
+          {'name': 'the rusty anchor'},
+        ]),
+      ]).generate(campaignId, placedParameters(3));
+
+      final places = await placesById();
+      expect(places, hasLength(2));
+      for (final place in places.values) {
+        expect(place.source, LocationSource.play);
+        expect(place.sourceTurnId, isNull);
+        expect(place.playerVisible, isFalse);
+        expect(place.discovery, LocationDiscovery.heardOf);
+      }
+      final ids = [for (final scene in draft.scenes) scene.locationId];
+      expect(places.keys, unorderedEquals(ids.toSet()));
+      expect(ids[0], ids[2]);
+      expect(places[ids[0]]!.name, 'The Rusty Anchor');
+      expect(places[ids[1]]!.name, 'The harbour gate');
+      expect((await stored()).single.json, draft.json);
+    });
+
+    test('the outline and its places are one write: a failed one saves none',
+        () async {
+      database.failNextChanges = true;
+
+      await expectLater(offline().generate(campaignId, placedParameters(2)),
+          throwsStateError);
+
+      expect(await stored(), isEmpty);
+      expect(await placesById(), isEmpty);
+    });
+
+    test('direct: a known place named in the reply is reused, unchanged',
+        () async {
+      final known = Location.validate({
+        'name': 'Saltmarsh',
+        'source': LocationSource.player,
+        'visibility': 'player',
+        'description': 'A fishing town.',
+        'position': {'x': 0.0, 'y': 0.0},
+      });
+      await state().saveLocation(campaignId, known);
+
+      final draft = await direct([
+        placedReply([
+          {'name': 'saltmarsh', 'description': 'Changed.', 'kind': 'region'},
+        ]),
+      ]).generate(campaignId, placedParameters(1));
+
+      expect(draft.scenes.single.locationId, known.id);
+      final places = await placesById();
+      expect(places, hasLength(1));
+      expect(places[known.id]!.json, known.json);
+    });
+
+    test('direct: the model is told the campaign\'s places', () async {
+      await state().saveLocation(
+          campaignId,
+          Location.validate({
+            'name': 'Vault of Ashes',
+            'source': LocationSource.card,
+            'visibility': 'director',
+          }));
+
+      await direct([reply()]).generate(campaignId, parameters);
+
+      final system =
+          (requests.single['messages'] as List).first['content'] as String;
+      expect(system, contains(outlinePlacesHeading));
+      expect(system, contains('- Vault of Ashes'));
+      expect(system.indexOf(outlinePlacesHeading),
+          lessThan(system.indexOf('[safety]')));
+    });
+
+    test('direct: a place that cannot be used leaves its scene with none',
+        () async {
+      final draft = await direct([
+        placedReply([
+          {'name': 'Nowhere', 'kind': 'castle'},
+          #none,
+          7,
+        ]),
+      ]).generate(campaignId, placedParameters(3));
+
+      expect([for (final scene in draft.scenes) scene.locationId],
+          [null, null, null]);
+      expect(await placesById(), isEmpty);
+      expect((await stored()).single.json, draft.json);
+    });
+
+    test('offline: every scene is at a hidden template place', () async {
+      final draft = await offline().generate(campaignId, placedParameters(3));
+
+      final places = await placesById();
+      expect(places, hasLength(3));
+      for (final scene in draft.scenes) {
+        expect(places[scene.locationId]!.playerVisible, isFalse);
+      }
+      expect(
+          [for (final p in places.values) p.name],
+          unorderedEquals(
+              ['The crossroads', 'The market square', 'The old mill']));
+    });
+
+    test('load returns the campaign\'s places, hidden ones included', () async {
+      final service = offline();
+      await service.generate(campaignId, placedParameters(2));
+
+      final loaded = await service.load(campaignId);
+
+      expect(loaded.places, hasLength(2));
+      expect(loaded.places.every((place) => !place.playerVisible), isTrue);
+    });
+
+    group('setScenePlace', () {
+      test('sets, then clears, a scene\'s place in the same version', () async {
+        final service = offline();
+        final draft = await service.generate(campaignId, placedParameters(2));
+        final first = draft.scenes.first;
+        final other = draft.scenes.last.locationId!;
+
+        final moved =
+            await service.setScenePlace(campaignId, 1, first.id, other);
+
+        expect(moved.version, 1);
+        expect(moved.scenes.first.locationId, other);
+        expect(moved.changeHistory.last.reason,
+            OutlineService.scenePlaceChangedReason);
+        expect(moved.changeHistory, hasLength(2));
+        expect((await stored()).single.json, moved.json);
+
+        final cleared =
+            await service.setScenePlace(campaignId, 1, first.id, null);
+
+        expect(cleared.scenes.first.locationId, isNull);
+        expect(cleared.scenes.last.locationId, other);
+        expect((await stored()).single.json, cleared.json);
+      });
+
+      test('refuses a place that is not stored, or a scene that is gone',
+          () async {
+        final service = offline();
+        final draft = await service.generate(campaignId, placedParameters(1));
+        final scene = draft.scenes.single;
+
+        await expectLater(
+            service.setScenePlace(campaignId, 1, scene.id, 'missing'),
+            failsWith(OutlineException.requestInvalid));
+        await expectLater(
+            service.setScenePlace(campaignId, 1, 'gone', scene.locationId),
+            failsWith(OutlineException.outlineNotFound));
+        await expectLater(service.setScenePlace(campaignId, 2, scene.id, null),
+            failsWith(OutlineException.outlineNotFound));
+        expect((await stored()).single.json, draft.json);
+      });
     });
   });
 

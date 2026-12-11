@@ -11,10 +11,12 @@ import 'widgets/messages.dart';
 
 /// A campaign's outline, for the player to review: its acts, scenes and
 /// beats, with what the player may know of each. The player can edit a
-/// beat's title and summary, approve the outline, or generate a new one.
+/// beat's title and summary, change the place a scene is set at, approve
+/// the outline, or generate a new one.
 ///
-/// Director notes are shown only while the campaign's director mode is
-/// on, each marked as director-only. The player turns it on and off here.
+/// Director notes, and the names of places the player has not found yet,
+/// are shown only while the campaign's director mode is on, each marked as
+/// director-only. The player turns it on and off here.
 class OutlineReviewPage extends StatefulWidget {
   const OutlineReviewPage(
       {required this.campaignId, required this.outlines, super.key});
@@ -118,6 +120,16 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     }
   }
 
+  /// The page's data with [latest] as the newest outline. The approved
+  /// version and the places are kept unless given.
+  CampaignOutlines _withLatest(OutlineDraft latest,
+          {int? approvedVersion, List<Location>? places}) =>
+      CampaignOutlines(
+        latest: latest,
+        approvedVersion: approvedVersion ?? _data?.approvedVersion,
+        places: places ?? _data?.places ?? const [],
+      );
+
   Future<void> _setDirector(bool on) async {
     try {
       await widget.outlines.directorMode.set(widget.campaignId, on: on);
@@ -152,10 +164,11 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         'scenes_per_act': _scenes,
         'beats_per_scene': _beats,
       });
+      // Generating can add places, so they are read again.
+      final places = (await widget.outlines.load(widget.campaignId)).places;
       if (!mounted) return;
       setState(() {
-        _data = CampaignOutlines(
-            latest: draft, approvedVersion: _data?.approvedVersion);
+        _data = _withLatest(draft, places: places);
         _formOpen = false;
       });
       context.showMessage('Outline version ${draft.version} is ready to '
@@ -206,8 +219,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
           widget.campaignId, outline.version,
           accept: true, reason: OutlineReviewPage.approvedReason);
       if (!mounted) return;
-      setState(() => _data = CampaignOutlines(
-          latest: approved, approvedVersion: approved.version));
+      setState(() =>
+          _data = _withLatest(approved, approvedVersion: approved.version));
       final start = outlinePosition(approved);
       context.showMessage(start == null
           ? 'Outline approved.'
@@ -226,19 +239,65 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
           widget.campaignId, outline.version, beat.id,
           title: edit.title, playerSummary: edit.summary);
       if (!mounted) return;
-      setState(() => _data = CampaignOutlines(
-          latest: edited, approvedVersion: _data?.approvedVersion));
+      setState(() => _data = _withLatest(edited));
     });
+  }
+
+  /// Lets the player pick the place [scene] of [outline] is set at, and
+  /// saves it to the same version.
+  Future<void> _changePlace(OutlineDraft outline, Scene scene) async {
+    final choice = await showDialog<_PlaceChoice>(
+      context: context,
+      builder: (_) => _ScenePlaceDialog(
+        scene: scene,
+        places: _data?.places ?? const [],
+        director: _director,
+      ),
+    );
+    if (choice == null || !mounted) return;
+    await _run('Saving…', () async {
+      final changed = await widget.outlines.setScenePlace(
+          widget.campaignId, outline.version, scene.id, choice.placeId);
+      if (!mounted) return;
+      setState(() => _data = _withLatest(changed));
+    });
+  }
+
+  /// The line naming the place [scene] is set at, with the button that
+  /// changes it. A place the player has not found yet is named only in
+  /// director mode.
+  Widget _scenePlace(OutlineDraft outline, Scene scene, bool busy) {
+    final place = (_data?.places ?? const <Location>[])
+        .where((place) => place.id == scene.locationId)
+        .firstOrNull;
+    final Widget line = place == null
+        ? const Text('Place: none')
+        : place.playerVisible
+            ? Text('Place: ${place.name}')
+            : _director
+                ? DirectorOnly('Place: ${place.name}')
+                : const Text('Place: not found yet');
+    return Row(
+      key: Key('scene-place-${scene.id}'),
+      children: [
+        Expanded(child: line),
+        IconButton(
+          key: Key('scene-place-edit-${scene.id}'),
+          tooltip: 'Change place of ${scene.title}',
+          icon: const Icon(Icons.place_outlined),
+          onPressed: busy ? null : () => _changePlace(outline, scene),
+        ),
+      ],
+    );
   }
 
   /// Shows [changed], a new version made from [from], and says so. A
   /// version made from the outline in play is the outline in play.
   void _showReshaped(OutlineDraft from, OutlineDraft changed, String what) {
-    setState(() => _data = CampaignOutlines(
-        latest: changed,
+    setState(() => _data = _withLatest(changed,
         approvedVersion: changed.reviewStatus == OutlineReviewStatus.accepted
             ? changed.version
-            : _data?.approvedVersion));
+            : null));
     context.showMessage('$what Saved as version ${changed.version}; '
         'version ${from.version} is kept.');
   }
@@ -566,6 +625,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
                   child: Text(scene.title, style: theme.textTheme.titleMedium)),
               if (scene.objective.trim().isNotEmpty)
                 Text('Objective: ${scene.objective}'),
+              _scenePlace(outline, scene, busy),
               ..._directorNotes(scene.directorNotes, scene.possibleOutcomes),
               for (final beat in [
                 for (final id in scene.beatIds)
@@ -602,6 +662,72 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         ),
     ];
   }
+}
+
+/// The place picked for a scene: [placeId] is null for no place.
+typedef _PlaceChoice = ({String? placeId});
+
+/// Picks the place [scene] is set at: no place, a place the player knows,
+/// or, in [director] mode, a place the player has not found yet. Pops the
+/// choice, or null when cancelled.
+class _ScenePlaceDialog extends StatefulWidget {
+  const _ScenePlaceDialog(
+      {required this.scene, required this.places, required this.director});
+
+  final Scene scene;
+  final List<Location> places;
+  final bool director;
+
+  @override
+  State<_ScenePlaceDialog> createState() => _ScenePlaceDialogState();
+}
+
+class _ScenePlaceDialogState extends State<_ScenePlaceDialog> {
+  late String? _chosen = widget.scene.locationId;
+
+  List<Location> _sorted(bool visible) => [
+        for (final place in widget.places)
+          if (place.playerVisible == visible) place,
+      ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  Widget _choice(String? id, String name, {bool hidden = false}) {
+    final selected = _chosen == id;
+    return ListTile(
+      key: Key('scene-place-choice-${id ?? 'none'}'),
+      selected: selected,
+      leading: Icon(
+          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+      title: Text(name),
+      subtitle: hidden ? const Text('Director only') : null,
+      onTap: () => setState(() => _chosen = id),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Place of ${widget.scene.title}'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _choice(null, 'No place'),
+              for (final place in _sorted(true)) _choice(place.id, place.name),
+              if (widget.director)
+                for (final place in _sorted(false))
+                  _choice(place.id, place.name, hidden: true),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel')),
+          FilledButton(
+              key: const Key('scene-place-save'),
+              onPressed: () => Navigator.of(context).pop((placeId: _chosen)),
+              child: const Text('Save')),
+        ],
+      );
 }
 
 /// The text of a beat to add.

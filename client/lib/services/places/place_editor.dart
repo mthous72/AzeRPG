@@ -158,15 +158,11 @@ class PlaceEditor {
   }
 
   /// The latest outline and the outline in play, with their scenes at a
-  /// merged place moved to the kept one. An outline that cannot be read is
-  /// left as it is.
+  /// merged or removed place moved to the kept one, or to no place (#352).
+  /// An outline that cannot be read is left as it is.
   Future<List<LocalRow>> _outlineRows(
       String campaignId, Map<String, String?> moves) async {
-    final merged = {
-      for (final MapEntry(:key, :value) in moves.entries)
-        if (value != null) key: value,
-    };
-    if (merged.isEmpty) return const [];
+    if (moves.isEmpty) return const [];
     final List<OutlineDraft?> outlines;
     try {
       outlines = [
@@ -182,7 +178,7 @@ class PlaceEditor {
     for (final outline in outlines) {
       if (outline == null || rows.containsKey(outline.version)) continue;
       var moved = outline;
-      for (final MapEntry(:key, :value) in merged.entries) {
+      for (final MapEntry(:key, :value) in moves.entries) {
         moved = outlineWithPlaceMoved(moved, key, value);
       }
       if (!identical(moved, outline)) {

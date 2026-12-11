@@ -227,6 +227,24 @@ void main() {
         expect([for (final version in versions) version.version], [1, 2, 3]);
       });
 
+      test(
+          'a remove clears its scenes in the latest outline and the one in play',
+          () async {
+        await playDuplicate();
+        await state.saveOutline(outline(1, sceneAt: placeId(2)));
+        await state.saveOutline(outline(2, sceneAt: placeId(2)));
+        await state.saveOutline(
+            outline(3, status: OutlineReviewStatus.draft, sceneAt: placeId(2)));
+
+        await editor.remove(campaignId, placeId(2));
+
+        final versions = await state.outlines(campaignId);
+        expect(
+            [for (final version in versions) version.scenes.first.locationId],
+            [placeId(2), null, null]);
+        expect([for (final version in versions) version.version], [1, 2, 3]);
+      });
+
       test('a remove clears the place of its turns', () async {
         await playDuplicate();
 

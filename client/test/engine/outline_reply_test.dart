@@ -243,6 +243,77 @@ void main() {
     });
   });
 
+  group('the place each scene names (#352)', () {
+    Map<String, dynamic> withPlaces(List<Object?> places) {
+      // Read back as JSON, so its maps take any value.
+      final reply = jsonDecode(jsonEncode(outline(scenes: places.length)))
+          as Map<String, dynamic>;
+      final scenes = (reply['acts'] as List).first['scenes'] as List;
+      for (final (i, place) in places.indexed) {
+        if (place != #none) (scenes[i] as Map)['location'] = place;
+      }
+      return reply;
+    }
+
+    test('a location object gives the scene its place, four fields only', () {
+      final generated = readOutlineReply(
+          jsonEncode(withPlaces([
+            {
+              'name': 'The Rusty Anchor',
+              'kind': 'building',
+              'building_type': 'tavern',
+              'description': 'A smoky tavern.',
+              'visibility': 'player',
+              'parent': 'Saltmarsh',
+            },
+            {'name': 'The harbour gate'},
+          ])),
+          request());
+      final scenes = generated.draft.scenes;
+      expect(generated.scenePlaces[scenes[0].id], {
+        'name': 'The Rusty Anchor',
+        'kind': 'building',
+        'building_type': 'tavern',
+        'description': 'A smoky tavern.',
+      });
+      expect(generated.scenePlaces[scenes[1].id], {'name': 'The harbour gate'});
+      // The scene itself has no place until the engine stores one.
+      expect(scenes[0].locationId, isNull);
+    });
+
+    test('a location given as text is its name', () {
+      final generated = readOutlineReply(
+          jsonEncode(withPlaces(['The Rusty Anchor', #none])), request());
+      expect(generated.scenePlaces, {
+        generated.draft.scenes.first.id: {'name': 'The Rusty Anchor'},
+      });
+    });
+
+    test('a missing or unusable location gives no place and keeps the outline',
+        () {
+      for (final bad in <Object?>[
+        #none,
+        '   ',
+        7,
+        ['The Rusty Anchor'],
+        null,
+        {'name': '  '},
+        {'name': 7},
+        {'kind': 'building'},
+      ]) {
+        final generated =
+            readOutlineReply(jsonEncode(withPlaces([bad, #none])), request());
+        expect(generated.scenePlaces, isEmpty, reason: '$bad');
+        expect(generated.draft.scenes, hasLength(2));
+      }
+    });
+
+    test('parseOutlineReply gives the same outline', () {
+      final raw = jsonEncode(withPlaces(['The Rusty Anchor', #none]));
+      expect(parseOutlineReply(raw, request()).scenes, hasLength(2));
+    });
+  });
+
   test('a request without a campaign is a caller error', () {
     final noCampaign =
         OutlineRequest.validate({'mode': 'guided', 'brief': 'Reach it.'});
@@ -264,7 +335,7 @@ void main() {
       return jsonEncode(outline());
     });
 
-    final draft = await OutlineGenerator(provider).generate(
+    final generated = await OutlineGenerator(provider).generate(
         campaign,
         OutlineRequest.validate({
           'mode': 'surprise_me',
@@ -272,6 +343,7 @@ void main() {
           'scenes_per_act': 2,
           'beats_per_scene': 2,
         }));
+    final draft = generated.draft;
 
     expect(draft.campaignId, campaignId);
     expect(draft.mode, 'surprise_me');
@@ -291,6 +363,23 @@ void main() {
       expect(outlineSystemPrompt(campaign), outlineInstructions);
       expect(outlineInstructions, contains(outlineOutputContract));
       expect(outlineOutputContract, contains('"director_notes"'));
+      expect(outlineOutputContract, contains('"location": {"name"'));
+      expect(outlineOutputContract,
+          contains('Never put secrets in a place\'s name or description.'));
+    });
+
+    test('the campaign\'s places come before the safety part', () {
+      final bounded = campaign.copyWith({
+        'prompt_settings': {'content_boundaries': 'No gore.'},
+      });
+      const places = '$outlinePlacesHeading\n- Saltmarsh (settlement)';
+
+      final prompt = outlineSystemPrompt(bounded, places: places);
+
+      expect(prompt, startsWith(outlineInstructions));
+      expect(prompt.indexOf(places), greaterThan(0));
+      expect(prompt.indexOf(places), lessThan(prompt.indexOf('[safety]')));
+      expect(outlineSystemPrompt(campaign, places: ''), outlineInstructions);
     });
 
     test('content boundaries are part of the system prompt', () {

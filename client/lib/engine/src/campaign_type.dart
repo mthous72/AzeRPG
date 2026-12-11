@@ -6,6 +6,7 @@
 library;
 
 import 'errors.dart';
+import 'locations.dart';
 import 'models.dart';
 import 'outline.dart';
 import 'outline_position.dart';
@@ -53,6 +54,9 @@ typedef _Stage = ({
   String title,
   String purpose,
   String objective,
+
+  /// The generic place the stage's scenes are set at.
+  String place,
   List<({String title, String objective, String summary})> beats,
 });
 
@@ -62,6 +66,7 @@ const List<_Stage> _arc = [
     purpose: 'The two characters meet and form a first impression.',
     objective: 'Let the characters notice each other and decide what they '
         'make of each other.',
+    place: 'The meeting place',
     beats: [
       (
         title: 'A first impression',
@@ -80,6 +85,7 @@ const List<_Stage> _arc = [
     purpose: 'The characters spend time together and begin to trust each '
         'other.',
     objective: 'Give the characters time together and room to open up.',
+    place: 'A quiet corner',
     beats: [
       (
         title: 'A first confidence',
@@ -98,6 +104,7 @@ const List<_Stage> _arc = [
     purpose: 'Something strains the relationship.',
     objective: 'Let a disagreement, a secret or an outside pressure test '
         'the relationship.',
+    place: 'The crossroads',
     beats: [
       (
         title: 'A disagreement',
@@ -117,6 +124,7 @@ const List<_Stage> _arc = [
     purpose: 'The relationship changes for good or for ill.',
     objective: 'Bring the characters to a moment where the relationship '
         'must change.',
+    place: 'The high place',
     beats: [
       (
         title: 'The truth',
@@ -134,6 +142,7 @@ const List<_Stage> _arc = [
     title: 'Resolution',
     purpose: 'The relationship settles into what it has become.',
     objective: 'Show what the relationship has become.',
+    place: 'The old haunt',
     beats: [
       (
         title: 'A reconciliation',
@@ -151,6 +160,13 @@ const List<_Stage> _arc = [
   ),
 ];
 
+/// Which stage of the arc the [index]th of [count] parts belongs to. The
+/// last of several parts is always the resolution, so even a short outline
+/// runs from meeting to resolution.
+_Stage _stageAt(int index, int count) => count > 1 && index == count - 1
+    ? _arc.last
+    : _arc[index * _arc.length ~/ count];
+
 /// Writes the same template relationship arc for every request: meeting,
 /// growing trust, a test, a turning point and a resolution, spread across
 /// the acts, scenes and beats asked for. It needs no model, so it works
@@ -160,9 +176,20 @@ class RelationshipOutlineProvider implements OutlineProvider {
 
   final EngineEnv env;
 
+  /// The template arc, with each scene set at its stage's generic place.
   @override
-  Future<OutlineDraft> generate(String prompt, OutlineRequest request) async =>
-      build(request);
+  Future<GeneratedOutline> generate(
+      String prompt, OutlineRequest request) async {
+    final draft = build(request);
+    final sceneCount = draft.scenes.length;
+    return GeneratedOutline(draft, scenePlaces: {
+      for (final (i, scene) in draft.scenes.indexed)
+        scene.id: {
+          'name': _stageAt(i, sceneCount).place,
+          'kind': LocationKind.other,
+        },
+    });
+  }
 
   /// The template relationship arc for [request], which must name its
   /// campaign.
@@ -176,18 +203,12 @@ class RelationshipOutlineProvider implements OutlineProvider {
     final beats = <Map<String, dynamic>>[];
     final sceneCount = request.actCount * request.scenesPerAct;
     final beatCount = sceneCount * request.beatsPerScene;
-    // Which stage of the arc the [index]th of [count] parts belongs to.
-    // The last of several parts is always the resolution, so even a short
-    // outline runs from meeting to resolution.
-    _Stage stage(int index, int count) => count > 1 && index == count - 1
-        ? _arc.last
-        : _arc[index * _arc.length ~/ count];
     // How many beats each stage has had so far, to pick its next milestone.
     final used = <_Stage, int>{};
     var sceneIndex = 0;
     var beatIndex = 0;
     for (var actNumber = 1; actNumber <= request.actCount; actNumber++) {
-      final actStage = stage(actNumber - 1, request.actCount);
+      final actStage = _stageAt(actNumber - 1, request.actCount);
       final act = Act.schema.validate({
         'title': 'Act $actNumber: ${actStage.title}',
         'purpose': actStage.purpose,
@@ -196,7 +217,7 @@ class RelationshipOutlineProvider implements OutlineProvider {
       for (var sceneNumber = 1;
           sceneNumber <= request.scenesPerAct;
           sceneNumber++) {
-        final sceneStage = stage(sceneIndex++, sceneCount);
+        final sceneStage = _stageAt(sceneIndex++, sceneCount);
         final scene = Scene.schema.validate({
           'title': '${sceneStage.title}, scene $sceneNumber',
           'objective': sceneStage.objective,
@@ -209,7 +230,7 @@ class RelationshipOutlineProvider implements OutlineProvider {
             beatNumber <= request.beatsPerScene;
             beatNumber++) {
           final index = beatIndex++;
-          final beatStage = stage(index, beatCount);
+          final beatStage = _stageAt(index, beatCount);
           final occurrence = used[beatStage] ?? 0;
           used[beatStage] = occurrence + 1;
           final milestone =
