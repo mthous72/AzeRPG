@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaign_prompt_settings.dart';
+import '../../services/model_router.dart';
 import '../../services/openrouter_model_catalog.dart';
 import '../../services/settings/campaign_settings_form.dart';
 import '../../theme/storybook_theme.dart';
@@ -14,13 +15,18 @@ import 'messages.dart';
 /// list is only a warning, as on the Campaign settings page, so it can be
 /// saved.
 class CampaignModelDialog extends StatefulWidget {
-  const CampaignModelDialog({required this.current, this.catalog, super.key});
+  const CampaignModelDialog(
+      {required this.current, this.catalog, this.router, super.key});
 
   /// The campaign's stored model settings, shown in the fields.
   final CampaignModelSettings current;
 
   /// OpenRouter's model list. Without it the model is typed in.
   final OpenRouterModelCatalog? catalog;
+
+  /// Offers a provider and model for each task (#446). Without it only
+  /// OpenRouter's model is chosen.
+  final ModelRouter? router;
 
   @override
   State<CampaignModelDialog> createState() => _CampaignModelDialogState();
@@ -59,7 +65,8 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              CampaignModelFields(form: _form, catalog: widget.catalog),
+              CampaignModelFields(
+                  form: _form, catalog: widget.catalog, router: widget.router),
               const SizedBox(height: StorybookSpacing.medium),
               if (_error case final error?) ...[
                 ErrorText(error),

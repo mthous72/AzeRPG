@@ -49,21 +49,112 @@ const maxTemperature = 2.0;
 const minOutputTokens = 128;
 const maxOutputTokensLimit = 32768;
 
+/// The provider a model choice uses when it names none: every choice saved
+/// before #446 was an OpenRouter model ID, so a missing provider is
+/// OpenRouter, now and later.
+const openRouterProviderId = 'openrouter';
+
+/// What a model is chosen for (#446). Story turns, with their checks and
+/// opening, the story map and anything else a campaign asks a model, use
+/// the campaign's own choice; the outline and character cards may each
+/// have their own.
+enum ModelTask {
+  turns,
+  outline,
+  characters;
+
+  /// The tasks that may name their own provider and model.
+  static const separate = [outline, characters];
+}
+
+/// A provider and one of its models (#446). A null [model] is the
+/// provider's default: OpenRouter's [defaultModel], or another provider's
+/// first free model in the bundled catalog.
+class ModelChoice {
+  const ModelChoice({this.provider = openRouterProviderId, this.model});
+
+  /// [json] as a choice, or null when it is not one. A provider that is
+  /// missing or not a valid ID reads as OpenRouter.
+  static ModelChoice? tryParse(Object? json) {
+    if (json is! Map) return null;
+    return ModelChoice(
+      provider: providerIdOf(json['provider']),
+      model: _modelOf(json['model']),
+    );
+  }
+
+  final String provider;
+  final String? model;
+
+  bool get isOpenRouter => provider == openRouterProviderId;
+
+  Map<String, dynamic> toJson() => {'provider': provider, 'model': model};
+
+  @override
+  bool operator ==(Object other) =>
+      other is ModelChoice &&
+      other.provider == provider &&
+      other.model == model;
+
+  @override
+  int get hashCode => Object.hash(provider, model);
+
+  @override
+  String toString() => '$provider:${model ?? 'default'}';
+}
+
+/// A stored provider ID, or OpenRouter when it is missing or not an ID a
+/// provider can have (the rule of `InferenceProvider.idPattern`).
+String providerIdOf(Object? stored) =>
+    stored is String && _providerId.hasMatch(stored)
+        ? stored
+        : openRouterProviderId;
+
+final _providerId = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$');
+
+/// A stored model ID, or null for the default: blank, or longer than the
+/// engine accepts for a campaign's model.
+String? _modelOf(Object? stored) {
+  final model = stored is String ? stored.trim() : '';
+  return model.isEmpty || model.length > 200 ? null : model;
+}
+
 /// A campaign's model choices. Null means "use the default"; any value,
 /// including one equal to the default, is the player's choice.
+///
+/// [provider] and [model] are the campaign's own choice, for its story
+/// turns (#446). [tasks] holds the tasks that use another provider or
+/// model; a task not in it uses the campaign's choice. [backup] is the
+/// provider and model story turns switch to, once, when the campaign's
+/// own reports a free limit (#448). The JSON leaves `provider` out for
+/// OpenRouter, `tasks` out when it is empty and `backup` out when there is
+/// none, so a campaign that only uses OpenRouter is stored as it was before
+/// #446.
 class CampaignModelSettings {
   const CampaignModelSettings({
     this.model,
     this.temperature,
     this.maxOutputTokens,
+    this.provider = openRouterProviderId,
+    this.tasks = const {},
+    this.backup,
   });
 
   factory CampaignModelSettings.fromJson(Map<String, dynamic> json) {
     final model = json['model'] as String?;
+    final tasks = json['tasks'];
     return CampaignModelSettings(
       model: model == null || model.trim().isEmpty ? null : model,
       temperature: (json['temperature'] as num?)?.toDouble(),
       maxOutputTokens: (json['max_output_tokens'] as num?)?.toInt(),
+      provider: providerIdOf(json['provider']),
+      tasks: {
+        if (tasks is Map)
+          for (final task in ModelTask.separate)
+            if (ModelChoice.tryParse(tasks[task.name]) case final choice?)
+              task: choice,
+      },
+      backup: ModelChoice.tryParse(json['backup']),
     );
   }
 
@@ -71,10 +162,53 @@ class CampaignModelSettings {
   final double? temperature;
   final int? maxOutputTokens;
 
+  /// The provider of [model], for the campaign's story turns.
+  final String provider;
+
+  /// The tasks with a choice of their own. Only [ModelTask.separate] tasks
+  /// are kept. A backup provider and model (#448) can be kept the same way.
+  final Map<ModelTask, ModelChoice> tasks;
+
+  /// The backup for story turns (#448), or null for none. Older apps ignore
+  /// it and play on [provider] alone.
+  final ModelChoice? backup;
+
+  /// The campaign's own choice, for its story turns.
+  ModelChoice get turns => ModelChoice(provider: provider, model: model);
+
+  /// The choice [task] uses: its own, or the campaign's.
+  ModelChoice choiceFor(ModelTask task) => tasks[task] ?? turns;
+
+  /// A copy with [provider], [tasks] and [backup] replaced when given.
+  /// [backup] is a [ModelChoice] or null for none; leave it out to keep
+  /// this one's.
+  CampaignModelSettings copyWith({
+    String? provider,
+    Map<ModelTask, ModelChoice>? tasks,
+    Object? backup = _keep,
+  }) =>
+      CampaignModelSettings(
+        model: model,
+        temperature: temperature,
+        maxOutputTokens: maxOutputTokens,
+        provider: provider ?? this.provider,
+        tasks: tasks ?? this.tasks,
+        backup: identical(backup, _keep) ? this.backup : backup as ModelChoice?,
+      );
+
+  static const _keep = Object();
+
   Map<String, dynamic> toJson() => {
         'model': model,
         'temperature': temperature,
         'max_output_tokens': maxOutputTokens,
+        if (provider != openRouterProviderId) 'provider': provider,
+        if (tasks.isNotEmpty)
+          'tasks': {
+            for (final task in ModelTask.separate)
+              if (tasks[task] case final choice?) task.name: choice.toJson(),
+          },
+        if (backup case final backup?) 'backup': backup.toJson(),
       };
 }
 

@@ -29,11 +29,25 @@ void main() {
 
   test('says how many requests were not priced', () {
     final cost = const SessionCost()
+        .add(const TurnUsage(
+            model: 'm', promptTokens: 5, completionTokens: 5, cost: 0.0001))
         .add(const TurnUsage(model: 'm', promptTokens: 5, completionTokens: 5));
 
-    expect(cost.cost, 0);
+    expect(cost.cost, closeTo(0.0001, 1e-9));
+    expect(cost.hasCost, isTrue);
     expect(cost.summary,
-        'Session cost ≈ \$0.0000 · 1 request · 10 tokens · 1 not priced');
+        'Session cost ≈ \$0.0001 · 2 requests · 20 tokens · 1 not priced');
+  });
+
+  test('shows tokens only when the provider reports no cost (#442)', () {
+    final cost = const SessionCost()
+        .add(const TurnUsage(model: 'm', promptTokens: 5, completionTokens: 5))
+        .add(const TurnUsage(
+            model: 'm', promptTokens: 900, completionTokens: 90));
+
+    expect(cost.cost, 0);
+    expect(cost.hasCost, isFalse);
+    expect(cost.summary, 'Session usage · 2 requests · 1.0k tokens');
   });
 
   test('formats small and large amounts', () {

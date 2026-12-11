@@ -21,6 +21,7 @@ void main() {
     for (final removed in ['Play', 'Characters', 'Journal', 'Review outline']) {
       expect(find.text(removed), findsNothing);
     }
-    expect(find.text('OpenRouter settings'), findsOneWidget);
+    expect(find.text('Providers'), findsOneWidget);
+    expect(find.text('OpenRouter settings'), findsNothing);
   });
 }

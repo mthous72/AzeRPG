@@ -3,10 +3,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_database_io.dart' as native;
+import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
@@ -15,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_storage.dart';
+import 'support/fakes.dart';
 
 final _fixtures = Directory('../fixtures/upgrade');
 
@@ -42,6 +46,38 @@ List<Map<String, dynamic>> _turnSummaries(List<TurnRecord> turns) => [
       for (final turn in turns)
         {'id': turn.id, 'player_input': turn.playerInput}
     ];
+
+/// Checks that [campaignId]'s model choice, saved before #446, reads as
+/// OpenRouter with no task of its own and no backup (#448), and that every task resolves to the
+/// OpenRouter client without the provider catalog being read.
+Future<void> _expectOpenRouterChoice(
+    LocalDatabase database, String campaignId) async {
+  final settings =
+      await CampaignModelSettingsService(database).load(campaignId);
+  expect(settings.provider, openRouterProviderId);
+  expect(settings.tasks, isEmpty);
+  expect(settings.backup, isNull, reason: 'no backup before #448');
+  final openRouter = FakeOpenRouterClient();
+  final router = ModelRouter(
+    keyStore: InMemorySecureKeyStore(),
+    loadCatalog: () => throw StateError('OpenRouter needs no catalog'),
+    openRouter: openRouter,
+    clientForCatalog: (_) => throw StateError('no other provider'),
+    campaignSettings: (id) => CampaignModelSettingsService(database).load(id),
+    defaultSettings: () async => null,
+  );
+  for (final task in ModelTask.values) {
+    final model = await router.forCampaign(campaignId, task);
+    expect(model.client, same(openRouter), reason: task.name);
+  }
+  expect((await router.backupFor(campaignId)).state, BackupState.none);
+  final defaults = await database
+      .getSetting<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+  if (defaults != null) {
+    expect(CampaignPromptSettings.fromJson(defaults).modelSettings.provider,
+        openRouterProviderId);
+  }
+}
 
 /// The parts of a campaign's engine state that a manifest records.
 Future<Map<String, dynamic>> _engineState(EngineStateStore engine,
@@ -160,6 +196,9 @@ void main() {
             {...kept}..remove('sequence'));
       });
 
+      test('its model choice reads as OpenRouter (#446)',
+          () => _expectOpenRouterChoice(database, campaignId));
+
       test('play continues', () async {
         final client = _offline(database);
         await client
@@ -186,6 +225,7 @@ void main() {
         final campaigns = await store.listCampaigns();
         expect(campaigns, hasLength(1));
         final campaignId = campaigns.single.id;
+        await _expectOpenRouterChoice(database, campaignId);
         final turns = await _offline(database).loadTurns(campaignId);
         expect([for (final t in turns) t.playerInput],
             [for (final t in manifest['turns']) t['player_input']]);

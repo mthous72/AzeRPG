@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../campaign_prompt_settings.dart';
+import '../custom_providers.dart';
 import '../engine_campaign.dart';
 import '../ids.dart';
 import '../local_database_api.dart';
@@ -79,7 +80,11 @@ class ImportPlan {
 
 /// What an import did.
 class ImportResult {
-  const ImportResult({required this.titles, required this.settingsImported});
+  const ImportResult({
+    required this.titles,
+    required this.settingsImported,
+    this.customProvidersAdded = const [],
+  });
 
   /// The imported campaigns' titles, as saved.
   final List<String> titles;
@@ -87,6 +92,11 @@ class ImportResult {
   /// Whether the bundle's default campaign settings were saved. They are
   /// only saved on a device that has none.
   final bool settingsImported;
+
+  /// The names of the custom providers (#447) the bundle added. A provider
+  /// whose ID is already on this device is kept as it is here. Their keys
+  /// are never exported, so one that needs a key asks for it.
+  final List<String> customProvidersAdded;
 }
 
 /// Exports campaigns from the local database as a [CampaignBundle] and
@@ -169,6 +179,12 @@ class CampaignPorter {
       settings: {
         if (await _defaultSettings() case final settings?)
           defaultCampaignPromptSettingsKey: settings,
+        // The custom providers, as a backup and for campaigns that use
+        // them (#447). Left out when there are none, so such an export is
+        // what it was before.
+        if (await _customProviders() case final providers
+            when providers.isNotEmpty)
+          CustomProviderStore.key: CustomProviderStore.encode(providers),
       },
       exportedAt: _clock(),
     );
@@ -378,15 +394,40 @@ class CampaignPorter {
 
     final settings = <String, Object>{};
     if (await _defaultSettings() == null) {
-      settings.addAll(plan.bundle.settings);
+      if (plan.bundle.settings[defaultCampaignPromptSettingsKey]
+          case final defaults?) {
+        settings[defaultCampaignPromptSettingsKey] = defaults;
+      }
+    }
+    final settingsImported = settings.isNotEmpty;
+    // Custom providers are added, never replaced: one whose ID is on this
+    // device already is kept as it is here (#447).
+    final onDevice = await _customProviders();
+    final added = [
+      for (final provider in CustomProviderStore.parse(
+          plan.bundle.settings[CustomProviderStore.key]))
+        if (onDevice.every((p) => p.id != provider.id)) provider,
+    ];
+    if (added.isNotEmpty) {
+      settings[CustomProviderStore.key] =
+          CustomProviderStore.encode([...onDevice, ...added]);
     }
     await _database.applyChanges(LocalChanges(
       clearedCampaigns: cleared,
       rows: rows,
       settings: settings,
     ));
-    return ImportResult(titles: titles, settingsImported: settings.isNotEmpty);
+    return ImportResult(
+      titles: titles,
+      settingsImported: settingsImported,
+      customProvidersAdded: [for (final provider in added) provider.name],
+    );
   }
+
+  /// The device's custom providers (#447).
+  Future<List<CustomProvider>> _customProviders() async =>
+      CustomProviderStore.parse(await _database
+          .getSetting<Map<String, dynamic>>(CustomProviderStore.key));
 
   /// The device's default campaign settings, read as campaign creation
   /// reads them.

@@ -74,11 +74,12 @@ class MemoryStorage extends FlutterSecureStorage {
   }
 }
 
-/// An OpenRouter key store whose key and failures a test sets directly.
+/// A key store whose OpenRouter key and failures a test sets directly.
 ///
-/// [InMemorySecureKeyStore] in `lib/` covers the plain case; use this one to
-/// make reads or writes fail, or to count reads.
-class FakeKeyStore implements SecureKeyStore {
+/// [InMemorySecureKeyStore] covers the plain case; use this one to make
+/// reads or writes fail, or to count reads. Other providers' keys are kept
+/// in [others].
+class FakeKeyStore extends SecureKeyStore {
   FakeKeyStore({this.key, this.readError, this.writeError});
 
   /// Every call fails as it does on a desktop with no OS keyring.
@@ -89,39 +90,76 @@ class FakeKeyStore implements SecureKeyStore {
   static final _noKeyring =
       PlatformException(code: 'keyring', message: 'no keyring');
 
+  /// The OpenRouter key.
   String? key;
 
-  /// Thrown by [readOpenRouterKey] when set.
+  /// Every other provider's key, by provider ID.
+  final others = <String, String>{};
+
+  final _setups = <String, Map<String, String>>{};
+
+  /// Thrown by every read when set.
   final Object? readError;
 
-  /// Thrown by [writeOpenRouterKey] and [deleteOpenRouterKey] when set.
+  /// Thrown by every write and delete when set.
   final Object? writeError;
 
-  /// How many times the key was read.
+  /// How many times a key was read.
   int reads = 0;
 
   @override
-  Future<String?> readOpenRouterKey() async {
+  Future<String?> readProviderKey(String providerId) async {
     reads++;
     if (readError != null) throw readError!;
-    return key;
+    return providerId == SecureKeyStore.openRouterId ? key : others[providerId];
   }
 
   @override
-  Future<void> writeOpenRouterKey(String key) async {
+  Future<void> writeProviderKey(String providerId, String key) async {
     if (writeError != null) throw writeError!;
-    this.key = key;
+    if (providerId == SecureKeyStore.openRouterId) {
+      this.key = key;
+    } else {
+      others[providerId] = key;
+    }
   }
 
   @override
-  Future<void> deleteOpenRouterKey() async {
+  Future<void> deleteProviderKey(String providerId) async {
     if (writeError != null) throw writeError!;
-    key = null;
+    if (providerId == SecureKeyStore.openRouterId) {
+      key = null;
+    } else {
+      others.remove(providerId);
+    }
+    _setups.remove(providerId);
+  }
+
+  @override
+  Future<Set<String>> providersWithKeys(Iterable<String> providerIds) async {
+    if (readError != null) throw readError!;
+    return {
+      for (final id in providerIds)
+        if ((id == SecureKeyStore.openRouterId ? key : others[id]) != null) id,
+    };
+  }
+
+  @override
+  Future<void> writeProviderSetup(
+      String providerId, Map<String, String> setup) async {
+    if (writeError != null) throw writeError!;
+    _setups[providerId] = Map.of(setup);
+  }
+
+  @override
+  Future<Map<String, String>> readProviderSetup(String providerId) async {
+    if (readError != null) throw readError!;
+    return Map.of(_setups[providerId] ?? const {});
   }
 }
 
 /// An OpenRouter client whose connection test result a test chooses.
-class FakeOpenRouterClient implements OpenRouterClient {
+class FakeOpenRouterClient implements InferenceClient {
   FakeOpenRouterClient({
     this.accepts = true,
     this.unreachable = false,
@@ -134,6 +172,10 @@ class FakeOpenRouterClient implements OpenRouterClient {
 
   @override
   void close() {}
+
+  @override
+  InferenceProvider get provider =>
+      InferenceProvider.openRouter.withBaseUrl(baseUrl);
 
   @override
   String get baseUrl => 'https://example.test/api/v1';
@@ -157,6 +199,7 @@ class FakeOpenRouterClient implements OpenRouterClient {
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
+    String? model,
   }) async =>
       '';
 
@@ -312,25 +355,57 @@ Future<String> seedLocalCampaign(LocalDatabase database) async {
   return campaign.id;
 }
 
-/// A key store kept in memory.
-class InMemorySecureKeyStore implements SecureKeyStore {
-  String? _key;
+/// A key store kept in memory, checked as [FlutterSecureKeyStore] checks
+/// IDs, keys and setup values. [readIds] lists every key read, by provider.
+class InMemorySecureKeyStore extends SecureKeyStore {
+  final _keys = <String, String>{};
+  final _setups = <String, Map<String, String>>{};
+
+  /// The provider ID of every key read, in order.
+  final readIds = <String>[];
 
   @override
-  Future<void> writeOpenRouterKey(String key) async {
-    final normalized = key.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError.value(key, 'key', 'OpenRouter key cannot be empty');
-    }
-    _key = normalized;
+  Future<void> writeProviderKey(String providerId, String key) async {
+    SecureKeyStore.checkProviderId(providerId);
+    _keys[providerId] = SecureKeyStore.normalizeKey(key);
   }
 
   @override
-  Future<String?> readOpenRouterKey() async => _key;
+  Future<String?> readProviderKey(String providerId) async {
+    SecureKeyStore.checkProviderId(providerId);
+    readIds.add(providerId);
+    return _keys[providerId];
+  }
 
   @override
-  Future<void> deleteOpenRouterKey() async {
-    _key = null;
+  Future<void> deleteProviderKey(String providerId) async {
+    SecureKeyStore.checkProviderId(providerId);
+    _keys.remove(providerId);
+    _setups.remove(providerId);
+  }
+
+  @override
+  Future<Set<String>> providersWithKeys(Iterable<String> providerIds) async {
+    providerIds.forEach(SecureKeyStore.checkProviderId);
+    return {...providerIds.where(_keys.containsKey)};
+  }
+
+  @override
+  Future<void> writeProviderSetup(
+      String providerId, Map<String, String> setup) async {
+    SecureKeyStore.checkProviderId(providerId);
+    final normalized = SecureKeyStore.normalizeSetup(setup);
+    if (normalized.isEmpty) {
+      _setups.remove(providerId);
+    } else {
+      _setups[providerId] = normalized;
+    }
+  }
+
+  @override
+  Future<Map<String, String>> readProviderSetup(String providerId) async {
+    SecureKeyStore.checkProviderId(providerId);
+    return Map.of(_setups[providerId] ?? const {});
   }
 }
 

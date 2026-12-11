@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'characters/character_import_service.dart';
-import 'openrouter_client.dart';
+import 'inference_client.dart';
+import 'model_router.dart';
 
 /// Writes a character from a short concept with a language model.
 abstract interface class CharacterGenerator {
@@ -13,23 +14,45 @@ abstract interface class CharacterGenerator {
   });
 }
 
-/// Generates characters through OpenRouter with the stored key.
+/// Generates characters with the provider and model chosen for character
+/// cards (#446), with that provider's key.
 class OpenRouterCharacterGenerator implements CharacterGenerator {
-  OpenRouterCharacterGenerator(this._client);
+  /// Every character through [client] with its default model, as before
+  /// #446.
+  OpenRouterCharacterGenerator(InferenceClient client)
+      : this.routed(SingleClientModels(client));
 
-  final OpenRouterClient _client;
+  /// Characters with [models]' choice for character cards: [campaignId]'s,
+  /// or the default campaign settings' when it is null.
+  OpenRouterCharacterGenerator.routed(this._models, {this.campaignId});
+
+  final TaskModels _models;
+
+  /// The campaign the characters are for; null before one exists.
+  final String? campaignId;
 
   @override
   Future<Map<String, dynamic>> generate({
     required String role,
     required String concept,
   }) async {
-    final raw = await _client.generate(
-      systemPrompt:
-          'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
-      userMessage:
-          'Create a $role character from this concept: ${concept.trim()}',
-    );
+    final id = campaignId;
+    final task = id == null
+        ? await _models.forDefaults(ModelTask.characters)
+        : await _models.forCampaign(id, ModelTask.characters);
+    final String raw;
+    try {
+      raw = await task.client.generate(
+        model: task.modelOrDefault,
+        systemPrompt:
+            'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
+        userMessage:
+            'Create a $role character from this concept: ${concept.trim()}',
+      );
+    } on InferenceException catch (error) {
+      // A free limit's message names the provider's limits (#448).
+      throw await task.explain(error);
+    }
     final generated = jsonDecode(CharacterImportService.stripCodeFence(raw))
         as Map<String, dynamic>;
     generated['role'] = role;

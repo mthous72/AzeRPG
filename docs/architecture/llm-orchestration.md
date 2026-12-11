@@ -35,4 +35,8 @@ Prompt layers are labeled, ordered, versioned, and independently testable. Campa
 
 OpenRouter requests are made with the user's device-local key. The key is sent only to OpenRouter, and never stored in the campaign database or written to logs, exports or crash reports (ADR-007, ADR-010).
 
-The SX-5 layer's text is downloaded from its configured URL on first use, checked against its pinned hash and cached on the device. The OpenRouter client supports streaming, timeouts and model configuration, and tests replace it with deterministic fakes. A combined-call mode may be added later for latency or cost-sensitive campaigns.
+The SX-5 layer's text is downloaded from its configured URL on first use, checked against its pinned hash and cached on the device. Requests go through one chat client for any OpenAI-compatible provider, with OpenRouter as its built-in provider (ADR-014). Each campaign names the provider and model for its story turns, and may name others for its outline and character cards (#446); `ModelRouter` gives each task a client bound to its provider's key. A campaign saved before #446 names none and plays on OpenRouter. A provider may also be one the player added (#447), such as a local Ollama server, which may need no key. When a provider says a free limit was reached (HTTP 429, or a 402/403 or
+in-stream error that names a quota or rate limit), the player is told which provider, when to
+retry if it said (`Retry-After`) and its free limits from the bundled catalog; a campaign may name
+a backup provider and model that a story turn switches to once, only before any narration has
+arrived (#448). It supports streaming, timeouts and model configuration, sends a provider's own body fields and headers only to that provider, and tests replace it with deterministic fakes. A combined-call mode may be added later for latency or cost-sensitive campaigns.

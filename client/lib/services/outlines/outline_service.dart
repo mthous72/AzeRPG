@@ -4,7 +4,8 @@ import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database.dart';
-import '../openrouter_client.dart';
+import '../inference_client.dart';
+import '../model_router.dart';
 import '../provider_mode.dart';
 import '../settings/director_mode_store.dart';
 
@@ -75,11 +76,13 @@ class OutlineService {
   OutlineService({
     required LocalDatabaseApi database,
     required this.mode,
-    OpenRouterClient? openRouter,
+    InferenceClient? openRouter,
+    TaskModels? models,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
   })  : _database = database,
-        _openRouter = openRouter,
+        _models = models ??
+            (openRouter == null ? null : SingleClientModels(openRouter)),
         _logger = logger,
         _state = EngineStateStore(database),
         directorMode = DirectorModeStore(database);
@@ -106,7 +109,9 @@ class OutlineService {
   static const reviewSource = 'review';
 
   final LocalDatabaseApi _database;
-  final OpenRouterClient? _openRouter;
+
+  /// Picks the outline's provider and model (#446).
+  final TaskModels? _models;
   final DiagnosticLogger _logger;
   final EngineStateStore _state;
 
@@ -176,16 +181,17 @@ class OutlineService {
     fields['act_count'] = request.actCount;
     fields['scenes_per_act'] = request.scenesPerAct;
     fields['beats_per_scene'] = request.beatsPerScene;
-    final openRouter = _openRouter;
-    if (mode == ProviderMode.direct && openRouter != null) {
-      fields['model'] = effectiveModelSettings(
-        campaign,
-        defaults: ModelOverrides(
-          model: openRouter.model,
-          temperature: openRouter.temperature,
-          maxOutputTokens: openRouter.maxOutputTokens,
-        ),
-      ).model;
+    final models = _models;
+    TaskModel? task;
+    if (mode == ProviderMode.direct && models != null) {
+      // Before anything is sent (#446).
+      try {
+        task = await models.forCampaign(campaignId, ModelTask.outline);
+      } on InferenceException catch (error) {
+        throw OutlineException(error.message,
+            code: error.code, httpStatus: error.httpStatus);
+      }
+      fields['model'] = _modelSettings(campaign, task).model;
     }
     final stored = await _readPlaces(campaignId);
     LocationMap? map;
@@ -208,7 +214,7 @@ class OutlineService {
         onProgress?.call(act, total);
       }
 
-      generated = await OutlineGenerator(_provider(campaign, relationship,
+      generated = await OutlineGenerator(_provider(campaign, task, relationship,
               limits, outlinePlacesText(map), outlineCastText(cast),
               onAct: onAct))
           .generate(campaign, request);
@@ -218,8 +224,10 @@ class OutlineService {
     } on OutlineReplyError catch (error) {
       fields['problem'] = error.problem;
       throw OutlineException(error.message, code: error.code);
-    } on OpenRouterException catch (error) {
-      throw OutlineException(error.message,
+    } on InferenceException catch (error) {
+      // A free limit's message names the provider's limits (#448).
+      final explained = await task?.explain(error) ?? error;
+      throw OutlineException(explained.message,
           code: error.code, httpStatus: error.httpStatus);
     }
     fields['repairs'] = generated.repairs.isEmpty
@@ -667,34 +675,46 @@ class OutlineService {
   /// and [cast] (see `outlineCastText`) after the places. Only a model is
   /// told them. In direct mode [onAct] is called before each act is asked
   /// for (#412).
-  OutlineProvider _provider(Campaign campaign, bool relationship,
-      String contentLimits, String places, String cast,
+  /// The model settings [task] uses for [campaign]'s outline: the task's
+  /// own model, or the campaign's, with the campaign's temperature.
+  static ModelOverrides _modelSettings(Campaign campaign, TaskModel task) {
+    final client = task.client;
+    final settings = effectiveModelSettings(
+      campaign,
+      defaults: ModelOverrides(
+        model: task.defaultModel,
+        temperature: client.temperature,
+        maxOutputTokens: client.maxOutputTokens,
+      ),
+    );
+    return ModelOverrides(
+      model: task.model ?? settings.model,
+      temperature: settings.temperature,
+      maxOutputTokens: settings.maxOutputTokens,
+    );
+  }
+
+  OutlineProvider _provider(Campaign campaign, TaskModel? task,
+      bool relationship, String contentLimits, String places, String cast,
       {OutlineActProgress? onAct}) {
     if (mode != ProviderMode.direct) {
       return relationship
           ? RelationshipOutlineProvider(env: env)
           : DeterministicOutlineProvider(env: env);
     }
-    final openRouter = _openRouter;
-    if (openRouter == null) {
+    if (task == null) {
       throw const OutlineException('Direct mode is not configured',
           code: OutlineException.directNotConfigured);
     }
-    final settings = effectiveModelSettings(
-      campaign,
-      defaults: ModelOverrides(
-        model: openRouter.model,
-        temperature: openRouter.temperature,
-        maxOutputTokens: openRouter.maxOutputTokens,
-      ),
-    );
+    final client = task.client;
+    final settings = _modelSettings(campaign, task);
     return ModelOutlineProvider((prompt, _) async {
       // Each act of an outline gets `outlineActOutputTokens` (#412),
       // whatever the campaign's limit for a turn.
       // Streamed, so a long reply is held to the idle timeout, not to the
       // timeout of one whole request, and a cut-off reply is reported.
       final reply = StringBuffer();
-      await for (final chunk in openRouter.streamChat(
+      await for (final chunk in client.streamChat(
         messages: [
           {
             'role': 'system',

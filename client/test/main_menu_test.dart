@@ -2,9 +2,12 @@
 // (#371). With Advanced features off, the simple home (#435).
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/credits_page.dart';
-import 'package:azerpg_client/screens/openrouter_settings_page.dart';
+import 'package:azerpg_client/screens/providers_page.dart';
 import 'package:azerpg_client/services/app_build.dart';
 import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/json_coerce.dart';
+import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/theme/closed_books.dart';
 import 'package:azerpg_client/theme/open_book.dart';
@@ -21,15 +24,20 @@ const _mainActions = [
   'New campaign',
   'Resume campaign',
   'Campaign settings',
-  'OpenRouter settings',
+  'Providers',
 ];
 
-const _tools = ['Crash reports', 'Turn events', 'Credits and licenses'];
+const _tools = [
+  'Providers',
+  'Crash reports',
+  'Turn events',
+  'Credits and licenses',
+];
 
 const _simpleActions = ['New campaign', 'Continue'];
 
 const _simpleTools = [
-  'OpenRouter settings',
+  'Providers',
   'Credits and licenses',
   'Advanced features',
 ];
@@ -51,6 +59,27 @@ Future<void> _pumpSimpleMenu(WidgetTester tester, Size size,
   );
   addTearDown(services.close);
   await tester.pumpWidget(AzeRpgApp(services: services));
+  await tester.pumpAndSettle();
+}
+
+/// The Tools menu's entry [label]; the advanced home has a Providers
+/// button of its own.
+Finder _menuItem(String label) => find.widgetWithText(MenuItemButton, label);
+
+/// Waits for the Providers page, which reads the bundled catalog: the load
+/// finishes outside the fake clock, so real turns let it through.
+Future<void> _waitForProviders(WidgetTester tester) async {
+  // The menu closes, then the page is pushed.
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  for (var turn = 0;
+      turn < 20 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+      turn++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump();
+  }
   await tester.pumpAndSettle();
 }
 
@@ -156,15 +185,65 @@ void main() {
         (tester) async {
       await _pumpMenu(tester, const Size(1280, 800));
       for (final label in _tools) {
-        expect(find.text(label), findsNothing);
+        expect(_menuItem(label), findsNothing);
       }
+      // The home keeps a Providers button with Advanced features on (#449).
+      expect(find.byKey(const Key('home-providers')), findsOneWidget);
 
       await tester.tap(find.text('Tools'));
       await tester.pumpAndSettle();
 
       for (final label in _tools) {
-        expect(find.text(label), findsOneWidget);
+        expect(_menuItem(label), findsOneWidget, reason: label);
       }
+      expect(find.text('OpenRouter settings'), findsNothing);
+    });
+
+    testWidgets('Tools › Providers opens the Providers page (#445)',
+        (tester) async {
+      // One page, so the list is in the page's one scroll view.
+      tester.view.physicalSize = const Size(600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final keyStore = InMemorySecureKeyStore();
+      await keyStore.writeOpenRouterKey('sk-or-v1-saved');
+      final services = AppServices(
+        mode: ProviderMode.direct,
+        database: withAdvancedFeatures(),
+        keyStore: keyStore,
+        httpClient: MockClient((_) async => http.Response('', 503)),
+      );
+      addTearDown(services.close);
+      await tester.pumpWidget(AzeRpgApp(services: services));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      // The catalog asset is read with real I/O, outside the fake clock.
+      await tester.runAsync(ProviderCatalogLoader.shared.load);
+      keyStore.readIds.clear();
+      await tester.tap(_menuItem('Providers'));
+      await _waitForProviders(tester);
+
+      expect(find.byType(ProvidersPage), findsOneWidget);
+      // The OpenRouter key saved before the page existed shows as saved.
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('provider-openrouter')), 200,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('open-book-page-0')),
+                  matching: find.byType(Scrollable))
+              .first);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('provider-status-openrouter')),
+              matching: find.text('Key saved')),
+          findsOneWidget);
+      // With no choice saved, stories use OpenRouter, as before (#449).
+      expect(
+          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+      // No key value was read to list the providers.
+      expect(keyStore.readIds, isEmpty);
     });
 
     testWidgets('Credits and licenses shows the app and its version',
@@ -220,6 +299,8 @@ void main() {
           'Resume campaign',
           'Campaign settings',
           'OpenRouter settings',
+          // In Tools, not on the simple home.
+          'Providers',
         ]) {
           expect(find.text(hidden), findsNothing, reason: hidden);
         }
@@ -237,7 +318,7 @@ void main() {
       }
     });
 
-    testWidgets('Tools holds OpenRouter settings, the credits and the switch',
+    testWidgets('Tools holds Providers, the credits and the switch',
         (tester) async {
       await _pumpSimpleMenu(tester, const Size(1280, 800));
 
@@ -248,6 +329,8 @@ void main() {
       }
       expect(find.text('Crash reports'), findsNothing);
       expect(find.text('Turn events'), findsNothing);
+      // One page for every key, in both modes (#449).
+      expect(find.text('OpenRouter settings'), findsNothing);
       // In that order, with the switch last (#430).
       final tops = [
         for (final label in _simpleTools) tester.getRect(find.text(label)).top
@@ -255,15 +338,105 @@ void main() {
       expect(tops, orderedEquals([...tops]..sort()));
     });
 
-    testWidgets('Tools › OpenRouter settings opens the key page',
+    testWidgets(
+        'Tools › Providers: an old OpenRouter key shows saved, and Use for '
+        'stories makes new campaigns, not old ones, use Groq (#449)',
         (tester) async {
-      await _pumpSimpleMenu(tester, const Size(1280, 800));
+      // One page, so the list is in the page's one scroll view.
+      tester.view.physicalSize = const Size(600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final keyStore = InMemorySecureKeyStore();
+      // Saved by a version before the Providers page.
+      await keyStore.writeOpenRouterKey('sk-or-v1-saved');
+      final database = MemoryDatabase();
+      final services = AppServices(
+        mode: ProviderMode.direct,
+        database: database,
+        keyStore: keyStore,
+        httpClient: MockClient((_) async => http.Response('', 503)),
+      );
+      addTearDown(services.close);
+      final store = services.campaignStore;
+      Future<String> newCampaign(String title) async {
+        final user = await store.saveCharacter(
+          character: {'id': 'user-$title', 'name': 'Ari', 'role': 'user'},
+          expectedRole: 'user',
+        );
+        final npc = await store.saveCharacter(
+          character: {
+            'id': 'npc-$title',
+            'name': 'Edrin',
+            'role': 'npc',
+            'description': 'The harbor master.',
+          },
+          expectedRole: 'npc',
+        );
+        return (await store.createCampaign(
+          title: title,
+          premise: 'A storm is coming.',
+          userCharacterId: user.id,
+          primaryNpcId: npc.id,
+        ))
+            .id;
+      }
 
-      await _openTools(tester);
-      await tester.tap(find.text('OpenRouter settings'));
+      Future<String> providerOf(String campaignId) async {
+        final row = await database.get('campaigns', campaignId);
+        return CampaignPromptSettings.fromJson(jsonMap(row!['prompt_settings']))
+            .modelSettings
+            .provider;
+      }
+
+      final before = await tester.runAsync(() => newCampaign('Before'));
+      await tester.pumpWidget(AzeRpgApp(services: services));
       await tester.pumpAndSettle();
 
-      expect(find.byType(OpenRouterSettingsPage), findsOneWidget);
+      await _openTools(tester);
+      await tester.runAsync(ProviderCatalogLoader.shared.load);
+      await tester.tap(_menuItem('Providers'));
+      await _waitForProviders(tester);
+
+      expect(find.byType(ProvidersPage), findsOneWidget);
+      expect(find.byKey(const Key('providers-where-keys')), findsOneWidget);
+      final list = find
+          .descendant(
+              of: find.byKey(const Key('open-book-page-0')),
+              matching: find.byType(Scrollable))
+          .first;
+      Future<void> tap(Finder finder) async {
+        await tester.scrollUntilVisible(finder, 200, scrollable: list);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('provider-status-openrouter')), 200,
+          scrollable: list);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('provider-status-openrouter')),
+              matching: find.text('Key saved')),
+          findsOneWidget);
+      expect(
+          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+
+      await tap(find.byKey(const Key('provider-tile-groq')));
+      await tester.enterText(
+          find.byKey(const Key('provider-key-groq')), 'gsk-test');
+      await tester.pump();
+      await tap(find.byKey(const Key('provider-save-groq')));
+      // OpenRouter can still play, so it keeps telling stories.
+      expect(
+          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+      await tap(find.byKey(const Key('provider-use-groq')));
+
+      expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+      expect(find.byKey(const Key('provider-story-openrouter')), findsNothing);
+      final after = await tester.runAsync(() => newCampaign('After'));
+      expect(await tester.runAsync(() => providerOf(after!)), 'groq');
+      expect(await tester.runAsync(() => providerOf(before!)), 'openrouter');
     });
 
     testWidgets('Tools › Credits and licenses shows the app and its version',
@@ -297,10 +470,10 @@ void main() {
       expect(find.text('Continue'), findsNothing);
       await _openTools(tester);
       for (final label in _tools) {
-        expect(find.text(label), findsOneWidget, reason: label);
+        expect(_menuItem(label), findsOneWidget, reason: label);
       }
-      // Only the home's button: OpenRouter settings left Tools.
-      expect(find.text('OpenRouter settings'), findsOneWidget);
+      // Providers is on the home and in Tools.
+      expect(find.text('Providers'), findsNWidgets(2));
 
       await tester.tap(find.text('Advanced features'));
       await tester.pumpAndSettle();

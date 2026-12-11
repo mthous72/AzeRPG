@@ -77,20 +77,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Opens the play screen. '/settings' stands in for OpenRouter settings:
-  /// it saves [keyOnSettings], if given, and closes.
+  /// Opens the play screen. '/providers' stands in for the Providers page:
+  /// it saves [keyOnProviders], if given, and closes.
   Future<void> open(WidgetTester tester, FakeTurnProvider provider,
       {bool playOpening = true,
       bool withKeyStore = false,
-      String? keyOnSettings,
+      String? keyOnProviders,
       bool wait = true}) async {
     await tester.pumpWidget(MaterialApp(
       routes: {
-        '/settings': (context) => Scaffold(
+        '/providers': (context) => Scaffold(
               body: TextButton(
                 onPressed: () async {
-                  if (keyOnSettings != null) {
-                    await keyStore.writeOpenRouterKey(keyOnSettings);
+                  if (keyOnProviders != null) {
+                    await keyStore.writeOpenRouterKey(keyOnProviders);
                   }
                   if (context.mounted) Navigator.of(context).pop();
                 },
@@ -169,12 +169,12 @@ void main() {
   testWidgets('with no key, asks to connect first, then opens', (tester) async {
     final provider = _OpeningProvider();
     await open(tester, provider,
-        withKeyStore: true, keyOnSettings: 'sk-or-test-key');
+        withKeyStore: true, keyOnProviders: 'sk-or-test-key');
 
     expect(find.byKey(const Key('connect-openrouter')), findsOneWidget);
     expect(provider.turnIds, isEmpty);
 
-    await tester.tap(find.byKey(const Key('connect-openrouter-settings')));
+    await tester.tap(find.byKey(const Key('connect-openrouter-providers')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await settle(tester);

@@ -1,7 +1,8 @@
 import '../turns/turn_provider.dart';
 
 /// What the model requests made since the play screen opened have cost, as
-/// OpenRouter reported it for the model each one used.
+/// the provider reported it for the model each one used. A provider that
+/// reports no cost (#442) shows tokens only.
 class SessionCost {
   const SessionCost({
     this.cost = 0,
@@ -29,6 +30,10 @@ class SessionCost {
   final String? model;
 
   int get totalTokens => promptTokens + completionTokens;
+
+  /// Whether any request reported a cost, or none has been made yet. When
+  /// every request came back unpriced, [summary] shows tokens only.
+  bool get hasCost => requests == 0 || unpriced < requests;
 
   SessionCost add(TurnUsage usage) => SessionCost(
         cost: cost + (usage.cost ?? 0),
@@ -60,9 +65,14 @@ class SessionCost {
   /// The line the play screen shows.
   String get summary {
     if (requests == 0) return 'Session cost: \$0.00 so far';
+    final requestCount = '$requests ${requests == 1 ? 'request' : 'requests'}';
+    if (!hasCost) {
+      return 'Session usage · $requestCount · '
+          '${formatTokens(totalTokens)} tokens';
+    }
     final parts = [
       'Session cost ≈ ${formatDollars(cost)}',
-      '$requests ${requests == 1 ? 'request' : 'requests'}',
+      requestCount,
       '${formatTokens(totalTokens)} tokens',
       if (unpriced > 0) '$unpriced not priced',
     ];

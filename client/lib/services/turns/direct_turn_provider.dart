@@ -3,14 +3,16 @@ import 'dart:convert';
 import '../../engine/engine.dart';
 import '../ids.dart';
 import '../local_recap.dart';
-import '../openrouter_client.dart';
+import '../inference_client.dart';
+import '../model_router.dart';
 import '../sx5/sx5_loader.dart';
 import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
 
-/// Turns streamed straight from OpenRouter with the stored key, run through
+/// Turns streamed straight from the campaign's provider with that
+/// provider's key (#446; OpenRouter for campaigns saved before), run through
 /// the engine on this device and kept in the local database.
 ///
 /// The prompt is the engine's: its protected layers, the SX-5 framework,
@@ -32,18 +34,29 @@ import 'turn_provider.dart';
 /// Each request reports what OpenRouter says it used as a [TurnUsage],
 /// as soon as the request ends, even when the turn then fails: it was paid
 /// for either way.
+///
+/// When the campaign's provider reports a free limit (#448) before any
+/// narration has arrived, the turn switches once to the campaign's backup,
+/// if it names one that can play, and sends the failed request again
+/// there. A limit after narration began, a second limit, or a backup that
+/// cannot play fails the turn with the limit's message. The turn's
+/// [TurnTrace] records the limit and the switch.
 class DirectTurnProvider implements TurnProvider {
+  /// [models] picks each campaign's provider and model (#446). Without it,
+  /// every campaign plays through [openRouter], as before #446.
   DirectTurnProvider({
     LocalTurnStore? store,
-    OpenRouterClient? openRouter,
+    InferenceClient? openRouter,
+    TaskModels? models,
     Sx5Loader? sx5,
     this.narrativeChecks = false,
   })  : _store = store,
-        _openRouter = openRouter,
+        _models = models ??
+            (openRouter == null ? null : SingleClientModels(openRouter)),
         _sx5 = sx5 ?? Sx5Loader();
 
   final LocalTurnStore? _store;
-  final OpenRouterClient? _openRouter;
+  final TaskModels? _models;
   final Sx5Loader _sx5;
 
   /// Whether each turn asks the model if the action needs a check.
@@ -97,11 +110,23 @@ class DirectTurnProvider implements TurnProvider {
       }
       openingCampaign = campaign;
     }
-    final openRouter = _openRouter;
-    if (openRouter == null) {
+    final models = _models;
+    if (models == null) {
       throw TurnStreamException('Direct mode is not configured',
           requestId: trace.requestId, code: 'direct_not_configured');
     }
+    // Before anything is sent: a provider that cannot be used fails the
+    // turn here, never part-way through it (#446).
+    final TaskModel task;
+    try {
+      task = await models.forCampaign(campaignId, ModelTask.turns);
+    } on InferenceException catch (error) {
+      throw TurnStreamException(error.message,
+          requestId: trace.requestId, code: error.code);
+    }
+    final route = _Route(task);
+    trace.provider = route.client.provider.id;
+    final client = task.client;
     final campaign =
         openingCampaign ?? await engine.loadCampaign(campaignId, trace);
     final Sx5Framework sx5;
@@ -112,13 +137,13 @@ class DirectTurnProvider implements TurnProvider {
           requestId: trace.requestId, code: Sx5Exception.code);
     }
     final defaults = ModelOverrides(
-      model: openRouter.model,
-      temperature: openRouter.temperature,
-      maxOutputTokens: openRouter.maxOutputTokens,
+      model: task.defaultModel,
+      temperature: client.temperature,
+      maxOutputTokens: client.maxOutputTokens,
     );
     // What each request used, reported when it ends.
     final usage = <TurnUsage>[];
-    void Function(OpenRouterUsage) recordUsage(String model) =>
+    void Function(InferenceUsage) recordUsage(String model) =>
         (reported) => usage.add(TurnUsage(
               model: model,
               promptTokens: reported.promptTokens,
@@ -133,30 +158,39 @@ class DirectTurnProvider implements TurnProvider {
 
     TurnCheck? check;
     if (narrativeChecks && !opening) {
-      try {
-        check = await engine.decideCheck(
-          campaign: campaign,
-          existing: existing,
-          playerInput: playerInput,
-          turnId: id,
-          defaults: defaults,
-          trace: trace,
-          complete: (messages, model) => openRouter.streamChat(
-            messages: [for (final message in messages) message.toJson()],
-            model: model.model,
-            temperature: model.temperature,
-            maxOutputTokens: model.maxOutputTokens,
-            onUsage: recordUsage(model.model),
-          ).join(),
-        );
-      } on OpenRouterException catch (error) {
-        for (final used in takeUsage()) {
-          yield used;
+      // Asked again at most once, on the backup (see [_switchOrFail]).
+      while (true) {
+        try {
+          check = await engine.decideCheck(
+            campaign: campaign,
+            existing: existing,
+            playerInput: playerInput,
+            turnId: id,
+            defaults: defaults,
+            trace: trace,
+            complete: (messages, model) => route.client.streamChat(
+              messages: [for (final message in messages) message.toJson()],
+              model: route.model ?? model.model,
+              temperature: model.temperature,
+              maxOutputTokens: model.maxOutputTokens,
+              onUsage: recordUsage(route.model ?? model.model),
+            ).join(),
+          );
+          trace.model = route.model ?? trace.model;
+          break;
+        } on InferenceException catch (error) {
+          for (final used in takeUsage()) {
+            yield used;
+          }
+          final failure = await _switchOrFail(error,
+              route: route,
+              models: models,
+              campaignId: campaignId,
+              trace: trace,
+              narrationStarted: false);
+          if (failure != null) throw failure;
+          yield TurnEvent.stateOutcome(route.notice);
         }
-        throw TurnStreamException(error.message,
-            requestId: trace.requestId,
-            code: error.code,
-            httpStatus: error.httpStatus);
       }
       for (final used in takeUsage()) {
         yield used;
@@ -174,36 +208,50 @@ class DirectTurnProvider implements TurnProvider {
       check: check?.result,
       opening: opening,
     );
+    trace.model = route.model ?? trace.model;
     final raw = StringBuffer();
     // Hides a short lead-in before the reply's JSON (#407).
     final narration = TurnReplyStream();
-    try {
-      await for (final chunk in openRouter.streamChat(
-        messages: [for (final message in prompt.messages) message.toJson()],
-        model: prompt.model?.model,
-        temperature: prompt.model?.temperature,
-        maxOutputTokens: prompt.model?.maxOutputTokens,
-        onUsage: recordUsage(prompt.model?.model ?? openRouter.model),
-      )) {
-        raw.write(chunk);
-        final text = narration.feed(chunk);
-        if (text.isNotEmpty) yield TurnEvent.narration(text);
+    // Sent again at most once, on the backup, and only while nothing has
+    // arrived, so no narration is shown twice (see [_switchOrFail]).
+    while (true) {
+      try {
+        await for (final chunk in route.client.streamChat(
+          messages: [for (final message in prompt.messages) message.toJson()],
+          model: route.model ?? prompt.model?.model,
+          temperature: prompt.model?.temperature,
+          maxOutputTokens: prompt.model?.maxOutputTokens,
+          onUsage: recordUsage(
+              route.model ?? prompt.model?.model ?? task.defaultModel),
+        )) {
+          raw.write(chunk);
+          final text = narration.feed(chunk);
+          if (text.isNotEmpty) yield TurnEvent.narration(text);
+        }
+        break;
+      } on InferenceException catch (error) {
+        for (final used in takeUsage()) {
+          yield used;
+        }
+        final failure = await _switchOrFail(error,
+            route: route,
+            models: models,
+            campaignId: campaignId,
+            trace: trace,
+            narrationStarted: raw.isNotEmpty);
+        if (failure != null) throw failure;
+        trace.model = route.model;
+        yield TurnEvent.stateOutcome(route.notice);
       }
-    } on OpenRouterException catch (error) {
-      for (final used in takeUsage()) {
-        yield used;
-      }
-      throw TurnStreamException(error.message,
-          requestId: trace.requestId,
-          code: error.code,
-          httpStatus: error.httpStatus);
     }
     for (final used in takeUsage()) {
       yield used;
     }
     if (raw.isEmpty) {
-      throw TurnStreamException('OpenRouter returned no narration',
-          requestId: trace.requestId, code: 'provider_empty_stream');
+      throw TurnStreamException(
+          '${route.client.provider.name} returned no narration',
+          requestId: trace.requestId,
+          code: 'provider_empty_stream');
     }
     // A short reply is held back until its format is known.
     final rest = narration.finish();
@@ -223,6 +271,73 @@ class DirectTurnProvider implements TurnProvider {
     trace.savedTurnId = id;
     for (final summary in saved.summaries) {
       yield TurnEvent.stateOutcome(summary);
+    }
+  }
+
+  /// What a request of the turn that failed with [error] leads to: null
+  /// when the turn has switched to the campaign's backup and the request
+  /// is to be sent again, otherwise the error the turn fails with.
+  ///
+  /// Only a free limit (#448) switches, only once a turn, only before any
+  /// narration arrived ([narrationStarted]) and only to a backup that can
+  /// play now and is not the provider and model that reported the limit.
+  /// [trace] records the limit and what became of the backup.
+  static Future<TurnStreamException?> _switchOrFail(
+    InferenceException error, {
+    required _Route route,
+    required TaskModels models,
+    required String campaignId,
+    required TurnTrace trace,
+    required bool narrationStarted,
+  }) async {
+    final explained = await route.task.explain(error);
+    TurnStreamException fail(String message) => TurnStreamException(message,
+        requestId: trace.requestId,
+        code: error.code,
+        httpStatus: error.httpStatus);
+    if (!error.isLimit) return fail(error.message);
+    if (route.switchedFrom case final first?) {
+      // The backup reached a limit too: no second switch.
+      trace.backup = 'limited';
+      return fail('${explained.message} This turn had switched to '
+          '${route.client.provider.name} after $first reached its free '
+          'limit.');
+    }
+    trace
+      ..limit = error.limit!.name
+      ..limitProvider = route.client.provider.id
+      ..retryAfterSeconds = error.retryAfter?.inSeconds;
+    TurnBackup backup;
+    try {
+      backup = await models.backupFor(campaignId);
+    } catch (_) {
+      backup = TurnBackup.none;
+    }
+    trace
+      ..backup = backup.state.word
+      ..backupProvider = backup.providerId;
+    if (backup.state == BackupState.none) return fail(explained.message);
+    if (narrationStarted) {
+      // Sending again would show the narration twice.
+      trace.backup = 'narration_started';
+      return fail('${explained.message} The story had already begun, so '
+          'the backup was not used. Try the turn again.');
+    }
+    switch (backup.state) {
+      case BackupState.ready:
+        route
+          ..switchedFrom = route.client.provider.name
+          ..task = backup.task!;
+        trace
+          ..backup = 'used'
+          ..provider = route.client.provider.id;
+        return null;
+      case BackupState.notReady:
+        return fail('${explained.message} The backup, '
+            '${backup.providerName ?? backup.providerId}, cannot play now '
+            '(no key saved, or not on this device), so it was not tried.');
+      case BackupState.same || BackupState.none:
+        return fail(explained.message);
     }
   }
 
@@ -259,4 +374,26 @@ class DirectTurnProvider implements TurnProvider {
         final store? => DeviceTurnEngine(store).status(campaignId),
         null => const [],
       };
+}
+
+/// The provider and model a turn plays with: the campaign's, until a free
+/// limit switches it to the campaign's backup (#448).
+class _Route {
+  _Route(this.task);
+
+  TaskModel task;
+
+  /// The name of the provider whose free limit switched the turn to its
+  /// backup, or null while it plays on the campaign's own.
+  String? switchedFrom;
+
+  InferenceClient get client => task.client;
+
+  /// The model every request asks for after the switch; null before it,
+  /// when each request asks for the campaign's model.
+  String? get model => switchedFrom == null ? null : task.modelOrDefault;
+
+  /// What the player is told when the turn switches.
+  String get notice => "$switchedFrom's free limit was reached, so this "
+      'turn is played with ${client.provider.name}.';
 }
