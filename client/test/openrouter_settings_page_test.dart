@@ -6,6 +6,7 @@ import 'package:azerpg_client/services/openrouter_connection_controller.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -110,6 +111,86 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Secure key storage is not available on this device'),
         findsOneWidget);
+  });
+
+  group('key step (#434)', () {
+    /// Pumps the page in a window wide enough to show the whole form.
+    Future<void> pumpPage(WidgetTester tester, {VoidCallback? onSaved}) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = OpenRouterConnectionController(
+        keyStore: InMemorySecureKeyStore(),
+        client: FakeOpenRouterClient(),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(MaterialApp(
+          home: OpenRouterSettingsPage(
+              controller: controller, onSaved: onSaved)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the plain page keeps its title and buttons, plus the link',
+        (tester) async {
+      await pumpPage(tester);
+
+      expect(find.text('OpenRouter settings'), findsOneWidget);
+      expect(find.text('Connect OpenRouter'), findsNothing);
+      expect(find.text('Save key'), findsOneWidget);
+      expect(find.text('Test connection'), findsOneWidget);
+      expect(find.text('Delete key'), findsOneWidget);
+      expect(find.text('No key yet? Create one at openrouter.ai/keys.'),
+          findsOneWidget);
+      expect(
+          find.byKey(const Key('openrouter-copy-keys-link')), findsOneWidget);
+    });
+
+    testWidgets('with onSaved, saving continues once and shows no message',
+        (tester) async {
+      var saved = 0;
+      await pumpPage(tester, onSaved: () => saved++);
+
+      expect(find.text('Connect OpenRouter'), findsOneWidget);
+      expect(find.textContaining('AzeRPG tells your story'), findsOneWidget);
+      expect(find.text('Save and continue'), findsOneWidget);
+      expect(find.text('Save key'), findsNothing);
+      expect(find.text('Test connection'), findsNothing);
+      expect(find.text('Delete key'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'sk-or-v1-test');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('openrouter-key-step-save')));
+      await tester.pumpAndSettle();
+
+      expect(saved, 1);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('OpenRouter key saved securely on this device'),
+          findsNothing);
+    });
+
+    testWidgets('Copy link puts the keys address on the clipboard',
+        (tester) async {
+      final copied = <Object?>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+
+      await pumpPage(tester);
+
+      await tester.tap(find.byKey(const Key('openrouter-copy-keys-link')));
+      await tester.pumpAndSettle();
+
+      expect(openRouterKeysUrl, 'https://openrouter.ai/keys');
+      expect(copied, [
+        {'text': openRouterKeysUrl}
+      ]);
+      expect(
+          find.text('Link copied. Open it in your browser.'), findsOneWidget);
+    });
   });
 
   group('book', () {

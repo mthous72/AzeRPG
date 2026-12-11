@@ -18,6 +18,8 @@ import 'services/crash/crash_reports.dart';
 import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/openrouter_connection_controller.dart';
+import 'services/provider_mode.dart';
+import 'services/secure_key_store.dart';
 import 'theme/closed_books.dart';
 import 'theme/open_book.dart';
 import 'theme/storybook_theme.dart';
@@ -173,23 +175,51 @@ class _CampaignsPageState extends State<CampaignsPage> {
     ));
   }
 
-  void _openNewCampaign(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CampaignCreationPage(
-        campaignStore: services.campaignStore,
-        characterGenerator: services.characterGenerator,
-        cardRepairer: services.cardRepairer,
-        playStyles: true,
-        contentLimits: true,
-        advancedFeatures: services.advancedFeatures.isOn,
-        onCreated: (campaign) {
-          unawaited(CampaignListCache(services.cache).remember(campaign));
-          Navigator.of(context).pop();
-          _openConversation(context, campaign.id);
-        },
-      ),
-    ));
+  bool _openingNewCampaign = false;
+
+  /// Opens campaign creation. In direct mode with no key saved, the key step
+  /// comes first, and saving a key replaces it with creation (#434).
+  Future<void> _openNewCampaign(BuildContext context) async {
+    if (_openingNewCampaign) return;
+    _openingNewCampaign = true;
+    try {
+      final navigator = Navigator.of(context);
+      // Offline builds never use a key (ADR-013, #434).
+      final needsKey = services.mode == ProviderMode.direct &&
+          !await services.keyStore.hasOpenRouterKey();
+      if (!context.mounted) return;
+      if (!needsKey) {
+        unawaited(navigator.push(_creationRoute(context)));
+        return;
+      }
+      unawaited(navigator.push(MaterialPageRoute<void>(
+        builder: (_) => _OpenRouterSettingsRoute(
+          services: services,
+          onSaved: () =>
+              unawaited(navigator.pushReplacement(_creationRoute(context))),
+        ),
+      )));
+    } finally {
+      _openingNewCampaign = false;
+    }
   }
+
+  MaterialPageRoute<void> _creationRoute(BuildContext context) =>
+      MaterialPageRoute<void>(
+        builder: (_) => CampaignCreationPage(
+          campaignStore: services.campaignStore,
+          characterGenerator: services.characterGenerator,
+          cardRepairer: services.cardRepairer,
+          playStyles: true,
+          contentLimits: true,
+          advancedFeatures: services.advancedFeatures.isOn,
+          onCreated: (campaign) {
+            unawaited(CampaignListCache(services.cache).remember(campaign));
+            Navigator.of(context).pop();
+            _openConversation(context, campaign.id);
+          },
+        ),
+      );
 
   void _openConversation(BuildContext context, String campaignId) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -271,7 +301,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // The main actions first, then the support screens, quieter, under Tools.
     final actions = [
       FilledButton.icon(
-        onPressed: () => _openNewCampaign(context),
+        onPressed: () => unawaited(_openNewCampaign(context)),
         icon: const Icon(Icons.auto_stories_outlined),
         label: const Text('New campaign'),
       ),
@@ -397,9 +427,12 @@ class _ToolsMenu extends StatelessWidget {
 
 /// Owns the connection controller so it is disposed with the route.
 class _OpenRouterSettingsRoute extends StatefulWidget {
-  const _OpenRouterSettingsRoute({required this.services});
+  const _OpenRouterSettingsRoute({required this.services, this.onSaved});
 
   final AppServices services;
+
+  /// Makes the page the key step before creation (#434).
+  final VoidCallback? onSaved;
 
   @override
   State<_OpenRouterSettingsRoute> createState() =>
@@ -426,5 +459,5 @@ class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
 
   @override
   Widget build(BuildContext context) =>
-      OpenRouterSettingsPage(controller: _controller);
+      OpenRouterSettingsPage(controller: _controller, onSaved: widget.onSaved);
 }

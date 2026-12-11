@@ -14,7 +14,7 @@ Android builds are signed with AzeRPG's release key. Pilots install the app from
 
 `tools/check.ps1 -Release` builds Windows as a zip and an installer (see [Local checks](#local-checks)). The installer installs for the current user into `%LOCALAPPDATA%\Programs\AzeRPG` without admin rights, adds a Start menu shortcut (and a desktop one if you choose), installs over any earlier or later version, and leaves your campaigns in place when uninstalled. Both carry the Visual C++ runtime, so they start on a PC without it.
 
-Release builds play through OpenRouter with your own key: save it in **OpenRouter settings** on the home screen. Until a key is saved, the play screen says play needs OpenRouter and links to the settings.
+Release builds play through OpenRouter with your own key. With no key saved, **New campaign** asks for it first (**Connect OpenRouter**), then goes straight on to creation; you can also save or change it in **OpenRouter settings** on the home screen. If the key goes missing later, the play screen says play needs OpenRouter and links to the settings.
 
 ## Features
 
@@ -121,7 +121,7 @@ The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=
 | `offline` (default) | The local database | Placeholder text from deterministic local generation; no network. For tests and development | Android, desktop |
 | `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device. Release builds use it | Android, desktop |
 
-`tools/check.ps1 -Release` builds in `direct` mode; `-ProviderMode offline` builds the offline test build, whose files are named with `-offline`. In `direct` mode, until a key is saved, the play screen says play needs OpenRouter, links to **OpenRouter settings** and disables sending. An `offline` build says on the play screen that its turns are placeholder text.
+`tools/check.ps1 -Release` builds in `direct` mode; `-ProviderMode offline` builds the offline test build, whose files are named with `-offline`. In `direct` mode with no key saved, **New campaign** asks for the key first (**Connect OpenRouter**). If the key is missing later, the play screen says play needs OpenRouter, links to **OpenRouter settings** and disables sending. An `offline` build says on the play screen that its turns are placeholder text.
 
 In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used. Set `--dart-define=AZERPG_OPENROUTER_BASE_URL=<url>` to point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
 

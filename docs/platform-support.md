@@ -20,10 +20,11 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 
 Release builds from `tools/check.ps1 -Release` are `direct` (#323); `-ProviderMode offline` builds
 an offline test build instead, named with `-offline`. Offline turns never change the story, so
-the play screen says they are placeholder text. In `direct` mode with no key saved, the play
-screen says play needs OpenRouter, links to **OpenRouter settings** and disables sending; a turn
-that fails because the key was deleted shows the same message. The desktop integration tests run
-in `offline` mode.
+the play screen says they are placeholder text. In `direct` mode with no key saved, **New
+campaign** asks for the key first (**Connect OpenRouter**), then goes straight on to creation
+(#434). If the key is missing later, the play screen says play needs OpenRouter, links to
+**OpenRouter settings** and disables sending; a turn that fails because the key was deleted shows
+the same message. The desktop integration tests run in `offline` mode.
 
 Every distribution is standalone ([ADR-010](decisions/ADR-010-standalone-distributions.md)): the
 app runs the campaign engine itself and keeps everything in its local database, and there is no
