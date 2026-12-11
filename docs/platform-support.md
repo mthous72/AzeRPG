@@ -474,7 +474,7 @@ import your cards and play. On, it is the full app.
 - If it cannot be saved, the change still applies until the app closes, and the home says so.
 - It changes only what the screens show. Every turn saves the same memory either way, and
   turning it on shows everything saved while it was off. The play screen is the first simple
-  screen (#431); the others follow in #432–#436.
+  screen (#431); the others follow in #432, #434–#436.
 - **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
   **Recap**, **Cancel**, the pacing suggestion, check results in the story, and the banners that
   say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Campaign NPCs**
@@ -483,6 +483,20 @@ import your cards and play. On, it is the full app.
   objective, character status, turn outcomes, continuity warnings and the Outline, NPC state,
   Play style, Content limits, Model, Journal, Places and Map buttons are hidden; they are still
   worked out and saved each turn.
+- **The character step.** Off, setting up a new character only imports a card (#433). The file
+  picker opens as the page appears; cancelling it goes back. A card that can be used shows a short
+  review: its portrait when the file is a PNG, its name and the first four lines of its
+  description, with **Use this character** and **Choose another**. A card that cannot be used
+  shows one sentence and **Choose another**:
+  - `This file is too large to be a character card (limit 20 MB).`
+  - `This file cannot be read as a character card.`
+  - `This card has no name, so it cannot be used.`
+  - `This card has errors that stop it from being used.`
+
+  **Randomize**, **Generate with LLM**, **Suggest fixes**, the sheet builder, the card form and
+  the diagnostics, provenance and preserved-data panels are hidden. **Use this character** saves
+  the card exactly as the full app does, with its provenance and preserved data; the portrait is
+  shown for the review only and is not saved. Editing a saved character keeps the full editor.
 
 ### NPC state on the device
 
@@ -797,8 +811,9 @@ folder is inside `%APPDATA%`, so data a build before #369 left in `%APPDATA%\com
 where it is (#389). `tools/check.ps1 -Release` runs it after the Windows build; run that before
 every release.
 
-Two checks need a person: the native file picker dialog (**New campaign → Import character
-card**, pick a `.png` or `.json` card, and confirm the preview), and how the release build
+Two checks need a person: the native file picker dialog (with Advanced features off, **New
+campaign → Set up** opens it directly; with it on, **New campaign → Set up → Import character
+card**; pick a `.png` or `.json` card, and confirm the preview), and how the release build
 looks. Run them on the release build, not the debug build the smoke uses.
 
 ### Desktop validation results
