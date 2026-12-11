@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/journal/journal_service.dart';
@@ -197,6 +199,7 @@ void main() {
             streamClient: RecoveryProvider(offline: true).client,
             cache: SecureStorageCacheStore(MemoryStorage()),
             porter: CampaignPorter(database),
+            deleter: CampaignDeleter(database),
             outlines:
                 OutlineService(database: database, mode: ProviderMode.offline),
             journal: JournalService(database),
@@ -210,6 +213,14 @@ void main() {
           maxScrolls: 200,
           scrollable: on(page0, find.byType(Scrollable)).first);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final delete = find.byTooltip('Delete ${titles.last}');
+      await tester.scrollUntilVisible(delete, 100,
+          maxScrolls: 200,
+          scrollable: on(page0, find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      expect(delete, findsOneWidget);
       expect(tester.takeException(), isNull);
 
       final restore = find
@@ -253,9 +264,176 @@ void main() {
       expect(find.text('Open'), findsOneWidget);
     });
   });
+
+  group('delete', () {
+    late MemoryDatabase device;
+
+    setUp(() => device = MemoryDatabase());
+
+    Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
+          await seedCampaign(device, 'c1', title: 'Marsh Lights');
+          await seedCampaign(device, 'c2', title: 'Ash Road');
+        });
+
+    Future<void> open(WidgetTester tester,
+        {bool deleter = true,
+        bool porter = true,
+        LocalCacheStore? cache,
+        SaveBundle? saveBundle}) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: storybookTheme(),
+          home: ResumeCampaignPage(
+            campaignStore: _DeviceCampaigns(device),
+            streamClient: RecoveryProvider(offline: true).client,
+            cache: cache ?? SecureStorageCacheStore(MemoryStorage()),
+            porter: porter ? CampaignPorter(device) : null,
+            deleter: deleter ? CampaignDeleter(device) : null,
+            saveBundle: saveBundle,
+          )));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapDelete(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Delete Marsh Lights'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows Delete only with a deleter', (tester) async {
+      await seed(tester);
+      await open(tester, deleter: false);
+      expect(find.byTooltip('Delete Marsh Lights'), findsNothing);
+
+      await open(tester);
+      expect(find.byTooltip('Delete Marsh Lights'), findsOneWidget);
+    });
+
+    testWidgets(
+        'confirming deletes the campaign, refreshes the list and '
+        'confirms', (tester) async {
+      await seed(tester);
+      await open(tester);
+
+      await tapDelete(tester);
+      expect(find.text('Delete "Marsh Lights"?'), findsOneWidget);
+      expect(find.textContaining('It cannot be undone.'), findsOneWidget);
+      expect(find.textContaining('To keep a copy, export it first.'),
+          findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('delete-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Marsh Lights'), findsNothing);
+      expect(find.text('Ash Road'), findsOneWidget);
+      expect(find.text('Deleted "Marsh Lights".'), findsOneWidget);
+      expect(device.tables['campaigns']!.containsKey('c1'), isFalse);
+      expect(
+          device.tables['turns']!.values
+              .where((row) => row['campaign_id'] == 'c1'),
+          isEmpty);
+      expect(
+          device.tables['characters']!.keys, containsAll(['c1-pc', 'c1-npc']));
+    });
+
+    testWidgets('no export hint without a porter', (tester) async {
+      await seed(tester);
+      await open(tester, porter: false);
+
+      await tapDelete(tester);
+
+      expect(find.text('Delete "Marsh Lights"?'), findsOneWidget);
+      expect(find.textContaining('export it first'), findsNothing);
+    });
+
+    testWidgets('cancel keeps the campaign', (tester) async {
+      await seed(tester);
+      await open(tester);
+      final tables = jsonEncode(device.tables);
+      final settings = jsonEncode(device.settings);
+
+      await tapDelete(tester);
+      await tester.tap(find.byKey(const Key('delete-cancel')));
+      await tester.pumpAndSettle();
+
+      expect(jsonEncode(device.tables), tables);
+      expect(jsonEncode(device.settings), settings);
+      expect(find.text('Marsh Lights'), findsOneWidget);
+    });
+
+    testWidgets('a failed delete keeps the campaign', (tester) async {
+      await seed(tester);
+      await open(tester);
+      final tables = jsonEncode(device.tables);
+      device.failNextChanges = true;
+
+      await tapDelete(tester);
+      await tester.tap(find.byKey(const Key('delete-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.text('Could not delete "Marsh Lights". Nothing was changed. '
+              'Try again.'),
+          findsOneWidget);
+      expect(find.text('Marsh Lights'), findsOneWidget);
+      expect(jsonEncode(device.tables), tables);
+    });
+
+    testWidgets('Delete is disabled while working', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await seed(tester);
+      final saving = Completer<bool>();
+      await open(tester, saveBundle: (name, bytes) => saving.future);
+      IconButton deleteButton() => tester.widget<IconButton>(find
+          .ancestor(
+              of: find.byTooltip('Delete Marsh Lights'),
+              matching: find.byType(IconButton))
+          .first);
+      expect(deleteButton().onPressed, isNotNull);
+
+      await tester.tap(find.byTooltip('Export all campaigns'));
+      await tester.pump();
+      await tester.pump();
+      expect(deleteButton().onPressed, isNull);
+
+      saving.complete(true);
+      await tester.pumpAndSettle();
+      expect(deleteButton().onPressed, isNotNull);
+    });
+
+    testWidgets('the cached list forgets the campaign', (tester) async {
+      await seed(tester);
+      final storage = MemoryStorage();
+      await open(tester, cache: SecureStorageCacheStore(storage));
+      expect(storage.values['campaign_list'], contains('"c1"'));
+
+      await tapDelete(tester);
+      await tester.tap(find.byKey(const Key('delete-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(storage.values['campaign_list'], isNot(contains('"c1"')));
+      expect(storage.values['campaign_list'], contains('"c2"'));
+    });
+  });
 }
 
 const _intro = 'Choose a campaign to continue where you left off.';
+
+/// Lists the campaigns in [database], as the local store does.
+class _DeviceCampaigns extends FakeCampaignStore {
+  _DeviceCampaigns(this.database);
+
+  final MemoryDatabase database;
+
+  @override
+  Future<List<CampaignSummary>> listCampaigns() async => [
+        for (final row in await database.list('campaigns'))
+          CampaignSummary.fromJson(row),
+      ];
+
+  @override
+  Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async => [];
+}
 
 /// A store that lists [campaigns], none with snapshots.
 class _ListedCampaigns extends FakeCampaignStore {

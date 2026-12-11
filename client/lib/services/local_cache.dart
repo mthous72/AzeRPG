@@ -88,4 +88,16 @@ class CampaignListCache {
       ]);
     } catch (_) {/* The list is only a cache. */}
   }
+
+  /// Takes campaign [campaignId] off the cached list. A cache that cannot
+  /// be written is ignored: the list is only a cache.
+  Future<void> forget(String campaignId) async {
+    try {
+      final campaigns = await load();
+      await save([
+        for (final item in campaigns)
+          if (item.id != campaignId) item,
+      ]);
+    } catch (_) {/* The list is only a cache. */}
+  }
 }

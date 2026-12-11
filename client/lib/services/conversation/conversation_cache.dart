@@ -60,8 +60,14 @@ class ConversationCache {
   final LocalCacheStore _store;
   final String campaignId;
 
-  String get _historyKey => 'campaign_history_$campaignId';
-  String get _pendingKey => 'campaign_pending_$campaignId';
+  /// The settings key that holds [campaignId]'s conversation history.
+  static String historyKey(String campaignId) => 'campaign_history_$campaignId';
+
+  /// The settings key that holds [campaignId]'s pending turn.
+  static String pendingKey(String campaignId) => 'campaign_pending_$campaignId';
+
+  String get _historyKey => historyKey(campaignId);
+  String get _pendingKey => pendingKey(campaignId);
 
   /// The pending turn, or null when there is none or it cannot be read.
   Future<PendingTurn?> readPending() async {
