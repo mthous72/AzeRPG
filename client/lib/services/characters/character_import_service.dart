@@ -24,6 +24,20 @@ final class AttachBlocked extends AttachCheck {
   final String message;
 }
 
+/// Why an imported card cannot be used, in the words the import-only
+/// character step shows when Advanced features is off (#433).
+enum ImportProblem {
+  tooLarge('This file is too large to be a character card (limit 20 MB).'),
+  unreadable('This file cannot be read as a character card.'),
+  noName('This card has no name, so it cannot be used.'),
+  blocked('This card has errors that stop it from being used.');
+
+  const ImportProblem(this.message);
+
+  /// The one sentence the player is shown.
+  final String message;
+}
+
 /// The rules for importing, reviewing and attaching a character card, kept
 /// out of the page so they can be tested on their own.
 abstract final class CharacterImportService {
@@ -86,5 +100,27 @@ abstract final class CharacterImportService {
           'Correct the errors in the source card and import it again.');
     }
     return AttachReady(Map<String, dynamic>.from(card.character));
+  }
+
+  /// The problem that stops [card] being attached to [role] as it was
+  /// imported, or null when it can be used. [valid] is the editor's verdict
+  /// on the unedited card (`CharacterCardEditor.isValid`).
+  static ImportProblem? problemWith({
+    required CharacterCard card,
+    required CharacterRole role,
+    required bool narrative,
+    required bool valid,
+  }) {
+    // The parser reports a file it could not read as one error with no
+    // field.
+    if (card.diagnostics.any((d) => d.isError && d.fieldPath == null)) {
+      return ImportProblem.unreadable;
+    }
+    if (isUnnamedCharacter(card.name)) return ImportProblem.noName;
+    if (!valid) return ImportProblem.blocked;
+    return switch (checkAttach(card: card, role: role, narrative: narrative)) {
+      AttachBlocked() => ImportProblem.blocked,
+      AttachReady() => null,
+    };
   }
 }

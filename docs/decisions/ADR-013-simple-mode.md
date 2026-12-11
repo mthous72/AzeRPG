@@ -53,6 +53,8 @@ on.
   default, and #430 itself hides nothing.
 - Players who upgrade see the simple app until they tick **Advanced features**. The release notes
   must say so.
+- The import-only character step's portrait is the picked PNG file, shown for the review only;
+  character cards still store no image (#433).
 - The docs and the smoke checklists describe the simple path once the simple home
   ([#435](https://github.com/mthous72/AzeRPG/issues/435)) lands.
 
@@ -63,7 +65,10 @@ on.
   Campaign NPCs and Reload campaign under More (done).
 - [#432](https://github.com/mthous72/AzeRPG/issues/432): campaign creation from cards, with the
   narrative default.
-- [#433](https://github.com/mthous72/AzeRPG/issues/433): an import-only character step.
+- [#433](https://github.com/mthous72/AzeRPG/issues/433): an import-only character step: the picker
+  opens at once, a short review (portrait from a PNG file, name, description start) with Use this
+  character and Choose another, and one plain sentence for a card that cannot be used; #432 and
+  #436 push the same page with Advanced off (done).
 - [#434](https://github.com/mthous72/AzeRPG/issues/434): the OpenRouter key first.
 - [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list.
 - [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play.

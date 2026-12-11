@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,12 +17,19 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
 import 'character_sheet_builder_page.dart';
+import 'widgets/card_import_review.dart';
 import 'widgets/messages.dart';
 
 /// Creates, imports or generates the character for one campaign slot, lets
 /// the player edit it, and returns the saved character when it is attached.
 /// With [initial], a saved character, it edits that one instead: saving
 /// keeps its ID, so it changes the character wherever it is used.
+///
+/// With [advancedFeatures] off, a new character is import-only (#433): the
+/// file picker opens at once, a usable card is shown in a short review with
+/// "Use this character" and "Choose another", and a card that cannot be used
+/// is explained in one sentence. It still returns the saved character, or
+/// null when the first pick is cancelled.
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage(
       {required this.campaignStore,
@@ -69,8 +78,9 @@ class CharacterSetupPage extends StatefulWidget {
   final SrdRulesLoader? rulesLoader;
 
   /// Whether the advanced features are shown (#430, ADR-013). The full app
-  /// by default. Simple mode passes false; the simple-mode tickets decide
-  /// what it hides.
+  /// by default. Off, a new character is import-only (#433): no
+  /// generators, form or details, only a review of the picked card. Editing
+  /// a saved character ([initial]) keeps the full editor either way.
   final bool advancedFeatures;
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
@@ -92,10 +102,29 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   SrdRules? _rules;
   String? _rulesError;
 
+  /// A new character with Advanced features off: import only (#433).
+  bool get _importOnly => !widget.advancedFeatures && widget.initial == null;
+
+  /// Why the last picked card cannot be used, in import-only mode.
+  ImportProblem? _problem;
+
+  /// The last picked file's bytes when it is a usable PNG card, shown as
+  /// its portrait in the review.
+  Uint8List? _portrait;
+
+  /// Whether a usable card is shown for review, in import-only mode.
+  bool _reviewing = false;
+
   @override
   void initState() {
     super.initState();
-    if (!widget.narrative) _loadRules();
+    if (_importOnly) {
+      // The picker opens as the page appears; nothing else is on it yet.
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _chooseCard(first: true));
+    } else if (!widget.narrative) {
+      _loadRules();
+    }
   }
 
   Future<void> _loadRules() async {
@@ -266,8 +295,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       final file = await _pickFile();
       if (file == null) return;
       if (file.size > CharacterImportService.maxCardFileBytes) {
-        setState(() => _error =
-            'This file is too large to be a character card (limit 20 MB).');
+        setState(() => _error = ImportProblem.tooLarge.message);
         return;
       }
       final bytes = file.bytes;
@@ -285,6 +313,76 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           sourceName: sourceName);
       if (mounted) _editor.replace(card);
     }, 'Could not import this file', hint: 'Check the file and try again.');
+  }
+
+  /// Picks a card and shows its review, or the one sentence that says why
+  /// it cannot be used (import-only mode, #433). Cancelling the [first] pick
+  /// leaves the page; cancelling a later one keeps what is shown.
+  Future<void> _chooseCard({bool first = false}) async {
+    final PlatformFile? file;
+    try {
+      file = await _pickFile();
+    } catch (_) {
+      if (mounted) _showProblem(ImportProblem.unreadable);
+      return;
+    }
+    if (!mounted) return;
+    if (file == null) {
+      if (first) Navigator.of(context).maybePop();
+      return;
+    }
+    if (file.size > CharacterImportService.maxCardFileBytes) {
+      _showProblem(ImportProblem.tooLarge);
+      return;
+    }
+    final bytes = file.bytes;
+    final CardUpload upload;
+    try {
+      if (bytes == null) throw const FormatException('Unable to read file');
+      upload = CharacterImportService.encode(bytes, extension: file.extension);
+    } catch (_) {
+      _showProblem(ImportProblem.unreadable);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final CharacterCard card;
+    try {
+      card = await widget.campaignStore.previewCharacter(
+          format: upload.format,
+          content: upload.content,
+          sourceName: file.name);
+    } catch (_) {
+      if (mounted) _showProblem(ImportProblem.unreadable);
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    _editor.replace(card);
+    final problem = CharacterImportService.problemWith(
+        card: _editor.card,
+        role: widget.role,
+        narrative: widget.narrative,
+        valid: _editor.isValid);
+    final png = CharacterImportService.formatFor(file.extension) == 'png';
+    setState(() {
+      _problem = problem;
+      _reviewing = problem == null;
+      _portrait = problem == null && png ? bytes : null;
+    });
+  }
+
+  /// Shows why the picked file cannot be used, in place of any review.
+  void _showProblem(ImportProblem problem) {
+    setState(() {
+      _problem = problem;
+      _reviewing = false;
+      _portrait = null;
+      _error = null;
+    });
   }
 
   /// Saves any edits, then attaches the character to the slot.
@@ -331,8 +429,62 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
   }
 
+  /// The import-only step (#433): the review of a usable card, or why the
+  /// card cannot be used, and only the buttons that go with it. Nothing is
+  /// ever edited here, so leaving needs no confirmation.
+  Widget _buildImportOnly(BuildContext context) {
+    final error = _error;
+    final problem = _problem;
+    final chooseAnother = OutlinedButton(
+        onPressed: _busy ? null : _chooseCard,
+        child: const Text('Choose another'));
+    return OpenBook.pages(
+      title: widget.title ?? widget.role.label,
+      left: [
+        if (_reviewing)
+          CardImportReview(
+              name: _editor.card.name,
+              description: _editor.card.description,
+              portrait: _portrait)
+        else if (problem != null)
+          ErrorText(problem.message, key: const Key('import-problem'))
+        else
+          const Text('Choose a JSON, PNG or Markdown character card.'),
+      ],
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.only(bottom: StorybookSpacing.small),
+              child: LinearProgressIndicator(
+                  semanticsLabel: 'Reading the character card'),
+            ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
+              child: ErrorText(error),
+            ),
+          if (_reviewing || problem != null)
+            Wrap(
+                spacing: StorybookSpacing.small,
+                runSpacing: StorybookSpacing.small,
+                children: [
+                  if (_reviewing)
+                    FilledButton(
+                        onPressed: _busy ? null : _attach,
+                        child: const Text('Use this character')),
+                  chooseAnother,
+                ]),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_importOnly) return _buildImportOnly(context);
     final error = _error;
     return ListenableBuilder(
       listenable: _editor,
