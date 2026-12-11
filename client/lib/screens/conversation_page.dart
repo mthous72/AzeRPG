@@ -24,6 +24,7 @@ import 'places_page.dart';
 import 'widgets/campaign_model_dialog.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/play_style_choice.dart';
+import 'widgets/recap_flyout.dart';
 
 export '../services/conversation/conversation_cache.dart'
     show ConversationMessage;
@@ -344,6 +345,7 @@ class _ConversationPageState extends State<ConversationPage> {
                         : () => _changeModel(modelSettings),
                     tooltip: 'Model',
                     icon: const Icon(Icons.smart_toy_outlined)),
+              RecapButton(controller: controller),
               if (widget.journal case final journal?)
                 IconButton(
                     onPressed:
@@ -369,12 +371,6 @@ class _ConversationPageState extends State<ConversationPage> {
             body: Column(children: [
               if (_direct) _SessionCostBar(cost: controller.sessionCost),
               if (!_direct) const _OfflineNotice(),
-              if (controller.recap.isNotEmpty)
-                Padding(
-                    padding: const EdgeInsets.all(12),
-                    // The recap starts with its own label, such as "Offline
-                    // recap" (#387).
-                    child: Text(controller.recap, key: const Key('recap'))),
               if (controller.place case final place?)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -404,10 +400,6 @@ class _ConversationPageState extends State<ConversationPage> {
                 _PacingPrompt(
                     message: prompt.message,
                     onDismiss: controller.dismissPacingPrompt),
-              if (controller.recapNotice case final notice?)
-                Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(notice, key: const Key('recap-notice'))),
               Expanded(child: _MessageList(controller: controller)),
               for (final outcome in controller.stateOutcomes) Text(outcome),
               Text(

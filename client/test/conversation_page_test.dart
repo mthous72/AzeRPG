@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:azerpg_client/services/turns/current_scene.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -9,6 +10,7 @@ import 'package:azerpg_client/services/local_recap.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 
 import 'support/fakes.dart';
+import 'support/recap.dart';
 
 /// Plays each turn from [controller]; once [saved] is set, the turn is in
 /// the history under the ID it was played with.
@@ -207,7 +209,12 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('Saved turn'), findsOneWidget);
+    // The recap is not inline: it is in the fly-out (#419).
+    expect(find.byKey(const Key('recap')), findsNothing);
+    await openRecap(tester);
     expect(find.text('Recap: Saved recap'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('close-recap')));
+    await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
     provider.offline = false;
     await tester.tap(find.text('Retry'));
@@ -276,9 +283,10 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('Saved narration'), findsOneWidget);
-    expect(find.text('Recap: Saved recap'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, true);
     expect(find.text('Retry'), findsNothing);
+    await openRecap(tester);
+    expect(find.text('Recap: Saved recap'), findsOneWidget);
   });
 
   testWidgets('recovers a persisted interrupted turn after widget restart',
@@ -311,8 +319,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Recovered after restart'), findsOneWidget);
-    expect(find.text('Recap: Recovered recap'), findsOneWidget);
     expect(find.textContaining('interrupted'), findsNothing);
+    await openRecap(tester);
+    expect(find.text('Recap: Recovered recap'), findsOneWidget);
   });
 
   group('the recap line shows its label once (#387)', () {
@@ -338,6 +347,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      await openRecap(tester);
     }
 
     for (final (mode, label) in [
@@ -362,4 +372,81 @@ void main() {
           'No turns have been played yet.');
     });
   });
+
+  group('the recap fly-out (#419)', () {
+    Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is not inline until the Recap button is tapped',
+        (tester) async {
+      await open(tester, FakeTurnProvider(recap: 'Recap: So far.'));
+
+      expect(find.byKey(const Key('recap')), findsNothing);
+      expect(find.byTooltip('Recap'), findsOneWidget);
+      await openRecap(tester);
+      expect(tester.widget<Text>(find.byKey(const Key('recap'))).data,
+          'Recap: So far.');
+    });
+
+    testWidgets('the Recap button is disabled with no recap', (tester) async {
+      await open(tester, FakeTurnProvider());
+
+      expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('open-recap')))
+              .onPressed,
+          isNull);
+    });
+
+    testWidgets('shows the recap of a turn just played', (tester) async {
+      final provider = _RecappingProvider();
+      await open(tester, provider);
+
+      await tester.enterText(find.byType(TextField), 'walk to the mill');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      await openRecap(tester);
+      expect(tester.widget<Text>(find.byKey(const Key('recap'))).data,
+          'Recap: After the turn.');
+    });
+
+    testWidgets('leaves the place and scene inline', (tester) async {
+      await open(
+          tester,
+          FakeTurnProvider(recap: 'Recap: So far.')
+            ..place = 'The Rusty Anchor'
+            ..scene = const CurrentScene(
+                title: 'The Harbour Gate', objective: 'Get past the guard.'));
+
+      expect(find.byKey(const Key('current-place')), findsOneWidget);
+      expect(find.byKey(const Key('current-scene')), findsOneWidget);
+    });
+  });
+}
+
+/// A campaign that has begun, whose next turn changes the recap.
+class _RecappingProvider extends FakeTurnProvider {
+  _RecappingProvider()
+      : super(recap: 'Recap: Before.', turns: [
+          const TurnRecord(
+              id: 't0', playerInput: 'look', narration: 'The tavern.'),
+        ]);
+
+  @override
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    recap = 'Recap: After the turn.';
+    yield const TurnEvent.narration('Ari walks to the mill.');
+  }
 }

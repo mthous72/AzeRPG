@@ -17,6 +17,7 @@ import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'campaign_portability_test.dart' show seedCampaign;
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/recap.dart';
 
 class OfflineCampaignApi extends FakeCampaignStore {
   OfflineCampaignApi();
@@ -49,8 +50,11 @@ void main() {
     await tester.tap(find.text('Saved campaign'));
     await tester.pumpAndSettle();
     expect(find.text('Saved narration'), findsOneWidget);
-    expect(find.text('Recap: Earlier'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
+    // The recap is not inline: it is in the fly-out (#419).
+    expect(find.byKey(const Key('recap')), findsNothing);
+    await openRecap(tester);
+    expect(find.text('Recap: Earlier'), findsOneWidget);
   });
 
   testWidgets('a local-mode load failure is not called offline',
