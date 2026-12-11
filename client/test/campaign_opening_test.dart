@@ -36,4 +36,27 @@ void main() {
     expect(text, endsWith('Do not act or speak for Ari.'));
     expect(text, isNot(contains('Player action:')));
   });
+
+  test('with an NPC, the texts are as they were (#432)', () {
+    expect(
+        openingInstruction(userName: 'Ari', npcName: 'Edrin'),
+        'Open the campaign. The player has not acted yet. '
+        'Set the opening scene: where Ari is, who Edrin is and how they meet, '
+        'and the hook from the premise. '
+        "End by inviting Ari's first action. Do not act or speak for Ari.");
+  });
+
+  test('with no NPC, the texts name none (#432)', () {
+    expect(
+        openingInstruction(userName: 'Ari', npcName: null),
+        'Open the campaign. The player has not acted yet. '
+        'Set the opening scene: where Ari is, who or what they find there, '
+        'and the hook from the premise. '
+        "End by inviting Ari's first action. Do not act or speak for Ari.");
+    expect(
+      templateOpening(
+          userName: 'Ari', npcName: null, premise: 'A storm is coming.'),
+      "Offline opening: A storm is coming. Ari's story begins. What do you do?",
+    );
+  });
 }

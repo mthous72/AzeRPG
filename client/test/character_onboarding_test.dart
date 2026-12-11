@@ -29,7 +29,8 @@ class _CreationStore extends FakeCharacterStore {
     required String title,
     required String premise,
     required String userCharacterId,
-    required String primaryNpcId,
+    String? primaryNpcId,
+    List<String> additionalNpcIds = const [],
     String playStyle = 'rules',
     String campaignType = 'adventure',
     Map<String, dynamic>? contentLimits,
@@ -224,7 +225,8 @@ void main() {
       expect(find.text('Primary NPC'), findsOneWidget);
     });
 
-    testWidgets('Set up passes Advanced features on (#430)', (tester) async {
+    testWidgets('Import passes Advanced features on, for a story (#430, #432)',
+        (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: CampaignCreationPage(
             campaignStore: _CreationStore(),
@@ -235,17 +237,16 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final setUp = find.widgetWithText(OutlinedButton, 'Set up').first;
-      await tester.ensureVisible(setUp);
+      final import = find.byKey(const Key('simple-character'));
+      await tester.ensureVisible(import);
       await tester.pumpAndSettle();
-      await tester.tap(setUp);
+      await tester.tap(import);
       await tester.pumpAndSettle();
 
-      expect(
-          tester
-              .widget<CharacterSetupPage>(find.byType(CharacterSetupPage))
-              .advancedFeatures,
-          isFalse);
+      final setup =
+          tester.widget<CharacterSetupPage>(find.byType(CharacterSetupPage));
+      expect(setup.advancedFeatures, isFalse);
+      expect(setup.narrative, isTrue);
     });
 
     testWidgets('the ribbon goes back', (tester) async {

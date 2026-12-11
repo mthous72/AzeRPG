@@ -55,6 +55,10 @@ With the backend gone, no tool writes these files. They hold the behaviour that 
 
 The same goes for `schemas.json`: change a model's entry only when the model is meant to change.
 
+### Changed by hand
+
+- **#432:** `Campaign.primary_npc_id` is optional on the device, because a simple-mode campaign may have no primary NPC. In `models.json`, the case "campaign missing fields" no longer lists a missing `primary_npc_id`. `schemas.json` is unchanged: `_deviceOptional` in the schema test lists the field instead.
+
 ## Where the port differs
 
 These are deliberate, and no case here covers them:

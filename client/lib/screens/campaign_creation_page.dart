@@ -1,7 +1,9 @@
+import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show CampaignType;
+import '../engine/engine.dart' show CampaignType, maxCampaignNpcs;
 import '../services/campaigns/campaign_store.dart';
+import '../services/campaigns/campaign_title.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
@@ -20,6 +22,15 @@ import 'widgets/messages.dart';
 export '../services/characters/character_card.dart' show CharacterRole;
 export 'character_setup_page.dart';
 
+/// Creates a campaign and opens it.
+///
+/// With [advancedFeatures] on, the player sets the title, premise, type,
+/// play style, content limits, both characters and the opening greeting.
+/// Off, a campaign is made from cards (#432): the player imports their
+/// character and any number of NPCs, up to `maxCampaignNpcs`, and plays.
+/// The first NPC is the main NPC and the others join the cast; with none,
+/// the campaign has no main NPC. It is an adventure played as a story
+/// alone, titled from the cards' names (see `defaultCampaignTitle`).
 class CampaignCreationPage extends StatefulWidget {
   const CampaignCreationPage(
       {required this.campaignStore,
@@ -29,6 +40,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.playStyles = false,
       this.contentLimits = false,
       this.advancedFeatures = true,
+      this.pickFile,
       super.key});
 
   final CampaignStore campaignStore;
@@ -53,6 +65,11 @@ class CampaignCreationPage extends StatefulWidget {
   /// what it hides. Passed to each [CharacterSetupPage].
   final bool advancedFeatures;
 
+  /// Picks a card file for each import with Advanced features off; the
+  /// platform's file picker by default. Passed to each
+  /// [CharacterSetupPage], for tests.
+  final Future<PlatformFile?> Function()? pickFile;
+
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
 }
@@ -73,6 +90,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   int? _greeting;
   bool _saving = false;
   String? _error;
+
+  /// With Advanced features off: the NPCs imported, the main NPC first.
+  final List<SavedCharacter> _npcs = [];
 
   @override
   void dispose() {
@@ -178,8 +198,156 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     );
   }
 
+  /// Imports a card for [role] with Advanced features off: the import-only
+  /// character step (#433), for a story alone. Returns the saved character,
+  /// or null when the player cancelled.
+  Future<SavedCharacter?> _import(CharacterRole role) =>
+      Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
+          builder: (_) => CharacterSetupPage(
+              campaignStore: widget.campaignStore,
+              role: role,
+              narrative: true,
+              advancedFeatures: false,
+              pickFile: widget.pickFile)));
+
+  /// The sentence that refuses [character] when another of the campaign's
+  /// characters, other than [replacing], has its name without regard to
+  /// case: the story could not tell them apart. Null when none does.
+  String? _clash(SavedCharacter character, {SavedCharacter? replacing}) {
+    final name = character.name.trim();
+    final others = [
+      if (_characters[CharacterRole.user] case final user?) user,
+      ..._npcs,
+    ];
+    for (final other in others) {
+      if (identical(other, replacing)) continue;
+      if (other.name.trim().toLowerCase() == name.toLowerCase()) {
+        return 'Another character is already called $name. '
+            'Choose a different card.';
+      }
+    }
+    return null;
+  }
+
+  Future<void> _importCharacter() async {
+    final character = await _import(CharacterRole.user);
+    if (character == null || !mounted) return;
+    setState(() {
+      _error = _clash(character, replacing: _characters[CharacterRole.user]);
+      if (_error == null) _characters[CharacterRole.user] = character;
+    });
+  }
+
+  Future<void> _addNpc() async {
+    final npc = await _import(CharacterRole.npc);
+    if (npc == null || !mounted) return;
+    setState(() {
+      _error = _clash(npc);
+      if (_error == null && _npcs.length < maxCampaignNpcs) _npcs.add(npc);
+    });
+  }
+
+  Future<void> _play() async {
+    final user = _characters[CharacterRole.user];
+    if (user == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final campaign = await widget.campaignStore.createCampaign(
+        title: defaultCampaignTitle(
+            user.name, [for (final npc in _npcs) npc.name]),
+        premise: '',
+        userCharacterId: user.id,
+        primaryNpcId: _npcs.firstOrNull?.id,
+        additionalNpcIds: [for (final npc in _npcs.skip(1)) npc.id],
+        playStyle: PlayStyle.narrative,
+        campaignType: CampaignType.adventure,
+      );
+      if (mounted) widget.onCreated(campaign);
+    } catch (error) {
+      if (mounted) {
+        setState(() =>
+            _error = describeFailure('Could not create the campaign', error));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => OpenBook.pages(
+  Widget build(BuildContext context) =>
+      widget.advancedFeatures ? _advanced() : _simple();
+
+  /// With Advanced features off (#432): the player's character on the left
+  /// page; the NPCs and Play on the right. On one page the NPCs follow.
+  Widget _simple() {
+    final theme = Theme.of(context);
+    final user = _characters[CharacterRole.user];
+    final full = _npcs.length >= maxCampaignNpcs;
+    return OpenBook.pages(
+      title: 'New campaign',
+      left: [
+        Text('Import your character card, add NPC cards if you like, and play.',
+            style: theme.textTheme.bodyMedium),
+        const SizedBox(height: StorybookSpacing.medium),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Your character'),
+          subtitle: Text(user?.name ?? 'Import a character card'),
+          trailing: OutlinedButton(
+              key: const Key('simple-character'),
+              onPressed: _saving ? null : _importCharacter,
+              child: Text(user == null ? 'Import' : 'Change')),
+        ),
+        // Separates the character from the NPCs when they share one page.
+        const SizedBox(height: StorybookSpacing.medium),
+      ],
+      right: [
+        Text('NPCs', style: theme.textTheme.titleMedium),
+        if (_npcs.isEmpty)
+          const Text('None yet. The story can start without one.',
+              key: Key('simple-npcs-empty')),
+        for (final (index, npc) in _npcs.indexed)
+          ListTile(
+            key: Key('simple-npc-$index'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(npc.name),
+            subtitle: Text(index == 0 ? 'Main NPC' : 'Joins the cast'),
+            trailing: TextButton(
+                key: Key('simple-npc-remove-$index'),
+                onPressed: _saving
+                    ? null
+                    : () => setState(() {
+                          _npcs.removeAt(index);
+                          _error = null;
+                        }),
+                child: const Text('Remove')),
+          ),
+        const SizedBox(height: StorybookSpacing.medium),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton(
+              key: const Key('simple-add-npc'),
+              onPressed: _saving || full ? null : _addNpc,
+              child: Text(_npcs.isEmpty ? 'Add an NPC' : 'Add another NPC')),
+        ),
+        if (full)
+          const Text(
+              'A new campaign can start with up to $maxCampaignNpcs NPCs.'),
+        const SizedBox(height: StorybookSpacing.medium),
+        if (_error case final error?) ErrorText(error),
+        FilledButton(
+            key: const Key('simple-play'),
+            onPressed: _saving || user == null ? null : _play,
+            child: Text(_saving ? 'Starting…' : 'Play')),
+      ],
+    );
+  }
+
+  /// With Advanced features on: every choice, as before #432.
+  Widget _advanced() => OpenBook.pages(
         title: 'New campaign',
         // The campaign's details on the left page; its cast and Create on
         // the right. On one page the cast follows the details.

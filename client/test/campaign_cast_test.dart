@@ -78,6 +78,16 @@ Future<MemoryDatabase> seeded(
   return database;
 }
 
+/// [seeded], with no primary NPC (#432): the row has no `primary_npc_id`.
+Future<MemoryDatabase> seededAlone(
+    {List<Map<String, dynamic>> others = const []}) async {
+  final database = await seeded(others: others);
+  final row = (await database.get('campaigns', campaignId))!;
+  await database.put(
+      'campaigns', campaignId, {...row}..remove('primary_npc_id'));
+  return database;
+}
+
 CampaignCastService service(MemoryDatabase database) =>
     CampaignCastService(database,
         characters: LocalCampaignStore(
@@ -162,6 +172,37 @@ void main() {
       expect(text, contains('the condition of any of them'));
       expect(text,
           contains('"character": "player", "npc" or the name of another NPC'));
+    });
+
+    test('with no primary NPC, the section names none (#432)', () {
+      final text = castText([cora], primaryNpc: false);
+
+      expect(
+          text,
+          'Other NPCs in this campaign:\n'
+          '- Cora:\n'
+          'Bring them in when the story calls for them, and voice each in '
+          'character.');
+      expect(castText([cora]), startsWith('Other NPCs in this campaign, '));
+    });
+
+    test('with no primary NPC, the mechanics name no NPC target (#432)', () {
+      MechanicalCharacter character(String id, String name) =>
+          MechanicalCharacter(characterId: id, name: name, state: hp(5, 8));
+
+      final alone =
+          mechanicsInstructions(player: character(userId, 'Ari'), npc: null);
+      expect(alone, isNot(contains('(the NPC)')));
+      expect(alone, contains('the condition of any of them'));
+      expect(alone, contains('"character": "player", "change"'));
+
+      final withBram = mechanicsInstructions(
+          player: character(userId, 'Ari'),
+          npc: null,
+          others: [character('bram', 'Bram')]);
+      expect(withBram, contains('the condition of either of them'));
+      expect(withBram,
+          contains('"character": "player" or the name of another NPC'));
     });
 
     test('a proposal names another NPC by name, without regard to case', () {
@@ -260,6 +301,24 @@ void main() {
       expect((await cast.load(campaignId)).isFull, isTrue);
       await expectLater(
           cast.add(campaignId, 'late'), throwsA(isA<CastException>()));
+    });
+
+    test('adds an NPC to a campaign with no primary NPC (#432)', () async {
+      final database = await seededAlone();
+      await database.put('characters', 'bram', npc('bram', 'Bram'));
+      await database.put('characters', 'twin', npc('twin', 'ARI'));
+      final cast = service(database);
+
+      await cast.add(campaignId, 'bram');
+      await expectLater(
+          cast.add(campaignId, 'twin'), throwsA(isA<CastException>()));
+
+      final view = await cast.load(campaignId);
+      expect(view.hasPrimaryNpc, isFalse);
+      expect(view.primaryNpcName, '');
+      expect([for (final member in view.members) member.name], ['Bram']);
+      expect((await service(await seeded()).load(campaignId)).hasPrimaryNpc,
+          isTrue);
     });
 
     test('an ID that is not a stored NPC is not listed', () {
@@ -450,6 +509,51 @@ void main() {
               contains('missing one of its other NPCs'))));
     });
 
+    test('a campaign with no primary NPC round-trips (#432)', () async {
+      final database = await seededAlone(others: [npc('bram', 'Bram')]);
+      final ids = Iterable<int>.generate(1000).map((i) => 'new-$i').iterator;
+      final porter = CampaignPorter(database, newId: () {
+        ids.moveNext();
+        return ids.current;
+      });
+
+      final bundle = CampaignBundle.decode(await porter.export([campaignId]));
+      final exported = bundle.campaigns.single;
+      expect(exported.campaign.containsKey('primary_npc_id'), isFalse);
+      expect([for (final c in exported.characters) c['id']],
+          unorderedEquals([userId, 'bram']));
+
+      await porter.apply(await porter.plan(bundle),
+          choices: {campaignId: ImportChoice.newCopy});
+
+      final copy = (await database.list('campaigns'))
+          .singleWhere((row) => row['id'] != campaignId);
+      expect(copy.containsKey('primary_npc_id'), isFalse);
+      expect(copy['user_character_id'], isNot(userId));
+      expect(copy[additionalNpcIdsKey], hasLength(1));
+    });
+
+    test('a bundle naming a primary NPC it does not include is refused',
+        () async {
+      final database = await seeded();
+      final bundle = await CampaignPorter(database).bundle([campaignId]);
+      final content = bundle.content;
+      final campaign = (content['campaigns'] as List).single as Map;
+      (campaign['characters'] as List)
+          .removeWhere((c) => (c as Map)['id'] == npcId);
+      final file = utf8.encode(canonicalJson({
+        'format': CampaignBundle.format,
+        'format_version': CampaignBundle.formatVersion,
+        'checksum': CampaignBundle.checksumOf(content),
+        'content': content,
+      }));
+
+      expect(
+          () => CampaignBundle.decode(file),
+          throwsA(isA<BundleException>().having((e) => e.message, 'message',
+              contains('missing its primary NPC'))));
+    });
+
     test('a format 3 bundle has no other NPCs and still imports', () async {
       final database = await seeded();
       final bundle = await CampaignPorter(database).bundle([campaignId]);
@@ -490,6 +594,17 @@ void main() {
       expect(find.text('Bram'), findsOneWidget);
       expect(find.text('Bram: 3/8 hit points · prone'), findsOneWidget);
       expect(find.textContaining('The primary NPC, Edrin,'), findsOneWidget);
+    });
+
+    testWidgets('a campaign with no main NPC says so (#432)', (tester) async {
+      final database = (await tester.runAsync(seededAlone))!;
+
+      await open(tester, database);
+
+      final intro =
+          tester.widget<Text>(find.byKey(const Key('cast-intro'))).data!;
+      expect(intro, startsWith('This campaign has no main NPC. Other NPCs '));
+      expect(find.textContaining('The primary NPC'), findsNothing);
     });
 
     testWidgets('adds a saved NPC and removes one', (tester) async {

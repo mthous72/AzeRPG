@@ -45,7 +45,12 @@ class CampaignCast {
     this.members = const [],
     this.candidates = const [],
     this.narrative = false,
+    this.hasPrimaryNpc = true,
   });
+
+  /// Whether the campaign has a primary NPC. A simple-mode campaign may
+  /// have none (#432).
+  final bool hasPrimaryNpc;
 
   /// Whether the campaign is played with no game mechanics: its NPCs show
   /// no hit points and are edited without them.
@@ -120,6 +125,8 @@ class CampaignCastService {
       members: members,
       candidates: candidates,
       narrative: narrative,
+      hasPrimaryNpc: campaign['primary_npc_id'] != null &&
+          campaign['primary_npc_id'] != '',
     );
   }
 
@@ -148,6 +155,8 @@ class CampaignCastService {
       campaign['primary_npc_id'],
       ...ids,
     ]) {
+      // A simple-mode campaign may have no primary NPC (#432).
+      if (id is! String) continue;
       final other = await _database.get('characters', id);
       if (jsonText(other?['name']).trim().toLowerCase() == name) {
         throw CastException('Another character in this campaign is already '

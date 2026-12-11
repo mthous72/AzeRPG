@@ -116,10 +116,11 @@ class ContextAssembler {
   final EngineEnv env;
 
   /// The prompt layers for a turn; the NPC state comes from the campaign.
+  /// [primaryNpc] is null for a campaign with no primary NPC (#432).
   ContextAssembly assemble(
     Campaign campaign,
     Character userCharacter,
-    Character primaryNpc, {
+    Character? primaryNpc, {
     String sceneContext = '',
   }) {
     final settings = campaign.promptSettings;
@@ -146,11 +147,13 @@ class ContextAssembler {
   }
 
   /// The two characters, plus only what the player may know of the NPC's
-  /// state.
+  /// state. With no primary NPC, only the user character.
   static String _characterLayer(
-      Character userCharacter, Character primaryNpc, NpcState? state) {
-    final text = 'User character: ${userCharacter.name}\n'
-        '${userCharacter.description}\n'
+      Character userCharacter, Character? primaryNpc, NpcState? state) {
+    final user = 'User character: ${userCharacter.name}\n'
+        '${userCharacter.description}';
+    if (primaryNpc == null) return user;
+    final text = '$user\n'
         'Primary NPC: ${primaryNpc.name}\n'
         '${primaryNpc.description}';
     if (state == null) return text;
@@ -225,7 +228,8 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// [user] and [npc] are the campaign's two characters, or null where one
 /// cannot be found. [sx5Instructions] is the SX-5 framework's text, which
 /// the caller has already loaded. Throws a [TurnContextError] when a
-/// character is missing or has the wrong role.
+/// character is missing or has the wrong role. A campaign with no primary
+/// NPC (#432) needs no [npc], and its prompt names none.
 ///
 /// With [beatProgress], a turn whose [beat] is active also asks the model
 /// to say when the beat is finished (see `advanceOutline`). The backend's
@@ -300,7 +304,10 @@ LoadedCampaignContext loadCampaignContext({
     throw const TurnContextError("The campaign's player character is missing.",
         code: TurnContextError.characterMissing);
   }
-  if (npc == null || npc.role != CharacterRole.npc) {
+  // A campaign may have no primary NPC (#432); one it names must be there.
+  final primary = campaign.primaryNpcId == null ? null : npc;
+  if (campaign.primaryNpcId != null &&
+      (npc == null || npc.role != CharacterRole.npc)) {
     throw const TurnContextError("The campaign's primary NPC is missing.",
         code: TurnContextError.characterMissing);
   }
@@ -321,7 +328,8 @@ LoadedCampaignContext loadCampaignContext({
       if (relationship && beatProgress && beat?.status == BeatStatus.active)
         relationshipBeatContract,
       if (relationship) relationshipInstructions,
-      if (relationship) relationshipScoreContract(npc.name, user.name),
+      if (relationship && primary != null)
+        relationshipScoreContract(primary.name, user.name),
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
       if (locations) locationContract,
@@ -337,5 +345,5 @@ LoadedCampaignContext loadCampaignContext({
         campaign.promptSettings.contentBoundaries, contentLimits),
   );
   return LoadedCampaignContext(ContextAssembler(instructions, env: env)
-      .assemble(campaign, user, npc, sceneContext: sceneContext));
+      .assemble(campaign, user, primary, sceneContext: sceneContext));
 }

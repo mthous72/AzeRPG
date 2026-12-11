@@ -194,12 +194,16 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     final primary = view.primaryNpcName.isEmpty
         ? 'The primary NPC'
         : 'The primary NPC, ${view.primaryNpcName},';
+    const others = 'Other NPCs join the story when it calls for them; those '
+        'the current scene names are described to the narrator in more detail.';
     return (
       [
         Text(
-            '$primary is in every scene. Other NPCs join the story when it '
-            'calls for them; those the current scene names are described to '
-            'the narrator in more detail.',
+            view.hasPrimaryNpc
+                ? '$primary is in every scene. $others'
+                // A simple-mode campaign may have no primary NPC (#432).
+                : 'This campaign has no main NPC. $others',
+            key: const Key('cast-intro'),
             style: theme.textTheme.bodyMedium),
         // Separates the intro from the NPCs when they share one page.
         const SizedBox(height: StorybookSpacing.medium),

@@ -55,6 +55,57 @@ void main() {
       expect(campaigns.saved.last.containsKey('opening_greeting'), isFalse);
     });
 
+    test('the NPCs are stored only when given (#432)', () async {
+      final campaigns = MemoryCampaignRepository();
+      final client = LocalCampaignStore(campaigns: campaigns);
+
+      await client.createCampaign(
+          title: 'Alone', premise: '', userCharacterId: 'u');
+      await client.createCampaign(
+          title: 'Cast',
+          premise: '',
+          userCharacterId: 'u',
+          primaryNpcId: 'n1',
+          additionalNpcIds: ['n2', 'n3']);
+
+      final alone = campaigns.saved.first;
+      expect(alone.containsKey('primary_npc_id'), isFalse);
+      expect(alone.containsKey('additional_npc_ids'), isFalse);
+      final cast = campaigns.saved.last;
+      expect(cast['primary_npc_id'], 'n1');
+      expect(cast['additional_npc_ids'], ['n2', 'n3']);
+    });
+
+    test('other NPCs need a primary NPC, and at most 5 join (#432)', () async {
+      final campaigns = MemoryCampaignRepository();
+      final client = LocalCampaignStore(campaigns: campaigns);
+
+      await expectLater(
+          client.createCampaign(
+              title: 'x',
+              premise: '',
+              userCharacterId: 'u',
+              additionalNpcIds: ['n2']),
+          throwsA(isA<CampaignApiException>()));
+      await expectLater(
+          client.createCampaign(
+              title: 'x',
+              premise: '',
+              userCharacterId: 'u',
+              primaryNpcId: 'n1',
+              additionalNpcIds: [for (var i = 2; i <= 7; i++) 'n$i']),
+          throwsA(isA<CampaignApiException>()));
+      expect(campaigns.saved, isEmpty);
+
+      await client.createCampaign(
+          title: 'Full',
+          premise: '',
+          userCharacterId: 'u',
+          primaryNpcId: 'n1',
+          additionalNpcIds: [for (var i = 2; i <= 6; i++) 'n$i']);
+      expect(campaigns.saved.single['additional_npc_ids'], hasLength(5));
+    });
+
     test('a local call that needs a repository it was not given fails',
         () async {
       final client = LocalCampaignStore(campaigns: MemoryCampaignRepository());

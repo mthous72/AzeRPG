@@ -27,11 +27,18 @@ on.
    no migration. It is not part of any campaign: an exported bundle does not carry it, and deleting
    a campaign keeps it.
 2. **The simple path.** Save an OpenRouter key, import your character card, optionally import NPC
-   cards (none, one main NPC, or several, up to `maxCampaignNpcs`, 6), and play.
+   cards (none, one main NPC, or several, up to `maxCampaignNpcs`, 6), and play. **New campaign**
+   shows only those three parts ([#432](https://github.com/mthous72/AzeRPG/issues/432)). The
+   first NPC is the main NPC and the others join the cast, saved with the campaign in the same
+   write. A campaign may have no NPC: then it has no primary NPC, and `primary_npc_id` is left
+   out of its row. The title comes from the cards' names ("Aria's story", "Aria & Brann",
+   "Aria, Brann & Cora", "Aria, Brann & 2 more"), and there is no premise.
 3. **Simple-mode defaults.** Campaign type adventure. Play style narrative, so imported cards are
-   not blocked by rules-mode stat checks; [#432](https://github.com/mthous72/AzeRPG/issues/432)
-   changes the creation default. Model `openai/gpt-4o-mini`. Content limits: only the adults-only
-   rule. Prompt settings unchanged. The card's first greeting opens the campaign.
+   not blocked by rules-mode stat checks: the simple creation page sets both
+   ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model `openai/gpt-4o-mini`. Content
+   limits: only the adults-only rule. Prompt settings unchanged. The main NPC card's first
+   greeting opens the campaign; with no NPC, the opening is generated in direct mode and the
+   template offline.
 4. **Hiding, not removing.** The home passes `advancedFeatures` to each screen it opens, and each
    screen passes it on. Screens hide what simple mode hides by that switch, or by being given a
    null service, as they already do for offline mode. No code is deleted. Turning Advanced
@@ -57,6 +64,15 @@ on.
   character cards still store no image (#433).
 - The docs and the smoke checklists describe the simple path once the simple home
   ([#435](https://github.com/mthous72/AzeRPG/issues/435)) lands.
+- A campaign may have no primary NPC (#432). `Campaign.primary_npc_id` is optional on the device,
+  a deliberate difference from the retired backend's model: `_deviceOptional` in
+  `client/test/engine/schema_parity_test.dart` lists it, and `fixtures/engine/README.md` records
+  the one fixture case changed by hand. Such a campaign's prompt names no primary NPC, its
+  `npc_state` proposals are skipped, its bundle has no `primary_npc_id`, and the Campaign NPCs and
+  NPC state screens say in a plain sentence that it has no main NPC. An NPC added later joins the
+  cast; it is not made the main NPC. An older app refuses such a bundle as "missing its primary
+  NPC". A campaign with a primary NPC, which is every campaign made before #432, is unchanged.
+- The Advanced creation page is unchanged and still requires a primary NPC.
 
 ## Follow-up work
 
@@ -64,7 +80,7 @@ on.
   story, the input row, Recap, Cancel, the pacing prompt, check notices and the banners, with
   Campaign NPCs and Reload campaign under More (done).
 - [#432](https://github.com/mthous72/AzeRPG/issues/432): campaign creation from cards, with the
-  narrative default.
+  narrative default, and campaigns with no primary NPC (done).
 - [#433](https://github.com/mthous72/AzeRPG/issues/433): an import-only character step: the picker
   opens at once, a short review (portrait from a PNG file, name, description start) with Use this
   character and Choose another, and one plain sentence for a card that cannot be used; #432 and

@@ -8,8 +8,10 @@ import 'local_database.dart';
 /// primary NPC's state, or null when it is not in [database].
 ///
 /// The stored row is the device's own shape, so only the fields the engine
-/// knows are passed on. Throws an [EngineValueError] or a [TypeError] when
-/// the row or the stored state is not in a form the engine can read.
+/// knows are passed on. A row with no primary NPC (absent, null or empty,
+/// #432) gives a campaign whose `primaryNpcId` is null. Throws an
+/// [EngineValueError] or a [TypeError] when the row or the stored state is
+/// not in a form the engine can read.
 Future<Campaign?> loadEngineCampaign(
   LocalDatabaseApi database,
   String campaignId, {
@@ -26,7 +28,7 @@ Future<Campaign?> loadEngineCampaign(
     'title': engineTitle(row['title'], 'Untitled campaign'),
     'premise': row['premise'] is String ? row['premise'] : '',
     'user_character_id': row['user_character_id'],
-    'primary_npc_id': npcId,
+    if (npcId != null && npcId != '') 'primary_npc_id': npcId,
     if (state != null) 'primary_npc_state': state.json,
     'prompt_settings': enginePromptSettings(row['prompt_settings']),
   }, env);

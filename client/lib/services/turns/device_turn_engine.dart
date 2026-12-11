@@ -75,32 +75,39 @@ class DeviceTurnEngine {
   /// its macros filled, or null when the card has none. Throws a
   /// [TurnStreamException] with `context_character_missing` when a character
   /// is gone, and [campaignInvalid] when stored data cannot be read.
+  ///
+  /// A campaign with no primary NPC (#432) has no NPC name and no card
+  /// greeting.
   Future<OpeningContext> openingContext(Campaign campaign, TurnTrace trace) =>
       _readable(trace, () async {
         final user = await _character(campaign.userCharacterId);
-        final npc = await _character(campaign.primaryNpcId);
+        final npcId = campaign.primaryNpcId;
+        final npc = await _character(npcId);
         if (user == null || user.role != CharacterRole.user) {
           throw TurnStreamException(
               "The campaign's player character is missing.",
               requestId: trace.requestId,
               code: TurnContextError.characterMissing);
         }
-        if (npc == null || npc.role != CharacterRole.npc) {
+        if (npcId != null && (npc == null || npc.role != CharacterRole.npc)) {
           throw TurnStreamException("The campaign's primary NPC is missing.",
               requestId: trace.requestId,
               code: TurnContextError.characterMissing);
         }
-        final greeting = chooseCardGreeting(
-          cardGreetings(await _store.character(campaign.primaryNpcId)),
-          chosen: campaignOpeningGreeting(await _store.campaign(campaign.id)),
-        );
+        final greeting = npcId == null || npc == null
+            ? null
+            : chooseCardGreeting(
+                cardGreetings(await _store.character(npcId)),
+                chosen:
+                    campaignOpeningGreeting(await _store.campaign(campaign.id)),
+              );
         return OpeningContext(
           userName: user.name,
-          npcName: npc.name,
+          npcName: npc?.name,
           premise: campaign.premise,
           hook: CampaignSettingsRandomizer.openingHook(
               campaign.promptSettings.storyTone),
-          cardGreeting: greeting == null
+          cardGreeting: greeting == null || npc == null
               ? null
               : fillCardMacros(greeting,
                   npcName: npc.name, userName: user.name),
@@ -172,11 +179,17 @@ class DeviceTurnEngine {
             scene: position?.scene,
             beat: position?.beat,
             beatProgress: true,
-            mechanics: narrative || user == null || npc == null
+            // A campaign with no primary NPC (#432) keeps its mechanics; one
+            // whose named NPC is gone fails in loadCampaignContext.
+            mechanics: narrative ||
+                    user == null ||
+                    (campaign.primaryNpcId != null && npc == null)
                 ? ''
                 : mechanicsInstructions(
                     player: await _mechanicalCharacter(campaign.id, user),
-                    npc: await _mechanicalCharacter(campaign.id, npc),
+                    npc: npc == null
+                        ? null
+                        : await _mechanicalCharacter(campaign.id, npc),
                     others: [
                       for (final other in cast)
                         await _mechanicalCharacter(
@@ -185,11 +198,13 @@ class DeviceTurnEngine {
                   ),
             campaignFacts: true,
             cast: castText([for (final other in cast) other.member],
-                scene: position?.scene, beat: position?.beat),
+                scene: position?.scene,
+                beat: position?.beat,
+                primaryNpc: npc != null),
             storyDetails: storyDetailsText([
               for (final id in [
                 campaign.userCharacterId,
-                campaign.primaryNpcId,
+                if (campaign.primaryNpcId case final npcId?) npcId,
                 for (final other in cast) other.character.id,
               ])
                 storyDetailsOf(await _store.character(id)),
@@ -228,7 +243,7 @@ class DeviceTurnEngine {
             ...messages.take(messages.length - 1),
             // In place of "Player action: …": the player has not acted.
             ChatMessage('user',
-                openingInstruction(userName: user!.name, npcName: npc!.name)),
+                openingInstruction(userName: user!.name, npcName: npc?.name)),
           ] else
             ...messages,
           // The engine's own words, so as a system message: the result of
@@ -615,7 +630,8 @@ class DeviceTurnEngine {
     try {
       characters = [
         for (final id in [campaign.userCharacterId, campaign.primaryNpcId])
-          if (await _character(id) case final character?) character,
+          if (id != null)
+            if (await _character(id) case final character?) character,
       ];
       characters.addAll([
         for (final other in await _cast(campaign.id, characters))
@@ -732,12 +748,17 @@ class DeviceTurnEngine {
     }
     final user = await _character(campaign.userCharacterId);
     final npc = await _character(campaign.primaryNpcId);
-    if (user == null || npc == null) return null;
+    // A campaign with no primary NPC (#432) has no "npc" target; one whose
+    // named NPC is gone changes nothing.
+    if (user == null || (campaign.primaryNpcId != null && npc == null)) {
+      return null;
+    }
     return applyMechanicalProposals(
       turn,
       {
         MechanicalTarget.player: await _mechanicalCharacter(campaign.id, user),
-        MechanicalTarget.npc: await _mechanicalCharacter(campaign.id, npc),
+        if (npc != null)
+          MechanicalTarget.npc: await _mechanicalCharacter(campaign.id, npc),
         for (final other in await _cast(campaign.id, [user, npc]))
           other.character.name:
               await _mechanicalCharacter(campaign.id, other.character),
@@ -893,7 +914,7 @@ class DeviceTurnEngine {
       final npc = await _character(campaign.primaryNpcId);
       for (final id in [
         campaign.userCharacterId,
-        campaign.primaryNpcId,
+        if (campaign.primaryNpcId case final npcId?) npcId,
         for (final other in await _cast(campaignId, [user, npc]))
           other.character.id,
       ]) {
@@ -1017,7 +1038,10 @@ class DeviceTurnEngine {
   static String? outcomeSummary(int applied) =>
       applied > 0 ? 'Applied state updates: $applied' : null;
 
-  Future<Character?> _character(String id) async {
+  /// The stored character [id] as the engine reads it, or null when [id] is
+  /// null (a campaign with no primary NPC, #432) or it is not stored.
+  Future<Character?> _character(String? id) async {
+    if (id == null) return null;
     final row = await _store.character(id);
     if (row == null) return null;
     return Character.validate({
@@ -1087,8 +1111,8 @@ class OpeningContext {
   /// The player character's name.
   final String userName;
 
-  /// The primary NPC's name.
-  final String npcName;
+  /// The primary NPC's name, or null for a campaign with none (#432).
+  final String? npcName;
 
   /// The campaign's premise, or ''.
   final String premise;

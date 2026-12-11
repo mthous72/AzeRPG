@@ -29,8 +29,9 @@ The codes are the categories listed in [observability.md](../operations/observab
 
 ## Domain glossary
 
-- **Campaign**: durable play container linking one user character, a primary NPC, prompt settings,
-  and active outline references.
+- **Campaign**: durable play container linking one user character, an optional primary NPC (a
+  campaign made from cards with no NPC has none, #432), prompt settings, and active outline
+  references.
 - **Character**: normalized user or NPC identity, optionally with fifth-edition-compatible
   mechanics and import provenance. The mechanics may come from an SRD 5.2.1 character sheet
   ([ADR-012](../decisions/ADR-012-srd-character-sheets.md)). Characters are imported or created

@@ -110,11 +110,36 @@ void main() {
           [
             'title: String should have at least 1 character (string_too_short)',
             'user_character_id: Field required (missing)',
-            'primary_npc_id: Field required (missing)',
+            // Optional on the device (#432).
             'zeta: Extra inputs are not permitted (extra_forbidden)',
           ],
         )),
       );
+    });
+
+    test('a campaign may have no primary NPC (#432)', () {
+      final none = Campaign.validate({
+        'id': campaignId,
+        'title': 'Ash Coast',
+        'user_character_id': userId,
+      }, TestEnv());
+      expect(none.primaryNpcId, isNull);
+      expect(none.json['primary_npc_id'], isNull);
+
+      // One with a primary NPC is as it was: the same JSON, field order too.
+      final named = campaign();
+      expect(named.primaryNpcId, npcId);
+      expect(named.json.keys.toList(), [
+        'id',
+        'schema_version',
+        'title',
+        'premise',
+        'user_character_id',
+        'primary_npc_id',
+        'primary_npc_state',
+        'prompt_settings',
+      ]);
+      expect(named.json['primary_npc_id'], npcId);
     });
 
     test('copyWith does not validate, as model_copy does not', () {
@@ -241,6 +266,40 @@ void main() {
         throwsA(isA<TurnContextError>().having(
             (error) => error.code, 'code', TurnContextError.characterMissing)),
       );
+    });
+
+    test('a campaign with no primary NPC names none (#432)', () {
+      final none = Campaign.validate({
+        'id': campaignId,
+        'title': 'Ash Coast',
+        'user_character_id': userId,
+      }, TestEnv());
+      final context = loadCampaignContext(
+        campaign: none,
+        user: character(userId, 'Mara', CharacterRole.user),
+        npc: null,
+        sx5Instructions: '',
+        relationship: true,
+      );
+      final layer = context.assembly.layers
+          .singleWhere((layer) => layer.name == PromptLayerName.character);
+      expect(layer.content, 'User character: Mara');
+      expect(context.assembly.text, isNot(contains('Primary NPC')));
+    });
+
+    test('a campaign naming a missing primary NPC is a context error', () {
+      for (final npc in [null, character(npcId, 'Edrin', CharacterRole.user)]) {
+        expect(
+          () => loadCampaignContext(
+            campaign: campaign(),
+            user: character(userId, 'Mara', CharacterRole.user),
+            npc: npc,
+            sx5Instructions: '',
+          ),
+          throwsA(isA<TurnContextError>().having((error) => error.code, 'code',
+              TurnContextError.characterMissing)),
+        );
+      }
     });
 
     test('model settings fall back field by field', () {
@@ -425,6 +484,28 @@ void main() {
           'd20 4; ability +2; proficiency +0; other +0; total 6 vs DC 12');
       expect(applied.turn.outcomes.single.kind, 'rule_check');
       expect(applied.turn.outcomes.single.payload, result.json);
+    });
+
+    test('with no primary NPC, NPC proposals are skipped (#432)', () {
+      final none = Campaign.validate({
+        'id': campaignId,
+        'title': 'Ash Coast',
+        'user_character_id': userId,
+      }, TestEnv());
+      final built = buildTurn(
+          campaign: none,
+          playerInput: 'look',
+          raw: '{"narration":"x","proposals":['
+              '{"type":"npc_state","updates":{"goals":["Help"]}},'
+              '{"type":"weather","data":{"rain":true}}]}',
+          shown: 'x');
+      final skipped = <String>[];
+      final applied = applyTurn(built, none,
+          onSkipped: (proposal) => skipped.add(proposal.type));
+      expect(skipped, ['npc_state', 'weather']);
+      expect(applied.turn.appliedUpdateIds, isEmpty);
+      expect(applied.campaign.json, none.json, reason: 'unchanged');
+      expect(applied.campaign.primaryNpcState, isNull);
     });
   });
 

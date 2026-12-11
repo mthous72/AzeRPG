@@ -133,7 +133,8 @@ class CampaignPorter {
           : stored;
       final characterIds = {
         campaign['user_character_id'],
-        campaign['primary_npc_id'],
+        // A simple-mode campaign may have no primary NPC (#432).
+        if (campaign['primary_npc_id'] case final primary?) primary,
         ...others,
       };
       final snapshots = await _database.listCampaignItems('snapshots', id);
@@ -298,7 +299,8 @@ class CampaignPorter {
           'id': campaignId,
           'user_character_id':
               characterIds[source.campaign['user_character_id']],
-          'primary_npc_id': characterIds[source.campaign['primary_npc_id']],
+          if (source.campaign['primary_npc_id'] case final String npcId)
+            'primary_npc_id': characterIds[npcId],
           if (source.campaign[additionalNpcIdsKey] case final List others)
             additionalNpcIdsKey: [
               for (final id in others) characterIds[id] ?? id,

@@ -3,7 +3,8 @@ import 'dart:convert';
 import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
 import '../engine_campaign.dart';
-import '../../engine/engine.dart' show CampaignType, ContentLimits, PlayStyle;
+import '../../engine/engine.dart'
+    show CampaignType, ContentLimits, PlayStyle, maxCampaignNpcs;
 import '../ids.dart';
 import '../local_database.dart';
 import '../settings/default_prompt_settings_store.dart';
@@ -61,12 +62,21 @@ class LocalCampaignStore implements CampaignStore {
     required String title,
     required String premise,
     required String userCharacterId,
-    required String primaryNpcId,
+    String? primaryNpcId,
+    List<String> additionalNpcIds = const [],
     String playStyle = PlayStyle.rules,
     String campaignType = CampaignType.adventure,
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
   }) async {
+    if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
+      throw const CampaignApiException(
+          'Other NPCs need a main NPC to join the campaign.');
+    }
+    if (additionalNpcIds.length > maxCampaignNpcs - 1) {
+      throw const CampaignApiException(
+          'A new campaign can start with up to $maxCampaignNpcs NPCs.');
+    }
     final promptSettings = await _defaults?.forNewCampaign();
     final id = newLocalId();
     final payload = {
@@ -74,7 +84,9 @@ class LocalCampaignStore implements CampaignStore {
       'title': title,
       'premise': premise,
       'user_character_id': userCharacterId,
-      'primary_npc_id': primaryNpcId,
+      if (primaryNpcId != null) 'primary_npc_id': primaryNpcId,
+      if (additionalNpcIds.isNotEmpty)
+        additionalNpcIdsKey: [...additionalNpcIds],
       if (promptSettings != null) 'prompt_settings': promptSettings,
       playStyleKey:
           PlayStyle.values.contains(playStyle) ? playStyle : PlayStyle.rules,
