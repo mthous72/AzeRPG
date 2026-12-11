@@ -109,6 +109,7 @@ One each time a campaign outline is generated, in either mode, when the request 
 | `act_count`, `scenes_per_act`, `beats_per_scene` | The size asked for, once the parameters were accepted. |
 | `repairs` | The repairs made to a model's reply, comma-separated, or null when there were none (see below). |
 | `places_named` | The scenes whose reply named a place. |
+| `cast_cards` | Direct mode: the character cards sent in the prompt (#411). Null offline. |
 | `duration_ms` | Time from the start of the request until it ended. |
 
 A less exact model's reply is read where that is safe, and each repair is recorded by a fixed identifier:

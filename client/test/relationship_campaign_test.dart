@@ -249,11 +249,15 @@ void main() {
 
       await direct().generate(campaignId, parameters);
 
-      expect(
-          systemMessage(),
-          contains(
-              '$relationshipOutlineInstructions\n\n[safety]\nFade to black.'));
-      expect(systemMessage(), endsWith(adultsOnlyRule));
+      // The campaign's characters (#411) come between them.
+      final system = systemMessage();
+      expect(system, contains('$relationshipOutlineInstructions\n\n'));
+      expect(system, contains('\n\n[safety]\nFade to black.'));
+      expect(system.indexOf(relationshipOutlineInstructions),
+          lessThan(system.indexOf(outlineCastHeading)));
+      expect(system.indexOf(outlineCastHeading),
+          lessThan(system.indexOf('[safety]')));
+      expect(system, endsWith(adultsOnlyRule));
     });
 
     test('uses the relationship template offline', () async {
