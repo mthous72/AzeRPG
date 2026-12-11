@@ -1,3 +1,5 @@
+import '../../engine/engine.dart'
+    show TurnReply, knownTurnProposalTypes, locationProposal, moveProposal;
 import 'current_scene.dart';
 import 'turn_record.dart';
 
@@ -172,6 +174,82 @@ class TurnTrace {
   /// The model the turn's requests asked for, in direct mode. Null offline
   /// and for a turn replayed without a request.
   String? model;
+
+  /// Where the reply's JSON was found (a `TurnReplyFormat` word), or null
+  /// when no reply was read, as for a replayed turn (#407).
+  String? replyFormat;
+
+  /// The `TurnReplyRepair` words for what the reply needed, sorted and
+  /// comma-joined, or null when it needed none.
+  String? replyRepairs;
+
+  /// Why the reply could not be read (a `TurnReplyProblem` word), or null.
+  String? replyProblem;
+
+  /// How many proposals the reply held, of any type.
+  int proposalsRead = 0;
+
+  /// How many of them were location proposals.
+  int locationProposalsRead = 0;
+
+  /// How many of them were move proposals.
+  int moveProposalsRead = 0;
+
+  /// The proposal types the engine does not know, as short sanitised words
+  /// (see [sanitizedProposalTypes]), or null when there were none.
+  String? unknownProposalTypes;
+
+  /// Why location proposals were refused: the distinct fixed problems,
+  /// sorted and joined with `'; '`, or null. Never model text.
+  String? locationRejectionReasons;
+
+  /// Why parts of applied location proposals were left out, the same way.
+  String? locationDropReasons;
+
+  /// Why move proposals were refused, the same way.
+  String? moveRejectionReasons;
+
+  /// The repairs the location proposals needed, sorted and comma-joined,
+  /// or null.
+  String? locationRepairs;
+
+  /// The repairs the move proposals needed, the same way.
+  String? moveRepairs;
+
+  /// Records what [reply] was and what it held.
+  void recordReply(TurnReply reply) {
+    replyFormat = reply.format;
+    replyRepairs = joinedWords(reply.repairs);
+    replyProblem = reply.problem;
+    final types = [for (final proposal in reply.proposals) proposal['type']];
+    proposalsRead = types.length;
+    locationProposalsRead =
+        types.where((type) => type == locationProposal).length;
+    moveProposalsRead = types.where((type) => type == moveProposal).length;
+    unknownProposalTypes = sanitizedProposalTypes(types);
+  }
+
+  /// The distinct [words], sorted and joined with [separator], or null when
+  /// there are none.
+  static String? joinedWords(Iterable<String> words, {String separator = ','}) {
+    final sorted = words.toSet().toList()..sort();
+    return sorted.isEmpty ? null : sorted.join(separator);
+  }
+
+  static final _typeWord = RegExp(r'^[a-z0-9_. -]{1,40}$');
+
+  /// The proposal [types] the engine does not know, each lower-cased and
+  /// kept only when it is a short plain word, else `other`: at most five
+  /// distinct words, sorted and comma-joined, or null when there are none.
+  static String? sanitizedProposalTypes(Iterable<Object?> types) {
+    final words = {
+      for (final type in types)
+        if (type is String && !knownTurnProposalTypes.contains(type))
+          _typeWord.hasMatch(type.toLowerCase()) ? type.toLowerCase() : 'other',
+    }.toList()
+      ..sort();
+    return words.isEmpty ? null : words.take(5).join(',');
+  }
 }
 
 /// Where one provider mode's turns are generated and kept.

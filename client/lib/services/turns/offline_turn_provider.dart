@@ -88,7 +88,9 @@ class OfflineTurnProvider implements TurnProvider {
         existing: existing,
         id: id,
         playerInput: playerInput,
-        raw: narration,
+        // As JSON, so a player's input that holds `{"narration"` is not
+        // read as a reply (#407).
+        raw: jsonEncode({'narration': narration, 'proposals': []}),
         shown: narration,
         trace: trace,
       );

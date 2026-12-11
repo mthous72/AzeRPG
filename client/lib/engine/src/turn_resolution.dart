@@ -17,6 +17,10 @@ const npcStateProposal = 'npc_state';
 /// The turn from the model's whole reply, [raw]. [shown] is what the
 /// player saw while it streamed.
 ///
+/// [parsed] is the reply already read, such as by `readTurnReply` on the
+/// device (#407); when it is null [raw] is read with
+/// [parseProviderResponse], as the port does.
+///
 /// Throws a [TurnGenerationError]: `model_invalid_output` when the reply
 /// cannot be read or its narration is not what was shown, and
 /// `model_invalid_update` when a proposal is malformed.
@@ -27,8 +31,12 @@ Turn buildTurn({
   required String shown,
   String? turnId,
   EngineEnv env = const EngineEnv(),
+  ({String narration, List<Map<String, dynamic>> proposals})? parsed,
 }) {
-  final (narration, proposals) = parseProviderResponse(raw);
+  final (narration, proposals) = switch (parsed) {
+    (:final narration, :final proposals) => (narration, proposals),
+    null => parseProviderResponse(raw),
+  };
   if (narration != shown) {
     // For example a duplicated "narration" key: never save text that
     // differs from what the player was shown.

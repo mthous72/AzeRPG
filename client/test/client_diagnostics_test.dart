@@ -141,6 +141,75 @@ void main() {
       expect(logs.turn['move_proposals_rejected'], 0);
     });
 
+    test('a turn logs what its reply held, as fixed words (#407)', () async {
+      final logs = _Records();
+      const fields = {
+        'reply_format': 'structured_after_text',
+        'reply_repairs': 'proposal_type_normalized,text_before_removed',
+        'reply_problem': 'cut_off',
+        'proposals_read': 3,
+        'location_proposals_read': 1,
+        'move_proposals_read': 1,
+        'unknown_proposal_types': 'lore_note',
+        'location_rejection_reasons': 'it names no place',
+        'location_drop_reasons': 'kind is not one the engine knows',
+        'location_repairs': 'value_case_fixed',
+        'move_rejection_reasons': 'no known place has that name',
+        'move_repairs': 'move_name_key_fixed',
+      };
+      final client = TurnStreamClient.withProvider(
+          _Scripted([
+            (trace) {
+              trace
+                ..replyFormat = fields['reply_format'] as String
+                ..replyRepairs = fields['reply_repairs'] as String
+                ..replyProblem = fields['reply_problem'] as String
+                ..proposalsRead = fields['proposals_read'] as int
+                ..locationProposalsRead =
+                    fields['location_proposals_read'] as int
+                ..moveProposalsRead = fields['move_proposals_read'] as int
+                ..unknownProposalTypes =
+                    fields['unknown_proposal_types'] as String
+                ..locationRejectionReasons =
+                    fields['location_rejection_reasons'] as String
+                ..locationDropReasons =
+                    fields['location_drop_reasons'] as String
+                ..locationRepairs = fields['location_repairs'] as String
+                ..moveRejectionReasons =
+                    fields['move_rejection_reasons'] as String
+                ..moveRepairs = fields['move_repairs'] as String;
+              return Stream.value(const TurnEvent.narration(_narration));
+            },
+          ]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
+
+      await _turn(client).drain<void>();
+
+      final event = logs.turn;
+      for (final MapEntry(:key, :value) in fields.entries) {
+        expect(event[key], value, reason: key);
+      }
+      logs.expectNoContent();
+    });
+
+    test('a turn with no reply read logs no format and 0 proposals', () async {
+      final logs = _Records();
+      final client = TurnStreamClient.withProvider(
+          _Scripted([
+            (_) => Stream.value(const TurnEvent.narration(_narration)),
+          ]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
+
+      await _turn(client).drain<void>();
+
+      expect(logs.turn.containsKey('reply_format'), isTrue);
+      expect(logs.turn['reply_format'], isNull);
+      expect(logs.turn['proposals_read'], 0);
+      expect(logs.turn['unknown_proposal_types'], isNull);
+    });
+
     test('a retry of the same turn is counted', () async {
       final logs = _Records();
       final client = TurnStreamClient.withProvider(

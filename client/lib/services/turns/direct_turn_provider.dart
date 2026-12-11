@@ -175,7 +175,8 @@ class DirectTurnProvider implements TurnProvider {
       opening: opening,
     );
     final raw = StringBuffer();
-    final narration = NarrationStream();
+    // Hides a short lead-in before the reply's JSON (#407).
+    final narration = TurnReplyStream();
     try {
       await for (final chunk in openRouter.streamChat(
         messages: [for (final message in prompt.messages) message.toJson()],
