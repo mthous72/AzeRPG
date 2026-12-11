@@ -602,15 +602,238 @@ void main() {
       expect(outlineSystemPrompt(bounded), endsWith('[safety]\nNo gore.'));
     });
 
-    test('a larger outline is given more output tokens', () {
-      final small = outlineOutputTokens(request(scenes: 1, beats: 1));
-      final usual = outlineOutputTokens(request(scenes: 2, beats: 3));
-      final largest = outlineOutputTokens(
-          request(acts: maxOutlineActs, scenes: 8, beats: 12));
+    test('each act of an outline gets 10,000 output tokens (#412)', () {
+      expect(outlineActOutputTokens, 10000);
+    });
+  });
 
-      expect(small, lessThan(usual));
-      expect(usual, greaterThan(1500));
-      expect(largest, 32768);
+  group('an outline is written one act at a time (#412)', () {
+    final campaign = Campaign.validate({
+      'id': campaignId,
+      'title': 'Ash Coast',
+      'user_character_id': 'u',
+      'primary_npc_id': 'n',
+    });
+
+    /// A one-act reply whose titles name [act], its scenes at [place].
+    Map<String, dynamic> actReply(int act,
+        {int scenes = 2, int beats = 2, Object? place, String? note}) {
+      final reply =
+          jsonDecode(jsonEncode(outline(scenes: scenes, beats: beats)))
+              as Map<String, dynamic>;
+      final only = (reply['acts'] as List).single as Map<String, dynamic>;
+      only['title'] = 'Act $act title';
+      for (final (s, scene) in (only['scenes'] as List).indexed) {
+        (scene as Map)['title'] = 'Scene $act.${s + 1}';
+        if (place != null) scene['location'] = place;
+      }
+      reply['generation_notes'] = [note ?? 'Note $act.'];
+      return reply;
+    }
+
+    ({
+      List<String> prompts,
+      List<OutlineRequest> requests,
+      List<(int, int)> progress,
+      ModelOutlineProvider provider,
+    }) recording(List<String> replies) {
+      final prompts = <String>[];
+      final requests = <OutlineRequest>[];
+      final progress = <(int, int)>[];
+      final provider = ModelOutlineProvider(
+        (prompt, asked) async {
+          prompts.add(prompt);
+          requests.add(asked);
+          return replies[prompts.length - 1];
+        },
+        onAct: (act, total) => progress.add((act, total)),
+      );
+      return (
+        prompts: prompts,
+        requests: requests,
+        progress: progress,
+        provider: provider,
+      );
+    }
+
+    OutlineRequest threeActs() => request(acts: 3);
+
+    test('three acts are asked for in turn and merged into one outline',
+        () async {
+      final run = recording([
+        jsonEncode(actReply(1, place: {
+          'name': 'The Old Mill',
+          'kind': 'building',
+          'description': 'A mill with a secret cellar.',
+        })),
+        'Here is act 2:\n${jsonEncode(actReply(2, place: 'Saltmarsh'))}',
+        jsonEncode(actReply(3)),
+      ]);
+
+      final generated =
+          await OutlineGenerator(run.provider).generate(campaign, threeActs());
+      final draft = generated.draft;
+
+      expect(run.requests, hasLength(3));
+      for (final asked in run.requests) {
+        expect(asked.actCount, 1);
+        expect(asked.scenesPerAct, 2);
+        expect(asked.beatsPerScene, 2);
+      }
+      expect(run.progress, [(1, 3), (2, 3), (3, 3)]);
+      expect([for (final act in draft.acts) act.title],
+          ['Act 1 title', 'Act 2 title', 'Act 3 title']);
+      expect(draft.scenes, hasLength(6));
+      expect(draft.beats, hasLength(12));
+      final ids = [
+        for (final act in draft.acts) act.id,
+        for (final scene in draft.scenes) scene.id,
+        for (final beat in draft.beats) beat.id,
+      ];
+      expect(ids.toSet(), hasLength(ids.length));
+      for (final (i, act) in draft.acts.indexed) {
+        expect([
+          for (final id in act.sceneIds)
+            draft.scenes.firstWhere((scene) => scene.id == id).title
+        ], [
+          'Scene ${i + 1}.1',
+          'Scene ${i + 1}.2'
+        ]);
+      }
+      expect(draft.generationNotes, ['Note 1.', 'Note 2.', 'Note 3.']);
+      expect(generated.repairs, {'surrounding_text_removed'});
+      expect(generated.scenePlaces, hasLength(4));
+      expect(
+          generated.scenePlaces[draft.scenes[0].id]?['name'], 'The Old Mill');
+      expect(generated.scenePlaces[draft.scenes[2].id], {'name': 'Saltmarsh'});
+      expect(OutlineDraft.validate(draft.json).json, draft.json);
+    });
+
+    test('each later act is shown the acts already written', () async {
+      final run = recording([
+        jsonEncode(actReply(1, place: {
+          'name': 'The Old Mill',
+          'kind': 'building',
+          'description': 'A mill with a secret cellar.',
+        })),
+        jsonEncode(actReply(2)),
+        jsonEncode(actReply(3)),
+      ]);
+
+      final generated =
+          await OutlineGenerator(run.provider).generate(campaign, threeActs());
+
+      final [first, second, third] = run.prompts;
+      expect(first, contains('Write act 1 of 3'));
+      expect(first, contains('Acts: 3; scenes per act: 2'));
+      expect(first, isNot(contains('already written')));
+      expect(first, isNot(contains('This is the last act')));
+      expect(second, contains('Write act 2 of 3'));
+      expect(second, contains('already written'));
+      expect(second, contains('Act 1 title'));
+      expect(second, contains('The Old Mill'));
+      expect(second, isNot(contains('This is the last act')));
+      expect(third, contains('Act 1 title'));
+      expect(third, contains('Act 2 title'));
+      expect(third, contains('This is the last act'));
+      final draft = generated.draft;
+      for (final prompt in run.prompts) {
+        for (final id in [
+          for (final act in draft.acts) act.id,
+          for (final scene in draft.scenes) scene.id,
+          for (final beat in draft.beats) beat.id,
+        ]) {
+          expect(prompt, isNot(contains(id)));
+        }
+      }
+    });
+
+    test('a bad reply for a later act fails the outline', () async {
+      final run = recording([
+        jsonEncode(actReply(1)),
+        'Sorry, I cannot do that.',
+        jsonEncode(actReply(3)),
+      ]);
+
+      await expectLater(
+          OutlineGenerator(run.provider).generate(campaign, threeActs()),
+          throwsA(isA<OutlineReplyError>()));
+      expect(run.prompts, hasLength(2));
+      expect(run.progress, [(1, 3), (2, 3)]);
+    });
+
+    test('the acts already written leave out outcomes, IDs and descriptions',
+        () {
+      final part = readOutlineReply(
+          jsonEncode(actReply(1, place: {
+            'name': 'The Old Mill',
+            'kind': 'building',
+            'description': 'A mill with a secret cellar.',
+          })),
+          request());
+
+      final text = outlineActsText([part]);
+      final decoded = jsonDecode(text) as Map<String, dynamic>;
+
+      expect(text, isNot(contains('possible_outcomes')));
+      expect(text, isNot(contains('The smugglers learn of it.')));
+      expect(text, isNot(contains('secret cellar')));
+      expect(text, isNot(contains('"id"')));
+      expect(text, isNot(contains('_ids')));
+      expect(text, isNot(contains('status')));
+      for (final id in [
+        part.draft.acts.single.id,
+        for (final scene in part.draft.scenes) scene.id,
+        for (final beat in part.draft.beats) beat.id,
+      ]) {
+        expect(text, isNot(contains(id)));
+      }
+      final act = (decoded['acts'] as List).single as Map<String, dynamic>;
+      expect(act['title'], 'Act 1 title');
+      expect(act['purpose'], 'Get to the harbour.');
+      final scene = (act['scenes'] as List).first as Map<String, dynamic>;
+      expect(scene['title'], 'Scene 1.1');
+      expect(scene['director_notes'], 'The gate closes at dusk.');
+      expect(scene['location'], {'name': 'The Old Mill', 'kind': 'building'});
+      final beat = (scene['beats'] as List).first as Map<String, dynamic>;
+      expect(beat.keys,
+          ['title', 'objective', 'player_summary', 'director_notes']);
+      expect(beat['director_notes'], 'Edrin is paid by the smugglers.');
+    });
+
+    test('a one-act outline is one request with no last-act line', () async {
+      final run = recording([jsonEncode(actReply(1))]);
+
+      final generated =
+          await OutlineGenerator(run.provider).generate(campaign, request());
+
+      expect(run.prompts, hasLength(1));
+      expect(run.prompts.single, contains('Write act 1 of 1'));
+      expect(run.prompts.single, isNot(contains('This is the last act')));
+      expect(run.prompts.single, isNot(contains('already written')));
+      expect(run.progress, [(1, 1)]);
+      expect(generated.draft.acts.single.title, 'Act 1 title');
+    });
+
+    test('merging keeps the request and refuses a request with no campaign',
+        () {
+      final parts = [
+        readOutlineReply(jsonEncode(actReply(1)), request()),
+        readOutlineReply(jsonEncode(actReply(2)), request()),
+      ];
+
+      final merged = mergeOutlineActs(parts, request(acts: 2));
+
+      expect(merged.draft.campaignId, campaignId);
+      expect(merged.draft.version, 1);
+      expect(merged.draft.brief, 'Reach the harbour before the storm.');
+      expect(merged.draft.acts, hasLength(2));
+      expect(
+          () => mergeOutlineActs(
+              parts,
+              OutlineRequest.validate(
+                  {'mode': 'guided', 'brief': 'Reach it.'})),
+          throwsA(isA<InvalidInputError>()));
     });
   });
 }
