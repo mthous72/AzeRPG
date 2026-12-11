@@ -92,6 +92,9 @@ on.
   screen's connect banner and error messages.
 - **Credits and licenses** is under **Tools** in both modes (#435): the SRD 5.2.1 CC-BY and the
   font licenses require attribution, so simple mode cannot hide it.
+- A campaign with no main NPC keeps its campaign facts and uses them in prompts, but no screen
+  lists them: NPC state shows only that it has no main NPC. Memories of cast NPCs are likewise
+  saved and prompted but not listed (#437).
 
 ## Follow-up work
 
@@ -112,6 +115,8 @@ on.
 - [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play: Campaign NPCs
   lists the NPCs and adds NPC cards with the import-only step, up to 6 counting the main NPC;
   Edit, Remove and saved NPCs stay behind Advanced (done).
-- [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden.
+- [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden:
+  proved by `client/test/simple_mode_memory_test.dart`; every memory row is written by the turn's
+  save, and no screen writes on open (done).
 - [#438](https://github.com/mthous72/AzeRPG/issues/438): the provider mode.
 - [#439](https://github.com/mthous72/AzeRPG/issues/439), after the pilot.
