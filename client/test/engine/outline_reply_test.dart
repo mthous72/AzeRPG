@@ -156,55 +156,54 @@ void main() {
     });
 
     test('JSON that is not an object, or has no acts', () {
-      expect(() => parseOutlineReply('[1]', request()),
-          refused('not a JSON object'));
+      expect(() => parseOutlineReply('[1]', request()), refused('not JSON'));
       expect(() => parseOutlineReply('{}', request()),
           refused('acts of the reply is not a list'));
-      expect(() => parseOutlineReply('{"acts": ["x"]}', request()),
+      expect(() => parseOutlineReply('{"acts": "x"}', request()),
           refused('acts of the reply is not a list'));
+      expect(() => parseOutlineReply('{"acts": ["x"]}', request()),
+          refused('the reply has 0 acts, not the 1 asked for'));
     });
 
-    test('the wrong number of acts, scenes or beats', () {
-      expect(() => parseOutlineReply(jsonEncode(outline(acts: 2)), request()),
-          refused('the reply has 2 acts, not the 1 asked for'));
-      expect(() => parseOutlineReply(jsonEncode(outline(scenes: 3)), request()),
-          refused('an act has 3 scenes, not the 2 asked for'));
+    test('fewer acts, scenes or beats than asked for', () {
+      expect(
+          () =>
+              parseOutlineReply(jsonEncode(outline(acts: 1)), request(acts: 2)),
+          refused('the reply has 1 acts, not the 2 asked for'));
+      expect(() => parseOutlineReply(jsonEncode(outline(scenes: 1)), request()),
+          refused('an act has 1 scenes, not the 2 asked for'));
       expect(() => parseOutlineReply(jsonEncode(outline(beats: 1)), request()),
           refused('a scene has 1 beats, not the 2 asked for'));
     });
 
-    test('a missing title or objective', () {
-      final reply = outline();
-      ((reply['acts'] as List).first['scenes'][0]['beats'][0] as Map)
-          .remove('objective');
+    test('a missing title', () {
+      for (final path in ['act', 'scene', 'beat']) {
+        final reply = outline();
+        final act = (reply['acts'] as List).first as Map;
+        final scene = (act['scenes'] as List).first as Map;
+        final item = switch (path) {
+          'act' => act,
+          'scene' => scene,
+          _ => (scene['beats'] as List).first as Map,
+        };
+        item.remove('title');
 
-      expect(() => parseOutlineReply(jsonEncode(reply), request()),
-          refused('Beat has a field that is missing or not acceptable'));
+        expect(() => parseOutlineReply(jsonEncode(reply), request()),
+            refused('has a field that is missing or not acceptable'),
+            reason: path);
+      }
     });
 
-    test('a title that is too long', () {
+    test('an object or list where text belongs', () {
       final reply = outline();
-      (reply['acts'] as List).first['title'] = 'T' * 201;
-
-      expect(() => parseOutlineReply(jsonEncode(reply), request()),
-          refused('Act has a field'));
-    });
-
-    test('text of the wrong type', () {
-      final reply = outline();
-      (reply['acts'] as List).first['scenes'][0]['objective'] = 12;
-
+      (reply['acts'] as List).first['scenes'][0]['objective'] = {'a': 1};
       expect(() => parseOutlineReply(jsonEncode(reply), request()),
           refused('Scene has a field'));
-    });
 
-    test('outcomes that are not objects', () {
-      final reply = outline();
-      (reply['acts'] as List).first['scenes'][0]['beats'][0]
-          ['possible_outcomes'] = ['win'];
-
-      expect(() => parseOutlineReply(jsonEncode(reply), request()),
-          refused('possible_outcomes is not a list of objects'));
+      final listed = outline();
+      (listed['acts'] as List).first['title'] = ['One'];
+      expect(() => parseOutlineReply(jsonEncode(listed), request()),
+          refused('Act has a field'));
     });
 
     test('director notes repeated in a beat\'s player summary', () {
@@ -229,8 +228,9 @@ void main() {
     });
 
     test('the error never quotes the reply', () {
+      // A title that is not text is refused (#408 shortens long ones).
       final reply = outline();
-      (reply['acts'] as List).first['title'] = 'SECRET-${'T' * 300}';
+      (reply['acts'] as List).first['title'] = {'SECRET': 'T' * 300};
 
       try {
         parseOutlineReply(jsonEncode(reply), request());
@@ -240,6 +240,188 @@ void main() {
         expect(error.problem, isNot(contains('SECRET')));
         expect(error.toString(), isNot(contains('SECRET')));
       }
+    });
+  });
+
+  group('what a less exact model writes is repaired (#408)', () {
+    Map<String, dynamic> firstBeat(Map<String, dynamic> reply) =>
+        (reply['acts'] as List).first['scenes'][0]['beats'][0]
+            as Map<String, dynamic>;
+
+    void expectRepairs(GeneratedOutline generated, Set<String> repairs) {
+      expect(generated.repairs, repairs);
+      expect(outlineReplyRepairs.containsAll(generated.repairs), isTrue);
+    }
+
+    test('a clean reply records no repairs', () {
+      final generated = readOutlineReply(jsonEncode(outline()), request());
+
+      expect(generated.repairs, isEmpty);
+    });
+
+    test('prose before or after the JSON, or after a fence, is ignored', () {
+      final json = jsonEncode(outline());
+      for (final raw in [
+        'Here is the campaign outline you requested:\n\n$json',
+        '$json\n\nI hope this helps!',
+        '```json\n$json\n```\nLet me know if you would like any changes!',
+      ]) {
+        final generated = readOutlineReply(raw, request());
+        expect(generated.draft.beats, hasLength(4), reason: raw);
+        expectRepairs(generated, {'surrounding_text_removed'});
+      }
+    });
+
+    test('one wrapper object around the outline is removed', () {
+      final generated =
+          readOutlineReply(jsonEncode({'outline': outline()}), request());
+
+      expect(generated.draft.beats, hasLength(4));
+      expect(generated.draft.generationNotes, ['Kept to one act.']);
+      expectRepairs(generated, {'wrapper_removed'});
+    });
+
+    test('more acts, scenes or beats than asked for are trimmed', () {
+      final generated = readOutlineReply(
+          jsonEncode(outline(acts: 2, scenes: 3, beats: 4)), request());
+      final draft = generated.draft;
+
+      expect([for (final act in draft.acts) act.title], ['The Storm Road 1']);
+      expect([for (final scene in draft.scenes) scene.title],
+          ['The Gate 1.1', 'The Gate 1.2']);
+      expect([for (final item in draft.beats) item.title],
+          ['Offer 1.1.1', 'Offer 1.1.2', 'Offer 1.2.1', 'Offer 1.2.2']);
+      expect(draft.acts.single.sceneIds,
+          [for (final scene in draft.scenes) scene.id]);
+      expect([for (final scene in draft.scenes) ...scene.beatIds],
+          [for (final item in draft.beats) item.id]);
+      expectRepairs(generated, {'extra_items_trimmed'});
+    });
+
+    test('items that are not objects are dropped', () {
+      final reply = jsonDecode(jsonEncode(outline())) as Map<String, dynamic>;
+      final beats = (reply['acts'] as List).first['scenes'][0]['beats'] as List;
+      beats.insert(1, 'a stray note');
+      beats.add(7);
+
+      final generated = readOutlineReply(jsonEncode(reply), request());
+
+      expect(generated.draft.beats, hasLength(4));
+      expectRepairs(generated, {'non_object_items_dropped'});
+    });
+
+    test('a number or boolean in text is read as text', () {
+      final reply = outline();
+      (reply['acts'] as List).first['scenes'][0]['objective'] = 12;
+      firstBeat(reply)['title'] = 1999;
+      firstBeat(reply)['player_summary'] = true;
+
+      final generated = readOutlineReply(jsonEncode(reply), request());
+
+      expect(generated.draft.scenes.first.objective, '12');
+      expect(generated.draft.beats.first.title, '1999');
+      expect(generated.draft.beats.first.playerSummary, 'true');
+      expectRepairs(generated, {'text_coerced'});
+    });
+
+    test('a missing or empty beat objective becomes the beat title', () {
+      final reply = outline();
+      firstBeat(reply).remove('objective');
+      ((reply['acts'] as List).first['scenes'][1]['beats'][0]
+          as Map)['objective'] = '  ';
+
+      final generated = readOutlineReply(jsonEncode(reply), request());
+
+      expect(generated.draft.beats[0].objective, 'Offer 1.1.1');
+      expect(generated.draft.beats[2].objective, 'Offer 1.2.1');
+      expectRepairs(generated, {'objective_from_title'});
+    });
+
+    test('a title over 200 characters is shortened', () {
+      final reply = outline();
+      (reply['acts'] as List).first['title'] = 'T' * 300;
+      firstBeat(reply)['possible_outcomes'][0]['label'] = '  ${'L' * 250}  ';
+
+      final generated = readOutlineReply(jsonEncode(reply), request());
+
+      final title = generated.draft.acts.single.title;
+      expect(title, hasLength(200));
+      expect(title, '${'T' * 199}…');
+      final label = generated.draft.beats.first.possibleOutcomes.single.label;
+      expect(label, '${'L' * 199}…');
+      expectRepairs(generated, {'title_shortened'});
+    });
+
+    test('placeholder director notes are cleared, so "none" may be said', () {
+      final reply = outline();
+      final beat = firstBeat(reply);
+      beat['director_notes'] = 'None.';
+      beat['player_summary'] = 'There is none left to trust.';
+      final outcome = beat['possible_outcomes'][0] as Map<String, dynamic>;
+      outcome['director_notes'] = 'N/A';
+      outcome['player_summary'] = 'The gate opens; n/a fees.';
+      (reply['acts'] as List).first['scenes'][0]['director_notes'] = ' - ';
+
+      final generated = readOutlineReply(jsonEncode(reply), request());
+
+      final first = generated.draft.beats.first;
+      expect(first.directorNotes, '');
+      expect(first.possibleOutcomes.single.directorNotes, '');
+      expect(generated.draft.scenes.first.directorNotes, '');
+      expectRepairs(generated, {'placeholder_notes_cleared'});
+    });
+
+    test('real director notes are still never repeated', () {
+      final reply = outline();
+      final beat = firstBeat(reply);
+      beat['director_notes'] = 'None of the guards can be bribed.';
+      beat['player_summary'] = 'Rumour says none of the guards can be bribed.';
+
+      expect(() => readOutlineReply(jsonEncode(reply), request()),
+          refused('the player summary of a beat repeats its director notes'));
+    });
+
+    test('outcomes as text become labels; other shapes are repaired', () {
+      final listed = outline();
+      firstBeat(listed)['possible_outcomes'] = ['win', 3, null];
+      final fromList = readOutlineReply(jsonEncode(listed), request());
+      expect([
+        for (final outcome in fromList.draft.beats.first.possibleOutcomes)
+          outcome.label
+      ], [
+        'win'
+      ]);
+      expectRepairs(fromList, {'outcomes_repaired'});
+
+      final text = outline();
+      firstBeat(text)['possible_outcomes'] = 'win';
+      final fromText = readOutlineReply(jsonEncode(text), request());
+      expect(fromText.draft.beats.first.possibleOutcomes, isEmpty);
+      expectRepairs(fromText, {'outcomes_repaired'});
+
+      final single = outline();
+      firstBeat(single)['possible_outcomes'] = {
+        'label': 'Trust',
+        'player_summary': 'The gate opens.',
+      };
+      final fromObject = readOutlineReply(jsonEncode(single), request());
+      expect(
+          fromObject.draft.beats.first.possibleOutcomes.single.label, 'Trust');
+      expectRepairs(fromObject, {'outcomes_repaired'});
+    });
+
+    test('the leak check runs on an outcome given as one object', () {
+      final reply = outline();
+      firstBeat(reply)['possible_outcomes'] = {
+        'label': 'Trust',
+        'player_summary': 'The smugglers learn of it.',
+        'director_notes': 'The smugglers learn of it.',
+      };
+
+      expect(
+          () => readOutlineReply(jsonEncode(reply), request()),
+          refused('the player summary of a possible outcome repeats its '
+              'director notes'));
     });
   });
 
@@ -368,6 +550,19 @@ void main() {
           contains('Never put secrets in a place\'s name or description.'));
     });
 
+    test('the contract\'s example is valid JSON (#408)', () {
+      final example = outlineOutputContract.substring(
+          outlineOutputContract.indexOf('{'),
+          outlineOutputContract.lastIndexOf('}') + 1);
+      final filled = example.replaceAll(RegExp(r'"<[^>]*>"'), '"x"');
+
+      final decoded = jsonDecode(filled) as Map<String, dynamic>;
+
+      final scene = decoded['acts'][0]['scenes'][0] as Map<String, dynamic>;
+      expect(scene['location'], containsPair('kind', 'x'));
+      expect(scene['location'], containsPair('building_type', 'x'));
+    });
+
     test('the campaign\'s places come before the safety part', () {
       final bounded = campaign.copyWith({
         'prompt_settings': {'content_boundaries': 'No gore.'},
@@ -393,8 +588,8 @@ void main() {
     test('a larger outline is given more output tokens', () {
       final small = outlineOutputTokens(request(scenes: 1, beats: 1));
       final usual = outlineOutputTokens(request(scenes: 2, beats: 3));
-      final largest =
-          outlineOutputTokens(request(acts: 6, scenes: 8, beats: 12));
+      final largest = outlineOutputTokens(
+          request(acts: maxOutlineActs, scenes: 8, beats: 12));
 
       expect(small, lessThan(usual));
       expect(usual, greaterThan(1500));

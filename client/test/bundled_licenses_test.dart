@@ -42,6 +42,14 @@ void main() {
     }
   });
 
+  test('the SRD 5.2.1 attribution is registered (#406)', () {
+    const asset = 'assets/srd/LICENSE.txt';
+    expect(bundledLicenses.map((license) => license.asset), contains(asset));
+    final text = File(asset).readAsStringSync();
+    expect(text, contains('System Reference Document 5.2.1'));
+    expect(text, contains('creativecommons.org/licenses/by/4.0'));
+  });
+
   test('registering adds each license with its text', () async {
     registerBundledLicenses();
 

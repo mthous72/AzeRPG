@@ -102,6 +102,24 @@ snapshot of the campaign, so no restore undoes it.
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
 
+## Character sheets
+
+A rules-campaign character may have a fifth edition character sheet built from the SRD 5.2.1 (#406,
+[ADR-012](../decisions/ADR-012-srd-character-sheets.md)). The `characters` payload keeps it at
+`extensions.character_sheet`, a device-only `CharacterSheet`
+(`client/lib/engine/src/character_sheet.dart`): `ruleset` (`srd-5.2.1`), `class`, `subclass` (from
+level 3), `level`, `species`, `species_detail`, `background`, `ability_method`, `base_scores`,
+`rolled_sets`, `background_bonuses`, `improvements`, `skill_proficiencies`,
+`saving_throw_proficiencies`, the chosen equipment options, `equipment` (item key, name, quantity,
+equipped), `gold`, `spells`, `other_proficiencies`, and the player's `overrides` with their
+`override_history`.
+
+The values derived from the sheet live in `mechanical` as before (ability scores, level, proficiency
+bonus, armor class, hit points, hit dice, speed, saving throws, skills, proficiencies, inventory, and
+`spell_slots_<n>` resources), so code that knows nothing of sheets reads an ordinary character. No
+table or schema version changed: a sheet travels inside the character payload, and a sheet that does
+not validate is kept as data and ignored.
+
 ## Locations
 
 A `Location` is a place in a campaign ([ADR-011](../decisions/ADR-011-locations-and-map.md)). The

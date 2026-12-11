@@ -109,6 +109,7 @@ class AppServices {
     database: database,
     mode: mode,
     openRouter: openRouterClient,
+    logger: DiagnosticLogger(sink: turnEvents.sink),
   );
 
   /// Reads the primary NPC's state.

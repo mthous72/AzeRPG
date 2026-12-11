@@ -123,6 +123,24 @@ void main() {
       expect(events.first['model'], 'anthropic/claude-3.5-sonnet');
     });
 
+    test('keeps outline generations with the turns (#408)', () async {
+      await store.record(turnRecord(1));
+      await store.record(const DiagnosticRecord('warning', {
+        'level': 'warning',
+        'logger': 'azerpg.client',
+        'event': outlineGeneratedEvent,
+        'outcome': 'error',
+        'category': 'outline_invalid_reply',
+        'problem': 'a scene has 1 beats, not the 3 asked for',
+      }));
+
+      final events = await store.load();
+      expect([for (final e in events) e['event']],
+          [outlineGeneratedEvent, keptTurnEvent]);
+      expect(
+          events.first['problem'], 'a scene has 1 beats, not the 3 asked for');
+    });
+
     test('clears every event', () async {
       await store.record(turnRecord(1));
 
@@ -314,6 +332,29 @@ void main() {
           findsOneWidget);
       expect(find.text('2026-12-10T09:31:00.000Z'), findsOneWidget);
       expect(find.textContaining('null'), findsNothing);
+    });
+
+    testWidgets('titles an outline generation by outcome and category (#408)',
+        (tester) async {
+      storage.values[TurnEventStore.key] = jsonEncode([
+        {
+          'time': '2026-12-10T09:32:00.000Z',
+          'event': outlineGeneratedEvent,
+          'outcome': 'error',
+          'category': 'outline_invalid_reply',
+        },
+        {
+          'time': '2026-12-10T09:31:00.000Z',
+          'event': outlineGeneratedEvent,
+          'outcome': 'ok',
+          'category': null,
+        },
+      ]);
+      await open(tester);
+
+      expect(
+          find.text('Outline · error · outline_invalid_reply'), findsOneWidget);
+      expect(find.text('Outline · ok'), findsOneWidget);
     });
 
     testWidgets('opens from the home screen', (tester) async {

@@ -64,6 +64,12 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
     if (event['event'] == campaignModelChangedEvent) {
       return 'Model changed · ${event['model']}';
     }
+    if (event['event'] == outlineGeneratedEvent) {
+      final category = event['category'];
+      return category == null
+          ? 'Outline · ${event['outcome']}'
+          : 'Outline · ${event['outcome']} · $category';
+    }
     final outcome = '${event['outcome'] ?? 'unknown'}';
     final category = event['category'];
     final title = category == null ? outcome : '$outcome · $category';

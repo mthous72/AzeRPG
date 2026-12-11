@@ -1,0 +1,673 @@
+"""Convert the SRD 5.2.1 rules data into AzeRPG's bundled character sheet asset (#406).
+
+Downloads the System Reference Document 5.2.1 ("SRD 5.2.1", the 2024 fifth edition rules)
+from the Open5e API (document srd-2024, licensed CC-BY-4.0), keeps only names and numbers
+(classes, levels, subclasses, species, backgrounds, feats, equipment, and spell names, levels,
+schools and class lists), and writes one deterministic JSON file. No spell, feature, trait or
+item text is kept.
+
+The numbers are cross-checked against the 5e-bits 2024 data (5e-srd-api, MIT code). That
+data is only compared, never written: per class and level the proficiency bonus, spell slots,
+cantrips and prepared spells; per class the saving throws and spellcasting ability; and the
+spell set (name, level, classes). A difference stops the script unless ALLOWED_DIFFERENCES
+lists it, with a comment saying how it was checked against the SRD 5.2.1 PDF.
+
+Usage, from the repository root:
+
+  python tools/srd/convert_srd.py --out client/assets/srd/srd-5.2.1.json
+
+Options:
+
+  --cache DIR     keep the raw downloads in DIR (one JSON file per request)
+  --offline       convert from --cache without the network
+  --bits-ref REF  the 5e-bits git ref to cross-check against (default main)
+
+Running it again gives a byte-identical file apart from meta.retrieved. The license text is
+client/assets/srd/LICENSE.txt; CREDITS.md says what is bundled and how to regenerate it.
+Python 3 standard library only.
+"""
+
+import argparse
+import datetime
+import json
+import re
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+OPEN5E = "https://api.open5e.com"
+DOCUMENT = "srd-2024"
+PREFIX = DOCUMENT + "_"
+LICENSE_KEY = "cc-by-40"
+BITS = "https://raw.githubusercontent.com/5e-bits/5e-srd-api/{ref}/packages/5e-database/src/2024/en/{name}"
+USER_AGENT = "azerpg-srd-converter"
+FORMAT = 1
+
+ABILITIES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"]
+BITS_ABILITIES = {a[:3]: a for a in ABILITIES}
+
+# The 18 skills of the SRD 5.2.1 rules glossary: key, name, ability.
+SKILLS = [
+    ("acrobatics", "Acrobatics", "dexterity"),
+    ("animal-handling", "Animal Handling", "wisdom"),
+    ("arcana", "Arcana", "intelligence"),
+    ("athletics", "Athletics", "strength"),
+    ("deception", "Deception", "charisma"),
+    ("history", "History", "intelligence"),
+    ("insight", "Insight", "wisdom"),
+    ("intimidation", "Intimidation", "charisma"),
+    ("investigation", "Investigation", "intelligence"),
+    ("medicine", "Medicine", "wisdom"),
+    ("nature", "Nature", "intelligence"),
+    ("perception", "Perception", "wisdom"),
+    ("performance", "Performance", "charisma"),
+    ("persuasion", "Persuasion", "charisma"),
+    ("religion", "Religion", "intelligence"),
+    ("sleight-of-hand", "Sleight of Hand", "dexterity"),
+    ("stealth", "Stealth", "dexterity"),
+    ("survival", "Survival", "wisdom"),
+]
+SKILL_BY_NAME = {name.lower(): key for key, name, _ in SKILLS}
+
+# Spellcasting ability per class (the classes' Spellcasting features), cross-checked against
+# 5e-bits spellcasting.spellcasting_ability.
+SPELLCASTING_ABILITY = {
+    "bard": "charisma",
+    "cleric": "wisdom",
+    "druid": "wisdom",
+    "paladin": "charisma",
+    "ranger": "wisdom",
+    "sorcerer": "charisma",
+    "warlock": "charisma",
+    "wizard": "intelligence",
+}
+CASTER_KIND = {"FULL": "full", "HALF": "half", "PACT": "pact", "NONE": None}
+
+# Words the Open5e core traits tables split in two (PDF extraction). Each fix is printed.
+TEXT_FIXES = {
+    "In sight": "Insight",
+    "Na ture": "Nature",
+    "Ar mor": "Armor",
+    "Ar rows": "Arrows",
+    "Ar cane": "Arcane",
+}
+
+# The SRD weapons table lists the Dart as a simple ranged weapon; it has no Ammunition
+# property, so the Ammunition rule alone would call it melee.
+RANGED_WITHOUT_AMMUNITION = {"dart"}
+
+# Items left out of the asset: magic items, a vehicle sold as a wondrous item, and a
+# duplicate potion entry with no cost.
+EXCLUDED_ITEMS = {"airship", "ioun-stone", "potion-of-giant-strength", "potions-of-healing", "spell-scroll"}
+
+# Cross-check differences confirmed against the SRD 5.2.1 PDF, as printed by the script.
+ALLOWED_DIFFERENCES = set()
+
+EXPECTED = {
+    "classes": 12,
+    "subclasses": 12,
+    "species": 9,
+    "backgrounds": 4,
+    "feats": 17,
+    "spells": 339,
+    "armor": 13,
+}
+
+ORDINALS = {"1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6, "7th": 7, "8th": 8, "9th": 9}
+
+
+class ConversionError(Exception):
+    pass
+
+
+def fail(message):
+    raise ConversionError(message)
+
+
+class Source:
+    """Fetches JSON, optionally through a cache folder, optionally offline."""
+
+    def __init__(self, cache, offline):
+        self.cache = Path(cache) if cache else None
+        self.offline = offline
+        if offline and not self.cache:
+            fail("--offline needs --cache")
+        if self.cache:
+            self.cache.mkdir(parents=True, exist_ok=True)
+
+    def _cache_file(self, url):
+        name = re.sub(r"[^A-Za-z0-9._-]+", "_", url.split("://", 1)[-1])
+        return self.cache / (name[:180] + ".json")
+
+    def get(self, url):
+        cached = self._cache_file(url) if self.cache else None
+        if cached and cached.exists():
+            return json.loads(cached.read_text(encoding="utf-8"))
+        if self.offline:
+            fail(f"not in the cache: {url}")
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            text = response.read().decode("utf-8")
+        data = json.loads(text)
+        if cached:
+            cached.write_text(text, encoding="utf-8")
+        return data
+
+    def open5e(self, endpoint, **params):
+        """Every result of a paged Open5e v2 list whose key belongs to the document."""
+        query = {"document__key": DOCUMENT, "limit": 200, "format": "json", **params}
+        url = f"{OPEN5E}/v2/{endpoint}/?{urllib.parse.urlencode(query)}"
+        results = []
+        while url:
+            page = self.get(url)
+            results.extend(page["results"])
+            url = page.get("next")
+        # Some endpoints ignore the document filter, so filter by key as well.
+        return sorted((r for r in results if r["key"].startswith(PREFIX)), key=lambda r: r["key"])
+
+
+def strip_key(key):
+    if not key.startswith(PREFIX):
+        fail(f"unexpected key {key}")
+    return key[len(PREFIX):]
+
+
+def fix_text(text, where):
+    for wrong, right in TEXT_FIXES.items():
+        if wrong in text:
+            print(f"  text fix in {where}: {wrong!r} -> {right!r}")
+            text = text.replace(wrong, right)
+    return text
+
+
+def number(text):
+    value = float(text)
+    return int(value) if value == int(value) else value
+
+
+def ability_list(text, where):
+    """Ability keys named in text, in order ("Strength and Constitution")."""
+    found = []
+    for word in re.findall(r"[A-Za-z]+", text):
+        if word.lower() in ABILITIES:
+            found.append(word.lower())
+    if not found:
+        fail(f"no abilities in {where}: {text!r}")
+    return found
+
+
+def skill_key(name, where):
+    key = SKILL_BY_NAME.get(name.strip().lower())
+    if key is None:
+        fail(f"unknown skill {name!r} in {where}")
+    return key
+
+
+def split_list(text):
+    """Splits "A, B, and C" or "A, B, or C" or "A and B" into parts."""
+    parts = []
+    for part in re.split(r",\s*", text):
+        part = re.sub(r"^(?:and|or)\s+", "", part.strip())
+        if " and " in part and "," not in text:
+            parts.extend(p.strip() for p in part.split(" and "))
+        elif part:
+            parts.append(part)
+    return [p for p in parts if p]
+
+
+def core_table(text):
+    rows = {}
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 2 and cells[0] and not set(cells[0]) <= {"-"}:
+            rows[cells[0]] = cells[1]
+    return rows
+
+
+class ItemIndex:
+    """Matches equipment option names to item keys."""
+
+    def __init__(self, items):
+        self.by_name = {}
+        ambiguous = set()
+        for item in items:
+            for form in self._forms(item["name"]):
+                if form in self.by_name and self.by_name[form] != item["key"]:
+                    ambiguous.add(form)
+                self.by_name[form] = item["key"]
+        for form in ambiguous:
+            del self.by_name[form]
+        self.names = {item["key"]: item["name"] for item in items}
+        self.unmatched = []
+
+    @staticmethod
+    def _normal(text):
+        text = re.sub(r"\([^)]*\)?", "", text)
+        return re.sub(r"\s+", " ", text).strip().lower()
+
+    def _forms(self, name):
+        base = self._normal(name)
+        forms = {base}
+        if ", " in base:
+            head, tail = base.split(", ", 1)
+            forms.add(f"{tail} {head}")
+        return forms
+
+    def match(self, text):
+        base = self._normal(text)
+        for candidate in (base, base[:-1] if base.endswith("s") else None, base[:-2] if base.endswith("es") else None):
+            if candidate and candidate in self.by_name:
+                return self.by_name[candidate]
+        return None
+
+
+def parse_equipment(text, index, where):
+    """Parses "Choose A or B: (A) ...; or (B) 75 GP" into options."""
+    text = fix_text(text.replace("*", ""), where)
+    options = []
+    for label, body in re.findall(r"\(([A-C])\)\s*(.*?)(?=;?\s*(?:or\s+)?\([A-C]\)|$)", text):
+        body = body.strip().rstrip(";").strip()
+        items = []
+        gold = 0
+        for part in split_list(body):
+            gp = re.fullmatch(r"(\d+)\s*GP", part)
+            if gp:
+                gold += int(gp.group(1))
+                continue
+            quantity = 1
+            counted = re.fullmatch(r"(\d+)\s+(.*)", part)
+            if counted:
+                quantity, part = int(counted.group(1)), counted.group(2)
+            key = index.match(part)
+            if key is None:
+                index.unmatched.append(f"{where}: {part}")
+                items.append({"item": None, "name": part, "quantity": quantity})
+                continue
+            detail = re.search(r"\(([^)]*)\)", part)
+            name = index.names[key]
+            if detail:
+                plain = re.sub(r"\s*\([^)]*\)?", "", name).strip()
+                name = f"{plain} ({detail.group(1)})"
+            # "20 Arrows" is one "Arrows (20)" bundle, not twenty.
+            bundle = re.search(r"\((\d+)\)$", index.names[key])
+            if bundle and quantity % int(bundle.group(1)) == 0:
+                quantity //= int(bundle.group(1))
+            items.append({"item": key, "name": name, "quantity": quantity})
+        options.append({"label": label, "items": items, "gold": gold})
+    if len(options) < 2:
+        fail(f"could not parse equipment options in {where}: {text!r}")
+    return options
+
+
+def parse_skill_choices(text, where):
+    text = fix_text(text, where)
+    any_match = re.fullmatch(r"Choose any (\d+) skills?", text.strip())
+    if any_match:
+        return {"count": int(any_match.group(1)), "from": []}
+    listed = re.fullmatch(r"Choose (\d+):\s*(.*)", text.strip())
+    if not listed:
+        fail(f"could not parse skill choices in {where}: {text!r}")
+    keys = [skill_key(name, where) for name in split_list(listed.group(2))]
+    return {"count": int(listed.group(1)), "from": sorted(keys)}
+
+
+def column(feature):
+    return {row["level"]: row["column_value"] for row in feature["data_for_class_table"]}
+
+
+def convert_class(raw, subclass_raw, index):
+    key = strip_key(raw["key"])
+    where = f"class {key}"
+    features = raw["features"]
+    traits = [f for f in features if f["feature_type"] == "CORE_TRAITS_TABLE"]
+    if len(traits) != 1:
+        fail(f"{where}: expected one core traits table")
+    table = core_table(fix_text(traits[0]["desc"], where))
+    for needed in ("Primary Ability", "Saving Throw Proficiencies", "Skill Proficiencies", "Weapon Proficiencies", "Armor Training", "Starting Equipment"):
+        if needed not in table:
+            fail(f"{where}: core traits table has no {needed!r} row")
+
+    prof = {}
+    slots = {n: {} for n in range(1, 10)}
+    cantrips = {}
+    prepared = {}
+    pact_slots = {}
+    pact_level = {}
+    for f in features:
+        kind = f["feature_type"]
+        if kind == "PROFICIENCY_BONUS":
+            prof = {lv: int(v.lstrip("+")) for lv, v in column(f).items()}
+        elif kind == "SPELL_SLOTS":
+            slots[ORDINALS[f["name"]]] = {lv: int(v) for lv, v in column(f).items() if v.strip() not in ("", "-", "—")}
+        elif kind == "CLASS_TABLE_DATA" and f["name"] == "Cantrips":
+            cantrips = {lv: int(v) for lv, v in column(f).items()}
+        elif kind == "CLASS_TABLE_DATA" and f["name"] == "Prepared Spells":
+            prepared = {lv: int(v) for lv, v in column(f).items()}
+        elif kind == "CLASS_TABLE_DATA" and f["name"] == "Spell Slots":
+            pact_slots = {lv: int(v) for lv, v in column(f).items()}
+        elif kind == "CLASS_TABLE_DATA" and f["name"] == "Slot Level":
+            pact_level = {lv: ORDINALS[v] for lv, v in column(f).items()}
+
+    level_features = [f for f in features if f["feature_type"] == "CLASS_LEVEL_FEATURE"]
+    levels = []
+    for level in range(1, 21):
+        if level not in prof:
+            fail(f"{where}: no proficiency bonus at level {level}")
+        gained = [f["name"] for f in level_features if any(g["level"] == level for g in f["gained_at"])]
+        row_slots = [slots[n].get(level, 0) for n in range(1, 10)]
+        if pact_slots:
+            row_slots = [0] * 9
+            row_slots[pact_level[level] - 1] = pact_slots[level]
+        levels.append({
+            "level": level,
+            "proficiency_bonus": prof[level],
+            "features": gained,
+            "cantrips": cantrips.get(level, 0),
+            "prepared_spells": prepared.get(level, 0),
+            "spell_slots": row_slots,
+            "asi": "Ability Score Improvement" in gained,
+        })
+
+    caster = CASTER_KIND[raw["caster_type"]]
+    sub_key = strip_key(subclass_raw["key"])
+    sub_features = sorted(
+        ({"level": g["level"], "name": f["name"]}
+         for f in subclass_raw["features"] if f["feature_type"] == "CLASS_LEVEL_FEATURE"
+         for g in f["gained_at"]),
+        key=lambda x: (x["level"], x["name"]),
+    )
+    tools = table.get("Tool Proficiencies")
+    return {
+        "key": key,
+        "name": raw["name"],
+        "hit_die": int(raw["hit_dice"].lstrip("Dd")),
+        "primary_abilities": ability_list(table["Primary Ability"], where),
+        # The core traits table, not the class's saving_throws field: that field lists the
+        # primary abilities for Fighter and Monk (the 5e-bits cross-check catches this).
+        "saving_throws": ability_list(table["Saving Throw Proficiencies"], where),
+        "skill_choices": parse_skill_choices(table["Skill Proficiencies"], where),
+        "weapon_proficiencies": table["Weapon Proficiencies"],
+        "armor_training": table["Armor Training"],
+        "tool_proficiencies": tools,
+        "starting_equipment": parse_equipment(table["Starting Equipment"], index, where),
+        "spellcasting": {"kind": caster, "ability": SPELLCASTING_ABILITY[key]} if caster else None,
+        "subclass": {"key": sub_key, "name": subclass_raw["name"], "features": sub_features},
+        "levels": levels,
+    }
+
+
+def convert_species(raw):
+    key = strip_key(raw["key"])
+    size = speed = None
+    traits = []
+    for t in raw["traits"]:
+        if t.get("type") == "SIZE":
+            text = re.sub(r"\([^)]*\)", "", t["desc"]).split(",")[0]
+            size = re.sub(r"\s+", " ", text).strip()
+        elif t.get("type") == "SPEED":
+            speed = int(re.match(r"\s*(\d+)", t["desc"]).group(1))
+        else:
+            traits.append(t["name"])
+    if not size or speed is None:
+        fail(f"species {key}: no size or speed")
+    return {"key": key, "name": raw["name"], "size": size, "speed": speed, "traits": traits}
+
+
+def convert_background(raw, index):
+    key = strip_key(raw["key"])
+    where = f"background {key}"
+    out = {"key": key, "name": raw["name"]}
+    for b in raw["benefits"]:
+        kind = b["type"]
+        if kind == "ability_score":
+            out["ability_options"] = ability_list(b["desc"], where)
+        elif kind == "equipment":
+            out["equipment"] = parse_equipment(b["desc"], index, where)
+        elif kind == "feat":
+            out["feat"] = b["desc"].strip()
+        elif kind == "skill_proficiency":
+            out["skills"] = [skill_key(n, where) for n in split_list(b["desc"])]
+        elif kind == "tool_proficiency":
+            out["tool"] = b["desc"].strip()
+    for needed in ("ability_options", "equipment", "feat", "skills", "tool"):
+        if needed not in out:
+            fail(f"{where}: no {needed}")
+    if len(out["ability_options"]) != 3 or len(out["skills"]) != 2:
+        fail(f"{where}: expected 3 abilities and 2 skills")
+    return out
+
+
+def clean_item_name(name):
+    name = re.sub(r"\s*\(\d+(?:\.\d+)?\s*GP\)$", "", name)
+    if name.count(")") > name.count("("):
+        name = name.replace(")", "")
+    return name.strip()
+
+
+def convert_weapon(raw):
+    names = [p["property"]["name"] for p in raw["properties"] if p["property"].get("type") != "Mastery"]
+    properties = []
+    for p in raw["properties"]:
+        prop = p["property"]
+        if prop.get("type") == "Mastery":
+            continue
+        detail = p.get("detail")
+        properties.append(f"{prop['name']} ({detail})" if detail else prop["name"])
+    key = strip_key(raw["key"])
+    return {
+        "damage": raw["damage_dice"],
+        "damage_type": raw["damage_type"]["key"],
+        "simple": bool(raw["is_simple"]),
+        "ranged": "Ammunition" in names or key in RANGED_WITHOUT_AMMUNITION,
+        "properties": sorted(properties),
+    }
+
+
+def convert_items(items_raw, armor_raw, weapons_raw):
+    armor = {strip_key(a["key"]): a for a in armor_raw}
+    weapons = {strip_key(w["key"]): w for w in weapons_raw if not w.get("is_improvised")}
+    out = []
+    for raw in items_raw:
+        key = strip_key(raw["key"])
+        if key in EXCLUDED_ITEMS:
+            continue
+        item = {
+            "key": key,
+            "name": clean_item_name(raw["name"]),
+            "category": raw["category"]["key"],
+            "cost_gp": number(raw["cost"]),
+            "weight": number(raw["weight"]),
+            "armor": None,
+            "weapon": None,
+        }
+        armor_key = strip_key(raw["armor"]["key"]) if raw.get("armor") else (key if key in armor else None)
+        if armor_key:
+            a = armor[armor_key]
+            item["armor"] = {
+                "category": "shield" if armor_key == "shield" else a["category"],
+                "base": a["ac_base"],
+                "add_dex": bool(a["ac_add_dexmod"]),
+                "dex_cap": a["ac_cap_dexmod"],
+                "strength": a["strength_score_required"],
+                "stealth_disadvantage": bool(a["grants_stealth_disadvantage"]),
+            }
+        weapon_key = strip_key(raw["weapon"]["key"]) if raw.get("weapon") else (key if key in weapons else None)
+        if weapon_key and weapon_key in weapons:
+            item["weapon"] = convert_weapon(weapons[weapon_key])
+        out.append(item)
+    missing_armor = set(armor) - {i["key"] for i in out if i["armor"]}
+    missing_weapons = set(weapons) - {i["key"] for i in out if i["weapon"]}
+    if missing_armor or missing_weapons:
+        fail(f"armor or weapons with no item: {sorted(missing_armor | missing_weapons)}")
+    return out
+
+
+def convert_spells(raw):
+    return [{
+        "key": strip_key(s["key"]),
+        "name": s["name"],
+        "level": int(s["level"]),
+        "school": s["school"]["key"],
+        "classes": sorted(strip_key(c["key"]) for c in s["classes"]),
+    } for s in raw]
+
+
+def cross_check(data, source, ref):
+    """Differences between the converted data and 5e-bits, as strings."""
+    levels = source.get(BITS.format(ref=ref, name="5e-SRD-Levels.json"))
+    spells = source.get(BITS.format(ref=ref, name="5e-SRD-Spells.json"))
+    classes = source.get(BITS.format(ref=ref, name="5e-SRD-Classes.json"))
+    diffs = []
+    ours = {c["key"]: c for c in data["classes"]}
+    for row in levels:
+        if row.get("subclass"):
+            continue
+        cls = ours.get(row["class"]["index"])
+        if cls is None:
+            diffs.append(f"5e-bits class {row['class']['index']} is not converted")
+            continue
+        mine = cls["levels"][row["level"] - 1]
+        where = f"{cls['key']} level {row['level']}"
+        if row["prof_bonus"] != mine["proficiency_bonus"]:
+            diffs.append(f"{where}: proficiency bonus {mine['proficiency_bonus']} != {row['prof_bonus']}")
+        casting = row.get("spellcasting") or {}
+        theirs_slots = [casting.get(f"spell_slots_level_{n}", 0) for n in range(1, 10)]
+        if theirs_slots != mine["spell_slots"]:
+            diffs.append(f"{where}: slots {mine['spell_slots']} != {theirs_slots}")
+        if casting.get("cantrips_known", 0) != mine["cantrips"]:
+            diffs.append(f"{where}: cantrips {mine['cantrips']} != {casting.get('cantrips_known', 0)}")
+        if casting.get("prepared_spells", 0) != mine["prepared_spells"]:
+            diffs.append(f"{where}: prepared {mine['prepared_spells']} != {casting.get('prepared_spells', 0)}")
+    for c in classes:
+        cls = ours.get(c["index"])
+        if cls is None:
+            continue
+        saves = sorted(BITS_ABILITIES[s["index"]] for s in c["saving_throws"])
+        if saves != sorted(cls["saving_throws"]):
+            diffs.append(f"{cls['key']}: saving throws {sorted(cls['saving_throws'])} != {saves}")
+        theirs_ability = BITS_ABILITIES[c["spellcasting"]["spellcasting_ability"]["index"]] if c.get("spellcasting") else None
+        mine_ability = cls["spellcasting"]["ability"] if cls["spellcasting"] else None
+        if theirs_ability != mine_ability:
+            diffs.append(f"{cls['key']}: spellcasting ability {mine_ability} != {theirs_ability}")
+    mine_spells = {(s["name"].lower(), s["level"], tuple(s["classes"])) for s in data["spells"]}
+    theirs_spells = {(s["name"].lower(), int(s["level"]), tuple(sorted(c["index"] for c in s["classes"]))) for s in spells}
+    for extra in sorted(mine_spells - theirs_spells):
+        diffs.append(f"spell only in Open5e: {extra}")
+    for extra in sorted(theirs_spells - mine_spells):
+        diffs.append(f"spell only in 5e-bits: {extra}")
+    return diffs
+
+
+def check_counts(data, armor_count):
+    actual = {
+        "classes": len(data["classes"]),
+        "subclasses": len({c["subclass"]["key"] for c in data["classes"]}),
+        "species": len(data["species"]),
+        "backgrounds": len(data["backgrounds"]),
+        "feats": len(data["feats"]),
+        "spells": len(data["spells"]),
+        "armor": armor_count,
+    }
+    wrong = {k: (actual[k], v) for k, v in EXPECTED.items() if actual[k] != v}
+    if wrong:
+        fail(f"unexpected counts (got, expected): {wrong}")
+    for c in data["classes"]:
+        if [lv["level"] for lv in c["levels"]] != list(range(1, 21)):
+            fail(f"class {c['key']} does not have levels 1 to 20")
+    if not any(i["armor"] and i["armor"]["category"] == "shield" for i in data["items"]):
+        fail("no shield")
+
+
+def convert(source, bits_ref):
+    document = source.get(f"{OPEN5E}/v2/documents/{DOCUMENT}/?format=json")
+    licenses = [lic.get("key") for lic in document.get("licenses", [])]
+    if LICENSE_KEY not in licenses:
+        fail(f"document {DOCUMENT} does not list license {LICENSE_KEY}: {licenses}")
+
+    classes_raw = source.open5e("classes")
+    items_raw = source.open5e("items")
+    armor_raw = source.open5e("armor")
+    weapons_raw = source.open5e("weapons")
+    items = convert_items(items_raw, armor_raw, weapons_raw)
+    index = ItemIndex(items)
+
+    base = [c for c in classes_raw if not c.get("subclass_of")]
+    subs = {}
+    for c in classes_raw:
+        if c.get("subclass_of"):
+            parent = strip_key(c["subclass_of"]["key"])
+            if parent in subs:
+                fail(f"class {parent} has more than one subclass")
+            subs[parent] = c
+    classes = [convert_class(c, subs[strip_key(c["key"])], index) for c in base]
+
+    data = {
+        "meta": {
+            "ruleset": "srd-5.2.1",
+            "format": FORMAT,
+            "source": f"Open5e API v2, document {DOCUMENT} (CC-BY-4.0)",
+            "source_url": f"{OPEN5E}/v2/documents/{DOCUMENT}/",
+            "license": LICENSE_KEY,
+            "cross_check": f"5e-bits/5e-srd-api {bits_ref} packages/5e-database/src/2024/en",
+            "retrieved": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+        },
+        "abilities": ABILITIES,
+        "skills": [{"key": k, "name": n, "ability": a} for k, n, a in SKILLS],
+        "classes": classes,
+        "species": [convert_species(s) for s in source.open5e("species")],
+        "backgrounds": [convert_background(b, index) for b in source.open5e("backgrounds")],
+        "feats": [{
+            "key": strip_key(f["key"]),
+            "name": f["name"],
+            "category": re.sub(r"\s+", "-", f["type"].strip().lower()),
+        } for f in source.open5e("feats")],
+        "items": items,
+        "spells": convert_spells(source.open5e("spells", fields="key,name,level,school,classes")),
+    }
+    for name in ("classes", "species", "backgrounds", "feats", "items", "spells"):
+        data[name].sort(key=lambda r: r["key"])
+    check_counts(data, len(armor_raw))
+
+    class_keys = {c["key"] for c in classes}
+    for s in data["spells"]:
+        if not set(s["classes"]) <= class_keys:
+            fail(f"spell {s['key']} names unknown classes {s['classes']}")
+
+    if index.unmatched:
+        print("Equipment names kept without an item key (review these):")
+        for name in index.unmatched:
+            print(f"  {name}")
+
+    diffs = cross_check(data, source, bits_ref)
+    unexpected = [d for d in diffs if d not in ALLOWED_DIFFERENCES]
+    for d in diffs:
+        print(("  allowed: " if d in ALLOWED_DIFFERENCES else "  MISMATCH: ") + d)
+    if unexpected:
+        fail(f"{len(unexpected)} cross-check difference(s) with 5e-bits; see above")
+    print(f"Cross-check with 5e-bits {bits_ref}: {len(diffs)} difference(s), all allowed.")
+    return data
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--out", required=True, help="the JSON file to write")
+    parser.add_argument("--cache", help="folder for the raw downloads")
+    parser.add_argument("--offline", action="store_true", help="convert from --cache only")
+    parser.add_argument("--bits-ref", default="main", help="5e-bits git ref for the cross-check")
+    args = parser.parse_args()
+    try:
+        data = convert(Source(args.cache, args.offline), args.bits_ref)
+    except (ConversionError, OSError, ValueError, KeyError) as error:
+        print(f"convert_srd: {error}", file=sys.stderr)
+        return 1
+    text = json.dumps(data, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    print(f"Wrote {out} ({len(text.encode('utf-8'))} bytes).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

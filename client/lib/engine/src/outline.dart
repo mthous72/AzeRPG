@@ -9,9 +9,14 @@ import 'schema.dart';
 /// An outline as a provider wrote it, and the place each scene is set at
 /// (#352).
 class GeneratedOutline {
-  const GeneratedOutline(this.draft, {this.scenePlaces = const {}});
+  const GeneratedOutline(this.draft,
+      {this.scenePlaces = const {}, this.repairs = const {}});
 
   final OutlineDraft draft;
+
+  /// Fixed identifiers (`outlineReplyRepairs`) for what was repaired in a
+  /// model's reply (#408); empty for a template outline.
+  final Set<String> repairs;
 
   /// The place each scene is set at, by scene ID: a location proposal's
   /// `updates` with only `name`, `kind`, `building_type` and `description`.

@@ -10,10 +10,12 @@
 /// `fixtures/engine`, which `client/test/engine/parity_test.dart` runs.
 library;
 
+export 'src/ability_generation.dart';
 export 'src/beat_transitions.dart';
 export 'src/campaign_cast.dart';
 export 'src/campaign_facts.dart';
 export 'src/campaign_type.dart';
+export 'src/character_sheet.dart';
 export 'src/content_limits.dart';
 export 'src/check_decision.dart';
 export 'src/context.dart';
@@ -39,8 +41,11 @@ export 'src/play_style.dart';
 export 'src/py_json.dart' show pyJsonDecode;
 export 'src/py_random.dart';
 export 'src/relationship_status.dart';
+export 'src/reply_json.dart';
 export 'src/rules.dart';
 export 'src/schema.dart';
+export 'src/sheet_derivation.dart';
+export 'src/srd_rules.dart';
 export 'src/stall.dart';
 export 'src/story_details.dart';
 export 'src/story_map.dart';
