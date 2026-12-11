@@ -109,6 +109,32 @@ class ConversationPage extends StatefulWidget {
 }
 
 class _ConversationPageState extends State<ConversationPage> {
+  /// The width below which the app bar shows Recap, Journal and Map, with
+  /// the other actions under More, and the body uses the tighter caps
+  /// (#424). The same as `OpenBook.spreadWidth`.
+  static const double _compactWidth = 720;
+
+  /// The share of the body height the rows above the story may take before
+  /// they scroll, on a wide window. The same as `OpenBook.maxLeftShare`.
+  static const double _aboveShare = 0.4;
+
+  /// The share of the body height the rows above the story may take before
+  /// they scroll, on a narrow window (#424).
+  static const double _aboveShareCompact = 0.3;
+
+  /// The share of the body height the rows below the story (outcomes,
+  /// status, Cancel and banners) may take before they scroll, on a wide
+  /// window. The same as the open book's footer.
+  static const double _belowShare = 1 / 3;
+
+  /// The share of the body height the rows below the story may take before
+  /// they scroll, on a narrow window (#424).
+  static const double _belowShareCompact = 0.2;
+
+  /// The share of the body height the action field may take before it
+  /// scrolls inside (#424).
+  static const double _inputShare = 0.25;
+
   final _input = TextEditingController();
   late final ConversationController _controller = ConversationController(
     campaignId: widget.campaignId,
@@ -386,138 +412,256 @@ class _ConversationPageState extends State<ConversationPage> {
     if (_controller.send(_input.text)) _input.clear();
   }
 
+  /// The app bar's actions. On a wide window, every action as an icon. On
+  /// a narrow one, Recap, Journal and Map as icons and the rest under More
+  /// (#424). Hidden services are left out either way, and every action but
+  /// Recap is disabled while a turn plays.
+  List<Widget> _appBarActions(ConversationController controller,
+      {required bool compact}) {
+    VoidCallback? unlessBusy(VoidCallback action) =>
+        controller.busy ? null : action;
+    final outlines = widget.outlines;
+    final npcState = widget.npcState;
+    final cast = widget.cast;
+    final playStyle = widget.playStyle;
+    final contentLimits = widget.contentLimits;
+    final modelSettings = widget.modelSettings;
+    final journal = widget.journal;
+    final places = widget.places;
+    final outline = outlines == null
+        ? null
+        : _PlayAction('Campaign outline', Icons.account_tree_outlined,
+            unlessBusy(() => _openOutline(outlines)));
+    final npc = npcState == null
+        ? null
+        : _PlayAction('NPC state', Icons.psychology_outlined,
+            unlessBusy(() => _openNpcState(npcState)));
+    final npcs = cast == null
+        ? null
+        : _PlayAction('Campaign NPCs', Icons.groups_outlined,
+            unlessBusy(() => _openCast(cast)));
+    final style = playStyle == null
+        ? null
+        : _PlayAction('Play style', Icons.tune,
+            unlessBusy(() => _changePlayStyle(playStyle)),
+            key: const Key('play-style'));
+    final limits = contentLimits == null
+        ? null
+        : _PlayAction('Content limits', Icons.shield_outlined,
+            unlessBusy(() => _changeContentLimits(contentLimits)),
+            key: const Key('content-limits'));
+    final model = modelSettings == null
+        ? null
+        : _PlayAction('Model', Icons.smart_toy_outlined,
+            unlessBusy(() => _changeModel(modelSettings)),
+            key: const Key('campaign-model'));
+    final journalAction = journal == null
+        ? null
+        : _PlayAction('Journal', Icons.menu_book_outlined,
+            unlessBusy(() => _openJournal(journal)));
+    final placesAction = places == null
+        ? null
+        : _PlayAction('Places', Icons.place_outlined,
+            unlessBusy(() => _openPlaces(places)));
+    final map = places == null
+        ? null
+        : _PlayAction(
+            'Map', Icons.map_outlined, unlessBusy(() => _openMap(places)));
+    final reload = _PlayAction(
+        'Reload campaign', Icons.refresh, unlessBusy(controller.reload));
+    final recap = RecapButton(controller: controller);
+    if (!compact) {
+      return [
+        for (final action
+            in [outline, npc, npcs, style, limits, model].nonNulls)
+          action.asIcon(),
+        recap,
+        for (final action
+            in [journalAction, placesAction, map, reload].nonNulls)
+          action.asIcon(),
+      ];
+    }
+    return [
+      recap,
+      if (journalAction != null) journalAction.asIcon(),
+      if (map != null) map.asIcon(),
+      _MoreActions(groups: [
+        [placesAction, reload].nonNulls.toList(),
+        [outline, npc, npcs].nonNulls.toList(),
+        [style, limits, model].nonNulls.toList(),
+      ]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
           final controller = _controller;
-          return Scaffold(
-            appBar: AppBar(title: const Text('Play'), actions: [
-              if (widget.outlines case final outlines?)
-                IconButton(
-                    onPressed:
-                        controller.busy ? null : () => _openOutline(outlines),
-                    tooltip: 'Campaign outline',
-                    icon: const Icon(Icons.account_tree_outlined)),
-              if (widget.npcState case final npcState?)
-                IconButton(
-                    onPressed:
-                        controller.busy ? null : () => _openNpcState(npcState),
-                    tooltip: 'NPC state',
-                    icon: const Icon(Icons.psychology_outlined)),
-              if (widget.cast case final cast?)
-                IconButton(
-                    onPressed: controller.busy ? null : () => _openCast(cast),
-                    tooltip: 'Campaign NPCs',
-                    icon: const Icon(Icons.groups_outlined)),
-              if (widget.playStyle case final playStyle?)
-                IconButton(
-                    key: const Key('play-style'),
-                    onPressed: controller.busy
-                        ? null
-                        : () => _changePlayStyle(playStyle),
-                    tooltip: 'Play style',
-                    icon: const Icon(Icons.tune)),
-              if (widget.contentLimits case final contentLimits?)
-                IconButton(
-                    key: const Key('content-limits'),
-                    onPressed: controller.busy
-                        ? null
-                        : () => _changeContentLimits(contentLimits),
-                    tooltip: 'Content limits',
-                    icon: const Icon(Icons.shield_outlined)),
-              if (widget.modelSettings case final modelSettings?)
-                IconButton(
-                    key: const Key('campaign-model'),
-                    onPressed: controller.busy
-                        ? null
-                        : () => _changeModel(modelSettings),
-                    tooltip: 'Model',
-                    icon: const Icon(Icons.smart_toy_outlined)),
-              RecapButton(controller: controller),
-              if (widget.journal case final journal?)
-                IconButton(
-                    onPressed:
-                        controller.busy ? null : () => _openJournal(journal),
-                    tooltip: 'Journal',
-                    icon: const Icon(Icons.menu_book_outlined)),
-              if (widget.places case final places?)
-                IconButton(
-                    onPressed:
-                        controller.busy ? null : () => _openPlaces(places),
-                    tooltip: 'Places',
-                    icon: const Icon(Icons.place_outlined)),
-              if (widget.places case final places?)
-                IconButton(
-                    onPressed: controller.busy ? null : () => _openMap(places),
-                    tooltip: 'Map',
-                    icon: const Icon(Icons.map_outlined)),
-              IconButton(
-                  onPressed: controller.busy ? null : controller.reload,
-                  tooltip: 'Reload campaign',
-                  icon: const Icon(Icons.refresh))
-            ]),
-            body: Column(children: [
-              if (_direct) _SessionCostBar(cost: controller.sessionCost),
-              if (!_direct) const _OfflineNotice(),
-              if (controller.place case final place?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text('Place: $place', key: const Key('current-place')),
-                ),
-              if (controller.scene case final scene?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    scene.objective.isEmpty
-                        ? 'Scene: ${scene.title}'
-                        : 'Scene: ${scene.title}\n'
-                            'Objective: ${scene.objective}',
-                    key: const Key('current-scene'),
-                  ),
-                ),
-              for (final line in controller.characterStatus)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(children: [
-                    const Icon(Icons.favorite_border, size: 16),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(line)),
-                  ]),
-                ),
-              if (controller.pacingPrompt case final prompt?)
-                _PacingPrompt(
-                    message: prompt.message,
-                    onDismiss: controller.dismissPacingPrompt),
-              // Always wrapped, also at 100%, so the tree keeps its shape
-              // and the list its scroll position (#418).
-              Expanded(
-                  child: StoryTextScale(
-                      percent: _textPercent,
-                      child: _MessageList(controller: controller))),
-              for (final outcome in controller.stateOutcomes) Text(outcome),
-              Text(
-                  'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
-              if (controller.canCancel)
-                TextButton(
-                    onPressed: controller.cancel, child: const Text('Cancel')),
-              if (_connected == false)
-                _ConnectBanner(onOpenSettings: _openSettings)
-              else if (controller.errorMessage != null)
-                _TurnErrorBanner(controller: controller),
-              _Composer(
-                  input: _input,
-                  enabled: controller.canSend && _connected != false,
-                  onSend: _send,
-                  textPercent: _textPercent,
-                  textSizeButton: widget.textSize == null
-                      ? null
-                      : StoryTextSizeButton(
-                          percent: _textPercent, onChanged: _setTextSize)),
-            ]),
-          );
+          return LayoutBuilder(builder: (context, constraints) {
+            final compact = constraints.maxWidth < _compactWidth;
+            return Scaffold(
+              appBar: AppBar(
+                  title: const Text('Play'),
+                  actions: _appBarActions(controller, compact: compact)),
+              body: LayoutBuilder(
+                  builder: (context, box) => Column(children: [
+                        _CappedRows(
+                            maxHeight: box.maxHeight *
+                                (compact ? _aboveShareCompact : _aboveShare),
+                            children: [
+                              if (_direct)
+                                _SessionCostBar(cost: controller.sessionCost),
+                              if (!_direct) const _OfflineNotice(),
+                              if (controller.place case final place?)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  child: Text('Place: $place',
+                                      key: const Key('current-place')),
+                                ),
+                              if (controller.scene case final scene?)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  child: Text(
+                                    scene.objective.isEmpty
+                                        ? 'Scene: ${scene.title}'
+                                        : 'Scene: ${scene.title}\n'
+                                            'Objective: ${scene.objective}',
+                                    key: const Key('current-scene'),
+                                  ),
+                                ),
+                              for (final line in controller.characterStatus)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  child: Row(children: [
+                                    const Icon(Icons.favorite_border, size: 16),
+                                    const SizedBox(width: 6),
+                                    Expanded(child: Text(line)),
+                                  ]),
+                                ),
+                              if (controller.pacingPrompt case final prompt?)
+                                _PacingPrompt(
+                                    message: prompt.message,
+                                    compact: compact,
+                                    onDismiss: controller.dismissPacingPrompt),
+                            ]),
+                        // Always wrapped, also at 100%, so the tree keeps its
+                        // shape and the list its scroll position (#418).
+                        Expanded(
+                            child: StoryTextScale(
+                                percent: _textPercent,
+                                child: _MessageList(controller: controller))),
+                        _CappedRows(
+                            maxHeight: box.maxHeight *
+                                (compact ? _belowShareCompact : _belowShare),
+                            children: [
+                              for (final outcome in controller.stateOutcomes)
+                                Text(outcome),
+                              Text(
+                                  'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
+                              if (controller.canCancel)
+                                TextButton(
+                                    onPressed: controller.cancel,
+                                    child: const Text('Cancel')),
+                              if (_connected == false)
+                                _ConnectBanner(onOpenSettings: _openSettings)
+                              else if (controller.errorMessage != null)
+                                _TurnErrorBanner(controller: controller),
+                            ]),
+                        _Composer(
+                            input: _input,
+                            enabled: controller.canSend && _connected != false,
+                            onSend: _send,
+                            textPercent: _textPercent,
+                            maxInputHeight: box.maxHeight * _inputShare,
+                            textSizeButton: widget.textSize == null
+                                ? null
+                                : StoryTextSizeButton(
+                                    percent: _textPercent,
+                                    onChanged: _setTextSize)),
+                      ])),
+            );
+          });
         },
       );
+}
+
+/// A play-screen action, shown as an icon or as an item in the More menu
+/// (#424). The label is the icon's tooltip and the item's text, so it
+/// reads the same either way.
+class _PlayAction {
+  const _PlayAction(this.label, this.icon, this.onPressed, {this.key});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final Key? key;
+
+  Widget asIcon() => IconButton(
+      key: key, onPressed: onPressed, tooltip: label, icon: Icon(icon));
+
+  Widget asMenuItem() => MenuItemButton(
+      key: key,
+      onPressed: onPressed,
+      leadingIcon: Icon(icon),
+      child: Text(label));
+}
+
+/// The play actions that do not fit a narrow app bar, behind one "More
+/// actions" button (#424). [groups] are separated by dividers; empty ones
+/// are left out. The button stays enabled while a turn plays, so the
+/// player can see what exists; the items follow their own busy rule.
+class _MoreActions extends StatelessWidget {
+  const _MoreActions({required this.groups});
+
+  final List<List<_PlayAction>> groups;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = [
+      for (final group in groups)
+        if (group.isNotEmpty) group
+    ];
+    return MenuAnchor(
+      menuChildren: [
+        for (final (index, group) in shown.indexed) ...[
+          if (index > 0) const Divider(),
+          for (final action in group) action.asMenuItem(),
+        ],
+      ],
+      builder: (context, controller, _) => IconButton(
+        key: const Key('play-more'),
+        tooltip: 'More actions',
+        icon: const Icon(Icons.more_vert),
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+}
+
+/// Rows above or below the story, at most [maxHeight] tall, scrolling on
+/// their own when they are taller (#424): phone sizes and large text. As
+/// the open book's footer.
+class _CappedRows extends StatelessWidget {
+  const _CappedRows({required this.maxHeight, required this.children});
+
+  final double maxHeight;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(
+          primary: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: children)),
+    );
+  }
 }
 
 /// The conversation so far, with the narration of the turn being played.
@@ -627,18 +771,21 @@ class _PlayStyleDialogState extends State<_PlayStyleDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Play style'),
-        content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              PlayStyleChoice(
-                  value: _style,
-                  onChanged: (style) => setState(() => _style = style)),
-              const SizedBox(height: 12),
-              const Text('Applies from the next turn. Hit points, conditions '
-                  'and checks already recorded are kept, and hidden while '
-                  'the campaign is Narrative.'),
-            ]),
+        // Scrolls on a phone or at large text (#424), as Content limits does.
+        content: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlayStyleChoice(
+                    value: _style,
+                    onChanged: (style) => setState(() => _style = style)),
+                const SizedBox(height: 12),
+                const Text('Applies from the next turn. Hit points, conditions '
+                    'and checks already recorded are kept, and hidden while '
+                    'the campaign is Narrative.'),
+              ]),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -790,19 +937,23 @@ class _TurnErrorBanner extends StatelessWidget {
 
 /// The action field and Send button, with the Text size button first when
 /// there is one. Only the field is at the story text size (#418): the
-/// buttons, and the panel the Text size button opens, are not.
+/// buttons, and the panel the Text size button opens, are not. The field
+/// is at most [maxInputHeight] tall and scrolls inside past it, and its
+/// hint is one line, so the composer stays short on a phone (#424).
 class _Composer extends StatelessWidget {
   const _Composer(
       {required this.input,
       required this.enabled,
       required this.onSend,
       required this.textPercent,
+      this.maxInputHeight = double.infinity,
       this.textSizeButton});
 
   final TextEditingController input;
   final bool enabled;
   final VoidCallback onSend;
   final int textPercent;
+  final double maxInputHeight;
   final Widget? textSizeButton;
 
   @override
@@ -815,17 +966,21 @@ class _Composer extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Expanded(
-                child: StoryTextScale(
-              percent: textPercent,
-              child: TextField(
-                  controller: input,
-                  enabled: enabled,
-                  minLines: 1,
-                  maxLines: 4,
-                  onSubmitted: (_) => onSend(),
-                  decoration: const InputDecoration(
-                      hintText: 'Describe an action or dialogue',
-                      border: OutlineInputBorder())),
+                child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxInputHeight),
+              child: StoryTextScale(
+                percent: textPercent,
+                child: TextField(
+                    controller: input,
+                    enabled: enabled,
+                    minLines: 1,
+                    maxLines: 4,
+                    onSubmitted: (_) => onSend(),
+                    decoration: const InputDecoration(
+                        hintText: 'Describe an action or dialogue',
+                        hintMaxLines: 1,
+                        border: OutlineInputBorder())),
+              ),
             )),
             const SizedBox(width: 8),
             IconButton.filled(
@@ -837,23 +992,43 @@ class _Composer extends StatelessWidget {
 
 /// A suggestion for a stalled scene. It is advice only: the player may
 /// follow it, ignore it or dismiss it, and it sends nothing by itself.
+/// When [compact], Dismiss goes under the text, so the text keeps the
+/// width on a phone (#424).
 class _PacingPrompt extends StatelessWidget {
-  const _PacingPrompt({required this.message, required this.onDismiss});
+  const _PacingPrompt(
+      {required this.message, required this.onDismiss, this.compact = false});
 
   final String message;
   final VoidCallback onDismiss;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => Padding(
-      key: const Key('pacing-prompt'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Row(children: [
-        const Icon(Icons.lightbulb_outline),
-        const SizedBox(width: 8),
-        Expanded(child: Text('Suggestion: $message')),
-        TextButton(
-            key: const Key('pacing-dismiss'),
-            onPressed: onDismiss,
-            child: const Text('Dismiss')),
-      ]));
+  Widget build(BuildContext context) {
+    final dismiss = TextButton(
+        key: const Key('pacing-dismiss'),
+        onPressed: onDismiss,
+        child: const Text('Dismiss'));
+    final text = Text('Suggestion: $message');
+    return Padding(
+        key: const Key('pacing-prompt'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: compact
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.lightbulb_outline),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      text,
+                      Align(alignment: Alignment.centerRight, child: dismiss),
+                    ])),
+              ])
+            : Row(children: [
+                const Icon(Icons.lightbulb_outline),
+                const SizedBox(width: 8),
+                Expanded(child: text),
+                dismiss,
+              ]));
+  }
 }
