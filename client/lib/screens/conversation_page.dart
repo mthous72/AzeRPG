@@ -797,7 +797,10 @@ class _MessageList extends StatelessWidget {
               : const Text('What do you do?'));
     }
     final welcome = opening && streaming ? 1 : 0;
-    return ListView.builder(
+    // The player can select and copy the conversation: drag on desktop,
+    // long-press on mobile (#461).
+    return SelectionArea(
+        child: ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: messages.length + welcome + (streaming ? 1 : 0),
       itemBuilder: (context, index) {
@@ -832,7 +835,7 @@ class _MessageList extends StatelessWidget {
           )),
         );
       },
-    );
+    ));
   }
 }
 
