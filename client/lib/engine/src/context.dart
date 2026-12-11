@@ -9,6 +9,7 @@ import 'errors.dart';
 import 'location_proposals.dart';
 import 'models.dart';
 import 'move_proposals.dart';
+import 'narration_style.dart';
 import 'outline_progress.dart';
 import 'campaign_type.dart';
 import 'play_style.dart';
@@ -276,6 +277,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// changes ([relationshipBeatContract]). The model is also told where to
 /// keep how the NPC feels about the player character
 /// ([relationshipScoreContract]), so the player can be shown it.
+///
+/// With [narrationStyle], the model is told how to write the narration
+/// ([narrationStyleContract]): third person, answering the action, with no
+/// closing question or list of choices. It follows the engine's own
+/// instructions. It is the device's own, so it is off unless asked for.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -298,6 +304,7 @@ LoadedCampaignContext loadCampaignContext({
   bool narrative = false,
   String contentLimits = '',
   bool relationship = false,
+  bool narrationStyle = false,
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -323,6 +330,7 @@ LoadedCampaignContext loadCampaignContext({
   final instructions = ProtectedInstructions(
     engine: [
       engineInstructions,
+      if (narrationStyle) narrationStyleContract(user.name),
       if (beatProgress && beat?.status == BeatStatus.active)
         beatProgressContract,
       if (relationship && beatProgress && beat?.status == BeatStatus.active)

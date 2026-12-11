@@ -36,7 +36,9 @@ String openingInstruction({
           'they meet, and the hook from the premise. ';
   return 'Open the campaign. The player has not acted yet. '
       '$scene'
-      "End by inviting $userName's first action. "
+      'End on a moment $userName can respond to, such as a line of dialogue '
+      'or something that happens, without asking what $userName does or '
+      'listing choices. '
       'Do not act or speak for $userName.';
 }
 
