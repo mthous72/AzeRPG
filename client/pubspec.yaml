@@ -41,6 +41,10 @@ flutter:
     # SRD 5.2.1 rules data (#406), CC-BY-4.0. See CREDITS.md.
     - assets/srd/LICENSE.txt
     - assets/srd/srd-5.2.1.json
+    # Free inference providers and models (#443), CC BY 4.0, from Awesome
+    # Free AI APIs. Rebuilt by tools/providers/refresh_catalog.py.
+    - assets/providers/LICENSE.txt
+    - assets/providers/free-providers.json
     # The open-book frame (#335). 2.0x/ and 3.0x/ variants are picked up
     # automatically. Placement: docs/art/README.md. Covers are declared by
     # the screens that draw them (#337, #338).
