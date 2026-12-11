@@ -45,10 +45,11 @@ class AppServices {
         _ownsHttpClient = httpClient == null,
         httpClient = httpClient ?? http.Client();
 
-  /// The services for the mode this build was configured with.
+  /// The services for the mode this build resolves to (see
+  /// [ProviderMode.resolve]).
   factory AppServices.configured({required LocalDatabaseApi database}) =>
       AppServices(
-        mode: ProviderMode.parse(configuredProviderMode),
+        mode: configuredMode,
         database: database,
       );
 

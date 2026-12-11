@@ -57,7 +57,9 @@ on.
 6. **The look does not change.** The storybook theme, the open-book screens and the book art stay.
 7. **Not a permission or a provider mode.** It is a display choice, not a security boundary, and it
    is independent of the offline or direct provider mode
-   ([#438](https://github.com/mthous72/AzeRPG/issues/438)).
+   ([#438](https://github.com/mthous72/AzeRPG/issues/438)). Release and profile builds default to
+   `direct`, debug builds and tests to `offline`; the `AZERPG_PROVIDER_MODE` define overrides
+   (#438).
 
 ## Consequences
 
@@ -95,6 +97,9 @@ on.
 - A campaign with no main NPC keeps its campaign facts and uses them in prompts, but no screen
   lists them: NPC state shows only that it has no main NPC. Memories of cast NPCs are likewise
   saved and prompted but not listed (#437).
+- A bare `flutter build ... --release` now plays in `direct` mode and needs an OpenRouter key to
+  play; the offline test build needs `--dart-define=AZERPG_PROVIDER_MODE=offline` (or
+  `tools/check.ps1 -Release -ProviderMode offline`) (#438).
 
 ## Follow-up work
 
@@ -118,5 +123,6 @@ on.
 - [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden:
   proved by `client/test/simple_mode_memory_test.dart`; every memory row is written by the turn's
   save, and no screen writes on open (done).
-- [#438](https://github.com/mthous72/AzeRPG/issues/438): the provider mode.
+- [#438](https://github.com/mthous72/AzeRPG/issues/438): release builds default to direct mode;
+  offline stays for tests, demos and debug runs (done).
 - [#439](https://github.com/mthous72/AzeRPG/issues/439), after the pilot.

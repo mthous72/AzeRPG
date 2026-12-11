@@ -20,6 +20,10 @@ The offline provider is deterministic and needs no key or network, so most turn 
 tests use it. Tests that need a model's reply use `FakeOpenRouterClient` or a `FakeTurnProvider`
 (below), never the real OpenRouter.
 
+`flutter test` is a debug build, so the app's configured provider mode is `offline` with no flag
+(#438), also for a test that pumps the whole app; `client/test/provider_modes_test.dart` guards
+it. Direct-mode tests construct their services with an explicit mode and a `MockClient`.
+
 Client tests that touch the local database call `useIsolatedAppStorage()` from
 `client/test/support/app_storage.dart` at the top of `main()`. It points `path_provider` at a new
 temp folder for that file, then closes the shared `LocalDatabase` and deletes the folder.

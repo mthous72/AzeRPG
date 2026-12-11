@@ -86,7 +86,7 @@ flutter pub get
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
-flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux, or an Android device
+flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux, or an Android device; a debug run is offline without the define
 ```
 
 Run `flutter pub get` before `dart format`: the format check depends on the SDK version in `pubspec.yaml`.
@@ -118,10 +118,12 @@ The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=
 
 | Mode | Campaigns, characters and turns | Turns come from | Builds |
 |---|---|---|---|
-| `offline` (default) | The local database | Placeholder text from deterministic local generation; no network. For tests and development | Android, desktop |
-| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device. Release builds use it | Android, desktop |
+| `offline` | The local database | Placeholder text from deterministic local generation; no network. Default for debug builds: `flutter run`, `flutter test` and the integration tests | Android, desktop |
+| `direct` | The local database | OpenRouter, using the key saved in **OpenRouter settings**, through the engine on the device. Default for release and profile builds | Android, desktop |
 
-`tools/check.ps1 -Release` builds in `direct` mode; `-ProviderMode offline` builds the offline test build, whose files are named with `-offline`. In `direct` mode with no key saved, **New campaign** asks for the key first (**Connect OpenRouter**). If the key is missing later, the play screen says play needs OpenRouter, links to **OpenRouter settings** and disables sending. An `offline` build says on the play screen that its turns are placeholder text.
+With no define, the build type decides (#438). Pass `--dart-define=AZERPG_PROVIDER_MODE=offline` for an offline release build (what `-ProviderMode offline` does) or `=direct` to play from a debug run.
+
+`tools/check.ps1 -Release` builds in `direct` mode, passing the define explicitly; `-ProviderMode offline` builds the offline test build, whose files are named with `-offline`. In `direct` mode with no key saved, **New campaign** asks for the key first (**Connect OpenRouter**). If the key is missing later, the play screen says play needs OpenRouter, links to **OpenRouter settings** and disables sending. An `offline` build says on the play screen that its turns are placeholder text.
 
 In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used. Set `--dart-define=AZERPG_OPENROUTER_BASE_URL=<url>` to point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
 
