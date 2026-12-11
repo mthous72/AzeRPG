@@ -10,6 +10,7 @@ import '../services/character_generator.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
+import '../services/characters/character_import_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
@@ -222,8 +223,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     for (final other in others) {
       if (identical(other, replacing)) continue;
       if (other.name.trim().toLowerCase() == name.toLowerCase()) {
-        return 'Another character is already called $name. '
-            'Choose a different card.';
+        return CharacterImportService.nameTaken(name);
       }
     }
     return null;

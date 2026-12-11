@@ -45,6 +45,11 @@ abstract final class CharacterImportService {
   /// file is decoded.
   static const maxCardFileBytes = 20 * 1024 * 1024;
 
+  /// The sentence that refuses a card whose [name] another of the campaign's
+  /// characters already has (#432, #436).
+  static String nameTaken(String name) =>
+      'Another character is already called $name. Choose a different card.';
+
   /// The card format for a file [extension]: `png`, `json`, or `markdown`
   /// for anything else.
   static String formatFor(String? extension) =>

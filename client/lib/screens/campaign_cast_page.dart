@@ -1,30 +1,42 @@
+import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show maxCampaignNpcs;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/characters/character_card.dart';
+import '../services/characters/character_import_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/messages.dart';
 
-/// A campaign's other NPCs, besides its primary NPC: the player adds a
-/// saved NPC or a new one, edits one, or removes one from the campaign.
+/// A campaign's other NPCs, besides its primary NPC.
+///
+/// With Advanced features on, the player adds a saved NPC or a new one,
+/// edits one, or removes one from the campaign. With them off (#436), the
+/// page lists the other NPCs and imports one more with **Add NPC card**,
+/// the import-only character step (#433), up to [maxCampaignNpcs] NPCs
+/// counting the primary NPC.
 class CampaignCastPage extends StatefulWidget {
   const CampaignCastPage(
       {required this.campaignId,
       required this.cast,
       this.advancedFeatures = true,
+      this.pickFile,
       super.key});
 
   final String campaignId;
   final CampaignCastService cast;
 
   /// Whether the advanced features are shown (#430, ADR-013). The full app
-  /// by default. Simple mode passes false; the simple-mode tickets decide
-  /// what it hides. Passed to each [CharacterSetupPage].
+  /// by default. Simple mode passes false: the page only lists the NPCs and
+  /// adds NPC cards (#436). Passed to each [CharacterSetupPage].
   final bool advancedFeatures;
+
+  /// Picks a card file for **Add NPC card** with Advanced features off;
+  /// null uses the platform's file picker. Tests pass their own.
+  final Future<PlatformFile?> Function()? pickFile;
 
   @override
   State<CampaignCastPage> createState() => _CampaignCastPageState();
@@ -61,9 +73,13 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     }
   }
 
-  static String _describe(Object error) => error is CastException
-      ? error.message
-      : describeFailure('That did not work', error);
+  String _describe(Object error) => switch (error) {
+        // Simple mode cannot rename a character, so it says what #432 says.
+        CastNameClash(:final name) when !widget.advancedFeatures =>
+          CharacterImportService.nameTaken(name),
+        CastException(:final message) => message,
+        _ => describeFailure('That did not work', error),
+      };
 
   /// Runs [change], then shows what went wrong or reloads.
   Future<void> _change(Future<void> Function() change) async {
@@ -114,6 +130,25 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     if (character == null || !mounted) return;
     await _change(() =>
         widget.cast.add(widget.campaignId, character.json['id'] as String));
+  }
+
+  /// Imports an NPC card with the import-only step and adds it (Advanced
+  /// features off, #436). A card that cannot join stays on the device.
+  Future<void> _addCard(CampaignCast view) async {
+    final character = await Navigator.of(context).push<SavedCharacter>(
+        MaterialPageRoute(
+            builder: (_) => CharacterSetupPage(
+                campaignStore: widget.cast.characters,
+                role: CharacterRole.npc,
+                roleLabel: 'NPC',
+                narrative: view.narrative,
+                title: 'Add NPC card',
+                advancedFeatures: false,
+                pickFile: widget.pickFile)));
+    if (character == null || !mounted) return;
+    await _change(() => widget.cast.add(
+        widget.campaignId, character.json['id'] as String,
+        countMainNpc: true));
   }
 
   Future<void> _edit(CastNpc member) async {
@@ -188,9 +223,12 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     );
   }
 
-  /// The intro on the left page; the NPCs and "Add an NPC" on the right.
+  /// The intro on the left page; the NPCs and "Add an NPC" on the right,
+  /// or "Add NPC card" with Advanced features off (#436).
   (List<Widget>, List<Widget>) _cast(CampaignCast view) {
     final theme = Theme.of(context);
+    final advanced = widget.advancedFeatures;
+    final full = advanced ? view.isFull : view.isFullCountingMainNpc;
     final primary = view.primaryNpcName.isEmpty
         ? 'The primary NPC'
         : 'The primary NPC, ${view.primaryNpcName},';
@@ -218,32 +256,41 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
             contentPadding: EdgeInsets.zero,
             title: Text(member.name),
             subtitle: member.status == null ? null : Text(member.status!),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                  tooltip: 'Edit ${member.name}',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => _edit(member)),
-              IconButton(
-                  tooltip: 'Remove ${member.name}',
-                  icon: const Icon(Icons.person_remove_outlined),
-                  onPressed: () => _remove(member)),
-            ]),
+            // Edit and Remove are Advanced features (#436).
+            trailing: !advanced
+                ? null
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                        tooltip: 'Edit ${member.name}',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _edit(member)),
+                    IconButton(
+                        tooltip: 'Remove ${member.name}',
+                        icon: const Icon(Icons.person_remove_outlined),
+                        onPressed: () => _remove(member)),
+                  ]),
           ),
         const SizedBox(height: StorybookSpacing.medium),
         Align(
           alignment: Alignment.centerLeft,
           child: FilledButton.icon(
             key: const Key('cast-add'),
-            onPressed: view.isFull ? null : () => _add(view),
+            onPressed: full
+                ? null
+                : advanced
+                    ? () => _add(view)
+                    : () => _addCard(view),
             icon: const Icon(Icons.person_add_alt_outlined),
-            label: const Text('Add an NPC'),
+            label: Text(advanced ? 'Add an NPC' : 'Add NPC card'),
           ),
         ),
-        if (view.isFull)
+        if (full)
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.small),
             child: Text(
-                'A campaign can have at most $maxCampaignNpcs other NPCs.',
+                advanced
+                    ? 'A campaign can have at most $maxCampaignNpcs other NPCs.'
+                    : 'A campaign can have at most $maxCampaignNpcs NPCs.',
                 style: theme.textTheme.bodySmall),
           ),
       ],
