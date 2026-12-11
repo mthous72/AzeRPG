@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import 'campaigns/campaign_cast_service.dart';
+import 'campaigns/campaign_deleter.dart';
 import 'campaigns/campaign_model_settings_service.dart';
 import 'campaigns/content_limits_service.dart';
 import 'campaigns/play_style_service.dart';
@@ -150,6 +151,9 @@ class AppServices {
 
   /// Exports and imports campaigns.
   late final CampaignPorter campaignPorter = CampaignPorter(database);
+
+  /// Deletes campaigns from this device.
+  late final CampaignDeleter campaignDeleter = CampaignDeleter(database);
 
   late final TurnStreamClient turnStream = TurnStreamClient(
     narrativeChecks: true,

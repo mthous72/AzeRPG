@@ -49,6 +49,13 @@ one the campaign is played by, and it records where the campaign is: the beat wh
 `active`, which its scene names in `active_beat_id`. A scene's `location_id` names the place the
 outline sets it at (#352), or is null; an ID that names no stored place reads as no place.
 
+Deleting a campaign (#413, `CampaignDeleter` in
+`client/lib/services/campaigns/campaign_deleter.dart`) removes its `campaigns` row, its rows in
+every table with a `campaign_id` (`turns`, `snapshots`, `recaps` and the engine tables) and its
+per-campaign settings (`campaign_history_<id>`, `campaign_pending_<id>` and
+`director_mode:<id>`) in one `applyChanges` transaction: all of it, or, if that fails, none.
+Its characters are kept, because other campaigns may use them.
+
 A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `WorldFact` models in
 `record`, with its `kind` (`memory`, `relationship` or `world_fact`) and the character it belongs
 to in `owner_id`: the character who remembers a memory, the subject of a relationship, and null

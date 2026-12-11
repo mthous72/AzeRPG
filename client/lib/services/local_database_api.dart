@@ -34,13 +34,15 @@ abstract interface class LocalDatabaseApi {
 /// One stored row: its table, id and payload.
 typedef LocalRow = ({String table, String id, Map<String, dynamic> payload});
 
-/// Writes applied together by [LocalDatabaseApi.applyChanges].
+/// Writes applied together by [LocalDatabaseApi.applyChanges], in this
+/// order: cleared campaigns, deleted rows, rows, deleted settings, settings.
 class LocalChanges {
   const LocalChanges({
     this.clearedCampaigns = const {},
     this.deletedRows = const [],
     this.rows = const [],
     this.settings = const {},
+    this.deletedSettings = const {},
   });
 
   /// Campaigns whose turns, snapshots, recap and engine state are deleted
@@ -53,14 +55,19 @@ class LocalChanges {
   /// Rows to insert or replace, after the deletions.
   final List<LocalRow> rows;
 
-  /// Settings to save.
+  /// Settings to save, after [deletedSettings] are deleted.
   final Map<String, Object> settings;
+
+  /// Settings keys to delete, before [settings] are saved. A key that is
+  /// not stored is ignored.
+  final Set<String> deletedSettings;
 
   bool get isEmpty =>
       clearedCampaigns.isEmpty &&
       deletedRows.isEmpty &&
       rows.isEmpty &&
-      settings.isEmpty;
+      settings.isEmpty &&
+      deletedSettings.isEmpty;
 }
 
 /// The tables that hold a campaign's engine state (schema v4, v5 for

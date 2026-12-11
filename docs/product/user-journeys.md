@@ -32,3 +32,8 @@
 4. Restore a snapshot if the latest turn is unsatisfactory. The journal numbers each turn, and
    the snapshot list beside it restores to a turn.
 5. Continue play.
+
+A campaign's row in Resume campaign also has **Delete**. It asks first, and once confirmed the
+deletion is permanent: the campaign, its turns, snapshots, journal, outline and places leave the
+device, and its characters stay. When export is available, the confirmation suggests exporting
+the campaign first to keep a copy.

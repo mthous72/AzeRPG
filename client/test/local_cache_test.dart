@@ -58,6 +58,19 @@ void main() {
 
       expect(await list.load(), isEmpty);
     });
+
+    test('forget removes only the given campaign', () async {
+      final list = CampaignListCache(SecureStorageCacheStore(MemoryStorage()));
+
+      await list.forget('a');
+      expect(await list.load(), isEmpty);
+
+      await list.remember(const CampaignSummary(id: 'b', title: 'Second'));
+      await list.remember(const CampaignSummary(id: 'a', title: 'First'));
+      await list.forget('a');
+
+      expect((await list.load()).map((c) => c.id), ['b']);
+    });
   });
 
   testWidgets('the resume page caches the list in the database',
