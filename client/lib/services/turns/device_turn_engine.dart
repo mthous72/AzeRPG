@@ -179,6 +179,7 @@ class DeviceTurnEngine {
             scene: position?.scene,
             beat: position?.beat,
             beatProgress: true,
+            narrationStyle: true,
             // A campaign with no primary NPC (#432) keeps its mechanics; one
             // whose named NPC is gone fails in loadCampaignContext.
             mechanics: narrative ||
