@@ -903,7 +903,8 @@ class _ConnectBanner extends StatelessWidget {
 
 /// What this session's model requests have cost so far, as OpenRouter
 /// reported it for the model each one used. An estimate: OpenRouter's own
-/// activity page has the billed amounts.
+/// activity page has the billed amounts. When the provider reports no cost,
+/// only the requests and tokens (#442).
 class _SessionCostBar extends StatelessWidget {
   const _SessionCostBar({required this.cost});
 
@@ -914,9 +915,12 @@ class _SessionCostBar extends StatelessWidget {
     final model = cost.model;
     final style = Theme.of(context).textTheme.bodySmall;
     return Tooltip(
-      message: 'An estimate from what OpenRouter reported for each request '
-          'since this screen opened. Your OpenRouter activity page has the '
-          'amounts billed.',
+      message: cost.hasCost
+          ? 'An estimate from what OpenRouter reported for each request '
+              'since this screen opened. Your OpenRouter activity page has '
+              'the amounts billed.'
+          : 'The tokens the provider reported for each request since this '
+              'screen opened. It reported no cost.',
       child: Padding(
         key: const Key('session-cost'),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),

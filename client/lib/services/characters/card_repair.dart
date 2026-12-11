@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../openrouter_client.dart';
+import '../inference_client.dart';
 import 'character_card.dart';
 import 'character_card_editor.dart';
 import 'character_import_service.dart';
@@ -212,7 +212,7 @@ String? _value(CardField field, Object? raw) {
 class OpenRouterCardRepairer implements CardRepairer {
   OpenRouterCardRepairer(this._client);
 
-  final OpenRouterClient _client;
+  final InferenceClient _client;
 
   @override
   Future<List<CardRepairSuggestion>> suggest({

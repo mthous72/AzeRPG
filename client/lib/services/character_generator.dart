@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'characters/character_import_service.dart';
-import 'openrouter_client.dart';
+import 'inference_client.dart';
 
 /// Writes a character from a short concept with a language model.
 abstract interface class CharacterGenerator {
@@ -17,7 +17,7 @@ abstract interface class CharacterGenerator {
 class OpenRouterCharacterGenerator implements CharacterGenerator {
   OpenRouterCharacterGenerator(this._client);
 
-  final OpenRouterClient _client;
+  final InferenceClient _client;
 
   @override
   Future<Map<String, dynamic>> generate({

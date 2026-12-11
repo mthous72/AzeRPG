@@ -4,7 +4,7 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../journal/journal_service.dart';
 import '../local_database.dart';
-import '../openrouter_client.dart';
+import '../inference_client.dart';
 import '../turns/current_place.dart';
 
 /// The event logged when the model has proposed places (#355).
@@ -15,7 +15,7 @@ const storyMapKeptEvent = 'story_map_kept';
 
 /// A map could not be built from the story. [message] is safe to show the
 /// player; [code] is the category for diagnostics: one of the codes here,
-/// `story_map_invalid_reply`, or an [OpenRouterException]'s code.
+/// `story_map_invalid_reply`, or an [InferenceException]'s code.
 class StoryMapException implements Exception {
   const StoryMapException(this.message, {required this.code, this.httpStatus});
 
@@ -117,7 +117,7 @@ class StoryMapResult {
 class StoryMapBuilder {
   StoryMapBuilder({
     required LocalDatabaseApi database,
-    required OpenRouterClient openRouter,
+    required InferenceClient openRouter,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
   })  : _database = database,
@@ -127,7 +127,7 @@ class StoryMapBuilder {
         _journal = JournalService(database);
 
   final LocalDatabaseApi _database;
-  final OpenRouterClient _openRouter;
+  final InferenceClient _openRouter;
   final DiagnosticLogger _logger;
   final EngineStateStore _state;
   final JournalService _journal;
@@ -222,7 +222,7 @@ class StoryMapBuilder {
       reply = parseStoryMapReply(raw.toString());
     } on StoryMapReplyError catch (error) {
       throw StoryMapException(error.message, code: error.code);
-    } on OpenRouterException catch (error) {
+    } on InferenceException catch (error) {
       throw StoryMapException(error.message,
           code: error.code, httpStatus: error.httpStatus);
     }

@@ -1,5 +1,5 @@
 import 'campaigns/campaign_store.dart';
-import 'openrouter_client.dart';
+import 'inference_client.dart';
 import 'turns/turn_provider.dart';
 
 /// The text of [error] when it is written for the player, or null.
@@ -11,7 +11,7 @@ import 'turns/turn_provider.dart';
 String? playerMessage(Object error) => switch (error) {
       CampaignApiException(:final message) ||
       TurnStreamException(:final message) ||
-      OpenRouterException(:final message) =>
+      InferenceException(:final message) =>
         message,
       _ => null,
     };

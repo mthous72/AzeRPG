@@ -121,7 +121,7 @@ class FakeKeyStore implements SecureKeyStore {
 }
 
 /// An OpenRouter client whose connection test result a test chooses.
-class FakeOpenRouterClient implements OpenRouterClient {
+class FakeOpenRouterClient implements InferenceClient {
   FakeOpenRouterClient({
     this.accepts = true,
     this.unreachable = false,
@@ -134,6 +134,10 @@ class FakeOpenRouterClient implements OpenRouterClient {
 
   @override
   void close() {}
+
+  @override
+  InferenceProvider get provider =>
+      InferenceProvider.openRouter.withBaseUrl(baseUrl);
 
   @override
   String get baseUrl => 'https://example.test/api/v1';

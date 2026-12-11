@@ -6,7 +6,7 @@ import 'diagnostic_logger.dart';
 import 'ids.dart';
 import 'local_database.dart';
 import 'network_timeouts.dart';
-import 'openrouter_client.dart';
+import 'inference_client.dart';
 import 'provider_mode.dart';
 import 'sx5/sx5_loader.dart';
 import 'turns/direct_turn_provider.dart';
@@ -37,7 +37,7 @@ class TurnStreamClient {
     http.Client? httpClient,
     DiagnosticLogger? logger,
     LocalDatabaseApi? localDatabase,
-    OpenRouterClient? openRouterClient,
+    InferenceClient? openRouterClient,
     int? offlineSeed,
     Sx5Loader? sx5Loader,
     bool narrativeChecks = false,

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'local_cache.dart';
-import 'openrouter_client.dart';
+import 'inference_client.dart';
 import 'openrouter_models.dart';
 
 /// OpenRouter's model list for the model picker, fetched with the player's
@@ -10,7 +10,7 @@ import 'openrouter_models.dart';
 /// Offline builds have no catalog: they make no network requests.
 class OpenRouterModelCatalog {
   OpenRouterModelCatalog({
-    required OpenRouterClient client,
+    required InferenceClient client,
     required LocalCacheStore cache,
     DateTime Function() now = DateTime.now,
   })  : _client = client,
@@ -20,7 +20,7 @@ class OpenRouterModelCatalog {
   /// Where the list is kept in the device cache.
   static const cacheKey = 'openrouter_models';
 
-  final OpenRouterClient _client;
+  final InferenceClient _client;
   final LocalCacheStore _cache;
   final DateTime Function() _now;
 
@@ -38,8 +38,8 @@ class OpenRouterModelCatalog {
   }
 
   /// Fetches the list from OpenRouter and keeps it on the device. Throws an
-  /// [OpenRouterException] when it cannot be fetched, with
-  /// [OpenRouterException.keyMissing] when no key is saved.
+  /// [InferenceException] when it cannot be fetched, with
+  /// [InferenceException.keyMissing] when no key is saved.
   Future<OpenRouterModelList> refresh() async {
     final list = OpenRouterModelList(
       models: await _client.listModels(),

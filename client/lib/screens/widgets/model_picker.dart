@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaign_prompt_settings.dart';
-import '../../services/openrouter_client.dart';
+import '../../services/inference_client.dart';
 import '../../services/openrouter_model_catalog.dart';
 import '../../services/openrouter_models.dart';
 import '../../theme/storybook_theme.dart';
@@ -67,7 +67,7 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
     try {
       final list = await fetch();
       if (mounted) setState(() => _list = list);
-    } on OpenRouterException catch (error) {
+    } on InferenceException catch (error) {
       if (mounted) setState(() => _error = listErrorMessage(error));
     } catch (error) {
       // Not about the key (storage or parsing, say), so the field must not
@@ -216,7 +216,7 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
     try {
       final list = await widget.refresh();
       if (mounted) setState(() => _list = list);
-    } on OpenRouterException catch (error) {
+    } on InferenceException catch (error) {
       if (mounted) setState(() => _error = listErrorMessage(error));
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -459,7 +459,7 @@ String priceLine(OpenRouterModel model) {
 }
 
 /// The message for a model list that could not be loaded.
-String listErrorMessage(OpenRouterException error) =>
-    error.code == OpenRouterException.keyMissing
+String listErrorMessage(InferenceException error) =>
+    error.code == InferenceException.keyMissing
         ? _noKeyMessage
         : 'Could not load the model list: ${error.message}';

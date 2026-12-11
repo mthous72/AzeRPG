@@ -1,0 +1,83 @@
+# ADR-014: Multiple Inference Providers
+
+## Status
+
+Accepted (2026-12-11). Issue [#442](https://github.com/mthous72/AzeRPG/issues/442); epic
+[#449](https://github.com/mthous72/AzeRPG/issues/449). Amends
+[ADR-007](ADR-007-user-owned-openrouter-keys.md), which named OpenRouter as the only provider.
+(The epic calls this ADR-013; that number went to simple mode first.)
+
+## Context
+
+AzeRPG needs an OpenRouter key, and OpenRouter's free models allow 50 requests a day. Almost
+every free provider listed by [Awesome Free AI APIs](https://github.com/RitOnchain/awesome-free-ai-apis)
+(84 of 89) serves the OpenAI chat API, each at its own base URL. The app was built around
+OpenRouter: a fixed base URL, the `X-Title` header, the key check at `GET /key`, usage asked for
+with OpenRouter's `usage: {include: true}` body field, and the cost read from `usage.cost`.
+
+## Decision
+
+1. **A provider description.** `InferenceProvider` (`client/lib/services/inference_provider.dart`)
+   gives a provider's id, name and base URL, and what it supports beyond the chat API:
+   - `keyCheck`: OpenRouter's `GET /key`; otherwise an authenticated `GET /models`, or a
+     one-token chat request for a provider with no model list;
+   - `listsModels`: whether `GET /models` lists its models;
+   - `reportsCost`: whether `usage.cost` is a price in US dollars;
+   - `streamUsage`: how to ask for a streamed request's usage, as OpenRouter's `usage` field,
+     the OpenAI `stream_options: {include_usage: true}` field, or not at all;
+   - `extraHeaders`: headers only that provider is sent.
+
+   OpenRouter is the built-in `InferenceProvider.openRouter`. The bundled catalog
+   ([#443](https://github.com/mthous72/AzeRPG/issues/443)) and custom providers
+   ([#447](https://github.com/mthous72/AzeRPG/issues/447)) add more descriptions.
+2. **One chat client.** `InferenceClient` (`client/lib/services/inference_client.dart`) takes a
+   description and a reader for that provider's key. It sends streaming and non-streaming chat
+   completions, lists models, tests the key and reports usage, for any provider.
+   `OpenRouterClient` is now the `InferenceClient` for OpenRouter, with the OpenRouter key from
+   secure storage; every service that made requests through it (turns, outlines, character
+   generation, card repair, the story map, the model list and the key test) takes an
+   `InferenceClient`. Error messages name the provider, so OpenRouter's read exactly as before.
+3. **Provider-only fields stay with their provider.** Some providers reject body fields they do
+   not know. OpenRouter's `usage` field and `X-Title` header go only to OpenRouter; a provider
+   that rejects `stream_options` too is asked for no usage. Token budgets and `max_tokens` values
+   do not change (they belong to [#409](https://github.com/mthous72/AzeRPG/issues/409) and
+   [#412](https://github.com/mthous72/AzeRPG/issues/412)).
+4. **Cost where it is reported.** A cost is read only from a provider that `reportsCost`. When no
+   request in a session reported a cost, the play screen shows `Session usage` with requests and
+   tokens, and no dollar amount.
+5. **Keys stay on the device and go only to their own provider.** The client reads the key with
+   the reader it was given, at request time, and sends it only to its provider's base URL. The
+   OpenRouter key is read only for OpenRouter. The rest of ADR-007 holds for every provider: keys
+   are kept in platform secure storage, never logged, exported or put in crash reports, and no
+   AzeRPG server exists to receive them (ADR-010). A key for each provider is
+   [#444](https://github.com/mthous72/AzeRPG/issues/444).
+6. **Provider mode is unchanged.** `ProviderMode` still chooses `offline` or `direct` by build
+   type (#438). `direct` now means "a real model through an inference provider"; it is OpenRouter
+   until a player can choose another ([#446](https://github.com/mthous72/AzeRPG/issues/446)).
+
+## Consequences
+
+- OpenRouter players see no change: the same requests, headers, key check, model list and cost.
+- A provider whose `GET /models` needs no key can pass the key test with a wrong key; the test
+  then shows only that the provider can be reached. The first turn's 401 still reports a rejected
+  key.
+- The one-token key check counts against a provider's free request limit.
+- The model list keeps OpenRouter's item shape (`OpenRouterModel`); a provider's list without
+  names or prices shows IDs with no price.
+- **Web build:** most providers do not allow browser requests from another origin (CORS), so the
+  web build may be unable to reach them. Fixing that is out of scope.
+- Out of scope, as for the epic: providers with the Anthropic API, embeddings, image and speech
+  models.
+
+## Follow-up work
+
+- [#443](https://github.com/mthous72/AzeRPG/issues/443): the bundled catalog of free providers
+  and models, as `InferenceProvider` descriptions.
+- [#444](https://github.com/mthous72/AzeRPG/issues/444): a saved key for each provider; the
+  OpenRouter key carries over.
+- [#445](https://github.com/mthous72/AzeRPG/issues/445): the Providers page.
+- [#446](https://github.com/mthous72/AzeRPG/issues/446): choose a provider and model per campaign
+  and task.
+- [#447](https://github.com/mthous72/AzeRPG/issues/447): a custom OpenAI-compatible provider.
+- [#448](https://github.com/mthous72/AzeRPG/issues/448): rate-limit messages and a backup
+  provider.

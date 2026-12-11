@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import 'openrouter_client.dart';
+import 'inference_client.dart';
 import 'secure_key_store.dart';
 
 enum OpenRouterKeyStatus {
@@ -20,12 +20,12 @@ const _noKeyMessage = 'No OpenRouter key is saved. Save a key, then test it.';
 class OpenRouterConnectionController extends ChangeNotifier {
   OpenRouterConnectionController({
     required SecureKeyStore keyStore,
-    required OpenRouterClient client,
+    required InferenceClient client,
   })  : _keyStore = keyStore,
         _client = client;
 
   final SecureKeyStore _keyStore;
-  final OpenRouterClient _client;
+  final InferenceClient _client;
   OpenRouterKeyStatus _status = OpenRouterKeyStatus.unconfigured;
   String? _errorMessage;
   bool _hasStoredKey = false;
@@ -99,8 +99,8 @@ class OpenRouterConnectionController extends ChangeNotifier {
           : OpenRouterKeyStatus.invalid;
       _errorMessage = connected ? null : 'OpenRouter rejected the key';
       return connected;
-    } on OpenRouterException catch (error) {
-      if (error.code == OpenRouterException.keyMissing) {
+    } on InferenceException catch (error) {
+      if (error.code == InferenceException.keyMissing) {
         // The key was removed since it was loaded: nothing was sent.
         _hasStoredKey = false;
         _status = OpenRouterKeyStatus.unconfigured;

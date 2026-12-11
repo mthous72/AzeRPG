@@ -35,4 +35,4 @@ Prompt layers are labeled, ordered, versioned, and independently testable. Campa
 
 OpenRouter requests are made with the user's device-local key. The key is sent only to OpenRouter, and never stored in the campaign database or written to logs, exports or crash reports (ADR-007, ADR-010).
 
-The SX-5 layer's text is downloaded from its configured URL on first use, checked against its pinned hash and cached on the device. The OpenRouter client supports streaming, timeouts and model configuration, and tests replace it with deterministic fakes. A combined-call mode may be added later for latency or cost-sensitive campaigns.
+The SX-5 layer's text is downloaded from its configured URL on first use, checked against its pinned hash and cached on the device. Requests go through one chat client for any OpenAI-compatible provider, with OpenRouter as its built-in provider (ADR-014). It supports streaming, timeouts and model configuration, sends a provider's own body fields and headers only to that provider, and tests replace it with deterministic fakes. A combined-call mode may be added later for latency or cost-sensitive campaigns.

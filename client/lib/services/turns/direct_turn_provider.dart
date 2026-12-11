@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../../engine/engine.dart';
 import '../ids.dart';
 import '../local_recap.dart';
-import '../openrouter_client.dart';
+import '../inference_client.dart';
 import '../sx5/sx5_loader.dart';
 import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
@@ -35,7 +35,7 @@ import 'turn_provider.dart';
 class DirectTurnProvider implements TurnProvider {
   DirectTurnProvider({
     LocalTurnStore? store,
-    OpenRouterClient? openRouter,
+    InferenceClient? openRouter,
     Sx5Loader? sx5,
     this.narrativeChecks = false,
   })  : _store = store,
@@ -43,7 +43,7 @@ class DirectTurnProvider implements TurnProvider {
         _sx5 = sx5 ?? Sx5Loader();
 
   final LocalTurnStore? _store;
-  final OpenRouterClient? _openRouter;
+  final InferenceClient? _openRouter;
   final Sx5Loader _sx5;
 
   /// Whether each turn asks the model if the action needs a check.
@@ -118,7 +118,7 @@ class DirectTurnProvider implements TurnProvider {
     );
     // What each request used, reported when it ends.
     final usage = <TurnUsage>[];
-    void Function(OpenRouterUsage) recordUsage(String model) =>
+    void Function(InferenceUsage) recordUsage(String model) =>
         (reported) => usage.add(TurnUsage(
               model: model,
               promptTokens: reported.promptTokens,
@@ -149,7 +149,7 @@ class DirectTurnProvider implements TurnProvider {
             onUsage: recordUsage(model.model),
           ).join(),
         );
-      } on OpenRouterException catch (error) {
+      } on InferenceException catch (error) {
         for (final used in takeUsage()) {
           yield used;
         }
@@ -189,7 +189,7 @@ class DirectTurnProvider implements TurnProvider {
         final text = narration.feed(chunk);
         if (text.isNotEmpty) yield TurnEvent.narration(text);
       }
-    } on OpenRouterException catch (error) {
+    } on InferenceException catch (error) {
       for (final used in takeUsage()) {
         yield used;
       }

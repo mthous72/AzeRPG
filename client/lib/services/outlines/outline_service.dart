@@ -4,7 +4,7 @@ import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database.dart';
-import '../openrouter_client.dart';
+import '../inference_client.dart';
 import '../provider_mode.dart';
 import '../settings/director_mode_store.dart';
 
@@ -75,7 +75,7 @@ class OutlineService {
   OutlineService({
     required LocalDatabaseApi database,
     required this.mode,
-    OpenRouterClient? openRouter,
+    InferenceClient? openRouter,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
   })  : _database = database,
@@ -106,7 +106,7 @@ class OutlineService {
   static const reviewSource = 'review';
 
   final LocalDatabaseApi _database;
-  final OpenRouterClient? _openRouter;
+  final InferenceClient? _openRouter;
   final DiagnosticLogger _logger;
   final EngineStateStore _state;
 
@@ -218,7 +218,7 @@ class OutlineService {
     } on OutlineReplyError catch (error) {
       fields['problem'] = error.problem;
       throw OutlineException(error.message, code: error.code);
-    } on OpenRouterException catch (error) {
+    } on InferenceException catch (error) {
       throw OutlineException(error.message,
           code: error.code, httpStatus: error.httpStatus);
     }

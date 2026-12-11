@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Amended by ADR-009 and [ADR-010](ADR-010-standalone-distributions.md).
+Accepted. Amended by ADR-009, [ADR-010](ADR-010-standalone-distributions.md) and [ADR-014](ADR-014-multiple-inference-providers.md).
 
 ## Decision
 
@@ -40,3 +40,7 @@ The web build's `backend` mode sends the stored key with each turn request, used
 ## Amendment: the backend is removed (2026-12-10)
 
 The backend was removed from the repository in #304, following [ADR-010](ADR-010-standalone-distributions.md). The `backend/` files named here are in the git history before #304. No AzeRPG server exists, so the key goes only to OpenRouter.
+
+## Amendment: multiple inference providers (2026-12-11)
+
+OpenRouter is no longer the only provider the app can talk to. One chat client serves any OpenAI-compatible provider, and OpenRouter is its built-in provider ([#442](https://github.com/mthous72/AzeRPG/issues/442)). Each key stays on the device and goes only to the provider it belongs to; the rules above apply to every provider's key. See [ADR-014](ADR-014-multiple-inference-providers.md).
