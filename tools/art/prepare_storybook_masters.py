@@ -90,7 +90,12 @@ def prepare_master(name):
         image = overlap_repeat(image).resize(size, Image.Resampling.LANCZOS)
         image = periodic(image, width=4)
     elif name == "paper-grain":
-        image = periodic(image.convert("RGB"))
+        # Blend overlapping real grain across each wrap, as for the desk: the
+        # edge-profile blend smooths a band at the edges, which shows as a
+        # cross once build_storybook_assets strengthens the grain.
+        image = overlap_repeat(image.convert("RGB")).resize(
+            size, Image.Resampling.LANCZOS)
+        image = periodic(image, width=4)
     return image
 
 
