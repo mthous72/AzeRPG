@@ -8,7 +8,7 @@ import 'package:azerpg_client/theme/open_book.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'support/memory_database.dart';
+import 'support/advanced_features.dart';
 
 const _mainActions = [
   'New campaign',
@@ -35,7 +35,7 @@ Future<void> _pumpMenu(WidgetTester tester, Size size,
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+  await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
   await tester.pumpAndSettle();
 }
 

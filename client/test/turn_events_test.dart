@@ -22,7 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/app_storage.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
-import 'support/memory_database.dart';
+import 'support/advanced_features.dart';
 import 'support/turn_stream.dart';
 
 final time = DateTime.utc(2026, 12, 10, 9, 30);
@@ -360,7 +360,7 @@ void main() {
     testWidgets('opens from the home screen', (tester) async {
       final services = AppServices(
           mode: ProviderMode.offline,
-          database: MemoryDatabase(),
+          database: withAdvancedFeatures(),
           keyStore: InMemorySecureKeyStore());
       await tester
           .pumpWidget(MaterialApp(home: CampaignsPage(services: services)));

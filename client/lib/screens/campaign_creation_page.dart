@@ -28,6 +28,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.cardRepairer,
       this.playStyles = false,
       this.contentLimits = false,
+      this.advancedFeatures = true,
       super.key});
 
   final CampaignStore campaignStore;
@@ -46,6 +47,11 @@ class CampaignCreationPage extends StatefulWidget {
   /// Whether the player may set the campaign's content limits. The app
   /// always offers them.
   final bool contentLimits;
+
+  /// Whether the advanced features are shown (#430, ADR-013). The full app
+  /// by default. Simple mode passes false; the simple-mode tickets decide
+  /// what it hides. Passed to each [CharacterSetupPage].
+  final bool advancedFeatures;
 
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
@@ -83,7 +89,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               role: role,
               generator: widget.characterGenerator,
               repairer: widget.cardRepairer,
-              narrative: _playStyle == PlayStyle.narrative)),
+              narrative: _playStyle == PlayStyle.narrative,
+              advancedFeatures: widget.advancedFeatures)),
     );
     if (character != null && mounted) {
       setState(() {

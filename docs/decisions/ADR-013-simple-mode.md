@@ -1,0 +1,70 @@
+# ADR-013: Simple Mode
+
+## Status
+
+Accepted (2026-12-11). Issue [#430](https://github.com/mthous72/AzeRPG/issues/430); epic
+[#440](https://github.com/mthous72/AzeRPG/issues/440).
+
+## Context
+
+The app has grown campaign outlines, director mode, the journal, places and the story map,
+content limits, play styles, campaign settings, model settings and support screens. Each is
+useful, but together they stand between a new player and the first turn. The pilot
+([#252](https://github.com/mthous72/AzeRPG/issues/252)) needs one short path: import your cards
+and play.
+
+Nothing should be deleted to get there. Players who want the full app keep it, and everything a
+campaign saves while it is played the simple way must still be there when they turn the full app
+on.
+
+## Decision
+
+1. **One switch.** A global device setting, **Advanced features**, a checkbox under **Tools** on
+   the home screen, shown whether it is on or off. It is saved in the local database's settings
+   under `advanced_features` by `AdvancedFeaturesStore`
+   (`client/lib/services/settings/advanced_features_store.dart`), which `AppServices` holds once.
+   It is off by default, for a new install **and** for an existing install that upgrades: there is
+   no migration. It is not part of any campaign: an exported bundle does not carry it, and deleting
+   a campaign keeps it.
+2. **The simple path.** Save an OpenRouter key, import your character card, optionally import NPC
+   cards (none, one main NPC, or several, up to `maxCampaignNpcs`, 6), and play.
+3. **Simple-mode defaults.** Campaign type adventure. Play style narrative, so imported cards are
+   not blocked by rules-mode stat checks; [#432](https://github.com/mthous72/AzeRPG/issues/432)
+   changes the creation default. Model `openai/gpt-4o-mini`. Content limits: only the adults-only
+   rule. Prompt settings unchanged. The card's first greeting opens the campaign.
+4. **Hiding, not removing.** The home passes `advancedFeatures` to each screen it opens, and each
+   screen passes it on. Screens hide what simple mode hides by that switch, or by being given a
+   null service, as they already do for offline mode. No code is deleted. Turning Advanced
+   features on brings back today's full app, including everything saved during simple-mode play.
+5. **Memory keeps running.** Each turn still saves the recap, journal, places, campaign facts, NPC
+   state and continuity notes in the database while their screens are hidden
+   ([#437](https://github.com/mthous72/AzeRPG/issues/437)).
+6. **The look does not change.** The storybook theme, the open-book screens and the book art stay.
+7. **Not a permission or a provider mode.** It is a display choice, not a security boundary, and it
+   is independent of the offline or direct provider mode
+   ([#438](https://github.com/mthous72/AzeRPG/issues/438)).
+
+## Consequences
+
+- The app has two paths to keep working. Tests of the full app turn Advanced features on with a
+  test helper (`withAdvancedFeatures()` in `client/test/support/advanced_features.dart`);
+  simple-mode tests use the default.
+- Each simple-mode ticket owns its screen's hiding. The screens take `advancedFeatures`, `true` by
+  default, and #430 itself hides nothing.
+- Players who upgrade see the simple app until they tick **Advanced features**. The release notes
+  must say so.
+- The docs and the smoke checklists describe the simple path once the simple home
+  ([#435](https://github.com/mthous72/AzeRPG/issues/435)) lands.
+
+## Follow-up work
+
+- [#431](https://github.com/mthous72/AzeRPG/issues/431): the play screen in simple mode.
+- [#432](https://github.com/mthous72/AzeRPG/issues/432): campaign creation from cards, with the
+  narrative default.
+- [#433](https://github.com/mthous72/AzeRPG/issues/433): an import-only character step.
+- [#434](https://github.com/mthous72/AzeRPG/issues/434): the OpenRouter key first.
+- [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list.
+- [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play.
+- [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden.
+- [#438](https://github.com/mthous72/AzeRPG/issues/438): the provider mode.
+- [#439](https://github.com/mthous72/AzeRPG/issues/439), after the pilot.

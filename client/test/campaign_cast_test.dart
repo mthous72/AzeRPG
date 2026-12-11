@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/campaign_cast_page.dart';
+import 'package:azerpg_client/screens/character_setup_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -549,6 +550,53 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CampaignCastPage), findsOneWidget);
+    });
+
+    testWidgets('the play screen passes Advanced features on (#430)',
+        (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      final provider = FakeTurnProvider();
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: campaignId,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+          cast: service(database),
+          advancedFeatures: false,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Campaign NPCs'));
+      await tester.pumpAndSettle();
+
+      expect(
+          tester
+              .widget<CampaignCastPage>(find.byType(CampaignCastPage))
+              .advancedFeatures,
+          isFalse);
+    });
+
+    testWidgets('a new NPC is set up with Advanced features as given (#430)',
+        (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      await tester.pumpWidget(MaterialApp(
+          home: CampaignCastPage(
+              campaignId: campaignId,
+              cast: service(database),
+              advancedFeatures: false)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('cast-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cast-new')));
+      await tester.pumpAndSettle();
+
+      expect(
+          tester
+              .widget<CharacterSetupPage>(find.byType(CharacterSetupPage))
+              .advancedFeatures,
+          isFalse);
     });
   });
 

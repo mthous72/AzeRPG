@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/advanced_features.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 
@@ -291,7 +292,7 @@ void main() {
     testWidgets('opens from the home screen', (tester) async {
       final services = AppServices(
           mode: ProviderMode.offline,
-          database: MemoryDatabase(),
+          database: withAdvancedFeatures(),
           keyStore: InMemorySecureKeyStore());
       await tester
           .pumpWidget(MaterialApp(home: CampaignsPage(services: services)));

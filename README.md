@@ -36,6 +36,7 @@ Release builds play through OpenRouter with your own key: save it in **OpenRoute
 - One player character, a primary NPC, and up to 6 more NPCs, managed from the play screen's **Campaign NPCs**. A character's role comes from the slot it fills.
 - Character cards from JSON, Markdown or PNG (`chara`/`ccv3`), with diagnostics and approval-based repair, and a full character editor. There's also a deterministic character randomizer.
 - Content limits: romance on or off, how far romantic scenes may go, themes to avoid, and how the NPC handles a crossed limit. They are sent as protected instructions that campaign instructions cannot override, and romantic content is only ever between adult characters.
+- **Simple mode** by default: import your cards and play. **Tools › Advanced features** brings back every other feature ([ADR-013](docs/decisions/ADR-013-simple-mode.md)).
 - **Director mode**, off by default for each campaign, reveals the director's private notes on the outline, NPC state and journal. These are spoilers.
 - Export campaigns to a portable bundle and import them on another device, replacing, merging or keeping both copies.
 - A journal of the campaign's turns, checks and milestones.

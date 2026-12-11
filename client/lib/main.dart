@@ -10,6 +10,7 @@ import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/openrouter_settings_page.dart';
 import 'screens/resume_campaign_page.dart';
+import 'screens/widgets/messages.dart';
 import 'services/app_build.dart';
 import 'services/app_services.dart';
 import 'services/bundled_licenses.dart';
@@ -45,6 +46,8 @@ Future<void> startApp() async {
   // Uncaught errors are kept on the device from here on (see
   // docs/operations/observability.md).
   CrashReporter(services.crashReports).install();
+  // The first frame already shows the saved Advanced features choice.
+  await services.advancedFeatures.load();
   runApp(AzeRpgApp(services: services));
 }
 
@@ -132,10 +135,34 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   }
 }
 
-class CampaignsPage extends StatelessWidget {
+class CampaignsPage extends StatefulWidget {
   const CampaignsPage({required this.services, super.key});
 
   final AppServices services;
+
+  @override
+  State<CampaignsPage> createState() => _CampaignsPageState();
+}
+
+class _CampaignsPageState extends State<CampaignsPage> {
+  AppServices get services => widget.services;
+
+  @override
+  void initState() {
+    super.initState();
+    // Already loaded by startApp; this covers an app built on a database.
+    unawaited(services.advancedFeatures.load());
+  }
+
+  void _setAdvancedFeatures(bool on) {
+    services.advancedFeatures.set(on: on).catchError((Object error) {
+      debugPrint('advanced features setting not saved: $error');
+      if (mounted) {
+        context.showMessage('Advanced features could not be saved. '
+            'The change applies until AzeRPG closes.');
+      }
+    });
+  }
 
   void _openCampaignSettings(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -154,6 +181,7 @@ class CampaignsPage extends StatelessWidget {
         cardRepairer: services.cardRepairer,
         playStyles: true,
         contentLimits: true,
+        advancedFeatures: services.advancedFeatures.isOn,
         onCreated: (campaign) {
           unawaited(CampaignListCache(services.cache).remember(campaign));
           Navigator.of(context).pop();
@@ -181,6 +209,7 @@ class CampaignsPage extends StatelessWidget {
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
         playOpening: true,
+        advancedFeatures: services.advancedFeatures.isOn,
       ),
     ));
   }
@@ -216,6 +245,7 @@ class CampaignsPage extends StatelessWidget {
         models: services.modelCatalog,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
+        advancedFeatures: services.advancedFeatures.isOn,
       ),
     ));
   }
@@ -231,7 +261,13 @@ class CampaignsPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: services.advancedFeatures,
+        builder: (context, _) => _buildHome(context),
+      );
+
+  Widget _buildHome(BuildContext context) {
+    final advanced = services.advancedFeatures.isOn;
     // The main actions first, then the support screens, quieter, under Tools.
     final actions = [
       FilledButton.icon(
@@ -264,11 +300,15 @@ class CampaignsPage extends StatelessWidget {
           const SizedBox(height: StorybookSpacing.small),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: _ToolsMenu(entries: [
-              ('Crash reports', () => _openCrashReports(context)),
-              ('Turn events', () => _openTurnEvents(context)),
-              ('Credits and licenses', () => _openCredits(context)),
-            ]),
+            child: _ToolsMenu(
+              entries: [
+                ('Crash reports', () => _openCrashReports(context)),
+                ('Turn events', () => _openTurnEvents(context)),
+                ('Credits and licenses', () => _openCredits(context)),
+              ],
+              advanced: advanced,
+              onAdvancedChanged: _setAdvancedFeatures,
+            ),
           ),
         ],
       ),
@@ -316,11 +356,20 @@ class _MenuGrid extends StatelessWidget {
   }
 }
 
-/// The support screens, behind one quiet "Tools" button.
+/// The support screens and the Advanced features switch, behind one quiet
+/// "Tools" button.
 class _ToolsMenu extends StatelessWidget {
-  const _ToolsMenu({required this.entries});
+  const _ToolsMenu({
+    required this.entries,
+    required this.advanced,
+    required this.onAdvancedChanged,
+  });
 
   final List<(String, VoidCallback)> entries;
+
+  /// Whether Advanced features is ticked (#430).
+  final bool advanced;
+  final ValueChanged<bool> onAdvancedChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -328,6 +377,12 @@ class _ToolsMenu extends StatelessWidget {
       menuChildren: [
         for (final (label, onPressed) in entries)
           MenuItemButton(onPressed: onPressed, child: Text(label)),
+        CheckboxMenuButton(
+          key: const Key('advanced-features'),
+          value: advanced,
+          onChanged: (on) => onAdvancedChanged(on ?? false),
+          child: const Text('Advanced features'),
+        ),
       ],
       builder: (context, controller, _) => TextButton.icon(
         style: TextButton.styleFrom(minimumSize: const Size(48, 48)),

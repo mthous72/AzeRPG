@@ -224,6 +224,30 @@ void main() {
       expect(find.text('Primary NPC'), findsOneWidget);
     });
 
+    testWidgets('Set up passes Advanced features on (#430)', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: CampaignCreationPage(
+            campaignStore: _CreationStore(),
+            onCreated: (_) {},
+            playStyles: true,
+            contentLimits: true,
+            advancedFeatures: false),
+      ));
+      await tester.pumpAndSettle();
+
+      final setUp = find.widgetWithText(OutlinedButton, 'Set up').first;
+      await tester.ensureVisible(setUp);
+      await tester.pumpAndSettle();
+      await tester.tap(setUp);
+      await tester.pumpAndSettle();
+
+      expect(
+          tester
+              .widget<CharacterSetupPage>(find.byType(CharacterSetupPage))
+              .advancedFeatures,
+          isFalse);
+    });
+
     testWidgets('the ribbon goes back', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Builder(
