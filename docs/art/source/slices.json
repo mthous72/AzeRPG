@@ -10,5 +10,13 @@
   "spine-top": [1790, 15, 2050, 325],
   "spine-bottom": [1790, 1830, 2050, 2140],
   "spine": [1790, 868, 2050, 1117],
-  "cover-oxblood": [215, 0, 2000, 2620]
+  "cover-oxblood": [215, 0, 2000, 2620],
+  "single-ne": [546, 39, 666, 141],
+  "single-se": [546, 876, 666, 978],
+  "single-north": [250, 39, 442, 141],
+  "single-south": [250, 876, 442, 978],
+  "single-east": [546, 350, 666, 542],
+  "single-spine-top": [40, 39, 118, 141],
+  "single-spine-bottom": [40, 876, 118, 978],
+  "single-spine": [40, 381, 118, 429]
 }

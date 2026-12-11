@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 
 from build_storybook_assets import SOURCE
 
@@ -45,14 +45,39 @@ MASTER_SIZES = {
     "paper-grain": (1024, 1024),
     "open-book": (3840, 2160),
     "closed-oxblood": (2160, 3160),
+    "single-page": (702, 1017),
 }
+
+# The single-page source is padded with this much black on every side, so
+# the crops at its outer edges stay inside the image, then scaled straight to
+# 3x: one stitch period (78.2 source pixels) becomes 48 pixels, 16 logical.
+SINGLE_PAGE_PAD = 60
+
+
+def black_to_alpha(image, low=8, high=28):
+    """Make the plain black background transparent, keeping soft edges."""
+    image = image.convert("RGBA")
+    channels = image.convert("RGB").split()
+    brightest = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]),
+                                   channels[2])
+    span = high - low
+    image.putalpha(brightest.point(
+        lambda value: max(0, min(255, round(255 * (value - low) / span)))))
+    return image
 
 
 def prepare_master(name):
     """Return the working master for one generated source, without saving it."""
     size = MASTER_SIZES[name]
     with Image.open(SOURCE / f"{name}-source.png") as original:
-        image = original.resize(size, Image.Resampling.LANCZOS)
+        if name == "single-page":
+            padded = Image.new("RGB", (original.width + 2 * SINGLE_PAGE_PAD,
+                                       original.height + 2 * SINGLE_PAGE_PAD))
+            padded.paste(original.convert("RGB"),
+                         (SINGLE_PAGE_PAD, SINGLE_PAGE_PAD))
+            image = black_to_alpha(padded.resize(size, Image.Resampling.LANCZOS))
+        else:
+            image = original.resize(size, Image.Resampling.LANCZOS)
     if name == "desk-walnut":
         # Remove broad horizontal lighting bands while retaining wood grain.
         gray = image.convert("L")

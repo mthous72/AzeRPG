@@ -61,6 +61,15 @@ flutter:
     - assets/images/book/spine.webp
     - assets/images/book/spine-top.webp
     - assets/images/book/spine-bottom.webp
+    - assets/images/book/single-ne.webp
+    - assets/images/book/single-se.webp
+    - assets/images/book/single-north.webp
+    - assets/images/book/single-south.webp
+    - assets/images/book/single-east.webp
+    - assets/images/book/single-spine.webp
+    - assets/images/book/single-spine-top.webp
+    - assets/images/book/single-spine-bottom.webp
+    - assets/images/book/cover-oxblood.webp
     # Map markers (#350), from docs/art/m8/glyphs. 2.0x/ and 3.0x/ variants
     # are picked up automatically.
     - assets/images/map/building.png
