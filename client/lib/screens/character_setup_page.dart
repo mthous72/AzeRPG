@@ -34,6 +34,7 @@ class CharacterSetupPage extends StatefulWidget {
       this.narrative = false,
       this.roleLabel,
       this.rulesLoader,
+      this.advancedFeatures = true,
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
@@ -66,6 +67,11 @@ class CharacterSetupPage extends StatefulWidget {
   /// Loads the SRD 5.2.1 rules for the fifth edition sheet builder (#406)
   /// in a rules campaign; [SrdRulesLoader.shared] by default.
   final SrdRulesLoader? rulesLoader;
+
+  /// Whether the advanced features are shown (#430, ADR-013). The full app
+  /// by default. Simple mode passes false; the simple-mode tickets decide
+  /// what it hides.
+  final bool advancedFeatures;
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }

@@ -459,6 +459,23 @@ make the story text larger or smaller (#418).
   has deprecated announcement events; a hardware-keyboard shortcut with the panel closed is not
   spoken there.
 
+### Advanced features
+
+**Tools › Advanced features**, a checkbox on the home screen, turns the app's advanced features
+on or off (#430, [ADR-013](decisions/ADR-013-simple-mode.md)). Off, the app is simple mode:
+import your cards and play. On, it is the full app.
+
+- It is off by default, on a new install and also after an upgrade from a build without it.
+  The item is in the Tools menu either way, ticked when it is on.
+- It is one setting of this device, used by every campaign. It is kept in the local database's
+  settings under `advanced_features`, so it survives a restart
+  (`client/lib/services/settings/advanced_features_store.dart`). It is not part of any
+  campaign: an exported bundle does not carry it, and deleting a campaign keeps it.
+- If it cannot be saved, the change still applies until the app closes, and the home says so.
+- It changes only what the screens show. Every turn saves the same memory either way, and
+  turning it on shows everything saved while it was off. For now it hides nothing; the
+  simple-mode screens follow in #431–#436.
+
 ### NPC state on the device
 
 The NPC state screen (`client/lib/screens/npc_state_page.dart`) shows what the player may know
@@ -627,6 +644,7 @@ Run this checklist against a release build with no provider configured:
 
 8. On **Resume campaign**, export a campaign, then import the file. Choose **Keep both** and
    confirm the copy opens with the same turns.
+9. Tick **Tools › Advanced features**, kill and relaunch the app, and confirm it is still ticked.
 
 Campaigns move between devices as a portable bundle, exported and imported from **Resume
 campaign** in `offline` and `direct` modes. See

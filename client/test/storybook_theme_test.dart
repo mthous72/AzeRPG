@@ -8,7 +8,7 @@ import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'support/memory_database.dart';
+import 'support/advanced_features.dart';
 
 /// WCAG 2.1 contrast ratio of two opaque colors.
 double contrast(Color a, Color b) {
@@ -584,7 +584,7 @@ void main() {
     }
 
     testWidgets('the app uses the storybook theme by day', (tester) async {
-      await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+      await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester);
@@ -595,7 +595,7 @@ void main() {
 
     testWidgets('the app turns to candlelight in dark mode', (tester) async {
       useDarkMode(tester);
-      await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+      await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester);

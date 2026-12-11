@@ -13,10 +13,18 @@ import 'widgets/messages.dart';
 /// saved NPC or a new one, edits one, or removes one from the campaign.
 class CampaignCastPage extends StatefulWidget {
   const CampaignCastPage(
-      {required this.campaignId, required this.cast, super.key});
+      {required this.campaignId,
+      required this.cast,
+      this.advancedFeatures = true,
+      super.key});
 
   final String campaignId;
   final CampaignCastService cast;
+
+  /// Whether the advanced features are shown (#430, ADR-013). The full app
+  /// by default. Simple mode passes false; the simple-mode tickets decide
+  /// what it hides. Passed to each [CharacterSetupPage].
+  final bool advancedFeatures;
 
   @override
   State<CampaignCastPage> createState() => _CampaignCastPageState();
@@ -101,7 +109,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
                 repairer: widget.cast.repairer,
                 narrative: _view?.narrative ?? false,
                 title: 'New NPC',
-                attachLabel: 'Add to campaign')));
+                attachLabel: 'Add to campaign',
+                advancedFeatures: widget.advancedFeatures)));
     if (character == null || !mounted) return;
     await _change(() =>
         widget.cast.add(widget.campaignId, character.json['id'] as String));
@@ -119,7 +128,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
                 initial: member.character.json,
                 narrative: _view?.narrative ?? false,
                 title: 'Edit ${member.name}',
-                attachLabel: 'Save character')));
+                attachLabel: 'Save character',
+                advancedFeatures: widget.advancedFeatures)));
     if (saved != null && mounted) await _load();
   }
 

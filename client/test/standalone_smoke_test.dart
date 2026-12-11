@@ -1,11 +1,11 @@
 import 'package:azerpg_client/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/memory_database.dart';
+import 'support/advanced_features.dart';
 
 void main() {
   testWidgets('standalone shell launches without a backend', (tester) async {
-    await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+    await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
     await tester.pumpAndSettle();
 
     expect(find.text('AzeRPG'), findsOneWidget);
@@ -15,7 +15,8 @@ void main() {
   });
 
   testWidgets('home page offers only working destinations', (tester) async {
-    await tester.pumpWidget(AzeRpgApp(localDatabase: MemoryDatabase()));
+    await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
+    await tester.pump();
 
     for (final removed in ['Play', 'Characters', 'Journal', 'Review outline']) {
       expect(find.text(removed), findsNothing);

@@ -16,6 +16,7 @@
 - Persistent sessions, recaps, journal, continuity, and snapshots
 - Private director layer with optional director mode
 - Read-only offline access to saved content
+- Simple mode by default, with every other feature behind Advanced features ([ADR-013](../decisions/ADR-013-simple-mode.md))
 
 ## Explicitly deferred
 

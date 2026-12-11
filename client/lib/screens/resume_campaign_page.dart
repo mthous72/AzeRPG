@@ -52,6 +52,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.textSize,
       this.pickBundle,
       this.saveBundle,
+      this.advancedFeatures = true,
       super.key});
   final CampaignStore campaignStore;
   final TurnStreamClient streamClient;
@@ -105,6 +106,11 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Saves an export; the platform save dialog by default.
   final SaveBundle? saveBundle;
+
+  /// Whether the advanced features are shown (#430, ADR-013). The full app
+  /// by default. Simple mode passes false; the simple-mode tickets decide
+  /// what it hides. Passed to the play screen.
+  final bool advancedFeatures;
 
   @override
   State<ResumeCampaignPage> createState() => _ResumeCampaignPageState();
@@ -400,7 +406,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               models: widget.models,
               keyStore: widget.keyStore,
               textSize: widget.textSize,
-              playOpening: true))));
+              playOpening: true,
+              advancedFeatures: widget.advancedFeatures))));
 }
 
 /// Asks whether to delete a campaign for good. Pops true to delete.

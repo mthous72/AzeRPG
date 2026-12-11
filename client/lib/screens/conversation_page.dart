@@ -56,6 +56,7 @@ class ConversationPage extends StatefulWidget {
       this.keyStore,
       this.textSize,
       this.playOpening = false,
+      this.advancedFeatures = true,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -104,6 +105,11 @@ class ConversationPage extends StatefulWidget {
   /// Whether the screen plays the campaign's opening turn when the campaign
   /// has no turns yet (#325).
   final bool playOpening;
+
+  /// Whether the advanced features are shown (#430, ADR-013). The full app
+  /// by default. Simple mode passes false; the simple-mode tickets decide
+  /// what it hides. Passed to [CampaignCastPage].
+  final bool advancedFeatures;
   @override
   State<ConversationPage> createState() => _ConversationPageState();
 }
@@ -305,8 +311,10 @@ class _ConversationPageState extends State<ConversationPage> {
   /// conditions may be shown.
   Future<void> _openCast(CampaignCastService cast) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) =>
-            CampaignCastPage(campaignId: widget.campaignId, cast: cast)));
+        builder: (_) => CampaignCastPage(
+            campaignId: widget.campaignId,
+            cast: cast,
+            advancedFeatures: widget.advancedFeatures)));
     if (mounted && !_controller.busy) await _controller.reload();
   }
 

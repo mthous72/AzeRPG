@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
@@ -55,6 +56,30 @@ void main() {
     expect(find.byKey(const Key('recap')), findsNothing);
     await openRecap(tester);
     expect(find.text('Recap: Earlier'), findsOneWidget);
+  });
+
+  testWidgets('passes Advanced features on to the play screen (#430)',
+      (tester) async {
+    final storage = MemoryStorage();
+    storage.values['campaign_list'] =
+        '[{"id":"campaign","title":"Saved campaign"}]';
+    await tester.pumpWidget(MaterialApp(
+        home: ResumeCampaignPage(
+      campaignStore: OfflineCampaignApi(),
+      streamClient: RecoveryProvider(offline: true).client,
+      cache: SecureStorageCacheStore(storage),
+      advancedFeatures: false,
+    )));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Saved campaign'));
+    await tester.pumpAndSettle();
+
+    expect(
+        tester
+            .widget<ConversationPage>(find.byType(ConversationPage))
+            .advancedFeatures,
+        isFalse);
   });
 
   testWidgets('a local-mode load failure is not called offline',

@@ -24,6 +24,7 @@ import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
+import 'settings/advanced_features_store.dart';
 import 'settings/default_prompt_settings_store.dart';
 import 'settings/story_text_size_store.dart';
 import 'turn_stream_client.dart';
@@ -76,6 +77,11 @@ class AppServices {
 
   /// The play screen's story text size, one setting of this device (#418).
   late final StoryTextSizeStore storyTextSize = StoryTextSizeStore(database);
+
+  /// Whether the advanced features are shown, one setting of this device
+  /// (#430). The home listens to it.
+  late final AdvancedFeaturesStore advancedFeatures =
+      AdvancedFeaturesStore(database);
 
   /// The campaign list, conversation history and pending turns kept for
   /// offline use, in the database.
@@ -183,8 +189,10 @@ class AppServices {
       ? null
       : OpenRouterCardRepairer(openRouterClient);
 
-  /// Closes the HTTP client when these services created it.
+  /// Closes the HTTP client when these services created it, and releases
+  /// [advancedFeatures], whose only listener is the home, gone by now.
   void close() {
     if (_ownsHttpClient) httpClient.close();
+    advancedFeatures.dispose();
   }
 }
