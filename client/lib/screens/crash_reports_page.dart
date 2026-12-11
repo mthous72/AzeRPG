@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/crash/crash_reports.dart';
 import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
+import 'widgets/messages.dart';
 
 /// The crash reports kept on the device, newest first, to read, copy or
 /// clear. Nothing on this screen sends them anywhere.
@@ -32,8 +34,7 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
   Future<void> _copy(CrashReport report) async {
     await Clipboard.setData(ClipboardData(text: report.text));
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Crash report copied.')));
+    context.showMessage('Crash report copied.');
   }
 
   Future<void> _clear() async {
@@ -76,7 +77,7 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
             'app it happened, never your keys, characters or story. '
             'Nothing is sent: copy a report to share it.'),
         // Separates the intro from the reports when they share one page.
-        SizedBox(height: 16),
+        SizedBox(height: StorybookSpacing.page),
       ],
       right: reports == null
           ? const [Center(child: CircularProgressIndicator())]
@@ -89,12 +90,13 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
                     key: Key('crash-report-$index'),
                     title: Text(report.errorType),
                     subtitle: Text('${report.time} · ${report.kind}'),
-                    childrenPadding: const EdgeInsets.all(12),
+                    childrenPadding:
+                        const EdgeInsets.all(StorybookSpacing.medium),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SelectableText(report.text,
-                          style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 8),
+                          style: Theme.of(context).textTheme.code),
+                      const SizedBox(height: StorybookSpacing.small),
                       TextButton.icon(
                         key: Key('crash-report-copy-$index'),
                         onPressed: () => _copy(report),

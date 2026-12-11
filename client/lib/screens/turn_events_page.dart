@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/crash/turn_events.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
+import 'widgets/messages.dart';
 
 /// The latest turn events kept on the device, newest first, to read, copy
 /// or clear (#310). Nothing on this screen sends them anywhere.
@@ -33,8 +36,7 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
   Future<void> _copy(List<Map<String, Object?>> events) async {
     await Clipboard.setData(ClipboardData(text: turnEventsText(events)));
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Turn events copied.')));
+    context.showMessage('Turn events copied.');
   }
 
   Future<void> _clear() async {
@@ -80,8 +82,9 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
   Widget build(BuildContext context) {
     final events = _events;
     final empty = events == null || events.isEmpty;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Turn events'), actions: [
+    return OpenBook.pages(
+      title: 'Turn events',
+      actions: [
         IconButton(
           key: const Key('turn-events-copy'),
           tooltip: 'Copy turn events',
@@ -94,17 +97,19 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
           onPressed: empty ? null : _clear,
           icon: const Icon(Icons.delete_outline),
         ),
-      ]),
-      body: events == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              const Text(
-                  'AzeRPG keeps a short record of your latest $maxTurnEvents '
-                  'turns and model changes on this device: how each turn '
-                  'ended and which model it asked for, its request ID and '
-                  'timings, never your keys, characters or story. Nothing '
-                  'is sent: copy them to share with a problem report.'),
-              const SizedBox(height: 16),
+      ],
+      left: const [
+        Text('AzeRPG keeps a short record of your latest $maxTurnEvents '
+            'turns and model changes on this device: how each turn '
+            'ended and which model it asked for, its request ID and '
+            'timings, never your keys, characters or story. Nothing '
+            'is sent: copy them to share with a problem report.'),
+        // Separates the intro from the events when they share one page.
+        SizedBox(height: StorybookSpacing.page),
+      ],
+      right: events == null
+          ? const [Center(child: CircularProgressIndicator())]
+          : [
               if (events.isEmpty)
                 const Text('No turn events.', key: Key('turn-events-none')),
               for (final (index, event) in events.indexed)
@@ -113,16 +118,17 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
                     key: Key('turn-event-$index'),
                     title: Text(_title(event)),
                     subtitle: Text(_subtitle(event)),
-                    childrenPadding: const EdgeInsets.all(12),
+                    childrenPadding:
+                        const EdgeInsets.all(StorybookSpacing.medium),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SelectableText(
                           const JsonEncoder.withIndent('  ').convert(event),
-                          style: Theme.of(context).textTheme.bodySmall),
+                          style: Theme.of(context).textTheme.code),
                     ],
                   ),
                 ),
-            ]),
+            ],
     );
   }
 }

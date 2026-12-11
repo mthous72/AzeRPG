@@ -163,8 +163,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         if (!mounted) return;
         _editor.suggest(suggestions);
         if (suggestions.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('No fixes to suggest.')));
+          context.showMessage('No fixes to suggest.');
         }
       },
       'Could not suggest fixes',

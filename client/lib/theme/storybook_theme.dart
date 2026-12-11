@@ -9,6 +9,27 @@ abstract final class StorybookFonts {
 
   /// Body text and controls.
   static const body = 'Spectral';
+
+  /// Copyable diagnostic text (crash reports, turn events): the platform's
+  /// monospace face. Not bundled; Windows has no "monospace" alias, so the
+  /// fallbacks name its faces.
+  static const mono = 'monospace';
+  static const monoFallback = <String>[
+    'Consolas',
+    'Courier New',
+    'DejaVu Sans Mono',
+    'Noto Sans Mono',
+  ];
+}
+
+/// The storybook's extra text styles.
+extension StorybookTextStyles on TextTheme {
+  /// Copyable diagnostic text in a monospace face, at the size of
+  /// [TextTheme.bodySmall].
+  TextStyle? get code => bodySmall?.copyWith(
+        fontFamily: StorybookFonts.mono,
+        fontFamilyFallback: StorybookFonts.monoFallback,
+      );
 }
 
 /// Page margins and gaps, in logical pixels. They match the values the
@@ -64,52 +85,77 @@ ThemeData storybookTheme() => _theme(storybookColors, _dayArt);
 /// The storybook look at night: dark leather and dim parchment.
 ThemeData candlelightTheme() => _theme(candlelightColors, _candlelightArt);
 
-ThemeData _theme(ColorScheme colors, StorybookArt art) => ThemeData(
-      useMaterial3: true,
-      colorScheme: colors,
-      fontFamily: StorybookFonts.body,
-      textTheme: _headings,
-      // Dialogs and sheets are parchment slips laid on the book (#335).
-      dialogTheme: DialogThemeData(
-        backgroundColor: colors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(StorybookRadii.medium),
-          side: BorderSide(color: colors.outlineVariant),
-        ),
+ThemeData _theme(ColorScheme colors, StorybookArt art) {
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: colors,
+    fontFamily: StorybookFonts.body,
+    textTheme: _headings,
+    // Dialogs and sheets are parchment slips laid on the book (#335).
+    dialogTheme: DialogThemeData(
+      backgroundColor: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(StorybookRadii.medium),
+        side: BorderSide(color: colors.outlineVariant),
       ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: StorybookRadii.medium),
-          side: BorderSide(color: colors.outlineVariant),
-        ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: StorybookRadii.medium),
+        side: BorderSide(color: colors.outlineVariant),
       ),
-      // Fields are inked boxes on the page (#340). Colours come from the
-      // scheme: outline, primary when focused, error.
-      inputDecorationTheme: const InputDecorationThemeData(
-        border: OutlineInputBorder(
+    ),
+    // Fields are inked boxes on the page (#340). Colours come from the
+    // scheme: outline, primary when focused, error.
+    inputDecorationTheme: const InputDecorationThemeData(
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.all(StorybookRadii.small),
+      ),
+      alignLabelWithHint: true,
+    ),
+    // Segmented choices and chips are boxes like the fields (#340), not
+    // pills. Colours come from the scheme.
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(StorybookRadii.small),
         ),
-        alignLabelWithHint: true,
+        side: BorderSide(color: colors.outline),
       ),
-      // Segmented choices and chips are boxes like the fields (#340), not
-      // pills. Colours come from the scheme.
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: SegmentedButton.styleFrom(
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(StorybookRadii.small),
-          ),
-          side: BorderSide(color: colors.outline),
-        ),
+    ),
+    chipTheme: ChipThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(StorybookRadii.small),
+        side: BorderSide(color: colors.outlineVariant),
       ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(StorybookRadii.small),
-          side: BorderSide(color: colors.outlineVariant),
-        ),
+    ),
+    extensions: [art],
+  );
+  // Snack bars and banners are parchment notes laid on the page (#340).
+  // The text style is complete so the note keeps the body font.
+  return base.copyWith(
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: colors.surfaceContainerHighest,
+      contentTextStyle: base.textTheme.bodyMedium!.copyWith(
+        color: colors.onSurface,
       ),
-      extensions: [art],
-    );
+      actionTextColor: colors.primary,
+      disabledActionTextColor: colors.onSurfaceVariant,
+      closeIconColor: colors.onSurfaceVariant,
+      behavior: SnackBarBehavior.floating,
+      insetPadding: StorybookSpacing.pageMargin,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(StorybookRadii.medium),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+    ),
+    bannerTheme: MaterialBannerThemeData(
+      backgroundColor: colors.surfaceContainerHighest,
+      dividerColor: colors.outlineVariant,
+    ),
+  );
+}
 
 const _heading = TextStyle(fontFamily: StorybookFonts.heading);
 
