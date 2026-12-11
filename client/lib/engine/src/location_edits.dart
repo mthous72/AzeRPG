@@ -460,11 +460,12 @@ LocationEdit removeLocation(
 }
 
 /// [outline] with every scene at the place [fromId] moved to [toId], or
-/// the same object when no scene is there. Its version is kept.
+/// to no place when [toId] is null (the place was removed), or the same
+/// object when no scene is there. Its version is kept.
 OutlineDraft outlineWithPlaceMoved(
   OutlineDraft outline,
   String fromId,
-  String toId,
+  String? toId,
 ) {
   final scenes = outline.json['scenes'] as List;
   if (!scenes.any((scene) => (scene as Map)['location_id'] == fromId)) {

@@ -2,12 +2,26 @@
 library;
 
 import 'errors.dart';
+import 'locations.dart';
 import 'models.dart';
 import 'schema.dart';
 
+/// An outline as a provider wrote it, and the place each scene is set at
+/// (#352).
+class GeneratedOutline {
+  const GeneratedOutline(this.draft, {this.scenePlaces = const {}});
+
+  final OutlineDraft draft;
+
+  /// The place each scene is set at, by scene ID: a location proposal's
+  /// `updates` with only `name`, `kind`, `building_type` and `description`.
+  /// A scene with no entry has no place.
+  final Map<String, Map<String, dynamic>> scenePlaces;
+}
+
 /// Something that can write an outline for a request.
 abstract interface class OutlineProvider {
-  Future<OutlineDraft> generate(String prompt, OutlineRequest request);
+  Future<GeneratedOutline> generate(String prompt, OutlineRequest request);
 }
 
 class OutlineGenerator {
@@ -15,12 +29,15 @@ class OutlineGenerator {
 
   final OutlineProvider provider;
 
-  /// An outline for [campaign]. Throws an [InvalidInputError] when the
-  /// provider answers for another campaign or another request.
-  Future<OutlineDraft> generate(
+  /// An outline for [campaign], and the places of its scenes. Throws an
+  /// [InvalidInputError] when the provider answers for another campaign or
+  /// another request.
+  Future<GeneratedOutline> generate(
       Campaign campaign, OutlineRequest request) async {
     final asked = request.copyWith({'campaign_id': campaign.id});
-    final draft = await provider.generate(buildPrompt(campaign, asked), asked);
+    final generated =
+        await provider.generate(buildPrompt(campaign, asked), asked);
+    final draft = generated.draft;
     if (draft.campaignId != campaign.id) {
       throw const InvalidInputError(
           'outline provider returned the wrong campaign id');
@@ -29,7 +46,7 @@ class OutlineGenerator {
       throw const InvalidInputError(
           'outline provider returned mismatched request metadata');
     }
-    return draft;
+    return generated;
   }
 
   static String buildPrompt(Campaign campaign, OutlineRequest request) {
@@ -51,16 +68,37 @@ class OutlineGenerator {
   }
 }
 
+/// The generic places the template outline's scenes are set at, in turn.
+const List<({String name, String kind})> _templatePlaces = [
+  (name: 'The crossroads', kind: LocationKind.wilderness),
+  (name: 'The market square', kind: LocationKind.other),
+  (name: 'The old mill', kind: LocationKind.building),
+  (name: 'The watchtower', kind: LocationKind.building),
+  (name: 'The river ford', kind: LocationKind.wilderness),
+  (name: 'The ruined chapel', kind: LocationKind.building),
+  (name: 'The forest edge', kind: LocationKind.wilderness),
+  (name: 'The harbour', kind: LocationKind.settlement),
+];
+
 /// Writes the same template outline for every request. It needs no model,
-/// so it works offline.
+/// so it works offline. Its scenes are set at generic places, in turn.
 class DeterministicOutlineProvider implements OutlineProvider {
   const DeterministicOutlineProvider({this.env = const EngineEnv()});
 
   final EngineEnv env;
 
   @override
-  Future<OutlineDraft> generate(String prompt, OutlineRequest request) async =>
-      build(request);
+  Future<GeneratedOutline> generate(
+      String prompt, OutlineRequest request) async {
+    final draft = build(request);
+    return GeneratedOutline(draft, scenePlaces: {
+      for (final (i, scene) in draft.scenes.indexed)
+        scene.id: {
+          'name': _templatePlaces[i % _templatePlaces.length].name,
+          'kind': _templatePlaces[i % _templatePlaces.length].kind,
+        },
+    });
+  }
 
   /// The template outline for [request], which must name its campaign.
   OutlineDraft build(OutlineRequest request) {

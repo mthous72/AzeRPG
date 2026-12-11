@@ -201,6 +201,7 @@ class DeviceTurnEngine {
             currentPlace: currentPlaceText(places, current),
             knownPlaces: knownPlacesText(places, focusId: focus),
             hiddenPlaces: hiddenPlacesText(places, focusId: focus),
+            scenePlace: scenePlaceText(places, position?.scene.locationId),
             continuity: true,
             narrative: narrative,
             relationship: relationship,

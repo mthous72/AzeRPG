@@ -276,11 +276,11 @@ Future<Object?> runCase(String op, Object? input, EngineEnv env) async {
       return OutlineGenerator.buildPrompt(
           _campaign(data, env), OutlineRequest.validate(data['request'], env));
     case 'outline.generate':
-      final draft =
+      final generated =
           await OutlineGenerator(DeterministicOutlineProvider(env: env))
               .generate(_campaign(data, env),
                   OutlineRequest.validate(data['request'], env));
-      return draft.json;
+      return generated.draft.json;
     case 'outline.with_change':
       return OutlineDraft.validate(data['draft'], env)
           .withChange(

@@ -677,6 +677,15 @@ void main() {
         isTrue,
       );
     });
+
+    test('a removed place leaves its scenes with no place (#352)', () {
+      final moved = outlineWithPlaceMoved(outline(), id(1), null);
+      expect(
+        [for (final scene in moved.scenes) scene.locationId],
+        [null, id(2), null],
+      );
+      expect(moved.version, 1);
+    });
   });
 }
 

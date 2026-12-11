@@ -46,7 +46,8 @@ The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `Mechani
 validates what it reads. An outline holds its acts, scenes and beats, and each version is a row,
 so the outline's history is kept. The latest version whose `review_status` is `accepted` is the
 one the campaign is played by, and it records where the campaign is: the beat whose status is
-`active`, which its scene names in `active_beat_id`.
+`active`, which its scene names in `active_beat_id`. A scene's `location_id` names the place the
+outline sets it at (#352), or is null; an ID that names no stored place reads as no place.
 
 A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `WorldFact` models in
 `record`, with its `kind` (`memory`, `relationship` or `world_fact`) and the character it belongs

@@ -42,7 +42,11 @@ class OutlineException implements Exception {
 
 /// A campaign's outlines, as the review screen needs them.
 class CampaignOutlines {
-  const CampaignOutlines({this.latest, this.approvedVersion});
+  const CampaignOutlines({
+    this.latest,
+    this.approvedVersion,
+    this.places = const [],
+  });
 
   /// The newest outline version, or null when the campaign has none.
   final OutlineDraft? latest;
@@ -50,6 +54,11 @@ class CampaignOutlines {
   /// The version the campaign is played by, or null when the player has
   /// accepted none.
   final int? approvedVersion;
+
+  /// Every place of the campaign that can be read, hidden ones included,
+  /// so the screen can name each scene's place (#352). The screen decides
+  /// which to show by director mode.
+  final List<Location> places;
 }
 
 /// Generates a campaign's outlines on this device and keeps them in the
@@ -81,6 +90,9 @@ class OutlineService {
   /// Recorded as the reason for an edit to a beat.
   static const beatEditedReason = 'Beat edited by the player.';
 
+  /// Recorded as the reason for a change to a scene's place.
+  static const scenePlaceChangedReason = 'Scene place changed by the player.';
+
   /// Recorded as the reasons for the changes to an outline's shape.
   static const beatSplitReason = 'Beat split by the player.';
   static const beatReplacedReason = 'Beat replaced by the player.';
@@ -102,6 +114,13 @@ class OutlineService {
   /// counts and `constraints`) and saves it as the campaign's next outline
   /// version, a draft for the player to review.
   ///
+  /// Each scene is set at the place its provider names (#352): a stored
+  /// place with that name or alias, or else a new place from play, hidden
+  /// from the player until play reveals it. The new places are saved with
+  /// the outline, in one transaction. A scene whose place cannot be used
+  /// has none. In direct mode the model is told the campaign's places, so
+  /// it can reuse them.
+  ///
   /// Throws an [OutlineException] and saves nothing when the campaign
   /// cannot be read, the parameters are not acceptable, the model cannot
   /// be reached, or its reply is not a usable outline
@@ -118,32 +137,54 @@ class OutlineService {
           'Check the outline brief and sizes, then try again.',
           code: OutlineException.requestInvalid);
     }
-    final OutlineDraft generated;
+    final stored = await _readPlaces(campaignId);
+    LocationMap? map;
+    try {
+      map = LocationMap(stored);
+    } on LocationMapError {
+      map = null;
+    }
+    final GeneratedOutline generated;
     try {
       final row = await _database.get('campaigns', campaignId);
       final relationship = campaignTypeOf(row) == CampaignType.relationship;
       final limits = contentLimitsText(campaignContentLimits(row));
-      generated =
-          await OutlineGenerator(_provider(campaign, relationship, limits))
-              .generate(campaign, request);
+      generated = await OutlineGenerator(
+              _provider(campaign, relationship, limits, outlinePlacesText(map)))
+          .generate(campaign, request);
     } on OutlineReplyError catch (error) {
       throw OutlineException(error.message, code: error.code);
     } on OpenRouterException catch (error) {
       throw OutlineException(error.message,
           code: error.code, httpStatus: error.httpStatus);
     }
+    final scenes = generated.draft.scenes;
+    final placed = applyOutlinePlaces(
+      [for (final scene in scenes) generated.scenePlaces[scene.id]],
+      existing: stored,
+      env: env,
+    );
     final latest = await _state.latestOutline(campaignId);
-    final draft = generated.withChange(
+    final changed = generated.draft.withChange(
       source: 'user',
       reason: generatedReason,
       changes: {
         'version': (latest?.version ?? 0) + 1,
         'previous_version': latest?.version,
         'change_history': const <Object?>[],
+        'scenes': [
+          for (final (i, scene) in scenes.indexed)
+            {...scene.json, 'location_id': placed.placeIds[i]},
+        ],
       },
       env: env,
     );
-    await _state.saveOutline(draft);
+    // A copy alone does not check its changes.
+    final draft = OutlineDraft.validate(changed.json, env);
+    await _database.applyChanges(LocalChanges(rows: [
+      EngineStateStore.outlineRow(draft),
+      for (final place in placed.rows) LocationRows.of(campaignId, place),
+    ]));
     return draft;
   }
 
@@ -163,7 +204,65 @@ class OutlineService {
     return CampaignOutlines(
       latest: versions.isEmpty ? null : versions.last,
       approvedVersion: approved,
+      places: await _readPlaces(campaignId),
     );
+  }
+
+  /// Sets the place of scene [sceneId] in outline [version] of
+  /// [campaignId] to [placeId], or to no place when null, and saves the
+  /// same version with the change in its history (as [editBeat] does).
+  ///
+  /// Throws an [OutlineException]: [OutlineException.outlineNotFound] when
+  /// the outline or scene is gone, or [OutlineException.requestInvalid]
+  /// when [placeId] names no stored place.
+  Future<OutlineDraft> setScenePlace(
+      String campaignId, int version, String sceneId, String? placeId) async {
+    final draft = await _version(campaignId, version);
+    if (!draft.scenes.any((scene) => scene.id == sceneId)) {
+      throw const OutlineException(_gone,
+          code: OutlineException.outlineNotFound);
+    }
+    if (placeId != null &&
+        !(await _readPlaces(campaignId)).any((place) => place.id == placeId)) {
+      throw const OutlineException('That place is no longer on the map.',
+          code: OutlineException.requestInvalid);
+    }
+    final OutlineDraft changed;
+    try {
+      changed = OutlineDraft.validate(
+          draft
+              .withChange(
+                source: 'user',
+                reason: scenePlaceChangedReason,
+                changes: {
+                  'scenes': [
+                    for (final scene in draft.scenes)
+                      scene.id == sceneId
+                          ? {...scene.json, 'location_id': placeId}
+                          : scene.json,
+                  ],
+                },
+                env: env,
+              )
+              .json,
+          env);
+    } on EngineValueError {
+      throw const OutlineException('That place is no longer on the map.',
+          code: OutlineException.requestInvalid);
+    }
+    await _state.saveOutline(changed);
+    return changed;
+  }
+
+  /// The campaign's places that can be read, or none when they cannot.
+  Future<List<Location>> _readPlaces(String campaignId) async {
+    try {
+      return await _state.locations(campaignId);
+    } on EngineValueError {
+      return const [];
+    } on TypeError {
+      return const [];
+    }
   }
 
   /// Changes the title and player summary of beat [beatId] in outline
@@ -415,9 +514,10 @@ class OutlineService {
   static const _unreadable = "This campaign's saved data could not be read.";
 
   /// [contentLimits] (see `contentLimitsText`) goes in the outline
-  /// prompt's safety part.
-  OutlineProvider _provider(
-      Campaign campaign, bool relationship, String contentLimits) {
+  /// prompt's safety part, and [places] (see `outlinePlacesText`) before
+  /// it. Only a model is told them.
+  OutlineProvider _provider(Campaign campaign, bool relationship,
+      String contentLimits, String places) {
     if (mode != ProviderMode.direct) {
       return relationship
           ? RelationshipOutlineProvider(env: env)
@@ -448,7 +548,9 @@ class OutlineService {
           {
             'role': 'system',
             'content': outlineSystemPrompt(campaign,
-                relationship: relationship, contentLimits: contentLimits),
+                relationship: relationship,
+                contentLimits: contentLimits,
+                places: places),
           },
           {'role': 'user', 'content': prompt},
         ],

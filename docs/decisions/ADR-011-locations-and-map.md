@@ -140,8 +140,16 @@ coordinates.
   the change does not fit the map.
 - A turn that changes a place from another source keeps that source, so a snapshot restore does
   not undo a reveal, a visit or an alias it added.
-- `Scene.location_id` is not yet checked against a campaign's locations. Outline scenes name their
-  places in #352.
+- Outline scenes name their places (#352). When an outline is generated, each scene's place is
+  matched by name or alias to a stored place, visible or hidden, which is left unchanged.
+  Otherwise a new place is made with source `play`, no `source_turn_id`, `director` visibility
+  and `heard_of` discovery, and saved in the outline's transaction. It stays off the player's map
+  until a turn reveals it or moves there. Because it is from play with no turn, a restore removes
+  it exactly when it removes the outline version that made it.
+- `Scene.location_id` is not checked against a campaign's locations, in the outline or in bundle
+  validation. A scene whose `location_id` names no stored place reads as having no place.
+- Removing a place clears it from the scenes of the latest outline and the outline in play.
+  Older outline versions are left as they are.
 
 ## Follow-up work
 

@@ -321,6 +321,161 @@ void main() {
       expect((await state.outlines(campaignId)).single.json, draft.json);
     });
 
+    group('a scene\'s place (#352)', () {
+      Location stored(String name, {bool visible = true}) => Location.validate({
+            'name': name,
+            'source': LocationSource.player,
+            'visibility': visible ? 'player' : 'director',
+          });
+
+      /// The one-scene outline with its scene at [place], or none.
+      Future<Scene> seed({Location? place, String? locationId}) async {
+        final draft = await service.generate(campaignId, parameters);
+        // The template place generating made is not needed here.
+        database.tables[EngineTables.locations]?.clear();
+        if (place != null) await state.saveLocation(campaignId, place);
+        final scene = draft.scenes.single;
+        await state.saveOutline(OutlineDraft.validate({
+          ...draft.json,
+          'scenes': [
+            {...scene.json, 'location_id': locationId ?? place?.id},
+          ],
+        }));
+        return scene;
+      }
+
+      String placeLine(WidgetTester tester, Scene scene) {
+        final row = find.byKey(Key('scene-place-${scene.id}'));
+        return [
+          for (final text in tester.widgetList<Text>(
+              find.descendant(of: row, matching: find.byType(Text))))
+            text.data!,
+        ].join();
+      }
+
+      Future<void> pick(WidgetTester tester, Scene scene, String choice) async {
+        await tester.tap(find.byKey(Key('scene-place-edit-${scene.id}')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('scene-place-choice-$choice')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('scene-place-save')));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('a known place is named', (tester) async {
+        final scene = await seed(place: stored('Saltmarsh'));
+        await open(tester);
+
+        expect(placeLine(tester, scene), 'Place: Saltmarsh');
+        expect(
+            find.byTooltip('Change place of ${scene.title}'), findsOneWidget);
+      });
+
+      testWidgets('a hidden place is named only in director mode',
+          (tester) async {
+        final scene = await seed(place: stored('Vault', visible: false));
+        await open(tester);
+
+        expect(placeLine(tester, scene), 'Place: not found yet');
+        expect(find.textContaining('Vault'), findsNothing);
+
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+
+        expect(placeLine(tester, scene), '${DirectorOnly.label}: Place: Vault');
+      });
+
+      testWidgets('no place, or one no longer stored, is none', (tester) async {
+        final scene = await seed(locationId: 'gone');
+        await open(tester);
+
+        expect(placeLine(tester, scene), 'Place: none');
+      });
+
+      testWidgets('another known place can be chosen, then no place',
+          (tester) async {
+        final mill = stored('The Mill');
+        final scene = await seed(place: stored('Saltmarsh'));
+        await state.saveLocation(campaignId, mill);
+        await open(tester);
+
+        await pick(tester, scene, mill.id);
+
+        expect(placeLine(tester, scene), 'Place: The Mill');
+        var saved = (await state.outlines(campaignId)).single;
+        expect(saved.scenes.single.locationId, mill.id);
+        expect(saved.version, 1);
+        expect(saved.changeHistory.last.reason,
+            OutlineService.scenePlaceChangedReason);
+
+        await pick(tester, scene, 'none');
+
+        expect(placeLine(tester, scene), 'Place: none');
+        saved = (await state.outlines(campaignId)).single;
+        expect(saved.scenes.single.locationId, isNull);
+      });
+
+      testWidgets('cancelling the picker changes nothing', (tester) async {
+        final mill = stored('The Mill');
+        final scene = await seed(place: stored('Saltmarsh'));
+        await state.saveLocation(campaignId, mill);
+        final before = (await state.outlines(campaignId)).single.json;
+        await open(tester);
+
+        await tester.tap(find.byKey(Key('scene-place-edit-${scene.id}')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('scene-place-choice-${mill.id}')));
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        expect(placeLine(tester, scene), 'Place: Saltmarsh');
+        expect((await state.outlines(campaignId)).single.json, before);
+      });
+
+      testWidgets('hidden places are offered only in director mode',
+          (tester) async {
+        final vault = stored('Vault', visible: false);
+        final known = stored('Saltmarsh');
+        final scene = await seed(place: known);
+        await state.saveLocation(campaignId, vault);
+        await open(tester);
+
+        await tester.tap(find.byKey(Key('scene-place-edit-${scene.id}')));
+        await tester.pumpAndSettle();
+        expect(
+            find.byKey(const Key('scene-place-choice-none')), findsOneWidget);
+        expect(
+            find.byKey(Key('scene-place-choice-${known.id}')), findsOneWidget);
+        expect(find.byKey(Key('scene-place-choice-${vault.id}')), findsNothing);
+        expect(find.textContaining('Vault'), findsNothing);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        await pick(tester, scene, vault.id);
+
+        expect(placeLine(tester, scene), '${DirectorOnly.label}: Place: Vault');
+        expect(
+            (await state.outlines(campaignId)).single.scenes.single.locationId,
+            vault.id);
+      });
+
+      testWidgets('an offline outline shows a place for every scene',
+          (tester) async {
+        await open(tester);
+
+        await generate(tester);
+
+        final outline = (await state.outlines(campaignId)).single;
+        expect(outline.scenes, hasLength(2));
+        for (final scene in outline.scenes) {
+          expect(scene.locationId, isNotNull);
+          expect(placeLine(tester, scene), 'Place: not found yet');
+        }
+      });
+    });
+
     testWidgets('regenerating makes the next version and keeps the old one',
         (tester) async {
       await service.generate(campaignId, parameters);

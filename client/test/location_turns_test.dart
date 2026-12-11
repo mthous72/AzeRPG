@@ -314,6 +314,42 @@ void main() {
       }
     });
 
+    test('names the active scene\'s planned place only as the engine\'s (#352)',
+        () async {
+      final vault = Location.validate({
+        'name': 'Vault of Ashes',
+        'source': LocationSource.play,
+        'visibility': 'director',
+      });
+      await state.saveLocation(campaignId, vault);
+      final planned =
+          const DeterministicOutlineProvider().build(OutlineRequest.validate({
+        'mode': 'guided',
+        'brief': 'Reach the harbour.',
+        'campaign_id': campaignId,
+        'act_count': 1,
+      }));
+      final placed = OutlineDraft.validate({
+        ...planned.json,
+        'scenes': [
+          for (final scene in planned.json['scenes'] as List)
+            {...scene as Map, 'location_id': vault.id},
+        ],
+      });
+      await state.saveOutline(
+          startOutline(placed, source: 'review', reason: 'Good.')
+              .copyWith({'review_status': OutlineReviewStatus.accepted}));
+
+      await play(direct([reply('Ari waits.')]), 'wait');
+
+      final all = messages();
+      expect(
+          all[0], contains('The outline plans this scene at Vault of Ashes.'));
+      for (final message in all.skip(1)) {
+        expect(message, isNot(contains('Vault')));
+      }
+    });
+
     test('lists a place once a later turn reveals it', () async {
       final provider = direct([
         reply('Ari steps into the tavern.', [anchorPlace, vaultPlace]),
