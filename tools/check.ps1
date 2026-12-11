@@ -25,7 +25,10 @@ not built:
 
 Release builds play through OpenRouter (provider mode `direct`, #323). -ProviderMode offline
 builds the offline test build instead, whose turns are placeholder text; its files are named
-with `-offline`. The Windows integration tests always run in offline mode.
+with `-offline`. A build made without the AZERPG_PROVIDER_MODE define is direct in release and
+offline in debug (#438); this script still passes the define, so -ProviderMode is honoured and
+older refs (such as release/pilot) build as asked. The Windows integration tests are pinned
+to offline mode.
 
 Each build is copied to <BuildRoot>\artifacts with the commit's short hash in its name.
 Earlier builds are kept there, so the previous release is always at hand for a rollback.
@@ -296,7 +299,7 @@ if ($Release -and -not $script:failed) {
                 Add-Result 'Windows installer' 'skip' 0 $why
             }
         }
-        Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows }
+        Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline }
         $buildNumberArg = "--build-number=$BuildNumber"
         # After building a bundle, Flutter runs the SDK's apkanalyzer.bat, which fails when the
         # SDK path contains a space (the default under C:\Users\<First Last>\). Give Flutter the

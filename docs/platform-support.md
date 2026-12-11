@@ -15,10 +15,15 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 
 | Mode | Campaigns and characters | Turns | Platforms |
 | --- | --- | --- | --- |
-| `offline` (default) | Local database | Deterministic placeholder narration, run through the device engine. For tests and development | Android, desktop |
-| `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings**, run through the device engine. Release builds use it | Android, desktop |
+| `offline` | Local database | Deterministic placeholder narration, run through the device engine. Default for debug builds: `flutter run`, `flutter test` and the integration tests | Android, desktop |
+| `direct` | Local database | Streamed from OpenRouter with the key saved in **OpenRouter settings**, run through the device engine. Default for release and profile builds | Android, desktop |
 
-Release builds from `tools/check.ps1 -Release` are `direct` (#323); `-ProviderMode offline` builds
+With no define, the build type decides (#438). Pass `--dart-define=AZERPG_PROVIDER_MODE=offline`
+for an offline release build (what `-ProviderMode offline` does) or `=direct` to play from a
+debug run.
+
+Release builds from `tools/check.ps1 -Release` are `direct`: the script still passes `direct`
+explicitly (#323, #438), so older refs build in direct mode too. `-ProviderMode offline` builds
 an offline test build instead, named with `-offline`. Offline turns never change the story, so
 the play screen says they are placeholder text. In `direct` mode with no key saved, **New
 campaign** asks for the key first (**Connect OpenRouter**), then goes straight on to creation
@@ -765,7 +770,7 @@ The Windows and Linux folders are not kept in the repository. Generate the one y
 
 | Platform | Generate | Build | Output |
 | --- | --- | --- | --- |
-| Windows | `flutter create --org io.github.mthous72 --platforms=windows .`, then `pwsh tool/configure_windows_runner.ps1` | `flutter build windows --release` | `build/windows/x64/runner/Release/` (ship the whole folder) |
+| Windows | `flutter create --org io.github.mthous72 --platforms=windows .`, then `pwsh tool/configure_windows_runner.ps1` | `flutter build windows --release` (plays in direct mode; add `--dart-define=AZERPG_PROVIDER_MODE=offline` for an offline build) | `build/windows/x64/runner/Release/` (ship the whole folder) |
 
 `tool/configure_windows_runner.ps1` names the app "AzeRPG" in the generated runner: the window
 title, and the description and product name Task Manager shows. It also sets the company name
@@ -824,6 +829,9 @@ as two launches of the app, so step 5 checks what survives the process ending:
 cd client
 flutter test integration_test -d windows
 ```
+
+The smoke is a debug build, so it runs in `offline` mode with no define (#438);
+`tools/check.ps1` also passes `--dart-define=AZERPG_PROVIDER_MODE=offline`.
 
 - `first_launch_test.dart` checks the app-support folder is the per-user data folder, writes a
   value to secure storage in the smoke folder and reads it back, reproduces a campaign settings proposal from its

@@ -45,7 +45,7 @@ Pilot builds come from the `release/pilot` branch, not from `main` (#252). It wa
 - **Fixes go to `main` first.** Merge the fix into `main`, then copy it to the branch with `git cherry-pick -x <commit>` on a branch made from `release/pilot`, and open a pull request against `release/pilot`. Run `pwsh tools/check.ps1` there as usual.
 - **Never copy a change that raises `schemaVersion` or the bundle `formatVersion`.** Pilots could not go back to an earlier pilot build without restoring from an export.
 - **Release work for the pilot goes there too:** the application ID and signing (#251), the Windows app identity (#369), and anything the pilot reports.
-- **Build from the branch:** `git fetch origin`, then `pwsh tools/check.ps1 -Release -Ref origin/release/pilot`. Tag each build given to pilots, for example `pilot-1`, so it can be rebuilt and rolled back to.
+- **Build from the branch:** `git fetch origin`, then `pwsh tools/check.ps1 -Release -Ref origin/release/pilot`. Tag each build given to pilots, for example `pilot-1`, so it can be rebuilt and rolled back to. `tools/check.ps1 -Release` passes the provider mode explicitly, so refs from before #438, such as `release/pilot`, still build in direct mode; a bare `flutter build --release` of such a ref would be offline.
 - **When the pilot ends,** the next release comes from `main`, and the branch is deleted.
 
 ## Keeping the previous build

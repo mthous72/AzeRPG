@@ -65,6 +65,13 @@ void main() {
       expect(_services(ProviderMode.direct).cardRepairer, isNotNull);
     });
 
+    test('the configured services are offline under flutter test (#438)', () {
+      final services = AppServices.configured(database: MemoryDatabase());
+      addTearDown(services.close);
+
+      expect(services.mode, ProviderMode.offline);
+    });
+
     test('changes a campaign model only in direct mode (#334)', () {
       expect(
           _services(ProviderMode.offline).campaignModelSettingsService, isNull);

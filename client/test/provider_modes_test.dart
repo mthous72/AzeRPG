@@ -5,6 +5,7 @@ import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 
@@ -17,13 +18,35 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useIsolatedAppStorage();
 
-  test('provider mode parsing defaults to offline', () {
+  test('provider mode parsing: unknown names are offline', () {
     expect(ProviderMode.parse(' Direct '), ProviderMode.direct);
     expect(ProviderMode.parse('offline'), ProviderMode.offline);
     expect(ProviderMode.parse('unknown'), ProviderMode.offline);
     // Every build keeps its campaigns on the device (ADR-010).
     expect(ProviderMode.parse('backend'), ProviderMode.offline);
     expect(ProviderMode.values, [ProviderMode.offline, ProviderMode.direct]);
+  });
+
+  test(
+      'with no define, debug builds are offline and release builds direct '
+      '(#438)', () {
+    expect(ProviderMode.resolve('', debugBuild: true), ProviderMode.offline);
+    expect(ProviderMode.resolve('', debugBuild: false), ProviderMode.direct);
+    expect(ProviderMode.resolve('  ', debugBuild: false), ProviderMode.direct);
+    // The define wins in any build.
+    expect(ProviderMode.resolve('offline', debugBuild: false),
+        ProviderMode.offline);
+    expect(
+        ProviderMode.resolve('direct', debugBuild: true), ProviderMode.direct);
+    // Any other name is offline, as parse reads it (ADR-010).
+    expect(ProviderMode.resolve('backend', debugBuild: false),
+        ProviderMode.offline);
+  });
+
+  test('flutter test runs offline (#438)', () {
+    expect(kDebugMode, isTrue);
+    expect(configuredProviderMode, isEmpty);
+    expect(configuredMode, ProviderMode.offline);
   });
 
   group('direct mode', () {
