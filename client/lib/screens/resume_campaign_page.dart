@@ -18,6 +18,7 @@ import '../services/places/places_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/secure_key_store.dart';
+import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
@@ -48,6 +49,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.modelSettings,
       this.models,
       this.keyStore,
+      this.textSize,
       this.pickBundle,
       this.saveBundle,
       super.key});
@@ -94,6 +96,9 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Passed to the play screen, which checks an OpenRouter key is saved.
   final SecureKeyStore? keyStore;
+
+  /// Passed to the play screen, where the story text size changes (#418).
+  final StoryTextSizeStore? textSize;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -394,6 +399,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               modelSettings: widget.modelSettings,
               models: widget.models,
               keyStore: widget.keyStore,
+              textSize: widget.textSize,
               playOpening: true))));
 }
 

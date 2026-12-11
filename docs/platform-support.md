@@ -427,6 +427,34 @@ relationship records and world facts hidden from the player. Director mode shows
 - It is not part of the campaign. An exported bundle does not carry it, so an imported
   campaign starts with director mode off.
 
+### Story text size
+
+The play screen's **Text size** button, at the start of the input row, opens a small panel to
+make the story text larger or smaller (#418).
+
+- It scales the story text only: the transcript (narration, player turns, the narration being
+  streamed, check results, continuity warnings and the empty-state lines) and the input line.
+  The app bar, the header rows (recap, place, scene, character status, pacing suggestion), the
+  check summaries and `Status:` line under the transcript, the banners and the panel itself
+  keep their size.
+- The sizes are 80, 90, 100, 110, 125, 150, 175 and 200 percent. The panel has **Smaller
+  text**, the size now, **Larger text** and **Reset** (back to 100%). It stays open while the
+  size changes, so the text can be watched as it changes.
+- It stacks with the system text size: at system 200% and story 150%, story text is shown at
+  300%. A non-linear system scale (Android 14 and later) keeps its shape.
+- It is one setting of this device, used by every campaign. It is kept in the local database's
+  settings under `story_text_size`, so it survives a restart
+  (`client/lib/services/settings/story_text_size_store.dart`). It is not part of any campaign:
+  an exported bundle does not carry it, and deleting a campaign keeps it.
+- On desktop, Ctrl + (or Ctrl =, or Ctrl and numpad +) makes the text larger, Ctrl − (or numpad
+  −) smaller, and Ctrl 0 (or numpad 0) resets it. The shortcuts also work while the input line
+  has focus, and type nothing into it. They do nothing while a dialog or another screen is on
+  top of the play screen.
+- Each change is announced to screen readers ("Text size 125%"), also at the smallest or
+  largest size. On Android the panel's size readout is a live region instead, because Android
+  has deprecated announcement events; a hardware-keyboard shortcut with the panel closed is not
+  spoken there.
+
 ### NPC state on the device
 
 The NPC state screen (`client/lib/screens/npc_state_page.dart`) shows what the player may know

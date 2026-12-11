@@ -179,6 +179,7 @@ class CampaignsPage extends StatelessWidget {
         modelSettings: services.campaignModelSettingsService,
         models: services.modelCatalog,
         keyStore: services.keyStore,
+        textSize: services.storyTextSize,
         playOpening: true,
       ),
     ));
@@ -214,6 +215,7 @@ class CampaignsPage extends StatelessWidget {
         modelSettings: services.campaignModelSettingsService,
         models: services.modelCatalog,
         keyStore: services.keyStore,
+        textSize: services.storyTextSize,
       ),
     ));
   }

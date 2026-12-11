@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
@@ -14,6 +19,7 @@ import '../services/outlines/outline_service.dart';
 import '../services/places/places_service.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
+import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import 'campaign_cast_page.dart';
 import 'journal_page.dart';
@@ -24,6 +30,7 @@ import 'places_page.dart';
 import 'widgets/campaign_model_dialog.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/play_style_choice.dart';
+import 'widgets/story_text_size.dart';
 
 export '../services/conversation/conversation_cache.dart'
     show ConversationMessage;
@@ -46,6 +53,7 @@ class ConversationPage extends StatefulWidget {
       this.modelSettings,
       this.models,
       this.keyStore,
+      this.textSize,
       this.playOpening = false,
       super.key});
   final String campaignId;
@@ -88,6 +96,10 @@ class ConversationPage extends StatefulWidget {
   /// one is saved before play (#323). Null skips the check.
   final SecureKeyStore? keyStore;
 
+  /// Where the story text size is saved (#418). Null hides the Text size
+  /// button and the shortcuts, and the story text stays at the system size.
+  final StoryTextSizeStore? textSize;
+
   /// Whether the screen plays the campaign's opening turn when the campaign
   /// has no turns yet (#325).
   final bool playOpening;
@@ -110,11 +122,85 @@ class _ConversationPageState extends State<ConversationPage> {
 
   bool get _direct => widget.streamClient.mode == ProviderMode.direct;
 
+  /// The story text size, in percent of the system size (#418).
+  int _textPercent = StoryTextSize.standard;
+
+  /// Whether the player changed the size: a change made before the saved
+  /// size loads wins over it.
+  bool _textSizeChanged = false;
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_recheckAfterFailure);
     _start();
+    if (widget.textSize case final store?) {
+      HardwareKeyboard.instance.addHandler(_handleKey);
+      store.load().then((percent) {
+        if (mounted && !_textSizeChanged) {
+          setState(() => _textPercent = percent);
+        }
+        // Unreadable: keep the system size.
+      }, onError: (Object _) {});
+    }
+  }
+
+  /// Shows the story text at [percent], saves it and says it. A failed
+  /// save keeps the size for this session and shows nothing: it is a
+  /// display preference.
+  void _setTextSize(int percent) {
+    _textSizeChanged = true;
+    if (percent != _textPercent) {
+      setState(() => _textPercent = percent);
+      unawaited(
+          widget.textSize!.save(percent).then((_) {}, onError: (Object _) {}));
+    }
+    _announceTextSize();
+  }
+
+  /// Says the size, also at a limit, so a key press is never silent. On
+  /// Android the panel's readout is a live region instead: Android has
+  /// deprecated announcement events.
+  void _announceTextSize() {
+    if (defaultTargetPlatform == TargetPlatform.android) return;
+    unawaited(SemanticsService.sendAnnouncement(View.of(context),
+        'Text size $_textPercent%', Directionality.of(context)));
+  }
+
+  /// Ctrl + / Ctrl = larger, Ctrl - smaller, Ctrl 0 reset (#418), while this
+  /// page is the current route. A handler on the keyboard, not a Shortcuts
+  /// widget, as in OpenBook: it also sees keys when the input line has focus
+  /// or when nothing on the page has focus. A dialog or page on top makes the
+  /// route not current, so the keys do nothing under it. Key repeats are
+  /// ignored, so holding the keys changes one step.
+  bool _handleKey(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (!keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return false;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    final key = event.logicalKey;
+    final int? percent;
+    if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.add ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      percent = StoryTextSize.larger(_textPercent);
+    } else if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      percent = StoryTextSize.smaller(_textPercent);
+    } else if (key == LogicalKeyboardKey.digit0 ||
+        key == LogicalKeyboardKey.numpad0) {
+      percent = StoryTextSize.standard;
+    } else {
+      percent = null;
+    }
+    if (percent == null) return false;
+    _setTextSize(percent);
+    return true;
   }
 
   /// Loads the history and checks for a key, then plays the opening when
@@ -165,6 +251,9 @@ class _ConversationPageState extends State<ConversationPage> {
 
   @override
   void dispose() {
+    if (widget.textSize != null) {
+      HardwareKeyboard.instance.removeHandler(_handleKey);
+    }
     _controller.removeListener(_recheckAfterFailure);
     _controller.dispose();
     _input.dispose();
@@ -408,7 +497,12 @@ class _ConversationPageState extends State<ConversationPage> {
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(notice, key: const Key('recap-notice'))),
-              Expanded(child: _MessageList(controller: controller)),
+              // Always wrapped, also at 100%, so the tree keeps its shape
+              // and the list its scroll position (#418).
+              Expanded(
+                  child: StoryTextScale(
+                      percent: _textPercent,
+                      child: _MessageList(controller: controller))),
               for (final outcome in controller.stateOutcomes) Text(outcome),
               Text(
                   'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
@@ -422,7 +516,12 @@ class _ConversationPageState extends State<ConversationPage> {
               _Composer(
                   input: _input,
                   enabled: controller.canSend && _connected != false,
-                  onSend: _send),
+                  onSend: _send,
+                  textPercent: _textPercent,
+                  textSizeButton: widget.textSize == null
+                      ? null
+                      : StoryTextSizeButton(
+                          percent: _textPercent, onChanged: _setTextSize)),
             ]),
           );
         },
@@ -697,30 +796,45 @@ class _TurnErrorBanner extends StatelessWidget {
       ]);
 }
 
-/// The action field and Send button.
+/// The action field and Send button, with the Text size button first when
+/// there is one. Only the field is at the story text size (#418): the
+/// buttons, and the panel the Text size button opens, are not.
 class _Composer extends StatelessWidget {
   const _Composer(
-      {required this.input, required this.enabled, required this.onSend});
+      {required this.input,
+      required this.enabled,
+      required this.onSend,
+      required this.textPercent,
+      this.textSizeButton});
 
   final TextEditingController input;
   final bool enabled;
   final VoidCallback onSend;
+  final int textPercent;
+  final Widget? textSizeButton;
 
   @override
   Widget build(BuildContext context) => SafeArea(
       child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
+            if (textSizeButton case final button?) ...[
+              button,
+              const SizedBox(width: 8),
+            ],
             Expanded(
-                child: TextField(
-                    controller: input,
-                    enabled: enabled,
-                    minLines: 1,
-                    maxLines: 4,
-                    onSubmitted: (_) => onSend(),
-                    decoration: const InputDecoration(
-                        hintText: 'Describe an action or dialogue',
-                        border: OutlineInputBorder()))),
+                child: StoryTextScale(
+              percent: textPercent,
+              child: TextField(
+                  controller: input,
+                  enabled: enabled,
+                  minLines: 1,
+                  maxLines: 4,
+                  onSubmitted: (_) => onSend(),
+                  decoration: const InputDecoration(
+                      hintText: 'Describe an action or dialogue',
+                      border: OutlineInputBorder())),
+            )),
             const SizedBox(width: 8),
             IconButton.filled(
                 onPressed: enabled ? onSend : null,
