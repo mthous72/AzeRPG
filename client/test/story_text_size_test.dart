@@ -465,9 +465,14 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key,
   await tester.pumpAndSettle();
 }
 
-/// The size a 14 px font in [finder]'s text is shown at.
-double _scaleOf(WidgetTester tester, Finder finder) =>
-    tester.renderObject<RenderParagraph>(finder).textScaler.scale(14);
+/// The size a 14 px font in [finder]'s text is shown at. The paragraph is
+/// read from the text's [RichText]: in a selectable area (#461) the text's
+/// own render object is the mouse region around it.
+double _scaleOf(WidgetTester tester, Finder finder) => tester
+    .renderObject<RenderParagraph>(
+        find.descendant(of: finder, matching: find.byType(RichText)))
+    .textScaler
+    .scale(14);
 
 /// The size a 16 px font in the input line is shown at.
 double _inputScale(WidgetTester tester) =>

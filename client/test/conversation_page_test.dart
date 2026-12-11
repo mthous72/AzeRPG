@@ -4,6 +4,7 @@ import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/current_scene.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_recap.dart';
@@ -88,6 +89,64 @@ class _PaidThenFailingProvider extends FakeTurnProvider {
 }
 
 void main() {
+  group('selecting text (#461)', () {
+    Future<void> showTurns(WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: FakeTurnProvider(turns: [
+            TurnRecord(
+                id: 't1',
+                playerInput: 'read the letter',
+                narration: 'Trust him only after he says the word "harbour."'),
+          ]).client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('narration and the player\'s actions are selectable',
+        (tester) async {
+      await showTurns(tester);
+      for (final text in [
+        'read the letter',
+        'Trust him only after he says the word "harbour."',
+      ]) {
+        expect(
+            find.ancestor(
+                of: find.text(text), matching: find.byType(SelectionArea)),
+            findsOneWidget);
+      }
+    });
+
+    testWidgets('a long press selects, and Copy copies the conversation',
+        (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await showTurns(tester);
+
+      await tester.longPress(
+          find.text('Trust him only after he says the word "harbour."'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+
+      expect(copied, contains('read the letter'));
+      expect(copied, contains('says the word "harbour."'));
+    });
+  });
+
   testWidgets('shows the session cost, counting what a failed turn used',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
