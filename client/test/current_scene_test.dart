@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/recap.dart';
 
 const campaignId = 'c';
 
@@ -268,6 +269,9 @@ void main() {
       await open(tester, FakeTurnProvider(recap: 'Recap: So far.'));
 
       expect(find.byKey(const Key('current-scene')), findsNothing);
+      // The recap is not inline: it is in the fly-out (#419).
+      expect(find.byKey(const Key('recap')), findsNothing);
+      await openRecap(tester);
       expect(find.text('Recap: So far.'), findsOneWidget);
     });
 
@@ -289,8 +293,9 @@ void main() {
       await open(tester, _SceneFailingProvider());
 
       expect(find.byKey(const Key('current-scene')), findsNothing);
-      expect(find.text('Recap: So far.'), findsOneWidget);
       expect(find.text('Status: ready'), findsOneWidget);
+      await openRecap(tester);
+      expect(find.text('Recap: So far.'), findsOneWidget);
     });
   });
 
@@ -342,8 +347,9 @@ void main() {
       await open(tester, _PlaceFailingProvider());
 
       expect(find.byKey(const Key('current-place')), findsNothing);
-      expect(find.text('Recap: So far.'), findsOneWidget);
       expect(find.text('Status: ready'), findsOneWidget);
+      await openRecap(tester);
+      expect(find.text('Recap: So far.'), findsOneWidget);
     });
 
     testWidgets('a played turn updates the place', (tester) async {
