@@ -9,6 +9,7 @@ import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/sse_parser.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -219,5 +220,71 @@ void main() {
     expect(find.byKey(const Key('startup-error')), findsOneWidget);
     await tester.tap(find.text('Try again'));
     expect(retried, isTrue);
+  });
+
+  // The startup error screen on the open book (#340). No database is opened.
+  group('book', () {
+    const page0 = Key('open-book-page-0');
+
+    void sizeView(WidgetTester tester, Size size, {double? textScale}) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      if (textScale != null) {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      }
+    }
+
+    testWidgets('spread: the message on the left page, no ribbon',
+        (tester) async {
+      sizeView(tester, const Size(1280, 800));
+      var retried = false;
+      await tester.pumpWidget(StartupErrorApp(onRetry: () async {
+        retried = true;
+      }));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.descendant(
+              of: find.byKey(page0),
+              matching: find.byKey(const Key('startup-error'))),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(page0), matching: find.text('Try again')),
+          findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('AzeRPG'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('startup-error')), findsOneWidget);
+      expect(retried, isFalse);
+    });
+
+    testWidgets('phone: the longer message fits at large text', (tester) async {
+      sizeView(tester, const Size(412, 915), textScale: 2);
+      var retried = false;
+      await tester.pumpWidget(StartupErrorApp(
+          newerData: true,
+          onRetry: () async {
+            retried = true;
+          }));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(find.text('Try again'), 200,
+          maxScrolls: 100,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(page0), matching: find.byType(Scrollable))
+              .first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Try again'));
+      expect(retried, isTrue);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

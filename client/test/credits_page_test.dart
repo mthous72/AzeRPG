@@ -1,0 +1,187 @@
+// Credits and licenses on the open book (#371, #340): every package in
+// LicenseRegistry is listed, as Flutter's license page listed it, and each
+// opens its licence text. No database is opened.
+import 'package:azerpg_client/screens/credits_page.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _page0 = Key('open-book-page-0');
+const _page1 = Key('open-book-page-1');
+
+const _legalese = 'Fonts and artwork: see their licenses below.';
+
+String _bigParagraph(int i) => 'Big paragraph $i of the long licence.';
+
+/// The fake licences: bundled ones, a shared entry and a long one.
+void _addFakeLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(
+        ['Spectral'], 'SIL Open Font License, Version 1.1');
+    yield const LicenseEntryWithLineBreaks(
+        ['AzeRPG artwork'], 'The art is by the AzeRPG team.');
+    yield const LicenseEntryWithLineBreaks(['alpha'], 'Alpha licence text.');
+    yield const LicenseEntryWithLineBreaks(
+        ['beta', 'alpha'], 'Shared licence text.');
+    yield const LicenseEntryWithLineBreaks(['Zeta'], 'Zeta licence text.');
+    yield LicenseEntryWithLineBreaks(
+        ['big'], [for (var i = 0; i < 400; i++) _bigParagraph(i)].join('\n\n'));
+  });
+}
+
+/// Sizes the test view and pumps [home] in an app with the storybook theme.
+Future<void> pumpBook(WidgetTester tester, Size size, Widget home,
+    {double? textScale}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  if (textScale != null) {
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+  await tester.pumpWidget(MaterialApp(theme: storybookTheme(), home: home));
+  await tester.pumpAndSettle();
+}
+
+const _credits =
+    CreditsPage(name: 'AzeRPG', version: '1.2.3', legalese: _legalese);
+
+Finder _onPage(Key page, Finder finder) =>
+    find.descendant(of: find.byKey(page), matching: finder);
+
+Finder _scrollableOf(Key page) => find
+    .descendant(of: find.byKey(page), matching: find.byType(Scrollable))
+    .first;
+
+void main() {
+  // Under flutter test the binding registers no licences, so the registry
+  // holds only the fakes added here.
+  setUp(() {
+    LicenseRegistry.reset();
+    _addFakeLicenses();
+    addTearDown(LicenseRegistry.reset);
+  });
+
+  test('grouping: every package of every entry is listed once', () async {
+    final entries = await LicenseRegistry.licenses.toList();
+    final packages = licensesByPackage(entries);
+    final names = [for (final (name, _) in packages) name];
+
+    expect(
+        names, ['alpha', 'AzeRPG artwork', 'beta', 'big', 'Spectral', 'Zeta']);
+    final byName = {for (final (name, list) in packages) name: list};
+    expect(byName['alpha'], hasLength(2));
+    expect(byName['beta'], hasLength(1));
+    // No licence that the license page showed is lost.
+    for (final entry in entries) {
+      for (final package in entry.packages) {
+        expect(byName[package], contains(same(entry)), reason: package);
+      }
+    }
+  });
+
+  group('book', () {
+    testWidgets('spread: the app and bundled licences left, packages right',
+        (tester) async {
+      await pumpBook(tester, const Size(1280, 800), _credits);
+
+      for (final finder in [
+        find.text('AzeRPG'),
+        find.text('1.2.3'),
+        find.text(_legalese),
+        find.byKey(const Key('credits-package-Spectral')),
+        find.byKey(const Key('credits-package-AzeRPG artwork')),
+      ]) {
+        expect(_onPage(_page0, finder), findsOneWidget);
+      }
+      expect(_onPage(_page1, find.text('Packages')), findsOneWidget);
+      final alpha =
+          _onPage(_page1, find.byKey(const Key('credits-package-alpha')));
+      expect(alpha, findsOneWidget);
+      expect(find.descendant(of: alpha, matching: find.text('2 licenses')),
+          findsOneWidget);
+      for (final name in ['beta', 'Zeta']) {
+        expect(_onPage(_page1, find.byKey(Key('credits-package-$name'))),
+            findsOneWidget);
+      }
+      expect(find.byType(AppBar), findsNothing);
+    });
+
+    testWidgets('text: a package opens its licences and goes back',
+        (tester) async {
+      await pumpBook(tester, const Size(1280, 800), _credits);
+
+      await tester.tap(find.byKey(const Key('credits-package-alpha')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LicenseTextPage), findsOneWidget);
+      expect(find.text('alpha'), findsOneWidget);
+      expect(find.text('Alpha licence text.'), findsOneWidget);
+      expect(find.text('Shared licence text.'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(LicenseTextPage), findsNothing);
+      expect(find.byType(CreditsPage), findsOneWidget);
+    });
+
+    testWidgets('long: a long licence reaches its last paragraph',
+        (tester) async {
+      await pumpBook(tester, const Size(1280, 800), _credits);
+
+      await tester.tap(find.byKey(const Key('credits-package-big')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.scrollUntilVisible(find.text(_bigParagraph(399)), 300,
+          maxScrolls: 500, scrollable: _scrollableOf(_page1));
+      await tester.pumpAndSettle();
+      expect(find.text(_bigParagraph(399)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('failure: a broken licence shows a message', (tester) async {
+      // A collector that fails as registerBundledLicenses would if an asset
+      // could not be read.
+      LicenseRegistry.addLicense(() async* {
+        throw StateError('broken licence');
+      });
+      await pumpBook(tester, const Size(1280, 800), _credits);
+
+      expect(find.text('The licenses could not be loaded.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('phone: the credits fit one page at large text',
+        (tester) async {
+      await pumpBook(tester, const Size(412, 915), _credits, textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_page1), findsNothing);
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('credits-package-Zeta')), 200,
+          maxScrolls: 500, scrollable: _scrollableOf(_page0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('phone: a licence text fits one page at large text',
+        (tester) async {
+      final entries = licensesByPackage(
+          await tester.runAsync(() => LicenseRegistry.licenses.toList()) ??
+              const []);
+      final (name, alpha) = entries.firstWhere((p) => p.$1 == 'alpha');
+      await pumpBook(tester, const Size(412, 915),
+          LicenseTextPage(package: name, entries: alpha),
+          textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_page1), findsNothing);
+      await tester.scrollUntilVisible(find.text('Shared licence text.'), 200,
+          maxScrolls: 500, scrollable: _scrollableOf(_page0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

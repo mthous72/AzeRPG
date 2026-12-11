@@ -10,6 +10,7 @@ import 'package:azerpg_client/services/crash/crash_reports.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -268,6 +269,23 @@ void main() {
       expect(find.text('Clear crash reports?'), findsNothing);
       expect(storage.values[CrashReportStore.key], '[]');
       expect(find.byKey(const Key('crash-reports-none')), findsOneWidget);
+    });
+
+    testWidgets('sets the report text in the monospace face (#340)',
+        (tester) async {
+      storage.values[CrashReportStore.key] = jsonEncode([
+        CrashReport.of(StateError('x'), stackOf(['#0 main (main.dart:1:1)']),
+                kind: CrashKind.flutter, time: time)
+            .toJson(),
+      ]);
+      await open(tester);
+
+      await tester.tap(find.byKey(const Key('crash-report-0')));
+      await tester.pumpAndSettle();
+      final text = tester.widget<SelectableText>(find.descendant(
+          of: find.byKey(const Key('crash-report-0')),
+          matching: find.byType(SelectableText)));
+      expect(text.style!.fontFamily, StorybookFonts.mono);
     });
 
     testWidgets('opens from the home screen', (tester) async {
