@@ -27,8 +27,8 @@ const storyMapInputBudget = 60000;
 const storyMapMinSummary = 200;
 const storyMapMaxSummary = 1200;
 
-/// The output-token floor for the request, as `outlineOutputTokens` is for
-/// outlines.
+/// The output-token floor for the request, as `outlineActOutputTokens` is
+/// for each act of an outline.
 const storyMapOutputTokens = 8192;
 
 /// The code of a [StoryMapReplyError].
