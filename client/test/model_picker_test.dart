@@ -141,7 +141,7 @@ void main() {
     await _openPage(tester, catalog: _catalog(key: null, requests: requests));
 
     expect(
-        find.text('Save an OpenRouter key in OpenRouter settings to choose '
+        find.text('Save an OpenRouter key on the Providers page to choose '
             'from its models.'),
         findsOneWidget);
     expect(

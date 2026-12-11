@@ -1,0 +1,13 @@
+Awesome Free AI APIs
+
+Awesome Free AI APIs by @RitOnchain, CC BY 4.0: https://github.com/RitOnchain/awesome-free-ai-apis
+
+The provider and model data (data/providers.json and data/models.json) is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Changes
+
+AzeRPG bundles a modified copy of the data, assets/providers/free-providers.json, made by tools/providers/refresh_catalog.py. Only OpenAI-compatible providers with an https base URL and at least one free chat model are kept, with a subset of their fields (name, tier, links, base URL, extra setup, free offer, rate limit, quota, card and phone requirements, notes, verified date and flags) and their free chat models (ID, name, context length and vision). Providers flagged not-chat or base-url-unconfirmed, models of other types and local runtimes are removed. Whitespace is tidied and long text is shortened. The file records the source commit and the date the data was verified.
+
+Disclaimer
+
+The licensed material is provided as-is and as-available, without representations or warranties of any kind, as set out in Section 5 (Disclaimer of Warranties and Limitation of Liability) of the Creative Commons Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/legalcode. Free offers and limits change often; check a provider's own page before relying on them.

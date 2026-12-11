@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import '../openrouter_client.dart';
+import '../inference_client.dart';
+import '../model_router.dart';
 import 'character_card.dart';
 import 'character_card_editor.dart';
 import 'character_import_service.dart';
@@ -208,11 +209,21 @@ String? _value(CardField field, Object? raw) {
   }
 }
 
-/// Asks OpenRouter for fixes with the stored key.
+/// Asks the provider and model chosen for character cards for fixes
+/// (#446), with that provider's key.
 class OpenRouterCardRepairer implements CardRepairer {
-  OpenRouterCardRepairer(this._client);
+  /// Every fix through [client] with its default model, as before #446.
+  OpenRouterCardRepairer(InferenceClient client)
+      : this.routed(SingleClientModels(client));
 
-  final OpenRouterClient _client;
+  /// Fixes with [models]' choice for character cards: [campaignId]'s, or
+  /// the default campaign settings' when it is null.
+  OpenRouterCardRepairer.routed(this._models, {this.campaignId});
+
+  final TaskModels _models;
+
+  /// The campaign the card is for; null before one exists.
+  final String? campaignId;
 
   @override
   Future<List<CardRepairSuggestion>> suggest({
@@ -222,16 +233,27 @@ class OpenRouterCardRepairer implements CardRepairer {
     required CharacterRole slot,
     bool narrative = false,
   }) async {
-    final reply = await _client.generate(
-      systemPrompt:
-          cardRepairInstructionsFor(CardField.editable(narrative: narrative)),
-      userMessage: cardRepairMessage(
-          fields: fields,
-          diagnostics: diagnostics,
-          warnings: warnings,
-          slot: slot,
-          narrative: narrative),
-    );
+    final id = campaignId;
+    final task = id == null
+        ? await _models.forDefaults(ModelTask.characters)
+        : await _models.forCampaign(id, ModelTask.characters);
+    final String reply;
+    try {
+      reply = await task.client.generate(
+        model: task.modelOrDefault,
+        systemPrompt:
+            cardRepairInstructionsFor(CardField.editable(narrative: narrative)),
+        userMessage: cardRepairMessage(
+            fields: fields,
+            diagnostics: diagnostics,
+            warnings: warnings,
+            slot: slot,
+            narrative: narrative),
+      );
+    } on InferenceException catch (error) {
+      // A free limit's message names the provider's limits (#448).
+      throw await task.explain(error);
+    }
     return parseCardRepair(reply, fields, narrative: narrative);
   }
 }

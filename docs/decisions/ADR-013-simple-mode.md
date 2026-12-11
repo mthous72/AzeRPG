@@ -34,10 +34,12 @@ on.
    out of its row. The title comes from the cards' names ("Aria's story", "Aria & Brann",
    "Aria, Brann & Cora", "Aria, Brann & 2 more"), and there is no premise. The key comes first
    ([#434](https://github.com/mthous72/AzeRPG/issues/434)): in `direct` mode with no key saved,
-   **New campaign** first shows **Connect OpenRouter**, the OpenRouter settings page in key-step
-   form. It has a short explanation, the `openrouter.ai/keys` address with **Copy link**, and
-   **Save and continue**. Saving goes straight to creation. The step is skipped when a key is
-   saved and never shown in an `offline` build. It applies with Advanced features on too, and the
+   **New campaign** first shows **Connect a provider**: the Providers page in key-step form
+   (since [#449](https://github.com/mthous72/AzeRPG/issues/449); it was an OpenRouter-only page
+   before). It says "Pick a free provider, get a key from its site, paste it here", and
+   **Continue** is enabled once the provider used for stories has a key; it goes straight to
+   creation. The step is skipped when that provider can play and never shown in an `offline`
+   build. It applies with Advanced features on too, and the
    play screen's connect banner stays as the fallback. During play, **Campaign NPCs** under More
    adds NPC cards with the same import-only step, up to 6 NPCs counting the main NPC
    ([#436](https://github.com/mthous72/AzeRPG/issues/436)).
@@ -112,11 +114,12 @@ on.
   opens at once, a short review (portrait from a PNG file, name, description start) with Use this
   character and Choose another, and one plain sentence for a card that cannot be used; #432 and
   #436 push the same page with Advanced off (done).
-- [#434](https://github.com/mthous72/AzeRPG/issues/434): the OpenRouter key first: with no key in
-  `direct` mode, New campaign shows Connect OpenRouter, then goes straight to creation (done).
+- [#434](https://github.com/mthous72/AzeRPG/issues/434): the key first: with no key in `direct`
+  mode, New campaign shows the key step, then goes straight to creation (done; since #449 the
+  step is the Providers page, "Connect a provider").
 - [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list: the
-  home shows New campaign and Continue; Tools holds OpenRouter settings, Credits and licenses and
-  Advanced features; Continue keeps tap to play and Delete (done).
+  home shows New campaign and Continue; Tools holds Providers (OpenRouter settings until #449),
+  Credits and licenses and Advanced features; Continue keeps tap to play and Delete (done).
 - [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play: Campaign NPCs
   lists the NPCs and adds NPC cards with the import-only step, up to 6 counting the main NPC;
   Edit, Remove and saved NPCs stay behind Advanced (done).

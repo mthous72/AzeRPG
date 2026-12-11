@@ -1,6 +1,7 @@
 // The licenses of what the app bundles (#371): each font's SIL Open Font
 // License, which must travel with the font, the art credits, and the game
-// rules content's attribution (the SRD 5.2.1, CC-BY-4.0, #406). Flutter's
+// rules content's attribution (the SRD 5.2.1, CC-BY-4.0, #406) and the free
+// provider catalog's (Awesome Free AI APIs, CC BY 4.0, #443). Flutter's
 // license page lists them beside the packages it collects itself. See
 // CREDITS.md.
 import 'package:flutter/foundation.dart';
@@ -22,7 +23,16 @@ const bundledLicenses = <BundledLicense>[
     packages: ['System Reference Document 5.2.1'],
     asset: 'assets/srd/LICENSE.txt'
   ),
+  (
+    packages: [providerCatalogAttribution],
+    asset: 'assets/providers/LICENSE.txt'
+  ),
 ];
+
+/// The free provider catalog's attribution (#443), as CC BY 4.0 asks. The
+/// license entry's text links the source and says how the data was changed.
+const providerCatalogAttribution =
+    'Awesome Free AI APIs by @RitOnchain, CC BY 4.0';
 
 /// Adds [bundledLicenses] to [LicenseRegistry]. The texts are read only when
 /// the license page asks for them. Call once, at start-up.

@@ -8,7 +8,7 @@ import 'screens/conversation_page.dart';
 import 'screens/credits_page.dart';
 import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
-import 'screens/openrouter_settings_page.dart';
+import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/widgets/messages.dart';
 import 'services/app_build.dart';
@@ -17,9 +17,10 @@ import 'services/bundled_licenses.dart';
 import 'services/crash/crash_reports.dart';
 import 'services/local_cache.dart';
 import 'services/local_database.dart';
-import 'services/openrouter_connection_controller.dart';
+import 'services/model_router.dart';
+import 'services/provider_catalog.dart';
+import 'services/providers_controller.dart';
 import 'services/provider_mode.dart';
-import 'services/secure_key_store.dart';
 import 'theme/book_transitions.dart';
 import 'theme/closed_books.dart';
 import 'theme/open_book.dart';
@@ -136,7 +137,9 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
       navigatorObservers: [_bookRoutes],
       routes: {
         '/campaigns': (_) => CampaignsPage(services: _services),
-        '/settings': (_) => _OpenRouterSettingsRoute(services: _services),
+        // The one place for providers and keys (#449). The old OpenRouter
+        // page and its '/settings' route are gone: OpenRouter is a card here.
+        '/providers': (_) => _ProvidersRoute(services: _services),
       },
     );
   }
@@ -176,6 +179,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
       builder: (_) => CampaignSettingsPage(
         defaults: services.defaultPromptSettings,
         models: services.modelCatalog,
+        providers: services.directModels,
       ),
     ));
   }
@@ -189,24 +193,41 @@ class _CampaignsPageState extends State<CampaignsPage> {
     _openingNewCampaign = true;
     try {
       final navigator = Navigator.of(context);
-      // Offline builds never use a key (ADR-013, #434).
-      final needsKey = services.mode == ProviderMode.direct &&
-          !await services.keyStore.hasOpenRouterKey();
+      // Offline builds never use a key (ADR-013, #434). In direct mode the
+      // step comes first until the provider used for stories can play
+      // (#449).
+      final needsKey =
+          services.mode == ProviderMode.direct && !await _storyProviderReady();
       if (!context.mounted) return;
       if (!needsKey) {
         unawaited(navigator.push(_creationRoute(context)));
         return;
       }
       unawaited(navigator.push(MaterialPageRoute<void>(
-        builder: (_) => _OpenRouterSettingsRoute(
+        builder: (_) => _ProvidersRoute(
           services: services,
-          onSaved: () =>
+          onContinue: () =>
               unawaited(navigator.pushReplacement(_creationRoute(context))),
         ),
       )));
     } finally {
       _openingNewCampaign = false;
     }
+  }
+
+  /// Whether the provider new campaigns tell their story with (the default
+  /// settings' provider; OpenRouter when none is saved or they cannot be
+  /// read) has its key, or needs none (#446, #449).
+  Future<bool> _storyProviderReady() async {
+    var provider = openRouterProviderId;
+    try {
+      final defaults = await services.defaultPromptSettings.load();
+      provider = defaults?.modelSettings.provider ?? openRouterProviderId;
+    } catch (_) {
+      // As a new campaign does with unreadable defaults.
+    }
+    return await services.modelRouter.readiness(provider) ==
+        ProviderReadiness.ready;
   }
 
   MaterialPageRoute<void> _creationRoute(BuildContext context) =>
@@ -244,6 +265,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         contentLimits: services.contentLimitsService,
         modelSettings: services.campaignModelSettingsService,
         models: services.modelCatalog,
+        providers: services.directModels,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
         playOpening: true,
@@ -283,6 +305,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         contentLimits: services.contentLimitsService,
         modelSettings: services.campaignModelSettingsService,
         models: services.modelCatalog,
+        providers: services.directModels,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
         advancedFeatures: services.advancedFeatures.isOn,
@@ -329,12 +352,18 @@ class _CampaignsPageState extends State<CampaignsPage> {
           label: const Text('Campaign settings'),
         ),
         OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).pushNamed('/settings'),
+          key: const Key('home-providers'),
+          onPressed: () => Navigator.of(context).pushNamed('/providers'),
           icon: const Icon(Icons.key_outlined),
-          label: const Text('OpenRouter settings'),
+          label: const Text('Providers'),
         ),
       ],
     ];
+    // The one place for providers and keys, in both modes (#449).
+    final providers = (
+      'Providers',
+      () => unawaited(Navigator.of(context).pushNamed('/providers'))
+    );
     return ClosedBooks(
       title: appTitle,
       menu: Column(
@@ -349,15 +378,13 @@ class _CampaignsPageState extends State<CampaignsPage> {
               // licenses require attribution (#435).
               entries: advanced
                   ? [
+                      providers,
                       ('Crash reports', () => _openCrashReports(context)),
                       ('Turn events', () => _openTurnEvents(context)),
                       ('Credits and licenses', () => _openCredits(context)),
                     ]
                   : [
-                      (
-                        'OpenRouter settings',
-                        () => Navigator.of(context).pushNamed('/settings')
-                      ),
+                      providers,
                       ('Credits and licenses', () => _openCredits(context)),
                     ],
               advanced: advanced,
@@ -411,8 +438,8 @@ class _MenuGrid extends StatelessWidget {
 }
 
 /// The support screens and the Advanced features switch, behind one quiet
-/// "Tools" button. With Advanced features off it also holds OpenRouter
-/// settings, which then leaves the home (#435).
+/// "Tools" button. Providers is here in both modes (#449); with Advanced
+/// features on the home shows it too.
 class _ToolsMenu extends StatelessWidget {
   const _ToolsMenu({
     required this.entries,
@@ -450,31 +477,28 @@ class _ToolsMenu extends StatelessWidget {
   }
 }
 
-/// Owns the connection controller so it is disposed with the route.
-class _OpenRouterSettingsRoute extends StatefulWidget {
-  const _OpenRouterSettingsRoute({required this.services, this.onSaved});
+/// Owns the Providers page's controller so it is disposed with the route.
+class _ProvidersRoute extends StatefulWidget {
+  const _ProvidersRoute({required this.services, this.onContinue});
 
   final AppServices services;
 
-  /// Makes the page the key step before creation (#434).
-  final VoidCallback? onSaved;
+  /// Makes the page the step before the first campaign (#434, #449).
+  final VoidCallback? onContinue;
 
   @override
-  State<_OpenRouterSettingsRoute> createState() =>
-      _OpenRouterSettingsRouteState();
+  State<_ProvidersRoute> createState() => _ProvidersRouteState();
 }
 
-class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
-  late final OpenRouterConnectionController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = OpenRouterConnectionController(
-      keyStore: widget.services.keyStore,
-      client: widget.services.openRouterClient,
-    );
-  }
+class _ProvidersRouteState extends State<_ProvidersRoute> {
+  late final ProvidersController _controller = ProvidersController(
+    keyStore: widget.services.keyStore,
+    loadCatalog: ProviderCatalogLoader.shared.load,
+    clientFor: widget.services.clientForCatalog,
+    customStore: widget.services.customProviders,
+    customClientFor: widget.services.clientForDescription,
+    defaults: widget.services.defaultPromptSettings,
+  );
 
   @override
   void dispose() {
@@ -483,6 +507,9 @@ class _OpenRouterSettingsRouteState extends State<_OpenRouterSettingsRoute> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      OpenRouterSettingsPage(controller: _controller, onSaved: widget.onSaved);
+  Widget build(BuildContext context) => ProvidersPage(
+        controller: _controller,
+        onContinue: widget.onContinue,
+        advanced: widget.services.advancedFeatures.isOn,
+      );
 }

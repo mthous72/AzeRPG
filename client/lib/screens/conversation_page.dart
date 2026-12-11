@@ -13,6 +13,7 @@ import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
+import '../services/model_router.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/outlines/outline_service.dart';
@@ -53,6 +54,7 @@ class ConversationPage extends StatefulWidget {
       this.contentLimits,
       this.modelSettings,
       this.models,
+      this.providers,
       this.keyStore,
       this.textSize,
       this.playOpening = false,
@@ -77,6 +79,11 @@ class ConversationPage extends StatefulWidget {
   /// OpenRouter's model list for the model button. Null shows a typed field.
   final OpenRouterModelCatalog? models;
 
+  /// The campaign's provider and model choices (#446): the model button
+  /// offers every provider with a key, and the key check before play is
+  /// for the campaign's provider. Null: OpenRouter only, as before.
+  final ModelRouter? providers;
+
   /// Opens the campaign's outline. Null hides it.
   final OutlineService? outlines;
 
@@ -94,8 +101,9 @@ class ConversationPage extends StatefulWidget {
   /// Where history and a pending turn are cached.
   final LocalCacheStore cache;
 
-  /// Where the OpenRouter key is saved. In direct mode the screen checks
-  /// one is saved before play (#323). Null skips the check.
+  /// Where the keys are saved. In direct mode the screen checks the
+  /// campaign's provider has one before play (#323, #446). Null skips the
+  /// check.
   final SecureKeyStore? keyStore;
 
   /// Where the story text size is saved (#418). Null hides the Text size
@@ -154,6 +162,15 @@ class _ConversationPageState extends State<ConversationPage> {
   /// Whether an OpenRouter key is saved, in direct mode: null while it is
   /// checked or when there is nothing to check.
   bool? _connected;
+
+  /// The campaign's provider when it is not OpenRouter, for the banner
+  /// that says its key is missing and the tokens-only usage line (#446);
+  /// null for OpenRouter.
+  String? _providerName;
+
+  /// Whether the campaign's provider is not on this device, such as a
+  /// custom provider that was removed (#447).
+  bool _providerUnknown = false;
   bool _hadError = false;
 
   bool get _direct => widget.streamClient.mode == ProviderMode.direct;
@@ -259,16 +276,56 @@ class _ConversationPageState extends State<ConversationPage> {
   Future<void> _checkConnection() async {
     final keyStore = widget.keyStore;
     if (!_direct || keyStore == null) return;
+    final provider = await _campaignProvider();
+    final router = widget.providers;
     bool connected;
+    String? name;
+    var unknown = false;
+    if (provider == openRouterProviderId || router == null) {
+      try {
+        final key = await keyStore.readOpenRouterKey();
+        connected = key != null && key.trim().isNotEmpty;
+      } catch (_) {
+        connected = false;
+      }
+    } else {
+      // A custom provider that needs no key is ready without one (#447).
+      final readiness = await router.readiness(provider);
+      connected = readiness == ProviderReadiness.ready;
+      unknown = readiness == ProviderReadiness.unknown;
+      name = await router.providerName(provider);
+    }
+    if (mounted &&
+        (connected != _connected ||
+            name != _providerName ||
+            unknown != _providerUnknown)) {
+      setState(() {
+        _connected = connected;
+        _providerName = name;
+        _providerUnknown = unknown;
+      });
+    }
+  }
+
+  /// The provider the campaign's turns use: OpenRouter unless the campaign
+  /// names another (#446), or when it cannot be read.
+  Future<String> _campaignProvider() async {
+    final settings = widget.modelSettings;
+    if (widget.providers == null || settings == null) {
+      return openRouterProviderId;
+    }
     try {
-      final key = await keyStore.readOpenRouterKey();
-      connected = key != null && key.trim().isNotEmpty;
+      return (await settings.load(widget.campaignId)).provider;
     } catch (_) {
-      connected = false;
+      return openRouterProviderId;
     }
-    if (mounted && connected != _connected) {
-      setState(() => _connected = connected);
-    }
+  }
+
+  /// Opens the Providers page, then checks for a key again (#446).
+  Future<void> _openProviders() async {
+    await Navigator.of(context).pushNamed('/providers');
+    await _checkConnection();
+    _maybePlayOpening();
   }
 
   /// A failed turn may mean the key was deleted since the screen opened.
@@ -276,13 +333,6 @@ class _ConversationPageState extends State<ConversationPage> {
     final hasError = _controller.errorMessage != null;
     if (hasError && !_hadError) _checkConnection();
     _hadError = hasError;
-  }
-
-  /// Opens OpenRouter settings, then checks for a key again.
-  Future<void> _openSettings() async {
-    await Navigator.of(context).pushNamed('/settings');
-    await _checkConnection();
-    _maybePlayOpening();
   }
 
   @override
@@ -384,8 +434,10 @@ class _ConversationPageState extends State<ConversationPage> {
     if (!mounted) return;
     final chosen = await showDialog<CampaignModelSettings>(
         context: context,
-        builder: (context) =>
-            CampaignModelDialog(current: current, catalog: widget.models));
+        builder: (context) => CampaignModelDialog(
+            current: current,
+            catalog: widget.models,
+            router: widget.providers));
     if (chosen == null || !mounted) return;
     try {
       if (await service.set(widget.campaignId, chosen) && mounted) {
@@ -397,7 +449,14 @@ class _ConversationPageState extends State<ConversationPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
+      return;
     }
+    // The provider may have changed, and may have a key where the last
+    // had none (#446).
+    if (!mounted) return;
+    final wasConnected = _connected;
+    await _checkConnection();
+    if (wasConnected == false) _maybePlayOpening();
   }
 
   void _openJournal(JournalService journal) {
@@ -533,7 +592,9 @@ class _ConversationPageState extends State<ConversationPage> {
                                 (compact ? _aboveShareCompact : _aboveShare),
                             children: [
                               if (_direct && advanced)
-                                _SessionCostBar(cost: controller.sessionCost),
+                                _SessionCostBar(
+                                    cost: controller.sessionCost,
+                                    costReported: _providerName == null),
                               if (!_direct) const _OfflineNotice(),
                               if (controller.place case final place?
                                   when advanced)
@@ -599,7 +660,21 @@ class _ConversationPageState extends State<ConversationPage> {
                                     onPressed: controller.cancel,
                                     child: const Text('Cancel')),
                               if (_connected == false)
-                                _ConnectBanner(onOpenSettings: _openSettings)
+                                if (_providerName case final name?)
+                                  _ProviderKeyBanner(
+                                    provider: name,
+                                    unknown: _providerUnknown,
+                                    onOpenProviders: _openProviders,
+                                    onChooseModel: switch (
+                                        widget.modelSettings) {
+                                      final service? => () =>
+                                          _changeModel(service),
+                                      null => null,
+                                    },
+                                  )
+                                else
+                                  _ConnectBanner(
+                                      onOpenProviders: _openProviders)
                               else if (controller.errorMessage != null)
                                 _TurnErrorBanner(controller: controller),
                             ]),
@@ -878,45 +953,104 @@ class _ContentLimitsDialogState extends State<_ContentLimitsDialog> {
       );
 }
 
-/// Says play needs OpenRouter, in direct mode with no key saved (#323).
+/// Says an OpenRouter campaign has no key saved, in direct mode (#323),
+/// and opens the Providers page, where every key is kept (#449).
 class _ConnectBanner extends StatelessWidget {
-  const _ConnectBanner({required this.onOpenSettings});
+  const _ConnectBanner({required this.onOpenProviders});
 
-  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenProviders;
 
   @override
   Widget build(BuildContext context) => MaterialBanner(
         key: const Key('connect-openrouter'),
         leading: const Icon(Icons.link_off),
         content: const Text(
-            'AzeRPG plays through OpenRouter, and no OpenRouter key is saved. '
-            'Nothing can happen in the story until you connect: save your '
-            'key in OpenRouter settings.'),
+            'This campaign plays through OpenRouter, and no OpenRouter key '
+            'is saved. Nothing can happen in the story until you save one '
+            'on the Providers page.'),
         actions: [
           TextButton(
-              key: const Key('connect-openrouter-settings'),
-              onPressed: onOpenSettings,
-              child: const Text('OpenRouter settings')),
+              key: const Key('connect-openrouter-providers'),
+              onPressed: onOpenProviders,
+              child: const Text('Providers')),
+        ],
+      );
+}
+
+/// Says the campaign's provider has no key saved, before any turn is
+/// played, and offers to save one or to choose another provider (#446).
+class _ProviderKeyBanner extends StatelessWidget {
+  const _ProviderKeyBanner({
+    required this.provider,
+    required this.onOpenProviders,
+    required this.onChooseModel,
+    this.unknown = false,
+  });
+
+  final String provider;
+
+  /// The provider is not on this device: a custom provider that was
+  /// removed, or one an imported campaign names (#447).
+  final bool unknown;
+  final VoidCallback onOpenProviders;
+
+  /// Opens the campaign's model choice; null hides it.
+  final VoidCallback? onChooseModel;
+
+  @override
+  Widget build(BuildContext context) => MaterialBanner(
+        key: const Key('connect-provider'),
+        leading: const Icon(Icons.link_off),
+        content: Text(unknown
+            ? 'This campaign plays through a provider that is not on this '
+                'device ($provider). Nothing can happen in the story until '
+                'you add it on the Providers page, or choose another '
+                'provider for this campaign.'
+            : 'This campaign plays through $provider, and no '
+                '$provider key is saved. Nothing can happen in the story '
+                'until you save one on the Providers page, or choose another '
+                'provider for this campaign.'),
+        actions: [
+          TextButton(
+              key: const Key('connect-provider-page'),
+              onPressed: onOpenProviders,
+              child: const Text('Providers')),
+          if (onChooseModel case final choose?)
+            TextButton(
+                key: const Key('connect-provider-choose'),
+                onPressed: choose,
+                child: const Text('Choose another provider')),
         ],
       );
 }
 
 /// What this session's model requests have cost so far, as OpenRouter
 /// reported it for the model each one used. An estimate: OpenRouter's own
-/// activity page has the billed amounts.
+/// activity page has the billed amounts. When the provider reports no cost,
+/// only the requests and tokens (#442).
 class _SessionCostBar extends StatelessWidget {
-  const _SessionCostBar({required this.cost});
+  const _SessionCostBar({required this.cost, this.costReported = true});
 
   final SessionCost cost;
+
+  /// Whether the campaign's provider reports a cost: OpenRouter does;
+  /// others show tokens only, from the start (#442, #446).
+  final bool costReported;
 
   @override
   Widget build(BuildContext context) {
     final model = cost.model;
     final style = Theme.of(context).textTheme.bodySmall;
+    final summary = !costReported && cost.requests == 0
+        ? 'Session usage: no requests yet'
+        : cost.summary;
     return Tooltip(
-      message: 'An estimate from what OpenRouter reported for each request '
-          'since this screen opened. Your OpenRouter activity page has the '
-          'amounts billed.',
+      message: cost.hasCost && costReported
+          ? 'An estimate from what OpenRouter reported for each request '
+              'since this screen opened. Your OpenRouter activity page has '
+              'the amounts billed.'
+          : 'The tokens the provider reported for each request since this '
+              'screen opened. It reported no cost.',
       child: Padding(
         key: const Key('session-cost'),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -925,7 +1059,7 @@ class _SessionCostBar extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              model == null ? cost.summary : '${cost.summary} · $model',
+              model == null ? summary : '$summary · $model',
               style: style,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

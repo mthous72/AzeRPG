@@ -280,7 +280,7 @@ void main() {
       for (final (status, category, message) in [
         (401, 'provider_auth', 'rejected the key'),
         (402, 'provider_payment_required', 'out of credit'),
-        (429, 'provider_rate_limited', 'limiting requests'),
+        (429, 'provider_rate_limited', 'free limit was reached'),
         (502, 'provider_unavailable', 'unavailable'),
         (400, 'provider_rejected', 'request failed'),
       ]) {

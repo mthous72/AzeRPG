@@ -31,3 +31,18 @@ The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-0
 - **No spell text**: no spell, feature, trait or item descriptions are bundled. Monsters and magic items are left out.
 - **Regenerate**: `python tools/srd/convert_srd.py --out client/assets/srd/srd-5.2.1.json` (needs the network; `--cache DIR` keeps the downloads and `--offline` converts from them). The script prints the equipment names it could not match to an item, which stay in the data as names.
 - **Size budget**: the JSON file may be at most 400 KiB (409,600 bytes); it is about 190 KB today. `client/test/srd_data_test.dart` enforces the budget and the data's integrity.
+
+## Free inference provider catalog
+
+Awesome Free AI APIs by @RitOnchain, CC BY 4.0: https://github.com/RitOnchain/awesome-free-ai-apis. The data (`data/providers.json` and `data/models.json`) is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+The app bundles a modified copy, the list of free providers and their free chat models (#443, epic #449, [ADR-014](docs/decisions/ADR-014-multiple-inference-providers.md)). It is never downloaded at run time.
+
+| File | What it holds |
+| --- | --- |
+| `client/assets/providers/free-providers.json` | OpenAI-compatible providers with an https base URL and at least one free chat model: name, tier, links, base URL, extra setup, free offer, limits, card and phone requirements, notes, verified date and flags, and each free chat model's ID, name, context length and vision. Also the attribution, the changes note and the source commit |
+| `client/assets/providers/LICENSE.txt` | The attribution, the changes notice and the license's disclaimer, shown under **Tools › Credits and licenses** |
+
+- **Left out**: providers flagged `not-chat` or `base-url-unconfirmed`, providers without a usable free chat model, non-chat models, the local runtimes (custom providers, #447) and Anthropic-API URLs.
+- **Regenerate**: `python tools/providers/refresh_catalog.py --out client/assets/providers/free-providers.json` (needs the network; `--ref REF` picks the source commit, `--cache DIR` keeps the downloads and `--offline` rebuilds from them). The output is sorted, so a refresh shows only what changed.
+- **Size budget**: the JSON file may be at most 300 KiB; it is about 116 KB today. `client/test/provider_catalog_test.dart` enforces the budget and the data's integrity.

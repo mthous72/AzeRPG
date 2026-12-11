@@ -16,6 +16,26 @@ class CampaignSettingsForm extends ChangeNotifier {
   final temperature = TextEditingController();
   final maxOutputTokens = TextEditingController();
 
+  /// The provider of [model], for story turns (#446). Never null here; it
+  /// is nullable only so one picker serves every task.
+  final provider = ValueNotifier<String?>(openRouterProviderId);
+
+  /// Each separate task's provider (#446); null uses the campaign's choice.
+  final taskProviders = {
+    for (final task in ModelTask.separate) task: ValueNotifier<String?>(null),
+  };
+
+  /// Each separate task's model; blank is the provider's default.
+  final taskModels = {
+    for (final task in ModelTask.separate) task: TextEditingController(),
+  };
+
+  /// The backup provider for story turns (#448); null for none.
+  final backupProvider = ValueNotifier<String?>(null);
+
+  /// The backup's model; blank is the provider's default.
+  final backupModel = TextEditingController();
+
   /// Story and world text from before the last randomize, for Undo.
   ({String storyTone, String worldRules})? _beforeRandomize;
 
@@ -36,6 +56,14 @@ class CampaignSettingsForm extends ChangeNotifier {
     temperature.text = settings.modelSettings.temperature?.toString() ?? '';
     maxOutputTokens.text =
         settings.modelSettings.maxOutputTokens?.toString() ?? '';
+    provider.value = settings.modelSettings.provider;
+    for (final task in ModelTask.separate) {
+      final choice = settings.modelSettings.tasks[task];
+      taskProviders[task]!.value = choice?.provider;
+      taskModels[task]!.text = choice?.model ?? '';
+    }
+    backupProvider.value = settings.modelSettings.backup?.provider;
+    backupModel.text = settings.modelSettings.backup?.model ?? '';
     notifyListeners();
   }
 
@@ -53,6 +81,20 @@ class CampaignSettingsForm extends ChangeNotifier {
           model: _blankToNull(model.text),
           temperature: double.tryParse(temperature.text.trim()),
           maxOutputTokens: int.tryParse(maxOutputTokens.text.trim()),
+          provider: provider.value ?? openRouterProviderId,
+          tasks: {
+            for (final task in ModelTask.separate)
+              if (taskProviders[task]!.value case final taskProvider?)
+                task: ModelChoice(
+                  provider: taskProvider,
+                  model: _blankToNull(taskModels[task]!.text),
+                ),
+          },
+          backup: switch (backupProvider.value) {
+            final backup? => ModelChoice(
+                provider: backup, model: _blankToNull(backupModel.text)),
+            null => null,
+          },
         ),
       );
 
@@ -111,7 +153,7 @@ class CampaignSettingsForm extends ChangeNotifier {
         'Instructions: ${current.customInstructions}\n'
         'Boundaries: ${current.contentBoundaries}';
     return 'Campaign layer\n$layer\n\n'
-        'Model: ${current.modelSettings.model ?? 'default'}\n'
+        'Model: ${_modelLine(current.modelSettings)}\n'
         // The campaign layer only; the full prompt also holds the engine,
         // SX-5, character and scene layers.
         'Estimated tokens for this layer: about ${estimateTokens(layer)}';
@@ -127,10 +169,26 @@ class CampaignSettingsForm extends ChangeNotifier {
       model,
       temperature,
       maxOutputTokens,
+      ...taskModels.values,
+      backupModel,
     ]) {
       controller.dispose();
     }
+    provider.dispose();
+    backupProvider.dispose();
+    for (final notifier in taskProviders.values) {
+      notifier.dispose();
+    }
     super.dispose();
+  }
+
+  /// The model for the preview: OpenRouter's as before #446, another
+  /// provider's with its ID.
+  static String _modelLine(CampaignModelSettings settings) {
+    final model = settings.model ?? 'default';
+    return settings.provider == openRouterProviderId
+        ? model
+        : '$model (${settings.provider})';
   }
 
   static String? _blankToNull(String text) =>

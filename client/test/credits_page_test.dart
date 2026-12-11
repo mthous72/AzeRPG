@@ -1,7 +1,10 @@
 // Credits and licenses on the open book (#371, #340): every package in
 // LicenseRegistry is listed, as Flutter's license page listed it, and each
 // opens its licence text. No database is opened.
+import 'dart:io';
+
 import 'package:azerpg_client/screens/credits_page.dart';
+import 'package:azerpg_client/services/bundled_licenses.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,6 +167,36 @@ void main() {
           maxScrolls: 500, scrollable: _scrollableOf(_page0));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the free provider catalog attribution shows (#443)',
+        (tester) async {
+      // The real entry, with its text read here: reading the asset bundle
+      // does not finish under the widget test's fake clock.
+      // bundled_licenses_test.dart checks the registration itself.
+      final license = bundledLicenses.singleWhere(
+          (license) => license.asset.startsWith('assets/providers/'));
+      expect(license.packages, [providerCatalogAttribution]);
+      final text = File(license.asset).readAsStringSync();
+      LicenseRegistry.addLicense(() async* {
+        yield LicenseEntryWithLineBreaks(license.packages, text);
+      });
+      await pumpBook(tester, const Size(1280, 800), _credits);
+
+      final entry =
+          find.byKey(const Key('credits-package-$providerCatalogAttribution'));
+      await tester.scrollUntilVisible(entry, 200,
+          maxScrolls: 100, scrollable: _scrollableOf(_page0));
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LicenseTextPage), findsOneWidget);
+      expect(
+          find.textContaining(
+              'https://github.com/RitOnchain/awesome-free-ai-apis'),
+          findsWidgets);
+      expect(find.textContaining('modified copy'), findsOneWidget);
     });
 
     testWidgets('phone: a licence text fits one page at large text',

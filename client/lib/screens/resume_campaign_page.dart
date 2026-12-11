@@ -11,6 +11,7 @@ import '../services/campaigns/play_style_service.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
+import '../services/model_router.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/outlines/outline_service.dart';
@@ -48,6 +49,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.contentLimits,
       this.modelSettings,
       this.models,
+      this.providers,
       this.keyStore,
       this.textSize,
       this.pickBundle,
@@ -94,6 +96,9 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Passed to the play screen, for choosing the model from OpenRouter's
   /// list.
   final OpenRouterModelCatalog? models;
+
+  /// Passed to [ConversationPage]: the campaign's provider choices (#446).
+  final ModelRouter? providers;
 
   /// Passed to the play screen, which checks an OpenRouter key is saved.
   final SecureKeyStore? keyStore;
@@ -264,6 +269,10 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                 : 'Imported ${result.titles.length} campaigns.',
             if (result.settingsImported)
               'Its default campaign settings were saved.',
+            if (result.customProvidersAdded.isNotEmpty)
+              'Custom providers added: '
+                  '${result.customProvidersAdded.join(', ')}. Keys are not '
+                  'exported: add any key on the Providers page.',
           ].join(' '));
         }
         return true;
@@ -415,6 +424,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   contentLimits: widget.contentLimits,
                   modelSettings: widget.modelSettings,
                   models: widget.models,
+                  providers: widget.providers,
                   keyStore: widget.keyStore,
                   textSize: widget.textSize,
                   playOpening: true,

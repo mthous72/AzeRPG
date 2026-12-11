@@ -1,13 +1,17 @@
-// Connect OpenRouter before the first campaign (#434, ADR-013): in direct
-// mode with no key saved, New campaign shows the key step first, and saving
-// a key goes straight on to creation. With a key, or offline, creation opens
-// directly. Every test keeps its data in memory: no real storage is touched
-// (#389, #391, #392).
+// Connect a provider before the first campaign (#434, ADR-013, #449): in
+// direct mode, while the provider stories use has no key, New campaign shows
+// the Providers page as a "Connect a provider" step first; once a key is
+// saved and that provider is used for stories, Continue goes on to creation.
+// With a ready provider, or offline, creation opens directly. Every test
+// keeps its data in memory: no real storage is touched (#389, #391, #392).
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
-import 'package:azerpg_client/screens/openrouter_settings_page.dart';
+import 'package:azerpg_client/screens/providers_page.dart';
 import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/json_coerce.dart';
+import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +26,11 @@ import 'support/memory_database.dart';
 const _storageError = 'Secure key storage is not available on this device';
 
 void main() {
+  // The bundled catalog is read once with real I/O, outside the fake clock.
+  setUpAll(() async {
+    await ProviderCatalogLoader.shared.load();
+  });
+
   Future<AppServices> pumpHome(
     WidgetTester tester, {
     required ProviderMode mode,
@@ -52,48 +61,91 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  /// Lets the Providers page's load finish: it waits on futures that
+  /// complete outside the fake clock.
+  Future<void> waitForPage(WidgetTester tester) async {
+    for (var turn = 0;
+        turn < 20 &&
+            find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+        turn++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    await settle(tester);
+  }
+
   Future<void> tapNewCampaign(WidgetTester tester) async {
     await tester.tap(find.text('New campaign'));
+    // Checking the provider may read the catalog: let real time through.
+    for (var turn = 0; turn < 5; turn++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    await settle(tester);
+    await waitForPage(tester);
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await settle(tester);
+    await tester.tap(finder);
     await settle(tester);
   }
 
-  Future<void> saveKey(WidgetTester tester, String key) async {
-    await tester.enterText(find.byType(TextField), key);
+  /// Opens [id]'s card on the step and saves [key] there.
+  Future<void> saveKey(WidgetTester tester, String id, String key) async {
+    await tap(tester, find.byKey(Key('provider-tile-$id')));
+    await tester.enterText(find.byKey(Key('provider-key-$id')), key);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('openrouter-key-step-save')));
-    await settle(tester);
+    await tap(tester, find.byKey(Key('provider-save-$id')));
   }
 
-  final keyStep = find.byType(OpenRouterSettingsPage, skipOffstage: false);
+  final keyStep = find.byType(ProvidersPage, skipOffstage: false);
   final creation = find.byType(CampaignCreationPage, skipOffstage: false);
+  final continueButton = find.byKey(const Key('providers-continue'));
+
+  FilledButton continueWidget(WidgetTester tester) =>
+      tester.widget<FilledButton>(find.ancestor(
+          of: find.text('Continue'), matching: find.bySubtype<FilledButton>()));
 
   CampaignCreationPage creationPage(WidgetTester tester) =>
       tester.widget<CampaignCreationPage>(find.byType(CampaignCreationPage));
 
-  testWidgets('no key in direct mode: key step, then creation, then play',
-      (tester) async {
+  testWidgets(
+      'no key in direct mode: the step, a Groq key, Continue, creation, '
+      'then play on Groq', (tester) async {
     final keyStore = InMemorySecureKeyStore();
-    final services =
-        await pumpHome(tester, mode: ProviderMode.direct, keyStore: keyStore);
+    final database = MemoryDatabase();
+    final services = await pumpHome(tester,
+        mode: ProviderMode.direct, keyStore: keyStore, database: database);
 
     await tapNewCampaign(tester);
 
-    expect(find.byType(OpenRouterSettingsPage), findsOneWidget);
-    expect(find.text('Connect OpenRouter'), findsOneWidget);
-    expect(find.textContaining('AzeRPG tells your story with an AI model'),
+    expect(find.byType(ProvidersPage), findsOneWidget);
+    expect(find.text('Connect a provider'), findsOneWidget);
+    expect(
+        find.textContaining('Pick a free provider, get a key from its site, '
+            'paste it here.'),
         findsOneWidget);
-    expect(find.byKey(const Key('openrouter-copy-keys-link')), findsOneWidget);
-    expect(find.text('Save and continue'), findsOneWidget);
-    expect(find.text('Test connection'), findsNothing);
-    expect(find.text('Delete key'), findsNothing);
+    expect(find.byKey(const Key('providers-where-keys')), findsOneWidget);
+    expect(find.byKey(const Key('providers-easy')), findsOneWidget);
+    expect(find.text('OpenRouter settings'), findsNothing);
+    expect(continueWidget(tester).onPressed, isNull);
     expect(creation, findsNothing);
 
-    await saveKey(tester, 'sk-or-test');
+    await saveKey(tester, 'groq', 'gsk-test');
+
+    // OpenRouter had no key, so the first key saved tells the stories.
+    expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+    expect(continueWidget(tester).onPressed, isNotNull);
+    await tap(tester, continueButton);
 
     expect(find.byType(CampaignCreationPage), findsOneWidget);
     expect(creationPage(tester).advancedFeatures, isFalse);
     expect(keyStep, findsNothing);
-    expect(await keyStore.readOpenRouterKey(), 'sk-or-test');
+    expect(await keyStore.readProviderKey('groq'), 'gsk-test');
 
     final store = services.campaignStore;
     final user = await store.saveCharacter(
@@ -115,12 +167,20 @@ void main() {
       userCharacterId: user.id,
       primaryNpcId: npc.id,
     );
+    final row = await database.get('campaigns', campaign.id);
+    expect(
+        CampaignPromptSettings.fromJson(jsonMap(row!['prompt_settings']))
+            .modelSettings
+            .provider,
+        'groq');
     creationPage(tester).onCreated(campaign);
     await settle(tester);
+    await waitForPage(tester);
 
     expect(find.byType(ConversationPage), findsOneWidget);
     expect(creation, findsNothing);
     expect(find.byKey(const Key('connect-openrouter')), findsNothing);
+    expect(find.byKey(const Key('connect-provider')), findsNothing);
 
     // Closes the play screen before the test ends.
     await tester.pumpWidget(const SizedBox());
@@ -132,7 +192,8 @@ void main() {
     await pumpHome(tester,
         mode: ProviderMode.direct, keyStore: InMemorySecureKeyStore());
     await tapNewCampaign(tester);
-    await saveKey(tester, 'sk-or-test');
+    await saveKey(tester, 'openrouter', 'sk-or-test');
+    await tap(tester, continueButton);
 
     Navigator.of(tester.element(find.byType(CampaignCreationPage))).pop();
     await settle(tester);
@@ -148,7 +209,7 @@ void main() {
     await pumpHome(tester, mode: ProviderMode.direct, keyStore: keyStore);
     await tapNewCampaign(tester);
 
-    Navigator.of(tester.element(find.byType(OpenRouterSettingsPage))).pop();
+    Navigator.of(tester.element(find.byType(ProvidersPage))).pop();
     await settle(tester);
 
     expect(keyStep, findsNothing);
@@ -157,13 +218,40 @@ void main() {
     expect(await keyStore.readOpenRouterKey(), isNull);
   });
 
-  testWidgets('a saved key in direct mode opens creation directly',
+  testWidgets('a saved OpenRouter key opens creation directly, as before',
       (tester) async {
     final keyStore = InMemorySecureKeyStore()..writeOpenRouterKey('sk-or-test');
     await pumpHome(tester, mode: ProviderMode.direct, keyStore: keyStore);
 
     await tapNewCampaign(tester);
 
+    expect(find.byType(CampaignCreationPage), findsOneWidget);
+    expect(keyStep, findsNothing);
+  });
+
+  testWidgets(
+      'stories on Groq: its key opens creation directly; without it, the '
+      'step comes first even with an OpenRouter key', (tester) async {
+    final database = MemoryDatabase()
+      ..settings[defaultCampaignPromptSettingsKey] =
+          const CampaignPromptSettings(
+                  modelSettings: CampaignModelSettings(provider: 'groq'))
+              .toJson();
+    final keyStore = InMemorySecureKeyStore()..writeOpenRouterKey('sk-or-test');
+    await pumpHome(tester,
+        mode: ProviderMode.direct, keyStore: keyStore, database: database);
+
+    await tapNewCampaign(tester);
+    expect(keyStep, findsOneWidget);
+    expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+    expect(continueWidget(tester).onPressed, isNull);
+
+    await saveKey(tester, 'groq', 'gsk-test');
+    expect(continueWidget(tester).onPressed, isNotNull);
+    Navigator.of(tester.element(find.byType(ProvidersPage))).pop();
+    await settle(tester);
+
+    await tapNewCampaign(tester);
     expect(find.byType(CampaignCreationPage), findsOneWidget);
     expect(keyStep, findsNothing);
   });
@@ -189,10 +277,11 @@ void main() {
 
     await tapNewCampaign(tester);
 
-    expect(find.byType(OpenRouterSettingsPage), findsOneWidget);
+    expect(find.byType(ProvidersPage), findsOneWidget);
     expect(creation, findsNothing);
 
-    await saveKey(tester, 'sk-or-test');
+    await saveKey(tester, 'openrouter', 'sk-or-test');
+    await tap(tester, continueButton);
 
     expect(find.byType(CampaignCreationPage), findsOneWidget);
     expect(creationPage(tester).advancedFeatures, isTrue);
@@ -205,13 +294,14 @@ void main() {
 
     await tapNewCampaign(tester);
 
-    expect(find.byType(OpenRouterSettingsPage), findsOneWidget);
+    expect(find.byType(ProvidersPage), findsOneWidget);
     expect(find.text(_storageError), findsOneWidget);
 
-    await saveKey(tester, 'sk-or-test');
+    await saveKey(tester, 'openrouter', 'sk-or-test');
 
     expect(find.text(_storageError), findsWidgets);
-    expect(find.byType(OpenRouterSettingsPage), findsOneWidget);
+    expect(continueWidget(tester).onPressed, isNull);
+    expect(find.byType(ProvidersPage), findsOneWidget);
     expect(creation, findsNothing);
   });
 }

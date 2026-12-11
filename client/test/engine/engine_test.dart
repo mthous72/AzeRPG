@@ -255,6 +255,40 @@ void main() {
           isNot(contains('Sunken Vault')));
     });
 
+    test('the narration style follows the engine instructions when asked', () {
+      LoadedCampaignContext load({bool narrationStyle = true}) =>
+          loadCampaignContext(
+            campaign: campaign(),
+            user: character(userId, 'Mara', CharacterRole.user),
+            npc: character(npcId, 'Edrin', CharacterRole.npc),
+            sx5Instructions: 'SX-5 text',
+            narrationStyle: narrationStyle,
+          );
+
+      final engine = load()
+          .assembly
+          .layers
+          .singleWhere((layer) => layer.name == PromptLayerName.engine);
+      expect(
+          engine.content,
+          startsWith(
+              '$engineInstructions\n\n${narrationStyleContract('Mara')}'));
+      expect(load().assembly.contextText, isNot(contains('narrator')));
+      expect(load(narrationStyle: false).assembly.text,
+          isNot(contains(narrationStyleContract('Mara'))));
+    });
+
+    test('the narration style names the player character in third person', () {
+      final text = narrationStyleContract('Mara');
+      expect(
+          text,
+          contains('Write in the third person and call the player '
+              'character Mara, even when the player writes "I".'));
+      expect(text, contains("Never narrate Mara's thoughts, feelings"));
+      expect(text, contains('Never end with a question to the player'));
+      expect(text, isNot(contains('\u2019')));
+    });
+
     test('a missing character is a context error', () {
       expect(
         () => loadCampaignContext(

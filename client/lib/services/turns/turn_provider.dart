@@ -175,6 +175,29 @@ class TurnTrace {
   /// and for a turn replayed without a request.
   String? model;
 
+  /// The provider ID the turn played on, in direct mode: the campaign's,
+  /// or its backup's after a switch (#448). Never a key.
+  String? provider;
+
+  /// The free limit a provider reported during the turn (#448), as a
+  /// `LimitKind` name (`rate` or `quota`), or null when none did.
+  String? limit;
+
+  /// The ID of the provider that reported [limit].
+  String? limitProvider;
+
+  /// The wait the provider asked for with `Retry-After`, in seconds.
+  int? retryAfterSeconds;
+
+  /// What became of the campaign's backup after [limit]: `none`,
+  /// `same_as_turns`, `not_ready`, `narration_started` (not used, as text
+  /// had arrived), `used`, or `limited` (used, and it reported a limit
+  /// too). Null when no limit was reached.
+  String? backup;
+
+  /// The backup's provider ID, when the campaign names one.
+  String? backupProvider;
+
   /// Where the reply's JSON was found (a `TurnReplyFormat` word), or null
   /// when no reply was read, as for a replayed turn (#407).
   String? replyFormat;

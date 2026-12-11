@@ -50,6 +50,20 @@ void main() {
     expect(text, contains('creativecommons.org/licenses/by/4.0'));
   });
 
+  test('the free provider catalog attribution is registered (#443)', () {
+    const asset = 'assets/providers/LICENSE.txt';
+    final license =
+        bundledLicenses.singleWhere((license) => license.asset == asset);
+    expect(
+        license.packages, ['Awesome Free AI APIs by @RitOnchain, CC BY 4.0']);
+    final text = File(asset).readAsStringSync();
+    expect(text, contains('Awesome Free AI APIs by @RitOnchain, CC BY 4.0'));
+    expect(
+        text, contains('https://github.com/RitOnchain/awesome-free-ai-apis'));
+    expect(text, contains('creativecommons.org/licenses/by/4.0'));
+    expect(text, contains('modified copy'));
+  });
+
   test('registering adds each license with its text', () async {
     registerBundledLicenses();
 
