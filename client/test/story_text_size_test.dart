@@ -378,10 +378,9 @@ void main() {
     });
 
     // The phone layouts at 200%. The page is pumped without a recap, outline
-    // or other app-bar services: without #418 the app bar already overflows
-    // at phone width with 9+ actions, and the body column overflows at system
-    // text size 200% with a recap shown. Both are outside the story text and
-    // left to #339.
+    // or other app-bar services: the app bar and the rows around the story
+    // at phone sizes, with every service and row shown, are covered by
+    // play_screen_layout_test.dart (#424).
     for (final (size, system) in const [
       (Size(412, 915), 1.0),
       (Size(412, 915), 2.0),
