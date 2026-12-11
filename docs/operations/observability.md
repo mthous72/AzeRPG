@@ -163,11 +163,12 @@ One each time a campaign outline is generated, in either mode, when the request 
 | `outcome` | `ok`, or `error` when no outline was saved. |
 | `category` | On an error: `outline_invalid_reply`; a `provider_*` category such as `provider_truncated` or `provider_auth`; `outline_request_invalid`; `direct_not_configured`; `campaign_not_found`; `campaign_invalid`; or `client_unexpected`. |
 | `http_status` | OpenRouter's status, when one arrived. |
-| `problem` | For `outline_invalid_reply`: the check the reply failed. It names fields and counts, such as `a scene has 1 beats, not the 3 asked for`, and never quotes the reply. |
+| `problem` | For `outline_invalid_reply`: the check the act's reply failed. It names fields and counts, such as `a scene has 1 beats, not the 3 asked for`, and never quotes the reply. |
 | `provider_mode` | `direct` or `offline`. |
 | `model` | Direct mode: the model asked, from the campaign's model settings. |
 | `act_count`, `scenes_per_act`, `beats_per_scene` | The size asked for, once the parameters were accepted. |
-| `repairs` | The repairs made to a model's reply, comma-separated, or null when there were none (see below). |
+| `acts_written` | Direct mode: the acts whose reply was read before the request ended. Each act is its own request (#412), so on an error the act that failed is `acts_written` + 1. Null offline. |
+| `repairs` | The repairs made to a model's replies (all acts), comma-separated, or null when there were none (see below). |
 | `places_named` | The scenes whose reply named a place. |
 | `cast_cards` | Direct mode: the character cards sent in the prompt (#411). Null offline. |
 | `duration_ms` | Time from the start of the request until it ended. |

@@ -59,7 +59,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
   bool _director = false;
   bool _formOpen = false;
 
-  /// What is being done, such as "Generating…", or null when idle.
+  /// What is being done, such as "Generating…" or "Writing act 2 of 3…"
+  /// (#412), or null when idle.
   String? _working;
   String? _error;
 
@@ -163,6 +164,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         'act_count': _acts,
         'scenes_per_act': _scenes,
         'beats_per_scene': _beats,
+      }, onProgress: (act, total) {
+        if (mounted) setState(() => _working = 'Writing act $act of $total…');
       });
       // Generating can add places, so they are read again.
       final places = (await widget.outlines.load(widget.campaignId)).places;
@@ -483,8 +486,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         const SizedBox(height: StorybookSpacing.medium),
         Text(
             _direct
-                ? 'A model writes the outline with your OpenRouter key. A '
-                    'large outline can take a minute or more.'
+                ? 'A model writes the outline one act at a time with your '
+                    'OpenRouter key. A large outline can take a minute or more.'
                 : 'Offline mode makes a template outline with no network. Its '
                     'text does not reflect your brief; edit the beats to make '
                     'it yours.',

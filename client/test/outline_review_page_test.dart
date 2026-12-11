@@ -711,6 +711,85 @@ void main() {
       expect(find.textContaining('Edrin lies.'), findsNothing);
       expect(find.textContaining('The guard is bribed.'), findsNothing);
     });
+
+    testWidgets('direct mode: the act being written is shown (#412)',
+        (tester) async {
+      String actReply(int act) => jsonEncode({
+            'acts': [
+              {
+                'title': 'Act $act',
+                'scenes': [
+                  {
+                    'title': 'Scene $act',
+                    'beats': [
+                      {
+                        'title': 'Beat $act',
+                        'objective': 'Decide whether to trust Edrin.',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          });
+      final gate = Completer<void>();
+      var calls = 0;
+      final direct = OutlineService(
+        database: database,
+        mode: ProviderMode.direct,
+        openRouter: OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-test'),
+          httpClient: MockClient.streaming((_, body) async {
+            await body.drain<void>();
+            calls++;
+            final act = calls;
+            if (act == 2) await gate.future;
+            return sseResponse(
+                [openRouterDelta(actReply(act)), openRouterDone]);
+          }),
+        ),
+      );
+      await tester.runAsync(() async {});
+      await open(tester, outlines: direct);
+      expect(text(tester, 'outline-mode-note'), contains('one act at a time'));
+      for (final (key, value) in [
+        ('outline-scenes', '1'),
+        ('outline-beats', '1'),
+        ('outline-acts', '2'),
+      ]) {
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(value).last);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.runAsync(() async {
+        await tester.enterText(
+            find.byKey(const Key('outline-brief')), 'Reach the harbour.');
+        await tester.tap(find.text('Generate outline'));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+
+      expect(calls, 2);
+      expect(find.text('Writing act 2 of 2…'), findsOneWidget);
+      expect(await state.outlines(campaignId), isEmpty);
+
+      await tester.runAsync(() async {
+        gate.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pumpAndSettle();
+
+      expect(
+          find.text('Outline version 1 is ready to review.'), findsOneWidget);
+      expect(find.text('Writing act 2 of 2…'), findsNothing);
+      expect(
+          text(tester, 'outline-status'), 'Version 1: draft, not yet approved');
+      expect(find.text('Scene 1'), findsOneWidget);
+      expect(find.text('Scene 2'), findsOneWidget);
+      expect(await state.outlines(campaignId), hasLength(1));
+    });
   });
 
   group('book', () {
