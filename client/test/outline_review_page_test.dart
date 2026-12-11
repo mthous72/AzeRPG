@@ -631,7 +631,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          find.textContaining('could not be used. Try again.'), findsOneWidget);
+          find.textContaining(
+              'could not be used. Try again, or try another model.'),
+          findsOneWidget);
       expect(find.byKey(const Key('outline-brief')), findsOneWidget);
       expect(await state.outlines(campaignId), isEmpty);
 

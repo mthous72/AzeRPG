@@ -1,4 +1,6 @@
 import '../../engine/engine.dart';
+import '../crash/turn_events.dart';
+import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database.dart';
@@ -74,9 +76,11 @@ class OutlineService {
     required LocalDatabaseApi database,
     required this.mode,
     OpenRouterClient? openRouter,
+    DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
   })  : _database = database,
         _openRouter = openRouter,
+        _logger = logger,
         _state = EngineStateStore(database),
         directorMode = DirectorModeStore(database);
 
@@ -103,6 +107,7 @@ class OutlineService {
 
   final LocalDatabaseApi _database;
   final OpenRouterClient? _openRouter;
+  final DiagnosticLogger _logger;
   final EngineStateStore _state;
 
   /// Direct mode asks a model; offline mode uses the template.
@@ -125,8 +130,30 @@ class OutlineService {
   /// cannot be read, the parameters are not acceptable, the model cannot
   /// be reached, or its reply is not a usable outline
   /// (`outline_invalid_reply`): asking again can succeed.
+  ///
+  /// Logs one `outline_generated` event (#408).
   Future<OutlineDraft> generate(
       String campaignId, Map<String, dynamic> parameters) async {
+    final watch = Stopwatch()..start();
+    final fields = <String, Object?>{};
+    try {
+      final draft = await _generate(campaignId, parameters, fields);
+      _logGenerated(fields, watch, outcome: 'ok');
+      return draft;
+    } on OutlineException catch (error) {
+      _logGenerated(fields, watch,
+          outcome: 'error', category: error.code, httpStatus: error.httpStatus);
+      rethrow;
+    } catch (_) {
+      _logGenerated(fields, watch,
+          outcome: 'error', category: 'client_unexpected');
+      rethrow;
+    }
+  }
+
+  Future<OutlineDraft> _generate(String campaignId,
+      Map<String, dynamic> parameters, Map<String, Object?> fields) async {
+    fields['provider_mode'] = mode.name;
     final campaign = await _campaign(campaignId);
     final OutlineRequest request;
     try {
@@ -136,6 +163,20 @@ class OutlineService {
       throw const OutlineException(
           'Check the outline brief and sizes, then try again.',
           code: OutlineException.requestInvalid);
+    }
+    fields['act_count'] = request.actCount;
+    fields['scenes_per_act'] = request.scenesPerAct;
+    fields['beats_per_scene'] = request.beatsPerScene;
+    final openRouter = _openRouter;
+    if (mode == ProviderMode.direct && openRouter != null) {
+      fields['model'] = effectiveModelSettings(
+        campaign,
+        defaults: ModelOverrides(
+          model: openRouter.model,
+          temperature: openRouter.temperature,
+          maxOutputTokens: openRouter.maxOutputTokens,
+        ),
+      ).model;
     }
     final stored = await _readPlaces(campaignId);
     LocationMap? map;
@@ -153,11 +194,16 @@ class OutlineService {
               _provider(campaign, relationship, limits, outlinePlacesText(map)))
           .generate(campaign, request);
     } on OutlineReplyError catch (error) {
+      fields['problem'] = error.problem;
       throw OutlineException(error.message, code: error.code);
     } on OpenRouterException catch (error) {
       throw OutlineException(error.message,
           code: error.code, httpStatus: error.httpStatus);
     }
+    fields['repairs'] = generated.repairs.isEmpty
+        ? null
+        : (generated.repairs.toList()..sort()).join(',');
+    fields['places_named'] = generated.scenePlaces.length;
     final scenes = generated.draft.scenes;
     final placed = applyOutlinePlaces(
       [for (final scene in scenes) generated.scenePlaces[scene.id]],
@@ -186,6 +232,33 @@ class OutlineService {
       for (final place in placed.rows) LocationRows.of(campaignId, place),
     ]));
     return draft;
+  }
+
+  void _logGenerated(
+    Map<String, Object?> fields,
+    Stopwatch watch, {
+    required String outcome,
+    String? category,
+    int? httpStatus,
+  }) {
+    _logger.event(
+      outlineGeneratedEvent,
+      {
+        'outcome': outcome,
+        'category': category,
+        'http_status': httpStatus,
+        'problem': fields['problem'],
+        'provider_mode': fields['provider_mode'],
+        'model': fields['model'],
+        'act_count': fields['act_count'],
+        'scenes_per_act': fields['scenes_per_act'],
+        'beats_per_scene': fields['beats_per_scene'],
+        'repairs': fields['repairs'],
+        'places_named': fields['places_named'],
+        'duration_ms': watch.elapsedMilliseconds,
+      },
+      level: outcome == 'ok' ? 'info' : 'warning',
+    );
   }
 
   /// The campaign's newest outline and the version it is played by.
