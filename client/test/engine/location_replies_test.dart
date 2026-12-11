@@ -5,6 +5,7 @@
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/turn_replies.dart';
 import 'support.dart';
 
 /// Turn 1: the harbour, its tavern and a hidden shrine to the south.
@@ -45,25 +46,25 @@ const revealReply = r'''
  ]}
 ''';
 
-/// Turn 4: a contradiction, a clashing alias, a refused building type, a
-/// stray field and one place too many.
-const rejectReply = r'''
+/// Turn 4: a contradiction, a clashing alias, a place with no name, a
+/// name too long for a place, and one place too many.
+final rejectReply = r'''
 {"narration": "Ari walks the harbour road.",
  "proposals": [
   {"type": "location", "updates": {"name": "Saltmarsh",
     "links": [{"to": "The Drowned Shrine", "direction": "north"}]}, "reason": "Wrong way."},
   {"type": "location", "updates": {"name": "The Salt Cellar", "aliases": ["the tavern"],
     "visibility": "player"}, "reason": "A second tavern."},
-  {"type": "location", "updates": {"name": "The Watchtower", "kind": "region",
-    "building_type": "inn"}, "reason": "Odd."},
-  {"type": "location", "updates": {"name": "The Ferry", "owner": "Edrin"},
+  {"type": "location", "updates": {"name": ""}, "reason": "Odd."},
+  {"type": "location", "updates": {"name": "LONG_NAME"},
    "reason": "Edrin runs it."},
   {"type": "location", "updates": {"name": "The Ferry Landing"}, "reason": "A dock."},
   {"type": "location", "updates": {"name": "The Old Road", "kind": "wilderness"},
    "reason": "A road."},
   {"type": "location", "updates": {"name": "The Lighthouse"}, "reason": "Far off."}
  ]}
-''';
+'''
+    .replaceFirst('LONG_NAME', 'Ferry ${'x' * 294}');
 
 /// Text from [rejectReply] no problem may quote.
 const replyWords = [
@@ -179,8 +180,8 @@ void main() {
       for (final rejected in refused.rejected) rejected.problem
     ], [
       'it changes nothing',
+      'it names no place',
       'not a valid change',
-      'it has fields a place does not',
       'more than 3 in a turn',
     ]);
     expect(refused.created.first.name, 'The Salt Cellar');
@@ -204,6 +205,39 @@ void main() {
     }
     // The stored places were not touched.
     expect(refused.updated, isEmpty);
+
+    // 5. A loose reply, as a less exact model writes it (#407).
+    final raw = novaLooseFieldsReply();
+    final reply = readTurnReply(raw);
+    final loose = applyLocationProposals(
+      buildTurn(
+        campaign: campaign,
+        playerInput: 'look around',
+        raw: raw,
+        shown: reply.narration,
+        turnId: 'turn-5',
+        env: env,
+        parsed: (narration: reply.narration, proposals: reply.proposals),
+      ),
+      // A new campaign's harbour, so the tavern is new.
+      existing: [
+        Location.validate({
+          'name': 'Saltmarsh',
+          'source': LocationSource.card,
+          'visibility': Visibility.player,
+        }, env),
+      ],
+      env: env,
+    );
+    expect(loose.rejected, isEmpty);
+    final looseAnchor = loose.created.single;
+    expect(looseAnchor.name, rustyAnchor);
+    expect(looseAnchor.kind, LocationKind.building);
+    expect(looseAnchor.buildingType, BuildingType.tavern);
+    expect(looseAnchor.playerVisible, isTrue);
+    expect(looseAnchor.discovery, LocationDiscovery.visited);
+    expect(looseAnchor.links.single.direction, CompassDirection.northEast);
+    expect(loose.summaries, ['New place: $rustyAnchor']);
   });
 
   group('a hidden place', () {

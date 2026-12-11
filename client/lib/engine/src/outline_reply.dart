@@ -72,15 +72,18 @@ class OutlineReplyError extends EngineError {
 /// `contentLimitsText`) when given. With [relationship], the outline
 /// follows the arc of a relationship ([relationshipOutlineInstructions]).
 /// [places] (see `outlinePlacesText`), when not empty, follows the
-/// instructions, before the safety part.
+/// instructions, and [cast] (see `outlineCastText`), when not empty,
+/// follows the places, before the safety part.
 String outlineSystemPrompt(Campaign campaign,
     {bool relationship = false,
     String contentLimits = '',
-    String places = ''}) {
+    String places = '',
+    String cast = ''}) {
   final planned = relationship
       ? '$outlineInstructions\n\n$relationshipOutlineInstructions'
       : outlineInstructions;
-  final instructions = places.isEmpty ? planned : '$planned\n\n$places';
+  final placed = places.isEmpty ? planned : '$planned\n\n$places';
+  final instructions = cast.isEmpty ? placed : '$placed\n\n$cast';
   final safety = withContentLimits(
       campaign.promptSettings.contentBoundaries, contentLimits);
   return pyStrip(safety).isEmpty

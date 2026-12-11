@@ -171,7 +171,8 @@ class TurnStreamClient {
           'fact_proposals_rejected': trace.factProposalsRejected,
           'continuity_warnings': trace.continuityWarnings,
           'continuity_warnings_rejected': trace.continuityWarningsRejected,
-          // Counts only: a place's name may come from the model.
+          // Counts and fixed words only: a place's name may come from the
+          // model. A proposal type is logged only as a short sanitised word.
           'places_created': trace.placesCreated,
           'places_updated': trace.placesUpdated,
           'location_proposals_rejected': trace.locationProposalsRejected,
@@ -179,6 +180,18 @@ class TurnStreamClient {
           'location_contradictions': trace.locationContradictions,
           'moved': trace.moved,
           'move_proposals_rejected': trace.moveProposalsRejected,
+          'reply_format': trace.replyFormat,
+          'reply_repairs': trace.replyRepairs,
+          'reply_problem': trace.replyProblem,
+          'proposals_read': trace.proposalsRead,
+          'location_proposals_read': trace.locationProposalsRead,
+          'move_proposals_read': trace.moveProposalsRead,
+          'unknown_proposal_types': trace.unknownProposalTypes,
+          'location_rejection_reasons': trace.locationRejectionReasons,
+          'location_drop_reasons': trace.locationDropReasons,
+          'location_repairs': trace.locationRepairs,
+          'move_rejection_reasons': trace.moveRejectionReasons,
+          'move_repairs': trace.moveRepairs,
           'check_rolled': trace.checkRolled,
           'mechanical_applied': trace.mechanicalApplied,
           'mechanical_rejected': trace.mechanicalRejected,

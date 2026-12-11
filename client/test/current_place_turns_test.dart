@@ -5,9 +5,12 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/current_place.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -297,6 +300,123 @@ void main() {
             {placeKey: ''},
           ]),
           isNull);
+    });
+  });
+
+  group('the trace (#407)', () {
+    test('records what a clean reply held, with no repairs', () async {
+      final played = await play(
+          direct([
+            reply('Ari steps into the tavern.',
+                [anchorPlace, move('The Rusty Anchor')]),
+          ]),
+          'go inside');
+
+      final trace = played.trace;
+      expect(trace.replyFormat, TurnReplyFormat.structured);
+      expect(trace.proposalsRead, 2);
+      expect(trace.locationProposalsRead, 1);
+      expect(trace.moveProposalsRead, 1);
+      expect(trace.replyRepairs, isNull);
+      expect(trace.replyProblem, isNull);
+      expect(trace.unknownProposalTypes, isNull);
+      expect(trace.locationRejectionReasons, isNull);
+      expect(trace.locationDropReasons, isNull);
+      expect(trace.locationRepairs, isNull);
+      expect(trace.moveRejectionReasons, isNull);
+      expect(trace.moveRepairs, isNull);
+    });
+
+    test('records a plain reply, and the turn is saved', () async {
+      final played =
+          await play(direct(['Ari looks around the quiet harbour.']), 'look');
+
+      expect(played.trace.replyFormat, TurnReplyFormat.plain);
+      expect(played.trace.proposalsRead, 0);
+      expect(savedTurn(0)['narration'], 'Ari looks around the quiet harbour.');
+    });
+
+    test('records a proposal type it does not know', () async {
+      final played = await play(
+          direct([
+            reply('Ari reads the notice.', [
+              {
+                'type': 'lore_note',
+                'updates': {'text': 'x'},
+              },
+            ]),
+          ]),
+          'read');
+
+      expect(played.trace.proposalsRead, 1);
+      expect(played.trace.locationProposalsRead, 0);
+      expect(played.trace.unknownProposalTypes, 'lore_note');
+    });
+
+    test('records why a move was refused', () async {
+      final played = await play(
+          direct([
+            reply('Ari dreams of elsewhere.', [move('Nowhere Keep')]),
+          ]),
+          'dream');
+
+      expect(played.trace.moveRejectionReasons, 'no known place has that name');
+    });
+
+    test('records why a cut-off reply could not be read', () async {
+      final played = Played();
+      final stream = direct(['{"narration": "x"'])
+          .stream(played.trace, campaignId: campaignId, playerInput: 'look');
+
+      await expectLater(
+          stream.drain<void>(),
+          throwsA(isA<TurnStreamException>()
+              .having((error) => error.code, 'code', invalidOutput)));
+      expect(played.trace.replyProblem, TurnReplyProblem.cutOff);
+      expect(played.trace.replyFormat, TurnReplyFormat.structured);
+    });
+
+    test('logs no place name or narration', () async {
+      final records = <DiagnosticRecord>[];
+      final client = TurnStreamClient.withProvider(
+        direct([
+          reply('SECRETWORD: Ari finds Zzq Hollow.', [
+            {
+              'type': 'Location',
+              'updates': {
+                'name': 'Zzq Hollow',
+                'kind': 'zzq',
+                'owner': 'Zzq',
+                'visibility': 'Player',
+              },
+            },
+            {
+              'type': 'lore_note',
+              'updates': {'text': 'SECRETWORD'},
+            },
+            move('Zzq Hollow'),
+            move('Zzq Nowhere'),
+          ]),
+        ]),
+        mode: ProviderMode.direct,
+        logger: DiagnosticLogger(sink: records.add),
+      );
+
+      await client
+          .streamTurnEvents(campaignId: campaignId, playerInput: 'look')
+          .drain<void>();
+
+      final event = records
+          .map((record) => record.fields)
+          .singleWhere((fields) => fields['event'] == 'turn_stream');
+      expect(event['places_created'], 1);
+      expect(event['location_drop_reasons'], isNotNull);
+      expect(event['move_rejection_reasons'], isNotNull);
+      for (final MapEntry(:key, :value) in event.entries) {
+        final text = '$value'.toLowerCase();
+        expect(text, isNot(contains('zzq')), reason: key);
+        expect(text, isNot(contains('secretword')), reason: key);
+      }
     });
   });
 }

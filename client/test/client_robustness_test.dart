@@ -19,6 +19,7 @@ import 'package:azerpg_client/services/local_cache.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/recap.dart';
 
 /// Parses [chunks] (sent as separate network reads) into events.
 Future<List<SseEvent>> _parse(List<String> chunks) =>
@@ -205,10 +206,25 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('recap-notice')), findsOneWidget);
+    // The notice is in the recap fly-out (#419); a dot on its button says
+    // there is one to read.
+    expect(find.byKey(const Key('recap-notice')), findsNothing);
+    expect(
+        tester
+            .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
+            .isLabelVisible,
+        isTrue);
+    expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key('open-recap')))
+            .onPressed,
+        isNotNull);
     expect(find.text('A quiet road.'), findsOneWidget);
     expect(find.text('Status: ready'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+
+    await openRecap(tester);
+    expect(find.byKey(const Key('recap-notice')), findsOneWidget);
   });
 
   testWidgets('the startup error screen offers a retry', (tester) async {

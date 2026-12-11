@@ -120,9 +120,12 @@ void main() {
       ('for a blank name', move('  '), 'it names no place'),
       ('for a name that is not text', move(7), 'it names no place'),
       (
-        'for an extra field',
-        move('Saltmarsh', extra: {'discovery': 'visited'}),
-        'it has fields a move does not'
+        'for a place under another key that no place has (#407)',
+        {
+          'type': 'move',
+          'updates': {'place': 'Nowhere Keep'},
+        },
+        'no known place has that name'
       ),
     ]) {
       test(label, () {
@@ -140,6 +143,48 @@ void main() {
         }
       });
     }
+  });
+
+  group('a loose move (#407)', () {
+    test('with an extra field is applied, and the field ignored', () {
+      final changes = apply([
+        move('The Rusty Anchor', extra: {'discovery': 'visited'}),
+      ], currentId: village);
+
+      expect(changes.placeId, anchor);
+      expect(changes.rejected, isEmpty);
+      expect(changes.repairs, {MoveRepair.fieldsIgnored});
+    });
+
+    test('names its place under another key', () {
+      for (final key in ['place', 'location', 'destination', 'to']) {
+        final changes = apply([
+          {
+            'type': 'move',
+            'updates': {key: 'Saltmarsh'},
+          },
+        ]);
+
+        expect(changes.placeId, village, reason: key);
+        expect(changes.appliedIds, hasLength(1), reason: key);
+        expect(changes.repairs, {MoveRepair.nameKeyFixed}, reason: key);
+        expect(moveRepairs, containsAll(changes.repairs));
+      }
+    });
+
+    test('still needs a known place', () {
+      final changes = apply([
+        {
+          'type': 'move',
+          'updates': {'place': 'Nowhere Keep', 'why': 'x'},
+        },
+      ], currentId: village);
+
+      expect(changes.placeId, village);
+      expect(problems(changes), ['no known place has that name']);
+      expect(
+          changes.repairs, {MoveRepair.nameKeyFixed, MoveRepair.fieldsIgnored});
+    });
   });
 
   test('with two good moves the last wins', () {

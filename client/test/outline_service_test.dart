@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/crash/turn_events.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
+import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
@@ -291,6 +292,139 @@ void main() {
       expect(await stored(), isEmpty);
     });
 
+    group('the campaign\'s characters (#411)', () {
+      String system() =>
+          (requests.single['messages'] as List).first['content'] as String;
+
+      /// The JSON of the line for [role] whose card is named [name].
+      Map<String, dynamic> line(String role, String name) {
+        final prefix = '- $role: {"name":"$name"';
+        final found =
+            system().split('\n').singleWhere((line) => line.startsWith(prefix));
+        return jsonDecode(found.substring('- $role: '.length))
+            as Map<String, dynamic>;
+      }
+
+      test('the system message holds their cards, pruned', () async {
+        await database.put('characters', 'npc-bram', {
+          'id': 'npc-bram',
+          'name': 'Bram',
+          'role': 'npc',
+          'description': 'A smuggler.',
+          'extensions': {
+            'avatar': 'data:image/png;base64,AAAA',
+            'character_book': {
+              'entries': [
+                {'content': 'Lore.'},
+              ],
+            },
+            'mes_example': 'x' * 5000,
+          },
+        });
+        await saveCampaignRows(database, campaignId, campaign: {
+          'prompt_settings': {'content_boundaries': 'No gore.'},
+          additionalNpcIdsKey: ['npc-bram'],
+        });
+
+        await direct([reply()]).generate(campaignId, parameters);
+
+        final text = system();
+        expect(text, contains(outlineCastHeading));
+        expect(
+            text,
+            contains('- player character: '
+                '{"name":"Ari","role":"user","description":"A courier."}'));
+        expect(
+            text,
+            contains('- primary NPC: '
+                '{"name":"Edrin","role":"npc","description":"The harbor master."}'));
+        expect(line(OutlineCastRole.otherNpc, 'Bram'),
+            {'name': 'Bram', 'role': 'npc', 'description': 'A smuggler.'});
+        expect(text, isNot(contains('data:image')));
+        expect(text, isNot(contains('character_book')));
+        expect(text, isNot(contains('mes_example')));
+        expect(text.indexOf(outlineCastHeading),
+            greaterThan(outlineInstructions.length));
+        expect(text.indexOf(outlineCastHeading),
+            lessThan(text.indexOf('[safety]')));
+        final user =
+            (requests.single['messages'] as List).last['content'] as String;
+        expect(user, isNot(contains(outlineCastHeading)));
+        expect(user, isNot(contains('A smuggler.')));
+      });
+
+      test('a card over the size limit is cut to fit', () async {
+        await database.put('characters', 'npc-vast', {
+          'id': 'npc-vast',
+          'name': 'Vast',
+          'role': 'npc',
+          'description': 'd' * 2000,
+          'extensions': {
+            for (var i = 0; i < 8; i++) 'note_$i': 'z' * (700 + i),
+          },
+        });
+        await saveCampaignRows(database, campaignId, campaign: {
+          additionalNpcIdsKey: ['npc-vast'],
+        });
+
+        await direct([reply()]).generate(campaignId, parameters);
+
+        final card = line(OutlineCastRole.otherNpc, 'Vast');
+        expect(
+            jsonEncode(card).length, lessThanOrEqualTo(maxOutlineCardLength));
+        expect(card['description'], endsWith('…'));
+      });
+
+      test('duplicates, missing rows and non-NPCs are skipped', () async {
+        await database.put('characters', 'user-two', {
+          'id': 'user-two',
+          'name': 'Cass',
+          'role': 'user',
+        });
+        await database.put('characters', 'npc-echo', {
+          'id': 'npc-echo',
+          'name': 'edrin',
+          'role': 'npc',
+        });
+        await saveCampaignRows(database, campaignId, campaign: {
+          additionalNpcIdsKey: [
+            'user-$campaignId',
+            'npc-$campaignId',
+            'gone',
+            'user-two',
+            'npc-echo',
+          ],
+        });
+
+        await direct([reply()]).generate(campaignId, parameters);
+
+        final lines = system()
+            .split('\n')
+            .where((line) => line.startsWith('- ') && line.contains('{"name"'))
+            .toList();
+        expect(lines, hasLength(2));
+        expect(system(), isNot(contains('Cass')));
+        expect(system(), isNot(contains('- other NPC:')));
+      });
+
+      test('with no readable character, the prompt is as before', () async {
+        await saveCampaignRows(database, campaignId, campaign: {
+          'user_character_id': 'gone-u',
+          'primary_npc_id': 'gone-n',
+        });
+
+        final draft = await direct([reply()]).generate(campaignId, parameters);
+
+        final campaign = await loadEngineCampaign(database, campaignId);
+        expect(system(), isNot(contains(outlineCastHeading)));
+        expect(
+            system(),
+            outlineSystemPrompt(campaign!,
+                contentLimits: contentLimitsText(null)));
+        expect((await stored()).single.json, draft.json);
+      });
+    });
+
     test('without an OpenRouter client it fails clearly', () async {
       final service =
           OutlineService(database: database, mode: ProviderMode.direct);
@@ -320,6 +454,31 @@ void main() {
       expect(draft.acts, hasLength(1));
       expect(draft.scenes, hasLength(2));
       expect(draft.beats, hasLength(6));
+    });
+
+    test('the characters do not change the outline (#411)', () async {
+      final plain = await offline().generate(campaignId, parameters);
+      await database.put('characters', 'npc-bram', {
+        'id': 'npc-bram',
+        'name': 'Bram',
+        'role': 'npc',
+        'description': 'A smuggler.',
+      });
+      await saveCampaignRows(database, campaignId, campaign: {
+        additionalNpcIdsKey: ['npc-bram'],
+      });
+
+      final withCast = await offline().generate(campaignId, parameters);
+
+      List<Object?> text(OutlineDraft draft) => [
+            for (final act in draft.acts) [act.title, act.purpose],
+            for (final scene in draft.scenes)
+              [scene.title, scene.objective, scene.directorNotes],
+            for (final beat in draft.beats)
+              [beat.title, beat.objective, beat.playerSummary],
+          ];
+      expect(text(withCast), text(plain));
+      expect(requests, isEmpty);
     });
 
     test('three acts are generated (#410)', () async {
@@ -572,6 +731,7 @@ void main() {
       expect(event['scenes_per_act'], 1);
       expect(event['beats_per_scene'], 2);
       expect(event['places_named'], 0);
+      expect(event['cast_cards'], 2);
       expect(event['repairs'], isNull);
       expect(event['problem'], isNull);
       expect(event['duration_ms'], isA<int>());
@@ -649,6 +809,23 @@ void main() {
       expect(event['outcome'], 'ok');
       expect(event['model'], isNull);
       expect(event['repairs'], isNull);
+      expect(event['cast_cards'], isNull);
+    });
+
+    test('direct mode logs how many cards it sent (#411)', () async {
+      await database.put('characters', 'npc-bram', {
+        'id': 'npc-bram',
+        'name': 'Bram',
+        'role': 'npc',
+      });
+      await saveCampaignRows(database, campaignId, campaign: {
+        additionalNpcIdsKey: ['npc-bram'],
+      });
+
+      await direct([reply()], logger: logger).generate(campaignId, parameters);
+
+      expect(logged()['cast_cards'], 3);
+      expect(records.single.toJson(), isNot(contains('Bram')));
     });
   });
 

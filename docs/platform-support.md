@@ -327,8 +327,12 @@ acts still load and play. It saves the result in the local database as the campa
 outline version, a draft for the player to review.
 
 In direct mode a model writes the outline. The system message holds the outline instructions,
-the reply format and the campaign's content boundaries and [content limits](#content-limits); the campaign, the brief and the
-constraints are user content. The model writes only text: the engine builds the acts, scenes and
+the reply format, the campaign's places, its characters' cards (#411) and the campaign's content
+boundaries and [content limits](#content-limits); the campaign, the brief and the constraints are
+user content. The cards are the player character's, the primary NPC's and the other NPCs', up to
+8, each as pruned JSON (`client/lib/engine/src/outline_cast.dart`): no images, bookkeeping,
+greetings, dialogue examples, lorebooks or very long fields, and at most 3,000 characters per
+card. When no character card can be read, the system message is as it was before. The model writes only text: the engine builds the acts, scenes and
 beats, their IDs and links, and starts every beat as planned. A reply is refused
 (`outline_invalid_reply`) and nothing is saved when it is not in the format, has the wrong number
 of acts, scenes or beats, or repeats director notes in a player summary. Asking again can
@@ -336,7 +340,7 @@ succeed. The request is given the output tokens an outline of its size needs, ev
 campaign's limit for a turn is lower.
 
 In offline mode the engine's template outline is saved. It needs no network, and its text does
-not reflect the brief.
+not reflect the brief or the characters.
 
 `OutlineService.review` records the player's decision on a draft. The latest version the player
 accepted is the approved outline, the one the campaign is played by; a draft or a rejected

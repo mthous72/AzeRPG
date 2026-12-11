@@ -577,6 +577,23 @@ void main() {
       expect(outlineSystemPrompt(campaign, places: ''), outlineInstructions);
     });
 
+    test('the campaign\'s characters come after the places, before safety', () {
+      final bounded = campaign.copyWith({
+        'prompt_settings': {'content_boundaries': 'No gore.'},
+      });
+      const places = '$outlinePlacesHeading\n- Saltmarsh (settlement)';
+      final cast = outlineCastText([
+        (castRole: OutlineCastRole.player, card: {'name': 'Ari'}),
+      ]);
+
+      final prompt = outlineSystemPrompt(bounded, places: places, cast: cast);
+
+      expect(prompt, startsWith(outlineInstructions));
+      expect(prompt.indexOf(cast), greaterThan(prompt.indexOf(places)));
+      expect(prompt.indexOf(cast), lessThan(prompt.indexOf('[safety]')));
+      expect(outlineSystemPrompt(campaign, cast: ''), outlineInstructions);
+    });
+
     test('content boundaries are part of the system prompt', () {
       final bounded = campaign.copyWith({
         'prompt_settings': {'content_boundaries': 'No gore.'},

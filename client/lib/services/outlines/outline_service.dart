@@ -124,7 +124,8 @@ class OutlineService {
   /// from the player until play reveals it. The new places are saved with
   /// the outline, in one transaction. A scene whose place cannot be used
   /// has none. In direct mode the model is told the campaign's places, so
-  /// it can reuse them.
+  /// it can reuse them, and the campaign's characters, from their cards
+  /// (#411).
   ///
   /// Throws an [OutlineException] and saves nothing when the campaign
   /// cannot be read, the parameters are not acceptable, the model cannot
@@ -190,8 +191,12 @@ class OutlineService {
       final row = await _database.get('campaigns', campaignId);
       final relationship = campaignTypeOf(row) == CampaignType.relationship;
       final limits = contentLimitsText(campaignContentLimits(row));
-      generated = await OutlineGenerator(
-              _provider(campaign, relationship, limits, outlinePlacesText(map)))
+      final cast = mode == ProviderMode.direct
+          ? await _readCast(row)
+          : const <OutlineCastCard>[];
+      if (mode == ProviderMode.direct) fields['cast_cards'] = cast.length;
+      generated = await OutlineGenerator(_provider(campaign, relationship,
+              limits, outlinePlacesText(map), outlineCastText(cast)))
           .generate(campaign, request);
     } on OutlineReplyError catch (error) {
       fields['problem'] = error.problem;
@@ -255,6 +260,7 @@ class OutlineService {
         'beats_per_scene': fields['beats_per_scene'],
         'repairs': fields['repairs'],
         'places_named': fields['places_named'],
+        'cast_cards': fields['cast_cards'],
         'duration_ms': watch.elapsedMilliseconds,
       },
       level: outcome == 'ok' ? 'info' : 'warning',
@@ -584,13 +590,66 @@ class OutlineService {
     return campaign;
   }
 
+  /// The cards of [campaign]'s characters for its outline prompt (#411):
+  /// the player character, the primary NPC, then the other NPCs it lists
+  /// (at most `maxCampaignNpcs`). Like `DeviceTurnEngine._cast`, an other
+  /// NPC is skipped when it is the player character or primary NPC, is
+  /// missing, is not an NPC, or has the name of an earlier other NPC or of
+  /// the first two (without regard to case). A row that cannot be read is
+  /// left out: extra data never fails the outline.
+  Future<List<OutlineCastCard>> _readCast(
+      Map<String, dynamic>? campaign) async {
+    Future<Map<String, dynamic>?> card(Object? id,
+        {bool npcOnly = false}) async {
+      if (id is! String || id.isEmpty) return null;
+      try {
+        final row = await _database.get('characters', id);
+        if (row == null) return null;
+        if (npcOnly && row['role'] != CharacterRole.npc) return null;
+        return outlineCardJson(row);
+      } on EngineValueError {
+        return null;
+      } on TypeError {
+        return null;
+      }
+    }
+
+    final cast = <OutlineCastCard>[];
+    final names = <String>{MechanicalTarget.player, MechanicalTarget.npc};
+    final playerId = campaign?['user_character_id'];
+    final primaryId = campaign?['primary_npc_id'];
+    for (final (id, role) in [
+      (playerId, OutlineCastRole.player),
+      (primaryId, OutlineCastRole.primaryNpc),
+    ]) {
+      final found = await card(id);
+      if (found == null) continue;
+      cast.add((castRole: role, card: found));
+      names.add((found['name'] as String).trim().toLowerCase());
+    }
+    var others = 0;
+    for (final id in additionalNpcIds(campaign)) {
+      if (others >= maxCampaignNpcs) break;
+      if (id == playerId || id == primaryId) continue;
+      final found = await card(id, npcOnly: true);
+      if (found == null ||
+          !names.add((found['name'] as String).trim().toLowerCase())) {
+        continue;
+      }
+      cast.add((castRole: OutlineCastRole.otherNpc, card: found));
+      others++;
+    }
+    return cast;
+  }
+
   static const _unreadable = "This campaign's saved data could not be read.";
 
   /// [contentLimits] (see `contentLimitsText`) goes in the outline
-  /// prompt's safety part, and [places] (see `outlinePlacesText`) before
-  /// it. Only a model is told them.
+  /// prompt's safety part, [places] (see `outlinePlacesText`) before it,
+  /// and [cast] (see `outlineCastText`) after the places. Only a model is
+  /// told them.
   OutlineProvider _provider(Campaign campaign, bool relationship,
-      String contentLimits, String places) {
+      String contentLimits, String places, String cast) {
     if (mode != ProviderMode.direct) {
       return relationship
           ? RelationshipOutlineProvider(env: env)
@@ -623,7 +682,8 @@ class OutlineService {
             'content': outlineSystemPrompt(campaign,
                 relationship: relationship,
                 contentLimits: contentLimits,
-                places: places),
+                places: places,
+                cast: cast),
           },
           {'role': 'user', 'content': prompt},
         ],

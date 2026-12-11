@@ -356,6 +356,10 @@ class DeviceTurnEngine {
   /// the turn is stored with an empty `player_input` and the source under
   /// `opening`. A player's turn with an empty action is still refused.
   ///
+  /// [raw] is read with `readTurnReply` (#407), which also reads a reply
+  /// with a short lead-in or loose proposal envelopes, and what it found is
+  /// recorded on [trace] first.
+  ///
   /// Throws a [TurnStreamException] and saves nothing when the reply cannot
   /// be read (`model_invalid_output`), an NPC proposal may not be applied
   /// (`model_invalid_update`) or the turn is not acceptable ([turnInvalid]).
@@ -371,6 +375,14 @@ class DeviceTurnEngine {
     TurnCheck? check,
     String? opening,
   }) async {
+    // Read loosely, as the reply was streamed (#407), and traced before
+    // anything can fail.
+    final reply = readTurnReply(raw);
+    trace.recordReply(reply);
+    if (reply.problem != null) {
+      throw TurnStreamException(invalidOutputMessage,
+          requestId: trace.requestId, code: invalidOutput);
+    }
     final AppliedTurn applied;
     try {
       applied = applyTurn(
@@ -381,6 +393,7 @@ class DeviceTurnEngine {
           shown: shown,
           turnId: id,
           env: env,
+          parsed: (narration: reply.narration, proposals: reply.proposals),
         ),
         campaign,
         // Seeded, so this is the roll the narration was given.
@@ -497,6 +510,18 @@ class DeviceTurnEngine {
     trace.locationContradictions = places.contradictions.length;
     trace.moved = move.moved;
     trace.moveProposalsRejected = move.rejected.length;
+    // Fixed words only, never the model's text (#407).
+    trace.locationRejectionReasons = TurnTrace.joinedWords(
+        [for (final rejected in places.rejected) rejected.problem],
+        separator: '; ');
+    trace.locationDropReasons = TurnTrace.joinedWords(
+        [for (final part in places.dropped) part.problem],
+        separator: '; ');
+    trace.moveRejectionReasons = TurnTrace.joinedWords(
+        [for (final rejected in move.rejected) rejected.problem],
+        separator: '; ');
+    trace.locationRepairs = TurnTrace.joinedWords(places.repairs);
+    trace.moveRepairs = TurnTrace.joinedWords(move.repairs);
     trace.continuityWarnings = shownWarnings.length;
     trace.continuityWarningsRejected = warnings.rejected.length;
     return SavedTurn(

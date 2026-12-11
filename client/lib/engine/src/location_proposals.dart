@@ -59,11 +59,12 @@ const locationContract =
     'The engine also keeps the places of the campaign. When this turn\'s narration names a new place, '
     'or tells something new about a known one, add a proposal:\n'
     '{"type": "location", "updates": {"name": "<the place\'s name>", "aliases": ["<another name for it>"], '
-    '"kind": "region", "settlement", "building", "room", "wilderness" or "other", '
-    '"building_type": "castle", "manor", "house", "inn" or "tavern" (only for a building), '
+    '"kind": "<region, settlement, building, room, wilderness or other>", '
+    '"building_type": "<castle, manor, house, inn or tavern; only for a building>", '
     '"description": "<what the player may read about it>", "parent": "<the place it is inside>", '
-    '"links": [{"to": "<another place>", "direction": "<where that place lies from this one: north, north_east, east, south_east, south, south_west, west or north_west>", "distance": "near", "medium" or "far"}], '
-    '"visibility": "player" or "director", "discovery": "visited" or "heard_of"}, "reason": "<why>"}\n'
+    '"links": [{"to": "<another place>", "direction": "<where that place lies from this one: north, north_east, east, south_east, south, south_west, west or north_west>", '
+    '"distance": "<near, medium or far>"}], '
+    '"visibility": "<player or director>", "discovery": "<visited or heard_of>"}, "reason": "<why>"}\n'
     'Only "name" is required. To update a known place, use its name or one of its other names; do not give a known place a new name. '
     'Name other places in "parent" and "to" by their names, and propose a place before naming it in another proposal. '
     'Use "player" visibility only for what the player character saw or was told; when the narration reveals a place the player did not know, '
@@ -86,7 +87,51 @@ abstract final class LocationPart {
   static const alias = 'alias';
   static const parent = 'parent';
   static const link = 'link';
+
+  /// A field a place does not have (#407).
+  static const field = 'field';
+
+  /// A value the engine does not know, such as a kind (#407).
+  static const value = 'value';
 }
+
+/// Repair words for [LocationChanges.repairs]: what a turn's location
+/// proposals needed to be read (#407). Never model text.
+abstract final class LocationRepair {
+  /// A field name was spelled another way, such as `buildingType`, or a
+  /// link had fields a link does not.
+  static const keyFixed = 'key_fixed';
+
+  /// A `reason`, `type` or `id` inside `updates` was ignored.
+  static const reasonInUpdatesIgnored = 'reason_in_updates_ignored';
+
+  /// A blank, `null` or placeholder value, such as `"none"`, was ignored.
+  static const blankValueIgnored = 'blank_value_ignored';
+
+  /// A value was spelled another way, such as `"Settlement"`, `"heard of"`
+  /// or `"NE"`.
+  static const valueCaseFixed = 'value_case_fixed';
+
+  /// A building type with no kind made the place a building.
+  static const kindFromBuildingType = 'kind_from_building_type';
+
+  /// A single alias was read as a list of one.
+  static const aliasesWrapped = 'aliases_wrapped';
+
+  /// A single link was read as a list of one.
+  static const linksWrapped = 'links_wrapped';
+}
+
+/// Every [LocationRepair] word.
+const locationRepairs = {
+  LocationRepair.keyFixed,
+  LocationRepair.reasonInUpdatesIgnored,
+  LocationRepair.blankValueIgnored,
+  LocationRepair.valueCaseFixed,
+  LocationRepair.kindFromBuildingType,
+  LocationRepair.aliasesWrapped,
+  LocationRepair.linksWrapped,
+};
 
 /// A location proposal the engine did not apply, and why.
 class RejectedLocationProposal {
@@ -148,6 +193,7 @@ class LocationChanges {
     this.contradictions = const [],
     this.warnings = const [],
     this.map,
+    this.repairs = const {},
   });
 
   /// The places the turn created, in proposal order, as they are saved.
@@ -178,6 +224,9 @@ class LocationChanges {
   /// no place.
   final LocationMap? map;
 
+  /// The [LocationRepair] words for what the proposals needed (#407).
+  final Set<String> repairs;
+
   /// What the player is told the turn changed: `New place: <name>` for
   /// each new place the player may know, then `Place revealed: <name>` for
   /// each known place the turn revealed. A hidden place is never mentioned.
@@ -202,13 +251,20 @@ class LocationChanges {
 /// when it has none. It never renames a place, hides one or forgets a
 /// visit.
 ///
+/// Loose values are fixed or left out first (#407): field names and enum
+/// values in another case or spelling are read, blank and placeholder
+/// values are ignored, a single alias or link is read as a list, and an
+/// unknown field, an unknown value or a building type on a place that is
+/// not a building is left out ([LocationChanges.dropped]). The repairs are
+/// in [LocationChanges.repairs].
+///
 /// An alias another place has, and a parent or link that names no known
-/// place, are left out ([LocationChanges.dropped]), and the rest of the
-/// proposal is kept. A link that points more than one compass step away
-/// from the map's is left out as a contradiction. A proposal with any
-/// other field, one the place's model refuses, one that does not fit the
-/// map and one that changes nothing are rejected. At most
-/// [maxLocationsPerTurn] proposals are applied. Places that are new or
+/// place, are left out too, and the rest of the proposal is kept. A link
+/// that points more than one compass step away from the map's is left out
+/// as a contradiction. A proposal is rejected only when it names no place,
+/// when the place's model refuses its name or a value, when it does not
+/// fit the map, when it changes nothing, or when it is past the first
+/// [maxLocationsPerTurn], which are all that are applied. Places that are new or
 /// have no position are laid out (see `layOutMap`).
 ///
 /// This never throws for a bad proposal, so the turn can still be saved.
@@ -248,6 +304,7 @@ LocationChanges applyLocationProposals(
   final rejected = <RejectedLocationProposal>[];
   final dropped = <DroppedLocationPart>[];
   final contradictions = <LocationContradiction>[];
+  final repairs = <String>{};
   var layOut = false;
   for (final proposal in proposals) {
     if (appliedIds.length >= maxLocationsPerTurn) {
@@ -257,9 +314,10 @@ LocationChanges applyLocationProposals(
     }
     final parts = <DroppedLocationPart>[];
     final found = <LocationContradiction>[];
+    final payload = _tidy(proposal.id, proposal.payload, parts, repairs);
     try {
-      final change = _change(
-          origin, proposal.id, proposal.payload, map, env, parts, found);
+      final change =
+          _change(origin, proposal.id, payload, map, env, parts, found);
       final replaced = {
         change.place.id: change.place,
         for (final other in change.others) other.id: other,
@@ -325,6 +383,7 @@ LocationChanges applyLocationProposals(
     rejected: rejected,
     dropped: dropped,
     contradictions: contradictions,
+    repairs: repairs,
     warnings: [
       for (final contradiction in contradictions)
         if ((finalMap[contradiction.fromId], finalMap[contradiction.toId])
@@ -777,6 +836,209 @@ OutlinePlaces applyOutlinePlaces(
 }
 
 bool _playerVisible(Location place) => place.playerVisible;
+
+final _camelHump = RegExp(r'([a-z0-9])([A-Z])');
+final _spacesOrHyphens = RegExp(r'[\s-]+');
+
+/// [key] as a field name: snake case, lower case, trimmed, with spaces and
+/// hyphens as `_`. `buildingType` and `Building Type` are `building_type`.
+String _fieldKey(String key) => pyStrip(
+        key.replaceAllMapped(_camelHump, (match) => '${match[1]}_${match[2]}'))
+    .toLowerCase()
+    .replaceAll(_spacesOrHyphens, '_');
+
+/// [value] as an enum word: lower case, trimmed, with spaces and hyphens as
+/// `_`.
+String _enumWord(String value) =>
+    pyStrip(value).toLowerCase().replaceAll(_spacesOrHyphens, '_');
+
+/// Words that mean no value.
+const _placeholders = {'none', 'n/a', 'na', '-', 'unknown'};
+
+bool _isBlank(Object? value) =>
+    value == null ||
+    (value is String &&
+        (pyStrip(value).isEmpty ||
+            _placeholders.contains(pyStrip(value).toLowerCase())));
+
+/// The allowed values of each enum field of a location proposal.
+const _enumFields = {
+  'kind': LocationKind.values,
+  'building_type': BuildingType.values,
+  'visibility': Visibility.values,
+  'discovery': LocationDiscovery.values,
+};
+
+/// Short and joined forms of the compass words.
+const _compassForms = {
+  'n': CompassDirection.north,
+  'ne': CompassDirection.northEast,
+  'northeast': CompassDirection.northEast,
+  'e': CompassDirection.east,
+  'se': CompassDirection.southEast,
+  'southeast': CompassDirection.southEast,
+  's': CompassDirection.south,
+  'sw': CompassDirection.southWest,
+  'southwest': CompassDirection.southWest,
+  'w': CompassDirection.west,
+  'nw': CompassDirection.northWest,
+  'northwest': CompassDirection.northWest,
+};
+
+/// A turn's location [payload] with loose values fixed or left out (#407),
+/// before [_change] checks it. Parts left out go to [dropped], and the
+/// [LocationRepair] words to [repairs]. The name is not tidied.
+Map<String, dynamic> _tidy(String proposalId, Map<String, dynamic> payload,
+    List<DroppedLocationPart> dropped, Set<String> repairs) {
+  void drop(String part, String problem) =>
+      dropped.add(DroppedLocationPart(proposalId, part, problem));
+
+  // Field names.
+  final fields = <String, dynamic>{};
+  for (final MapEntry(:key, :value) in payload.entries) {
+    final field = _fieldKey(key);
+    if (field != key) repairs.add(LocationRepair.keyFixed);
+    if (const {'reason', 'type', 'id'}.contains(field)) {
+      repairs.add(LocationRepair.reasonInUpdatesIgnored);
+      continue;
+    }
+    if (!_proposalFields.contains(field)) {
+      drop(LocationPart.field, 'a place has no such field');
+      continue;
+    }
+    // The exact spelling wins over another one.
+    if (field == key || !fields.containsKey(field)) fields[field] = value;
+  }
+
+  // Blanks.
+  for (final field in [...fields.keys]) {
+    if (field != 'name' && _isBlank(fields[field])) {
+      fields.remove(field);
+      repairs.add(LocationRepair.blankValueIgnored);
+    }
+  }
+
+  // Enums.
+  for (final MapEntry(key: field, value: allowed) in _enumFields.entries) {
+    if (!fields.containsKey(field)) continue;
+    final value = fields[field];
+    final word = value is String ? _enumWord(value) : null;
+    if (word != null && allowed.contains(word)) {
+      if (word != value) repairs.add(LocationRepair.valueCaseFixed);
+      fields[field] = word;
+    } else {
+      fields.remove(field);
+      drop(LocationPart.value, '$field is not one the engine knows');
+    }
+  }
+
+  // A building type belongs to a building.
+  if (fields.containsKey('building_type')) {
+    if (!fields.containsKey('kind')) {
+      fields['kind'] = LocationKind.building;
+      repairs.add(LocationRepair.kindFromBuildingType);
+    } else if (fields['kind'] != LocationKind.building) {
+      fields.remove('building_type');
+      drop(LocationPart.value, 'only a building has a building type');
+    }
+  }
+
+  // Text.
+  if (fields.containsKey('description') && fields['description'] is! String) {
+    fields.remove('description');
+    drop(LocationPart.value, 'description is not text');
+  }
+  if (fields.containsKey('parent') && fields['parent'] is! String) {
+    fields.remove('parent');
+    drop(LocationPart.parent, 'the parent is not text');
+  }
+
+  // Aliases.
+  if (fields.containsKey('aliases')) {
+    var aliases = fields['aliases'];
+    if (aliases is String) {
+      aliases = [aliases];
+      repairs.add(LocationRepair.aliasesWrapped);
+    }
+    if (aliases is List) {
+      for (final alias in aliases) {
+        if (alias is! String) drop(LocationPart.alias, 'an alias is not text');
+      }
+      fields['aliases'] = [
+        for (final alias in aliases)
+          if (alias is String) alias,
+      ];
+    } else {
+      fields.remove('aliases');
+      drop(LocationPart.alias, 'the aliases are not a list');
+    }
+  }
+
+  // Links.
+  if (fields.containsKey('links')) {
+    var links = fields['links'];
+    if (links is Map) {
+      links = [links];
+      repairs.add(LocationRepair.linksWrapped);
+    }
+    if (links is List) {
+      fields['links'] = [
+        for (final link in links)
+          if (_tidyLink(link, drop, repairs) case final tidy?) tidy,
+      ];
+    } else {
+      fields.remove('links');
+      drop(LocationPart.link, 'the links are not a list');
+    }
+  }
+  return fields;
+}
+
+/// One proposed [link] with loose values fixed, or null when it is left
+/// out.
+Map<String, dynamic>? _tidyLink(Object? link,
+    void Function(String part, String problem) drop, Set<String> repairs) {
+  if (link is! Map) {
+    drop(LocationPart.link, 'a link is not an object');
+    return null;
+  }
+  final fields = <String, Object?>{};
+  for (final MapEntry(:key, :value) in link.entries) {
+    final field = key is String ? _fieldKey(key) : null;
+    if (field == null || field != key || !_linkFields.contains(field)) {
+      repairs.add(LocationRepair.keyFixed);
+    }
+    if (field == null || !_linkFields.contains(field)) continue;
+    if (field == key || !fields.containsKey(field)) fields[field] = value;
+  }
+  final to = fields['to'];
+  if (to is! String || pyStrip(to).isEmpty) {
+    drop(LocationPart.link, 'a link names no place');
+    return null;
+  }
+  String? read(String field, String? Function(String word) known) {
+    final value = fields[field];
+    if (_isBlank(value)) return null;
+    final word = value is String ? known(_enumWord(value)) : null;
+    if (word == null) {
+      drop(LocationPart.link, 'its $field is not one the engine knows');
+      return null;
+    }
+    if (word != value) repairs.add(LocationRepair.valueCaseFixed);
+    return word;
+  }
+
+  return {
+    'to': to,
+    'direction': read(
+        'direction',
+        (word) => CompassDirection.values.contains(word)
+            ? word
+            : _compassForms[word]),
+    'distance': read(
+        'distance', (word) => LinkDistance.values.contains(word) ? word : null),
+  };
+}
 
 class _Rejection implements Exception {
   const _Rejection(this.problem, {this.keepsParts = false});

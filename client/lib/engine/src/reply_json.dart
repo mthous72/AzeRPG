@@ -1,4 +1,5 @@
-/// Finding the JSON object in a model's whole reply (#408).
+/// Finding the JSON object in a model's whole reply (#408), and the end of
+/// a balanced object, which turn replies (#407) use too.
 ///
 /// The backend has no counterpart (ADR-009), so this has no parity
 /// fixtures.
@@ -24,8 +25,9 @@ const surroundingTextRemoved = 'surrounding_text_removed';
 /// top-level array or bare value is not one). Never repairs JSON syntax
 /// (trailing commas, comments, single quotes).
 ///
-/// Also suits other model replies (turn places, #407; story map; check
-/// decisions), which do not use it yet.
+/// Also suits other model replies (story map; check decisions), which do
+/// not use it yet. Turn replies (#407) have their own reader,
+/// `readTurnReply`, which shares [balancedObjectEnd].
 Map<String, dynamic> readReplyObject(String raw,
     {Set<String>? repairs, int maxStarts = 8}) {
   final Object? whole;
@@ -52,7 +54,7 @@ Map<String, dynamic>? _firstObject(String text, int maxStarts) {
   for (var tries = 0; tries < maxStarts; tries++) {
     final start = text.indexOf('{', from);
     if (start < 0) return null;
-    final end = _balancedEnd(text, start);
+    final end = balancedObjectEnd(text, start);
     if (end == null) return null;
     try {
       final value = pyJsonDecode(text.substring(start, end));
@@ -66,8 +68,9 @@ Map<String, dynamic>? _firstObject(String text, int maxStarts) {
 }
 
 /// The index just after the `}` that closes the `{` at [start], skipping
-/// braces inside JSON strings. Null when it is never closed.
-int? _balancedEnd(String text, int start) {
+/// braces inside JSON strings and honouring escapes. Null when it is never
+/// closed. Used by [readReplyObject] and by turn replies (#407).
+int? balancedObjectEnd(String text, int start) {
   var depth = 0;
   var inString = false;
   var escaped = false;
