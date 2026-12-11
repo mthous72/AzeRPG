@@ -20,6 +20,15 @@ SIZES = {
     **dict.fromkeys(("spine-top", "spine-bottom"), (26, 34)),
     "spine": (26, 35),
 }
+# The portrait frame, cut from the single-page source (#363). Its master is
+# already at 3x, so these slices are 3x pixels.
+SINGLE_SIZES = {
+    **dict.fromkeys(("single-ne", "single-se"), (40, 34)),
+    **dict.fromkeys(("single-north", "single-south"), (64, 34)),
+    "single-east": (40, 64),
+    **dict.fromkeys(("single-spine-top", "single-spine-bottom"), (26, 34)),
+    "single-spine": (26, 16),
+}
 
 
 def read(name):
@@ -134,6 +143,35 @@ def normalize_frame(pieces):
         pieces[name] = page_fade(page_fade(pieces[name], ("left",)), ("right",))
 
 
+def normalize_single(pieces):
+    """Like normalize_frame, for the portrait frame: one spine at the left
+    edge, whose outer side is the book's edge and so does not fade."""
+    for name, vertical in (("single-north", False), ("single-south", False),
+                           ("single-east", True), ("single-spine", True)):
+        image = pieces[name]
+        w, h = image.size
+        profile = image.crop((0, 0, w, 1) if vertical else (0, 0, 1, h))
+        pieces[name] = match_end(image, profile,
+                                 "bottom" if vertical else "right")
+    for corner, horizontal, y_side in (("ne", "north", "bottom"),
+                                       ("se", "south", "top")):
+        image = pieces[f"single-{corner}"]
+        profile = pieces[f"single-{horizontal}"].crop((0, 0, 1, image.height))
+        image = match_end(image, profile, "left")
+        profile = pieces["single-east"].crop((0, 0, image.width, 1))
+        image = match_end(image, profile, y_side)
+        pieces[f"single-{corner}"] = page_fade(image, ("left", y_side))
+    for name, side in (("north", "bottom"), ("south", "top"), ("east", "left")):
+        pieces[f"single-{name}"] = page_fade(pieces[f"single-{name}"], (side,))
+    spine = pieces["single-spine"]
+    profile = spine.crop((0, 0, spine.width, 1))
+    for name, side in (("single-spine-top", "bottom"),
+                       ("single-spine-bottom", "top")):
+        pieces[name] = match_end(pieces[name], profile, side)
+    for name in ("single-spine", "single-spine-top", "single-spine-bottom"):
+        pieces[name] = page_fade(pieces[name], ("right",))
+
+
 def main():
     from prepare_storybook_masters import periodic
 
@@ -156,6 +194,14 @@ def main():
         for name, (source, (width, height)) in pieces.items()
     }
     normalize_frame(full_pieces)
+    single = read("single-page")
+    single_pieces = {
+        name: shrink(cut(single, slices[name]), (3 * width, 3 * height))
+        for name, (width, height) in SINGLE_SIZES.items()
+    }
+    normalize_single(single_pieces)
+    full_pieces.update(single_pieces)
+    pieces.update({name: (None, size) for name, size in SINGLE_SIZES.items()})
     for name, full in full_pieces.items():
         width, height = pieces[name][1]
         for scale, directory in ((3, OUTPUT / "3.0x"), (2, OUTPUT / "2.0x"), (1, OUTPUT)):

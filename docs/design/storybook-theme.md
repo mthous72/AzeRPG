@@ -43,6 +43,18 @@ Both are bundled under `client/assets/fonts/`, unmodified, with their licenses (
 - Use `OpenBook.canvas(canvas: ..., left: ...)` for a page that pans or zooms, such as the map (#350). The canvas is never put in a scroll view. In a spread it fills the right page and `left` scrolls on the left page; on one page the heading and `left` sit above it and scroll on their own past 40% of the page. A canvas page has no `footer`.
 - The book keeps its own `Scaffold`, so `ScaffoldMessenger` snack bars and the keyboard inset still work.
 
+## Moving between screens
+
+`BookPageTransitionsBuilder` (`client/lib/theme/book_transitions.dart`, #338) is set in both themes' `pageTransitionsTheme` for every platform, so every `MaterialPageRoute` and named route gets it. Open screens with a plain `MaterialPageRoute`; don't build a transition per screen.
+
+- From the main menu, the book opens: the closed oxblood cover fades in over the menu, then swings open on the book's left edge. Going back to the menu closes it.
+- From one book screen to another, the page turns: the old page lifts at the spine toward the reader and the new page shows where it has lifted. Going back turns it back.
+- To go from one screen to the next in one step (creation to play), use `pushReplacement`: it shows as one page turn, and going back from the new screen closes the book.
+- It takes 420 ms. A back press part way reverses it from there. The lifting page takes no taps.
+- When the system asks for reduced motion (`MediaQuery.disableAnimations`), screens cross-fade instead.
+- The transition knows what a screen came from through `BookRouteObserver`, which `AzeRpgApp` adds to `navigatorObservers`. Without one, every screen turns a page.
+- A screen that swaps views in place (the Places and map switch) uses a zero-length `PageRouteBuilder`, which the theme doesn't touch.
+
 ## Rules for later M7 work
 
 - Read colors from `Theme.of(context).colorScheme`. Do not write a color literal in a screen.

@@ -26,6 +26,23 @@ abstract final class BookArt {
   static const spineTop = '$_dir/spine-top.webp';
   static const spineBottom = '$_dir/spine-bottom.webp';
 
+  /// The front cover that swings open over the book (#338). A nine-patch
+  /// that keeps its outer 50 pixels.
+  static const cover = '$_dir/cover-oxblood.webp';
+
+  /// The single-page frame (#363), cut from its own source: the spine is the
+  /// book's left edge, so there is no west edge and no west corners. Same
+  /// logical sizes as the spread pieces, except the spine tile, which is one
+  /// stitch (26 × 16).
+  static const singleNE = '$_dir/single-ne.webp';
+  static const singleSE = '$_dir/single-se.webp';
+  static const singleNorth = '$_dir/single-north.webp';
+  static const singleSouth = '$_dir/single-south.webp';
+  static const singleEast = '$_dir/single-east.webp';
+  static const singleSpine = '$_dir/single-spine.webp';
+  static const singleSpineTop = '$_dir/single-spine-top.webp';
+  static const singleSpineBottom = '$_dir/single-spine-bottom.webp';
+
   /// Every piece the frame draws (test/book_art_test.dart checks each is
   /// declared in pubspec.yaml).
   static const all = [
@@ -42,6 +59,15 @@ abstract final class BookArt {
     spine,
     spineTop,
     spineBottom,
+    singleNE,
+    singleSE,
+    singleNorth,
+    singleSouth,
+    singleEast,
+    singleSpine,
+    singleSpineTop,
+    singleSpineBottom,
+    cover,
   ];
 
   /// The height of the top and bottom frame strips.
@@ -712,19 +738,26 @@ class _BookArt extends StatelessWidget {
     final middleTop = book.top + border, middleBottom = book.bottom - border;
     final spine = geometry.spine;
 
+    // One page draws its own set, cut from the single-page source.
+    final north = spread ? BookArt.north : BookArt.singleNorth;
+    final south = spread ? BookArt.south : BookArt.singleSouth;
+    final east = spread ? BookArt.east : BookArt.singleEast;
+    final cornerNE = spread ? BookArt.cornerNE : BookArt.singleNE;
+    final cornerSE = spread ? BookArt.cornerSE : BookArt.singleSE;
+    final spineTile = spread ? BookArt.spine : BookArt.singleSpine;
+    final spineTop = spread ? BookArt.spineTop : BookArt.singleSpineTop;
+    final spineBottom =
+        spread ? BookArt.spineBottom : BookArt.singleSpineBottom;
+
     Widget frame = Stack(children: [
-      _tile(BookArt.north, _rect(inner, book.top, book.right - side, middleTop),
+      _tile(north, _rect(inner, book.top, book.right - side, middleTop),
           ImageRepeat.repeatX),
-      _tile(
-          BookArt.south,
-          _rect(inner, middleBottom, book.right - side, book.bottom),
+      _tile(south, _rect(inner, middleBottom, book.right - side, book.bottom),
           ImageRepeat.repeatX),
-      _tile(
-          BookArt.east,
-          _rect(book.right - side, middleTop, book.right, middleBottom),
+      _tile(east, _rect(book.right - side, middleTop, book.right, middleBottom),
           ImageRepeat.repeatY),
-      _corner(BookArt.cornerNE, book.right - side, book.top),
-      _corner(BookArt.cornerSE, book.right - side, middleBottom),
+      _corner(cornerNE, book.right - side, book.top),
+      _corner(cornerSE, book.right - side, middleBottom),
       if (spread) ...[
         _tile(
             BookArt.west,
@@ -736,14 +769,12 @@ class _BookArt extends StatelessWidget {
       Positioned.fromRect(
         key: const Key('open-book-spine'),
         rect: _rect(spine.left, middleTop, spine.right, middleBottom),
-        child: _tiled(BookArt.spine, ImageRepeat.repeatY),
+        child: _tiled(spineTile, ImageRepeat.repeatY),
       ),
-      _tile(
-          BookArt.spineTop,
-          _rect(spine.left, book.top, spine.right, middleTop),
+      _tile(spineTop, _rect(spine.left, book.top, spine.right, middleTop),
           ImageRepeat.noRepeat),
       _tile(
-          BookArt.spineBottom,
+          spineBottom,
           _rect(spine.left, middleBottom, spine.right, book.bottom),
           ImageRepeat.noRepeat),
     ]);

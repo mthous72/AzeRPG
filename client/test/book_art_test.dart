@@ -33,7 +33,7 @@ void main() {
   ];
 
   test('every frame piece is declared and ships at every density', () {
-    expect(BookArt.all, hasLength(13));
+    expect(BookArt.all, hasLength(22));
     for (final asset in BookArt.all) {
       expect(declared, contains(asset),
           reason: '$asset is not listed under assets: in pubspec.yaml');

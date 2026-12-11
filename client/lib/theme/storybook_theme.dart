@@ -2,6 +2,8 @@
 // and art tints. See docs/design/storybook-theme.md.
 import 'package:material_ui/material_ui.dart';
 
+import 'book_transitions.dart';
+
 /// The bundled font families (pubspec.yaml).
 abstract final class StorybookFonts {
   /// Headings: a 17th-century book face.
@@ -91,6 +93,11 @@ ThemeData _theme(ColorScheme colors, StorybookArt art) {
     colorScheme: colors,
     fontFamily: StorybookFonts.body,
     textTheme: _headings,
+    // Screens open, turn and close like a book on every platform (#338).
+    pageTransitionsTheme: PageTransitionsTheme(builders: {
+      for (final platform in TargetPlatform.values)
+        platform: const BookPageTransitionsBuilder(),
+    }),
     // Dialogs and sheets are parchment slips laid on the book (#335).
     dialogTheme: DialogThemeData(
       backgroundColor: colors.surfaceContainerLow,

@@ -35,20 +35,24 @@ def previews(scale, output):
         canvas = background(width, height)
         x, y, right, bottom = 18, 18, width - 18, height - 18
         portrait = name == "portrait"
+        # Portrait draws the single-page frame (#363): its own pieces, the
+        # spine as the book's left edge and no west edge or corners.
+        piece = "single" if portrait else "frame"
         inner = x + (13 if portrait else 40)
         tile(canvas, "page-fill", (x + 8, y + 8, right - x - 16, bottom - y - 16))
         for suffix, top in (("north", y), ("south", bottom - 34)):
-            tile(canvas, f"frame-{suffix}", (inner, top, right - 40 - inner, 34))
+            tile(canvas, f"{piece}-{suffix}", (inner, top, right - 40 - inner, 34))
         for suffix, left in (("west", x), ("east", right - 40)):
             if portrait and suffix == "west":
                 continue
-            tile(canvas, f"frame-{suffix}", (left, y + 34, 40, bottom - y - 68))
+            tile(canvas, f"{piece}-{suffix}", (left, y + 34, 40, bottom - y - 68))
             for vertical, top in (("n", y), ("s", bottom - 34)):
-                tile(canvas, f"frame-{vertical}{suffix[0]}", (left, top, 40, 34))
+                tile(canvas, f"{piece}-{vertical}{suffix[0]}", (left, top, 40, 34))
         gutter = x if portrait else width // 2 - 13
-        tile(canvas, "spine", (gutter, y + 34, 26, bottom - y - 68))
-        tile(canvas, "spine-top", (gutter, y, 26, 34))
-        tile(canvas, "spine-bottom", (gutter, bottom - 34, 26, 34))
+        spine = "single-spine" if portrait else "spine"
+        tile(canvas, spine, (gutter, y + 34, 26, bottom - y - 68))
+        tile(canvas, f"{spine}-top", (gutter, y, 26, 34))
+        tile(canvas, f"{spine}-bottom", (gutter, bottom - 34, 26, 34))
         canvas.convert("RGB").save(output / f"{name}-{scale}x.jpg", quality=94)
 
     canvas = background(1280, 720)
