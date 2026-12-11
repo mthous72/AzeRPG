@@ -83,7 +83,8 @@ void main() {
       await open(tester, onSave: (settings) => saved = settings);
 
       // OpenRouter, as before, with its priced list.
-      expect(_text(tester, 'model-chosen'), 'Default: OpenAI: GPT-4o-mini');
+      expect(_text(tester, 'model-chosen'),
+          'Default: Anthropic: Claude Haiku 5.5');
 
       await _tap(tester, find.byKey(const Key('turns-provider')));
       // Only providers with a key: Mistral and Cloudflare have none.
