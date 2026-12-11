@@ -7,6 +7,7 @@
 /// `NarrativeCheckEngine`'s.
 library;
 
+import 'character_sheet.dart';
 import 'context.dart';
 import 'models.dart';
 import 'py_json.dart';
@@ -172,8 +173,30 @@ CheckDecisionReply parseCheckDecision(String raw) {
   ));
 }
 
+/// [name] as a skill key of the SRD data: lower case, with runs of spaces,
+/// hyphens and underscores made one hyphen (`Sleight of Hand` is
+/// `sleight-of-hand`).
+String skillKey(String name) =>
+    name.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '-');
+
+/// Whether a character with [sheet] is proficient in [decision]'s check: a
+/// skill the sheet lists, or a saving throw of its class. An ability check
+/// never is.
+bool sheetProficient(CheckDecision decision, CharacterSheet sheet) =>
+    switch (decision.kind) {
+      CheckKind.skill => decision.skill != null &&
+          sheet.skillProficiencies.contains(skillKey(decision.skill!)),
+      CheckKind.savingThrow =>
+        sheet.savingThrowProficiencies.contains(decision.ability),
+      _ => false,
+    };
+
 /// The check to roll for [decision], for a character with [scores] (or
 /// with [defaultAbilityScore] in every ability when none are recorded).
+///
+/// With a fifth edition [sheet] (#406) and the character's
+/// [proficiencyBonus], a skill or saving throw the sheet marks proficient
+/// adds the bonus. Without them the request is as before.
 ///
 /// With [seed] the roll is always the same, so a turn that is tried again
 /// does not roll again.
@@ -181,6 +204,8 @@ NarrativeCheckRequest checkRequest(
   CheckDecision decision, {
   AbilityScores? scores,
   int? seed,
+  CharacterSheet? sheet,
+  int? proficiencyBonus,
   EngineEnv env = const EngineEnv(),
 }) =>
     NarrativeCheckRequest.validate({
@@ -191,6 +216,12 @@ NarrativeCheckRequest checkRequest(
           scores?.json[decision.ability] as int? ?? defaultAbilityScore,
       'dc': checkDifficulties[decision.difficulty],
       'seed': seed,
+      if (sheet != null &&
+          proficiencyBonus != null &&
+          sheetProficient(decision, sheet)) ...{
+        'proficient': true,
+        'proficiency_bonus': proficiencyBonus,
+      },
     }, env);
 
 /// A seed for the check of turn [turnId]: the same for the same turn, so

@@ -17,6 +17,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'engine/srd_support.dart' as srd;
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
@@ -246,6 +247,79 @@ void main() {
     });
   });
 
+  group('with a character sheet (#406)', () {
+    // A rogue proficient in Stealth and in Dexterity and Intelligence saves.
+    final sheet = srd.sheet(
+      cls: 'rogue',
+      subclass: 'thief',
+      level: 5,
+      background: 'criminal',
+      bonuses: {'dexterity': 2, 'constitution': 1},
+      skills: [
+        'sleight-of-hand',
+        'stealth',
+        'acrobatics',
+        'deception',
+        'insight',
+        'perception',
+        'athletics',
+      ],
+    );
+    CheckDecision decide(String reply) => parseCheckDecision(reply).decision!;
+
+    test('a proficient skill adds the proficiency bonus', () {
+      final request = checkRequest(decide(asks(skill: 'Stealth')),
+          seed: 4, sheet: sheet, proficiencyBonus: 3);
+      expect(request.proficient, isTrue);
+      expect(request.proficiencyBonus, 3);
+      final result = const NarrativeCheckEngine().resolve(request);
+      expect(result.breakdown.proficiencyBonus, 3);
+      expect(describeCheck(result), contains('proficiency +3'));
+    });
+
+    test('skill names are matched as the SRD keys', () {
+      expect(skillKey('Sleight of Hand'), 'sleight-of-hand');
+      expect(skillKey(' animal_handling '), 'animal-handling');
+      expect(
+          checkRequest(decide(asks(skill: 'Sleight of Hand')),
+                  sheet: sheet, proficiencyBonus: 3)
+              .proficient,
+          isTrue);
+    });
+
+    test('a skill it lacks and an ability check add nothing', () {
+      final arcana = checkRequest(
+          decide(asks(ability: 'intelligence', skill: 'Arcana')),
+          sheet: sheet,
+          proficiencyBonus: 3);
+      expect(arcana.proficient, isFalse);
+      expect(arcana.proficiencyBonus, 0);
+      final ability = checkRequest(decide(asks(kind: 'ability', skill: null)),
+          sheet: sheet, proficiencyBonus: 3);
+      expect(ability.proficient, isFalse);
+    });
+
+    test('a saving throw of the class adds the bonus', () {
+      final dex = checkRequest(decide(asks(kind: 'saving_throw', skill: null)),
+          sheet: sheet, proficiencyBonus: 3);
+      expect(dex.proficient, isTrue);
+      expect(dex.proficiencyBonus, 3);
+      final wis = checkRequest(
+          decide(asks(kind: 'saving_throw', ability: 'wisdom', skill: null)),
+          sheet: sheet,
+          proficiencyBonus: 3);
+      expect(wis.proficient, isFalse);
+    });
+
+    test('without a sheet the request is as before', () {
+      final decision = decide(asks());
+      expect(checkRequest(decision, seed: 4).json,
+          checkRequest(decision, seed: 4, proficiencyBonus: 3).json);
+      expect(checkRequest(decision, seed: 4, sheet: sheet).json,
+          checkRequest(decision, seed: 4).json);
+    });
+  });
+
   group('a direct turn', () {
     late MemoryDatabase database;
     late LocalTurnStore store;
@@ -301,6 +375,38 @@ void main() {
     /// The result the engine rolls for turn [turnId] at [dc].
     RuleCheckResult expected(String turnId, {int dc = 15, int score = 10}) =>
         rolled(seed: checkSeed(turnId), dc: dc, score: score);
+
+    test('a sheet character adds proficiency to a check (#406)', () async {
+      await database.put('characters', userId, {
+        ...(await database.get('characters', userId))!,
+        'mechanical': {'proficiency_bonus': 3},
+        'extensions': {
+          characterSheetKey: srd.sheetJson(
+            cls: 'rogue',
+            subclass: 'thief',
+            level: 5,
+            background: 'criminal',
+            bonuses: {'dexterity': 2, 'constitution': 1},
+            skills: [
+              'sleight-of-hand',
+              'stealth',
+              'acrobatics',
+              'deception',
+              'insight',
+              'perception',
+              'athletics',
+            ],
+          ),
+        },
+      });
+      final provider = direct([asks(), narrates('You slip by.')]);
+
+      final (events, _) = await play(provider, 'slip past the guard');
+
+      final result = rolled(seed: checkSeed('turn-1'), proficiency: 3);
+      expect(events.first, TurnEvent.stateOutcome(describeCheck(result)));
+      expect(describeCheck(result), contains('proficiency +3'));
+    });
 
     test('rolls the check the model asks for, before the narration', () async {
       final provider = direct([asks(), narrates('You slip by.')]);

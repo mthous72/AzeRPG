@@ -262,6 +262,67 @@ void main() {
       expect(find.text('Act 2'), findsOneWidget);
     });
 
+    int actsChosen(WidgetTester tester) => tester
+        .widget<DropdownButton<int>>(find.byKey(const Key('outline-acts')))
+        .value!;
+
+    testWidgets('the acts offered are 1 to 3 (#410)', (tester) async {
+      await open(tester);
+
+      final acts = tester
+          .widget<DropdownButton<int>>(find.byKey(const Key('outline-acts')));
+      expect([for (final item in acts.items!) item.value], [1, 2, 3]);
+    });
+
+    testWidgets('picking 3 acts generates 3 (#410)', (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const Key('outline-acts')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3').last);
+      await tester.pumpAndSettle();
+      expect(actsChosen(tester), 3);
+
+      await generate(tester);
+
+      expect((await state.outlines(campaignId)).single.acts, hasLength(3));
+      expect(find.text('Act 3'), findsOneWidget);
+    });
+
+    testWidgets(
+        'an outline saved with more than 3 acts still shows, approves and '
+        'regenerates with 3 (#410)', (tester) async {
+      // A request for 4 acts is refused now; `raw` builds the kind of
+      // outline saved before the limit was lowered.
+      await state.saveOutline(const DeterministicOutlineProvider().build(
+        OutlineRequest.raw({
+          'mode': 'guided',
+          'brief': 'Reach the harbour.',
+          'campaign_id': campaignId,
+          'act_count': 4,
+          'scenes_per_act': 1,
+          'beats_per_scene': 2,
+          'constraints': <String>[],
+        }),
+      ));
+      expect((await service.load(campaignId)).latest!.acts, hasLength(4));
+      await open(tester);
+
+      for (var act = 1; act <= 4; act++) {
+        expect(find.text('Act $act'), findsOneWidget);
+      }
+
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+
+      expect(text(tester, 'outline-status'), 'Version 1: approved');
+      expect((await state.approvedOutline(campaignId))!.acts, hasLength(4));
+
+      await tester.tap(find.text('Regenerate'));
+      await tester.pumpAndSettle();
+
+      expect(actsChosen(tester), maxOutlineActs);
+    });
+
     testWidgets('approving starts the outline', (tester) async {
       await service.generate(campaignId, parameters);
       await open(tester);

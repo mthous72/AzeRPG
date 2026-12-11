@@ -126,6 +126,29 @@ void main() {
     });
   });
 
+  group('outline request acts (#410)', () {
+    Map<String, dynamic> request(int acts) =>
+        {'mode': 'guided', 'brief': 'Reach the harbour.', 'act_count': acts};
+
+    test('an outline may ask for at most 3 acts', () {
+      expect(maxOutlineActs, 3);
+    });
+
+    test('3 acts are accepted', () {
+      expect(OutlineRequest.validate(request(3)).actCount, 3);
+      expect(OutlineParameters.validate(request(3)).actCount, 3);
+    });
+
+    test('4 acts are refused', () {
+      final tooMany = throwsA(isA<EngineValueError>().having(
+          (error) => '$error',
+          'message',
+          contains('Input should be less than or equal to 3')));
+      expect(() => OutlineRequest.validate(request(4)), tooMany);
+      expect(() => OutlineParameters.validate(request(4)), tooMany);
+    });
+  });
+
   group('timestamps', () {
     test('are written in UTC, with microseconds only when there are some', () {
       expect(formatTimestamp(DateTime.utc(2026, 12, 9, 10)),
@@ -580,8 +603,8 @@ void main() {
       final request = OutlineRequest.validate({
         'mode': 'guided',
         'brief': 'b',
-        'act_count': 5,
-        'scenes_per_act': 1,
+        'act_count': 1,
+        'scenes_per_act': 5,
         'campaign_id': campaignId,
       });
       final generated =

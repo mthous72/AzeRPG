@@ -157,7 +157,10 @@ ends with the result as a system message that says it is final, so the narration
 The check is saved on the turn (`rules_results` and `outcomes`), and the conversation shows it
 between the action and the narration whenever the campaign is opened. An answer that cannot be
 read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
-would for the narration request. Checks do not yet use proficiency, advantage or conditions.
+would for the narration request. When the player character has a fifth edition character sheet
+(#406, [ADR-012](decisions/ADR-012-srd-character-sheets.md)), a skill check or saving throw the
+sheet marks proficient adds the proficiency bonus from their mechanical state, and the roll shows
+it (`proficiency +3`). Checks do not use advantage or conditions.
 
 Each direct turn also keeps the two characters' hit points and conditions
 (`client/lib/engine/src/turn_mechanics.dart`). The engine instructions give both characters' current
@@ -319,7 +322,8 @@ bundle. Offline turns, which ask no model, are unaffected.
 
 `OutlineService` (`client/lib/services/outlines/outline_service.dart`) generates a campaign's
 outline from a brief, a mode (guided, freeform or surprise me) and the numbers of acts, scenes
-per act and beats per scene. It saves the result in the local database as the campaign's next
+per act and beats per scene. An outline has 1 to 3 acts (#410); outlines saved earlier with more
+acts still load and play. It saves the result in the local database as the campaign's next
 outline version, a draft for the player to review.
 
 In direct mode a model writes the outline. The system message holds the outline instructions,

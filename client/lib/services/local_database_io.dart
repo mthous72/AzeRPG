@@ -97,7 +97,8 @@ class LocalDatabase implements LocalDatabaseApi {
   /// 5 added campaign facts; 6 added places (`locations`).
   static const schemaVersion = 6;
 
-  /// The tables a campaign's rows are deleted from when it is replaced.
+  /// The tables a campaign's rows are deleted from when it is replaced
+  /// or deleted.
   static const _campaignTables = [
     'turns',
     'snapshots',
@@ -544,6 +545,9 @@ class LocalDatabase implements LocalDatabaseApi {
       for (final row in changes.rows) {
         await txn.insert(row.table, _row(row.id, row.payload),
             conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final key in changes.deletedSettings) {
+        await txn.delete('settings', where: 'key = ?', whereArgs: [key]);
       }
       for (final MapEntry(:key, :value) in changes.settings.entries) {
         await txn.insert('settings', _setting(key, value),

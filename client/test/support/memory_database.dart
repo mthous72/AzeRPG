@@ -124,6 +124,9 @@ class MemoryDatabase implements LocalDatabaseApi {
     for (final row in changes.rows) {
       await put(row.table, row.id, row.payload);
     }
+    for (final key in changes.deletedSettings) {
+      settings.remove(key);
+    }
     for (final MapEntry(:key, :value) in changes.settings.entries) {
       await putSetting(key, value);
     }

@@ -1,0 +1,96 @@
+// The fifth edition sheet builder page (#406), with the rules read from the
+// bundled asset file.
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/screens/character_sheet_builder_page.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'engine/srd_support.dart';
+import 'support/sheet_builder_driver.dart';
+
+void main() {
+  final rules = loadSrdRules();
+
+  /// Opens the builder from a first route; [onResult] gets what it pops.
+  Future<void> open(
+      WidgetTester tester, void Function(CharacterSheet?) onResult) async {
+    useTallView(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => onResult(await Navigator.of(context)
+              .push<CharacterSheet>(MaterialPageRoute(
+                  builder: (_) => CharacterSheetBuilderPage(
+                      rules: rules, seed: () => 406)))),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('builds a level 1 fighter and returns the sheet', (tester) async {
+    CharacterSheet? result;
+    var returned = false;
+    await open(tester, (sheet) {
+      result = sheet;
+      returned = true;
+    });
+    final use = find.byKey(const Key('use-sheet'));
+    expect(tester.widget<FilledButton>(use).onPressed, isNull);
+
+    await buildFighter(tester);
+
+    expect(tester.widget<FilledButton>(use).onPressed, isNotNull);
+    await tester.tap(use);
+    await tester.pumpAndSettle();
+    expect(returned, isTrue);
+    expect(result?.classKey, 'fighter');
+    expect(result?.baseScores['dexterity'], 15);
+    expect(result?.equipment.first.name, 'Chain Mail');
+    expect(checkSheet(result!, rules), isEmpty);
+  });
+
+  testWidgets('Cancel returns nothing', (tester) async {
+    var returned = false;
+    CharacterSheet? result;
+    await open(tester, (sheet) {
+      result = sheet;
+      returned = true;
+    });
+    await tester.tap(find.byKey(const Key('cancel-sheet')));
+    await tester.pumpAndSettle();
+    expect(returned, isTrue);
+    expect(result, isNull);
+  });
+
+  testWidgets('the Override dialog sets the armor class', (tester) async {
+    await open(tester, (_) {});
+    // Barbarian by default: DEX 14 (+2), CON 13 (+1), unarmored 13.
+    await tapKey(tester, 'override-armor_class');
+    await tester.enterText(find.byKey(const Key('override-value')), '19');
+    await tester.enterText(
+        find.byKey(const Key('override-reason')), 'a magic cloak');
+    await tester.tap(find.byKey(const Key('override-save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Armor class: 19 (overridden; derived 13)'),
+        findsOneWidget);
+
+    await tapKey(tester, 'override-armor_class');
+    await tester.tap(find.byKey(const Key('override-derived')));
+    await tester.pumpAndSettle();
+    expect(find.text('Armor class: 13'), findsOneWidget);
+  });
+
+  testWidgets('a caster shows the Spells section, a fighter does not',
+      (tester) async {
+    await open(tester, (_) {});
+    await pick(tester, 'sheet-class', 'Fighter');
+    expect(find.byKey(const Key('spells-section')), findsNothing);
+    await pick(tester, 'sheet-class', 'Wizard');
+    expect(find.byKey(const Key('spells-section')), findsOneWidget);
+    await tapKey(tester, 'spell-fire-bolt');
+    expect(find.textContaining('Cantrips: 2 of 3 left'), findsOneWidget);
+  });
+}

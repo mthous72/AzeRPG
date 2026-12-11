@@ -49,6 +49,13 @@ one the campaign is played by, and it records where the campaign is: the beat wh
 `active`, which its scene names in `active_beat_id`. A scene's `location_id` names the place the
 outline sets it at (#352), or is null; an ID that names no stored place reads as no place.
 
+Deleting a campaign (#413, `CampaignDeleter` in
+`client/lib/services/campaigns/campaign_deleter.dart`) removes its `campaigns` row, its rows in
+every table with a `campaign_id` (`turns`, `snapshots`, `recaps` and the engine tables) and its
+per-campaign settings (`campaign_history_<id>`, `campaign_pending_<id>` and
+`director_mode:<id>`) in one `applyChanges` transaction: all of it, or, if that fails, none.
+Its characters are kept, because other campaigns may use them.
+
 A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `WorldFact` models in
 `record`, with its `kind` (`memory`, `relationship` or `world_fact`) and the character it belongs
 to in `owner_id`: the character who remembers a memory, the subject of a relationship, and null
@@ -94,6 +101,24 @@ table. A hand edit (#351) takes the places it removes, or makes the player's, ou
 snapshot of the campaign, so no restore undoes it.
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
+
+## Character sheets
+
+A rules-campaign character may have a fifth edition character sheet built from the SRD 5.2.1 (#406,
+[ADR-012](../decisions/ADR-012-srd-character-sheets.md)). The `characters` payload keeps it at
+`extensions.character_sheet`, a device-only `CharacterSheet`
+(`client/lib/engine/src/character_sheet.dart`): `ruleset` (`srd-5.2.1`), `class`, `subclass` (from
+level 3), `level`, `species`, `species_detail`, `background`, `ability_method`, `base_scores`,
+`rolled_sets`, `background_bonuses`, `improvements`, `skill_proficiencies`,
+`saving_throw_proficiencies`, the chosen equipment options, `equipment` (item key, name, quantity,
+equipped), `gold`, `spells`, `other_proficiencies`, and the player's `overrides` with their
+`override_history`.
+
+The values derived from the sheet live in `mechanical` as before (ability scores, level, proficiency
+bonus, armor class, hit points, hit dice, speed, saving throws, skills, proficiencies, inventory, and
+`spell_slots_<n>` resources), so code that knows nothing of sheets reads an ordinary character. No
+table or schema version changed: a sheet travels inside the character payload, and a sheet that does
+not validate is kept as data and ignored.
 
 ## Locations
 

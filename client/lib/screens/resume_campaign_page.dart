@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/campaign_deleter.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
@@ -36,6 +37,7 @@ class ResumeCampaignPage extends StatefulWidget {
       required this.streamClient,
       required this.cache,
       this.porter,
+      this.deleter,
       this.outlines,
       this.npcState,
       this.journal,
@@ -57,6 +59,9 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Exports and imports campaigns. Null hides both.
   final CampaignPorter? porter;
+
+  /// Deletes campaigns. Null hides Delete.
+  final CampaignDeleter? deleter;
 
   /// Opens a campaign's outline. Null hides it.
   final OutlineService? outlines;
@@ -259,6 +264,31 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     if (imported && mounted) await _load();
   }
 
+  Future<void> _delete(CampaignSummary campaign) async {
+    final deleter = widget.deleter;
+    if (deleter == null) return;
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => DeleteCampaignDialog(
+            title: campaign.title, canExport: widget.porter != null));
+    if (confirmed != true || !mounted) return;
+    final deleted = await _whileWorking(() async {
+      try {
+        await deleter.delete(campaign.id);
+        await _campaignList.forget(campaign.id);
+        if (mounted) _show('Deleted "${campaign.title}".');
+        return true;
+      } catch (_) {
+        if (mounted) {
+          _show('Could not delete "${campaign.title}". Nothing was changed. '
+              'Try again.');
+        }
+        return false;
+      }
+    });
+    if (deleted && mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final portable = widget.porter != null;
@@ -285,7 +315,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
       ],
       footer: _working
           ? const LinearProgressIndicator(
-              semanticsLabel: 'Exporting or importing')
+              semanticsLabel: 'Working on campaigns')
           : null,
       left: _loading
           ? const [Center(child: CircularProgressIndicator())]
@@ -343,6 +373,11 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                 builder: (_) => SnapshotRestorePage(
                     campaignId: campaign.id,
                     campaignStore: widget.campaignStore)))),
+        if (widget.deleter != null)
+          IconButton(
+              tooltip: 'Delete ${campaign.title}',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: idle ? () => _delete(campaign) : null),
       ]),
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => ConversationPage(
@@ -360,6 +395,43 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               models: widget.models,
               keyStore: widget.keyStore,
               playOpening: true))));
+}
+
+/// Asks whether to delete a campaign for good. Pops true to delete.
+class DeleteCampaignDialog extends StatelessWidget {
+  const DeleteCampaignDialog(
+      {required this.title, required this.canExport, super.key});
+
+  final String title;
+
+  /// Whether to suggest exporting first.
+  final bool canExport;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text('Delete "$title"?'),
+      content: Text([
+        'This deletes the campaign and its turns, snapshots, journal, '
+            'outline and places from this device. It cannot be undone.',
+        'Its characters stay on this device.',
+        if (canExport) 'To keep a copy, export it first.',
+      ].join(' ')),
+      actions: [
+        TextButton(
+            key: const Key('delete-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel')),
+        FilledButton(
+            key: const Key('delete-confirm'),
+            style: FilledButton.styleFrom(
+                backgroundColor: scheme.error, foregroundColor: scheme.onError),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete')),
+      ],
+    );
+  }
 }
 
 /// Asks what to do with each imported campaign that is already on this

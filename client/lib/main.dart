@@ -203,6 +203,7 @@ class CampaignsPage extends StatelessWidget {
         cache: services.cache,
         streamClient: services.turnStream,
         porter: services.campaignPorter,
+        deleter: services.campaignDeleter,
         outlines: services.outlineService,
         npcState: services.npcStateService,
         journal: services.journalService,

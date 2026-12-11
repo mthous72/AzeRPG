@@ -1,5 +1,6 @@
 // The licenses of what the app bundles (#371): each font's SIL Open Font
-// License, which must travel with the font, and the art credits. Flutter's
+// License, which must travel with the font, the art credits, and the game
+// rules content's attribution (the SRD 5.2.1, CC-BY-4.0, #406). Flutter's
 // license page lists them beside the packages it collects itself. See
 // CREDITS.md.
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,10 @@ const bundledLicenses = <BundledLicense>[
   ),
   (packages: ['Spectral'], asset: 'assets/fonts/spectral/OFL.txt'),
   (packages: ['AzeRPG artwork'], asset: 'assets/credits/art.txt'),
+  (
+    packages: ['System Reference Document 5.2.1'],
+    asset: 'assets/srd/LICENSE.txt'
+  ),
 ];
 
 /// Adds [bundledLicenses] to [LicenseRegistry]. The texts are read only when
