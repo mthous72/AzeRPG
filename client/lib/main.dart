@@ -175,6 +175,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
       builder: (_) => CampaignSettingsPage(
         defaults: services.defaultPromptSettings,
         models: services.modelCatalog,
+        providers: services.directModels,
       ),
     ));
   }
@@ -188,8 +189,12 @@ class _CampaignsPageState extends State<CampaignsPage> {
     _openingNewCampaign = true;
     try {
       final navigator = Navigator.of(context);
-      // Offline builds never use a key (ADR-013, #434).
+      // Offline builds never use a key (ADR-013, #434). Only an OpenRouter
+      // campaign gets the OpenRouter key step; one whose default settings
+      // name another provider is told on the play screen when its key is
+      // missing, before any turn (#446).
       final needsKey = services.mode == ProviderMode.direct &&
+          await _defaultsUseOpenRouter() &&
           !await services.keyStore.hasOpenRouterKey();
       if (!context.mounted) return;
       if (!needsKey) {
@@ -205,6 +210,18 @@ class _CampaignsPageState extends State<CampaignsPage> {
       )));
     } finally {
       _openingNewCampaign = false;
+    }
+  }
+
+  /// Whether new campaigns tell their story with OpenRouter: the default
+  /// settings name no other provider, or cannot be read (#446).
+  Future<bool> _defaultsUseOpenRouter() async {
+    try {
+      final defaults = await services.defaultPromptSettings.load();
+      return (defaults?.modelSettings.provider ?? openRouterProviderId) ==
+          openRouterProviderId;
+    } catch (_) {
+      return true;
     }
   }
 
@@ -240,6 +257,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         contentLimits: services.contentLimitsService,
         modelSettings: services.campaignModelSettingsService,
         models: services.modelCatalog,
+        providers: services.directModels,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
         playOpening: true,
@@ -277,6 +295,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         contentLimits: services.contentLimitsService,
         modelSettings: services.campaignModelSettingsService,
         models: services.modelCatalog,
+        providers: services.directModels,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
         advancedFeatures: services.advancedFeatures.isOn,

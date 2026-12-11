@@ -7,6 +7,7 @@ import 'ids.dart';
 import 'local_database.dart';
 import 'network_timeouts.dart';
 import 'inference_client.dart';
+import 'model_router.dart';
 import 'provider_mode.dart';
 import 'sx5/sx5_loader.dart';
 import 'turns/direct_turn_provider.dart';
@@ -28,7 +29,8 @@ export 'network_timeouts.dart' show NetworkTimeouts;
 /// one diagnostic event per turn.
 class TurnStreamClient {
   /// A client for [mode]. Turns are kept in [localDatabase]; direct mode
-  /// streams from [openRouterClient], and downloads the SX-5
+  /// streams from the provider [models] picks for each campaign (#446), or
+  /// from [openRouterClient] for every campaign without it, and downloads the SX-5
   /// framework with [httpClient] unless [sx5Loader] is given. With
   /// [narrativeChecks], a direct turn first asks the model whether the
   /// action needs a check.
@@ -38,6 +40,7 @@ class TurnStreamClient {
     DiagnosticLogger? logger,
     LocalDatabaseApi? localDatabase,
     InferenceClient? openRouterClient,
+    TaskModels? models,
     int? offlineSeed,
     Sx5Loader? sx5Loader,
     bool narrativeChecks = false,
@@ -47,6 +50,7 @@ class TurnStreamClient {
             ProviderMode.direct => DirectTurnProvider(
                 store: _store(localDatabase, 'Recap', offlineSeed, logger),
                 openRouter: openRouterClient,
+                models: models,
                 sx5: sx5Loader ??
                     Sx5Loader(
                       httpClient: httpClient,

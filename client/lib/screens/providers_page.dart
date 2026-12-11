@@ -131,8 +131,10 @@ class _ProvidersPageState extends State<ProvidersPage> {
         ],
         const SizedBox(height: StorybookSpacing.small),
         const Text(
-          'For now, stories are told with OpenRouter. Keys for other '
-          'providers are kept here for when you can choose one.',
+          'Choose which provider tells each story in Campaign settings, '
+          "or with a campaign's Model button. A campaign can use one "
+          'provider for its turns and another for its outline or '
+          'character cards. Campaigns made before keep using OpenRouter.',
           key: Key('providers-play-note'),
         ),
         const SizedBox(height: StorybookSpacing.small),

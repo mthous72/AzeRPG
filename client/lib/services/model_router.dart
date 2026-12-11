@@ -1,0 +1,308 @@
+/// Which provider, key and model each task uses (#446, epic #449).
+///
+/// A campaign stores a provider and a model for its story turns, and may
+/// store another for its outline and its character cards
+/// (`CampaignModelSettings.tasks`). [ModelRouter] turns a stored choice
+/// into a chat client bound to that provider's key, built by
+/// `AppServices.clientFor` / `clientForCatalog` (ADR-014), and the model to
+/// ask. Services take a [TaskModels]; a test that gives one client gets a
+/// [SingleClientModels], which plays everything as before #446.
+library;
+
+import 'campaign_prompt_settings.dart';
+import 'inference_client.dart';
+import 'provider_catalog.dart';
+import 'secure_key_store.dart';
+
+export 'campaign_prompt_settings.dart'
+    show ModelChoice, ModelTask, openRouterProviderId;
+
+/// The client and model one task uses.
+class TaskModel {
+  const TaskModel({
+    required this.client,
+    required this.defaultModel,
+    this.model,
+  });
+
+  /// A client that reads and sends only its provider's key.
+  final InferenceClient client;
+
+  /// The task's own model, when the task does not use the campaign's
+  /// choice. Null: the campaign's model, as the engine reads it, or
+  /// [defaultModel] when the campaign names none.
+  final String? model;
+
+  /// The provider's default model: OpenRouter's client default, or another
+  /// provider's first free model in the catalog.
+  final String defaultModel;
+
+  /// The model to ask when the campaign's own choice is not read, as for
+  /// character cards.
+  String get modelOrDefault => model ?? defaultModel;
+}
+
+/// Finds the client and model for a task.
+abstract interface class TaskModels {
+  /// [task] of [campaignId]. Throws an [InferenceException] before anything
+  /// is sent when the provider cannot be used, such as an unknown provider
+  /// or a missing setup value.
+  Future<TaskModel> forCampaign(String campaignId, ModelTask task);
+
+  /// [task] outside a campaign, such as a character written before the
+  /// campaign exists: the default campaign settings' choice.
+  Future<TaskModel> forDefaults(ModelTask task);
+}
+
+/// One client for every task and campaign, with the campaign's own model:
+/// what services did before #446.
+class SingleClientModels implements TaskModels {
+  const SingleClientModels(this.client);
+
+  final InferenceClient client;
+
+  TaskModel get _model => TaskModel(client: client, defaultModel: client.model);
+
+  @override
+  Future<TaskModel> forCampaign(String campaignId, ModelTask task) async =>
+      _model;
+
+  @override
+  Future<TaskModel> forDefaults(ModelTask task) async => _model;
+}
+
+/// A provider the model picker offers.
+class ProviderOption {
+  const ProviderOption({
+    required this.id,
+    required this.name,
+    required this.hasKey,
+  });
+
+  final String id;
+  final String name;
+  final bool hasKey;
+}
+
+/// A model the model picker offers for a provider other than OpenRouter.
+class ModelOption {
+  const ModelOption({
+    required this.id,
+    required this.name,
+    this.contextLength,
+    this.vision = false,
+    this.free = false,
+  });
+
+  final String id;
+  final String name;
+
+  /// The context length in tokens, when known.
+  final int? contextLength;
+
+  /// Whether it reads images, as the catalog says.
+  final bool vision;
+
+  /// Whether the catalog lists it as a free model. A model only the
+  /// provider's live list names may not be free.
+  final bool free;
+}
+
+/// A provider's models for the picker, with the reason its live list could
+/// not be read, if it could not.
+class ProviderModelList {
+  const ProviderModelList({required this.models, this.liveError});
+
+  final List<ModelOption> models;
+  final String? liveError;
+
+  ModelOption? find(String id) {
+    for (final model in models) {
+      if (model.id == id) return model;
+    }
+    return null;
+  }
+}
+
+/// Resolves stored choices to clients, and lists what the picker offers.
+class ModelRouter implements TaskModels {
+  ModelRouter({
+    required SecureKeyStore keyStore,
+    required Future<ProviderCatalog> Function() loadCatalog,
+    required InferenceClient openRouter,
+    required Future<InferenceClient> Function(CatalogProvider provider)
+        clientForCatalog,
+    required Future<CampaignModelSettings?> Function(String campaignId)
+        campaignSettings,
+    required Future<CampaignModelSettings?> Function() defaultSettings,
+  })  : _keyStore = keyStore,
+        _loadCatalog = loadCatalog,
+        _openRouter = openRouter,
+        _clientForCatalog = clientForCatalog,
+        _campaignSettings = campaignSettings,
+        _defaultSettings = defaultSettings;
+
+  final SecureKeyStore _keyStore;
+  final Future<ProviderCatalog> Function() _loadCatalog;
+  final InferenceClient _openRouter;
+  final Future<InferenceClient> Function(CatalogProvider provider)
+      _clientForCatalog;
+  final Future<CampaignModelSettings?> Function(String campaignId)
+      _campaignSettings;
+  final Future<CampaignModelSettings?> Function() _defaultSettings;
+
+  @override
+  Future<TaskModel> forCampaign(String campaignId, ModelTask task) async =>
+      resolve(
+          await _campaignSettings(campaignId) ?? const CampaignModelSettings(),
+          task);
+
+  @override
+  Future<TaskModel> forDefaults(ModelTask task) async {
+    CampaignModelSettings? settings;
+    try {
+      settings = await _defaultSettings();
+    } catch (_) {
+      // Unreadable defaults: a new campaign would use the engine's too.
+    }
+    return resolve(settings ?? const CampaignModelSettings(), task);
+  }
+
+  /// The client and model [task] uses with [settings].
+  ///
+  /// Story turns use the campaign's own choice, with its model read by the
+  /// engine. A task with its own choice uses it. The outline otherwise
+  /// uses the campaign's choice too; character cards use the campaign's
+  /// provider with that provider's default model, as they used OpenRouter's
+  /// default model before #446.
+  Future<TaskModel> resolve(
+      CampaignModelSettings settings, ModelTask task) async {
+    final own = task == ModelTask.turns ? null : settings.tasks[task];
+    final choice = own ??
+        (task == ModelTask.characters
+            ? ModelChoice(provider: settings.provider)
+            : settings.turns);
+    final separate = own != null || task == ModelTask.characters;
+    final (client, fallback) = await _client(choice.provider);
+    return TaskModel(
+      client: client,
+      defaultModel: fallback,
+      model: separate ? choice.model ?? fallback : null,
+    );
+  }
+
+  /// A client for [providerId] and that provider's default model.
+  Future<(InferenceClient, String)> _client(String providerId) async {
+    if (providerId == openRouterProviderId) {
+      return (_openRouter, _openRouter.model);
+    }
+    final provider = (await _loadCatalog()).provider(providerId);
+    if (provider == null) {
+      throw InferenceException(
+          'This choice names a provider AzeRPG does not know '
+          '($providerId). Choose another provider.',
+          code: InferenceException.unknownProvider);
+    }
+    try {
+      return (await _clientForCatalog(provider), provider.models.first.id);
+    } on ArgumentError {
+      throw InferenceException(
+          '${provider.name} needs its account details. Save them on the '
+          'Providers page, or choose another provider.',
+          code: InferenceException.setupMissing);
+    }
+  }
+
+  /// Whether a key is saved for [providerId]. A key that cannot be read
+  /// counts as missing: nothing could be played with it.
+  Future<bool> hasKey(String providerId) async {
+    try {
+      if (providerId == openRouterProviderId) {
+        final key = await _keyStore.readOpenRouterKey();
+        return key != null && key.trim().isNotEmpty;
+      }
+      return (await _keyStore.providersWithKeys([providerId]))
+          .contains(providerId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The name shown for [providerId]: the catalog's, or the ID itself for a
+  /// provider the catalog does not list.
+  Future<String> providerName(String providerId) async {
+    if (providerId == openRouterProviderId) {
+      return InferenceProvider.openRouter.name;
+    }
+    try {
+      return (await _loadCatalog()).provider(providerId)?.name ?? providerId;
+    } catch (_) {
+      return providerId;
+    }
+  }
+
+  /// The providers that have a key, OpenRouter first and the rest by name.
+  Future<List<ProviderOption>> providerOptions() async {
+    final catalog = await _loadCatalog();
+    final names = {
+      openRouterProviderId: InferenceProvider.openRouter.name,
+      for (final provider in catalog.providers)
+        if (provider.id != openRouterProviderId) provider.id: provider.name,
+    };
+    final withKeys = await _keyStore.providersWithKeys(names.keys);
+    final options = [
+      for (final MapEntry(key: id, value: name) in names.entries)
+        if (withKeys.contains(id))
+          ProviderOption(id: id, name: name, hasKey: true),
+    ];
+    return options
+      ..sort((a, b) {
+        if (a.id == openRouterProviderId) return -1;
+        if (b.id == openRouterProviderId) return 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+  }
+
+  /// [providerId]'s models: the catalog's free models, then those only its
+  /// live `/models` list names, when it has one and a key is saved.
+  /// OpenRouter's priced list is `OpenRouterModelCatalog`'s.
+  Future<ProviderModelList> modelsFor(String providerId) async {
+    final provider = (await _loadCatalog()).provider(providerId);
+    if (provider == null) return const ProviderModelList(models: []);
+    final models = [
+      for (final model in provider.models)
+        ModelOption(
+          id: model.id,
+          name: model.name,
+          contextLength: model.contextLength,
+          vision: model.vision,
+          free: true,
+        ),
+    ];
+    String? liveError;
+    if (await hasKey(providerId)) {
+      try {
+        final client = await _clientForCatalog(provider);
+        if (client.provider.listsModels) {
+          final known = {for (final model in models) model.id};
+          for (final live in await client.listModels()) {
+            if (known.add(live.id)) {
+              models.add(ModelOption(
+                id: live.id,
+                name: live.name,
+                contextLength: live.contextLength,
+              ));
+            }
+          }
+        }
+      } on InferenceException catch (error) {
+        liveError = error.message;
+      } on ArgumentError {
+        liveError = '${provider.name} needs its account details first.';
+      } catch (_) {
+        liveError = "Could not load ${provider.name}'s model list.";
+      }
+    }
+    return ProviderModelList(models: models, liveError: liveError);
+  }
+}

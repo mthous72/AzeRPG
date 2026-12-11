@@ -4,13 +4,15 @@ import '../../engine/engine.dart';
 import '../ids.dart';
 import '../local_recap.dart';
 import '../inference_client.dart';
+import '../model_router.dart';
 import '../sx5/sx5_loader.dart';
 import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
 import 'local_turn_store.dart';
 import 'turn_provider.dart';
 
-/// Turns streamed straight from OpenRouter with the stored key, run through
+/// Turns streamed straight from the campaign's provider with that
+/// provider's key (#446; OpenRouter for campaigns saved before), run through
 /// the engine on this device and kept in the local database.
 ///
 /// The prompt is the engine's: its protected layers, the SX-5 framework,
@@ -33,17 +35,21 @@ import 'turn_provider.dart';
 /// as soon as the request ends, even when the turn then fails: it was paid
 /// for either way.
 class DirectTurnProvider implements TurnProvider {
+  /// [models] picks each campaign's provider and model (#446). Without it,
+  /// every campaign plays through [openRouter], as before #446.
   DirectTurnProvider({
     LocalTurnStore? store,
     InferenceClient? openRouter,
+    TaskModels? models,
     Sx5Loader? sx5,
     this.narrativeChecks = false,
   })  : _store = store,
-        _openRouter = openRouter,
+        _models = models ??
+            (openRouter == null ? null : SingleClientModels(openRouter)),
         _sx5 = sx5 ?? Sx5Loader();
 
   final LocalTurnStore? _store;
-  final InferenceClient? _openRouter;
+  final TaskModels? _models;
   final Sx5Loader _sx5;
 
   /// Whether each turn asks the model if the action needs a check.
@@ -97,11 +103,21 @@ class DirectTurnProvider implements TurnProvider {
       }
       openingCampaign = campaign;
     }
-    final openRouter = _openRouter;
-    if (openRouter == null) {
+    final models = _models;
+    if (models == null) {
       throw TurnStreamException('Direct mode is not configured',
           requestId: trace.requestId, code: 'direct_not_configured');
     }
+    // Before anything is sent: a provider that cannot be used fails the
+    // turn here, never part-way through it (#446).
+    final TaskModel task;
+    try {
+      task = await models.forCampaign(campaignId, ModelTask.turns);
+    } on InferenceException catch (error) {
+      throw TurnStreamException(error.message,
+          requestId: trace.requestId, code: error.code);
+    }
+    final client = task.client;
     final campaign =
         openingCampaign ?? await engine.loadCampaign(campaignId, trace);
     final Sx5Framework sx5;
@@ -112,9 +128,9 @@ class DirectTurnProvider implements TurnProvider {
           requestId: trace.requestId, code: Sx5Exception.code);
     }
     final defaults = ModelOverrides(
-      model: openRouter.model,
-      temperature: openRouter.temperature,
-      maxOutputTokens: openRouter.maxOutputTokens,
+      model: task.defaultModel,
+      temperature: client.temperature,
+      maxOutputTokens: client.maxOutputTokens,
     );
     // What each request used, reported when it ends.
     final usage = <TurnUsage>[];
@@ -141,7 +157,7 @@ class DirectTurnProvider implements TurnProvider {
           turnId: id,
           defaults: defaults,
           trace: trace,
-          complete: (messages, model) => openRouter.streamChat(
+          complete: (messages, model) => client.streamChat(
             messages: [for (final message in messages) message.toJson()],
             model: model.model,
             temperature: model.temperature,
@@ -178,12 +194,12 @@ class DirectTurnProvider implements TurnProvider {
     // Hides a short lead-in before the reply's JSON (#407).
     final narration = TurnReplyStream();
     try {
-      await for (final chunk in openRouter.streamChat(
+      await for (final chunk in client.streamChat(
         messages: [for (final message in prompt.messages) message.toJson()],
         model: prompt.model?.model,
         temperature: prompt.model?.temperature,
         maxOutputTokens: prompt.model?.maxOutputTokens,
-        onUsage: recordUsage(prompt.model?.model ?? openRouter.model),
+        onUsage: recordUsage(prompt.model?.model ?? task.defaultModel),
       )) {
         raw.write(chunk);
         final text = narration.feed(chunk);
@@ -202,7 +218,7 @@ class DirectTurnProvider implements TurnProvider {
       yield used;
     }
     if (raw.isEmpty) {
-      throw TurnStreamException('OpenRouter returned no narration',
+      throw TurnStreamException('${client.provider.name} returned no narration',
           requestId: trace.requestId, code: 'provider_empty_stream');
     }
     // A short reply is held back until its format is known.

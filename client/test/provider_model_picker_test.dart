@@ -1,0 +1,268 @@
+// The provider and model pickers (#446): Campaign settings choose a
+// provider and model for story turns, the outline and character cards; the
+// play screen says before any turn when the campaign's provider has no key,
+// and offers another. Simple mode still plays with OpenRouter as before.
+import 'package:azerpg_client/screens/campaign_settings_page.dart';
+import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
+import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/openrouter_model_catalog.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'openrouter_models_test.dart' show modelsReply;
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/model_router.dart';
+
+const _openRouterKey = 'sk-or-v1-picker0123456789abcdef';
+const _campaignId = 'campaign';
+
+OpenRouterModelCatalog _openRouterModels() => OpenRouterModelCatalog(
+      client: OpenRouterClient(
+        keyStore: FakeKeyStore(key: _openRouterKey),
+        baseUrl: 'https://example.test/api/v1',
+        httpClient:
+            MockClient((request) async => http.Response(modelsReply, 200)),
+      ),
+      cache: SecureStorageCacheStore(MemoryStorage()),
+      now: () => DateTime.utc(2026, 12, 10, 9),
+    );
+
+String _text(WidgetTester tester, String key) =>
+    tester.widget<Text>(find.byKey(Key(key))).data!;
+
+/// Taps [finder] once it is scrolled into view; a missed tap fails.
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the provider field [key] and picks [name] from its menu.
+Future<void> _pickProvider(WidgetTester tester, String key, String name) async {
+  await _tap(tester, find.byKey(Key('$key-provider')));
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  late InMemorySecureKeyStore keys;
+
+  setUp(() async {
+    keys = InMemorySecureKeyStore();
+    await keys.writeOpenRouterKey(_openRouterKey);
+  });
+
+  group('Campaign settings', () {
+    Future<void> open(WidgetTester tester,
+        {required ValueChanged<CampaignPromptSettings> onSave}) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: CampaignSettingsPage(
+          models: _openRouterModels(),
+          providers: testRouter(keys),
+          onSave: onSave,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'chooses Groq for story turns and OpenRouter for the outline, '
+        'and saves both', (tester) async {
+      await keys.writeProviderKey('groq', 'gsk-picker');
+      CampaignPromptSettings? saved;
+      await open(tester, onSave: (settings) => saved = settings);
+
+      // OpenRouter, as before, with its priced list.
+      expect(_text(tester, 'model-chosen'), 'Default: OpenAI: GPT-4o-mini');
+
+      await _tap(tester, find.byKey(const Key('turns-provider')));
+      // Only providers with a key: Mistral and Cloudflare have none.
+      expect(find.text('Mistral'), findsNothing);
+      expect(find.text('Cloudflare Workers AI'), findsNothing);
+      await tester.tap(find.text('Groq').last);
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, 'turns-model-chosen'), 'Default: Llama 3.3 70B');
+      expect(_text(tester, 'turns-model-details'), 'Free · 131K context');
+
+      await _tap(tester, find.byKey(const Key('turns-choose-model')));
+      expect(find.text('Choose a model'), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('provider-model-vision-1')));
+
+      expect(_text(tester, 'turns-model-chosen'), 'Vision One');
+      expect(_text(tester, 'turns-model-details'),
+          'Free · 8K context · Reads images');
+
+      await _pickProvider(tester, 'outline', 'OpenRouter');
+      expect(find.byKey(const ValueKey('outline-openrouter')), findsOneWidget);
+
+      await _tap(tester, find.text('Save settings'));
+
+      final model = saved!.modelSettings;
+      expect(model.provider, 'groq');
+      expect(model.model, 'vision-1');
+      expect(model.tasks, {ModelTask.outline: const ModelChoice()});
+      expect(model.choiceFor(ModelTask.characters), model.turns,
+          reason: 'character cards keep the campaign\'s provider');
+    });
+
+    testWidgets('changing the provider back clears the model', (tester) async {
+      await keys.writeProviderKey('groq', 'gsk-picker');
+      CampaignPromptSettings? saved;
+      await open(tester, onSave: (settings) => saved = settings);
+
+      await _pickProvider(tester, 'turns', 'Groq');
+      await _tap(tester, find.byKey(const Key('turns-choose-model')));
+      await _tap(tester, find.byKey(const Key('provider-model-vision-1')));
+      await _pickProvider(tester, 'turns', 'OpenRouter');
+      await _tap(tester, find.text('Save settings'));
+
+      expect(saved!.modelSettings.provider, openRouterProviderId);
+      expect(saved!.modelSettings.model, isNull);
+      expect(saved!.modelSettings.toJson(), {
+        'model': null,
+        'temperature': null,
+        'max_output_tokens': null,
+      });
+    });
+  });
+
+  group('the play screen', () {
+    late MemoryDatabase database;
+    late CampaignModelSettingsService service;
+
+    setUp(() async {
+      database = MemoryDatabase();
+      service = CampaignModelSettingsService(database);
+    });
+
+    bool sendEnabled(WidgetTester tester) =>
+        tester
+            .widget<IconButton>(find.ancestor(
+                of: find.byTooltip('Send'), matching: find.byType(IconButton)))
+            .onPressed !=
+        null;
+
+    Future<void> open(WidgetTester tester,
+        {bool advancedFeatures = true}) async {
+      tester.view.physicalSize = const Size(1200, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        routes: {
+          // Stands in for the Providers page: saves a Mistral key.
+          '/providers': (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    await keys.writeProviderKey('mistral', 'mistral-key');
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+                  child: const Text('Done'),
+                ),
+              ),
+          '/settings': (context) => const Scaffold(body: Text('OR settings')),
+        },
+        home: ConversationPage(
+          campaignId: _campaignId,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: FakeTurnProvider().client,
+          keyStore: keys,
+          modelSettings: service,
+          providers: testRouter(keys),
+          advancedFeatures: advancedFeatures,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> mistralCampaign() =>
+        saveCampaignRows(database, _campaignId, campaign: {
+          'prompt_settings': {
+            'model_settings': {'provider': 'mistral', 'model': null},
+          },
+        });
+
+    testWidgets(
+        'says the provider has no key before play, and plays once another '
+        'provider is chosen', (tester) async {
+      await mistralCampaign();
+      await open(tester);
+
+      expect(find.byKey(const Key('connect-provider')), findsOneWidget);
+      expect(
+          find.textContaining(
+              'This campaign plays through Mistral, and no Mistral key is '
+              'saved.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('connect-openrouter')), findsNothing);
+      expect(sendEnabled(tester), isFalse);
+
+      await _tap(tester, find.byKey(const Key('connect-provider-choose')));
+      expect(find.text('Mistral (no key saved)'), findsWidgets);
+      expect(find.byKey(const Key('turns-no-key')), findsOneWidget);
+      await _pickProvider(tester, 'turns', 'OpenRouter');
+      await _tap(tester, find.byKey(const Key('campaign-model-save')));
+
+      expect(find.byKey(const Key('connect-provider')), findsNothing);
+      expect(sendEnabled(tester), isTrue);
+      expect((await service.load(_campaignId)).provider, openRouterProviderId);
+    });
+
+    testWidgets('a provider with a key plays, showing tokens, not cost',
+        (tester) async {
+      await keys.writeProviderKey('mistral', 'mistral-key');
+      await mistralCampaign();
+      await open(tester);
+
+      expect(find.byKey(const Key('connect-provider')), findsNothing);
+      expect(sendEnabled(tester), isTrue);
+      expect(find.textContaining('Session usage: no requests yet'),
+          findsOneWidget);
+      expect(find.textContaining(r'$0.00'), findsNothing);
+    });
+
+    testWidgets('saving the provider\'s key lets play start', (tester) async {
+      await mistralCampaign();
+      await open(tester);
+
+      await _tap(tester, find.byKey(const Key('connect-provider-page')));
+      await _tap(tester, find.text('Done'));
+
+      expect(find.byKey(const Key('connect-provider')), findsNothing);
+      expect(sendEnabled(tester), isTrue);
+    });
+
+    testWidgets(
+        'simple mode: an OpenRouter campaign with no key shows the '
+        'OpenRouter banner as before', (tester) async {
+      await keys.deleteOpenRouterKey();
+      await saveCampaignRows(database, _campaignId);
+      await open(tester, advancedFeatures: false);
+
+      expect(find.byKey(const Key('connect-openrouter')), findsOneWidget);
+      expect(find.textContaining('no OpenRouter key is saved'), findsOneWidget);
+      expect(find.byKey(const Key('connect-provider')), findsNothing);
+      expect(sendEnabled(tester), isFalse);
+    });
+
+    testWidgets('simple mode: an OpenRouter campaign with a key plays',
+        (tester) async {
+      await saveCampaignRows(database, _campaignId);
+      await open(tester, advancedFeatures: false);
+
+      expect(find.byKey(const Key('connect-openrouter')), findsNothing);
+      expect(find.byKey(const Key('connect-provider')), findsNothing);
+      expect(sendEnabled(tester), isTrue);
+    });
+  });
+}

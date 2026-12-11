@@ -5,6 +5,7 @@ import '../engine_state_store.dart';
 import '../journal/journal_service.dart';
 import '../local_database.dart';
 import '../inference_client.dart';
+import '../model_router.dart';
 import '../turns/current_place.dart';
 
 /// The event logged when the model has proposed places (#355).
@@ -117,17 +118,22 @@ class StoryMapResult {
 class StoryMapBuilder {
   StoryMapBuilder({
     required LocalDatabaseApi database,
-    required InferenceClient openRouter,
+    InferenceClient? openRouter,
+    TaskModels? models,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
-  })  : _database = database,
-        _openRouter = openRouter,
+  })  : assert(openRouter != null || models != null),
+        _database = database,
+        _models = models ?? SingleClientModels(openRouter!),
         _logger = logger,
         _state = EngineStateStore(database),
         _journal = JournalService(database);
 
   final LocalDatabaseApi _database;
-  final InferenceClient _openRouter;
+
+  /// Picks the campaign's provider and model: a story map is read with
+  /// the campaign's own choice, as its turns are (#446).
+  final TaskModels _models;
   final DiagnosticLogger _logger;
   final EngineStateStore _state;
   final JournalService _journal;
@@ -187,12 +193,20 @@ class StoryMapBuilder {
     fields['turns_read'] = message.sent;
     fields['turns_left_out'] = message.leftOut;
 
+    final TaskModel task;
+    try {
+      task = await _models.forCampaign(campaignId, ModelTask.turns);
+    } on InferenceException catch (error) {
+      throw StoryMapException(error.message,
+          code: error.code, httpStatus: error.httpStatus);
+    }
+    final client = task.client;
     final settings = effectiveModelSettings(
       campaign,
       defaults: ModelOverrides(
-        model: _openRouter.model,
-        temperature: _openRouter.temperature,
-        maxOutputTokens: _openRouter.maxOutputTokens,
+        model: task.defaultModel,
+        temperature: client.temperature,
+        maxOutputTokens: client.maxOutputTokens,
       ),
     );
     fields['model'] = settings.model;
@@ -201,7 +215,7 @@ class StoryMapBuilder {
       // Streamed, so a long reply is held to the idle timeout, not to the
       // timeout of one whole request, and a cut-off reply is reported.
       final raw = StringBuffer();
-      await for (final chunk in _openRouter.streamChat(
+      await for (final chunk in client.streamChat(
         messages: [
           {
             'role': 'system',

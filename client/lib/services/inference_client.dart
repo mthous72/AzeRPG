@@ -35,6 +35,14 @@ class InferenceException implements Exception {
   /// model list.
   static const unsupported = 'provider_unsupported';
 
+  /// The [code] when a saved choice names a provider this app does not
+  /// know, so nothing was sent (#446).
+  static const unknownProvider = 'provider_unknown';
+
+  /// The [code] when a provider needs a setup value, such as Cloudflare's
+  /// account ID, that is not saved, so nothing was sent (#446).
+  static const setupMissing = 'provider_setup_missing';
+
   /// The error for an HTTP error [status] from [provider] (a name): a
   /// message the player can act on and the matching category.
   static InferenceException forStatus(int status, String provider) {
@@ -203,6 +211,7 @@ class InferenceClient {
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
+    String? model,
   }) async {
     final key = await _readKey();
     final content = await requestJson(
@@ -210,7 +219,7 @@ class InferenceClient {
         Uri.parse('$baseUrl/chat/completions'),
         headers: _headers(key),
         body: jsonEncode({
-          'model': model,
+          'model': model ?? this.model,
           'messages': [
             {'role': 'system', 'content': systemPrompt},
             {'role': 'user', 'content': userMessage},

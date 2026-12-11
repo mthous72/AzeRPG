@@ -93,7 +93,13 @@ class CampaignCast {
 /// changes it in every campaign that has it.
 class CampaignCastService {
   CampaignCastService(this._database,
-      {required this.characters, this.generator, this.repairer});
+      {required this.characters,
+      this.generator,
+      this.repairer,
+      CharacterGenerator? Function(String campaignId)? campaignGenerator,
+      CardRepairer? Function(String campaignId)? campaignRepairer})
+      : _campaignGenerator = campaignGenerator,
+        _campaignRepairer = campaignRepairer;
 
   final LocalDatabaseApi _database;
 
@@ -107,6 +113,18 @@ class CampaignCastService {
   /// Proposes fixes for an NPC's card with a language model; null hides
   /// it.
   final CardRepairer? repairer;
+
+  final CharacterGenerator? Function(String campaignId)? _campaignGenerator;
+  final CardRepairer? Function(String campaignId)? _campaignRepairer;
+
+  /// [generator] for [campaignId]'s NPCs: with the campaign's choice for
+  /// character cards (#446) when one is given.
+  CharacterGenerator? generatorFor(String campaignId) =>
+      _campaignGenerator?.call(campaignId) ?? generator;
+
+  /// [repairer] for [campaignId]'s NPCs, as [generatorFor].
+  CardRepairer? repairerFor(String campaignId) =>
+      _campaignRepairer?.call(campaignId) ?? repairer;
 
   /// The NPCs of [campaignId]. Throws a [CastException] when it is not on
   /// this device.

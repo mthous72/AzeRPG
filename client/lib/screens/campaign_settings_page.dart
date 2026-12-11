@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_prompt_settings.dart';
 import '../services/campaign_settings_randomizer.dart';
+import '../services/model_router.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/settings/campaign_settings_form.dart';
 import '../services/settings/default_prompt_settings_store.dart';
@@ -24,6 +25,7 @@ class CampaignSettingsPage extends StatefulWidget {
     this.onSave,
     this.defaults,
     this.models,
+    this.providers,
     this.newSeed = CampaignSettingsRandomizer.newSeed,
   });
 
@@ -36,6 +38,10 @@ class CampaignSettingsPage extends StatefulWidget {
   /// OpenRouter's model list, for choosing the model from it. Without it,
   /// as in an offline build, the model is typed in.
   final OpenRouterModelCatalog? models;
+
+  /// Offers a provider and model for story turns, the outline and
+  /// character cards (#446). Without it only OpenRouter's model is chosen.
+  final ModelRouter? providers;
 
   /// Seeds for the randomizer; tests pass a fixed sequence.
   final int Function() newSeed;
@@ -215,7 +221,8 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         const SizedBox(height: StorybookSpacing.medium),
       ],
       right: [
-        CampaignModelFields(form: _form, catalog: widget.models),
+        CampaignModelFields(
+            form: _form, catalog: widget.models, router: widget.providers),
         const SizedBox(height: StorybookSpacing.large),
         FilledButton.icon(
           onPressed: _save,

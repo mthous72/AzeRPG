@@ -199,6 +199,7 @@ class FakeOpenRouterClient implements InferenceClient {
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
+    String? model,
   }) async =>
       '';
 

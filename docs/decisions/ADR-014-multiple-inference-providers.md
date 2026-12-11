@@ -51,8 +51,8 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
    are kept in platform secure storage, never logged, exported or put in crash reports, and no
    AzeRPG server exists to receive them (ADR-010).
 6. **Provider mode is unchanged.** `ProviderMode` still chooses `offline` or `direct` by build
-   type (#438). `direct` now means "a real model through an inference provider"; it is OpenRouter
-   until a player can choose another ([#446](https://github.com/mthous72/AzeRPG/issues/446)).
+   type (#438). `direct` now means "a real model through an inference provider": the one each
+   campaign and task names ([#446](https://github.com/mthous72/AzeRPG/issues/446), decision 8).
 7. **A key for each provider** ([#444](https://github.com/mthous72/AzeRPG/issues/444)).
    `SecureKeyStore` saves, reads, replaces and deletes one key per provider ID, and says which
    providers have one without reading the keys. OpenRouter's key keeps its storage name,
@@ -61,6 +61,17 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
    Cloudflare's account ID, are kept next to its key (`provider_setup_<id>`) and checked as the
    catalog checks them. `SecureKeyStore.keyReaderFor(id)` reads one provider's key, and
    `AppServices.clientFor(provider)` gives each client the reader for its own provider only.
+8. **A provider and model per campaign and task**
+   ([#446](https://github.com/mthous72/AzeRPG/issues/446)). A campaign's `model_settings` hold a
+   `provider` next to its `model`, for its story turns (with their checks and opening, and the
+   story map), and optional `tasks.outline` / `tasks.characters` choices of their own. A missing
+   `provider` means OpenRouter, always: every choice saved before is an OpenRouter model ID, and
+   OpenRouter choices are still written without the field, so they are stored exactly as before.
+   The engine never reads the provider. `ModelRouter` turns a choice into a client from
+   `AppServices.clientFor` / `clientForCatalog` and the model to ask; a provider the app does not
+   know, or one missing a setup value, fails before anything is sent, and a missing key fails at
+   the client before anything is sent. The play screen checks the campaign's provider has a key
+   before any turn and offers another provider when it has not.
 
 ## Consequences
 
@@ -83,8 +94,8 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
 - [#444](https://github.com/mthous72/AzeRPG/issues/444) (done): a saved key for each provider; the
   OpenRouter key carries over.
 - [#445](https://github.com/mthous72/AzeRPG/issues/445): the Providers page.
-- [#446](https://github.com/mthous72/AzeRPG/issues/446): choose a provider and model per campaign
-  and task.
+- [#446](https://github.com/mthous72/AzeRPG/issues/446) (done): choose a provider and model per
+  campaign and task.
 - [#447](https://github.com/mthous72/AzeRPG/issues/447): a custom OpenAI-compatible provider.
 - [#448](https://github.com/mthous72/AzeRPG/issues/448): rate-limit messages and a backup
   provider.

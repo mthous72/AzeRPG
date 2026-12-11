@@ -5,7 +5,8 @@ import '../engine_campaign.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
 
-export '../campaign_prompt_settings.dart' show CampaignModelSettings;
+export '../campaign_prompt_settings.dart'
+    show CampaignModelSettings, ModelChoice, ModelTask;
 
 class CampaignModelSettingsException implements Exception {
   const CampaignModelSettingsException(this.message);
@@ -60,20 +61,44 @@ class CampaignModelSettingsService {
     });
     // No campaign ID: the log never names a campaign.
     _logger.event(campaignModelChangedEvent, {
-      'model': settings.model ?? defaultModel,
-      'previous_model': previous.model ?? defaultModel,
+      'model': _modelName(settings),
+      'previous_model': _modelName(previous),
+      'provider': settings.provider,
+      'previous_provider': previous.provider,
       'temperature': settings.temperature ?? defaultTemperature,
       'max_output_tokens': settings.maxOutputTokens ?? defaultMaxOutputTokens,
     });
     return true;
   }
 
-  static CampaignModelSettings _effective(Object? stored) =>
-      CampaignPromptSettings.fromJson(enginePromptSettings(stored))
-          .modelSettings;
+  /// The model the log names: OpenRouter's default resolved, another
+  /// provider's left as "default" (the catalog knows it, not this service).
+  static String _modelName(CampaignModelSettings settings) =>
+      settings.model ??
+      (settings.provider == openRouterProviderId ? defaultModel : 'default');
+
+  /// The stored settings as the campaign's turns use them: model values the
+  /// engine would ignore read as null; the provider and task choices
+  /// (#446), which the engine does not read, are kept as stored.
+  static CampaignModelSettings _effective(Object? stored) {
+    final device = CampaignPromptSettings.fromJson(jsonMap(stored));
+    return CampaignPromptSettings.fromJson(enginePromptSettings(stored))
+        .modelSettings
+        .copyWith(
+          provider: device.modelSettings.provider,
+          tasks: device.modelSettings.tasks,
+        );
+  }
 
   static bool _same(CampaignModelSettings a, CampaignModelSettings b) =>
       a.model == b.model &&
       a.temperature == b.temperature &&
-      a.maxOutputTokens == b.maxOutputTokens;
+      a.maxOutputTokens == b.maxOutputTokens &&
+      a.provider == b.provider &&
+      _sameTasks(a.tasks, b.tasks);
+
+  static bool _sameTasks(
+          Map<ModelTask, ModelChoice> a, Map<ModelTask, ModelChoice> b) =>
+      a.length == b.length &&
+      a.entries.every((entry) => b[entry.key] == entry.value);
 }

@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 
+import 'campaign_prompt_settings.dart';
 import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/campaign_deleter.dart';
 import 'campaigns/campaign_model_settings_service.dart';
@@ -14,7 +15,9 @@ import 'diagnostic_logger.dart';
 import 'characters/card_repair.dart';
 import 'journal/journal_service.dart';
 import 'local_cache.dart';
+import 'json_coerce.dart';
 import 'local_database.dart';
+import 'model_router.dart';
 import 'openrouter_client.dart';
 import 'openrouter_model_catalog.dart';
 import 'npc_state/npc_state_service.dart';
@@ -128,6 +131,30 @@ class AppServices {
               ? const {}
               : await keyStore.readProviderSetup(provider.id)));
 
+  /// Picks each campaign's and task's provider and model, and lists what
+  /// the model picker offers (#446). Every model request goes through a
+  /// client it gets from [clientFor] / [clientForCatalog].
+  late final ModelRouter modelRouter = ModelRouter(
+    keyStore: keyStore,
+    loadCatalog: ProviderCatalogLoader.shared.load,
+    openRouter: clientFor(InferenceProvider.openRouter),
+    clientForCatalog: clientForCatalog,
+    campaignSettings: (campaignId) async {
+      final row = await database.get('campaigns', campaignId);
+      return row == null
+          ? null
+          : CampaignPromptSettings.fromJson(jsonMap(row['prompt_settings']))
+              .modelSettings;
+    },
+    defaultSettings: () async =>
+        (await defaultPromptSettings.load())?.modelSettings,
+  );
+
+  /// [modelRouter] in direct mode; null in offline mode, which asks no
+  /// model.
+  ModelRouter? get directModels =>
+      mode == ProviderMode.direct ? modelRouter : null;
+
   /// OpenRouter's model list for the model picker, kept in [cache]. Null in
   /// offline mode, which makes no network requests.
   late final OpenRouterModelCatalog? modelCatalog = mode == ProviderMode.offline
@@ -142,7 +169,7 @@ class AppServices {
   late final OutlineService outlineService = OutlineService(
     database: database,
     mode: mode,
-    openRouter: openRouterClient,
+    models: modelRouter,
     logger: DiagnosticLogger(sink: turnEvents.sink),
   );
 
@@ -169,7 +196,14 @@ class AppServices {
       database,
       characters: campaignStore,
       generator: characterGenerator,
-      repairer: cardRepairer);
+      repairer: cardRepairer,
+      campaignGenerator: (campaignId) => mode == ProviderMode.offline
+          ? null
+          : OpenRouterCharacterGenerator.routed(modelRouter,
+              campaignId: campaignId),
+      campaignRepairer: (campaignId) => mode == ProviderMode.offline
+          ? null
+          : OpenRouterCardRepairer.routed(modelRouter, campaignId: campaignId));
 
   /// Reads each campaign's journal.
   late final JournalService journalService = JournalService(database);
@@ -180,7 +214,7 @@ class AppServices {
       storyMap: mode == ProviderMode.direct
           ? StoryMapBuilder(
               database: database,
-              openRouter: openRouterClient,
+              models: modelRouter,
               logger: DiagnosticLogger(sink: turnEvents.sink))
           : null);
 
@@ -196,6 +230,7 @@ class AppServices {
     mode: mode,
     localDatabase: database,
     openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,
+    models: directModels,
     timeouts: timeouts,
     logger: DiagnosticLogger(sink: turnEvents.sink),
   );
@@ -205,13 +240,13 @@ class AppServices {
   late final CharacterGenerator? characterGenerator =
       mode == ProviderMode.offline
           ? null
-          : OpenRouterCharacterGenerator(openRouterClient);
+          : OpenRouterCharacterGenerator.routed(modelRouter);
 
   /// Card repair with a language model, like [characterGenerator]: null in
   /// offline mode, and asked directly with the stored key in direct mode.
   late final CardRepairer? cardRepairer = mode == ProviderMode.offline
       ? null
-      : OpenRouterCardRepairer(openRouterClient);
+      : OpenRouterCardRepairer.routed(modelRouter);
 
   /// Closes the HTTP client when these services created it, and releases
   /// [advancedFeatures], whose only listener is the home, gone by now.
