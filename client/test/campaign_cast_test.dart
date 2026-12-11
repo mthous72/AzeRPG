@@ -567,7 +567,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Campaign NPCs'));
+      // Under More in simple mode (#431).
+      await tester.tap(find.byKey(const Key('play-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Campaign NPCs'));
       await tester.pumpAndSettle();
 
       expect(

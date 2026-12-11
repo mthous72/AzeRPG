@@ -58,7 +58,9 @@ on.
 
 ## Follow-up work
 
-- [#431](https://github.com/mthous72/AzeRPG/issues/431): the play screen in simple mode.
+- [#431](https://github.com/mthous72/AzeRPG/issues/431): the play screen in simple mode: the
+  story, the input row, Recap, Cancel, the pacing prompt, check notices and the banners, with
+  Campaign NPCs and Reload campaign under More (done).
 - [#432](https://github.com/mthous72/AzeRPG/issues/432): campaign creation from cards, with the
   narrative default.
 - [#433](https://github.com/mthous72/AzeRPG/issues/433): an import-only character step.

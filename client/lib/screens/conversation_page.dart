@@ -106,9 +106,12 @@ class ConversationPage extends StatefulWidget {
   /// has no turns yet (#325).
   final bool playOpening;
 
-  /// Whether the advanced features are shown (#430, ADR-013). The full app
-  /// by default. Simple mode passes false; the simple-mode tickets decide
-  /// what it hides. Passed to [CampaignCastPage].
+  /// Whether the advanced features are shown (#430, ADR-013). The full
+  /// app by default. Off, the screen is simple (#431): the story, the input
+  /// row, Recap, Cancel, the pacing prompt, check notices and the banners,
+  /// with Campaign NPCs and Reload campaign under More at every width.
+  /// Everything hidden is still computed and saved. Passed to
+  /// [CampaignCastPage].
   final bool advancedFeatures;
   @override
   State<ConversationPage> createState() => _ConversationPageState();
@@ -422,8 +425,9 @@ class _ConversationPageState extends State<ConversationPage> {
 
   /// The app bar's actions. On a wide window, every action as an icon. On
   /// a narrow one, Recap, Journal and Map as icons and the rest under More
-  /// (#424). Hidden services are left out either way, and every action but
-  /// Recap is disabled while a turn plays.
+  /// (#424). In simple mode (#431), Recap, with Campaign NPCs and Reload
+  /// campaign under More, at every width. Hidden services are left out
+  /// either way, and every action but Recap is disabled while a turn plays.
   List<Widget> _appBarActions(ConversationController controller,
       {required bool compact}) {
     VoidCallback? unlessBusy(VoidCallback action) =>
@@ -478,6 +482,15 @@ class _ConversationPageState extends State<ConversationPage> {
     final reload = _PlayAction(
         'Reload campaign', Icons.refresh, unlessBusy(controller.reload));
     final recap = RecapButton(controller: controller);
+    if (!widget.advancedFeatures) {
+      // Simple mode (#431): Recap, and the rest under More at every width.
+      return [
+        recap,
+        _MoreActions(groups: [
+          [npcs, reload].nonNulls.toList(),
+        ]),
+      ];
+    }
     if (!compact) {
       return [
         for (final action
@@ -508,6 +521,7 @@ class _ConversationPageState extends State<ConversationPage> {
           final controller = _controller;
           return LayoutBuilder(builder: (context, constraints) {
             final compact = constraints.maxWidth < _compactWidth;
+            final advanced = widget.advancedFeatures;
             return Scaffold(
               appBar: AppBar(
                   title: const Text('Play'),
@@ -518,17 +532,19 @@ class _ConversationPageState extends State<ConversationPage> {
                             maxHeight: box.maxHeight *
                                 (compact ? _aboveShareCompact : _aboveShare),
                             children: [
-                              if (_direct)
+                              if (_direct && advanced)
                                 _SessionCostBar(cost: controller.sessionCost),
                               if (!_direct) const _OfflineNotice(),
-                              if (controller.place case final place?)
+                              if (controller.place case final place?
+                                  when advanced)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12),
                                   child: Text('Place: $place',
                                       key: const Key('current-place')),
                                 ),
-                              if (controller.scene case final scene?)
+                              if (controller.scene case final scene?
+                                  when advanced)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12),
@@ -540,16 +556,18 @@ class _ConversationPageState extends State<ConversationPage> {
                                     key: const Key('current-scene'),
                                   ),
                                 ),
-                              for (final line in controller.characterStatus)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12),
-                                  child: Row(children: [
-                                    const Icon(Icons.favorite_border, size: 16),
-                                    const SizedBox(width: 6),
-                                    Expanded(child: Text(line)),
-                                  ]),
-                                ),
+                              if (advanced)
+                                for (final line in controller.characterStatus)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12),
+                                    child: Row(children: [
+                                      const Icon(Icons.favorite_border,
+                                          size: 16),
+                                      const SizedBox(width: 6),
+                                      Expanded(child: Text(line)),
+                                    ]),
+                                  ),
                               if (controller.pacingPrompt case final prompt?)
                                 _PacingPrompt(
                                     message: prompt.message,
@@ -561,15 +579,21 @@ class _ConversationPageState extends State<ConversationPage> {
                         Expanded(
                             child: StoryTextScale(
                                 percent: _textPercent,
-                                child: _MessageList(controller: controller))),
+                                child: _MessageList(
+                                    controller: controller,
+                                    showWarnings: advanced))),
                         _CappedRows(
                             maxHeight: box.maxHeight *
                                 (compact ? _belowShareCompact : _belowShare),
                             children: [
-                              for (final outcome in controller.stateOutcomes)
-                                Text(outcome),
-                              Text(
-                                  'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
+                              if (advanced) ...[
+                                for (final outcome in controller.stateOutcomes)
+                                  Text(outcome),
+                                Text(
+                                    'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
+                              ] else if (controller.busy)
+                                _TurnProgress(
+                                    loading: controller.loadingHistory),
                               if (controller.canCancel)
                                 TextButton(
                                     onPressed: controller.cancel,
@@ -674,13 +698,21 @@ class _CappedRows extends StatelessWidget {
 
 /// The conversation so far, with the narration of the turn being played.
 class _MessageList extends StatelessWidget {
-  const _MessageList({required this.controller});
+  const _MessageList({required this.controller, this.showWarnings = true});
 
   final ConversationController controller;
 
+  /// Continuity warnings are shown only with Advanced features on (#431).
+  final bool showWarnings;
+
   @override
   Widget build(BuildContext context) {
-    final messages = controller.messages;
+    final messages = showWarnings
+        ? controller.messages
+        : [
+            for (final message in controller.messages)
+              if (!message.isWarning) message
+          ];
     final streaming = controller.partial.isNotEmpty && controller.busy;
     final opening = controller.playingOpening;
     if (messages.isEmpty && !streaming) {
@@ -919,6 +951,25 @@ class _OfflineNotice extends StatelessWidget {
               child: Text('Offline test build: turns are placeholder text, '
                   'not a story. Release builds play through OpenRouter.')),
         ]),
+      );
+}
+
+/// A thin bar under the story while the campaign loads or a turn plays, in
+/// simple mode in place of the `Status:` line (#431). It takes the storybook
+/// colours from the theme and says what is happening to screen readers.
+class _TurnProgress extends StatelessWidget {
+  const _TurnProgress({required this.loading});
+
+  /// Whether the campaign is loading rather than a turn playing.
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        key: const Key('turn-progress'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: LinearProgressIndicator(
+            semanticsLabel:
+                loading ? 'Loading the campaign' : 'Playing the turn'),
       );
 }
 
