@@ -143,6 +143,17 @@ def normalize_frame(pieces):
         pieces[name] = page_fade(page_fade(pieces[name], ("left",)), ("right",))
 
 
+# How much page-fill's grain is strengthened. The generated paper's grain is
+# fine and faint, so it all but vanishes when shrunk to the tile (#363).
+PAPER_GRAIN_STRENGTH = 2.5
+
+
+def strengthen_grain(image, strength):
+    """Scale each pixel's difference from the mean colour by strength."""
+    mean = tuple(round(value) for value in ImageStat.Stat(image).mean)
+    return Image.blend(Image.new(image.mode, image.size, mean), image, strength)
+
+
 def normalize_single(pieces):
     """Like normalize_frame, for the portrait frame: one spine at the left
     edge, whose outer side is the book's edge and so does not fade."""
@@ -194,6 +205,8 @@ def main():
         for name, (source, (width, height)) in pieces.items()
     }
     normalize_frame(full_pieces)
+    full_pieces["page-fill"] = strengthen_grain(full_pieces["page-fill"],
+                                                PAPER_GRAIN_STRENGTH)
     single = read("single-page")
     single_pieces = {
         name: shrink(cut(single, slices[name]), (3 * width, 3 * height))

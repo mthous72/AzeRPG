@@ -9,7 +9,8 @@ Image Generation in Codex. Pillow was used to prepare working masters, crop
 the pieces, resize them and encode the WebP files. The launcher icon was made
 from the closed oxblood book with Pillow on December 10, 2026. The one-page
 (portrait) book frame was generated on December 11, 2026 with ChatGPT image
-generation, from the open-book source, and cut with Pillow.
+generation, from the open-book source, and cut with Pillow. The page paper
+grain was generated the same way on December 11, 2026.
 
 Also covers: every image in assets/images/map (the map marker glyphs, at
 every density). They were generated for AzeRPG on December 10, 2026 with

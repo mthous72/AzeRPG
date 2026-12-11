@@ -10,7 +10,7 @@ The four original layouts are in [concepts](concepts/). The reusable WebP pieces
 | `campaign-green`, `campaign-brown` | Transparent campaign books for #337. Preserve aspect ratio, place independently, and render the campaign labels as live text. |
 | `frame-nw/ne/sw/se` | Fixed corners, 40 × 34 logical pixels. |
 | `frame-north/south`, `frame-west/east` | Repeat horizontal and vertical edges on their long axis. Clip the final repeat to fit. |
-| `page-fill` | Repeat the 256 × 256 logical-pixel parchment tile behind the frame, inset 8 logical pixels from its outer edge. |
+| `page-fill` | Repeat the 256 × 256 logical-pixel parchment tile behind the frame, inset 8 logical pixels from its outer edge. The build wraps the paper grain with overlapping real grain, as for the desk, and strengthens it 2.5× (`PAPER_GRAIN_STRENGTH`), because the generated grain is too faint to survive the shrink to the tile (#363). When it changes, re-measure the darkest 2% of the tile for the page-fill contrast test in `client/test/storybook_theme_test.dart`. |
 | `spine`, `spine-top`, `spine-bottom` | Repeat the 26 × 35 logical-pixel spine vertically. Align the fixed caps with the top and bottom borders. |
 | `single-*` | The one-page (portrait) frame (#363), cut from `single-page-source.png`: `single-ne/se` corners (40 × 34, with the larger brass corners), `single-north/south` (64 × 34) and `single-east` (40 × 64) edges, and `single-spine` (26 × 16, one stitch) with its `single-spine-top/bottom` caps (26 × 34). The spine is the book's left edge, so its outer side does not fade and there is no west edge or west corner. |
 
@@ -58,6 +58,8 @@ The app shows a summary of these credits on its license page, from `client/asset
 All four concept PNGs and the source artwork for every WebP above and its density variants were generated for AzeRPG on December 10, 2026 with OpenAI Image Generation in Codex. The book and cover sprites came from a transparent sprite atlas. The desk, frame, page and spine came from the wide open-book concept. Pillow was used for cropping, mirrored tiling, resizing and WebP encoding.
 
 The replacement desk, closed oxblood book, open book and paper grain sources were generated on December 10, 2026 with OpenAI Image Generation in Codex. Pillow was used to prepare working masters, crop the pieces and encode the WebPs. The placeholder launcher and store icons were made from the closed oxblood book source with Pillow on December 10, 2026 (#251).
+
+The paper grain source was replaced on December 11, 2026 with one generated with ChatGPT image generation, using the open-book source as its colour reference (#465).
 
 The single-page (portrait) book source, `source/single-page-source.png`, was generated on December 11, 2026 with ChatGPT image generation, as an edit of the open-book source. Pillow was used to prepare its master, crop the `single-*` pieces and encode the WebPs (#363).
 

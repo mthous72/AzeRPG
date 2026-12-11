@@ -173,9 +173,10 @@ void main() {
           'the tinted page', page, 3);
     });
 
-    // Text on the open book (#335) sits on the page-fill art, whose measured
-    // average is this parchment. Re-measure when the art changes (#367).
-    const pageFill = Color(0xFFF1E0BC);
+    // Text on the open book (#335) sits on the page-fill art. Its grain
+    // varies (#363), so this is its darkest 2% (3x tile, 2nd percentile of
+    // luminance), not its average. Re-measure when the art changes (#367).
+    const pageFill = Color(0xFFE5D0A7);
 
     test('day text meets AA on the page art', () {
       for (final text in _textColors(storybookColors).entries) {
