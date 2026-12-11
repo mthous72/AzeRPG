@@ -21,8 +21,10 @@ Record the device, its Android version and the build number (Settings → Apps �
 Verify, with networking disabled:
 
 1. The app launches to the AzeRPG campaign shell.
-2. **New campaign → Import** opens the Android document picker (Advanced off), or **New
-   campaign → Set up → Import character card** does (Advanced on).
+2. With no key saved, **New campaign** first shows **Connect OpenRouter** (#434). Saving a key
+   needs no network: enter your OpenRouter key and choose **Save and continue**. Then **Import**
+   opens the Android document picker (Advanced off), or **Set up → Import character card** does
+   (Advanced on).
 3. Selecting a JSON or Markdown card returns to the app and shows the card's review (Advanced
    off) or import diagnostics (Advanced on).
 4. **Campaign settings** can be saved, **Randomize settings** proposes reviewable settings from a
@@ -30,15 +32,15 @@ Verify, with networking disabled:
 
 Then turn networking on:
 
-5. Open **OpenRouter settings**, enter your own OpenRouter key, choose **Save key**, then
-   **Test connection**. The test succeeds.
+5. Open **OpenRouter settings** and choose **Test connection**. The test succeeds.
 6. Start a campaign and play one turn. The narration streams in and the turn completes (#368).
    Use a low-cost model.
 7. Force-stop the app, relaunch it, and use **Resume campaign**.
 8. The saved turn, recap, and recovery state remain available.
 
-With an offline test build (`-ProviderMode offline`, `azerpg-android-offline-<commit>.apk`) skip
-step 5: step 6 plays a placeholder turn and needs no network.
+With an offline test build (`-ProviderMode offline`, `azerpg-android-offline-<commit>.apk`),
+**New campaign** goes straight to creation with no key step, and step 5 is skipped: step 6 plays
+a placeholder turn and needs no network.
 
 Then check that a restore brings back the campaigns but not the key (#251). Android 12 and later
 use `res/xml/data_extraction_rules.xml`, Android 11 and older `res/xml/backup_rules.xml`; say

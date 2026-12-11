@@ -32,7 +32,13 @@ on.
    first NPC is the main NPC and the others join the cast, saved with the campaign in the same
    write. A campaign may have no NPC: then it has no primary NPC, and `primary_npc_id` is left
    out of its row. The title comes from the cards' names ("Aria's story", "Aria & Brann",
-   "Aria, Brann & Cora", "Aria, Brann & 2 more"), and there is no premise.
+   "Aria, Brann & Cora", "Aria, Brann & 2 more"), and there is no premise. The key comes first
+   ([#434](https://github.com/mthous72/AzeRPG/issues/434)): in `direct` mode with no key saved,
+   **New campaign** first shows **Connect OpenRouter**, the OpenRouter settings page in key-step
+   form. It has a short explanation, the `openrouter.ai/keys` address with **Copy link**, and
+   **Save and continue**. Saving goes straight to creation. The step is skipped when a key is
+   saved and never shown in an `offline` build. It applies with Advanced features on too, and the
+   play screen's connect banner stays as the fallback.
 3. **Simple-mode defaults.** Campaign type adventure. Play style narrative, so imported cards are
    not blocked by rules-mode stat checks: the simple creation page sets both
    ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model `openai/gpt-4o-mini`. Content
@@ -73,6 +79,9 @@ on.
   cast; it is not made the main NPC. An older app refuses such a bundle as "missing its primary
   NPC". A campaign with a primary NPC, which is every campaign made before #432, is unchanged.
 - The Advanced creation page is unchanged and still requires a primary NPC.
+- The key step (#434) has no **Test connection**: a key only has to be non-blank, so setup works
+  offline. A key that OpenRouter rejects, or one deleted later, still surfaces through the play
+  screen's connect banner and error messages.
 
 ## Follow-up work
 
@@ -85,7 +94,8 @@ on.
   opens at once, a short review (portrait from a PNG file, name, description start) with Use this
   character and Choose another, and one plain sentence for a card that cannot be used; #432 and
   #436 push the same page with Advanced off (done).
-- [#434](https://github.com/mthous72/AzeRPG/issues/434): the OpenRouter key first.
+- [#434](https://github.com/mthous72/AzeRPG/issues/434): the OpenRouter key first: with no key in
+  `direct` mode, New campaign shows Connect OpenRouter, then goes straight to creation (done).
 - [#435](https://github.com/mthous72/AzeRPG/issues/435): the simple home and campaign list.
 - [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play.
 - [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden.

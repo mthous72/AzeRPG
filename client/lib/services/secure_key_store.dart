@@ -8,6 +8,19 @@ abstract interface class SecureKeyStore {
   Future<void> deleteOpenRouterKey();
 }
 
+extension OpenRouterKeyPresence on SecureKeyStore {
+  /// Whether a non-blank OpenRouter key is saved. A key that cannot be read
+  /// counts as missing, as on the play screen: no turn could use it.
+  Future<bool> hasOpenRouterKey() async {
+    try {
+      final key = await readOpenRouterKey();
+      return key != null && key.trim().isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
 class FlutterSecureKeyStore implements SecureKeyStore {
   FlutterSecureKeyStore({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
