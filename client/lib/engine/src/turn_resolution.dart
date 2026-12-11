@@ -111,6 +111,10 @@ class AppliedTurn {
 /// the primary NPC's state, and each of [ruleChecks] is rolled and recorded
 /// as a result and an outcome.
 ///
+/// A campaign with no primary NPC (#432) has no NPC state to change: every
+/// proposal is passed to [onSkipped], none is applied, and the campaign is
+/// returned unchanged.
+///
 /// Nothing is changed in place. Store the two results together.
 AppliedTurn applyTurn(
   Turn turn,
@@ -119,13 +123,21 @@ AppliedTurn applyTurn(
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
 }) {
-  final (state, applied) = applyNpcProposals(
-    turn,
-    campaign.primaryNpcState ??
-        NpcState.validate({'character_id': campaign.primaryNpcId}, env),
-    env: env,
-    onSkipped: onSkipped,
-  );
+  final npcId = campaign.primaryNpcId;
+  if (npcId == null) {
+    for (final proposal in turn.proposedUpdates) {
+      onSkipped?.call(proposal);
+    }
+  }
+  final (NpcState? state, List<String> applied) = npcId == null
+      ? (null, const <String>[])
+      : applyNpcProposals(
+          turn,
+          campaign.primaryNpcState ??
+              NpcState.validate({'character_id': npcId}, env),
+          env: env,
+          onSkipped: onSkipped,
+        );
   final results = [
     for (final check in ruleChecks)
       NarrativeCheckEngine(env: env).resolve(check),
@@ -141,7 +153,9 @@ AppliedTurn applyTurn(
               {'kind': 'rule_check', 'payload': _copy(result.json)}, env),
       ],
     }),
-    campaign.copyWith({'primary_npc_state': state.json}),
+    state == null
+        ? campaign
+        : campaign.copyWith({'primary_npc_state': state.json}),
   );
 }
 

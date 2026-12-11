@@ -197,6 +197,25 @@ void main() {
       await expectLater(service.load(campaignId),
           failsWith(NpcStateException.campaignInvalid));
     });
+
+    test('a campaign with no main NPC says so in a plain sentence (#432)',
+        () async {
+      for (final none in [null, '']) {
+        await saveCampaignRows(database, campaignId,
+            campaign: {'primary_npc_id': none});
+        await expectLater(
+            service.load(campaignId),
+            throwsA(isA<NpcStateException>().having((error) => error.message,
+                'message', 'This campaign has no main NPC.')));
+      }
+      // A malformed ID is still unreadable data.
+      await saveCampaignRows(database, campaignId,
+          campaign: {'primary_npc_id': 7});
+      await expectLater(
+          service.load(campaignId),
+          throwsA(isA<NpcStateException>().having((error) => error.message,
+              'message', "This campaign's saved data could not be read.")));
+    });
   });
 
   test('scores are shown signed, to two places', () {

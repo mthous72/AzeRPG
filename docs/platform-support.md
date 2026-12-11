@@ -812,7 +812,7 @@ where it is (#389). `tools/check.ps1 -Release` runs it after the Windows build; 
 every release.
 
 Two checks need a person: the native file picker dialog (with Advanced features off, **New
-campaign → Set up** opens it directly; with it on, **New campaign → Set up → Import character
+campaign → Import** opens it directly; with it on, **New campaign → Set up → Import character
 card**; pick a `.png` or `.json` card, and confirm the preview), and how the release build
 looks. Run them on the release build, not the debug build the smoke uses.
 

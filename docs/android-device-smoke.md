@@ -21,8 +21,8 @@ Record the device, its Android version and the build number (Settings → Apps �
 Verify, with networking disabled:
 
 1. The app launches to the AzeRPG campaign shell.
-2. **New campaign → Set up** opens the Android document picker (Advanced off), or **Import
-   character card** does (Advanced on).
+2. **New campaign → Import** opens the Android document picker (Advanced off), or **New
+   campaign → Set up → Import character card** does (Advanced on).
 3. Selecting a JSON or Markdown card returns to the app and shows the card's review (Advanced
    off) or import diagnostics (Advanced on).
 4. **Campaign settings** can be saved, **Randomize settings** proposes reviewable settings from a

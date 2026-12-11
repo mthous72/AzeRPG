@@ -1020,7 +1020,9 @@ class Campaign extends EngineModel {
     _required('title', _title),
     _optional('premise', _text, ''),
     _required('user_character_id', _ref),
-    _required('primary_npc_id', _ref),
+    // Optional on the device: a simple-mode campaign may have no primary NPC
+    // (#432). The backend required it.
+    _nullable('primary_npc_id', _ref),
     _nullable('primary_npc_state', ModelType(() => NpcState.schema)),
     _model('prompt_settings', () => CampaignPromptSettings.schema),
   ], retired: const {
@@ -1039,7 +1041,7 @@ class Campaign extends EngineModel {
   String get title => json['title'] as String;
   String get premise => json['premise'] as String;
   String get userCharacterId => json['user_character_id'] as String;
-  String get primaryNpcId => json['primary_npc_id'] as String;
+  String? get primaryNpcId => json['primary_npc_id'] as String?;
   NpcState? get primaryNpcState => _maybe('primary_npc_state', NpcState.raw);
   CampaignPromptSettings get promptSettings => CampaignPromptSettings.raw(
       json['prompt_settings'] as Map<String, dynamic>);

@@ -462,6 +462,8 @@ class BundledCampaign {
       ('user_character_id', 'user'),
       ('primary_npc_id', 'npc'),
     ]) {
+      // A simple-mode campaign may have no primary NPC (#432).
+      if (role == 'npc' && campaign[key] == null) continue;
       final characterId = campaign[key];
       final character = byId[characterId];
       if (characterId is! String || character == null) {

@@ -23,22 +23,29 @@ const openingKey = 'opening';
 const openingAction = 'The story begins.';
 
 /// The last message of a generated opening's prompt, in place of
-/// "Player action: …".
+/// "Player action: …". [npcName] is null for a campaign with no primary NPC
+/// (#432).
 String openingInstruction({
   required String userName,
-  required String npcName,
-}) =>
-    'Open the campaign. The player has not acted yet. '
-    'Set the opening scene: where $userName is, who $npcName is and how '
-    'they meet, and the hook from the premise. '
-    "End by inviting $userName's first action. "
-    'Do not act or speak for $userName.';
+  required String? npcName,
+}) {
+  final scene = npcName == null
+      ? 'Set the opening scene: where $userName is, who or what they find '
+          'there, and the hook from the premise. '
+      : 'Set the opening scene: where $userName is, who $npcName is and how '
+          'they meet, and the hook from the premise. ';
+  return 'Open the campaign. The player has not acted yet. '
+      '$scene'
+      "End by inviting $userName's first action. "
+      'Do not act or speak for $userName.';
+}
 
 /// An offline build's opening: the premise and hook, when there are any, then
-/// who is there and an invitation to act.
+/// who is there and an invitation to act. [npcName] is null for a campaign
+/// with no primary NPC (#432).
 String templateOpening({
   required String userName,
-  required String npcName,
+  required String? npcName,
   String premise = '',
   String? hook,
 }) =>
@@ -46,6 +53,8 @@ String templateOpening({
       'Offline opening:',
       premise.trim(),
       hook?.trim() ?? '',
-      '$userName meets $npcName.',
+      npcName == null
+          ? "$userName's story begins."
+          : '$userName meets $npcName.',
       'What do you do?',
     ].where((part) => part.isNotEmpty).join(' ');

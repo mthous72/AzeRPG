@@ -797,6 +797,128 @@ void main() {
     });
   });
 
+  test('a row in the old shape plays with its primary NPC (#432)', () async {
+    // Before #432: a primary NPC, and no other NPCs listed.
+    final row = (await database.get('campaigns', campaignId))!;
+    expect(row['primary_npc_id'], npcId);
+    expect(row.containsKey('additional_npc_ids'), isFalse);
+
+    final campaign = await store.engineCampaign(campaignId);
+    expect(campaign!.primaryNpcId, npcId);
+
+    await play(
+        direct([
+          reply('Edrin nods.', [trustProposal])
+        ]),
+        'wave',
+        turnId: 't1');
+    final sent = contents().join('\n');
+    expect(sent, contains('Primary NPC: Edrin'));
+    expect(table(EngineTables.npcStates), hasLength(1));
+  });
+
+  group('a campaign with no primary NPC (#432)', () {
+    setUp(() async {
+      final row = (await database.get('campaigns', campaignId))!;
+      await database.put(
+          'campaigns', campaignId, {...row}..remove('primary_npc_id'));
+    });
+
+    Future<Played> open(TurnProvider provider) =>
+        play(provider, '', turnId: 'o1', opening: true);
+
+    test('offline: plays the template opening, then a turn', () async {
+      final provider = OfflineTurnProvider(store: store);
+
+      final opening = await open(provider);
+      expect(
+          opening.narration.join(),
+          "Offline opening: A storm is coming. Ari's story begins. "
+          'What do you do?');
+      expect(opening.trace.opening, OpeningSource.template);
+
+      final turn = await play(provider, 'look around', turnId: 't1');
+      expect(turn.narration.join(), startsWith('Offline turn 2: '));
+      expect(table('turns').keys, unorderedEquals(['o1', 't1']));
+    });
+
+    test('direct: the opening prompt names no primary NPC', () async {
+      await open(direct([reply('Rain lashes the quay.')]));
+
+      final sent = contents();
+      expect(sent.last, openingInstruction(userName: 'Ari', npcName: null));
+      expect(sent.join('\n'), isNot(contains('Primary NPC')));
+      expect(sent.join('\n'), contains('User character: Ari'));
+      expect(table('turns')['o1']!['opening'], OpeningSource.generated);
+    });
+
+    test('direct: NPC proposals are skipped and no NPC state is saved',
+        () async {
+      final played = await play(
+          direct([
+            reply('Edrin is not here.', [trustProposal])
+          ]),
+          'wave',
+          turnId: 't1');
+
+      expect(played.narration.join(), 'Edrin is not here.');
+      expect(played.outcomes, isEmpty);
+      expect(table(EngineTables.npcStates), isEmpty);
+      expect(table('turns')['t1']!['applied_update_ids'], isEmpty);
+    });
+
+    test('a campaign naming an NPC that is gone still fails', () async {
+      await saveCampaignRows(database, campaignId,
+          campaign: {'primary_npc_id': 'gone'});
+
+      await expectLater(open(OfflineTurnProvider(store: store)),
+          failsWith(TurnContextError.characterMissing));
+      await expectLater(play(direct([]), 'look'),
+          failsWith(TurnContextError.characterMissing));
+      expect(requests, isEmpty);
+    });
+  });
+
+  group('a campaign with several NPCs (#432)', () {
+    setUp(() async {
+      await saveCampaignRows(database, campaignId, campaign: {
+        'additional_npc_ids': ['bram', 'cora'],
+      });
+      await database.put('characters', npcId, {
+        'id': npcId,
+        'name': 'Edrin',
+        'role': 'npc',
+        'description': 'The harbor master.',
+        'extensions': {
+          'first_mes': 'Edrin greets {{user}}.',
+          'alternate_greetings': ['Edrin frowns.'],
+        },
+      });
+      for (final (id, name) in [('bram', 'Bram'), ('cora', 'Cora')]) {
+        await database.put('characters', id, {
+          'id': id,
+          'name': name,
+          'role': 'npc',
+          'description': 'A fisher.',
+          'extensions': {'first_mes': '$name speaks first.'},
+        });
+      }
+    });
+
+    test("the main NPC's first greeting opens, and the prompt lists the others",
+        () async {
+      final opening =
+          await play(OfflineTurnProvider(store: store), '', opening: true);
+      expect(opening.narration.join(), 'Edrin greets Ari.');
+
+      await play(direct([reply('The tide turns.')]), 'look', turnId: 't1');
+      final sent = contents().join('\n');
+      expect(sent, contains('Primary NPC: Edrin'));
+      expect(sent, contains('- Bram: A fisher.'));
+      expect(sent, contains('- Cora: A fisher.'));
+    });
+  });
+
   group('device database', () {
     TestWidgetsFlutterBinding.ensureInitialized();
     useIsolatedAppStorage(perTest: true, prefix: 'azerpg-device-turns');

@@ -1,6 +1,16 @@
 # User Journeys
 
-## Create and play
+## Create and play from cards (Advanced features off)
+
+1. Choose **New campaign**.
+2. Import your character card.
+3. Optionally add NPC cards, up to 6. The first is the main NPC; the others join the cast. With
+   none, the story starts without an NPC.
+4. Choose **Play**. The campaign is an adventure played as a story, titled from the cards' names,
+   and opens with the main NPC card's first greeting, or a generated opening when there is none.
+5. Enter freeform dialogue or action.
+
+## Create and play (Advanced features on)
 
 1. Create a campaign from guided setup, freeform brief, or Surprise Me.
 2. Create or import a user character.

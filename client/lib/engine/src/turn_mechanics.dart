@@ -83,24 +83,34 @@ class MechanicalCharacter {
 
 /// Added to the engine's instructions so the model knows each character's
 /// hit points and conditions, and how to change them. [others] are the
-/// campaign's other NPCs, whom a proposal names by name.
+/// campaign's other NPCs, whom a proposal names by name. [npc] is the
+/// primary NPC, or null for a campaign that has none (#432): its line and
+/// its "npc" target are left out.
 String mechanicsInstructions({
   required MechanicalCharacter player,
-  required MechanicalCharacter npc,
+  required MechanicalCharacter? npc,
   List<MechanicalCharacter> others = const [],
-}) =>
-    'Current state, kept by the engine:\n'
-    '- ${player.name} (the player character): ${player._line}\n'
-    '- ${npc.name} (the NPC): ${npc._line}\n'
-    '${[
-      for (final other in others)
-        '- ${other.name} (another NPC): ${other._line}\n'
-    ].join()}'
-    'When this turn\'s narration hurts, heals or changes the condition of ${others.isEmpty ? 'either' : 'any'} of them, add one proposal for each change:\n'
-    '{"type": "mechanical_change", "updates": {"character": ${others.isEmpty ? '"player" or "npc"' : '"player", "npc" or the name of another NPC'}, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-    '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
-    'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
-    'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.';
+}) {
+  final listed = 1 + (npc == null ? 0 : 1) + others.length;
+  final targets = switch ((npc != null, others.isNotEmpty)) {
+    (true, false) => '"player" or "npc"',
+    (true, true) => '"player", "npc" or the name of another NPC',
+    (false, false) => '"player"',
+    (false, true) => '"player" or the name of another NPC',
+  };
+  return 'Current state, kept by the engine:\n'
+      '- ${player.name} (the player character): ${player._line}\n'
+      '${npc == null ? '' : '- ${npc.name} (the NPC): ${npc._line}\n'}'
+      '${[
+    for (final other in others)
+      '- ${other.name} (another NPC): ${other._line}\n'
+  ].join()}'
+      'When this turn\'s narration hurts, heals or changes the condition of ${listed == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
+      '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
+      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
+      'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
+      'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.';
+}
 
 /// A mechanical proposal the engine did not apply, and why.
 class RejectedMechanicalProposal {

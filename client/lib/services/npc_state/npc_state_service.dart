@@ -169,6 +169,10 @@ class NpcStateService {
   /// Shown for an NPC whose character has no name or is gone.
   static const unnamedNpc = 'The NPC';
 
+  /// Thrown by [load] for a campaign with no primary NPC (#432).
+  static const noMainNpc = NpcStateException('This campaign has no main NPC.',
+      code: NpcStateException.campaignInvalid);
+
   static const _invalid = NpcStateException(
       "This campaign's saved data could not be read.",
       code: NpcStateException.campaignInvalid);
@@ -184,8 +188,8 @@ class NpcStateService {
   /// [withCampaignFacts]).
   ///
   /// Throws an [NpcStateException]: `campaign_not_found` when the campaign
-  /// is not on this device, `campaign_invalid` when it names no NPC or the
-  /// stored state cannot be read.
+  /// is not on this device, `campaign_invalid` when it has no main NPC
+  /// ([noMainNpc]) or the stored state cannot be read.
   Future<NpcStateView> load(String campaignId) async {
     final campaign = await _database.get('campaigns', campaignId);
     if (campaign == null) {
@@ -193,7 +197,9 @@ class NpcStateService {
           code: NpcStateException.campaignNotFound);
     }
     final npcId = campaign['primary_npc_id'];
-    if (npcId is! String || npcId.isEmpty) throw _invalid;
+    // A simple-mode campaign may have no primary NPC (#432).
+    if (npcId == null || npcId == '') throw noMainNpc;
+    if (npcId is! String) throw _invalid;
     final character = await _database.get('characters', npcId);
     final name = jsonText(character?['name']);
     final NpcState? state;

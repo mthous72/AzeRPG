@@ -76,7 +76,11 @@ bool castMemberInScene(CastMember member, {Scene? scene, Beat? beat}) {
 /// The prompt's section on the campaign's other NPCs, or '' when it has
 /// none. Those the active [scene] or [beat] names come first, marked as in
 /// the scene and described more fully; the others get a line each.
-String castText(List<CastMember> cast, {Scene? scene, Beat? beat}) {
+///
+/// With [primaryNpc] false, for a campaign with no primary NPC (#432), the
+/// section names none, and says nothing of `npc_state` proposals.
+String castText(List<CastMember> cast,
+    {Scene? scene, Beat? beat, bool primaryNpc = true}) {
   if (cast.isEmpty) return '';
   final present = <CastMember>[];
   final others = <CastMember>[];
@@ -98,7 +102,9 @@ String castText(List<CastMember> cast, {Scene? scene, Beat? beat}) {
   }
 
   return [
-    'Other NPCs in this campaign, besides the primary NPC:',
+    primaryNpc
+        ? 'Other NPCs in this campaign, besides the primary NPC:'
+        : 'Other NPCs in this campaign:',
     for (final member in present)
       '- ${member.name} (in this scene):'
           '${described(member, sceneDescriptionLength)}'
@@ -107,8 +113,12 @@ String castText(List<CastMember> cast, {Scene? scene, Beat? beat}) {
           '${list('Goals', member.goals)}',
     for (final member in others)
       '- ${member.name}:${described(member, castDescriptionLength)}',
-    'Bring them in when the story calls for them, and voice each in character. '
-        'Proposals of type "npc_state" change only the primary NPC.',
+    primaryNpc
+        ? 'Bring them in when the story calls for them, and voice each in '
+            'character. Proposals of type "npc_state" change only the primary '
+            'NPC.'
+        : 'Bring them in when the story calls for them, and voice each in '
+            'character.',
   ].join('\n');
 }
 

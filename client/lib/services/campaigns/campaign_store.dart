@@ -61,11 +61,18 @@ abstract interface class CampaignStore {
   ///
   /// [openingGreeting], when given, is the index of the primary NPC card's
   /// greeting that opens the campaign (see `cardGreetings`).
+  ///
+  /// [primaryNpcId] may be null: a simple-mode campaign may have no primary
+  /// NPC (#432). [additionalNpcIds] are the campaign's other NPCs, saved
+  /// with it (see `additionalNpcIdsKey`). They need a primary NPC, and there
+  /// are at most `maxCampaignNpcs - 1` of them; otherwise this throws a
+  /// [CampaignApiException].
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,
     required String userCharacterId,
-    required String primaryNpcId,
+    String? primaryNpcId,
+    List<String> additionalNpcIds = const [],
     String playStyle = 'rules',
     Map<String, dynamic>? contentLimits,
     String campaignType = 'adventure',

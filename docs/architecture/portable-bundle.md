@@ -47,6 +47,10 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
 - **Characters** are only those each campaign uses: its two characters and (format 4) its other
   NPCs, listed by ID in the campaign's `additional_npc_ids`. Other characters on the device are
   left out, and so is an ID in `additional_npc_ids` that no longer names a stored NPC.
+- **`primary_npc_id`** may be absent: a campaign made from cards with no NPC has no primary NPC
+  (#432), and then only its player character and any other NPCs are bundled. A campaign that
+  names a primary NPC must include it. The format version is unchanged; an older app refuses
+  such a bundle as "missing its primary NPC".
 - **Turns** and **snapshots** are in sequence order. Characters are sorted by ID.
 - **`recap`** is null when none is stored. A missing recap is rebuilt from the turns when needed.
 - **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,

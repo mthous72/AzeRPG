@@ -44,6 +44,10 @@ const _deviceIds = {
   'Turn.campaign_id',
 };
 
+/// Fields the device makes optional where the backend required them:
+/// a simple-mode campaign may have no primary NPC (#432).
+const _deviceOptional = {'Campaign.primary_npc_id'};
+
 class _MarkerEnv extends EngineEnv {
   @override
   String newId() => '<id>';
@@ -63,16 +67,31 @@ void main() {
   });
 
   final deviceIds = <String>{};
+  final deviceOptional = <String>{};
   for (final schema in engineSchemas.values) {
     test('${schema.name} matches the backend', () {
       final expected = backend[schema.name] as Map<String, dynamic>;
       final fields = [
         for (final field in schema.fields)
           () {
+            final name = '${schema.name}.${field.name}';
             var type = field.type.describe();
             if (type.contains('ref')) {
-              deviceIds.add('${schema.name}.${field.name}');
+              deviceIds.add(name);
               type = type.replaceAll('ref', 'uuid');
+            }
+            if (_deviceOptional.contains(name)) {
+              // Optional here, required by the backend: it defaults to null
+              // and is described as the backend required it.
+              deviceOptional.add(name);
+              expect(field.isRequired, isFalse, reason: name);
+              expect(field.orElse!(_MarkerEnv()), isNull, reason: name);
+              expect(type, endsWith('?'), reason: name);
+              return {
+                'name': field.name,
+                'type': type.substring(0, type.length - 1),
+                'required': true,
+              };
             }
             return {
               'name': field.name,
@@ -95,6 +114,11 @@ void main() {
 
   test('only the IDs of things the device stores accept other IDs', () {
     expect(deviceIds, _deviceIds);
+  });
+
+  test('only the listed fields are optional where the backend required them',
+      () {
+    expect(deviceOptional, _deviceOptional);
   });
 
   test('the NPC update fields are described as the turn prompt lists them', () {
