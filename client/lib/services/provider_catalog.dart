@@ -84,7 +84,9 @@ class CatalogProvider {
 
   factory CatalogProvider.fromJson(Map<String, dynamic> json) {
     final id = _string(json, 'id');
-    if (!InferenceProvider.idPattern.hasMatch(id)) {
+    // `custom-` IDs belong to the player's own providers (#447).
+    if (!InferenceProvider.idPattern.hasMatch(id) ||
+        id.startsWith(customIdPrefix)) {
       throw FormatException('Bad provider ID: "$id"');
     }
     final tierName = _string(json, 'tier');
@@ -193,6 +195,10 @@ class CatalogProvider {
     });
     return InferenceProvider(id: id, name: name, baseUrl: url);
   }
+
+  /// The start of every custom provider's ID (#447), which no catalog
+  /// provider's ID may have, so the two can never collide.
+  static const customIdPrefix = 'custom-';
 
   static final _placeholder = RegExp(r'\{([a-z][a-z0-9_]{0,31})\}');
 

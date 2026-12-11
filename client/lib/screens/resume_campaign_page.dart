@@ -269,6 +269,10 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                 : 'Imported ${result.titles.length} campaigns.',
             if (result.settingsImported)
               'Its default campaign settings were saved.',
+            if (result.customProvidersAdded.isNotEmpty)
+              'Custom providers added: '
+                  '${result.customProvidersAdded.join(', ')}. Keys are not '
+                  'exported: add any key on the Providers page.',
           ].join(' '));
         }
         return true;

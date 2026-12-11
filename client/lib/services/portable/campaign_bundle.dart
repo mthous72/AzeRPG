@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
+import '../custom_providers.dart' show CustomProviderStore;
 import '../../engine/engine.dart'
     show CampaignType, PlayStyle, isContentLimitsJson;
 import '../engine_campaign.dart'
@@ -41,10 +42,16 @@ class CampaignBundle {
   /// Larger files are refused before they are read.
   static const maxBytes = 64 * 1024 * 1024;
 
-  /// The settings a bundle may carry. Anything else in the settings table
-  /// (cached campaign lists, conversation history, pending turns) belongs
-  /// to the device and is never exported or imported.
-  static const portableSettings = {defaultCampaignPromptSettingsKey};
+  /// The settings a bundle may carry: the default campaign settings and
+  /// the custom providers (#447; their keys stay in secure storage).
+  /// Anything else in the settings table (cached campaign lists,
+  /// conversation history, pending turns) belongs to the device and is
+  /// never exported or imported. An older app ignores settings it does not
+  /// know, so the custom providers need no new format version.
+  static const portableSettings = {
+    defaultCampaignPromptSettingsKey,
+    CustomProviderStore.key,
+  };
 
   final List<BundledCampaign> campaigns;
   final Map<String, Map<String, dynamic>> settings;

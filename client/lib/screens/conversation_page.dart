@@ -167,6 +167,10 @@ class _ConversationPageState extends State<ConversationPage> {
   /// that says its key is missing and the tokens-only usage line (#446);
   /// null for OpenRouter.
   String? _providerName;
+
+  /// Whether the campaign's provider is not on this device, such as a
+  /// custom provider that was removed (#447).
+  bool _providerUnknown = false;
   bool _hadError = false;
 
   bool get _direct => widget.streamClient.mode == ProviderMode.direct;
@@ -276,6 +280,7 @@ class _ConversationPageState extends State<ConversationPage> {
     final router = widget.providers;
     bool connected;
     String? name;
+    var unknown = false;
     if (provider == openRouterProviderId || router == null) {
       try {
         final key = await keyStore.readOpenRouterKey();
@@ -284,13 +289,20 @@ class _ConversationPageState extends State<ConversationPage> {
         connected = false;
       }
     } else {
-      connected = await router.hasKey(provider);
+      // A custom provider that needs no key is ready without one (#447).
+      final readiness = await router.readiness(provider);
+      connected = readiness == ProviderReadiness.ready;
+      unknown = readiness == ProviderReadiness.unknown;
       name = await router.providerName(provider);
     }
-    if (mounted && (connected != _connected || name != _providerName)) {
+    if (mounted &&
+        (connected != _connected ||
+            name != _providerName ||
+            unknown != _providerUnknown)) {
       setState(() {
         _connected = connected;
         _providerName = name;
+        _providerUnknown = unknown;
       });
     }
   }
@@ -658,6 +670,7 @@ class _ConversationPageState extends State<ConversationPage> {
                                 if (_providerName case final name?)
                                   _ProviderKeyBanner(
                                     provider: name,
+                                    unknown: _providerUnknown,
                                     onOpenProviders: _openProviders,
                                     onChooseModel: switch (
                                         widget.modelSettings) {
@@ -976,9 +989,14 @@ class _ProviderKeyBanner extends StatelessWidget {
     required this.provider,
     required this.onOpenProviders,
     required this.onChooseModel,
+    this.unknown = false,
   });
 
   final String provider;
+
+  /// The provider is not on this device: a custom provider that was
+  /// removed, or one an imported campaign names (#447).
+  final bool unknown;
   final VoidCallback onOpenProviders;
 
   /// Opens the campaign's model choice; null hides it.
@@ -988,10 +1006,15 @@ class _ProviderKeyBanner extends StatelessWidget {
   Widget build(BuildContext context) => MaterialBanner(
         key: const Key('connect-provider'),
         leading: const Icon(Icons.link_off),
-        content: Text('This campaign plays through $provider, and no '
-            '$provider key is saved. Nothing can happen in the story until '
-            'you save one on the Providers page, or choose another provider '
-            'for this campaign.'),
+        content: Text(unknown
+            ? 'This campaign plays through a provider that is not on this '
+                'device ($provider). Nothing can happen in the story until '
+                'you add it on the Providers page, or choose another '
+                'provider for this campaign.'
+            : 'This campaign plays through $provider, and no '
+                '$provider key is saved. Nothing can happen in the story '
+                'until you save one on the Providers page, or choose another '
+                'provider for this campaign.'),
         actions: [
           TextButton(
               key: const Key('connect-provider-page'),

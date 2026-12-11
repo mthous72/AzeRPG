@@ -153,23 +153,29 @@ class InferenceClient {
   /// callers can tell a bad key apart from a temporary outage.
   Future<bool> testConnection() async {
     final key = await _readKey();
+    if (provider.keyCheck == KeyCheck.modelListOrTinyRequest) {
+      final listed = await sendChecked(
+        () => _httpClient.get(Uri.parse('$baseUrl/models'),
+            headers: _headers(key)),
+        timeout: timeout,
+        onFailure: _failure,
+        accept: (_) => true,
+        anyError: true,
+      );
+      if (isSuccessStatus(listed.statusCode)) return true;
+      if (_rejectsKey(listed.statusCode)) return false;
+      // No model list here: a one-token request tells instead.
+      return _testWithTinyRequest(key);
+    }
     final response = await sendChecked(
       () => switch (provider.keyCheck) {
         KeyCheck.keyEndpoint =>
           _httpClient.get(Uri.parse('$baseUrl/key'), headers: _headers(key)),
         KeyCheck.modelList =>
           _httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
-        KeyCheck.tinyRequest => _httpClient.post(
-            Uri.parse('$baseUrl/chat/completions'),
-            headers: _headers(key),
-            body: jsonEncode({
-              'model': model,
-              'messages': [
-                {'role': 'user', 'content': 'Hi'},
-              ],
-              'max_tokens': 1,
-            }),
-          ),
+        KeyCheck.tinyRequest ||
+        KeyCheck.modelListOrTinyRequest =>
+          _tinyRequest(key),
       },
       timeout: timeout,
       onFailure: _failure,
@@ -178,6 +184,30 @@ class InferenceClient {
     );
     return !_rejectsKey(response.statusCode);
   }
+
+  Future<bool> _testWithTinyRequest(String? key) async {
+    final response = await sendChecked(
+      () => _tinyRequest(key),
+      timeout: timeout,
+      onFailure: _failure,
+      accept: (status) => isSuccessStatus(status) || _rejectsKey(status),
+      anyError: true,
+    );
+    return !_rejectsKey(response.statusCode);
+  }
+
+  /// A one-token chat request with this client's [model].
+  Future<http.Response> _tinyRequest(String? key) => _httpClient.post(
+        Uri.parse('$baseUrl/chat/completions'),
+        headers: _headers(key),
+        body: jsonEncode({
+          'model': model,
+          'messages': [
+            {'role': 'user', 'content': 'Hi'},
+          ],
+          'max_tokens': 1,
+        }),
+      );
 
   static bool _rejectsKey(int status) => status == 401 || status == 403;
 
@@ -384,13 +414,18 @@ class InferenceClient {
         StreamUsageRequest.none => const {},
       };
 
-  Map<String, String> _headers(String key) => {
-        'Authorization': 'Bearer $key',
+  /// No `Authorization` header without a key: a provider saved without
+  /// one (#447) is sent none, never an empty one.
+  Map<String, String> _headers(String? key) => {
+        if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
         'Content-Type': 'application/json',
         ...provider.extraHeaders,
       };
 
-  Future<String> _readKey() async {
+  /// The key to send: null, with nothing read, for a provider that needs
+  /// none (#447).
+  Future<String?> _readKey() async {
+    if (!provider.needsKey) return null;
     final key = await _readStoredKey();
     if (key == null || key.isEmpty) {
       throw InferenceException('$_name key is not configured',

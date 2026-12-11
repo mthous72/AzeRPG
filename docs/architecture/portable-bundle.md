@@ -33,7 +33,7 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
         }
       }
     ],
-    "settings": { "default_campaign_prompt_settings_v2": { } }
+    "settings": { "default_campaign_prompt_settings_v2": { }, "custom_inference_providers": { "providers": [ { "id": "custom-ollama", "name": "Ollama", "base_url": "http://localhost:11434/v1", "needs_key": false, "models": [ "llama3.2" ] } ] } }
   },
   "database_schema": 6,
   "exported_at": "2026-12-09T12:00:00.000Z",
@@ -59,7 +59,12 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   facts, sorted by ID. A campaign with no engine state has five empty lists. Each
   snapshot's `state` is the engine state it kept
   ([data-model.md](data-model.md#the-device-database)).
-- **`settings`** holds only the default campaign settings.
+- **`settings`** holds the default campaign settings and, when the device has any, the player's
+  custom providers (`custom_inference_providers`, #447): each one's ID (`custom-...`), name, base
+  URL, whether it needs a key, and model IDs. Never their keys. The format version is unchanged:
+  an older app ignores settings it does not know. An import adds the custom providers whose IDs
+  are not on the device and keeps the device's own as they are; a damaged entry is skipped. A
+  campaign whose custom provider is not on the device says so before its first turn.
 
 ### What is never exported
 
@@ -67,7 +72,8 @@ Data that belongs to the device stays there:
 
 - the cached campaign list;
 - conversation history and pending turns (`campaign_history_*`, `campaign_pending_*`);
-- the OpenRouter key, which is in secure storage, not the database;
+- every provider's key (OpenRouter's, the catalog providers' and custom providers'), which is in
+  secure storage, not the database;
 - diagnostic logs.
 
 An import ignores any other settings a file carries.

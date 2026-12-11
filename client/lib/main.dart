@@ -522,6 +522,8 @@ class _ProvidersRouteState extends State<_ProvidersRoute> {
     keyStore: widget.services.keyStore,
     loadCatalog: ProviderCatalogLoader.shared.load,
     clientFor: widget.services.clientForCatalog,
+    customStore: widget.services.customProviders,
+    customClientFor: widget.services.clientForDescription,
   );
 
   @override

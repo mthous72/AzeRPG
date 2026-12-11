@@ -190,6 +190,9 @@ def convert_provider(raw, models):
     provider_id = raw.get("id")
     if not isinstance(provider_id, str) or not PROVIDER_ID.fullmatch(provider_id):
         raise CatalogError(f"{where}: bad ID")
+    if provider_id.startswith("custom-"):
+        # The app keeps custom- IDs for the player's own providers (#447).
+        raise CatalogError(f"{where}: custom- IDs are reserved")
     tier = raw.get("tier")
     if tier not in TIERS:
         raise CatalogError(f"{where}: unknown tier {tier!r}")

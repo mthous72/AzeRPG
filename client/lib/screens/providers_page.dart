@@ -7,6 +7,7 @@ import '../services/provider_catalog.dart';
 import '../services/providers_controller.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'widgets/custom_provider_widgets.dart';
 import 'widgets/messages.dart';
 
 /// Opens [uri] outside the app; false when it could not.
@@ -178,6 +179,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
         const SizedBox(height: StorybookSpacing.page),
       ],
       right: [
+        if (_controller.supportsCustom)
+          CustomProvidersSection(controller: _controller),
         if (shown.isEmpty)
           const Text('No provider matches.', key: Key('providers-none')),
         for (final tier in tierHeadings.keys)

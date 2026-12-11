@@ -59,6 +59,9 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
   /// out.
   String? _missingName;
 
+  /// Whether the chosen provider is not on this device (#447).
+  bool _missingUnknown = false;
+
   @override
   void initState() {
     super.initState();
@@ -98,8 +101,13 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
       return;
     }
     final name = await widget.router.providerName(id);
+    final unknown =
+        await widget.router.readiness(id) == ProviderReadiness.unknown;
     if (mounted && widget.provider.value == id) {
-      setState(() => _missingName = name);
+      setState(() {
+        _missingName = name;
+        _missingUnknown = unknown;
+      });
     }
   }
 
@@ -128,7 +136,9 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
       if (chosen != null && !listed)
         DropdownMenuItem<String?>(
           value: chosen,
-          child: Text('${_missingName ?? chosen} (no key saved)'),
+          child: Text(_missingUnknown
+              ? '${_missingName ?? chosen} (not on this device)'
+              : '${_missingName ?? chosen} (no key saved)'),
         ),
     ];
     return Column(
@@ -150,8 +160,11 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
         ),
         if (chosen != null && !listed)
           ErrorText(
-            'No ${_missingName ?? chosen} key is saved. Save one on the '
-            'Providers page, or choose another provider.',
+            _missingUnknown
+                ? 'This provider is not on this device. Add it on the '
+                    'Providers page, or choose another provider.'
+                : 'No ${_missingName ?? chosen} key is saved. Save one on '
+                    'the Providers page, or choose another provider.',
             key: Key('${widget.fieldKey}-no-key'),
           ),
         const SizedBox(height: StorybookSpacing.small),
@@ -288,7 +301,10 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
             'model is chosen.',
           ),
         if (list.liveError case final error?)
-          Text('Showing the free models AzeRPG knows. $error',
+          Text(
+              list.custom
+                  ? 'Showing the models you saved. $error'
+                  : 'Showing the free models AzeRPG knows. $error',
               style: theme.textTheme.bodySmall),
         const SizedBox(height: StorybookSpacing.small),
         OutlinedButton.icon(
@@ -305,7 +321,12 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
 /// What is known of [model] on one line: free or not, context length and
 /// image support.
 String modelDetails(ModelOption model) => [
-      model.free ? 'Free' : 'Not in the free list',
+      if (model.custom)
+        'Your provider'
+      else if (model.free)
+        'Free'
+      else
+        'Not in the free list',
       if (model.contextLength case final context?)
         '${formatContextLength(context)} context',
       if (model.vision) 'Reads images',

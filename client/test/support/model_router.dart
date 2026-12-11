@@ -2,6 +2,7 @@
 // provider and model choice (#446).
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/custom_providers.dart';
 import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
@@ -70,6 +71,7 @@ ModelRouter testRouter(
   http.Client? httpClient,
   Map<String, CampaignModelSettings> campaigns = const {},
   CampaignModelSettings? defaults,
+  List<CustomProvider> Function()? customProviders,
 }) {
   final services = AppServices(
     mode: ProviderMode.direct,
@@ -86,5 +88,7 @@ ModelRouter testRouter(
     clientForCatalog: services.clientForCatalog,
     campaignSettings: (id) async => campaigns[id],
     defaultSettings: () async => defaults,
+    customProviders: () async => customProviders?.call() ?? const [],
+    clientForCustom: services.clientForCustom,
   );
 }

@@ -10,6 +10,7 @@ import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'character_generator.dart';
 import 'crash/crash_reports.dart';
+import 'custom_providers.dart';
 import 'crash/turn_events.dart';
 import 'diagnostic_logger.dart';
 import 'characters/card_repair.dart';
@@ -131,6 +132,30 @@ class AppServices {
               ? const {}
               : await keyStore.readProviderSetup(provider.id)));
 
+  /// The player's custom providers (#447), in [database]; exported with
+  /// campaigns. Their keys are in [keyStore].
+  late final CustomProviderStore customProviders =
+      CustomProviderStore(settingsRepository);
+
+  /// [clientFor] the custom [provider], whose default model is its first
+  /// saved one (used by the one-token key test).
+  InferenceClient clientForCustom(CustomProvider provider) =>
+      clientForDescription(provider.toInferenceProvider(),
+          model: provider.defaultModelId);
+
+  /// A client for [provider], an unsaved custom provider being set up, with
+  /// [readKey] for the key typed so far (#447): its model list is read
+  /// before it is saved.
+  InferenceClient clientForDescription(InferenceProvider provider,
+          {ProviderKeyReader? readKey, String? model}) =>
+      InferenceClient(
+        provider: provider,
+        readKey: readKey ?? keyStore.keyReaderFor(provider.id),
+        httpClient: httpClient,
+        model: model ?? defaultModel,
+        timeout: timeouts.openRouter,
+      );
+
   /// Picks each campaign's and task's provider and model, and lists what
   /// the model picker offers (#446). Every model request goes through a
   /// client it gets from [clientFor] / [clientForCatalog].
@@ -148,6 +173,8 @@ class AppServices {
     },
     defaultSettings: () async =>
         (await defaultPromptSettings.load())?.modelSettings,
+    customProviders: customProviders.load,
+    clientForCustom: clientForCustom,
   );
 
   /// [modelRouter] in direct mode; null in offline mode, which asks no

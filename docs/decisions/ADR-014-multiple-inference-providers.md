@@ -72,6 +72,19 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
    know, or one missing a setup value, fails before anything is sent, and a missing key fails at
    the client before anything is sent. The play screen checks the campaign's provider has a key
    before any turn and offers another provider when it has not.
+9. **Custom providers** ([#447](https://github.com/mthous72/AzeRPG/issues/447)). A player can
+   add an OpenAI-compatible server by name, base URL, optional key and model IDs (typed, or read
+   from its `GET /models`), such as Ollama or LM Studio on the same computer. Its ID starts with
+   `custom-`, which the catalog may not use, so the two never collide. The definition is user
+   data in the database (`custom_inference_providers`) and is exported with campaigns; its key,
+   when it has one, is in secure storage like every other key and is deleted with it. A
+   provider saved without a key is sent no `Authorization` header and passes the "no key" check;
+   one that needs a key and has none, or one that is no longer on the device, is caught before
+   the turn. Base URLs are http or https with no user info; plain http to anything other than
+   this device is allowed with a warning, as the key and story then travel unencrypted. The key
+   test asks `GET /models` and falls back to a one-token chat request. Android needs no network
+   security config: Dart's own HTTP client, which the app uses, does not apply Android's
+   cleartext rule, and the release build's platform default is left as it is.
 
 ## Consequences
 
@@ -96,6 +109,7 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
 - [#445](https://github.com/mthous72/AzeRPG/issues/445): the Providers page.
 - [#446](https://github.com/mthous72/AzeRPG/issues/446) (done): choose a provider and model per
   campaign and task.
-- [#447](https://github.com/mthous72/AzeRPG/issues/447): a custom OpenAI-compatible provider.
+- [#447](https://github.com/mthous72/AzeRPG/issues/447) (done): a custom OpenAI-compatible
+  provider.
 - [#448](https://github.com/mthous72/AzeRPG/issues/448): rate-limit messages and a backup
   provider.

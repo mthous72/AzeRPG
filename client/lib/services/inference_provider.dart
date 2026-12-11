@@ -32,6 +32,11 @@ enum KeyCheck {
   /// A one-token chat request with the client's model. It counts against
   /// the provider's request limit.
   tinyRequest,
+
+  /// An authenticated `GET /models`, and a one-token chat request when the
+  /// server has no model list (any answer but success or 401/403). For a
+  /// custom provider (#447), whose server may be anything.
+  modelListOrTinyRequest,
 }
 
 class InferenceProvider {
@@ -44,6 +49,7 @@ class InferenceProvider {
     this.reportsCost = false,
     this.streamUsage = StreamUsageRequest.streamOptions,
     this.extraHeaders = const {},
+    this.needsKey = true,
   });
 
   /// A stable ID, such as `openrouter`, for saved settings and keys. It
@@ -75,6 +81,11 @@ class InferenceProvider {
   /// Headers only this provider is sent, besides the key and content type.
   final Map<String, String> extraHeaders;
 
+  /// Whether requests carry a key. False for a custom provider saved
+  /// without one, such as a local Ollama server (#447): its client reads no
+  /// key and sends no `Authorization` header.
+  final bool needsKey;
+
   /// OpenRouter's API root.
   static const openRouterBaseUrl = 'https://openrouter.ai/api/v1';
 
@@ -100,6 +111,7 @@ class InferenceProvider {
         reportsCost: reportsCost,
         streamUsage: streamUsage,
         extraHeaders: extraHeaders,
+        needsKey: needsKey,
       );
 
   @override
