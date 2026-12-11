@@ -225,7 +225,9 @@ class OutlineService {
       fields['problem'] = error.problem;
       throw OutlineException(error.message, code: error.code);
     } on InferenceException catch (error) {
-      throw OutlineException(error.message,
+      // A free limit's message names the provider's limits (#448).
+      final explained = await task?.explain(error) ?? error;
+      throw OutlineException(explained.message,
           code: error.code, httpStatus: error.httpStatus);
     }
     fields['repairs'] = generated.repairs.isEmpty

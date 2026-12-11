@@ -237,7 +237,8 @@ class StoryMapBuilder {
     } on StoryMapReplyError catch (error) {
       throw StoryMapException(error.message, code: error.code);
     } on InferenceException catch (error) {
-      throw StoryMapException(error.message,
+      // A free limit's message names the provider's limits (#448).
+      throw StoryMapException((await task.explain(error)).message,
           code: error.code, httpStatus: error.httpStatus);
     }
     fields['places_proposed'] = reply.places.length;

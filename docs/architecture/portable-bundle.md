@@ -133,6 +133,10 @@ settings. They were added the same way: an export without `provider` is an OpenR
 and OpenRouter choices are still written without it. An older app imports such a campaign and
 plays it on OpenRouter, where another provider's model ID may not exist.
 
+Since #448 `model_settings` may also hold a `backup` (`{provider, model}`) for story turns, added
+the same way and left out when there is none. An older app ignores it and plays on the campaign's
+own provider alone.
+
 The importer also reads content from older databases:
 
 - **Database schema 2:** campaigns without a stored recap are accepted.

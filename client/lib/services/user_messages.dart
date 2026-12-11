@@ -2,6 +2,8 @@ import 'campaigns/campaign_store.dart';
 import 'inference_client.dart';
 import 'turns/turn_provider.dart';
 
+export 'rate_limits.dart' show LimitKind, ProviderLimits, plainWording;
+
 /// The text of [error] when it is written for the player, or null.
 ///
 /// The app's own clients throw exceptions whose messages are safe to show
@@ -27,3 +29,44 @@ String describeFailure(String action, Object error,
       final message? => '$action: $message',
       null => '$action. $hint',
     };
+
+/// What the player is told when [provider] (a name) reports a free limit
+/// (#448): that a free limit was reached, when to try again if the
+/// provider said, and the catalog's [limits] in plain words.
+///
+/// For example `Groq's free limit was reached: too many requests for now.
+/// Try again in 30 seconds. Groq's free limits: 30 requests a minute; 1,000
+/// requests a day.`
+String rateLimitMessage({
+  required String provider,
+  required LimitKind kind,
+  Duration? retryAfter,
+  ProviderLimits limits = ProviderLimits.none,
+}) =>
+    [
+      switch (kind) {
+        LimitKind.rate =>
+          "$provider's free limit was reached: too many requests for now.",
+        LimitKind.quota => "$provider's free quota is used up for now.",
+      },
+      switch ((retryAfter, kind)) {
+        (final wait?, _) => 'Try again in ${waitWording(wait)}.',
+        (null, LimitKind.rate) => 'Wait a minute, then try again.',
+        (null, LimitKind.quota) =>
+          'Try again after it resets, or choose another provider.',
+      },
+      if (!limits.isEmpty) "$provider's free limits: ${limits.plain}.",
+    ].join(' ');
+
+/// [wait] as the player reads it: "30 seconds", "2 minutes", "about 3
+/// hours". Rounded up, so the player never tries too early.
+String waitWording(Duration wait) {
+  final seconds =
+      wait.inMilliseconds <= 0 ? 0 : (wait.inMilliseconds + 999) ~/ 1000;
+  if (seconds <= 1) return 'a second';
+  if (seconds < 60) return '$seconds seconds';
+  final minutes = (seconds + 59) ~/ 60;
+  if (minutes == 1) return 'a minute';
+  if (minutes < 120) return '$minutes minutes';
+  return 'about ${(minutes + 59) ~/ 60} hours';
+}

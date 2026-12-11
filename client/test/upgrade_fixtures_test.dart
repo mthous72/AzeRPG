@@ -48,7 +48,7 @@ List<Map<String, dynamic>> _turnSummaries(List<TurnRecord> turns) => [
     ];
 
 /// Checks that [campaignId]'s model choice, saved before #446, reads as
-/// OpenRouter with no task of its own, and that every task resolves to the
+/// OpenRouter with no task of its own and no backup (#448), and that every task resolves to the
 /// OpenRouter client without the provider catalog being read.
 Future<void> _expectOpenRouterChoice(
     LocalDatabase database, String campaignId) async {
@@ -56,6 +56,7 @@ Future<void> _expectOpenRouterChoice(
       await CampaignModelSettingsService(database).load(campaignId);
   expect(settings.provider, openRouterProviderId);
   expect(settings.tasks, isEmpty);
+  expect(settings.backup, isNull, reason: 'no backup before #448');
   final openRouter = FakeOpenRouterClient();
   final router = ModelRouter(
     keyStore: InMemorySecureKeyStore(),
@@ -69,6 +70,7 @@ Future<void> _expectOpenRouterChoice(
     final model = await router.forCampaign(campaignId, task);
     expect(model.client, same(openRouter), reason: task.name);
   }
+  expect((await router.backupFor(campaignId)).state, BackupState.none);
   final defaults = await database
       .getSetting<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
   if (defaults != null) {

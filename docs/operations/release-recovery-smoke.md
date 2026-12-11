@@ -12,7 +12,7 @@ The fake OpenRouter (`tools/fake_openrouter.py`) picks its behaviour from the AP
 |---|---|---|---|
 | `sk-smoke-auth-1` | 401, with a body that quotes the key and the prompt | `provider_auth` | "OpenRouter rejected the key. Check it in OpenRouter settings." |
 | `sk-smoke-payment-1` | 402 | `provider_payment_required` | "Your OpenRouter account is out of credit. Add credit and try again." |
-| `sk-smoke-rate_limit-1` | 429 on every request | `provider_rate_limited` | "OpenRouter is limiting requests. Wait a moment and try again." |
+| `sk-smoke-rate_limit-1` | 429 on every request | `provider_rate_limited` | "OpenRouter's free limit was reached: too many requests for now. Wait a minute, then try again." followed by OpenRouter's free limits from the catalog (#448). |
 | `sk-smoke-unavailable-1` | 503 on every request | `provider_unavailable` | "OpenRouter is unavailable. Try again shortly." |
 | `sk-smoke-timeout-1` | No answer for 45 seconds, longer than the app's timeout | `provider_timeout` | "OpenRouter did not respond in time. Try again shortly." |
 | `sk-smoke-malformed-1` | A stream event that isn't JSON | `provider_malformed_stream` | "OpenRouter returned invalid stream data. Try again." |

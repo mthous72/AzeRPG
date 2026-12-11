@@ -7,6 +7,10 @@
 /// `AppServices.clientFor` / `clientForCatalog` (ADR-014), and the model to
 /// ask. Services take a [TaskModels]; a test that gives one client gets a
 /// [SingleClientModels], which plays everything as before #446.
+///
+/// A campaign may also name a backup for its story turns (#448), which
+/// [TaskModels.backupFor] resolves only when the turns' provider reports a
+/// free limit.
 library;
 
 import 'campaign_prompt_settings.dart';
@@ -24,7 +28,8 @@ class TaskModel {
     required this.client,
     required this.defaultModel,
     this.model,
-  });
+    Future<ProviderLimits> Function()? limits,
+  }) : _limits = limits;
 
   /// A client that reads and sends only its provider's key.
   final InferenceClient client;
@@ -41,6 +46,68 @@ class TaskModel {
   /// The model to ask when the campaign's own choice is not read, as for
   /// character cards.
   String get modelOrDefault => model ?? defaultModel;
+
+  /// Reads the provider's free limits as the catalog states them, for the
+  /// message when one is reached (#448). Read only then, so a turn that
+  /// works never loads the catalog for it.
+  final Future<ProviderLimits> Function()? _limits;
+
+  /// [error] with the provider's free limits in its message when it is a
+  /// free limit; otherwise [error].
+  Future<InferenceException> explain(InferenceException error) async {
+    final limits = _limits;
+    if (!error.isLimit || limits == null) return error;
+    try {
+      return error.withLimits(await limits());
+    } catch (_) {
+      return error;
+    }
+  }
+}
+
+/// Whether a campaign's backup for story turns can be used (#448).
+enum BackupState {
+  /// The campaign names no backup.
+  none,
+
+  /// The backup is the provider and model that reported the limit.
+  same,
+
+  /// The backup cannot play now: no key, not on this device, or a missing
+  /// setup value.
+  notReady,
+
+  /// The backup can play.
+  ready;
+
+  /// The word turn events record.
+  String get word => switch (this) {
+        none => 'none',
+        same => 'same_as_turns',
+        notReady => 'not_ready',
+        ready => 'ready',
+      };
+}
+
+/// A campaign's backup for story turns, resolved when the turns' provider
+/// reports a free limit (#448).
+class TurnBackup {
+  const TurnBackup(this.state, {this.providerId, this.providerName, this.task});
+
+  /// No backup is named.
+  static const none = TurnBackup(BackupState.none);
+
+  final BackupState state;
+
+  /// The backup's provider ID, when one is named. Never a key.
+  final String? providerId;
+
+  /// The backup provider's name, for the player's message.
+  final String? providerName;
+
+  /// The client and model to play with, when [state] is
+  /// [BackupState.ready].
+  final TaskModel? task;
 }
 
 /// Finds the client and model for a task.
@@ -53,6 +120,11 @@ abstract interface class TaskModels {
   /// [task] outside a campaign, such as a character written before the
   /// campaign exists: the default campaign settings' choice.
   Future<TaskModel> forDefaults(ModelTask task);
+
+  /// The backup for [campaignId]'s story turns (#448): whether one is named
+  /// and can play now. Asked only after the turns' provider reports a free
+  /// limit, so a turn that needs no backup reads no backup key.
+  Future<TurnBackup> backupFor(String campaignId);
 }
 
 /// One client for every task and campaign, with the campaign's own model:
@@ -70,6 +142,9 @@ class SingleClientModels implements TaskModels {
 
   @override
   Future<TaskModel> forDefaults(ModelTask task) async => _model;
+
+  @override
+  Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
 }
 
 /// A provider the model picker offers.
@@ -238,7 +313,65 @@ class ModelRouter implements TaskModels {
       client: client,
       defaultModel: fallback,
       model: separate ? choice.model ?? fallback : null,
+      limits: () => limitsFor(choice.provider),
     );
+  }
+
+  @override
+  Future<TurnBackup> backupFor(String campaignId) async => backupOf(
+      await _campaignSettings(campaignId) ?? const CampaignModelSettings());
+
+  /// The backup [settings] name for story turns, and whether it can play:
+  /// never the turns' own provider and model, and only when it is ready
+  /// ([readiness]) and resolves to a client.
+  Future<TurnBackup> backupOf(CampaignModelSettings settings) async {
+    final backup = settings.backup;
+    if (backup == null) return TurnBackup.none;
+    final id = backup.provider;
+    final name = await providerName(id);
+    TurnBackup state(BackupState state, [TaskModel? task]) =>
+        TurnBackup(state, providerId: id, providerName: name, task: task);
+    if (id == settings.provider && backup.model == settings.model) {
+      return state(BackupState.same);
+    }
+    if (await readiness(id) != ProviderReadiness.ready) {
+      return state(BackupState.notReady);
+    }
+    final InferenceClient client;
+    final String fallback;
+    try {
+      (client, fallback) = await _client(id);
+    } on InferenceException {
+      return state(BackupState.notReady);
+    }
+    final model = backup.model ?? fallback;
+    // Both left to the same provider's default is the same model too.
+    if (id == settings.provider && model == (settings.model ?? fallback)) {
+      return state(BackupState.same);
+    }
+    return state(
+      BackupState.ready,
+      TaskModel(
+        client: client,
+        defaultModel: fallback,
+        model: model,
+        limits: () => limitsFor(id),
+      ),
+    );
+  }
+
+  /// [providerId]'s free limits as the bundled catalog states them; none
+  /// for a custom provider, or when the catalog cannot be read.
+  Future<ProviderLimits> limitsFor(String providerId) async {
+    if (CustomProvider.isCustomId(providerId)) return ProviderLimits.none;
+    try {
+      final provider = (await _loadCatalog()).provider(providerId);
+      return provider == null
+          ? ProviderLimits.none
+          : ProviderLimits(rate: provider.rateLimit, quota: provider.quota);
+    } catch (_) {
+      return ProviderLimits.none;
+    }
   }
 
   /// A client for [providerId] and that provider's default model.

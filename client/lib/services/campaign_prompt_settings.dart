@@ -124,9 +124,12 @@ String? _modelOf(Object? stored) {
 ///
 /// [provider] and [model] are the campaign's own choice, for its story
 /// turns (#446). [tasks] holds the tasks that use another provider or
-/// model; a task not in it uses the campaign's choice. The JSON leaves
-/// `provider` out for OpenRouter and `tasks` out when it is empty, so a
-/// campaign that only uses OpenRouter is stored as it was before #446.
+/// model; a task not in it uses the campaign's choice. [backup] is the
+/// provider and model story turns switch to, once, when the campaign's
+/// own reports a free limit (#448). The JSON leaves `provider` out for
+/// OpenRouter, `tasks` out when it is empty and `backup` out when there is
+/// none, so a campaign that only uses OpenRouter is stored as it was before
+/// #446.
 class CampaignModelSettings {
   const CampaignModelSettings({
     this.model,
@@ -134,6 +137,7 @@ class CampaignModelSettings {
     this.maxOutputTokens,
     this.provider = openRouterProviderId,
     this.tasks = const {},
+    this.backup,
   });
 
   factory CampaignModelSettings.fromJson(Map<String, dynamic> json) {
@@ -150,6 +154,7 @@ class CampaignModelSettings {
             if (ModelChoice.tryParse(tasks[task.name]) case final choice?)
               task: choice,
       },
+      backup: ModelChoice.tryParse(json['backup']),
     );
   }
 
@@ -164,15 +169,23 @@ class CampaignModelSettings {
   /// are kept. A backup provider and model (#448) can be kept the same way.
   final Map<ModelTask, ModelChoice> tasks;
 
+  /// The backup for story turns (#448), or null for none. Older apps ignore
+  /// it and play on [provider] alone.
+  final ModelChoice? backup;
+
   /// The campaign's own choice, for its story turns.
   ModelChoice get turns => ModelChoice(provider: provider, model: model);
 
   /// The choice [task] uses: its own, or the campaign's.
   ModelChoice choiceFor(ModelTask task) => tasks[task] ?? turns;
 
+  /// A copy with [provider], [tasks] and [backup] replaced when given.
+  /// [backup] is a [ModelChoice] or null for none; leave it out to keep
+  /// this one's.
   CampaignModelSettings copyWith({
     String? provider,
     Map<ModelTask, ModelChoice>? tasks,
+    Object? backup = _keep,
   }) =>
       CampaignModelSettings(
         model: model,
@@ -180,7 +193,10 @@ class CampaignModelSettings {
         maxOutputTokens: maxOutputTokens,
         provider: provider ?? this.provider,
         tasks: tasks ?? this.tasks,
+        backup: identical(backup, _keep) ? this.backup : backup as ModelChoice?,
       );
+
+  static const _keep = Object();
 
   Map<String, dynamic> toJson() => {
         'model': model,
@@ -192,6 +208,7 @@ class CampaignModelSettings {
             for (final task in ModelTask.separate)
               if (tasks[task] case final choice?) task.name: choice.toJson(),
           },
+        if (backup case final backup?) 'backup': backup.toJson(),
       };
 }
 

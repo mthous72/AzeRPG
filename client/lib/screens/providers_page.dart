@@ -5,10 +5,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/provider_catalog.dart';
 import '../services/providers_controller.dart';
+import '../services/rate_limits.dart' show plainWording;
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/custom_provider_widgets.dart';
 import 'widgets/messages.dart';
+
+export '../services/rate_limits.dart' show plainWording;
 
 /// Opens [uri] outside the app; false when it could not.
 typedef LinkOpener = Future<bool> Function(Uri uri);
@@ -613,30 +616,6 @@ String flagWarning(String flag) => switch (flag) {
 
 String _capitalized(String text) =>
     text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
-
-/// [text] with rate-limit shorthand in plain words: "30 RPM" becomes
-/// "30 requests a minute", "1,000 requests/day" "1,000 requests a day".
-String plainWording(String text) {
-  var result = text;
-  for (final (pattern, words) in _plainWords) {
-    result = result.replaceAll(pattern, words);
-  }
-  return result;
-}
-
-final _plainWords = [
-  (RegExp(r'\bRPM\b'), 'requests a minute'),
-  (RegExp(r'\bRPD\b'), 'requests a day'),
-  (RegExp(r'\bRPS\b'), 'requests a second'),
-  (RegExp(r'\bTPM\b'), 'tokens a minute'),
-  (RegExp(r'\bTPD\b'), 'tokens a day'),
-  (RegExp(r'(?<=\w)\s?/\s?(?:minute|min)\b'), ' a minute'),
-  (RegExp(r'(?<=\w)\s?/\s?(?:hour|hr)\b'), ' an hour'),
-  (RegExp(r'(?<=\w)\s?/\s?(?:second|sec)\b'), ' a second'),
-  (RegExp(r'(?<=\w)\s?/\s?day\b'), ' a day'),
-  (RegExp(r'(?<=\w)\s?/\s?week\b'), ' a week'),
-  (RegExp(r'(?<=\w)\s?/\s?month\b'), ' a month'),
-];
 
 const _months = [
   'January',

@@ -65,6 +65,7 @@ class CampaignModelSettingsService {
       'previous_model': _modelName(previous),
       'provider': settings.provider,
       'previous_provider': previous.provider,
+      'backup_provider': settings.backup?.provider,
       'temperature': settings.temperature ?? defaultTemperature,
       'max_output_tokens': settings.maxOutputTokens ?? defaultMaxOutputTokens,
     });
@@ -87,6 +88,7 @@ class CampaignModelSettingsService {
         .copyWith(
           provider: device.modelSettings.provider,
           tasks: device.modelSettings.tasks,
+          backup: device.modelSettings.backup,
         );
   }
 
@@ -95,7 +97,8 @@ class CampaignModelSettingsService {
       a.temperature == b.temperature &&
       a.maxOutputTokens == b.maxOutputTokens &&
       a.provider == b.provider &&
-      _sameTasks(a.tasks, b.tasks);
+      _sameTasks(a.tasks, b.tasks) &&
+      a.backup == b.backup;
 
   static bool _sameTasks(
           Map<ModelTask, ModelChoice> a, Map<ModelTask, ModelChoice> b) =>

@@ -237,17 +237,23 @@ class OpenRouterCardRepairer implements CardRepairer {
     final task = id == null
         ? await _models.forDefaults(ModelTask.characters)
         : await _models.forCampaign(id, ModelTask.characters);
-    final reply = await task.client.generate(
-      model: task.modelOrDefault,
-      systemPrompt:
-          cardRepairInstructionsFor(CardField.editable(narrative: narrative)),
-      userMessage: cardRepairMessage(
-          fields: fields,
-          diagnostics: diagnostics,
-          warnings: warnings,
-          slot: slot,
-          narrative: narrative),
-    );
+    final String reply;
+    try {
+      reply = await task.client.generate(
+        model: task.modelOrDefault,
+        systemPrompt:
+            cardRepairInstructionsFor(CardField.editable(narrative: narrative)),
+        userMessage: cardRepairMessage(
+            fields: fields,
+            diagnostics: diagnostics,
+            warnings: warnings,
+            slot: slot,
+            narrative: narrative),
+      );
+    } on InferenceException catch (error) {
+      // A free limit's message names the provider's limits (#448).
+      throw await task.explain(error);
+    }
     return parseCardRepair(reply, fields, narrative: narrative);
   }
 }

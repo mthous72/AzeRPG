@@ -85,6 +85,19 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
    test asks `GET /models` and falls back to a one-token chat request. Android needs no network
    security config: Dart's own HTTP client, which the app uses, does not apply Android's
    cleartext rule, and the release build's platform default is left as it is.
+10. **Free limits and a backup provider**
+    ([#448](https://github.com/mthous72/AzeRPG/issues/448)). Every 429 is a free limit, a quota
+    when its body says so; a 402 or 403 is one only when its body names a quota or a rate limit,
+    so a rejected key and an account out of credit keep their messages. The body is read only to
+    classify the failure, never shown or logged. The player is told which provider, that a free
+    limit was reached, when to retry when `Retry-After` says (seconds or an HTTP date), and the
+    provider's free limits from the bundled catalog in plain words. A campaign's
+    `model_settings` may name a `backup` provider and model for story turns (with their check
+    and generated opening); the outline, character cards and story map have none. On a limit,
+    before any narration has arrived, the turn sends the failed request again once on the
+    backup, if it is ready (`ModelRouter.readiness`) and is not the same provider and model.
+    Never a second switch, never after narration began. Turn events record the limit, the
+    providers' IDs and what became of the backup. Older apps ignore `backup` (format unchanged).
 
 ## Consequences
 
@@ -111,5 +124,5 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
   campaign and task.
 - [#447](https://github.com/mthous72/AzeRPG/issues/447) (done): a custom OpenAI-compatible
   provider.
-- [#448](https://github.com/mthous72/AzeRPG/issues/448): rate-limit messages and a backup
+- [#448](https://github.com/mthous72/AzeRPG/issues/448) (done): rate-limit messages and a backup
   provider.

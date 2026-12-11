@@ -25,7 +25,7 @@ class CampaignModelFields extends StatelessWidget {
   final ModelRouter? router;
 
   /// The pickers for each task, when [router] is given.
-  List<Widget> _taskPickers(ModelRouter router) => [
+  List<Widget> _taskPickers(BuildContext context, ModelRouter router) => [
         ProviderModelField(
           router: router,
           provider: form.provider,
@@ -57,6 +57,28 @@ class CampaignModelFields extends StatelessWidget {
           fieldKey: 'characters',
           sameAsLabel: "Story turns' provider, default model",
         ),
+        const SizedBox(height: StorybookSpacing.medium),
+        // Used once for a story turn when the story turns' provider says a
+        // free limit was reached (#448).
+        ProviderModelField(
+          router: router,
+          provider: form.backupProvider,
+          model: form.backupModel,
+          maxOutputTokens: form.maxOutputTokens,
+          openRouterModels: catalog,
+          label: 'Backup for story turns: provider',
+          fieldKey: 'backup',
+          sameAsLabel: 'No backup',
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: StorybookSpacing.small),
+          child: Text(
+            'When the story turns\' provider says a free limit was reached '
+            'before any narration arrives, the turn is tried once with the '
+            'backup.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
       ];
 
   @override
@@ -65,7 +87,7 @@ class CampaignModelFields extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (router case final router?)
-            ..._taskPickers(router)
+            ..._taskPickers(context, router)
           else if (catalog case final models?)
             ModelPickerField(
               catalog: models,

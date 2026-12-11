@@ -162,6 +162,7 @@ class TurnStreamClient {
           'operation': 'turn',
           'provider_mode': mode.name,
           'model': trace.model,
+          'provider': trace.provider,
           'outcome': outcome,
           'category': category,
           'http_status': trace.httpStatus,
@@ -203,6 +204,14 @@ class TurnStreamClient {
           'duration_ms': stopwatch.elapsedMilliseconds,
           if (errorType != null) 'error_type': errorType,
           if (trace.opening != null) 'opening': trace.opening,
+          // Provider IDs and fixed words only (#448): never a key or text.
+          if (trace.limit != null) ...{
+            'limit': trace.limit,
+            'limit_provider': trace.limitProvider,
+            'retry_after_s': trace.retryAfterSeconds,
+            'backup': trace.backup,
+            'backup_provider': trace.backupProvider,
+          },
         },
         level: outcome == 'ok' ? 'info' : 'warning',
       );

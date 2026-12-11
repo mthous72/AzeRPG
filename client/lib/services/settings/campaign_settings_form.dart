@@ -30,6 +30,12 @@ class CampaignSettingsForm extends ChangeNotifier {
     for (final task in ModelTask.separate) task: TextEditingController(),
   };
 
+  /// The backup provider for story turns (#448); null for none.
+  final backupProvider = ValueNotifier<String?>(null);
+
+  /// The backup's model; blank is the provider's default.
+  final backupModel = TextEditingController();
+
   /// Story and world text from before the last randomize, for Undo.
   ({String storyTone, String worldRules})? _beforeRandomize;
 
@@ -56,6 +62,8 @@ class CampaignSettingsForm extends ChangeNotifier {
       taskProviders[task]!.value = choice?.provider;
       taskModels[task]!.text = choice?.model ?? '';
     }
+    backupProvider.value = settings.modelSettings.backup?.provider;
+    backupModel.text = settings.modelSettings.backup?.model ?? '';
     notifyListeners();
   }
 
@@ -81,6 +89,11 @@ class CampaignSettingsForm extends ChangeNotifier {
                   provider: taskProvider,
                   model: _blankToNull(taskModels[task]!.text),
                 ),
+          },
+          backup: switch (backupProvider.value) {
+            final backup? => ModelChoice(
+                provider: backup, model: _blankToNull(backupModel.text)),
+            null => null,
           },
         ),
       );
@@ -157,10 +170,12 @@ class CampaignSettingsForm extends ChangeNotifier {
       temperature,
       maxOutputTokens,
       ...taskModels.values,
+      backupModel,
     ]) {
       controller.dispose();
     }
     provider.dispose();
+    backupProvider.dispose();
     for (final notifier in taskProviders.values) {
       notifier.dispose();
     }

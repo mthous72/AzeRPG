@@ -40,13 +40,19 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
     final task = id == null
         ? await _models.forDefaults(ModelTask.characters)
         : await _models.forCampaign(id, ModelTask.characters);
-    final raw = await task.client.generate(
-      model: task.modelOrDefault,
-      systemPrompt:
-          'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
-      userMessage:
-          'Create a $role character from this concept: ${concept.trim()}',
-    );
+    final String raw;
+    try {
+      raw = await task.client.generate(
+        model: task.modelOrDefault,
+        systemPrompt:
+            'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
+        userMessage:
+            'Create a $role character from this concept: ${concept.trim()}',
+      );
+    } on InferenceException catch (error) {
+      // A free limit's message names the provider's limits (#448).
+      throw await task.explain(error);
+    }
     final generated = jsonDecode(CharacterImportService.stripCodeFence(raw))
         as Map<String, dynamic>;
     generated['role'] = role;

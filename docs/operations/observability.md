@@ -18,6 +18,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `operation` | `turn`. |
 | `provider_mode` | `direct` or `offline`. |
 | `model` | The model the turn asked for, in direct mode. Empty offline and for a replayed turn. |
+| `provider` | The provider ID the turn played on, in direct mode: the campaign's, or its backup's after a switch (#448). Never a key. |
 | `outcome` | `ok`, `error`, `timeout` (the stream went quiet for longer than the idle timeout) or `cancelled` (the page stopped listening: the player pressed Cancel, left, or the page's own time limit ran out). |
 | `category` | Empty when `outcome` is `ok`; see [Categories](#categories). |
 | `http_status` | OpenRouter's status in direct mode, if one arrived. |
@@ -57,6 +58,11 @@ One per turn, in both provider modes, logged when the turn ends.
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (the primary NPC card's greeting, no model call), `generated` (direct mode) or `template` (offline mode). Kept on replay. |
+| `limit` | Present only when a provider said a free limit was reached during the turn (#448): `rate` (too many requests) or `quota` (a quota used up). |
+| `limit_provider` | With `limit`: the ID of the provider that reported it. |
+| `retry_after_s` | With `limit`: the wait the provider asked for with `Retry-After`, in seconds, or empty. |
+| `backup` | With `limit`: what became of the campaign's backup. `none` (none named), `same_as_turns` (the same provider and model, not tried), `not_ready` (no key, not on this device or not set up; not tried), `narration_started` (text had already arrived, so not tried), `used` (the turn switched to it once) or `limited` (switched, and the backup reported a limit too). |
+| `backup_provider` | With `limit`: the backup's provider ID, when one is named. |
 
 The place and reply fields hold counts and fixed words only: a place's name may come from the model, so it is never logged, and neither is the narration.
 
@@ -114,6 +120,8 @@ One each time the player changes a campaign's model settings from the play scree
 |---|---|
 | `model` | The model the campaign now uses, with the default filled in when the field is blank. |
 | `previous_model` | The model it used before, the same way. |
+| `provider` / `previous_provider` | The provider IDs it now uses and used before (#446). |
+| `backup_provider` | The backup provider ID for story turns, or empty when none (#448). |
 | `temperature` | The temperature it now uses, with the default filled in. |
 | `max_output_tokens` | The maximum output tokens it now uses, with the default filled in. |
 
@@ -198,7 +206,8 @@ These names are stable: tests and reports may depend on them.
 | `provider_key_missing` | No OpenRouter key is saved. Nothing was sent. | The player has not set a key in **OpenRouter settings**. |
 | `provider_auth` | OpenRouter returned 401 or 403. | Missing, wrong or revoked key. |
 | `provider_payment_required` | 402. | No credit left on the key's account. |
-| `provider_rate_limited` | 429. | Too many requests for the key or model. |
+| `provider_rate_limited` | 429, or a 403 or in-stream error that names a rate limit (#448). | Too many requests for the key or model: a free per-minute limit. |
+| `provider_quota_exhausted` | 429 whose body names a quota or a daily limit, or a 402/403 that names a quota (#448). | A free daily, monthly or credit quota is used up. |
 | `provider_unavailable` | 5xx. | OpenRouter or the model's host is down. |
 | `provider_rejected` | Another 4xx. | Unknown model, or a request OpenRouter refused. |
 | `provider_timeout` | No response in time, or 408. | Slow model or network. |

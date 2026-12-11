@@ -116,6 +116,47 @@ void main() {
           reason: 'character cards keep the campaign\'s provider');
     });
 
+    testWidgets('chooses a backup for story turns, and clears it (#448)',
+        (tester) async {
+      await keys.writeProviderKey('groq', 'gsk-picker');
+      CampaignPromptSettings? saved;
+      await open(tester, onSave: (settings) => saved = settings);
+
+      expect(find.text('No backup'), findsOneWidget);
+      await _pickProvider(tester, 'turns', 'Groq');
+      await _pickProvider(tester, 'backup', 'OpenRouter');
+      expect(find.byKey(const ValueKey('backup-openrouter')), findsOneWidget);
+      await _tap(tester, find.text('Save settings'));
+
+      expect(saved!.modelSettings.provider, 'groq');
+      expect(saved!.modelSettings.backup, const ModelChoice());
+      expect(saved!.modelSettings.toJson()['backup'],
+          {'provider': openRouterProviderId, 'model': null});
+
+      await _pickProvider(tester, 'backup', 'No backup');
+      await _tap(tester, find.text('Save settings'));
+
+      expect(saved!.modelSettings.backup, isNull);
+      expect(saved!.modelSettings.toJson(), isNot(contains('backup')));
+    });
+
+    testWidgets('without the provider pickers there is no backup field',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: CampaignSettingsPage(
+          models: _openRouterModels(),
+          onSave: (_) {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('backup-provider')), findsNothing);
+      expect(find.text('No backup'), findsNothing);
+    });
+
     testWidgets('changing the provider back clears the model', (tester) async {
       await keys.writeProviderKey('groq', 'gsk-picker');
       CampaignPromptSettings? saved;

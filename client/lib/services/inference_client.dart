@@ -9,14 +9,43 @@ import 'inference_provider.dart';
 import 'json_http.dart';
 import 'network_timeouts.dart';
 import 'openrouter_models.dart';
+import 'rate_limits.dart';
 import 'sse_parser.dart';
+import 'user_messages.dart' show rateLimitMessage;
 
 export 'inference_provider.dart';
+export 'rate_limits.dart' show LimitKind, ProviderLimits;
 
 /// A failed request to an inference provider.
 class InferenceException implements Exception {
   const InferenceException(this.message,
-      {this.code = 'provider_error', this.httpStatus});
+      {this.code = 'provider_error',
+      this.httpStatus,
+      this.limit,
+      this.retryAfter,
+      this.providerName});
+
+  /// The error for a free limit of [kind] reached at [provider] (a name),
+  /// worded by `rateLimitMessage` (#448).
+  factory InferenceException.limitReached(
+    String provider,
+    LimitKind kind, {
+    int? httpStatus,
+    Duration? retryAfter,
+    ProviderLimits limits = ProviderLimits.none,
+  }) =>
+      InferenceException(
+        rateLimitMessage(
+            provider: provider,
+            kind: kind,
+            retryAfter: retryAfter,
+            limits: limits),
+        code: kind.code,
+        httpStatus: httpStatus,
+        limit: kind,
+        retryAfter: retryAfter,
+        providerName: provider,
+      );
 
   /// Safe to show the player: fixed text, never an upstream body.
   final String message;
@@ -27,6 +56,30 @@ class InferenceException implements Exception {
 
   /// The provider's HTTP status, when it answered with an error.
   final int? httpStatus;
+
+  /// The free limit the provider reported (#448), or null when the failure
+  /// is not one.
+  final LimitKind? limit;
+
+  /// How long the provider asked to wait (`Retry-After`), when it said.
+  final Duration? retryAfter;
+
+  /// The provider's name, set with [limit] so [withLimits] can reword it.
+  final String? providerName;
+
+  /// Whether the provider said a free limit was reached: too many requests,
+  /// or a quota used up (#448).
+  bool get isLimit => limit != null;
+
+  /// This error with the catalog's free [limits] in its message, when it
+  /// is a free limit; otherwise this error unchanged.
+  InferenceException withLimits(ProviderLimits limits) =>
+      switch ((limit, providerName)) {
+        (final kind?, final provider?) when !limits.isEmpty =>
+          InferenceException.limitReached(provider, kind,
+              httpStatus: httpStatus, retryAfter: retryAfter, limits: limits),
+        _ => this,
+      };
 
   /// The [code] when no key is saved, so nothing was sent.
   static const keyMissing = 'provider_key_missing';
@@ -44,8 +97,15 @@ class InferenceException implements Exception {
   static const setupMissing = 'provider_setup_missing';
 
   /// The error for an HTTP error [status] from [provider] (a name): a
-  /// message the player can act on and the matching category.
-  static InferenceException forStatus(int status, String provider) {
+  /// message the player can act on and the matching category. [body] is
+  /// only read to tell a free limit apart (#448), never shown; [retryAfter]
+  /// is the wait the provider asked for.
+  static InferenceException forStatus(int status, String provider,
+      {String body = '', Duration? retryAfter}) {
+    if (limitKindOf(status, body) case final kind?) {
+      return InferenceException.limitReached(provider, kind,
+          httpStatus: status, retryAfter: retryAfter);
+    }
     final (message, code) = switch (status) {
       401 || 403 => (
           '$provider rejected the key. Check it in $provider settings.',
@@ -56,10 +116,6 @@ class InferenceException implements Exception {
           'provider_payment_required'
         ),
       408 => ('$provider request timed out', 'provider_timeout'),
-      429 => (
-          '$provider is limiting requests. Wait a moment and retry.',
-          'provider_rate_limited'
-        ),
       >= 500 => (
           '$provider is unavailable. Try again shortly.',
           'provider_unavailable'
@@ -337,8 +393,8 @@ class InferenceClient {
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      await response.stream.drain();
-      throw _statusError(response.statusCode);
+      throw _statusError(response.statusCode,
+          body: await _errorBody(response), headers: response.headers);
     }
 
     final malformed = InferenceException(
@@ -357,6 +413,12 @@ class InferenceClient {
         final decoded = jsonDecode(payload);
         if (decoded is! Map<String, dynamic>) throw malformed;
         if (decoded['error'] != null) {
+          // Some providers report a limit inside a stream that began with
+          // 200 (#448).
+          if (streamErrorLimitKind(decoded['error']) case final kind?) {
+            throw InferenceException.limitReached(_name, kind,
+                retryAfter: parseRetryAfter(response.headers['retry-after']));
+          }
           throw InferenceException('$_name returned a provider error',
               code: 'provider_stream_error');
         }
@@ -434,8 +496,37 @@ class InferenceClient {
     return key;
   }
 
-  InferenceException _statusError(int status) =>
-      InferenceException.forStatus(status, _name);
+  InferenceException _statusError(int status,
+          {String body = '', Map<String, String> headers = const {}}) =>
+      InferenceException.forStatus(status, _name,
+          body: body, retryAfter: parseRetryAfter(headers['retry-after']));
+
+  /// The start of an error reply's body, read only to tell a free limit
+  /// apart (#448): for 402, 403 and 429. Any other body is drained unread.
+  /// Never shown or logged.
+  Future<String> _errorBody(http.StreamedResponse response) async {
+    if (!const {402, 403, 429}.contains(response.statusCode)) {
+      try {
+        await response.stream.drain<void>();
+      } catch (_) {
+        // The status is what matters.
+      }
+      return '';
+    }
+    try {
+      final bytes = <int>[];
+      await for (final chunk in response.stream.timeout(timeout)) {
+        bytes.addAll(chunk);
+        if (bytes.length >= _errorBodyLimit) break;
+      }
+      return utf8.decode(bytes.take(_errorBodyLimit).toList(),
+          allowMalformed: true);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static const _errorBodyLimit = 16 * 1024;
 
   /// The error for a request that failed: [InferenceException.forStatus]
   /// for an HTTP error status, and a fixed message otherwise.
@@ -446,7 +537,9 @@ class InferenceClient {
         RequestFailure.unreachable => InferenceException(
             'Unable to reach $_name',
             code: 'provider_network'),
-        RequestFailure.status => _statusError(failure.statusCode!),
+        RequestFailure.status => _statusError(failure.statusCode!,
+            body: failure.response?.body ?? '',
+            headers: failure.response?.headers ?? const {}),
         RequestFailure.malformed => InferenceException(
             '$_name returned an unreadable reply',
             code: 'provider_malformed_response'),
