@@ -19,8 +19,10 @@ import 'journal/journal_service.dart';
 import 'local_cache.dart';
 import 'json_coerce.dart';
 import 'local_database.dart';
+import 'inference_client_factory.dart';
 import 'model_router.dart';
 import 'openrouter_client.dart';
+import 'paid_providers.dart';
 import 'openrouter_model_catalog.dart';
 import 'npc_state/npc_state_service.dart';
 import 'outlines/outline_service.dart';
@@ -118,16 +120,23 @@ class AppServices {
 
   /// A chat client for [provider] that reads only [provider]'s key, at
   /// request time, and sends it only to [provider]'s base URL (#444,
-  /// ADR-014). OpenRouter gets [openRouterClient].
-  InferenceClient clientFor(InferenceProvider provider) =>
+  /// ADR-014). OpenRouter gets [openRouterClient]; Anthropic its own
+  /// Messages API client (#508). [model] is the client's default model.
+  InferenceClient clientFor(InferenceProvider provider, {String? model}) =>
       provider.id == InferenceProvider.openRouter.id
           ? openRouterClient
-          : InferenceClient(
-              provider: provider,
+          : buildInferenceClient(
+              provider,
               readKey: keyStore.keyReaderFor(provider.id),
               httpClient: httpClient,
+              model: model,
               timeout: timeouts.openRouter,
             );
+
+  /// [clientFor] the built-in paid [provider] (#508), with its default
+  /// story model.
+  InferenceClient clientForPaid(PaidProvider provider) =>
+      clientFor(provider.provider, model: provider.defaultModel);
 
   /// [clientFor] the catalog's [provider], with the setup values saved next
   /// to its key, such as Cloudflare's account ID. Throws an [ArgumentError]
@@ -181,6 +190,7 @@ class AppServices {
         (await defaultPromptSettings.load())?.modelSettings,
     customProviders: customProviders.load,
     clientForCustom: clientForCustom,
+    clientForPaid: clientForPaid,
   );
 
   /// [modelRouter] in direct mode; null in offline mode, which asks no

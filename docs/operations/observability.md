@@ -225,7 +225,7 @@ These names are stable: tests and reports may depend on them.
 |---|---|---|
 | `provider_key_missing` | No key is saved for the campaign's provider. Nothing was sent. | The player has not saved that provider's key on the **Providers** page. |
 | `provider_auth` | OpenRouter returned 401 or 403. | Missing, wrong or revoked key. |
-| `provider_payment_required` | 402. | No credit left on the key's account. |
+| `provider_payment_required` | 402, or Anthropic's 400 whose body says the credit balance is too low (#508). | No credit left on the key's account. |
 | `provider_rate_limited` | 429, or a 403 or in-stream error that names a rate limit (#448). | Too many requests for the key or model: a free per-minute limit. |
 | `provider_quota_exhausted` | 429 whose body names a quota or a daily limit, or a 402/403 that names a quota (#448). | A free daily, monthly or credit quota is used up. |
 | `provider_unavailable` | 5xx. | OpenRouter or the model's host is down. |
@@ -238,6 +238,7 @@ These names are stable: tests and reports may depend on them.
 | `provider_empty_stream` | The stream ended with no text. | Upstream fault. |
 | `provider_truncated` | The reply hit the output token limit before any narration. A story turn cut off after narration arrived keeps it instead (`cut_off`, #481). | Increase the campaign's max output tokens, or turn off the campaign's reasoning switch. |
 | `provider_stream_error` | OpenRouter reported an error inside the stream. | Upstream fault mid-reply. |
+| `provider_refused` | A paid provider's model declined to write the reply (#508): Anthropic's `stop_reason: refusal`, or OpenAI's or xAI's `finish_reason: content_filter` or `refusal` delta. Not a limit: no backup is used. | The action or story touched the model's safety rules; reword it or choose another model. |
 | `provider_error` | Any other OpenRouter failure. | Check `http_status`. |
 
 **The engine on the device**

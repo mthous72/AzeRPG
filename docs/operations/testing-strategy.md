@@ -103,17 +103,17 @@ and the pre-push hook never run it. It runs only by explicit path, and skips wit
 | Variable | Meaning | Default |
 |---|---|---|
 | `AZERPG_PLAYTEST_KEY` | API key; without it the test is skipped | none |
-| `AZERPG_PLAYTEST_PROVIDER` | `openrouter`, or a provider ID from `assets/providers/free-providers.json` | `openrouter` |
+| `AZERPG_PLAYTEST_PROVIDER` | `openrouter`, a built-in paid provider (`anthropic`, `openai` or `xai`, #508), or a provider ID from `assets/providers/free-providers.json` | `openrouter` |
 | `AZERPG_PLAYTEST_SETUP` | `field=value;field=value` for a catalog provider's setup fields | empty |
-| `AZERPG_PLAYTEST_MODEL` | model ID | the app's default model |
+| `AZERPG_PLAYTEST_MODEL` | model ID | the app's default model; for a paid provider, its default story model |
 | `AZERPG_PLAYTEST_MAX_OUTPUT` | most output tokens per request, as a campaign's model settings can set it; raise it for reasoning models (every OpenRouter `:free` model reasons) | the app's default (2048) |
 | `AZERPG_PLAYTEST_CONFIRM` | `yes` to spend; otherwise print the estimate and skip | none |
 | `AZERPG_PLAYTEST_LABEL` | label in the report name | the branch, or `detached-<short sha>` |
 | `AZERPG_PLAYTEST_OUT` | report folder | `../thoughts/shared/playtests` (from `client/`) |
 | `AZERPG_PLAYTEST_BASE_URL` | the provider's base URL, for a fake server | none |
 | `AZERPG_PLAYTEST_REASONING` | `light`: OpenRouter is asked for minimal reasoning on story turns and story summaries, as the app does by default (#481, #499); `model`: the campaign's reasoning switch is on and the model reasons as it likes. Anything else fails the run before any request. Not supported at `e03036e`, where it is reported as unsupported and ignored | `light` |
-| `AZERPG_PLAYTEST_BACKUP_PROVIDER` | a backup for story turns (#494): `openrouter` or a catalog provider ID | none (no backup) |
-| `AZERPG_PLAYTEST_BACKUP_MODEL` | the backup's model ID | the backup provider's first catalog model (OpenRouter: the app's default) |
+| `AZERPG_PLAYTEST_BACKUP_PROVIDER` | a backup for story turns (#494): `openrouter`, a paid provider ID or a catalog provider ID | none (no backup) |
+| `AZERPG_PLAYTEST_BACKUP_MODEL` | the backup's model ID | the backup provider's first catalog model (OpenRouter: the app's default; a paid provider: its default story model) |
 | `AZERPG_PLAYTEST_BACKUP_KEY` | the backup's key; needed unless the backup is the main provider, whose key, setup and base URL it then uses | none |
 | `AZERPG_PLAYTEST_BACKUP_SETUP` | `field=value;field=value` for the backup provider's setup fields | empty |
 | `AZERPG_PLAYTEST_BACKUP_BASE_URL` | the backup provider's base URL, for a fake server | none |

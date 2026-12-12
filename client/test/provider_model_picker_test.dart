@@ -61,14 +61,15 @@ void main() {
 
   group('Campaign settings', () {
     Future<void> open(WidgetTester tester,
-        {required ValueChanged<CampaignPromptSettings> onSave}) async {
+        {required ValueChanged<CampaignPromptSettings> onSave,
+        http.Client? network}) async {
       tester.view.physicalSize = const Size(800, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
         home: CampaignSettingsPage(
           models: _openRouterModels(),
-          providers: testRouter(keys),
+          providers: testRouter(keys, httpClient: network),
           onSave: onSave,
         ),
       ));
@@ -115,6 +116,43 @@ void main() {
       expect(model.tasks, {ModelTask.outline: const ModelChoice()});
       expect(model.choiceFor(ModelTask.characters), model.turns,
           reason: 'character cards keep the campaign\'s provider');
+    });
+
+    testWidgets(
+        'a paid provider lists the suggested models first, as paid (#508)',
+        (tester) async {
+      await keys.writeProviderKey('openai', 'sk-proj-picker');
+      CampaignPromptSettings? saved;
+      await open(tester, onSave: (settings) => saved = settings);
+
+      await _pickProvider(tester, 'turns', 'OpenAI');
+
+      expect(_text(tester, 'turns-model-chosen'), 'Default: GPT-5.4 mini');
+      expect(_text(tester, 'turns-model-details'), 'Paid (your account)');
+      // The fake network lists no models: the suggested ones only.
+      await _tap(tester, find.byKey(const Key('turns-choose-model')));
+      await _tap(tester, find.byKey(const Key('provider-model-gpt-5.6-terra')));
+      expect(_text(tester, 'turns-model-chosen'), 'GPT-5.6 Terra');
+
+      await _tap(tester, find.text('Save settings'));
+      expect(saved!.modelSettings.provider, 'openai');
+      expect(saved!.modelSettings.model, 'gpt-5.6-terra');
+    });
+
+    testWidgets("a paid provider's live list error keeps the suggestions",
+        (tester) async {
+      await keys.writeProviderKey('xai', 'xai-picker');
+      await open(tester,
+          onSave: (_) {},
+          network: MockClient((_) async => http.Response('', 503)));
+
+      await _pickProvider(tester, 'turns', 'xAI (Grok)');
+
+      expect(_text(tester, 'turns-model-chosen'), 'Default: Grok 4.3');
+      expect(
+          find.textContaining('Showing the models AzeRPG suggests. '
+              'xAI (Grok) is unavailable'),
+          findsOneWidget);
     });
 
     testWidgets('chooses a backup for story turns, and clears it (#448)',

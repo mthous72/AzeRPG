@@ -39,6 +39,44 @@ enum KeyCheck {
   modelListOrTinyRequest,
 }
 
+/// Which wire API a provider speaks (#508).
+enum InferenceApi {
+  /// OpenAI Chat Completions: `POST /chat/completions` with a Bearer key.
+  chatCompletions,
+
+  /// Anthropic's native Messages API: `POST /messages` with `x-api-key`.
+  anthropicMessages,
+}
+
+/// Which body field carries the output token limit (#508).
+enum OutputTokenField {
+  /// `max_tokens`, which most providers read.
+  maxTokens,
+
+  /// `max_completion_tokens`, OpenAI's current field: its reasoning models
+  /// reject `max_tokens`.
+  maxCompletionTokens,
+}
+
+/// How light reasoning (#481) is asked for, in the provider's own form
+/// (`reasoning_forms.dart`, #508).
+enum ReasoningControl {
+  /// Never asked: the request is sent as it always was.
+  none,
+
+  /// OpenRouter's `reasoning: {effort: minimal}`.
+  openRouter,
+
+  /// OpenAI's `reasoning_effort`, at the lowest value the model accepts.
+  openAiEffort,
+
+  /// xAI's `reasoning_effort`, at the lowest value the model accepts.
+  xaiEffort,
+
+  /// Anthropic's `thinking` / `output_config.effort`.
+  anthropicThinking,
+}
+
 class InferenceProvider {
   const InferenceProvider({
     required this.id,
@@ -50,6 +88,13 @@ class InferenceProvider {
     this.streamUsage = StreamUsageRequest.streamOptions,
     this.extraHeaders = const {},
     this.needsKey = true,
+    this.api = InferenceApi.chatCompletions,
+    this.outputTokenField = OutputTokenField.maxTokens,
+    this.sendsTemperature = true,
+    this.reasoning = ReasoningControl.none,
+    this.reportsRefusals = false,
+    this.cumulativeUsage = false,
+    this.paidAccount = false,
   });
 
   /// A stable ID, such as `openrouter`, for saved settings and keys. It
@@ -86,6 +131,33 @@ class InferenceProvider {
   /// key and sends no `Authorization` header.
   final bool needsKey;
 
+  /// The wire API the provider speaks (#508).
+  final InferenceApi api;
+
+  /// The body field that carries the output token limit (#508).
+  final OutputTokenField outputTokenField;
+
+  /// Whether the campaign's temperature is sent (#508). False for a
+  /// provider whose models reject a temperature other than their own.
+  final bool sendsTemperature;
+
+  /// How light reasoning is asked for (#481, #508).
+  final ReasoningControl reasoning;
+
+  /// Whether a refusal (`finish_reason: content_filter`, a `refusal` delta,
+  /// or Anthropic's `stop_reason: refusal`) ends the stream with
+  /// `provider_refused` (#508). False keeps the stream as it always ended.
+  final bool reportsRefusals;
+
+  /// Whether each stream chunk's usage is the running total so far (#508):
+  /// the last one is kept and reported once, so tokens are not counted
+  /// twice.
+  final bool cumulativeUsage;
+
+  /// Whether the key is the player's own paid account (#508): a limit is
+  /// worded as the account's, not a free limit.
+  final bool paidAccount;
+
   /// OpenRouter's API root.
   static const openRouterBaseUrl = 'https://openrouter.ai/api/v1';
 
@@ -99,6 +171,48 @@ class InferenceProvider {
     streamUsage: StreamUsageRequest.openRouter,
     // Names the app on OpenRouter's activity page.
     extraHeaders: {'X-Title': 'AzeRPG'},
+    reasoning: ReasoningControl.openRouter,
+  );
+
+  /// Anthropic's own Messages API, with the player's paid key (#508,
+  /// ADR-015). Its models reject a temperature with thinking, and Claude 5.x
+  /// rejects a non-default one, so none is sent.
+  static const anthropic = InferenceProvider(
+    id: 'anthropic',
+    name: 'Anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    api: InferenceApi.anthropicMessages,
+    keyCheck: KeyCheck.modelList,
+    streamUsage: StreamUsageRequest.none,
+    sendsTemperature: false,
+    reasoning: ReasoningControl.anthropicThinking,
+    reportsRefusals: true,
+    paidAccount: true,
+  );
+
+  /// OpenAI's Chat Completions API, with the player's paid key (#508).
+  static const openAi = InferenceProvider(
+    id: 'openai',
+    name: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    outputTokenField: OutputTokenField.maxCompletionTokens,
+    sendsTemperature: false,
+    reasoning: ReasoningControl.openAiEffort,
+    reportsRefusals: true,
+    paidAccount: true,
+  );
+
+  /// xAI's Chat Completions API, with the player's paid key (#508). It
+  /// reports usage on stream chunks unasked, as a running total.
+  static const xai = InferenceProvider(
+    id: 'xai',
+    name: 'xAI (Grok)',
+    baseUrl: 'https://api.x.ai/v1',
+    streamUsage: StreamUsageRequest.none,
+    cumulativeUsage: true,
+    reasoning: ReasoningControl.xaiEffort,
+    reportsRefusals: true,
+    paidAccount: true,
   );
 
   /// This provider at [baseUrl], for a smoke run or test against a fake.
@@ -112,6 +226,13 @@ class InferenceProvider {
         streamUsage: streamUsage,
         extraHeaders: extraHeaders,
         needsKey: needsKey,
+        api: api,
+        outputTokenField: outputTokenField,
+        sendsTemperature: sendsTemperature,
+        reasoning: reasoning,
+        reportsRefusals: reportsRefusals,
+        cumulativeUsage: cumulativeUsage,
+        paidAccount: paidAccount,
       );
 
   @override

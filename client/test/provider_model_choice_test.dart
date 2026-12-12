@@ -8,6 +8,7 @@ import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/engine_campaign.dart';
+import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
@@ -380,6 +381,130 @@ void main() {
       final mistral = await router.modelsFor('mistral');
       expect(mistral.models.single.id, 'mistral-small');
       expect(mistral.liveError, isNull);
+    });
+  });
+
+  group('built-in paid providers (#508)', () {
+    late InMemorySecureKeyStore keys;
+
+    setUp(() async {
+      keys = InMemorySecureKeyStore();
+      await keys.writeOpenRouterKey(_openRouterKey);
+    });
+
+    test('a paid ID resolves to its own client and default model', () async {
+      final router = testRouter(keys);
+
+      final openAi = await router.resolve(
+          const CampaignModelSettings(provider: 'openai'), ModelTask.turns);
+      expect(openAi.client.provider, same(InferenceProvider.openAi));
+      expect(openAi.defaultModel, 'gpt-5.4-mini');
+      final anthropic = await router.resolve(
+          const CampaignModelSettings(provider: 'anthropic'),
+          ModelTask.characters);
+      expect(anthropic.client.provider.id, 'anthropic');
+      expect(anthropic.modelOrDefault, 'claude-haiku-5-5');
+      expect(await router.providerName('xai'), 'xAI (Grok)');
+      expect(await router.limitsFor('xai'), same(ProviderLimits.none));
+    });
+
+    test('ready once its key is saved', () async {
+      final router = testRouter(keys);
+      expect(await router.readiness('openai'), ProviderReadiness.noKey);
+      await keys.writeProviderKey('openai', 'sk-proj-test');
+      expect(await router.readiness('openai'), ProviderReadiness.ready);
+    });
+
+    test('offered only with a key, after OpenRouter, by name', () async {
+      final router = testRouter(keys);
+      expect([for (final o in await router.providerOptions()) o.id],
+          [openRouterProviderId]);
+      await keys.writeProviderKey('openai', 'sk-proj-test');
+      await keys.writeProviderKey('groq', _groqKey);
+      await keys.writeProviderKey('xai', 'xai-test');
+      expect([for (final o in await router.providerOptions()) o.id],
+          [openRouterProviderId, 'groq', 'openai', 'xai']);
+    });
+
+    test('models: the suggested ones, then the live chat models', () async {
+      await keys.writeProviderKey('openai', 'sk-proj-test');
+      final requests = <http.Request>[];
+      final router = testRouter(keys, httpClient: MockClient((request) async {
+        requests.add(request);
+        return http.Response(
+            jsonEncode({
+              'data': [
+                {'id': 'gpt-5.4-mini'},
+                {'id': 'text-embedding-3-small'},
+                {'id': 'gpt-4o-mini-tts'},
+                {'id': 'o4-mini'},
+              ],
+            }),
+            200);
+      }));
+
+      final list = await router.modelsFor('openai');
+
+      expect([
+        for (final m in list.models) m.id
+      ], [
+        'gpt-5.4-mini',
+        'gpt-5.6-luna',
+        'gpt-5.6-terra',
+        'gpt-4.1-mini',
+        'o4-mini',
+      ]);
+      expect(list.paid, isTrue);
+      expect(list.models.every((m) => m.paid && !m.free), isTrue);
+      expect(
+          requests.single.url.toString(), 'https://api.openai.com/v1/models');
+      expect(requests.single.headers['Authorization'], 'Bearer sk-proj-test');
+    });
+
+    test('without a key, only the suggested models, and nothing is sent',
+        () async {
+      var requests = 0;
+      final router = testRouter(keys, httpClient: MockClient((_) async {
+        requests++;
+        return http.Response('{}', 200);
+      }));
+      final list = await router.modelsFor('anthropic');
+      expect(list.models.map((m) => m.id),
+          ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+      expect(list.liveError, isNull);
+      expect(requests, 0);
+    });
+
+    test('a paid provider is a backup for story turns', () async {
+      await keys.writeProviderKey('xai', 'xai-test');
+      final ready = await testRouter(keys).backupOf(
+          const CampaignModelSettings(backup: ModelChoice(provider: 'xai')));
+      expect(ready.state, BackupState.ready);
+      expect(ready.providerName, 'xAI (Grok)');
+      expect(ready.task!.client.provider.id, 'xai');
+      expect(ready.task!.modelOrDefault, 'grok-4.3');
+      final noKey = await testRouter(keys).backupOf(const CampaignModelSettings(
+          backup: ModelChoice(provider: 'anthropic')));
+      expect(noKey.state, BackupState.notReady);
+    });
+
+    test('a router built without paid clients does not know them', () async {
+      final router = ModelRouter(
+        keyStore: keys,
+        loadCatalog: () async => testCatalog(),
+        openRouter: (await testRouter(keys)
+                .resolve(const CampaignModelSettings(), ModelTask.turns))
+            .client,
+        clientForCatalog: (_) async => throw StateError('not used'),
+        campaignSettings: (_) async => null,
+        defaultSettings: () async => null,
+      );
+      expect(await router.readiness('anthropic'), ProviderReadiness.unknown);
+      await expectLater(
+          router.resolve(const CampaignModelSettings(provider: 'anthropic'),
+              ModelTask.turns),
+          throwsA(isA<InferenceException>().having(
+              (e) => e.code, 'code', InferenceException.unknownProvider)));
     });
   });
 

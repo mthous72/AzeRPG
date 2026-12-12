@@ -565,6 +565,7 @@ class _ProvidersRouteState extends State<_ProvidersRoute> {
     customStore: widget.services.customProviders,
     customClientFor: widget.services.clientForDescription,
     defaults: widget.services.defaultPromptSettings,
+    paidClientFor: widget.services.clientForPaid,
   );
 
   @override

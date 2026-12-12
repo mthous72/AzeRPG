@@ -1,0 +1,100 @@
+/// Light reasoning (#481) in each provider's own form (#508, ADR-015).
+///
+/// A model that reasons before it answers is asked to reason as little as
+/// it can: its reasoning counts toward the output limit, and the player
+/// never sees it. Each provider asks for that differently, and each model
+/// accepts different values, so the values here are a small table by model
+/// ID. A model that rejects the value gets the request again once without
+/// it (`InferenceClient`), so an unknown or newer model is still safe.
+///
+/// Checked 2026-12-12 against:
+/// - OpenAI: https://developers.openai.com/api/docs/guides/reasoning
+/// - xAI: https://docs.grok.com/docs/guides/reasoning
+/// - Anthropic: https://platform.claude.com/docs/en/build-with-claude/thinking
+library;
+
+import 'inference_provider.dart';
+
+/// The body fields that ask for light reasoning with [control] for
+/// [model]; empty when nothing should be sent.
+Map<String, Object> lightReasoningFields(
+        ReasoningControl control, String model) =>
+    switch (control) {
+      ReasoningControl.none => const {},
+      // "minimal", not "none": a model that must reason refuses "none"
+      // (OpenRouter's reasoning tokens guide).
+      ReasoningControl.openRouter => const {
+          'reasoning': {'effort': 'minimal'},
+        },
+      ReasoningControl.openAiEffort => switch (openAiLightestEffort(model)) {
+          final effort? => {'reasoning_effort': effort},
+          null => const {},
+        },
+      ReasoningControl.xaiEffort => switch (xaiLightestEffort(model)) {
+          final effort? => {'reasoning_effort': effort},
+          null => const {},
+        },
+      ReasoningControl.anthropicThinking => anthropicLightThinking(model),
+    };
+
+/// [model] lower-case and without any `provider/` prefix.
+String _bare(String model) {
+  final lower = model.trim().toLowerCase();
+  final slash = lower.lastIndexOf('/');
+  return slash < 0 ? lower : lower.substring(slash + 1);
+}
+
+final _gpt5Point = RegExp(r'^gpt-5\.(\d+)');
+final _gpt5Base = RegExp(r'^gpt-5(-mini|-nano)?(-\d{4}-\d{2}-\d{2})?$');
+
+/// The lowest `reasoning_effort` OpenAI's [model] accepts, or null for a
+/// model that takes none: `none` for GPT-5.1 and later, `minimal` for the
+/// first GPT-5 models, `low` for the o-series.
+String? openAiLightestEffort(String model) {
+  final id = _bare(model);
+  if (id.startsWith('gpt-5-pro')) return null;
+  if (_gpt5Point.firstMatch(id) case final match?) {
+    return int.parse(match.group(1)!) >= 1 ? 'none' : null;
+  }
+  if (_gpt5Base.hasMatch(id)) return 'minimal';
+  if (id.startsWith('o1') || id.startsWith('o3') || id.startsWith('o4')) {
+    return 'low';
+  }
+  return null;
+}
+
+/// The lowest `reasoning_effort` xAI's [model] accepts, or null for a
+/// model that takes none, such as a `non-reasoning` one.
+String? xaiLightestEffort(String model) {
+  final id = _bare(model);
+  if (id.contains('non-reasoning')) return null;
+  if (id.startsWith('grok-4.3')) return 'none';
+  for (final prefix in const ['grok-4.5', 'grok-4.6', 'grok-4.7']) {
+    if (id.startsWith(prefix)) return 'low';
+  }
+  if (id.startsWith('grok-3-mini')) return 'low';
+  return null;
+}
+
+/// The fields that keep Anthropic's [model] from thinking at length:
+/// thinking off where the model allows it, otherwise the lowest effort.
+Map<String, Object> anthropicLightThinking(String model) {
+  final id = _bare(model);
+  if (id.startsWith('claude-opus-5-5') || id.startsWith('claude-fable-')) {
+    return const {
+      'output_config': {'effort': 'low'},
+    };
+  }
+  if (id.startsWith('claude-sonnet-5-5')) {
+    return const {
+      'thinking': {'type': 'between_tools'},
+      'output_config': {'effort': 'low'},
+    };
+  }
+  if (id.startsWith('claude-')) {
+    return const {
+      'thinking': {'type': 'disabled'},
+    };
+  }
+  return const {};
+}

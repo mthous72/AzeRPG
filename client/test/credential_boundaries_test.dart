@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -17,6 +19,7 @@ import 'package:http/testing.dart';
 import 'support/app_storage.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/turn_stream.dart';
 
@@ -199,6 +202,90 @@ void main() {
             .having((e) => e.message, 'message', contains('not configured'))),
       );
       expect(requests, 0);
+    });
+  });
+
+  group('paid providers (#508)', () {
+    const keys = {
+      'openrouter': _key,
+      'anthropic': 'sk-ant-api03-boundary0123456789abcdefABCDEF',
+      'openai': 'sk-proj-boundary0123456789abcdefABCDEF',
+      'xai': 'xai-boundary0123456789abcdefABCDEFghij',
+      'groq': 'gsk_boundary0123456789abcdefABCDEF',
+    };
+    const hosts = {
+      'anthropic': 'api.anthropic.com',
+      'openai': 'api.openai.com',
+      'xai': 'api.x.ai',
+    };
+
+    test('each key goes only to its own host, in its own header', () async {
+      final store = InMemorySecureKeyStore();
+      await store.writeOpenRouterKey(keys['openrouter']!);
+      for (final id in ['anthropic', 'openai', 'xai', 'groq']) {
+        await store.writeProviderKey(id, keys[id]!);
+      }
+      final requests = <http.BaseRequest>[];
+      final bodies = <String>[];
+      final services = AppServices(
+        mode: ProviderMode.direct,
+        database: MemoryDatabase(),
+        keyStore: store,
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(request);
+          bodies.add(await utf8.decoder.bind(body).join());
+          return request.url.host == 'api.anthropic.com'
+              ? sseResponse(anthropicStream(['Calm.']))
+              : sseResponse([openRouterDelta('Calm.'), openRouterDone]);
+        }),
+      );
+      addTearDown(services.close);
+
+      for (final id in hosts.keys) {
+        final task = await services.modelRouter
+            .resolve(CampaignModelSettings(provider: id), ModelTask.turns);
+        final text = await task.client.streamChat(messages: [
+          {'role': 'user', 'content': 'look'}
+        ]).join();
+        expect(text, 'Calm.', reason: id);
+      }
+
+      expect(requests, hasLength(3));
+      for (final (index, id) in hosts.keys.indexed) {
+        final request = requests[index];
+        expect(request.url.scheme, 'https');
+        expect(request.url.host, hosts[id], reason: id);
+        final headers = request.headers.toString() + request.url.toString();
+        for (final other in keys.entries) {
+          if (other.key != id) {
+            expect(headers, isNot(contains(other.value)),
+                reason: '${other.key} key sent to $id');
+          }
+        }
+        expect(bodies[index], isNot(contains(keys[id]!)));
+        if (id == 'anthropic') {
+          expect(request.headers['x-api-key'], keys[id]);
+          expect(request.headers.keys.map((h) => h.toLowerCase()),
+              isNot(contains('authorization')));
+        } else {
+          expect(request.headers['Authorization'], 'Bearer ${keys[id]}');
+          expect(request.headers.containsKey('x-api-key'), isFalse);
+        }
+      }
+    });
+
+    test('every paid key shape is redacted from diagnostics', () {
+      for (final (text, secret) in [
+        ('key ${keys['anthropic']} leaked', 'boundary0123456789'),
+        ('key ${keys['openai']} leaked', 'boundary0123456789'),
+        ('key ${keys['xai']} leaked', 'boundary0123456789'),
+        ('x-api-key: ${keys['anthropic']}', 'boundary0123456789'),
+        ('{"x-api-key": "short-secret"}', 'short-secret'),
+      ]) {
+        final safe = DiagnosticLogger.redact(text);
+        expect(safe, isNot(contains(secret)), reason: text);
+        expect(safe, contains('[REDACTED]'), reason: text);
+      }
     });
   });
 }

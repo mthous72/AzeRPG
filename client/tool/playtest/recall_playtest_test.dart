@@ -20,11 +20,14 @@
 //
 // Settings (environment variables):
 //   AZERPG_PLAYTEST_KEY       the API key; without it the test is skipped
-//   AZERPG_PLAYTEST_PROVIDER  openrouter (default) or a provider ID from
+//   AZERPG_PLAYTEST_PROVIDER  openrouter (default), a built-in paid
+//                             provider (anthropic, openai or xai, #508) or
+//                             a provider ID from
 //                             assets/providers/free-providers.json
 //   AZERPG_PLAYTEST_SETUP     field=value;field=value for a catalog
 //                             provider's setup fields
-//   AZERPG_PLAYTEST_MODEL     model ID (default: the app's default model)
+//   AZERPG_PLAYTEST_MODEL     model ID (default: the app's default model,
+//                             or a paid provider's default story model)
 //   AZERPG_PLAYTEST_MAX_OUTPUT  most output tokens per request, as a
 //                             campaign's model settings can set it
 //                             (default: the app's default); raise it for
@@ -41,9 +44,10 @@
 //                             as the campaign's reasoning switch sets it
 //
 // Reasoning: with light, the app's default, OpenRouter is asked for minimal
-// reasoning on story turns and story summaries; with model, the campaign's
-// reasoning switch is on (stored in its prompt settings, as the app stores
-// it) and no reasoning field is sent. Other providers are never asked. The
+// reasoning on story turns and story summaries, and a paid provider for its
+// own lightest form (#508); with model, the campaign's reasoning switch is
+// on (stored in its prompt settings, as the app stores it) and no reasoning
+// field is sent. Free catalog providers are never asked. The
 // estimate and the report state the setting, and Totals counts the turn and
 // summary requests that asked for light reasoning, read from the request
 // bodies. At the fork point, which has no setting, it is reported as
@@ -54,10 +58,12 @@
 // before any narration switches once to the backup and sends the request
 // again there. The switch is the app's own (DirectTurnProvider and
 // ModelRouter.backupOf), with the keys in an in-memory key store:
-//   AZERPG_PLAYTEST_BACKUP_PROVIDER  openrouter or a catalog provider ID;
-//                                    without it there is no backup
+//   AZERPG_PLAYTEST_BACKUP_PROVIDER  openrouter, a paid provider ID or a
+//                                    catalog provider ID; without it there
+//                                    is no backup
 //   AZERPG_PLAYTEST_BACKUP_MODEL     the backup's model (default: the
-//                                    provider's first catalog model)
+//                                    provider's first catalog model, or a
+//                                    paid provider's default model)
 //   AZERPG_PLAYTEST_BACKUP_KEY       the backup's key; needed unless the
 //                                    backup is the main provider, whose
 //                                    key, setup and base URL it then uses
@@ -109,7 +115,9 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart'
         defaultModel,
         defaultTemperature;
 import 'package:azerpg_client/services/inference_client.dart';
+import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
+import 'package:azerpg_client/services/paid_providers.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -319,18 +327,27 @@ class _Recorder extends http.BaseClient {
   /// Each chat request's `messages`, in the order sent.
   final requests = <List<Object?>>[];
 
-  /// Each chat request's `reasoning` field (#481), null when it sent none,
-  /// in the same order as [requests].
+  /// Each chat request's light-reasoning field (#481) in its provider's
+  /// form (#508), null when it sent none, in the same order as [requests].
   final reasoning = <Object?>[];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     if (request is http.Request &&
-        request.url.path.endsWith('/chat/completions')) {
+        (request.url.path.endsWith('/chat/completions') ||
+            request.url.path.endsWith('/messages'))) {
       final body = jsonDecode(request.body);
       if (body is Map && body['messages'] is List) {
-        requests.add(body['messages'] as List<Object?>);
-        reasoning.add(body['reasoning']);
+        requests.add([
+          // Anthropic's system prompt is a body field (#508).
+          if (body['system'] case final String system)
+            {'role': 'system', 'content': system},
+          ...body['messages'] as List<Object?>,
+        ]);
+        reasoning.add(body['reasoning'] ??
+            body['reasoning_effort'] ??
+            body['thinking'] ??
+            body['output_config']);
       }
     }
     return _inner.send(request);
@@ -346,7 +363,11 @@ class _Settings {
       : key = env['AZERPG_PLAYTEST_KEY'] ?? '',
         providerId = _or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'),
         setup = _pairs(env['AZERPG_PLAYTEST_SETUP']),
-        model = _or(env['AZERPG_PLAYTEST_MODEL'], defaultModel),
+        model = _or(
+            env['AZERPG_PLAYTEST_MODEL'],
+            paidProvider(_or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'))
+                    ?.defaultModel ??
+                defaultModel),
         maxOutputTokens =
             int.tryParse(env['AZERPG_PLAYTEST_MAX_OUTPUT']?.trim() ?? '') ??
                 defaultMaxOutputTokens,
@@ -536,8 +557,8 @@ String _reasoningText(String reasoning) {
       ? "$reasoning (the model's own: the campaign's reasoning switch is on, "
           'no reasoning field is sent)'
       : '$reasoning (the app\'s default: OpenRouter is asked for minimal '
-          'reasoning on story turns and story summaries; other providers are '
-          'not asked)';
+          'reasoning, and a paid provider for its lightest form, on story '
+          'turns and story summaries; free catalog providers are not asked)';
 }
 
 /// Listens to [turns]' story summary usage, or null before #475.
@@ -624,7 +645,8 @@ InferenceProvider _provider(ProviderCatalog catalog, String id,
     Map<String, String> setup, String baseUrl, String variable) {
   final provider = id == InferenceProvider.openRouter.id
       ? InferenceProvider.openRouter
-      : _entry(catalog, id, variable).toInferenceProvider(setup: setup);
+      : paidProvider(id)?.provider ??
+          _entry(catalog, id, variable).toInferenceProvider(setup: setup);
   return baseUrl.isEmpty ? provider : provider.withBaseUrl(baseUrl);
 }
 
@@ -921,11 +943,12 @@ void main() {
             ? ''
             : settings.backupProviderId == InferenceProvider.openRouter.id
                 ? defaultModel
-                : _entry(catalog, settings.backupProviderId,
-                        'AZERPG_PLAYTEST_BACKUP_PROVIDER')
-                    .models
-                    .first
-                    .id;
+                : paidProvider(settings.backupProviderId)?.defaultModel ??
+                    _entry(catalog, settings.backupProviderId,
+                            'AZERPG_PLAYTEST_BACKUP_PROVIDER')
+                        .models
+                        .first
+                        .id;
     final branch = await _git(['branch', '--show-current']);
     final commit = await _git(['rev-parse', '--short', 'HEAD']);
     final label = settings.label.isNotEmpty
@@ -972,9 +995,10 @@ void main() {
             settings.backupProviderId, settings.backupSetup);
       }
     }
+    // As AppServices builds them: Anthropic speaks its own API (#508).
     InferenceClient clientFor(InferenceProvider provider, String model) =>
-        InferenceClient(
-          provider: provider,
+        buildInferenceClient(
+          provider,
           readKey: keyStore.keyReaderFor(provider.id),
           httpClient: recorder,
           model: model,
@@ -1006,6 +1030,14 @@ void main() {
                 ? built
                 : built.withBaseUrl(settings.backupBaseUrl),
             entry.models.first.id);
+      },
+      clientForPaid: (paid) {
+        if (paid.id == provider.id) return client;
+        return clientFor(
+            settings.backupBaseUrl.isEmpty
+                ? paid.provider
+                : paid.provider.withBaseUrl(settings.backupBaseUrl),
+            paid.defaultModel);
       },
       campaignSettings: (_) async => null,
       defaultSettings: () async => null,

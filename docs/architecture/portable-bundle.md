@@ -75,8 +75,8 @@ Data that belongs to the device stays there:
 
 - the cached campaign list;
 - conversation history and pending turns (`campaign_history_*`, `campaign_pending_*`);
-- every provider's key (OpenRouter's, the catalog providers' and custom providers'), which is in
-  secure storage, not the database;
+- every provider's key (OpenRouter's, the paid providers', the catalog providers' and custom
+  providers'), which is in secure storage, not the database;
 - diagnostic logs.
 
 An import ignores any other settings a file carries.
@@ -160,6 +160,11 @@ plays it on OpenRouter, where another provider's model ID may not exist.
 Since #448 `model_settings` may also hold a `backup` (`{provider, model}`) for story turns, added
 the same way and left out when there is none. An older app ignores it and plays on the campaign's
 own provider alone.
+
+Since #508 a `provider` (or a task's or the backup's) may be a built-in paid provider:
+`anthropic`, `openai` or `xai`. The bundle carries only the ID, never the key, which stays in the
+device's secure storage. An app before #508 imports such a campaign and, before its first turn,
+says it names a provider AzeRPG does not know (`provider_unknown`).
 
 The importer also reads content from older databases:
 

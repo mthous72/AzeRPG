@@ -90,5 +90,6 @@ ModelRouter testRouter(
     defaultSettings: () async => defaults,
     customProviders: () async => customProviders?.call() ?? const [],
     clientForCustom: services.clientForCustom,
+    clientForPaid: services.clientForPaid,
   );
 }

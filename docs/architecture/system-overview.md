@@ -31,4 +31,8 @@ Persisted payloads carry explicit schema versions: the device database's `schema
 portable bundle's format version ([Portable bundle](portable-bundle.md)).
 
 Users supply their own OpenRouter keys. Keys stay on the device, in Keystore-backed secure storage
-on Android, and are sent only to OpenRouter (ADR-007, ADR-010).
+on Android, and are sent only to OpenRouter (ADR-007, ADR-010). Since ADR-014 each provider has
+its own key, sent only to that provider; besides OpenRouter, the free catalog and custom
+providers, Anthropic, OpenAI and xAI are built in with the player's paid key (ADR-015, #508).
+Requests resolve a campaign's provider in the order OpenRouter, paid provider, custom provider,
+catalog provider; Anthropic is reached through its own Messages API adapter (`AnthropicClient`).
