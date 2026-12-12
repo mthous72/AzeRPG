@@ -425,6 +425,7 @@ class FakeCampaignStore implements CampaignStore {
     String campaignType = 'adventure',
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
+    int? openingUserGreeting,
   }) =>
       throw UnimplementedError();
 

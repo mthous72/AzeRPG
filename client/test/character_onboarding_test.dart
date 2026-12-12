@@ -35,6 +35,7 @@ class _CreationStore extends FakeCharacterStore {
     String campaignType = 'adventure',
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
+    int? openingUserGreeting,
   }) async {
     expect(userCharacterId, 'player-id');
     expect(primaryNpcId, 'npc-id');
