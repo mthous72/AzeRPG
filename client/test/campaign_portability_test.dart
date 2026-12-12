@@ -292,6 +292,38 @@ void main() {
           content['settings'], {defaultCampaignPromptSettingsKey: _settings});
     });
 
+    test('leaves out failed story summary attempts (#500)', () async {
+      await seedEngineState(phone, 'c1');
+      final store = EngineStateStore(phone);
+      const attempts =
+          StorySummaryAttempts(failures: 2, lastAttemptSequence: 2);
+      await store.saveStorySummaryAttempts('c1', attempts);
+
+      Map<String, dynamic> engineState(Uint8List bytes) =>
+          ((contentOf(bytes)['campaigns'] as List).single
+              as Map)['engine_state'] as Map<String, dynamic>;
+      final summary =
+          (engineState(await exportPhone())['story_summaries'] as List).single
+              as Map;
+      expect(summary.keys, isNot(contains('failures')));
+      expect(summary.keys, isNot(contains('last_attempt_sequence')));
+      expect(summary['summary'], 'Mara followed the lights for 2 turns.');
+
+      // A campaign with failed attempts and no summary exports none, and
+      // the file imports.
+      await phone.applyChanges(LocalChanges(deletedRows: [
+        (
+          table: EngineTables.storySummaries,
+          id: EngineStateStore.storySummaryId('c1')
+        ),
+      ]));
+      await store.saveStorySummaryAttempts('c1', attempts);
+      final bytes = await exportPhone();
+      expect(engineState(bytes)['story_summaries'], isEmpty);
+      await importTo(desktop, bytes);
+      expect(desktop.tables[EngineTables.storySummaries], isNull);
+    });
+
     test('leaves out private and device-only data', () async {
       final text = utf8.decode(await exportPhone());
 

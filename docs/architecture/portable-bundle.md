@@ -135,7 +135,10 @@ story summary row must belong to the campaign, have the ID `<campaign>:story-sum
 summary that is not empty, and name a turn the file has: `through_sequence` from 1 to the number of
 turns, and `through_turn_id` that turn's ID. A file with more than one is refused. A new copy
 renames the row and its turn ID with the rest; a merge that adds turns takes the file's summary,
-and keeps the device's when the file has none.
+and keeps the device's when the file has none. The failed summary attempts a device keeps (#500,
+`failures` and `last_attempt_sequence`) are not exported: the row carries the summary only, and a
+campaign with failed attempts but no summary exports none. An imported campaign starts with no
+failed attempts.
 A campaign's `play_style`, when present, must be `rules` or `narrative`; one with none is played
 with rules. It was added without a new format version: a build from before play styles imports a
 Narrative campaign and plays it with rules, and loses nothing it stores.

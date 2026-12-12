@@ -38,6 +38,29 @@ const storySummaryOutputTokens = 1500;
 /// The temperature of a summary request.
 const storySummaryTemperature = 0.3;
 
+/// The most turns a summary waits after failed attempts (#500).
+const storySummaryMaxRetryWait = 8;
+
+/// How many turns after a failed attempt the next one waits, after
+/// [failures] failed attempts in a row: none for 0, then 1, 2, 4 and 8
+/// turns, at most [storySummaryMaxRetryWait].
+int storySummaryRetryWait(int failures) {
+  if (failures <= 0) return 0;
+  if (failures > 4) return storySummaryMaxRetryWait;
+  return min(1 << (failures - 1), storySummaryMaxRetryWait);
+}
+
+/// Whether a due summary still waits: after [failures] failed attempts in
+/// a row, the last made when the latest turn's stored sequence was
+/// [lastAttemptSequence], and the latest turn is now at [latestSequence].
+bool storySummaryWaiting({
+  required int failures,
+  required int lastAttemptSequence,
+  required int latestSequence,
+}) =>
+    failures > 0 &&
+    latestSequence - lastAttemptSequence < storySummaryRetryWait(failures);
+
 final _ellipsis = String.fromCharCode(0x2026);
 
 /// The saved summary the history uses: its text and the ID of the last

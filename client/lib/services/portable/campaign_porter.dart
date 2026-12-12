@@ -4,6 +4,7 @@ import '../campaign_prompt_settings.dart';
 import '../custom_providers.dart';
 import '../engine_campaign.dart';
 import '../ids.dart';
+import '../engine_state_store.dart';
 import '../local_database_api.dart';
 import 'campaign_bundle.dart';
 
@@ -215,7 +216,12 @@ class CampaignPorter {
           EngineTables.journalEntries, (a, b) => byKey('created_at', a, b)),
       campaignFacts: await rows(EngineTables.campaignFacts, _compareIds),
       locations: await rows(EngineTables.locations, _compareIds),
-      storySummaries: await rows(EngineTables.storySummaries, _compareIds),
+      // The summary only: failed attempts (#500) stay on this device.
+      storySummaries: [
+        for (final row in await rows(EngineTables.storySummaries, _compareIds))
+          if (EngineStateStore.bundledStorySummary(row) case final summary?)
+            summary,
+      ],
     );
   }
 

@@ -84,7 +84,7 @@
 // wait, and reports the summary requests and their cost apart in Totals. A
 // dry run against the fake server gets turn JSON for the summary requests,
 // which holds no summary: nothing is saved and the request is sent again
-// after each later turn.
+// after 1, 2, 4, then 8 turns (#500; before #500, after every later turn).
 //
 // The run includes pinning (#487), chosen by the model: the contract lets
 // it pin a fact with "pinned": true, and a memory proposed with an

@@ -643,6 +643,91 @@ void main() {
         expect(await state.storySummary(campaignId), isNull);
       });
 
+      group('failed story summary attempts (#500)', () {
+        const three = StorySummaryAttempts(failures: 3, lastAttemptSequence: 4);
+        Future<void> summarize(int through) => state.saveStorySummary(
+            campaignId,
+            StoredStorySummary(
+                summary: 'Through $through.',
+                throughSequence: through,
+                throughTurnId: 't$through'));
+
+        test('are kept without a summary, which stays none', () async {
+          expect((await state.storySummaryAttempts(campaignId)).failures, 0);
+          await state.saveStorySummaryAttempts(campaignId, three);
+
+          final attempts =
+              await EngineStateStore(database).storySummaryAttempts(campaignId);
+          expect(attempts.failures, 3);
+          expect(attempts.lastAttemptSequence, 4);
+          expect(await state.storySummary(campaignId), isNull);
+          expect((await state.storySummaryAttempts(otherCampaign)).failures, 0);
+        });
+
+        test('are kept with a summary, and a saved summary clears them',
+            () async {
+          await summarize(2);
+          await state.saveStorySummaryAttempts(campaignId, three);
+          expect((await state.storySummary(campaignId))?.summary, 'Through 2.');
+          expect((await state.storySummaryAttempts(campaignId)).failures, 3);
+
+          await summarize(3);
+          expect((await state.storySummaryAttempts(campaignId)).failures, 0);
+        });
+
+        test('follow a restore with the summary', () async {
+          for (var n = 1; n <= 4; n++) {
+            await play(n);
+          }
+          await summarize(2);
+          await state.saveStorySummaryAttempts(campaignId, three);
+          await restoreTo(3);
+          expect((await state.storySummaryAttempts(campaignId)).failures, 3,
+              reason: 'kept with the kept summary');
+          await restoreTo(1);
+          expect((await state.storySummaryAttempts(campaignId)).failures, 0,
+              reason: 'dropped with the summary');
+        });
+
+        test('without a summary, a restore before the last drops them',
+            () async {
+          for (var n = 1; n <= 4; n++) {
+            await play(n);
+          }
+          await state.saveStorySummaryAttempts(campaignId,
+              const StorySummaryAttempts(failures: 2, lastAttemptSequence: 3));
+          await restoreTo(3);
+          expect((await state.storySummaryAttempts(campaignId)).failures, 2);
+          await restoreTo(2);
+          expect((await state.storySummaryAttempts(campaignId)).failures, 0);
+        });
+
+        test('are left out of the summary a bundle carries', () {
+          final row = {
+            ...EngineStateStore.storySummaryRow(
+                    campaignId,
+                    const StoredStorySummary(
+                        summary: 'S', throughSequence: 1, throughTurnId: 't1'))
+                .payload,
+            'failures': 2,
+            'last_attempt_sequence': 5,
+          };
+          expect(
+              EngineStateStore.bundledStorySummary(row),
+              EngineStateStore.storySummaryRow(
+                      campaignId,
+                      const StoredStorySummary(
+                          summary: 'S',
+                          throughSequence: 1,
+                          throughTurnId: 't1'))
+                  .payload);
+          expect(
+              EngineStateStore.bundledStorySummary(
+                  {...row, 'summary': '', 'through_sequence': 0}),
+              isNull);
+        });
+      });
+
       test('replacing a campaign deletes its engine state', () async {
         await state.saveLocation(campaignId, place(1, 'Gone'));
         await state.saveCampaignFact(memoryOf('Gone.'));

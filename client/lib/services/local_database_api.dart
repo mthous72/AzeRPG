@@ -100,7 +100,9 @@ abstract final class EngineTables {
   /// One row per campaign: `{id, campaign_id, summary, through_sequence,
   /// through_turn_id}`; `id` is `<campaign>:story-summary` (#475). The
   /// summary covers the turns up to the one at `through_sequence`, whose
-  /// ID is `through_turn_id`.
+  /// ID is `through_turn_id`. After failed attempts it also keeps
+  /// `failures` and `last_attempt_sequence` (#500); with no summary yet the
+  /// row has an empty `summary` and `through_sequence` 0.
   static const storySummaries = 'story_summaries';
 
   static const all = [

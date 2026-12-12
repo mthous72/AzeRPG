@@ -65,8 +65,8 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// from the turn, so it never delays the narration or the turn's end and is
 /// not under the turn's silence timeout. At most one runs per campaign. A
 /// failed or unreadable reply saves nothing and is never shown; the summary
-/// is still due after the next turn, and asked for again then. What each
-/// request used is reported on [storySummaryUsage], and each is logged as a
+/// stays due, and is asked for again after 1, 2, 4, then 8 turns (#500): a
+/// saved one resets the wait. What each request used is reported on [storySummaryUsage], and each is logged as a
 /// `story_summary` event.
 class DirectTurnProvider implements TurnProvider {
   /// [models] picks each campaign's provider and model (#446). Without it,
@@ -399,7 +399,10 @@ class DirectTurnProvider implements TurnProvider {
                 lightReasoning: lightReasoning,
               ),
               storySummaryTimeLimit));
-      if (result.outcome == StorySummaryOutcome.notDue) return;
+      if (result.outcome
+          case StorySummaryOutcome.notDue || StorySummaryOutcome.waiting) {
+        return;
+      }
       final error = result.error;
       // Counts and fixed words only: never the summary or the turns.
       _logger.event(
@@ -419,12 +422,14 @@ class DirectTurnProvider implements TurnProvider {
           'http_status': error is InferenceException ? error.httpStatus : null,
           'turns_summarized': result.request?.turns,
           'through_sequence': result.request?.throughSequence,
+          // Failed attempts in a row after this one (#500).
+          'failures': result.failures,
           'duration_ms': stopwatch.elapsedMilliseconds,
         },
         level: result.outcome == StorySummaryOutcome.saved ? 'info' : 'warning',
       );
     } catch (_) {
-      // Nothing escapes: the summary is due again after the next turn.
+      // Nothing escapes: the summary is asked for again when it is due.
     }
   }
 
