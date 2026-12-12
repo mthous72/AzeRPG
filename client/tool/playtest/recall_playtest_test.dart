@@ -25,6 +25,10 @@
 //   AZERPG_PLAYTEST_SETUP     field=value;field=value for a catalog
 //                             provider's setup fields
 //   AZERPG_PLAYTEST_MODEL     model ID (default: the app's default model)
+//   AZERPG_PLAYTEST_MAX_OUTPUT  most output tokens per request, as a
+//                             campaign's model settings can set it
+//                             (default: the app's default); raise it for
+//                             reasoning models
 //   AZERPG_PLAYTEST_CONFIRM   yes to spend; otherwise print the estimate
 //                             and skip
 //   AZERPG_PLAYTEST_LABEL     label in the report name (default: the
@@ -326,6 +330,9 @@ class _Settings {
         providerId = _or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'),
         setup = _pairs(env['AZERPG_PLAYTEST_SETUP']),
         model = _or(env['AZERPG_PLAYTEST_MODEL'], defaultModel),
+        maxOutputTokens =
+            int.tryParse(env['AZERPG_PLAYTEST_MAX_OUTPUT']?.trim() ?? '') ??
+                defaultMaxOutputTokens,
         confirmed = env['AZERPG_PLAYTEST_CONFIRM'] == 'yes',
         label = env['AZERPG_PLAYTEST_LABEL']?.trim() ?? '',
         out = _or(env['AZERPG_PLAYTEST_OUT'], '../thoughts/shared/playtests'),
@@ -351,6 +358,9 @@ class _Settings {
   final String providerId;
   final Map<String, String> setup;
   final String model;
+
+  /// The most output tokens per request.
+  final int maxOutputTokens;
   final bool confirmed;
   final String label;
   final String out;
@@ -905,7 +915,7 @@ void main() {
           httpClient: recorder,
           model: model,
           temperature: defaultTemperature,
-          maxOutputTokens: defaultMaxOutputTokens,
+          maxOutputTokens: settings.maxOutputTokens,
         );
     final client = clientFor(provider, settings.model);
     // The app's backup resolution (#448), with clients built as
@@ -1101,7 +1111,7 @@ void main() {
           '| Backup | ${backupProvider == null ? 'none' : '${backupProvider.name} (${backupProvider.id}), $backupModel'
               '${settings.backupOnMain || settings.backupBaseUrl.isEmpty ? '' : ', base URL overridden'}'} |')
       ..writeln('| Temperature | $defaultTemperature |')
-      ..writeln('| Max output | $defaultMaxOutputTokens |')
+      ..writeln('| Max output | ${settings.maxOutputTokens} |')
       ..writeln('| Turns played | opening and $turnsPlayed of '
           '$_turnsBeforeQuestions, $asked of ${_details.length} questions |')
       ..writeln('| Status | ${stopped == null ? 'complete' : 'incomplete'} |');

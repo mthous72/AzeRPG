@@ -106,6 +106,7 @@ and the pre-push hook never run it. It runs only by explicit path, and skips wit
 | `AZERPG_PLAYTEST_PROVIDER` | `openrouter`, or a provider ID from `assets/providers/free-providers.json` | `openrouter` |
 | `AZERPG_PLAYTEST_SETUP` | `field=value;field=value` for a catalog provider's setup fields | empty |
 | `AZERPG_PLAYTEST_MODEL` | model ID | the app's default model |
+| `AZERPG_PLAYTEST_MAX_OUTPUT` | most output tokens per request, as a campaign's model settings can set it; raise it for reasoning models (every OpenRouter `:free` model reasons) | the app's default (2048) |
 | `AZERPG_PLAYTEST_CONFIRM` | `yes` to spend; otherwise print the estimate and skip | none |
 | `AZERPG_PLAYTEST_LABEL` | label in the report name | the branch, or `detached-<short sha>` |
 | `AZERPG_PLAYTEST_OUT` | report folder | `../thoughts/shared/playtests` (from `client/`) |
