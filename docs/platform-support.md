@@ -53,7 +53,8 @@ Older turns reach the prompt through a story summary (#475) in direct mode: afte
 saved, once 10 or more turns older than the latest 8 are not covered by one, the story model is
 asked in the background for a summary of them, extending the one before. It never delays the
 turn, its cost is counted in the session cost, and a failure is not shown: it is asked for again
-after the next turn. It uses the campaign's reasoning setting as story turns do (#481, #499): on
+after the next turn, then, while it keeps failing, after 2, 4 and at most 8 turns (#500); a saved
+summary resets the wait, which is kept with the summary across restarts and restores. It uses the campaign's reasoning setting as story turns do (#481, #499): on
 OpenRouter a model that reasons first is asked to reason as little as it can, unless the campaign
 lets it reason as it likes. A summary cut off at the output limit is not saved.
 The next prompt's story so far starts with it. The summary is kept on the

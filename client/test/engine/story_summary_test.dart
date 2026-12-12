@@ -264,4 +264,29 @@ void main() {
       expect(history.recap.length, lessThanOrEqualTo(400));
     });
   });
+
+  group('the wait after failed attempts (#500)', () {
+    test('is 1, 2, 4, then 8 turns, and none before a failure', () {
+      expect([for (var n = 0; n <= 7; n++) storySummaryRetryWait(n)],
+          [0, 1, 2, 4, 8, 8, 8, 8]);
+      expect(storySummaryRetryWait(1000), storySummaryMaxRetryWait);
+    });
+
+    test('holds a due summary until enough turns have passed', () {
+      bool waiting(int failures, int latest) => storySummaryWaiting(
+          failures: failures, lastAttemptSequence: 20, latestSequence: latest);
+
+      expect(waiting(0, 20), isFalse, reason: 'no failure');
+      expect(waiting(1, 20), isTrue, reason: 'the same turn');
+      expect(waiting(1, 21), isFalse);
+      expect(waiting(2, 21), isTrue);
+      expect(waiting(2, 22), isFalse);
+      expect(waiting(3, 23), isTrue);
+      expect(waiting(3, 24), isFalse);
+      expect(waiting(4, 27), isTrue);
+      expect(waiting(4, 28), isFalse);
+      expect(waiting(9, 27), isTrue);
+      expect(waiting(9, 28), isFalse);
+    });
+  });
 }

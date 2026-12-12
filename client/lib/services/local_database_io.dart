@@ -550,11 +550,14 @@ class LocalDatabase implements LocalDatabaseApi {
       await txn
           .delete('recaps', where: 'campaign_id = ?', whereArgs: [campaignId]);
       // A summary that covers removed turns is dropped; an earlier one is
-      // kept.
+      // kept, with its failed attempts (#500). A row that keeps only failed
+      // attempts is dropped when the last was made after the kept turns.
       await txn.delete(EngineTables.storySummaries,
           where: "campaign_id = ? AND "
-              "json_extract(payload, '\$.through_sequence') > ?",
-          whereArgs: [campaignId, sequence]);
+              "(json_extract(payload, '\$.through_sequence') > ? OR "
+              "(json_extract(payload, '\$.summary') = '' AND "
+              "json_extract(payload, '\$.last_attempt_sequence') > ?))",
+          whereArgs: [campaignId, sequence, sequence]);
       await txn.delete(EngineTables.journalEntries,
           where: "campaign_id = ? AND json_extract(payload, '\$.turn_id') "
               'NOT IN (SELECT id FROM turns WHERE campaign_id = ?)',

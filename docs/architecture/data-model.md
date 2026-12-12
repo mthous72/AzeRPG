@@ -40,7 +40,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `journal_entries` | journal entry, which names its turn | v4 |
 | `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}`, and from v8 its pin state when it has one: `pinned` and `pinned_at` when pinned, `player_unpinned` when the player unpinned it (#487) | v5 |
 | `locations` | place: `{id, campaign_id, location}` (see [Locations](#locations)) | v6 |
-| `story_summaries` | campaign: its story summary (#475), `{id, campaign_id, summary, through_sequence, through_turn_id}`, whose `id` is `<campaign>:story-summary`; the summary covers the turns up to the one at `through_sequence`, whose ID is `through_turn_id` | v7 |
+| `story_summaries` | campaign: its story summary (#475), `{id, campaign_id, summary, through_sequence, through_turn_id}`, whose `id` is `<campaign>:story-summary`; the summary covers the turns up to the one at `through_sequence`, whose ID is `through_turn_id`. After failed attempts it also has `failures` and `last_attempt_sequence` (#500; no schema change); a campaign with failed attempts and no summary has a row with an empty `summary`, `through_sequence` 0 and `through_turn_id` `""`, which the prompt ignores | v7 |
 
 The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `MechanicalState`,
 `JournalEntry`). `EngineStateStore` (`client/lib/services/engine_state_store.dart`) writes them and
@@ -102,7 +102,9 @@ table. A hand edit (#351) takes the places it removes, or makes the player's, ou
 snapshot of the campaign, so no restore undoes it.
 
 A snapshot does not keep the story summary. A restore keeps it when its `through_sequence` is at
-or before the restore point and deletes it otherwise; the next due turn writes a new one. The
+or before the restore point and deletes it otherwise; the next due turn writes a new one. Its
+failed attempts (#500) are kept or deleted with it; a row with failed attempts and no summary is
+deleted when its `last_attempt_sequence` is after the restore point. The
 prompt also ignores a summary whose `through_turn_id` is not among the campaign's turns.
 Deleting or replacing a campaign clears it with the other engine tables. Migrating from v6 adds
 the empty `story_summaries` table and changes no existing row.

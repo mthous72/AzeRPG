@@ -177,9 +177,10 @@ One for each story summary request (#475), however it ended. In direct mode, aft
 | `category` | For `failed`: the provider error's code (as in `turn_stream`), `story_summary_timeout` (over the 2-minute limit), or `client_unexpected` |
 | `http_status` | The provider's HTTP status, when there was one |
 | `turns_summarized`, `through_sequence` | How many turns the request covered anew, and the stored sequence of the last |
+| `failures` | Failed attempts in a row after this one (#500): `0` for `saved`, the count so far for `stale`, and one more for `failed` or `unreadable` |
 | `duration_ms` | How long the request took |
 
-The level is `info` for `saved`, `warning` otherwise. A summary that was not saved is still due, so the next turn sends it again; repeated `failed` events after consecutive turns mean the model or provider keeps failing it. The player is never shown the failure.
+The level is `info` for `saved`, `warning` otherwise. A summary that was not saved is still due, and is sent again after 1, 2, 4, then at most 8 turns while it keeps failing (#500); a turn that waits logs no event. Events with a rising `failures` mean the model or provider keeps failing it. The player is never shown the failure.
 
 ## `outline_generated`
 

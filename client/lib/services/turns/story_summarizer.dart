@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../engine/engine.dart';
 import '../engine_state_store.dart';
 import 'device_turn_engine.dart';
@@ -29,6 +31,10 @@ enum StorySummaryOutcome {
   /// No summary was due: nothing was sent.
   notDue,
 
+  /// A summary was due, but failed attempts before it make it wait (#500,
+  /// see `storySummaryWaiting`): nothing was sent.
+  waiting,
+
   /// The new summary was saved.
   saved,
 
@@ -44,12 +50,15 @@ enum StorySummaryOutcome {
 }
 
 /// What [StorySummarizer.update] did: its [outcome], the [request] it sent
-/// (null for [StorySummaryOutcome.notDue], or when it failed before one was
-/// made) and the [error] it failed with.
+/// (null for [StorySummaryOutcome.notDue] and [StorySummaryOutcome.waiting],
+/// or when it failed before one was made), the [error] it failed with, and
+/// the campaign's failed attempts in a row after it (#500): 0 once a summary
+/// is saved.
 typedef StorySummaryResult = ({
   StorySummaryOutcome outcome,
   StorySummaryRequest? request,
   Object? error,
+  int failures,
 });
 
 /// Brings a campaign's story summary up to date when one is due (#475).
@@ -58,6 +67,10 @@ typedef StorySummaryResult = ({
 /// at least `storySummaryInterval` at a time (see `storySummaryBatch`).
 /// Each request sends the saved summary and the turns since; the reply
 /// replaces the saved summary.
+///
+/// A failed or unreadable attempt is counted with the summary (#500), and
+/// the next waits 1, 2, 4, then 8 turns (see `storySummaryRetryWait`); a
+/// saved summary resets the count. A stale one counts as nothing.
 class StorySummarizer {
   StorySummarizer(this._store, {this.env = const EngineEnv()});
 
@@ -73,6 +86,31 @@ class StorySummarizer {
       {required Future<String> Function(StorySummaryRequest request)
           complete}) async {
     StorySummaryRequest? request;
+    var attempts = StorySummaryAttempts.none;
+    int? latestSequence;
+    // Counts a failed or unreadable attempt; a failure to keep the count
+    // does not change the outcome.
+    Future<StorySummaryResult> failure(StorySummaryOutcome outcome,
+        [Object? error]) async {
+      final failures = attempts.failures + 1;
+      if (latestSequence case final sequence?) {
+        try {
+          await _store.engineState.saveStorySummaryAttempts(
+              campaign.id,
+              StorySummaryAttempts(
+                  failures: failures, lastAttemptSequence: sequence));
+        } catch (_) {
+          // The next due turn then tries again.
+        }
+      }
+      return (
+        outcome: outcome,
+        request: request,
+        error: error,
+        failures: failures,
+      );
+    }
+
     try {
       final engine = DeviceTurnEngine(_store, env: env);
       final rows = await _store.listTurns(campaign.id);
@@ -87,11 +125,26 @@ class StorySummarizer {
           : null;
       final batch =
           storySummaryBatch(history, coveredThroughId: previous?.throughTurnId);
+      attempts = await _store.engineState.storySummaryAttempts(campaign.id);
       if (batch == null) {
         return (
           outcome: StorySummaryOutcome.notDue,
           request: null,
-          error: null
+          error: null,
+          failures: attempts.failures,
+        );
+      }
+      final latest = sequences.values.fold(0, max);
+      latestSequence = latest;
+      if (storySummaryWaiting(
+          failures: attempts.failures,
+          lastAttemptSequence: attempts.lastAttemptSequence,
+          latestSequence: latest)) {
+        return (
+          outcome: StorySummaryOutcome.waiting,
+          request: null,
+          error: null,
+          failures: attempts.failures,
         );
       }
       final last = batch.last;
@@ -117,24 +170,19 @@ class StorySummarizer {
         turns: batch.length,
       );
       final text = readStorySummary(await complete(request));
-      if (text == null) {
-        return (
-          outcome: StorySummaryOutcome.unreadable,
-          request: request,
-          error: null
-        );
-      }
+      if (text == null) return await failure(StorySummaryOutcome.unreadable);
       // The turns may have changed while the request ran.
       final now = _sequences(await _store.listTurns(campaign.id));
-      final latest = await _store.engineState.storySummary(campaign.id);
+      final saved = await _store.engineState.storySummary(campaign.id);
       if (now[last.id] != throughSequence ||
-          (latest != null &&
-              now[latest.throughTurnId] == latest.throughSequence &&
-              latest.throughSequence >= throughSequence)) {
+          (saved != null &&
+              now[saved.throughTurnId] == saved.throughSequence &&
+              saved.throughSequence >= throughSequence)) {
         return (
           outcome: StorySummaryOutcome.stale,
           request: request,
-          error: null
+          error: null,
+          failures: attempts.failures,
         );
       }
       await _store.engineState.saveStorySummary(
@@ -143,17 +191,15 @@ class StorySummarizer {
               summary: text,
               throughSequence: throughSequence,
               throughTurnId: last.id));
+      // Saved without failed attempts: the count starts again.
       return (
         outcome: StorySummaryOutcome.saved,
         request: request,
-        error: null
+        error: null,
+        failures: 0,
       );
     } catch (error) {
-      return (
-        outcome: StorySummaryOutcome.failed,
-        request: request,
-        error: error
-      );
+      return await failure(StorySummaryOutcome.failed, error);
     }
   }
 

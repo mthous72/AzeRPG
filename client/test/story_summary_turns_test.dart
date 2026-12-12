@@ -1,6 +1,7 @@
 // The story summary of a long campaign (#475): requested after a direct
 // turn is saved, apart from the turn, saved for the next prompt, retried
-// after a failure, counted in the session cost and logged.
+// after a failure with a growing wait (#500), counted in the session cost
+// and logged.
 import 'dart:async';
 import 'dart:convert';
 
@@ -278,6 +279,7 @@ void main() {
         allOf(
           containsPair('outcome', 'failed'),
           containsPair('http_status', 500),
+          containsPair('failures', 1),
         ));
     expect(summaryEvents().single['category'], isNotNull);
     expect(records.last.level, 'warning');
@@ -289,6 +291,56 @@ void main() {
     expect(summaryRequests(), hasLength(2));
     expect((await stored())?.throughSequence, 11);
     expect(summaryEvents().last['outcome'], 'saved');
+  });
+
+  test('failed summaries wait 1, 2, 4, then 8 turns; a saved one resets',
+      () async {
+    await seed(17);
+    summaryReply = () async => http.StreamedResponse(
+        Stream.value(utf8.encode('{"error":"down"}')), 500);
+    var provider = direct();
+
+    /// Plays turns until [last], and gives the turns after which a summary
+    /// was asked for (the 1st played turn is turn 18).
+    final asked = <int>[];
+    var played = 17;
+    Future<void> playTo(int last) async {
+      while (played < last) {
+        final before = summaryRequests().length;
+        await play(provider, 'Action ${++played}');
+        await provider.summariesSettled();
+        if (summaryRequests().length > before) asked.add(played);
+      }
+    }
+
+    await playTo(27);
+    // A restart: a new provider reads the failures from the summary's row.
+    provider = direct();
+    await playTo(41);
+    expect(asked, [18, 19, 21, 25, 33, 41]);
+    expect([for (final event in summaryEvents()) event['failures']],
+        [1, 2, 3, 4, 5, 6]);
+    expect(await stored(), isNull);
+
+    summaryReply = () async => _reply(_summary);
+    await playTo(49);
+    expect(asked.last, 49);
+    expect(summaryEvents().last,
+        allOf(containsPair('outcome', 'saved'), containsPair('failures', 0)));
+    final through = (await stored())!.throughSequence;
+
+    // Failing again starts from a wait of 1 turn.
+    summaryReply = () async => _reply(jsonEncode({'narration': 'Rain.'}));
+    asked.clear();
+    while (asked.isEmpty && played < 80) {
+      await playTo(played + 1);
+    }
+    await playTo(played + 1);
+    expect(asked, [asked.first, asked.first + 1]);
+    expect([for (final event in summaryEvents().skip(7)) event['failures']],
+        [1, 2]);
+    expect(summaryEvents().last['outcome'], 'unreadable');
+    expect((await stored())?.throughSequence, through, reason: 'kept');
   });
 
   test('a reply in the turn format holds no summary', () async {
