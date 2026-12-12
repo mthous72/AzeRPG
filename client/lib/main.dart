@@ -20,6 +20,7 @@ import 'services/local_database.dart';
 import 'services/model_router.dart';
 import 'services/provider_catalog.dart';
 import 'services/providers_controller.dart';
+import 'services/settings/director_mode_store.dart';
 import 'services/provider_mode.dart';
 import 'theme/book_transitions.dart';
 import 'theme/closed_books.dart';
@@ -299,6 +300,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         providers: services.directModels,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
+        directorMode: DirectorModeStore(services.database),
         playOpening: true,
         advancedFeatures: services.advancedFeatures.isOn,
       ),

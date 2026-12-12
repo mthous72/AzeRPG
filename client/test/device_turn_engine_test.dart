@@ -53,6 +53,10 @@ class Played {
   final narration = <String>[];
   final outcomes = <String>[];
   final usage = <TurnUsage>[];
+  final prompts = <TurnPrompt>[];
+
+  /// Every event in order, to check where the prompt came.
+  final events = <TurnEvent>[];
   final trace = TurnTrace('r');
 }
 
@@ -107,6 +111,7 @@ void main() {
         playerInput: input,
         turnId: turnId,
         opening: opening)) {
+      played.events.add(event);
       switch (event) {
         case TurnNarration(:final text):
           played.narration.add(text);
@@ -114,6 +119,8 @@ void main() {
           played.outcomes.add(summary);
         case final TurnUsage usage:
           played.usage.add(usage);
+        case TurnPromptSent(:final prompt):
+          played.prompts.add(prompt);
       }
     }
     return played;
@@ -169,6 +176,67 @@ void main() {
       expect(first.usage, hasLength(1));
       expect(again.usage, isEmpty);
       expect(requests, hasLength(1));
+    });
+  });
+
+  group('the prompt a turn sent (#471)', () {
+    List<Object?> asJson(TurnPrompt prompt) => jsonDecode(jsonEncode([
+          for (final message in prompt.messages) message.toJson(),
+        ])) as List<Object?>;
+
+    test('a player turn reports its prompt once, before the narration',
+        () async {
+      final played =
+          await play(direct([reply('The gate opens.')]), 'open the gate');
+
+      expect(played.prompts, hasLength(1));
+      final at = played.events.indexWhere((event) => event is TurnPromptSent);
+      final narrated =
+          played.events.indexWhere((event) => event is TurnNarration);
+      expect(at, lessThan(narrated));
+      expect(asJson(played.prompts.single), requests.last['messages']);
+      expect(played.prompts.single.messages.last.content,
+          'Player action: open the gate');
+    });
+
+    test('a generated opening reports its prompt', () async {
+      final played = await play(direct([reply('Rain lashes the quay.')]), '',
+          turnId: 'o1', opening: true);
+
+      expect(played.prompts, hasLength(1));
+      expect(played.prompts.single.messages.last.content,
+          openingInstruction(userName: 'Ari', npcName: 'Edrin'));
+      expect(asJson(played.prompts.single), requests.single['messages']);
+    });
+
+    test('a card greeting and a replayed turn report none', () async {
+      await database.put('characters', npcId, {
+        'id': npcId,
+        'name': 'Edrin',
+        'role': 'npc',
+        'description': 'The harbor master.',
+        'extensions': {'first_mes': 'Hello {{user}}.'},
+      });
+      final provider = direct([reply('The gate opens.')]);
+
+      final greeted = await play(provider, '', turnId: 'o1', opening: true);
+      await play(provider, 'open the gate', turnId: 't1');
+      final replayed = await play(provider, 'open the gate', turnId: 't1');
+
+      expect(greeted.prompts, isEmpty);
+      expect(replayed.trace.replayed, isTrue);
+      expect(replayed.prompts, isEmpty);
+    });
+
+    test('with checks, the story prompt is reported, not the check request',
+        () async {
+      final played = await play(
+          direct(['{"check": null}', reply('You wait.')], checks: true),
+          'wait');
+
+      expect(requests, hasLength(2));
+      expect(played.prompts, hasLength(1));
+      expect(asJson(played.prompts.single), requests[1]['messages']);
     });
   });
 

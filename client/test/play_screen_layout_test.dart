@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:azerpg_client/screens/campaign_cast_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/journal_page.dart';
+import 'package:azerpg_client/screens/last_prompt_page.dart';
 import 'package:azerpg_client/screens/map_page.dart';
 import 'package:azerpg_client/screens/npc_state_page.dart';
 import 'package:azerpg_client/screens/outline_review_page.dart';
@@ -27,6 +28,7 @@ import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
+import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/current_scene.dart';
@@ -48,6 +50,7 @@ const _labels = [
   'Play style',
   'Content limits',
   'Model',
+  'Last prompt',
   'Recap',
   'Journal',
   'Places',
@@ -130,8 +133,9 @@ void main() {
       expect(find.byKey(const Key('campaign-model')), findsNothing);
     });
 
-    testWidgets('disables the menu items but not Recap while a turn plays',
-        (tester) async {
+    testWidgets(
+        'disables the menu items but not Recap or Last prompt while a turn '
+        'plays', (tester) async {
       final provider = _Provider(recap: 'Recap: So far.', hang: true);
       await _pumpPlay(tester, size: _phones.first, provider: provider);
       await tester.enterText(find.byType(TextField), 'open the door');
@@ -140,6 +144,7 @@ void main() {
 
       await _openMore(tester);
       for (final label in _menuLabels) {
+        if (label == 'Last prompt') continue;
         expect(
             tester
                 .widget<MenuItemButton>(
@@ -153,6 +158,13 @@ void main() {
               .widget<IconButton>(find.byKey(const Key('open-recap')))
               .onPressed,
           isNotNull);
+      expect(
+          tester
+              .widget<MenuItemButton>(
+                  find.widgetWithText(MenuItemButton, 'Last prompt'))
+              .onPressed,
+          isNotNull,
+          reason: 'it only reads what the play screen holds (#471)');
       await provider.never.close();
       await tester.pumpAndSettle();
     });
@@ -486,6 +498,7 @@ Finder _target(String label) => switch (label) {
       'Play style' => find.byKey(const Key('play-style-save')),
       'Content limits' => find.byKey(const Key('content-limits-save')),
       'Model' => find.byType(CampaignModelDialog),
+      'Last prompt' => find.byType(LastPromptPage),
       'Recap' => find.byKey(const Key('recap')),
       'Journal' => find.byType(JournalPage),
       'Places' => find.byType(PlacesPage),
@@ -642,6 +655,7 @@ Future<void> _pumpPlay(WidgetTester tester,
       contentLimits: ContentLimitsService(db),
       modelSettings: modelSettings ? CampaignModelSettingsService(db) : null,
       textSize: StoryTextSizeStore(db),
+      directorMode: DirectorModeStore(db),
       keyStore: keyStore,
       advancedFeatures: advancedFeatures,
     ),

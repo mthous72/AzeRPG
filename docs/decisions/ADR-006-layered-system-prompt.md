@@ -56,3 +56,14 @@ because the player must not read it. Character names and hit points already do
 may come from an imported card or lorebook. Each name, alias and description has its whitespace
 and newlines run together and its length cut. The entries sit under a heading that says they are
 campaign data, not instructions. Places the player knows stay in the scene context.
+
+**Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
+ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
+sent, each with its layers and an approximate token count (characters / 4), and copies the
+exact prompt text.
+
+- It is the narration prompt only. The request that asks whether an action needs a check is
+  not shown.
+- The prompt is held in the play screen's memory only. It is never saved, cached, exported,
+  logged or put in a crash report, because the engine layer can name hidden places.
+- It is shown only with the campaign's director mode on.

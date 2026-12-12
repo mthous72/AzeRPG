@@ -1,0 +1,149 @@
+// The long fixture campaign's next prompt against its baseline (#471, epic
+// #476). To record a change on purpose, rewrite the baseline and commit the
+// diff with the PR:
+//
+//   UPDATE_LONG_CAMPAIGN=1 flutter test test/long_campaign_test.dart
+//   (PowerShell: $env:UPDATE_LONG_CAMPAIGN='1'; flutter test test/long_campaign_test.dart; Remove-Item Env:UPDATE_LONG_CAMPAIGN)
+//
+// See fixtures/campaigns/README.md.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:azerpg_client/services/portable/campaign_porter.dart';
+import 'package:azerpg_client/services/turns/last_prompt.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/app_storage.dart';
+import 'support/long_campaign.dart';
+import 'support/memory_database.dart';
+
+const _changed = "The long campaign's next prompt changed. If this is "
+    'intended, rewrite the baseline with UPDATE_LONG_CAMPAIGN=1 (see the top '
+    'of this file) and record the probe and token changes in the PR.';
+
+/// Where the generated files go.
+File _file(String name) => File('${LongCampaign.directory.path}/$name');
+
+/// The text of everything the replay stored that a probe may name: the
+/// campaign facts, the places and each turn's narration. Not the replies'
+/// proposals, so a needle must match what the engine kept.
+String _stored(MemoryDatabase database) => [
+      for (final MapEntry(key: table, value: rows) in database.tables.entries)
+        if (table != 'turns' && table != 'snapshots') jsonEncode(rows),
+      for (final row in database.tables['turns']!.values)
+        row['narration'] as String,
+    ].join('\n');
+
+/// The prompt's sizes and where each probe is in it, as the baseline
+/// records them.
+Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt) => {
+      'next_action': campaign.nextAction,
+      'total_tokens': prompt.tokens,
+      'messages': [
+        for (final message in prompt.messages)
+          {
+            'role': message.role,
+            'tokens': message.tokens,
+            'layers': [
+              for (final layer in message.layers)
+                {'name': layer.name ?? 'text', 'tokens': layer.tokens},
+            ],
+          },
+      ],
+      'probes': {
+        for (final probe in campaign.probes) probe.id: _where(prompt, probe),
+      },
+    };
+
+/// The first message and layer of [prompt] that holds [probe]'s needle.
+Map<String, Object?> _where(LastPrompt prompt, Probe probe) {
+  for (final (index, message) in prompt.messages.indexed) {
+    for (final layer in message.layers) {
+      if (layer.content.contains(probe.needle)) {
+        return {
+          'in_prompt': true,
+          'message': index,
+          'layer': layer.name ?? 'text',
+        };
+      }
+    }
+  }
+  return {'in_prompt': false};
+}
+
+void main() {
+  useIsolatedAppStorage();
+  final campaign = LongCampaign.load();
+
+  Future<MemoryDatabase> played() async {
+    final database = MemoryDatabase();
+    await campaign.playInto(database);
+    return database;
+  }
+
+  test('the script replays with every proposal accepted', () async {
+    expect(campaign.turns, hasLength(40));
+    final database = await played();
+
+    final turns = await LocalTurnStore(database, recapLabel: 'Recap')
+        .listTurns(campaign.id);
+    expect(turns, hasLength(41), reason: 'the opening and 40 turns');
+    final stored = _stored(database);
+    for (final probe in campaign.probes) {
+      expect(stored, contains(probe.needle),
+          reason: '${probe.id} must name what the engine stored');
+    }
+  });
+
+  test('the next prompt is deterministic', () async {
+    final first = await campaign.nextPrompt(await played());
+    final second = await campaign.nextPrompt(await played());
+
+    expect(second.text, first.text);
+  });
+
+  test('hidden items never reach a player-visible message', () async {
+    final prompt = await campaign.nextPrompt(await played());
+
+    final hidden = [
+      for (final probe in campaign.probes)
+        if (probe.hidden) probe
+    ];
+    expect(hidden, isNotEmpty);
+    for (final probe in hidden) {
+      for (final message in prompt.messages) {
+        if (message.role != 'user') continue;
+        expect(message.content, isNot(contains(probe.needle)),
+            reason: probe.id);
+      }
+    }
+  });
+
+  test('the next prompt matches the baseline', () async {
+    final database = await played();
+    final prompt = LastPrompt.of(await campaign.nextPrompt(database));
+    final actual = _summary(campaign, prompt);
+
+    if (Platform.environment['UPDATE_LONG_CAMPAIGN']?.isNotEmpty ?? false) {
+      await _file('baseline.json').writeAsString(
+          '${const JsonEncoder.withIndent('  ').convert(actual)}\n');
+      await _file('next-prompt.txt').writeAsString('${prompt.text}\n');
+      var ids = 0;
+      final bundle = await CampaignPorter(database,
+          clock: () => DateTime.utc(2026, 1, 2),
+          newId: () => 'bundle-${++ids}').export([campaign.id]);
+      await _file('long-campaign.azerpg.json').writeAsBytes(bundle);
+      markTestSkipped('Baseline rewritten in ${LongCampaign.directory.path}');
+      return;
+    }
+
+    expect(actual, jsonDecode(await _file('baseline.json').readAsString()),
+        reason: _changed);
+    final text = (await _file('next-prompt.txt').readAsString())
+        .replaceAll('\r\n', '\n');
+    expect(prompt.text,
+        text.endsWith('\n') ? text.substring(0, text.length - 1) : text,
+        reason: _changed);
+  });
+}

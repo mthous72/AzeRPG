@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../ids.dart';
 import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
+import '../turns/last_prompt.dart';
 import '../user_messages.dart';
 import 'conversation_cache.dart';
 import 'session_cost.dart';
@@ -52,6 +53,7 @@ class ConversationController extends ChangeNotifier {
   final _messages = <ConversationMessage>[];
   final _stateOutcomes = <String>[];
   SessionCost _sessionCost = const SessionCost();
+  LastPrompt? _lastPrompt;
   TurnStatus _status = TurnStatus.connecting;
   String? _errorMessage;
   String? _lastInput;
@@ -84,6 +86,11 @@ class ConversationController extends ChangeNotifier {
   /// turn then fails: it was paid for. A request still running when the turn
   /// is cancelled is not reported, so it is left out.
   SessionCost get sessionCost => _sessionCost;
+
+  /// The prompt the latest story turn of this session sent, or null before
+  /// one has. Kept when that turn fails or is cancelled. Held only here: it
+  /// is never cached or saved, because it can name hidden places.
+  LastPrompt? get lastPrompt => _lastPrompt;
   String? get errorMessage => _errorMessage;
   String get recap => _recap;
 
@@ -349,6 +356,14 @@ class ConversationController extends ChangeNotifier {
         _notify();
         return;
       }
+      if (event is TurnPromptSent) {
+        // Not story progress: the status stays as it is.
+        if (run == _runVersion) {
+          _lastPrompt = LastPrompt.of(event.prompt);
+          _notify();
+        }
+        return;
+      }
       if (run != _runVersion) return;
       switch (event) {
         case TurnNarration(:final text):
@@ -356,6 +371,7 @@ class ConversationController extends ChangeNotifier {
         case TurnStateOutcome(:final summary):
           _stateOutcomes.add(summary);
         case TurnUsage():
+        case TurnPromptSent():
           break;
       }
       _status = TurnStatus.streaming;

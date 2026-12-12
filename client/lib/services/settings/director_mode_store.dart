@@ -2,7 +2,9 @@ import '../local_database.dart';
 
 /// Each campaign's director mode: whether this device shows the campaign's
 /// director-only layer (director notes, the NPC's private notes, and the
-/// memories, relationships and facts hidden from the player).
+/// memories, relationships and facts hidden from the player). It also
+/// gates the play screen's Last prompt view (#471), since the prompt can
+/// name hidden places.
 ///
 /// It is off unless the player turns it on. It is a setting of this
 /// device, kept beside the campaign in the local database: it is not part

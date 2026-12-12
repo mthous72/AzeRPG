@@ -35,6 +35,10 @@ import 'turn_provider.dart';
 /// as soon as the request ends, even when the turn then fails: it was paid
 /// for either way.
 ///
+/// Each story turn reports its prompt once as a [TurnPromptSent], before
+/// sending it, for the play screen's Last prompt view (#471). The check
+/// request is not reported.
+///
 /// When the campaign's provider reports a free limit (#448) before any
 /// narration has arrived, the turn switches once to the campaign's backup,
 /// if it names one that can play, and sends the failed request again
@@ -208,6 +212,9 @@ class DirectTurnProvider implements TurnProvider {
       check: check?.result,
       opening: opening,
     );
+    // What the turn sends, for the play screen's Last prompt view (#471).
+    // Once: a resend to the backup sends the same messages.
+    yield TurnPromptSent(prompt);
     trace.model = route.model ?? trace.model;
     final raw = StringBuffer();
     // Hides a short lead-in before the reply's JSON (#407).

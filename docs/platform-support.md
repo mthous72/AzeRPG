@@ -423,19 +423,42 @@ relationship records and world facts hidden from the player. Director mode shows
 - It is a setting of each campaign on this device, off by default
   (`client/lib/services/settings/director_mode_store.dart`). It is kept in the local database's
   settings under `director_mode:<campaign id>`, so it survives a restart.
-- The outline review screen, the NPC state screen and the journal screen each have a
-  **Director mode** switch, which says what it reveals and that these are spoilers. The switch
-  on any of them sets the same setting.
+- The outline review screen, the NPC state screen, the journal screen and the play screen's
+  [Last prompt](#last-prompt) view each have a **Director mode** switch, which says what it
+  reveals and that these are spoilers. The switch on any of them sets the same setting.
 - With it on, the outline screen also shows the director notes of each scene and beat and of
   their possible outcomes, and the NPC state screen also shows the private notes and the hidden
   relationships, memories and world facts, and the journal also shows the director notes of
-  each entry's scene and beat. Every such text is marked `Director only:`.
+  each entry's scene and beat. Every such text is marked `Director only:`. The Last prompt view
+  shows the prompt the latest story turn sent, under one `Director only:` note.
 - With it off, both screens show what they did before, and the NPC state view holds no
-  director-only text at all.
-- It changes only what these screens show. A turn's prompt is the same either way: what the
-  model is given as public never includes the director-only layer.
+  director-only text at all. The Last prompt view shows only the switch.
+- It changes only what these screens, the play screen's Last prompt view included, show. A
+  turn's prompt is the same either way: what the model is given as public never includes the
+  director-only layer.
 - It is not part of the campaign. An exported bundle does not carry it, so an imported
   campaign starts with director mode off.
+
+### Last prompt
+
+With Advanced features on, a campaign played in direct mode has a **Last prompt** action on the
+play screen (#471): an icon on a wide window, under More on a narrow one. It stays enabled while
+a turn plays. It opens a page with the prompt the latest story turn of this play session sent to
+the model.
+
+- With the campaign's [director mode](#director-mode) off, the page shows only the director mode
+  switch. The prompt can name hidden places and holds the engine's own layer, so it is a spoiler.
+- With it on, the page shows the total ("About N tokens in M messages") and each message, by
+  number and role, with its layers (`[engine]`, `[scene]`, `[Story so far]`, `[Recent turns]` and
+  so on). Each message and layer has an approximate token count: characters / 4.
+- **Copy prompt** puts the exact prompt text on the clipboard, as `<system>` and `<user>`
+  blocks.
+- The prompt is held only in the play screen's memory. It is never saved, cached, exported,
+  logged or put in a crash report, and it is gone when the play screen closes. A failed or
+  cancelled turn keeps the prompt it sent; only the next story prompt replaces it.
+- It is the narration prompt only: the request that asks whether an action needs a check is
+  not shown. A card greeting opening, a turn replayed from storage and an offline turn send no
+  prompt, so they leave the view as it was. Offline mode has no Last prompt action.
 
 ### Story text size
 

@@ -1,0 +1,106 @@
+{
+  "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
+  "total_tokens": 5528,
+  "messages": [
+    {
+      "role": "system",
+      "tokens": 1680,
+      "layers": [
+        {
+          "name": "engine",
+          "tokens": 1449
+        },
+        {
+          "name": "sx5",
+          "tokens": 97
+        },
+        {
+          "name": "rules",
+          "tokens": 59
+        },
+        {
+          "name": "safety",
+          "tokens": 64
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "tokens": 803,
+      "layers": [
+        {
+          "name": "campaign",
+          "tokens": 32
+        },
+        {
+          "name": "character",
+          "tokens": 46
+        },
+        {
+          "name": "scene",
+          "tokens": 716
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "tokens": 3014,
+      "layers": [
+        {
+          "name": "Story so far",
+          "tokens": 1296
+        },
+        {
+          "name": "Recent turns",
+          "tokens": 1710
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "tokens": 31,
+      "layers": [
+        {
+          "name": "text",
+          "tokens": 31
+        }
+      ]
+    }
+  ],
+  "probes": {
+    "first-storm": {
+      "in_prompt": false
+    },
+    "silver-gate": {
+      "in_prompt": false
+    },
+    "gate-password": {
+      "in_prompt": false
+    },
+    "maren-arrives": {
+      "in_prompt": false
+    },
+    "edrin-trust": {
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene"
+    },
+    "maren-debt": {
+      "in_prompt": false
+    },
+    "lighthouse-fire": {
+      "in_prompt": false
+    },
+    "drowned-chapel": {
+      "in_prompt": true,
+      "message": 0,
+      "layer": "engine"
+    },
+    "brann-oath": {
+      "in_prompt": false
+    },
+    "cora-route": {
+      "in_prompt": false
+    }
+  }
+}

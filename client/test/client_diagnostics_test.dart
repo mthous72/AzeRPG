@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:azerpg_client/engine/engine.dart' show ChatMessage, TurnPrompt;
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -208,6 +209,42 @@ void main() {
       expect(logs.turn['reply_format'], isNull);
       expect(logs.turn['proposals_read'], 0);
       expect(logs.turn['unknown_proposal_types'], isNull);
+    });
+
+    test("a turn's prompt is never logged (#471), even when it fails",
+        () async {
+      const sentinel = 'PROMPT-MARKER-drowned-chapel';
+      const prompt = TurnPrompt([
+        ChatMessage('system', '[engine]\nHidden places: $sentinel'),
+        ChatMessage('user', 'Player action: $_input'),
+      ]);
+      final logs = _Records();
+      final client = TurnStreamClient.withProvider(
+          _Scripted([
+            (_) => Stream.fromIterable(const [
+                  TurnPromptSent(prompt),
+                  TurnEvent.narration(_narration),
+                ]),
+            (_) async* {
+              yield const TurnPromptSent(prompt);
+              throw const TurnStreamException('Busy.',
+                  code: 'openrouter_unavailable');
+            },
+          ]),
+          mode: ProviderMode.direct,
+          logger: logs.logger);
+
+      await _turn(client).drain<void>();
+      await expectLater(
+          _turn(client).drain<void>(), throwsA(isA<TurnStreamException>()));
+
+      final turns = logs.events('turn_stream');
+      expect(turns, hasLength(2));
+      expect(turns.first['chunks'], 2, reason: 'counted like any event');
+      expect(turns.last['outcome'], 'error');
+      expect(logs.output, isNot(contains(sentinel)));
+      expect('${const TurnPromptSent(prompt)}', isNot(contains(sentinel)));
+      logs.expectNoContent();
     });
 
     test('a retry of the same turn is counted', () async {
