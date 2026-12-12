@@ -22,6 +22,25 @@ class DefaultPromptSettingsStore {
   Future<void> save(CampaignPromptSettings settings) =>
       _settings.save(defaultCampaignPromptSettingsKey, settings.toJson());
 
+  /// Saves [models]' choices (story turns, outline, character cards) as the
+  /// default models (#510), keeping every other default: tone, rules,
+  /// backup, temperature, maximum output tokens and reasoning. Returns the
+  /// saved model settings. Throws when the defaults cannot be read or
+  /// saved.
+  Future<CampaignModelSettings> saveModels(CampaignModelSettings models) async {
+    final current = await load() ?? const CampaignPromptSettings();
+    final saved = current.modelSettings.withModelsOf(models);
+    await save(CampaignPromptSettings(
+      storyTone: current.storyTone,
+      worldRules: current.worldRules,
+      customInstructions: current.customInstructions,
+      contentBoundaries: current.contentBoundaries,
+      promptVersion: current.promptVersion,
+      modelSettings: saved,
+    ));
+    return saved;
+  }
+
   /// The saved defaults in the backend's JSON shape, as sent with a new
   /// campaign; null when none are saved or they cannot be read. Settings
   /// are optional: a campaign without them uses the engine defaults.

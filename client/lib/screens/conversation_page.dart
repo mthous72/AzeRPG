@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
+import '../services/campaigns/default_models_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
@@ -60,6 +61,7 @@ class ConversationPage extends StatefulWidget {
       this.keyStore,
       this.textSize,
       this.directorMode,
+      this.defaultModels,
       this.playOpening = false,
       this.advancedFeatures = true,
       super.key});
@@ -116,6 +118,11 @@ class ConversationPage extends StatefulWidget {
   /// Each campaign's director mode. The Last prompt view (#471) shows the
   /// prompt only with it on. Null hides Last prompt.
   final DirectorModeStore? directorMode;
+
+  /// The default models (#510): in direct mode the screen says when the
+  /// campaign's models differ from them, and the Model dialog can make the
+  /// campaign's the defaults. Null shows no notice.
+  final DefaultModelsService? defaultModels;
 
   /// Whether the screen plays the campaign's opening turn when the campaign
   /// has no turns yet (#325).
@@ -179,6 +186,14 @@ class _ConversationPageState extends State<ConversationPage> {
   /// custom provider that was removed (#447).
   bool _providerUnknown = false;
   bool _hadError = false;
+
+  /// How the campaign's models differ from the default models (#510), or
+  /// null for no notice.
+  DefaultModelsCheck? _defaultsCheck;
+
+  /// Whether the player chose Keep or Don't ask: no notice until the
+  /// screen opens again.
+  bool _defaultsKept = false;
 
   bool get _direct => widget.streamClient.mode == ProviderMode.direct;
 
@@ -266,8 +281,68 @@ class _ConversationPageState extends State<ConversationPage> {
   /// Loads the history and checks for a key, then plays the opening when
   /// the campaign has none yet.
   Future<void> _start() async {
+    // Not awaited: the notice never delays the opening (#510).
+    unawaited(_checkDefaults());
     await Future.wait([_checkConnection(), _controller.reload()]);
     _maybePlayOpening();
+  }
+
+  /// Checks whether the campaign's models differ from the default models
+  /// (#510), in direct mode, unless the player chose Keep.
+  Future<void> _checkDefaults() async {
+    final service = widget.defaultModels;
+    if (!_direct || service == null || _defaultsKept) return;
+    final check = await service.check(widget.campaignId,
+        advanced: widget.advancedFeatures);
+    if (mounted && !_defaultsKept) setState(() => _defaultsCheck = check);
+  }
+
+  /// Use my defaults: the campaign plays with the default models from its
+  /// next turn (#510).
+  Future<void> _useDefaults(DefaultModelsService service) async {
+    try {
+      await service.useDefaults(widget.campaignId);
+    } on CampaignModelSettingsException catch (error) {
+      _showSnack(error.message);
+      return;
+    } catch (_) {
+      _showSnack('The default models could not be used.');
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _defaultsCheck = null);
+    _showSnack('This campaign now uses your default models from its next '
+        'turn.');
+    // The provider may have changed, and may have a key where the last
+    // had none.
+    final wasConnected = _connected;
+    await _checkConnection();
+    if (wasConnected == false) _maybePlayOpening();
+  }
+
+  /// Keep: hides the notice until the screen opens again (#510).
+  void _keepModels() => setState(() {
+        _defaultsKept = true;
+        _defaultsCheck = null;
+      });
+
+  /// Don't ask for this campaign: hides the notice until the default
+  /// models change (#510). A failed write hides it for this visit only.
+  Future<void> _dontAskDefaults(
+      DefaultModelsService service, DefaultModelsCheck check) async {
+    _keepModels();
+    try {
+      await service.dontAsk(widget.campaignId, check);
+    } catch (_) {
+      // Hidden for this visit; it may ask again next time.
+    }
+  }
+
+  void _showSnack(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   /// Starts the opening once play is possible: not while the key is missing
@@ -331,6 +406,7 @@ class _ConversationPageState extends State<ConversationPage> {
   /// Opens the Providers page, then checks for a key again (#446).
   Future<void> _openProviders() async {
     await Navigator.of(context).pushNamed('/providers');
+    unawaited(_checkDefaults());
     await _checkConnection();
     _maybePlayOpening();
   }
@@ -439,12 +515,20 @@ class _ConversationPageState extends State<ConversationPage> {
       return;
     }
     if (!mounted) return;
+    final defaults = widget.defaultModels;
     final chosen = await showDialog<CampaignModelSettings>(
         context: context,
         builder: (context) => CampaignModelDialog(
             current: current,
             catalog: widget.models,
-            router: widget.providers));
+            router: widget.providers,
+            onMakeDefaults: defaults == null
+                ? null
+                : (models) async {
+                    await defaults.makeDefaults(models);
+                  }));
+    // Make these my defaults may have changed the default models.
+    if (chosen == null) unawaited(_checkDefaults());
     if (chosen == null || !mounted) return;
     try {
       if (await service.set(widget.campaignId, chosen) && mounted) {
@@ -461,6 +545,7 @@ class _ConversationPageState extends State<ConversationPage> {
     // The provider may have changed, and may have a key where the last
     // had none (#446).
     if (!mounted) return;
+    unawaited(_checkDefaults());
     final wasConnected = _connected;
     await _checkConnection();
     if (wasConnected == false) _maybePlayOpening();
@@ -668,6 +753,16 @@ class _ConversationPageState extends State<ConversationPage> {
                                     message: prompt.message,
                                     compact: compact,
                                     onDismiss: controller.dismissPacingPrompt),
+                              if ((_defaultsCheck, widget.defaultModels)
+                                  case (final check?, final service?)
+                                  when _direct)
+                                _DefaultModelsNotice(
+                                    check: check,
+                                    compact: compact,
+                                    onUse: () => _useDefaults(service),
+                                    onKeep: _keepModels,
+                                    onDontAsk: () =>
+                                        _dontAskDefaults(service, check)),
                             ]),
                         // Always wrapped, also at 100%, so the tree keeps its
                         // shape and the list its scroll position (#418).
@@ -1266,4 +1361,69 @@ class _PacingPrompt extends StatelessWidget {
                 dismiss,
               ]));
   }
+}
+
+/// Says the campaign's models differ from the default models (#510), with
+/// Use my defaults, Keep and Don't ask for this campaign. The buttons wrap
+/// under the text, so the text keeps the width on a phone.
+class _DefaultModelsNotice extends StatelessWidget {
+  const _DefaultModelsNotice({
+    required this.check,
+    required this.onUse,
+    required this.onKeep,
+    required this.onDontAsk,
+    this.compact = false,
+  });
+
+  final DefaultModelsCheck check;
+  final VoidCallback onUse;
+  final VoidCallback onKeep;
+  final VoidCallback onDontAsk;
+  final bool compact;
+
+  /// One line per differing task.
+  static String _line(ModelDifference difference) => switch (difference.task) {
+        ModelTask.turns => 'This campaign uses ${difference.campaign}. '
+            'Your default is ${difference.defaults}.',
+        ModelTask.outline => 'Outline: ${difference.campaign}; your default '
+            'is ${difference.defaults}.',
+        ModelTask.characters => 'Character cards: ${difference.campaign}; '
+            'your default is ${difference.defaults}.',
+      };
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      key: const Key('model-defaults-notice'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.tune),
+        const SizedBox(width: 8),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text([for (final d in check.differences) _line(d)].join('\n'),
+              key: const Key('model-defaults-text')),
+          Align(
+            alignment: compact ? Alignment.centerRight : Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton(
+                    key: const Key('model-defaults-use'),
+                    onPressed: onUse,
+                    child: const Text('Use my defaults')),
+                TextButton(
+                    key: const Key('model-defaults-keep'),
+                    onPressed: onKeep,
+                    child: const Text('Keep')),
+                TextButton(
+                    key: const Key('model-defaults-dont-ask'),
+                    onPressed: onDontAsk,
+                    child: const Text("Don't ask for this campaign")),
+              ],
+            ),
+          ),
+        ])),
+      ]));
 }

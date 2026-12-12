@@ -16,7 +16,11 @@ import 'messages.dart';
 /// saved.
 class CampaignModelDialog extends StatefulWidget {
   const CampaignModelDialog(
-      {required this.current, this.catalog, this.router, super.key});
+      {required this.current,
+      this.catalog,
+      this.router,
+      this.onMakeDefaults,
+      super.key});
 
   /// The campaign's stored model settings, shown in the fields.
   final CampaignModelSettings current;
@@ -27,6 +31,10 @@ class CampaignModelDialog extends StatefulWidget {
   /// Offers a provider and model for each task (#446). Without it only
   /// OpenRouter's model is chosen.
   final ModelRouter? router;
+
+  /// Saves the chosen models as the default models (#510): offers Make
+  /// these my defaults. Throws when they cannot be saved.
+  final Future<void> Function(CampaignModelSettings models)? onMakeDefaults;
 
   @override
   State<CampaignModelDialog> createState() => _CampaignModelDialogState();
@@ -57,6 +65,26 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
     Navigator.of(context).pop(_form.settings.modelSettings);
   }
 
+  /// Saves the dialog's models as the default models; the dialog stays
+  /// open.
+  Future<void> _makeDefaults(
+      Future<void> Function(CampaignModelSettings) save) async {
+    final error = _form.validate();
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    String message;
+    try {
+      await save(_form.settings.modelSettings);
+      message = 'These models are now your defaults. New campaigns start '
+          'with them.';
+    } catch (_) {
+      message = 'The default models could not be saved.';
+    }
+    if (mounted) context.showMessage(message);
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Model'),
@@ -78,6 +106,12 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
           ),
         ),
         actions: [
+          if (widget.onMakeDefaults case final save?)
+            TextButton(
+              key: const Key('campaign-model-make-defaults'),
+              onPressed: () => _makeDefaults(save),
+              child: const Text('Make these my defaults'),
+            ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Cancel'),

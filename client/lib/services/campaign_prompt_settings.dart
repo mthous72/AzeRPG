@@ -4,6 +4,8 @@
 /// value can be sent unchanged as `prompt_settings` when creating a campaign.
 library;
 
+import 'dart:convert';
+
 /// Settings key for the defaults in the local settings table.
 const defaultCampaignPromptSettingsKey = 'default_campaign_prompt_settings_v2';
 
@@ -208,6 +210,32 @@ class CampaignModelSettings {
       );
 
   static const _keep = Object();
+
+  /// These settings with [other]'s model choices (#510): its story-turns
+  /// provider and model and its outline and character-card choices. This
+  /// one's backup, temperature, maximum output tokens and reasoning are
+  /// kept.
+  CampaignModelSettings withModelsOf(CampaignModelSettings other) =>
+      CampaignModelSettings(
+        model: other.model,
+        provider: other.provider,
+        tasks: other.tasks,
+        temperature: temperature,
+        maxOutputTokens: maxOutputTokens,
+        backup: backup,
+        reasoning: reasoning,
+      );
+
+  /// The model choices alone, as JSON with a stable key order: what "Don't
+  /// ask for this campaign" remembers (#510).
+  String get modelsFingerprint => jsonEncode({
+        'provider': provider,
+        'model': model,
+        'tasks': {
+          for (final task in ModelTask.separate)
+            if (tasks[task] case final choice?) task.name: choice.toJson(),
+        },
+      });
 
   Map<String, dynamic> toJson() => {
         'model': model,

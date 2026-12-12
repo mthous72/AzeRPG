@@ -9,6 +9,7 @@ import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_database_io.dart' as native;
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
+import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app_storage.dart';
@@ -288,8 +289,10 @@ void main() {
       expect([for (final s in campaign['snapshots']) s['sequence']], [1, 2]);
       expect(campaign['recap'],
           {'summary': 'Recap of 2 turns', 'through_sequence': 2});
-      expect(
-          content['settings'], {defaultCampaignPromptSettingsKey: _settings});
+      // Without the default models, a setting of the device (#510).
+      expect(content['settings'], {
+        defaultCampaignPromptSettingsKey: {'tone': 'grim'}
+      });
     });
 
     test('leaves out failed story summary attempts (#500)', () async {
@@ -375,7 +378,8 @@ void main() {
       expect(desktop.tables['characters']!.keys, {'c1-pc', 'c1-npc'});
       expect(desktop.tables['characters']!['c1-pc'],
           phone.tables['characters']!['c1-pc']);
-      expect(desktop.settings[defaultCampaignPromptSettingsKey], _settings);
+      expect(
+          desktop.settings[defaultCampaignPromptSettingsKey], {'tone': 'grim'});
       expect(desktop.settings, isNot(contains('campaign_pending_c1')));
       // And back again: the export from the new device has the same content.
       expect(canonicalJson(contentOf(await porterOn(desktop).export(['c1']))),
@@ -395,6 +399,43 @@ void main() {
       for (final t in turns) {
         expect(t['location_id'], placeId);
       }
+    });
+
+    test(
+        "an older bundle's default models are not imported, its other "
+        'defaults are (#510)', () async {
+      final content = contentOf(await exportPhone());
+      content['settings'] = {
+        defaultCampaignPromptSettingsKey: {
+          'story_tone': 'Grim',
+          'model_settings': {
+            'model': 'grok-4.3',
+            'provider': 'xai',
+            'temperature': 1.1,
+          },
+        },
+      };
+      final campaign = (content['campaigns'] as List).single as Map;
+      campaign['campaign']['prompt_settings'] = {
+        'model_settings': {'model': 'grok-4.7', 'provider': 'xai'},
+      };
+
+      final result = await importTo(desktop, fileWith(content));
+
+      expect(result.settingsImported, isTrue);
+      expect(desktop.settings[defaultCampaignPromptSettingsKey],
+          {'story_tone': 'Grim'});
+      final defaults =
+          await DefaultPromptSettingsStore(LocalSettingsRepository(desktop))
+              .load();
+      expect(defaults!.storyTone, 'Grim');
+      expect(defaults.modelSettings.provider, openRouterProviderId);
+      expect(defaults.modelSettings.model, isNull);
+      expect(defaults.modelSettings.temperature, isNull);
+      // A campaign's own model settings still travel with it.
+      final models = await CampaignModelSettingsService(desktop).load('c1');
+      expect(models.provider, 'xai');
+      expect(models.model, 'grok-4.7');
     });
 
     test('a device with its own default settings keeps them', () async {
@@ -522,9 +563,9 @@ void main() {
 
       expect(desktop.tables['recaps'], isNull);
       expect(desktop.tables['turns']!.length, 2);
+      // The model settings are converted, then left out (#510).
       expect(desktop.settings[defaultCampaignPromptSettingsKey], {
         'tone': 'old',
-        'model_settings': {'model': null, 'temperature': 0.9},
       });
     });
   });

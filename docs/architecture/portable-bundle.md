@@ -62,7 +62,10 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   (format 6) its story summary (#475), at most one row. A campaign with no engine state has empty lists. Each
   snapshot's `state` is the engine state it kept
   ([data-model.md](data-model.md#the-device-database)).
-- **`settings`** holds the default campaign settings and, when the device has any, the player's
+- **`settings`** holds the default campaign settings, without their `model_settings` since #510
+  (the default models are a setting of this device; an import ignores a `model_settings` in
+  them, so an older bundle that carries one still imports its tone, rules, instructions and
+  boundaries), and, when the device has any, the player's
   custom providers (`custom_inference_providers`, #447): each one's ID (`custom-...`), name, base
   URL, whether it needs a key, and model IDs. Never their keys. The format version is unchanged:
   an older app ignores settings it does not know. An import adds the custom providers whose IDs
@@ -77,7 +80,9 @@ Data that belongs to the device stays there:
 - conversation history and pending turns (`campaign_history_*`, `campaign_pending_*`);
 - every provider's key (OpenRouter's, the paid providers', the catalog providers' and custom
   providers'), which is in secure storage, not the database;
-- diagnostic logs.
+- diagnostic logs;
+- the default models (#510): the default campaign settings' `model_settings`, and each
+  campaign's "Don't ask for this campaign" choice (`model_defaults_dismissed:*`).
 
 An import ignores any other settings a file carries.
 
@@ -209,7 +214,9 @@ An import runs in three steps. Nothing is written until the last one.
 - Engine state names its campaign, its characters and its turns. Whenever an import gives one of
   those a new ID, the engine state and the state kept in each snapshot are rewritten to match, so
   a copy never points at the campaign it was copied from.
-- The default campaign settings are imported only when the device has none.
+- The default campaign settings are imported only when the device has none, and never their
+  `model_settings` (#510): an export leaves them out, and an import drops them from an older
+  bundle.
 - A campaign's `prompt_settings`, its model settings included, travel with the campaign row: Replace and Keep both bring the exported ones, and Merge keeps the device's.
 
 ## Platforms

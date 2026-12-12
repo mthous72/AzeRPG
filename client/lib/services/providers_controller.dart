@@ -88,6 +88,7 @@ class ProvidersController extends ChangeNotifier {
   List<CustomProvider> _customs = const [];
   String _storyProvider = openRouterProviderId;
   String? _storyError;
+  CampaignModelSettings? _defaultModels;
 
   ProviderCatalog? _catalog;
   String? _loadError;
@@ -149,6 +150,32 @@ class ProvidersController extends ChangeNotifier {
   /// Why the story choice could not be read or saved, or null.
   String? get storyError => _storyError;
 
+  /// The default campaign settings' model settings, whose story turns,
+  /// outline and character-card choices are the default models (#510).
+  /// Null until [load] reads them, or when they cannot be read. A new
+  /// instance after every save.
+  CampaignModelSettings? get defaultModels => _defaultModels;
+
+  /// Saves [models]' choices (story turns, outline, character cards) as the
+  /// default models (#510), keeping the defaults' other settings. The
+  /// provider marked "Used for stories" follows the story turns' choice.
+  Future<bool> saveDefaultModels(CampaignModelSettings models) async {
+    final store = _defaults;
+    if (store == null) return false;
+    try {
+      final saved = await store.saveModels(models);
+      _defaultModels = saved;
+      _storyProvider = saved.provider;
+      _storyError = null;
+      return true;
+    } catch (_) {
+      _storyError = 'The default models could not be saved';
+      return false;
+    } finally {
+      _notify();
+    }
+  }
+
   /// Whether [providerId] can tell a story now: it has a model, and a key
   /// is saved, or it is a custom provider that needs none. A catalog
   /// provider also needs its setup values, such as Cloudflare's account ID.
@@ -184,23 +211,27 @@ class ProvidersController extends ChangeNotifier {
     try {
       final current = await store.load() ?? const CampaignPromptSettings();
       final model = current.modelSettings;
+      var saved = model;
       if (model.provider != providerId) {
+        saved = CampaignModelSettings(
+          // The old model belongs to the old provider.
+          temperature: model.temperature,
+          maxOutputTokens: model.maxOutputTokens,
+          provider: providerId,
+          tasks: model.tasks,
+          backup: model.backup,
+          reasoning: model.reasoning,
+        );
         await store.save(CampaignPromptSettings(
           storyTone: current.storyTone,
           worldRules: current.worldRules,
           customInstructions: current.customInstructions,
           contentBoundaries: current.contentBoundaries,
           promptVersion: current.promptVersion,
-          modelSettings: CampaignModelSettings(
-            // The old model belongs to the old provider.
-            temperature: model.temperature,
-            maxOutputTokens: model.maxOutputTokens,
-            provider: providerId,
-            tasks: model.tasks,
-            backup: model.backup,
-          ),
+          modelSettings: saved,
         ));
       }
+      _defaultModels = saved;
       _storyProvider = providerId;
       _storyError = null;
       return true;
@@ -269,11 +300,14 @@ class ProvidersController extends ChangeNotifier {
     }
     if (_defaults case final defaults?) {
       try {
-        _storyProvider = (await defaults.load())?.modelSettings.provider ??
-            openRouterProviderId;
+        final models = (await defaults.load())?.modelSettings ??
+            const CampaignModelSettings();
+        _defaultModels = models;
+        _storyProvider = models.provider;
         _storyError = null;
       } catch (_) {
         // As a new campaign does with unreadable defaults.
+        _defaultModels = null;
         _storyProvider = openRouterProviderId;
         _storyError = 'The provider for stories could not be read';
       }
