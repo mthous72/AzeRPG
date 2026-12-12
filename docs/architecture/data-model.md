@@ -136,6 +136,23 @@ bonus, armor class, hit points, hit dice, speed, saving throws, skills, proficie
 table or schema version changed: a sheet travels inside the character payload, and a sheet that does
 not validate is kept as data and ignored.
 
+## Places kept with a character
+
+An imported card's lorebook stays at `extensions.character_book` (or, for cards saved by older
+paths, `extensions.unmapped_fields.character_book`), and a Markdown card's `# Locations` section at
+`extensions.markdown_locations`, its text as written (#356). The places the player chose from
+either are at `extensions.lorebook_review`:
+
+```json
+{"version": 1, "reviewed_at": "2026-12-12T10:00:00Z", "show_all": false,
+ "places": [{"name": "Ashford Market", "aliases": ["market"], "description": "..."}]}
+```
+
+A review that cannot be read (another `version`, no `places` list) copies nothing; a place with no
+name is left out and unknown keys are ignored, so later versions can add to it. `{{char}}` and
+`{{user}}` are kept as written and filled when the places are copied into a campaign. No table or
+schema version changed.
+
 ## Locations
 
 A `Location` is a place in a campaign ([ADR-011](../decisions/ADR-011-locations-and-map.md)). The
@@ -176,6 +193,10 @@ keeps that source, so a restore does not undo the change.
 A hand edit (#351) makes the place the player edits `player`: a new place, an edited place, a
 merge's kept place and the place that holds an added, changed or removed route. A place that a
 merge or remove only re-points keeps its source.
+
+`card` places are copied from the characters' `extensions.lorebook_review` (#356) when a campaign
+is created or an NPC joins it, in the same transaction. They are not from play, so a snapshot
+restore never removes them, and a later review never takes them away.
 
 ### Positions
 

@@ -1,0 +1,162 @@
+// The request that pre-ticks the places in a card's lorebook (#356). No
+// real model is asked: the client and the model router are fakes.
+import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
+import 'package:azerpg_client/services/characters/lorebook_review.dart';
+import 'package:azerpg_client/services/characters/lorebook_suggester.dart';
+import 'package:azerpg_client/services/diagnostic_logger.dart';
+import 'package:azerpg_client/services/model_router.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fakes.dart';
+
+class _ReplyClient extends FakeOpenRouterClient {
+  _ReplyClient(this.reply);
+
+  final String reply;
+  final List<({String system, String user, String? model})> requests = [];
+
+  @override
+  Future<String> generate({
+    required String systemPrompt,
+    required String userMessage,
+    String? model,
+  }) async {
+    requests.add((system: systemPrompt, user: userMessage, model: model));
+    return reply;
+  }
+}
+
+class _Models implements TaskModels {
+  _Models(this.client);
+
+  final _ReplyClient client;
+  final List<String> asked = [];
+
+  TaskModel get _model =>
+      TaskModel(client: client, defaultModel: 'test/default');
+
+  @override
+  Future<TaskModel> forCampaign(String campaignId, ModelTask task) async {
+    asked.add('campaign:$campaignId:${task.name}');
+    return _model;
+  }
+
+  @override
+  Future<TaskModel> forDefaults(ModelTask task) async {
+    asked.add('defaults:${task.name}');
+    return _model;
+  }
+
+  @override
+  Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
+}
+
+final _entries = readLorebook({
+  'entries': [
+    {
+      'name': 'Ashford Market',
+      'keys': ['market', 'Ashford Square'],
+      'content': 'Stalls\nunder   awnings.',
+    },
+    {'name': 'Captain Ilsa Brand', 'content': 'x' * 400},
+    {'name': 'The Drowned Chapel', 'content': 'Half sunk.'},
+  ],
+}).reviewable;
+
+const _reply = '{"entries": [{"index": 0, "choice": "place"}, '
+    '{"index": 1, "choice": "skip"}, {"index": 2, "choice": "place"}]}';
+
+void main() {
+  test('asks the default character model without a campaign', () async {
+    final client = _ReplyClient(_reply);
+    final models = _Models(client);
+    final logs = <DiagnosticRecord>[];
+
+    final choices = await ModelLorebookSuggester.routed(models,
+            logger: DiagnosticLogger(sink: logs.add))
+        .suggest(_entries, characterName: 'Wren');
+
+    expect(models.asked, ['defaults:characters']);
+    expect(client.requests.single.model, 'test/default');
+    expect(client.requests.single.system, lorebookSuggestInstructions);
+    expect(choices, {
+      0: LorebookChoice.place,
+      1: LorebookChoice.skip,
+      2: LorebookChoice.place,
+    });
+    final event = logs.single.fields;
+    expect(event['event'], 'lorebook_places_suggested');
+    expect(event['entries'], 3);
+    expect(event['places'], 2);
+    expect(event['failed'], false);
+    // Counts and a flag only: no entry text.
+    expect(event.keys.toSet(),
+        {'level', 'logger', 'event', 'entries', 'places', 'failed'});
+  });
+
+  test("asks the campaign's character model with a campaign", () async {
+    final models = _Models(_ReplyClient(_reply));
+    await ModelLorebookSuggester.routed(models, campaignId: 'c1')
+        .suggest(_entries, characterName: 'Wren');
+    expect(models.asked, ['campaign:c1:characters']);
+  });
+
+  test('an unreadable reply throws and is logged as failed', () async {
+    final logs = <DiagnosticRecord>[];
+    final suggester = ModelLorebookSuggester.routed(
+        _Models(_ReplyClient('No JSON here.')),
+        logger: DiagnosticLogger(sink: logs.add));
+    await expectLater(suggester.suggest(_entries, characterName: 'Wren'),
+        throwsFormatException);
+    expect(logs.single.fields['failed'], true);
+    expect(logs.single.fields['places'], 0);
+  });
+
+  test('the message flattens each entry and cuts its content', () {
+    final message = lorebookSuggestMessage(_entries, 'Wren\nHalloway');
+    final lines = message.split('\n');
+    expect(lines[0], 'Character: Wren Halloway');
+    expect(lines[2],
+        '0. Ashford Market (keywords: market, Ashford Square): Stalls under awnings.');
+    expect(lines[3], '1. Captain Ilsa Brand: ${'x' * maxSuggestContentLength}');
+    expect(lines[4], '2. The Drowned Chapel: Half sunk.');
+    expect(lines, hasLength(5));
+  });
+
+  group('parseLorebookSuggestions', () {
+    const indexes = {0, 1, 2};
+
+    test('reads a fenced reply with text around it', () {
+      expect(
+          parseLorebookSuggestions(
+              'Here you go:\n```json\n$_reply\n```\nDone.', indexes),
+          {
+            0: LorebookChoice.place,
+            1: LorebookChoice.skip,
+            2: LorebookChoice.place,
+          });
+    });
+
+    test('ignores unknown indexes and choices; missing entries are skip', () {
+      expect(
+          parseLorebookSuggestions(
+              '{"entries": [{"index": 9, "choice": "place"}, '
+              '{"index": "1", "choice": "place"}, '
+              '{"index": 2, "choice": "lore"}, "junk", '
+              '{"choice": "place"}]}',
+              indexes),
+          {
+            0: LorebookChoice.skip,
+            1: LorebookChoice.place,
+            2: LorebookChoice.skip,
+          });
+    });
+
+    test('a reply without an object throws', () {
+      expect(() => parseLorebookSuggestions('[1, 2]', indexes),
+          throwsFormatException);
+      expect(() => parseLorebookSuggestions('nothing', indexes),
+          throwsFormatException);
+    });
+  });
+}

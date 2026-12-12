@@ -7,6 +7,7 @@ import '../services/campaigns/campaign_title.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
+import '../services/characters/lorebook_suggester.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
@@ -42,6 +43,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.contentLimits = false,
       this.advancedFeatures = true,
       this.pickFile,
+      this.lorebookSuggester,
       super.key});
 
   final CampaignStore campaignStore;
@@ -70,6 +72,10 @@ class CampaignCreationPage extends StatefulWidget {
   /// platform's file picker by default. Passed to each
   /// [CharacterSetupPage], for tests.
   final Future<PlatformFile?> Function()? pickFile;
+
+  /// Passed to each [CharacterSetupPage]; null ticks no lorebook places
+  /// (#356), as in offline mode.
+  final LorebookSuggester? lorebookSuggester;
 
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
@@ -110,6 +116,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               role: role,
               generator: widget.characterGenerator,
               repairer: widget.cardRepairer,
+              lorebookSuggester: widget.lorebookSuggester,
               narrative: _playStyle == PlayStyle.narrative,
               advancedFeatures: widget.advancedFeatures)),
     );
@@ -209,6 +216,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               role: role,
               narrative: true,
               advancedFeatures: false,
+              lorebookSuggester: widget.lorebookSuggester,
               pickFile: widget.pickFile)));
 
   /// The sentence that refuses [character] when another of the campaign's

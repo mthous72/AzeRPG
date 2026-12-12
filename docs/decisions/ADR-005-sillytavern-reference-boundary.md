@@ -35,3 +35,9 @@ Format compatibility and behavioral inspiration do not by themselves require cop
 - AzeRPG may intentionally diverge from SillyTavern where campaign structure, rules, privacy, or UX require it.
 - Compatibility tests should use sanitized fixtures and document the source format they represent.
 - SX-5 content remains separately versioned and loaded by AzeRPG's context engine.
+
+## Notes
+
+- 2026-12-12 (#356): embedded lorebooks (`character_book`) and the World Info entry shape are
+  read for places from the format alone; no SillyTavern code was used. The lorebook fixtures in
+  `fixtures/character_cards/` were written for AzeRPG.

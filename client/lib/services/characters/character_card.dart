@@ -22,8 +22,8 @@ enum CharacterRole {
   String get wire => name;
 }
 
-/// What a card diagnostic is about. The wire values match the backend's
-/// `DiagnosticCode`.
+/// What a card diagnostic is about: the backend's codes (same wire values),
+/// plus the lorebook codes added on device in #356.
 enum DiagnosticCode {
   invalidJson('invalid_json'),
   missingRequiredField('missing_required_field'),
@@ -33,7 +33,9 @@ enum DiagnosticCode {
   outOfRangeAbilityScore('out_of_range_ability_score'),
   conflictingField('conflicting_field'),
   unsupportedField('unsupported_field'),
-  inferredValue('inferred_value');
+  inferredValue('inferred_value'),
+  lorebookEntrySkipped('lorebook_entry_skipped'),
+  lorebookEntryShortened('lorebook_entry_shortened');
 
   const DiagnosticCode(this.wire);
 

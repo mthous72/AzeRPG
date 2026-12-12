@@ -11,9 +11,11 @@ import 'package:azerpg_client/screens/character_setup_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:azerpg_client/services/engine_campaign.dart' show playStyleKey;
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
@@ -325,6 +327,63 @@ void main() {
       row = (await database.get('campaigns', campaignId))!;
       expect(row[additionalNpcIdsKey], isEmpty);
       expect(await database.get('characters', 'bram'), isNotNull);
+    });
+
+    test('an NPC with places brings them in the same write (#356)', () async {
+      final database = _CountingDatabase(await seeded());
+      await database.put('characters', 'bram', {
+        ...npc('bram', 'Bram'),
+        'extensions': {
+          lorebookReviewKey: const StoredLorebookReview(
+            reviewedAt: '2026-12-12T10:00:00Z',
+            showAll: false,
+            places: [CardPlace(name: "{{char}}'s Net Shed")],
+          ).toJson(),
+        },
+      });
+      database.writes = 0;
+      final cast = service(database);
+
+      await cast.add(campaignId, 'bram');
+
+      expect(database.writes, 1);
+      final places = await EngineStateStore(database).locations(campaignId);
+      expect([for (final place in places) place.name], ["Bram's Net Shed"]);
+      expect(places.single.playerVisible, isFalse);
+      expect(places.single.source, LocationSource.card);
+      expect(
+          (await database.get('campaigns', campaignId))![additionalNpcIdsKey],
+          ['bram']);
+
+      // One already in the cast copies nothing again.
+      database.writes = 0;
+      await cast.add(campaignId, 'bram');
+      expect(database.writes, 0);
+      expect(
+          await EngineStateStore(database).locations(campaignId), hasLength(1));
+    });
+
+    test('a failed write adds neither the NPC nor its places (#356)', () async {
+      final database = await seeded();
+      await database.put('characters', 'bram', {
+        ...npc('bram', 'Bram'),
+        'extensions': {
+          lorebookReviewKey: const StoredLorebookReview(
+            reviewedAt: '',
+            showAll: false,
+            places: [CardPlace(name: 'Net Shed')],
+          ).toJson(),
+        },
+      });
+      database.failNextChanges = true;
+
+      await expectLater(
+          service(database).add(campaignId, 'bram'), throwsA(anything));
+
+      expect(
+          (await database.get('campaigns', campaignId))![additionalNpcIdsKey],
+          isEmpty);
+      expect(await EngineStateStore(database).locations(campaignId), isEmpty);
     });
 
     test('refuses an NPC that cannot join', () async {
@@ -705,6 +764,74 @@ void main() {
       expect(find.byKey(const Key('cast-empty')), findsOneWidget);
       expect(
           (await database.get('campaigns', campaignId))![additionalNpcIdsKey],
+          isEmpty);
+    });
+
+    Map<String, dynamic> bramWithBook() => {
+          ...npc('bram', 'Bram'),
+          'extensions': {
+            'character_book': {
+              'entries': [
+                {
+                  'name': 'Net Shed',
+                  'keys': ['shed'],
+                  'content': 'Where {{char}} mends nets.',
+                },
+                {'name': 'Old Tom', 'content': 'A fisher.'},
+              ],
+            },
+          },
+        };
+
+    Future<void> editBram(WidgetTester tester, MemoryDatabase database,
+        {required bool review}) async {
+      tester.view
+        ..physicalSize = const Size(1000, 2600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await open(tester, database);
+      await tester.tap(find.byTooltip('Edit Bram'));
+      await tester.pumpAndSettle();
+      if (review) {
+        await tester.ensureVisible(find.byKey(const Key('review-places')));
+        await tester.tap(find.byKey(const Key('review-places')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('lorebook-entry-0')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('lorebook-keep')));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Save character'));
+      await tester.tap(find.text('Save character'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('editing an NPC and keeping its places copies them (#356)',
+        (tester) async {
+      final database = (await tester
+          .runAsync(() => seeded(others: [bramWithBook()], narrative: true)))!;
+
+      await editBram(tester, database, review: true);
+
+      final places = (await tester
+          .runAsync(() => EngineStateStore(database).locations(campaignId)))!;
+      expect([for (final place in places) place.name], ['Net Shed']);
+      expect(places.single.aliases, ['shed']);
+      expect(places.single.description, 'Where Bram mends nets.');
+      expect(places.single.playerVisible, isFalse);
+      expect(find.byKey(const Key('cast-member-bram')), findsOneWidget);
+    });
+
+    testWidgets('an edit that leaves the places alone copies nothing (#356)',
+        (tester) async {
+      final database = (await tester
+          .runAsync(() => seeded(others: [bramWithBook()], narrative: true)))!;
+
+      await editBram(tester, database, review: false);
+
+      expect(
+          (await tester.runAsync(
+              () => EngineStateStore(database).locations(campaignId)))!,
           isEmpty);
     });
 
@@ -1101,5 +1228,35 @@ class _CountingCast extends CampaignCastService {
     loads++;
     await gate?.future;
     return super.load(campaignId);
+  }
+}
+
+/// [MemoryDatabase], counting its writes.
+class _CountingDatabase extends MemoryDatabase {
+  _CountingDatabase(MemoryDatabase from) {
+    tables.addAll(from.tables);
+    settings.addAll(from.settings);
+  }
+
+  /// Calls of [put] and [applyChanges]; the puts [applyChanges] makes are
+  /// not counted.
+  int writes = 0;
+  bool _applying = false;
+
+  @override
+  Future<void> put(String table, String id, Map<String, dynamic> payload) {
+    if (!_applying) writes++;
+    return super.put(table, id, payload);
+  }
+
+  @override
+  Future<void> applyChanges(LocalChanges changes) async {
+    writes++;
+    _applying = true;
+    try {
+      await super.applyChanges(changes);
+    } finally {
+      _applying = false;
+    }
   }
 }

@@ -1,0 +1,15 @@
+{
+  "character": {
+    "name": "Wren Halloway",
+    "role": "npc",
+    "description": "A harbor pilot who knows every shoal of the Saltgate coast.",
+    "extensions": {
+      "markdown_locations": "- Ashford Market: A square of stalls under striped awnings. (also: the market, Ashford Square)\n- The Drowned Chapel: Half sunk in the marsh.\n  Bells are heard at low tide.\n- Saltgate Road"
+    },
+    "provenance": {
+      "source_format": "markdown",
+      "source_name": "markdown_locations.md",
+      "repair_status": "original"
+    }
+  }
+}

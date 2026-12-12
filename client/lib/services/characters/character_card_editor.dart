@@ -17,6 +17,7 @@ import '../../engine/engine.dart'
 import '../json_coerce.dart';
 import 'card_repair.dart';
 import 'character_card.dart';
+import 'lorebook_review.dart';
 
 /// Which kind of value a [CardField] holds.
 enum CardFieldKind { text, list, number }
@@ -144,6 +145,11 @@ enum CardField {
 /// a changed armor class, maximum hit points or speed as an override of the
 /// sheet. A narrative editor never loads, changes or checks a sheet, and a
 /// card without one is saved exactly as before.
+///
+/// It also keeps a draft of the places the player chose from the card's
+/// lorebook (#356, [lorebookReview]), saved at
+/// `extensions.lorebook_review`. Choosing places does not mark an imported
+/// card repaired.
 class CharacterCardEditor extends ChangeNotifier {
   CharacterCardEditor(
       {required CharacterCard card,
@@ -205,6 +211,22 @@ class CharacterCardEditor extends ChangeNotifier {
   SrdRules? _rules;
   final DateTime Function() _clock;
   CharacterSheet? _sheetDraft;
+  StoredLorebookReview? _reviewDraft;
+
+  /// The places chosen from the card's lorebook in the draft, or null when
+  /// none were reviewed.
+  StoredLorebookReview? get lorebookReview => _reviewDraft;
+
+  /// Makes [review] the draft's lorebook review.
+  void applyLorebookReview(StoredLorebookReview review) {
+    _reviewDraft = review;
+    notifyListeners();
+  }
+
+  /// Whether the draft's lorebook review differs from [card]'s.
+  bool _reviewChangedFrom(CharacterCard card) => !_sameJson(
+      _reviewDraft?.toJson(),
+      StoredLorebookReview.of(card.character)?.toJson());
 
   /// The SRD rules a sheet is derived with, or null until they are loaded.
   /// Without them a sheet is kept on the card but not derived or checked.
@@ -374,7 +396,8 @@ class CharacterCardEditor extends ChangeNotifier {
   bool get isDirty {
     final saved = _draftOf(_saved);
     return CardField.values.any((f) => text(f) != (saved.fields[f] ?? '')) ||
-        _sheetChangedFrom(_saved);
+        _sheetChangedFrom(_saved) ||
+        _reviewChangedFrom(_saved);
   }
 
   /// The draft differs from the original card in a field other than
@@ -383,7 +406,8 @@ class CharacterCardEditor extends ChangeNotifier {
     final original = _draftOf(_original).fields;
     return CardField.values.any(
             (f) => !except.contains(f) && text(f) != (original[f] ?? '')) ||
-        _sheetChangedFrom(_original);
+        _sheetChangedFrom(_original) ||
+        _reviewChangedFrom(_original);
   }
 
   /// The saved card differs from the original.
@@ -474,8 +498,10 @@ class CharacterCardEditor extends ChangeNotifier {
     final character = _characterFromDraft();
     // An imported card the player corrected is marked repaired; its source
     // details are kept. A typed-in character has no provenance to mark.
+    // Choosing places from its lorebook does not change the card itself.
     if (_original.provenance case final provenance?
-        when !_sameJson(character, _original.character)) {
+        when !_sameJson(
+            _withoutReview(character), _withoutReview(_original.character))) {
       character['provenance'] = {...provenance, 'repair_status': 'repaired'};
     }
     final edited = CharacterCard.fromJson({
@@ -524,6 +550,7 @@ class CharacterCardEditor extends ChangeNotifier {
       ..clear()
       ..addAll(draft.fields);
     _sheetDraft = narrative ? null : characterSheetOf(card.character);
+    _reviewDraft = StoredLorebookReview.of(card.character);
     _revision++;
   }
 
@@ -569,6 +596,7 @@ class CharacterCardEditor extends ChangeNotifier {
     ]) {
       character[field.key] = _list(text(field), field);
     }
+    _writeReview(character);
     if (narrative) {
       _writeStory(character);
       // The card's mechanics are kept exactly as they are.
@@ -679,6 +707,32 @@ class CharacterCardEditor extends ChangeNotifier {
     if (hadExtensions || extensions.isNotEmpty) {
       character['extensions'] = extensions;
     }
+  }
+
+  /// Puts the draft's lorebook review in [character]'s extensions, or
+  /// removes a stored one when the draft has none.
+  void _writeReview(Map<String, dynamic> character) {
+    final review = _reviewDraft;
+    final extensions = jsonMap(character['extensions']);
+    if (review == null) {
+      if (!extensions.containsKey(lorebookReviewKey)) return;
+      extensions.remove(lorebookReviewKey);
+    } else {
+      extensions[lorebookReviewKey] = review.toJson();
+    }
+    character['extensions'] = extensions;
+  }
+
+  /// [character] without its lorebook review, and without its extensions
+  /// when nothing else is in them.
+  static Map<String, dynamic> _withoutReview(Map<String, dynamic> character) {
+    final extensions = jsonMap(character['extensions'])
+      ..remove(lorebookReviewKey);
+    return {
+      for (final entry in character.entries)
+        if (entry.key != 'extensions') entry.key: entry.value,
+      if (extensions.isNotEmpty) 'extensions': extensions,
+    };
   }
 
   /// Whether the saved [character] answers diagnostic [d] from the original.

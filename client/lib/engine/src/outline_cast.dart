@@ -57,6 +57,10 @@ const _deniedExtensions = {
   'spec',
   'spec_version',
   'character_book',
+  // Places chosen from a card (#356) reach outlines once copied into the
+  // campaign, through its places.
+  'lorebook_review',
+  'markdown_locations',
   'first_mes',
   'alternate_greetings',
   'group_only_greetings',
