@@ -36,8 +36,9 @@ import 'widgets/messages.dart';
 /// null when the first pick is cancelled.
 ///
 /// A picked card with a lorebook, or a Markdown `# Locations` section, is
-/// followed by the review of its places (#356) in both modes; the card
-/// details' Places section opens it again.
+/// followed by the review of its lorebook in both modes: each entry is a
+/// place (#356), lore (#474) or skipped. The card details' Lorebook section
+/// opens it again.
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage(
       {required this.campaignStore,
@@ -92,9 +93,10 @@ class CharacterSetupPage extends StatefulWidget {
   /// a saved character ([initial]) keeps the full editor either way.
   final bool advancedFeatures;
 
-  /// Pre-ticks the places of an imported card's lorebook with a language
-  /// model (#356). Null, as in offline mode, ticks none but a Markdown
-  /// card's locations.
+  /// Sorts an imported card's lorebook into places, lore and entries to
+  /// skip with a language model (#356, #474). Null, as in offline mode,
+  /// starts every entry as lore but a Markdown card's locations, which are
+  /// places.
   final LorebookSuggester? lorebookSuggester;
 
   @override
@@ -336,7 +338,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         imported = true;
       }
     }, 'Could not import this file', hint: 'Check the file and try again.');
-    if (imported && mounted) await _reviewPlaces(compact: false, suggest: true);
+    if (imported && mounted) {
+      await _reviewLorebook(compact: false, suggest: true);
+    }
   }
 
   /// The reviewable entries of the card's lorebook, or null when it has
@@ -346,12 +350,13 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     return read == null || read.isEmpty ? null : read;
   }
 
-  /// Shows the review of the card's lorebook places (#356) and keeps its
-  /// result in the editor's draft; Skip keeps nothing. The entries start
-  /// ticked as a stored review has them, else as a Markdown card declares
-  /// them, else, with [suggest] and a suggester, as one model request
-  /// suggests; otherwise none is ticked.
-  Future<void> _reviewPlaces(
+  /// Shows the review of the card's lorebook (#356, #474) and keeps its
+  /// result in the editor's draft; Skip keeps nothing. The entries start as
+  /// a stored review has them, else, with [suggest] and a suggester, as one
+  /// model request sorts them; otherwise, and when that request fails, as
+  /// `StoredLorebookReview.defaultChoices` sets them: a Markdown card's
+  /// locations are places, every other entry lore.
+  Future<void> _reviewLorebook(
       {required bool compact, bool suggest = false}) async {
     final read = _lorebook;
     if (read == null) return;
@@ -367,24 +372,20 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     Map<int, LorebookChoice> initial;
     if (stored != null) {
       initial = stored.choicesFor(read);
-    } else if (read.shape == LorebookShape.markdown) {
-      initial = {
-        for (final entry in entries)
-          entry.index:
-              entry.declaredPlace ? LorebookChoice.place : LorebookChoice.skip,
-      };
-    } else if (widget.lorebookSuggester case final suggester? when suggest) {
+    } else if (read.shape != LorebookShape.markdown &&
+        widget.lorebookSuggester != null &&
+        suggest) {
       setState(() {
         _busy = true;
-        _busyLabel = 'Finding places in the lorebook';
+        _busyLabel = 'Sorting the lorebook';
         _error = null;
       });
       try {
-        initial =
-            await suggester.suggest(entries, characterName: _editor.card.name);
+        initial = await widget.lorebookSuggester!
+            .suggest(entries, characterName: _editor.card.name);
       } catch (_) {
-        initial = const {};
-        notes.add('Could not suggest places. Tick them yourself.');
+        initial = StoredLorebookReview.defaultChoices(read);
+        notes.add('Could not sort the entries. Choose them yourself.');
       } finally {
         if (mounted) {
           setState(() {
@@ -394,7 +395,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         }
       }
     } else {
-      initial = const {};
+      initial = StoredLorebookReview.defaultChoices(read);
     }
     if (!mounted) return;
     final result = await showDialog<LorebookReview>(
@@ -413,19 +414,29 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     if (result == null || !mounted) return;
     _editor.applyLorebookReview(StoredLorebookReview.from(read, result,
         now: formatTimestamp(DateTime.now().toUtc())));
-    // The import-only review shows the places line.
+    // The import-only review shows the lorebook line.
     if (_importOnly) setState(() {});
   }
 
-  /// The import-only review's line about the places kept, or null.
-  String? get _placesNote {
+  /// The import-only review's line about the places and lore kept, or null
+  /// when the review keeps nothing.
+  String? get _lorebookNote {
     final review = _editor.lorebookReview;
-    if (review == null || review.places.isEmpty) return null;
-    final count = review.places.length;
-    final places = count == 1 ? '1 place' : '$count places';
+    if (review == null || review.isEmpty) return null;
+    final placeCount = review.places.length;
+    final loreCount = review.lore?.length ?? 0;
+    final places = placeCount == 1 ? '1 place' : '$placeCount places';
+    final lore = loreCount == 1 ? '1 lore entry' : '$loreCount lore entries';
+    final kept = switch ((placeCount, loreCount)) {
+      (_, 0) => places,
+      (0, _) => lore,
+      _ => '$places and $lore',
+    };
+    if (placeCount == 0) return '$kept from the lorebook.';
     return review.showAll
-        ? '$places from the lorebook, shown from the start.'
-        : '$places from the lorebook, hidden until the story reveals them.';
+        ? '$kept from the lorebook. Places are shown from the start.'
+        : '$kept from the lorebook. Places are hidden until the story '
+            'reveals them.';
   }
 
   /// Picks a card and shows its review, or the one sentence that says why
@@ -486,7 +497,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       _reviewing = problem == null;
       _portrait = problem == null && png ? bytes : null;
     });
-    if (problem == null) await _reviewPlaces(compact: true, suggest: true);
+    if (problem == null) await _reviewLorebook(compact: true, suggest: true);
   }
 
   /// Shows why the picked file cannot be used, in place of any review.
@@ -560,7 +571,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
               name: _editor.card.name,
               description: _editor.card.description,
               portrait: _portrait,
-              placesNote: _placesNote)
+              lorebookNote: _lorebookNote)
         else if (problem != null)
           ErrorText(problem.message, key: const Key('import-problem'))
         else
@@ -655,9 +666,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           right: [
             CharacterCardEditorView.details(
                 editor: _editor,
-                onReviewPlaces: _lorebook == null || _busy
+                onReviewLorebook: _lorebook == null || _busy
                     ? null
-                    : () => _reviewPlaces(compact: false))
+                    : () => _reviewLorebook(compact: false))
           ],
           // The error and the actions stay in view while the form scrolls.
           footer: Column(

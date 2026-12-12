@@ -246,7 +246,9 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// [knownFacts]; [hiddenPinnedFacts], the hidden ones (see
 /// `hiddenPinnedFactsText`), follows the facts contract in the engine's
 /// protected instructions, only with [campaignFacts], so it never reaches
-/// the player's context. With [continuity], the model
+/// the player's context. [hiddenLore], the hidden lore facts this turn names
+/// (see `hiddenLoreText`, #474), follows [hiddenPinnedFacts] the same way.
+/// With [continuity], the model
 /// is also asked to report contradictions (see `continuityWarnings`).
 /// [cast], the campaign's other NPCs (see `castText`), goes in the scene
 /// context before the known facts; it is the device's own too.
@@ -302,6 +304,7 @@ LoadedCampaignContext loadCampaignContext({
   String pinnedFacts = '',
   String knownFacts = '',
   String hiddenPinnedFacts = '',
+  String hiddenLore = '',
   bool locations = false,
   String currentPlace = '',
   String knownPlaces = '',
@@ -349,6 +352,7 @@ LoadedCampaignContext loadCampaignContext({
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
+      if (campaignFacts && hiddenLore.isNotEmpty) hiddenLore,
       if (locations) locationContract,
       if (locations) moveContract,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,

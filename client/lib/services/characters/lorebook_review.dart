@@ -6,9 +6,11 @@ import '../json_coerce.dart';
 /// lorebook (#356).
 const lorebookReviewKey = 'lorebook_review';
 
-/// What the player does with one lorebook entry. #474 adds `lore`.
+/// What the player does with one lorebook entry: a place on the map (#356),
+/// lore the story gets when its keywords come up (#474), or nothing.
 enum LorebookChoice {
   place('place'),
+  lore('lore'),
   skip('skip');
 
   const LorebookChoice(this.wire);
@@ -51,14 +53,44 @@ class CardPlace {
       };
 }
 
+/// A lore entry kept with a character (#474).
+class CardLore {
+  const CardLore(
+      {required this.name,
+      this.keys = const [],
+      this.content = '',
+      this.constant = false});
+
+  final String name;
+
+  /// The entry's trigger keywords.
+  final List<String> keys;
+  final String content;
+
+  /// Whether the card marks the entry as always known.
+  final bool constant;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'keys': keys,
+        'content': content,
+        'constant': constant,
+      };
+}
+
 /// `extensions.lorebook_review` as stored:
 /// `{"version": 1, "reviewed_at": "<timestamp>", "show_all": false,
-/// "places": [{"name": "...", "aliases": ["..."], "description": "..."}]}`.
+/// "places": [{"name": "...", "aliases": ["..."], "description": "..."}],
+/// "lore": [{"name": "...", "keys": ["..."], "content": "...",
+/// "constant": false}]}`. A review saved before #474 has no `lore`.
 class StoredLorebookReview {
   const StoredLorebookReview(
-      {required this.reviewedAt, required this.showAll, required this.places});
+      {required this.reviewedAt,
+      required this.showAll,
+      required this.places,
+      this.lore = const []});
 
-  /// Built from the entries of [read] that [review] marks place.
+  /// Built from the entries of [read] that [review] marks place or lore.
   factory StoredLorebookReview.from(LorebookRead read, LorebookReview review,
           {required String now}) =>
       StoredLorebookReview(
@@ -73,6 +105,16 @@ class StoredLorebookReview {
                 description: entry.content,
               ),
         ],
+        lore: [
+          for (final entry in read.reviewable)
+            if (review.choices[entry.index] == LorebookChoice.lore)
+              CardLore(
+                name: entry.name,
+                keys: entry.keys,
+                content: entry.content,
+                constant: entry.constant,
+              ),
+        ],
       );
 
   /// The stored shape's version.
@@ -81,6 +123,13 @@ class StoredLorebookReview {
   final String reviewedAt;
   final bool showAll;
   final List<CardPlace> places;
+
+  /// The lore entries; null for a review saved before #474, which never
+  /// offered lore.
+  final List<CardLore>? lore;
+
+  /// Whether the review keeps nothing to copy.
+  bool get isEmpty => places.isEmpty && (lore?.isEmpty ?? true);
 
   /// The stored review of [character], or null when it has none or it
   /// cannot be read (then nothing is copied).
@@ -104,6 +153,22 @@ class StoredLorebookReview {
                   : '',
             ),
       ],
+      lore: raw['lore'] is List
+          ? [
+              for (final item in raw['lore'] as List)
+                if (item is Map &&
+                    item['name'] is String &&
+                    (item['name'] as String).trim().isNotEmpty)
+                  CardLore(
+                    name: (item['name'] as String).trim(),
+                    keys: jsonStrings(item['keys']),
+                    content: item['content'] is String
+                        ? item['content'] as String
+                        : '',
+                    constant: item['constant'] == true,
+                  ),
+            ]
+          : null,
     );
   }
 
@@ -112,18 +177,39 @@ class StoredLorebookReview {
         'reviewed_at': reviewedAt,
         'show_all': showAll,
         'places': [for (final place in places) place.toJson()],
+        'lore': [
+          for (final entry in lore ?? const <CardLore>[]) entry.toJson()
+        ],
       };
 
   /// The initial choice for each reviewable entry of [read] when the review
   /// is opened again: place where a stored place has its name (by
-  /// `locationKey`), else skip.
+  /// `locationKey`), lore where a stored lore entry has it, else skip. A
+  /// review saved before #474 ([lore] null) never offered lore, so its
+  /// unplaced entries start as lore.
   Map<int, LorebookChoice> choicesFor(LorebookRead read) {
-    final names = {for (final place in places) locationKey(place.name)};
+    final places = {for (final place in this.places) locationKey(place.name)};
+    final lore = this.lore;
+    final loreNames = {
+      for (final entry in lore ?? const <CardLore>[]) locationKey(entry.name),
+    };
     return {
       for (final entry in read.reviewable)
-        entry.index: names.contains(locationKey(entry.name))
-            ? LorebookChoice.place
-            : LorebookChoice.skip,
+        entry.index: switch (locationKey(entry.name)) {
+          final key when places.contains(key) => LorebookChoice.place,
+          final key when lore == null || loreNames.contains(key) =>
+            LorebookChoice.lore,
+          _ => LorebookChoice.skip,
+        },
     };
   }
+
+  /// The choices a review opens with when nothing is stored and no model
+  /// sorts the entries: a Markdown card's `# Locations` items are places,
+  /// every other entry is lore (#474).
+  static Map<int, LorebookChoice> defaultChoices(LorebookRead read) => {
+        for (final entry in read.reviewable)
+          entry.index:
+              entry.declaredPlace ? LorebookChoice.place : LorebookChoice.lore,
+      };
 }

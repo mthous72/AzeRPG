@@ -2,7 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_campaign.dart'
+    show additionalNpcIds;
 import 'package:azerpg_client/services/local_database_api.dart';
+import 'package:azerpg_client/services/places/card_places_copier.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/campaign_opening.dart';
 import 'package:azerpg_client/services/turns/device_turn_engine.dart';
@@ -15,8 +18,10 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 /// clock and IDs, so the same script always gives the same campaign and the
 /// same next prompt. No model is called.
 ///
-/// Later issues of epic #476 extend the script as data: a lorebook card in
-/// `characters` (#474), recall questions (#488) and scripted story summary
+/// Later issues of epic #476 extend the script as data: a lorebook review
+/// on Edrin's row in `characters` (#474), whose lore is copied into the
+/// campaign as it is created, with its own clock and IDs ([LoreFixtureEnv]),
+/// recall questions (#488) and scripted story summary
 /// replies (#475, [storySummaries]): after each saved turn the real
 /// `StorySummarizer` runs, and a request it sends is answered with the
 /// script's reply for its last turn. The turn IDs are [turnId], and the
@@ -84,8 +89,9 @@ class LongCampaign {
   List<SummaryRequest> summaryRequests(LocalDatabaseApi database) =>
       _summaryRequests[database] ?? const [];
 
-  /// Saves the characters and the campaign as written, then plays the
-  /// opening and every scripted turn into [database].
+  /// Saves the characters and the campaign as written, with the lore of the
+  /// characters' lorebook reviews (#474), then plays the opening and every
+  /// scripted turn into [database].
   ///
   /// Fails with the turn number when the engine refused any part of a
   /// reply, so a script change the engine silently drops cannot pass.
@@ -96,6 +102,23 @@ class LongCampaign {
     }
     final campaignRow = script['campaign'] as Map<String, dynamic>;
     await database.put('campaigns', id, campaignRow);
+    // As a new campaign is created: the cards' places and lore (#474), with
+    // their own clock and IDs, so the replay's are as they were before.
+    final userId = campaignRow['user_character_id'] as String;
+    final user = await database.get('characters', userId);
+    final lorebook =
+        await CardPlacesCopier(database, env: LoreFixtureEnv()).rowsFor(
+            id,
+            [
+              userId,
+              campaignRow['primary_npc_id'] as String,
+              ...additionalNpcIds(campaignRow),
+            ],
+            userName: user?['name'] as String? ?? '',
+            newCampaign: true);
+    if (lorebook.isNotEmpty) {
+      await database.applyChanges(LocalChanges(rows: lorebook));
+    }
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final engine = DeviceTurnEngine(store, env: FixtureEnv());
     _replays[database] = engine;
@@ -312,4 +335,21 @@ class FixtureEnv extends EngineEnv {
 
   @override
   String now() => formatTimestamp(_start.add(Duration(minutes: _reads++)));
+}
+
+/// The clock and IDs of the lore copied when the replay creates the
+/// campaign (#474): IDs `00000000-0000-4000-9000-<n>`, apart from
+/// [FixtureEnv]'s, and the fixed time 2026-01-01T00:00:00Z, so no other
+/// row's ID or time changes.
+class LoreFixtureEnv extends EngineEnv {
+  LoreFixtureEnv();
+
+  var _ids = 0;
+
+  @override
+  String newId() =>
+      '00000000-0000-4000-9000-${(++_ids).toString().padLeft(12, '0')}';
+
+  @override
+  String now() => '2026-01-01T00:00:00Z';
 }

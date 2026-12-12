@@ -1,4 +1,5 @@
-// The request that pre-ticks the places in a card's lorebook (#356). No
+// The request that sorts a card's lorebook into places (#356), lore (#474)
+// and entries to skip. No
 // real model is asked: the client and the model router are fakes.
 import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
@@ -64,7 +65,7 @@ final _entries = readLorebook({
 }).reviewable;
 
 const _reply = '{"entries": [{"index": 0, "choice": "place"}, '
-    '{"index": 1, "choice": "skip"}, {"index": 2, "choice": "place"}]}';
+    '{"index": 1, "choice": "lore"}, {"index": 2, "choice": "place"}]}';
 
 void main() {
   test('asks the default character model without a campaign', () async {
@@ -81,17 +82,24 @@ void main() {
     expect(client.requests.single.system, lorebookSuggestInstructions);
     expect(choices, {
       0: LorebookChoice.place,
-      1: LorebookChoice.skip,
+      1: LorebookChoice.lore,
       2: LorebookChoice.place,
     });
     final event = logs.single.fields;
     expect(event['event'], 'lorebook_places_suggested');
     expect(event['entries'], 3);
     expect(event['places'], 2);
+    expect(event['lore'], 1);
     expect(event['failed'], false);
     // Counts and a flag only: no entry text.
     expect(event.keys.toSet(),
-        {'level', 'logger', 'event', 'entries', 'places', 'failed'});
+        {'level', 'logger', 'event', 'entries', 'places', 'lore', 'failed'});
+  });
+
+  test('the instructions name all three choices', () {
+    for (final word in ['"place"', '"lore"', '"skip"', 'Lore is', 'Skip']) {
+      expect(lorebookSuggestInstructions, contains(word));
+    }
   });
 
   test("asks the campaign's character model with a campaign", () async {
@@ -110,6 +118,7 @@ void main() {
         throwsFormatException);
     expect(logs.single.fields['failed'], true);
     expect(logs.single.fields['places'], 0);
+    expect(logs.single.fields['lore'], 0);
   });
 
   test('the message flattens each entry and cuts its content', () {
@@ -132,23 +141,23 @@ void main() {
               'Here you go:\n```json\n$_reply\n```\nDone.', indexes),
           {
             0: LorebookChoice.place,
-            1: LorebookChoice.skip,
+            1: LorebookChoice.lore,
             2: LorebookChoice.place,
           });
     });
 
-    test('ignores unknown indexes and choices; missing entries are skip', () {
+    test('ignores unknown indexes; missing and unknown choices are lore', () {
       expect(
           parseLorebookSuggestions(
               '{"entries": [{"index": 9, "choice": "place"}, '
-              '{"index": "1", "choice": "place"}, '
-              '{"index": 2, "choice": "lore"}, "junk", '
+              '{"index": "1", "choice": "skip"}, '
+              '{"index": 2, "choice": "note"}, "junk", '
               '{"choice": "place"}]}',
               indexes),
           {
-            0: LorebookChoice.skip,
-            1: LorebookChoice.place,
-            2: LorebookChoice.skip,
+            0: LorebookChoice.lore,
+            1: LorebookChoice.skip,
+            2: LorebookChoice.lore,
           });
     });
 

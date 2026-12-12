@@ -78,4 +78,29 @@ void main() {
       );
     });
   });
+
+  group("a lore fact's keywords (#474)", () {
+    test('are found as whole words, in any case, without an article', () {
+      final inPlay = NamesInPlay.find('I hail the WARDENS of the bay.', []);
+      expect(inPlay.namesAny(['The Wardens']), isTrue);
+      expect(inPlay.namesAny(['wardens']), isTrue);
+      expect(inPlay.namesAny(['Warden']), isFalse);
+      expect(inPlay.namesAny(['bay keeper', 'Ilsa']), isFalse);
+    });
+
+    test('are matched when no candidate was found', () {
+      final inPlay = NamesInPlay.find('I ask about the flood.',
+          [const PlayName('Brann', characterId: 'brann')]);
+      expect(inPlay.isEmpty, isTrue);
+      expect(inPlay.hasText, isTrue);
+      expect(inPlay.namesAny(['The Great Flood', 'flood']), isTrue);
+    });
+
+    test('match nothing in blank text or with nothing in play', () {
+      final blank = NamesInPlay.find('  \n ', []);
+      expect(blank.hasText, isFalse);
+      expect(blank.namesAny(['flood']), isFalse);
+      expect(NamesInPlay.none.namesAny(['flood']), isFalse);
+    });
+  });
 }

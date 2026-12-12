@@ -90,7 +90,8 @@ abstract final class EngineTables {
   /// `{id, campaign_id, kind, owner_id, record}` (see `CampaignFact`), and
   /// from schema v8 its pin state when it has one: `pinned` and
   /// `pinned_at` when pinned, `player_unpinned` when the player unpinned it
-  /// (#487).
+  /// (#487); from schema v9 a world fact copied from a lorebook entry has
+  /// `lore`: `{source, entry, keys, character_id}` (see `FactLore`, #474).
   static const campaignFacts = 'campaign_facts';
 
   /// One row per place: `{id, campaign_id, location}` (see [LocationRows]).

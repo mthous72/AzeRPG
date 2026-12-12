@@ -561,6 +561,58 @@ void main() {
     });
   });
 
+  group('hidden lore (#474)', () {
+    const line = '- The Tidewardens: They guard the channel.';
+
+    setUp(() => state.saveCampaignFact(CampaignFact.worldFact(
+        campaignId,
+        WorldFact.validate({
+          'statement': 'The Tidewardens: They guard the channel.',
+          'visibility': 'director',
+        }),
+        lore: const FactLore(
+          source: LoreSource.card,
+          entry: 'The Tidewardens',
+          keys: ['wardens'],
+          characterId: 'npc-c',
+        ))));
+
+    List<String> messages() => [
+          for (final item in requests.last['messages'] as List)
+            (item as Map)['content'] as String,
+        ];
+
+    test('is sent to the engine only when a turn names it', () async {
+      final provider = direct(List.filled(2, reply('Time passes.')));
+
+      await play(provider, 'I wait by the harbour');
+      expect(messages().join('\n'), isNot(contains('Tidewardens')));
+
+      await play(provider, 'I ask the wardens about the channel');
+      final sent = messages();
+      final engine = promptLayers(sent[0])
+          .singleWhere((layer) => layer.name == PromptLayerName.engine)
+          .content;
+      expect(engine, contains('$hiddenLoreHeading\n$line'));
+      for (final message in sent.skip(1)) {
+        expect(message, isNot(contains('guard the channel')));
+      }
+    });
+
+    test('stays for as long as a fact named of late does (#473)', () async {
+      final provider = direct(List.filled(7, reply('Time passes.')));
+
+      await play(provider, 'I ask the wardens about the channel');
+      expect(message(0), contains(line));
+      for (var i = 0; i < 5; i++) {
+        await play(provider, 'wait');
+        expect(message(0), contains(line), reason: 'wait ${i + 1}');
+      }
+      await play(provider, 'wait');
+      expect(message(0), isNot(contains(line)));
+    });
+  });
+
   test('a restore puts the facts back as the kept turn left them', () async {
     final provider = direct([
       reply('One.', [trust]),
