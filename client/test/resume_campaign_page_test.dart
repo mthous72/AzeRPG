@@ -209,6 +209,45 @@ void main() {
       expect(find.text('Exported "Marsh Lights".'), findsOneWidget);
     });
 
+    testWidgets('on a phone the title keeps the width of the row (#483)',
+        (tester) async {
+      useSize(tester, const Size(360, 800));
+      final database = MemoryDatabase();
+      await tester.pumpWidget(MaterialApp(
+          theme: storybookTheme(),
+          home: ResumeCampaignPage(
+            campaignStore: _ListedCampaigns(
+                [const CampaignSummary(id: 'c1', title: "Liam's Adventure")]),
+            streamClient: RecoveryProvider(offline: true).client,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            porter: CampaignPorter(database),
+            deleter: CampaignDeleter(database),
+            outlines:
+                OutlineService(database: database, mode: ProviderMode.offline),
+            journal: JournalService(database),
+          )));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // Every action is shown, and the title is still on one line.
+      for (final tooltip in [
+        "Export Liam's Adventure",
+        "Outline of Liam's Adventure",
+        "Journal of Liam's Adventure",
+        'Restore snapshot',
+        "Delete Liam's Adventure",
+      ]) {
+        expect(find.byTooltip(tooltip), findsOneWidget);
+      }
+      // Squeezed beside the actions, the title was one letter wide and a
+      // line per letter. It now has the row's width: in the test font,
+      // where every letter is a 16-pixel square, it takes at most two
+      // 24-pixel lines.
+      final title = tester.getSize(find.text("Liam's Adventure"));
+      expect(title.width, greaterThan(150));
+      expect(title.height, lessThanOrEqualTo(48));
+    });
+
     testWidgets('a phone at large text shows one page', (tester) async {
       useSize(tester, const Size(412, 915));
       tester.platformDispatcher.textScaleFactorTestValue = 2;
