@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
+import 'package:azerpg_client/services/custom_providers.dart';
 import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -505,6 +506,51 @@ void main() {
               ModelTask.turns),
           throwsA(isA<InferenceException>().having(
               (e) => e.code, 'code', InferenceException.unknownProvider)));
+    });
+  });
+
+  group('default models and model names, without clients (#510)', () {
+    late InMemorySecureKeyStore keys;
+
+    setUp(() => keys = InMemorySecureKeyStore());
+
+    CustomProvider custom(List<String> models) => CustomProvider(
+          id: 'custom-ollama',
+          name: 'Ollama',
+          baseUrl: 'http://localhost:11434/v1',
+          needsKey: false,
+          models: models,
+        );
+
+    test("defaultModelOf names each provider's default", () async {
+      final router = testRouter(keys);
+      expect(await router.defaultModelOf(openRouterProviderId),
+          'anthropic/claude-haiku-5.5');
+      expect(await router.defaultModelOf('xai'), 'grok-4.3');
+      expect(await router.defaultModelOf('groq'), 'llama-3.3-70b');
+      expect(await router.defaultModelOf('nobody'), isNull);
+      // A custom provider removed from the device.
+      expect(await router.defaultModelOf('custom-ollama'), isNull);
+
+      final withModels = testRouter(keys,
+          customProviders: () => [
+                custom(['llama3.2'])
+              ]);
+      expect(await withModels.defaultModelOf('custom-ollama'), 'llama3.2');
+      final without = testRouter(keys, customProviders: () => [custom([])]);
+      expect(await without.defaultModelOf('custom-ollama'), isNull);
+    });
+
+    test('modelNameOf names suggested and catalog models, else the ID',
+        () async {
+      final router = testRouter(keys);
+      expect(await router.modelNameOf('xai', 'grok-4.3'), 'Grok 4.3');
+      expect(await router.modelNameOf('xai', 'grok-live'), 'grok-live');
+      expect(
+          await router.modelNameOf('groq', 'llama-3.3-70b'), 'Llama 3.3 70B');
+      expect(await router.modelNameOf('groq', 'other'), 'other');
+      expect(await router.modelNameOf(openRouterProviderId, 'a/b'), 'a/b');
+      expect(await router.modelNameOf('custom-ollama', 'llama3.2'), 'llama3.2');
     });
   });
 

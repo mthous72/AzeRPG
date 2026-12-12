@@ -1,6 +1,7 @@
 import '../conversation/conversation_cache.dart';
 import '../local_database.dart';
 import '../settings/director_mode_store.dart';
+import 'default_models_service.dart';
 
 /// Deletes a campaign from this device for good (#413): its row, turns,
 /// snapshots, recap, engine state and the settings kept for it, in one
@@ -22,6 +23,7 @@ class CampaignDeleter {
           ConversationCache.historyKey(campaignId),
           ConversationCache.pendingKey(campaignId),
           DirectorModeStore.key(campaignId),
+          DefaultModelsService.dismissedKey(campaignId),
         },
       );
 }

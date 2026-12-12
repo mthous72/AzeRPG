@@ -1,5 +1,6 @@
-// The provider and model pickers (#446): Campaign settings choose a
-// provider and model for story turns, the outline and character cards; the
+// The provider and model pickers (#446): the model fields choose a
+// provider and model for story turns, the outline and character cards (on
+// the Providers page's Default models and the Model dialog since #510); the
 // play screen says before any turn when the campaign's provider has no key,
 // and offers another. Simple mode still plays with OpenRouter as before.
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
@@ -8,6 +9,8 @@ import 'package:azerpg_client/services/campaigns/campaign_model_settings_service
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_model_catalog.dart';
+import 'package:azerpg_client/services/settings/campaign_settings_form.dart';
+import 'package:azerpg_client/screens/widgets/campaign_model_fields.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -59,18 +62,32 @@ void main() {
     await keys.writeOpenRouterKey(_openRouterKey);
   });
 
-  group('Campaign settings', () {
+  // The fields as the Model dialog lays them out, with every picker; the
+  // Campaign settings page shows only the backup's since #510.
+  group('model fields', () {
     Future<void> open(WidgetTester tester,
         {required ValueChanged<CampaignPromptSettings> onSave,
         http.Client? network}) async {
       tester.view.physicalSize = const Size(800, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      final form = CampaignSettingsForm();
+      addTearDown(form.dispose);
       await tester.pumpWidget(MaterialApp(
-        home: CampaignSettingsPage(
-          models: _openRouterModels(),
-          providers: testRouter(keys, httpClient: network),
-          onSave: onSave,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(children: [
+              CampaignModelFields(
+                form: form,
+                catalog: _openRouterModels(),
+                router: testRouter(keys, httpClient: network),
+              ),
+              TextButton(
+                onPressed: () => onSave(form.settings),
+                child: const Text('Save settings'),
+              ),
+            ]),
+          ),
         ),
       ));
       await tester.pumpAndSettle();

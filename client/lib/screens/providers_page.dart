@@ -3,13 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/campaign_prompt_settings.dart' show openRouterProviderId;
+import '../services/model_router.dart';
+import '../services/openrouter_model_catalog.dart';
 import '../services/provider_catalog.dart';
 import '../services/providers_controller.dart';
 import '../services/rate_limits.dart' show plainWording;
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/custom_provider_widgets.dart';
+import 'widgets/default_models_section.dart';
 import 'widgets/messages.dart';
 import 'widgets/paid_provider_widgets.dart';
 import 'widgets/provider_key_controls.dart';
@@ -50,6 +52,8 @@ class ProvidersPage extends StatefulWidget {
     this.openLink = openLinkExternally,
     this.onContinue,
     this.advanced = false,
+    this.router,
+    this.openRouterModels,
   });
 
   final ProvidersController controller;
@@ -65,6 +69,14 @@ class ProvidersPage extends StatefulWidget {
   /// Advanced features are on: the page says where a campaign's own
   /// provider is chosen (#446).
   final bool advanced;
+
+  /// Offers the providers and models for the Default models section (#510).
+  /// Null, as in an offline build, hides it.
+  final ModelRouter? router;
+
+  /// OpenRouter's model list, for the Default models section's OpenRouter
+  /// model.
+  final OpenRouterModelCatalog? openRouterModels;
 
   @override
   State<ProvidersPage> createState() => _ProvidersPageState();
@@ -200,10 +212,10 @@ class _ProvidersPageState extends State<ProvidersPage> {
         if (widget.advanced) ...[
           const SizedBox(height: StorybookSpacing.small),
           const Text(
-            "Use for stories sets the provider new campaigns start with. A "
-            "campaign's own choice is in Campaign settings and its Model "
-            'button: one provider for its turns and another for its outline '
-            'or character cards. Campaigns made before keep their provider.',
+            'Use for stories sets the story-turns default model. Default '
+            'models sets them all. A campaign keeps the models it was made '
+            'with; its Model button changes them, and it says when they '
+            'differ from your defaults.',
             key: Key('providers-play-note'),
           ),
         ],
@@ -248,6 +260,17 @@ class _ProvidersPageState extends State<ProvidersPage> {
         const SizedBox(height: StorybookSpacing.page),
       ],
       right: [
+        // The default models (#510); not in the key step, which stays one
+        // task.
+        if (widget.router case final router?
+            when _controller.supportsStoryChoice && !keyStep)
+          DefaultModelsSection(
+            key: const Key('default-models-section'),
+            controller: _controller,
+            router: router,
+            openRouterModels: widget.openRouterModels,
+            advanced: widget.advanced,
+          ),
         if (easy.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: StorybookSpacing.small),

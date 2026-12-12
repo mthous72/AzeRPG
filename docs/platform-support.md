@@ -74,6 +74,50 @@ says "`<Provider>`'s rate limit was reached" or "Your `<Provider>` quota or spen
 up. Add credit or raise the limit on `<Provider>`'s site, or choose another provider."; a paid
 provider can be a campaign's backup (#448) like any other.
 
+### Default models (#510)
+
+In `direct` mode, **Tools › Providers** starts its list with **Default models**: "New campaigns
+start with these. A campaign that uses other models says so when it opens." It has the **Story
+turns** provider and model picker and, with **Advanced features** on, the **Outline** ("Same as
+story turns") and **Character cards** ("Story turns' provider, default model") pickers.
+**Save default models** saves them ("Default models saved. New campaigns start with them.");
+the card marked **Used for stories** follows the story turns' provider. **Use for stories** on a
+card sets the story turns' default to that provider and its default model, and the section shows
+it. The section is not shown in the key step (**Connect a provider**) or in an offline build.
+
+The default models are the model choices of the default campaign settings
+(`default_campaign_prompt_settings_v2`). They are a setting of this device: an export leaves them
+out and an import ignores them ([portable-bundle.md](architecture/portable-bundle.md)). In
+`direct` mode the home **Campaign settings** page no longer has its own story turns, outline and
+character cards pickers: it says "Models for story turns, the outline and character cards are set
+on the Providers page, under Default models." and keeps the backup, temperature, maximum output
+tokens and reasoning switch, and its **Save settings** never changes the default models. An
+offline build keeps its typed OpenRouter model field there.
+
+When a campaign opens in `direct` mode and its models differ from the default models, the play
+screen says so above the story, for example "This campaign uses Claude Haiku 5.5 on OpenRouter.
+Your default is Grok 4.3 on xAI (Grok)." With **Advanced features** on, the outline and character
+cards are compared too ("Outline: ...; your default is ..."), when either side names its own
+choice for them; in simple mode only the story turns are. A null model is its provider's default
+model, so a campaign on the default provider's default model matches. Models are named from the
+kept OpenRouter list, the paid providers' suggestions and the catalog, never the network;
+otherwise by ID. The notice shows only when default models were saved and the default story
+provider has its key (or needs none), and never in an offline build. Its buttons:
+
+- **Use my defaults**: the campaign's story turns, outline and character cards take the default
+  models from its next turn ("This campaign now uses your default models from its next turn.",
+  logged as `campaign_model_changed`); its backup, temperature, maximum output tokens and
+  reasoning switch are kept.
+- **Keep**: hidden until the campaign is opened again.
+- **Don't ask for this campaign**: hidden until the default models change (kept on the device
+  as `model_defaults_dismissed:<campaign>`, removed with the campaign, never exported). A change
+  to the temperature or backup alone does not bring it back.
+
+The play screen's **Model** dialog (advanced) has **Make these my defaults**: the dialog's story
+turns, outline and character cards become the default models ("These models are now your
+defaults. New campaigns start with them."), keeping the defaults' other settings; the dialog
+stays open.
+
 ### Turns on the device
 
 Direct and offline turns run through the campaign engine on the device

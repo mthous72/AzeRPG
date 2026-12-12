@@ -4,6 +4,7 @@
 import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/campaigns/default_models_service.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +18,7 @@ List<String> _settingKeys(String id) => [
       ConversationCache.historyKey(id),
       ConversationCache.pendingKey(id),
       DirectorModeStore.key(id),
+      DefaultModelsService.dismissedKey(id),
     ];
 
 void main() {
@@ -39,6 +41,8 @@ void main() {
         await database.putSetting(ConversationCache.historyKey(id), '[]');
         await database.putSetting(ConversationCache.pendingKey(id), '{}');
         await database.putSetting(DirectorModeStore.key(id), true);
+        await database.putSetting(
+            DefaultModelsService.dismissedKey(id), '{"provider":"xai"}');
       }
 
       /// Expects every row and setting of campaign [id] to be stored.

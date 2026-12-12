@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/model_router.dart';
 
 CatalogProvider _provider(
   String id,
@@ -85,6 +86,8 @@ class _Harness {
     this.defaults,
     this.onContinue,
     this.paid = false,
+    this.withRouter = false,
+    this.advanced = false,
   })  : catalog = catalog ?? _catalog,
         keys = keyStore ?? InMemorySecureKeyStore();
 
@@ -109,6 +112,13 @@ class _Harness {
 
   /// Whether the page offers the built-in paid providers (#508).
   final bool paid;
+
+  /// Whether the page gets a model router, which shows Default models
+  /// (#510), over the test catalog and [keys].
+  final bool withRouter;
+
+  /// Whether the advanced features are on.
+  final bool advanced;
 
   /// What a paid provider's key test is answered with.
   int paidStatus = 200;
@@ -152,6 +162,8 @@ class _Harness {
           return linkOpens;
         },
         onContinue: onContinue,
+        advanced: advanced,
+        router: withRouter ? testRouter(store) : null,
       ),
     ));
     await tester.pumpAndSettle();
@@ -598,7 +610,7 @@ void main() {
       await defaults.save(const CampaignPromptSettings(
         storyTone: 'Grim',
         modelSettings: CampaignModelSettings(
-            model: 'anthropic/claude-x', temperature: 0.9),
+            model: 'anthropic/claude-x', temperature: 0.9, reasoning: true),
       ));
       final harness = _Harness(defaults: defaults);
       await harness.store.writeOpenRouterKey('sk-or-v1-old');
@@ -621,6 +633,8 @@ void main() {
       expect(saved.modelSettings.provider, 'groq');
       expect(saved.modelSettings.model, isNull);
       expect(saved.modelSettings.temperature, 0.9);
+      // The reasoning switch survives (#510).
+      expect(saved.modelSettings.reasoning, isTrue);
 
       await _expand(tester, 'OpenRouter');
       await _tap(tester, find.byKey(const Key('provider-use-openrouter')));
@@ -655,6 +669,113 @@ void main() {
       expect(find.text('Your story will use Groq.'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('providers-continue')));
       expect(continued, 1);
+    });
+  });
+
+  group('Default models (#510)', () {
+    DefaultPromptSettingsStore defaultsIn(MemoryDatabase database) =>
+        DefaultPromptSettingsStore(LocalSettingsRepository(database));
+
+    String text(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(Key(key))).data!;
+
+    Future<void> pick(WidgetTester tester, String field, String name) async {
+      await _tap(tester, find.byKey(Key('$field-provider')));
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('simple mode shows story turns only', (tester) async {
+      await _Harness(defaults: defaultsIn(MemoryDatabase()), withRouter: true)
+          .pump(tester);
+
+      expect(find.byKey(const Key('default-models')), findsOneWidget);
+      expect(find.byKey(const Key('turns-provider')), findsOneWidget);
+      expect(find.byKey(const Key('outline-provider')), findsNothing);
+      expect(find.byKey(const Key('characters-provider')), findsNothing);
+    });
+
+    testWidgets('advanced shows the outline and character cards too',
+        (tester) async {
+      await _Harness(
+              defaults: defaultsIn(MemoryDatabase()),
+              withRouter: true,
+              advanced: true)
+          .pump(tester);
+
+      expect(find.byKey(const Key('turns-provider')), findsOneWidget);
+      expect(find.byKey(const Key('outline-provider')), findsOneWidget);
+      expect(find.byKey(const Key('characters-provider')), findsOneWidget);
+      expect(find.text('Same as story turns'), findsOneWidget);
+    });
+
+    testWidgets('hidden without a router', (tester) async {
+      await _Harness(defaults: defaultsIn(MemoryDatabase())).pump(tester);
+      expect(find.byKey(const Key('default-models')), findsNothing);
+    });
+
+    testWidgets('hidden in the key step', (tester) async {
+      await _Harness(
+              defaults: defaultsIn(MemoryDatabase()),
+              withRouter: true,
+              onContinue: () {})
+          .pump(tester);
+      expect(find.byKey(const Key('default-models')), findsNothing);
+    });
+
+    testWidgets(
+        'save writes the choices, keeps the other defaults, and moves the '
+        'stories badge', (tester) async {
+      final defaults = defaultsIn(MemoryDatabase());
+      await defaults.save(const CampaignPromptSettings(
+        storyTone: 'Grim',
+        modelSettings: CampaignModelSettings(
+          temperature: 0.9,
+          backup: ModelChoice(provider: 'groq'),
+          reasoning: true,
+        ),
+      ));
+      final harness =
+          _Harness(defaults: defaults, withRouter: true, advanced: true);
+      await harness.store.writeOpenRouterKey('sk-or-v1-defaults');
+      await harness.store.writeProviderKey('groq', 'g');
+      await harness.pump(tester);
+      expect(
+          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+
+      await pick(tester, 'turns', 'Groq');
+      await _tap(tester, find.byKey(const Key('turns-choose-model')));
+      await _tap(tester, find.byKey(const Key('provider-model-vision-1')));
+      await pick(tester, 'outline', 'OpenRouter');
+      await _tap(tester, find.byKey(const Key('default-models-save')));
+
+      expect(find.text('Default models saved. New campaigns start with them.'),
+          findsOneWidget);
+      final saved = (await defaults.load())!;
+      expect(saved.storyTone, 'Grim');
+      expect(saved.modelSettings.provider, 'groq');
+      expect(saved.modelSettings.model, 'vision-1');
+      expect(
+          saved.modelSettings.tasks, {ModelTask.outline: const ModelChoice()});
+      expect(saved.modelSettings.backup, const ModelChoice(provider: 'groq'));
+      expect(saved.modelSettings.temperature, 0.9);
+      expect(saved.modelSettings.reasoning, isTrue);
+      expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+      expect(find.byKey(const Key('provider-story-openrouter')), findsNothing);
+    });
+
+    testWidgets('Use for stories moves the story turns picker', (tester) async {
+      final harness =
+          _Harness(defaults: defaultsIn(MemoryDatabase()), withRouter: true);
+      await harness.store.writeOpenRouterKey('sk-or-v1-defaults');
+      await harness.store.writeProviderKey('groq', 'g');
+      await harness.pump(tester);
+      expect(find.byKey(const Key('turns-model-chosen')), findsNothing);
+
+      await _expand(tester, 'Groq');
+      await _tap(tester, find.byKey(const Key('provider-use-groq')));
+
+      expect(text(tester, 'turns-model-chosen'), 'Default: Llama 3.3 70B');
     });
   });
 

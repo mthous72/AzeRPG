@@ -39,8 +39,11 @@ class CampaignSettingsPage extends StatefulWidget {
   /// as in an offline build, the model is typed in.
   final OpenRouterModelCatalog? models;
 
-  /// Offers a provider and model for story turns, the outline and
-  /// character cards (#446). Without it only OpenRouter's model is chosen.
+  /// Offers a provider and model for the backup for story turns (#448).
+  /// With it, the default models for story turns, the outline and
+  /// character cards are set on the Providers page (#510), and this page
+  /// never changes them. Without it, as in an offline build, only
+  /// OpenRouter's model is chosen, here.
   final ModelRouter? providers;
 
   /// Seeds for the randomizer; tests pass a fixed sequence.
@@ -89,8 +92,22 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       _showMessage(error);
       return;
     }
-    final settings = _form.settings;
+    var settings = _form.settings;
     try {
+      if (widget.defaults case final defaults? when widget.providers != null) {
+        // The default models stay as the Providers page saved them (#510),
+        // also when they changed after this page opened.
+        final stored = await defaults.load();
+        settings = CampaignPromptSettings(
+          storyTone: settings.storyTone,
+          worldRules: settings.worldRules,
+          customInstructions: settings.customInstructions,
+          contentBoundaries: settings.contentBoundaries,
+          promptVersion: settings.promptVersion,
+          modelSettings: settings.modelSettings.withModelsOf(
+              stored?.modelSettings ?? const CampaignModelSettings()),
+        );
+      }
       await widget.defaults?.save(settings);
     } catch (_) {
       _showMessage('Could not save campaign settings');
@@ -221,8 +238,21 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         const SizedBox(height: StorybookSpacing.medium),
       ],
       right: [
+        if (widget.providers != null) ...[
+          Text(
+            'Models for story turns, the outline and character cards are set '
+            'on the Providers page, under Default models.',
+            key: const Key('campaign-settings-models-elsewhere'),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: StorybookSpacing.medium),
+        ],
         CampaignModelFields(
-            form: _form, catalog: widget.models, router: widget.providers),
+            form: _form,
+            catalog: widget.models,
+            router: widget.providers,
+            // Set on the Providers page (#510).
+            showTaskPickers: false),
         const SizedBox(height: StorybookSpacing.large),
         FilledButton.icon(
           onPressed: _save,

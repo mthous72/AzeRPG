@@ -8,56 +8,101 @@ import '../../theme/storybook_theme.dart';
 import 'model_picker.dart';
 import 'provider_model_picker.dart';
 
+/// The provider and model pickers for story turns and, with
+/// [showSeparateTasks], the outline and character cards, in [form]'s fields
+/// (#446). The Providers page's Default models (#510) and
+/// [CampaignModelFields] lay them out the same way.
+class ModelTaskPickers extends StatelessWidget {
+  const ModelTaskPickers({
+    required this.form,
+    required this.router,
+    this.catalog,
+    this.showSeparateTasks = true,
+    super.key,
+  });
+
+  final CampaignSettingsForm form;
+  final ModelRouter router;
+  final OpenRouterModelCatalog? catalog;
+
+  /// Whether the outline and character cards have their own pickers.
+  final bool showSeparateTasks;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ProviderModelField(
+            router: router,
+            provider: form.provider,
+            model: form.model,
+            maxOutputTokens: form.maxOutputTokens,
+            openRouterModels: catalog,
+            label: 'Story turns: provider',
+            fieldKey: 'turns',
+          ),
+          if (showSeparateTasks) ...[
+            const SizedBox(height: StorybookSpacing.medium),
+            ProviderModelField(
+              router: router,
+              provider: form.taskProviders[ModelTask.outline]!,
+              model: form.taskModels[ModelTask.outline]!,
+              maxOutputTokens: form.maxOutputTokens,
+              openRouterModels: catalog,
+              label: 'Outline: provider',
+              fieldKey: 'outline',
+              sameAsLabel: 'Same as story turns',
+            ),
+            const SizedBox(height: StorybookSpacing.medium),
+            ProviderModelField(
+              router: router,
+              provider: form.taskProviders[ModelTask.characters]!,
+              model: form.taskModels[ModelTask.characters]!,
+              maxOutputTokens: form.maxOutputTokens,
+              openRouterModels: catalog,
+              label: 'Character cards: provider',
+              fieldKey: 'characters',
+              sameAsLabel: "Story turns' provider, default model",
+            ),
+          ],
+        ],
+      );
+}
+
 /// A campaign's model, temperature and maximum output tokens, in [form]'s
 /// fields: the default Campaign settings and the play screen's Model
 /// dialog lay them out the same way (#324, #334).
 ///
 /// With [router] (#446) a provider and model are chosen for story turns,
-/// and the outline and character cards may each have their own. Without
-/// it, only OpenRouter's model is chosen: with [catalog] from OpenRouter's
-/// list; without that either, as in an offline build, it is typed in.
+/// and the outline and character cards may each have their own; with
+/// [showTaskPickers] off (#510), as on the Campaign settings page, whose
+/// default models are set on the Providers page, only the backup is
+/// chosen here. Without a router, only OpenRouter's model is chosen: with
+/// [catalog] from OpenRouter's list; without that either, as in an offline
+/// build, it is typed in.
 class CampaignModelFields extends StatelessWidget {
   const CampaignModelFields(
-      {required this.form, this.catalog, this.router, super.key});
+      {required this.form,
+      this.catalog,
+      this.router,
+      this.showTaskPickers = true,
+      super.key});
 
   final CampaignSettingsForm form;
   final OpenRouterModelCatalog? catalog;
   final ModelRouter? router;
 
+  /// Whether the story turns, outline and character cards pickers are
+  /// shown, when [router] is given.
+  final bool showTaskPickers;
+
   /// The pickers for each task, when [router] is given.
   List<Widget> _taskPickers(BuildContext context, ModelRouter router) => [
-        ProviderModelField(
-          router: router,
-          provider: form.provider,
-          model: form.model,
-          maxOutputTokens: form.maxOutputTokens,
-          openRouterModels: catalog,
-          label: 'Story turns: provider',
-          fieldKey: 'turns',
-        ),
-        const SizedBox(height: StorybookSpacing.medium),
-        ProviderModelField(
-          router: router,
-          provider: form.taskProviders[ModelTask.outline]!,
-          model: form.taskModels[ModelTask.outline]!,
-          maxOutputTokens: form.maxOutputTokens,
-          openRouterModels: catalog,
-          label: 'Outline: provider',
-          fieldKey: 'outline',
-          sameAsLabel: 'Same as story turns',
-        ),
-        const SizedBox(height: StorybookSpacing.medium),
-        ProviderModelField(
-          router: router,
-          provider: form.taskProviders[ModelTask.characters]!,
-          model: form.taskModels[ModelTask.characters]!,
-          maxOutputTokens: form.maxOutputTokens,
-          openRouterModels: catalog,
-          label: 'Character cards: provider',
-          fieldKey: 'characters',
-          sameAsLabel: "Story turns' provider, default model",
-        ),
-        const SizedBox(height: StorybookSpacing.medium),
+        if (showTaskPickers) ...[
+          ModelTaskPickers(form: form, router: router, catalog: catalog),
+          const SizedBox(height: StorybookSpacing.medium),
+        ],
         // Used once for a story turn when the story turns' provider says a
         // free limit was reached (#448).
         ProviderModelField(

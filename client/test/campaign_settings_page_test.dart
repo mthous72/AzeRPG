@@ -10,6 +10,7 @@ import 'package:azerpg_client/theme/open_book.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 
 import 'support/fakes.dart';
+import 'support/model_router.dart';
 
 void main() {
   testWidgets('edits and saves campaign prompt settings', (tester) async {
@@ -189,6 +190,54 @@ void main() {
     );
 
     expect(campaigns.saved.single.containsKey('prompt_settings'), isFalse);
+  });
+
+  group('with providers, the default models are elsewhere (#510)', () {
+    testWidgets('no story turns picker; the line points to Providers',
+        (tester) async {
+      _useTallView(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(MemorySettingsRepository()),
+          providers: testRouter(InMemorySecureKeyStore()),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('turns-provider')), findsNothing);
+      expect(find.byKey(const Key('outline-provider')), findsNothing);
+      expect(find.byKey(const Key('characters-provider')), findsNothing);
+      expect(find.byKey(const Key('backup-provider')), findsOneWidget);
+      expect(find.byKey(const Key('campaign-settings-models-elsewhere')),
+          findsOneWidget);
+    });
+
+    testWidgets('save keeps default models changed while the page was open',
+        (tester) async {
+      _useTallView(tester);
+      final defaults = DefaultPromptSettingsStore(MemorySettingsRepository());
+      await defaults.save(const CampaignPromptSettings(
+          modelSettings: CampaignModelSettings(provider: 'xai')));
+      await tester.pumpWidget(MaterialApp(
+        home: CampaignSettingsPage(
+          defaults: defaults,
+          providers: testRouter(InMemorySecureKeyStore()),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(() => defaults.saveModels(
+          const CampaignModelSettings(provider: 'groq', model: 'vision-1')));
+      await tester.enterText(_storyTone, 'Grim');
+      await tester.enterText(_temperature, '1.3');
+      await _tapSave(tester);
+
+      final saved = (await tester.runAsync(defaults.load))!;
+      expect(saved.storyTone, 'Grim');
+      expect(saved.modelSettings.provider, 'groq');
+      expect(saved.modelSettings.model, 'vision-1');
+      expect(saved.modelSettings.temperature, 1.3);
+    });
   });
 
   group('book', () {

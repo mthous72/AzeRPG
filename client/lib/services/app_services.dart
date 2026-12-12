@@ -5,6 +5,7 @@ import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/campaign_deleter.dart';
 import 'campaigns/campaign_model_settings_service.dart';
 import 'campaigns/content_limits_service.dart';
+import 'campaigns/default_models_service.dart';
 import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
@@ -235,6 +236,19 @@ class AppServices {
           ? null
           : CampaignModelSettingsService(database,
               logger: DiagnosticLogger(sink: turnEvents.sink));
+
+  /// The default models and the play screen's notice when a campaign's
+  /// differ from them (#510). Null in offline mode, which asks no model.
+  late final DefaultModelsService? defaultModels =
+      campaignModelSettingsService == null || directModels == null
+          ? null
+          : DefaultModelsService(
+              defaults: defaultPromptSettings,
+              campaigns: campaignModelSettingsService!,
+              router: modelRouter,
+              database: database,
+              openRouterModels: modelCatalog,
+            );
 
   /// Reads and changes each campaign's other NPCs.
   late final CampaignCastService campaignCastService = CampaignCastService(

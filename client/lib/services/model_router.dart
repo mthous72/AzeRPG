@@ -399,13 +399,63 @@ class ModelRouter implements TaskModels {
     }
   }
 
+  /// [providerId]'s default model, without building a client or asking the
+  /// network (#510): OpenRouter's client default, a paid provider's first
+  /// suggested model, a custom provider's first saved model, or the
+  /// catalog's first free model. Null when the provider is unknown here,
+  /// has no model, or cannot be read.
+  Future<String?> defaultModelOf(String providerId) async {
+    try {
+      if (providerId == openRouterProviderId) return _openRouter.model;
+      if (_paid(providerId) case final paid?) return paid.defaultModel;
+      if (CustomProvider.isCustomId(providerId)) {
+        final custom = await _custom(providerId);
+        return custom == null || custom.models.isEmpty
+            ? null
+            : custom.defaultModelId;
+      }
+      return (await _loadCatalog())
+          .provider(providerId)
+          ?.models
+          .firstOrNull
+          ?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The name shown for [providerId]'s model [modelId] (#510): a paid
+  /// provider's suggested name or the catalog's; otherwise [modelId]
+  /// itself. No live list is read.
+  Future<String> modelNameOf(String providerId, String modelId) async {
+    if (_paid(providerId) case final paid?) {
+      for (final model in paid.suggested) {
+        if (model.id == modelId) return model.name;
+      }
+      return modelId;
+    }
+    if (providerId == openRouterProviderId ||
+        CustomProvider.isCustomId(providerId)) {
+      return modelId;
+    }
+    try {
+      for (final model in (await _loadCatalog()).provider(providerId)?.models ??
+          const <CatalogModel>[]) {
+        if (model.id == modelId) return model.name;
+      }
+    } catch (_) {
+      // The ID is name enough.
+    }
+    return modelId;
+  }
+
   /// A client for [providerId] and that provider's default model.
   Future<(InferenceClient, String)> _client(String providerId) async {
     if (providerId == openRouterProviderId) {
-      return (_openRouter, _openRouter.model);
+      return (_openRouter, (await defaultModelOf(providerId))!);
     }
     if (_paid(providerId) case final paid?) {
-      return (_clientForPaid!(paid), paid.defaultModel);
+      return (_clientForPaid!(paid), (await defaultModelOf(providerId))!);
     }
     if (CustomProvider.isCustomId(providerId)) {
       final custom = await _custom(providerId);

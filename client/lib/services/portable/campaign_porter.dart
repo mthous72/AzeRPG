@@ -178,8 +178,10 @@ class CampaignPorter {
     return CampaignBundle(
       campaigns: bundled,
       settings: {
+        // Without their model choices (#510): the default models are a
+        // setting of this device. A campaign's own still travel with it.
         if (await _defaultSettings() case final settings?)
-          defaultCampaignPromptSettingsKey: settings,
+          defaultCampaignPromptSettingsKey: _withoutModels(settings),
         // The custom providers, as a backup and for campaigns that use
         // them (#447). Left out when there are none, so such an export is
         // what it was before.
@@ -406,7 +408,9 @@ class CampaignPorter {
     if (await _defaultSettings() == null) {
       if (plan.bundle.settings[defaultCampaignPromptSettingsKey]
           case final defaults?) {
-        settings[defaultCampaignPromptSettingsKey] = defaults;
+        // An older bundle's model choices are not imported (#510): the
+        // default models are a setting of this device.
+        settings[defaultCampaignPromptSettingsKey] = _withoutModels(defaults);
       }
     }
     final settingsImported = settings.isNotEmpty;
@@ -449,6 +453,11 @@ class CampaignPorter {
         .getSetting<Map<String, dynamic>>(legacyCampaignPromptSettingsKey);
     return legacy == null ? null : unsetLegacyModelDefaults(legacy);
   }
+
+  /// The default campaign settings [settings] without their model
+  /// settings, which stay on the device (#510).
+  static Map<String, dynamic> _withoutModels(Map<String, dynamic> settings) =>
+      {...settings}..remove('model_settings');
 
   /// [value] with the IDs in [ids] replaced wherever they stand: as a
   /// value, as a key, or as either half of a row ID such as

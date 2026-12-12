@@ -5,14 +5,18 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart' show effectiveModelSettings;
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
+import 'package:azerpg_client/services/campaigns/default_models_service.dart';
 import 'package:azerpg_client/services/crash/turn_events.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_model_catalog.dart';
 import 'package:azerpg_client/services/settings/campaign_settings_form.dart';
+import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -22,6 +26,7 @@ import 'openrouter_models_test.dart' show modelsReply;
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/model_router.dart';
 
 /// A catalog whose OpenRouter answers `/models` with [modelsReply], as in
 /// model_picker_test.dart.
@@ -206,6 +211,429 @@ void main() {
       final after = await loadEngineCampaign(database, campaignId);
       expect(
           effectiveModelSettings(after!).model, 'anthropic/claude-3.5-sonnet');
+    });
+  });
+
+  group('model choices (#510)', () {
+    const settings = CampaignModelSettings(
+      model: 'grok-4.3',
+      provider: 'xai',
+      tasks: {ModelTask.outline: ModelChoice(provider: 'groq')},
+      temperature: 1.2,
+      maxOutputTokens: 1024,
+      backup: ModelChoice(provider: 'groq'),
+      reasoning: true,
+    );
+
+    test('withModelsOf takes the choices and keeps the rest', () {
+      final merged = const CampaignModelSettings(
+        temperature: 0.4,
+        maxOutputTokens: 512,
+        backup: ModelChoice(provider: 'mistral'),
+      ).withModelsOf(settings);
+
+      expect(merged.provider, 'xai');
+      expect(merged.model, 'grok-4.3');
+      expect(merged.tasks, settings.tasks);
+      expect(merged.temperature, 0.4);
+      expect(merged.maxOutputTokens, 512);
+      expect(merged.backup, const ModelChoice(provider: 'mistral'));
+      expect(merged.reasoning, isFalse);
+    });
+
+    test('the fingerprint is the model choices alone', () {
+      final other = const CampaignModelSettings(
+        temperature: 0.1,
+        backup: ModelChoice(provider: 'mistral'),
+      ).withModelsOf(settings);
+      expect(other.modelsFingerprint, settings.modelsFingerprint);
+
+      final changedTask = settings.withModelsOf(CampaignModelSettings(
+          model: settings.model,
+          provider: settings.provider,
+          tasks: const {ModelTask.characters: ModelChoice(provider: 'groq')}));
+      expect(changedTask.modelsFingerprint, isNot(settings.modelsFingerprint));
+    });
+  });
+
+  group('default models (#510)', () {
+    late MemoryDatabase database;
+    late List<DiagnosticRecord> records;
+    late InMemorySecureKeyStore keys;
+    late DefaultPromptSettingsStore defaults;
+    late CampaignModelSettingsService campaigns;
+    late DefaultModelsService service;
+
+    setUp(() async {
+      database = MemoryDatabase();
+      records = [];
+      keys = InMemorySecureKeyStore();
+      await keys.writeOpenRouterKey('sk-or-v1-defaults');
+      await keys.writeProviderKey('xai', 'xai-test');
+      defaults = DefaultPromptSettingsStore(LocalSettingsRepository(database));
+      campaigns = CampaignModelSettingsService(database,
+          logger: DiagnosticLogger(sink: records.add));
+      service = DefaultModelsService(
+        defaults: defaults,
+        campaigns: campaigns,
+        router: testRouter(keys),
+        database: database,
+      );
+    });
+
+    Future<void> saveCampaign(CampaignModelSettings models) =>
+        saveCampaignRows(database, campaignId, campaign: {
+          'prompt_settings': {'model_settings': models.toJson()},
+        });
+
+    Future<void> saveDefaults(CampaignModelSettings models,
+            {String tone = ''}) =>
+        defaults.save(
+            CampaignPromptSettings(storyTone: tone, modelSettings: models));
+
+    test('no notice when no defaults are saved', () async {
+      await saveCampaign(const CampaignModelSettings(provider: 'xai'));
+
+      expect(await service.check(campaignId, advanced: true), isNull);
+    });
+
+    test("a default model equals the provider's default named outright",
+        () async {
+      await saveCampaign(const CampaignModelSettings(provider: 'xai'));
+      await saveDefaults(
+          const CampaignModelSettings(provider: 'xai', model: 'grok-4.3'));
+
+      expect(await service.check(campaignId, advanced: true), isNull);
+    });
+
+    test('an OpenRouter campaign differs from defaults on xAI', () async {
+      await saveCampaign(const CampaignModelSettings());
+      await saveDefaults(const CampaignModelSettings(provider: 'xai'));
+
+      final check = await service.check(campaignId, advanced: false);
+
+      final difference = check!.differences.single;
+      expect(difference.task, ModelTask.turns);
+      expect(difference.campaign, 'anthropic/claude-haiku-5.5 on OpenRouter');
+      expect(difference.defaults, 'Grok 4.3 on xAI (Grok)');
+    });
+
+    test('the outline and character cards are compared only in advanced',
+        () async {
+      await saveCampaign(const CampaignModelSettings(provider: 'xai'));
+      await saveDefaults(const CampaignModelSettings(provider: 'xai', tasks: {
+        ModelTask.outline: ModelChoice(provider: 'groq'),
+        ModelTask.characters: ModelChoice(provider: 'xai'),
+      }));
+
+      expect(await service.check(campaignId, advanced: false), isNull);
+      final check = await service.check(campaignId, advanced: true);
+      // Character cards: xAI's default model either way.
+      final difference = check!.differences.single;
+      expect(difference.task, ModelTask.outline);
+      expect(difference.campaign, 'Grok 4.3 on xAI (Grok)');
+      expect(difference.defaults, 'Llama 3.3 70B on Groq');
+    });
+
+    test("no notice when the defaults' provider has no key", () async {
+      await saveCampaign(const CampaignModelSettings());
+      await saveDefaults(const CampaignModelSettings(provider: 'anthropic'));
+
+      expect(await service.check(campaignId, advanced: true), isNull);
+    });
+
+    test("don't ask lasts until the default models change", () async {
+      await saveCampaign(const CampaignModelSettings());
+      await saveDefaults(const CampaignModelSettings(provider: 'xai'));
+      final check = await service.check(campaignId, advanced: true);
+
+      await service.dontAsk(campaignId, check!);
+      expect(await service.check(campaignId, advanced: true), isNull);
+
+      // Only the temperature: still dismissed.
+      await saveDefaults(
+          const CampaignModelSettings(provider: 'xai', temperature: 1.5));
+      expect(await service.check(campaignId, advanced: true), isNull);
+
+      await saveDefaults(
+          const CampaignModelSettings(provider: 'xai', model: 'grok-4.7'));
+      expect(await service.check(campaignId, advanced: true), isNotNull);
+    });
+
+    test('use my defaults writes the choices and keeps the rest', () async {
+      await saveCampaign(const CampaignModelSettings(
+        temperature: 0.3,
+        backup: ModelChoice(provider: 'groq'),
+        reasoning: true,
+      ));
+      await saveDefaults(const CampaignModelSettings(
+        provider: 'xai',
+        model: 'grok-4.7',
+        tasks: {ModelTask.outline: ModelChoice(provider: 'groq')},
+        temperature: 1.9,
+      ));
+
+      expect(await service.useDefaults(campaignId), isTrue);
+
+      final stored = await campaigns.load(campaignId);
+      expect(stored.provider, 'xai');
+      expect(stored.model, 'grok-4.7');
+      expect(stored.tasks,
+          {ModelTask.outline: const ModelChoice(provider: 'groq')});
+      expect(stored.temperature, 0.3);
+      expect(stored.backup, const ModelChoice(provider: 'groq'));
+      expect(stored.reasoning, isTrue);
+      expect(records.single.fields['event'], campaignModelChangedEvent);
+      expect(await service.check(campaignId, advanced: true), isNull);
+    });
+
+    test("make these my defaults keeps the defaults' tone and backup",
+        () async {
+      await saveDefaults(
+          const CampaignModelSettings(
+              backup: ModelChoice(provider: 'groq'), temperature: 0.2),
+          tone: 'Grim');
+
+      await service.makeDefaults(const CampaignModelSettings(
+          provider: 'xai', model: 'grok-4.7', temperature: 1.9));
+
+      final saved = (await defaults.load())!;
+      expect(saved.storyTone, 'Grim');
+      expect(saved.modelSettings.provider, 'xai');
+      expect(saved.modelSettings.model, 'grok-4.7');
+      expect(saved.modelSettings.backup, const ModelChoice(provider: 'groq'));
+      expect(saved.modelSettings.temperature, 0.2);
+    });
+  });
+
+  group('default models notice (#510)', () {
+    late MemoryDatabase database;
+    late List<DiagnosticRecord> records;
+    late InMemorySecureKeyStore keys;
+    late DefaultPromptSettingsStore defaults;
+    late CampaignModelSettingsService campaigns;
+    late DefaultModelsService service;
+
+    const notice = Key('model-defaults-notice');
+
+    setUp(() async {
+      database = MemoryDatabase();
+      records = [];
+      keys = InMemorySecureKeyStore();
+      await keys.writeOpenRouterKey('sk-or-v1-notice');
+      await keys.writeProviderKey('xai', 'xai-test');
+      defaults = DefaultPromptSettingsStore(LocalSettingsRepository(database));
+      campaigns = CampaignModelSettingsService(database,
+          logger: DiagnosticLogger(sink: records.add));
+    });
+
+    Future<void> seed(WidgetTester tester,
+            {CampaignModelSettings campaign = const CampaignModelSettings(),
+            CampaignModelSettings? defaultModels,
+            String tone = ''}) =>
+        tester.runAsync(() async {
+          await saveCampaignRows(database, campaignId, campaign: {
+            'prompt_settings': {'model_settings': campaign.toJson()},
+          });
+          if (defaultModels != null) {
+            await defaults.save(CampaignPromptSettings(
+                storyTone: tone, modelSettings: defaultModels));
+          }
+        });
+
+    Future<void> open(WidgetTester tester,
+        {bool advanced = true, bool withService = true}) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      service = DefaultModelsService(
+        defaults: defaults,
+        campaigns: campaigns,
+        router: testRouter(keys),
+        database: database,
+      );
+      // A new screen each time, as when the campaign is opened again.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: campaignId,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: FakeTurnProvider().client,
+          modelSettings: campaigns,
+          defaultModels: withService ? service : null,
+          advancedFeatures: advanced,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(WidgetTester tester, String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('names both models when the defaults differ', (tester) async {
+      await seed(tester,
+          defaultModels: const CampaignModelSettings(provider: 'xai'));
+      await open(tester);
+
+      expect(find.byKey(notice), findsOneWidget);
+      // The outline and character cards follow the story turns on both
+      // sides, so the story turns' line says it all.
+      expect(
+          tester
+              .widget<Text>(find.byKey(const Key('model-defaults-text')))
+              .data,
+          'This campaign uses anthropic/claude-haiku-5.5 on OpenRouter. '
+          'Your default is Grok 4.3 on xAI (Grok).');
+    });
+
+    testWidgets('advanced adds a line for a task with its own choice',
+        (tester) async {
+      await seed(tester,
+          campaign: const CampaignModelSettings(tasks: {
+            ModelTask.characters: ModelChoice(provider: 'groq'),
+          }),
+          defaultModels: const CampaignModelSettings(provider: 'xai'));
+      await open(tester);
+
+      expect(
+          tester
+              .widget<Text>(find.byKey(const Key('model-defaults-text')))
+              .data,
+          'This campaign uses anthropic/claude-haiku-5.5 on OpenRouter. '
+          'Your default is Grok 4.3 on xAI (Grok).\n'
+          'Character cards: Llama 3.3 70B on Groq; your default is '
+          'Grok 4.3 on xAI (Grok).');
+    });
+
+    testWidgets('simple mode names the story turns only', (tester) async {
+      await seed(tester,
+          defaultModels: const CampaignModelSettings(provider: 'xai'));
+      await open(tester, advanced: false);
+
+      expect(
+          find.text('This campaign uses anthropic/claude-haiku-5.5 '
+              'on OpenRouter. Your default is Grok 4.3 on xAI (Grok).'),
+          findsOneWidget);
+    });
+
+    testWidgets('no notice when the models are the same', (tester) async {
+      await seed(tester,
+          campaign: const CampaignModelSettings(provider: 'xai'),
+          defaultModels:
+              const CampaignModelSettings(provider: 'xai', model: 'grok-4.3'));
+      await open(tester);
+
+      expect(find.byKey(notice), findsNothing);
+    });
+
+    testWidgets('no notice when no defaults are saved, or without the service',
+        (tester) async {
+      await seed(tester);
+      await open(tester);
+      expect(find.byKey(notice), findsNothing);
+
+      await seed(tester,
+          defaultModels: const CampaignModelSettings(provider: 'xai'));
+      await open(tester, withService: false);
+      expect(find.byKey(notice), findsNothing);
+    });
+
+    testWidgets('use my defaults stores them from the next turn',
+        (tester) async {
+      await seed(tester,
+          campaign: const CampaignModelSettings(temperature: 0.3),
+          defaultModels:
+              const CampaignModelSettings(provider: 'xai', temperature: 1.9));
+      await open(tester);
+
+      await tap(tester, 'model-defaults-use');
+
+      final stored = (await tester.runAsync(() => campaigns.load(campaignId)))!;
+      expect(stored.provider, 'xai');
+      expect(stored.temperature, 0.3);
+      expect(
+          find.text('This campaign now uses your default models from its '
+              'next turn.'),
+          findsOneWidget);
+      expect(find.byKey(notice), findsNothing);
+      expect(records.single.fields['event'], campaignModelChangedEvent);
+    });
+
+    testWidgets('keep hides it until the campaign is opened again',
+        (tester) async {
+      await seed(tester,
+          defaultModels: const CampaignModelSettings(provider: 'xai'));
+      await open(tester);
+
+      await tap(tester, 'model-defaults-keep');
+      expect(find.byKey(notice), findsNothing);
+
+      await open(tester);
+      expect(find.byKey(notice), findsOneWidget);
+    });
+
+    testWidgets("don't ask lasts until the default models change",
+        (tester) async {
+      await seed(tester,
+          defaultModels: const CampaignModelSettings(provider: 'xai'));
+      await open(tester);
+
+      await tap(tester, 'model-defaults-dont-ask');
+      expect(find.byKey(notice), findsNothing);
+      await open(tester);
+      expect(find.byKey(notice), findsNothing);
+
+      await tester.runAsync(() => defaults.saveModels(
+          const CampaignModelSettings(provider: 'xai', model: 'grok-4.7')));
+      await open(tester);
+      expect(find.byKey(notice), findsOneWidget);
+    });
+
+    testWidgets('simple mode ignores an outline-only difference',
+        (tester) async {
+      await seed(tester,
+          campaign: const CampaignModelSettings(provider: 'xai'),
+          defaultModels: const CampaignModelSettings(
+              provider: 'xai',
+              tasks: {ModelTask.outline: ModelChoice(provider: 'groq')}));
+
+      await open(tester, advanced: false);
+      expect(find.byKey(notice), findsNothing);
+
+      await open(tester);
+      expect(
+          find.text('Outline: Grok 4.3 on xAI (Grok); your default is '
+              'Llama 3.3 70B on Groq.'),
+          findsOneWidget);
+    });
+
+    testWidgets("make these my defaults saves the dialog's models",
+        (tester) async {
+      await seed(tester,
+          defaultModels: const CampaignModelSettings(
+              provider: 'xai', backup: ModelChoice(provider: 'groq')),
+          tone: 'Grim');
+      await open(tester);
+      expect(find.byKey(notice), findsOneWidget);
+
+      await tap(tester, 'campaign-model');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'OpenRouter model'), 'mistral/large');
+      await tap(tester, 'campaign-model-make-defaults');
+
+      expect(
+          find.text('These models are now your defaults. New campaigns start '
+              'with them.'),
+          findsOneWidget);
+      final saved = (await tester.runAsync(defaults.load))!;
+      expect(saved.storyTone, 'Grim');
+      expect(saved.modelSettings.provider, openRouterProviderId);
+      expect(saved.modelSettings.model, 'mistral/large');
+      expect(saved.modelSettings.backup, const ModelChoice(provider: 'groq'));
+      // The dialog stays open.
+      expect(find.byKey(const Key('campaign-model-save')), findsOneWidget);
     });
   });
 

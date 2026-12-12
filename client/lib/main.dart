@@ -302,6 +302,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
         directorMode: DirectorModeStore(services.database),
+        defaultModels: services.defaultModels,
         playOpening: true,
         advancedFeatures: services.advancedFeatures.isOn,
       ),
@@ -579,5 +580,7 @@ class _ProvidersRouteState extends State<_ProvidersRoute> {
         controller: _controller,
         onContinue: widget.onContinue,
         advanced: widget.services.advancedFeatures.isOn,
+        router: widget.services.directModels,
+        openRouterModels: widget.services.modelCatalog,
       );
 }
