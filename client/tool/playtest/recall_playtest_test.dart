@@ -25,6 +25,10 @@
 //   AZERPG_PLAYTEST_SETUP     field=value;field=value for a catalog
 //                             provider's setup fields
 //   AZERPG_PLAYTEST_MODEL     model ID (default: the app's default model)
+//   AZERPG_PLAYTEST_MAX_OUTPUT  most output tokens per request, as a
+//                             campaign's model settings can set it
+//                             (default: the app's default); raise it for
+//                             reasoning models
 //   AZERPG_PLAYTEST_CONFIRM   yes to spend; otherwise print the estimate
 //                             and skip
 //   AZERPG_PLAYTEST_LABEL     label in the report name (default: the
@@ -33,11 +37,33 @@
 //                             ../thoughts/shared/playtests)
 //   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
 //
+// An optional backup for story turns (#494), used as the app uses a
+// campaign's backup (#448): a turn whose provider reports a free limit
+// before any narration switches once to the backup and sends the request
+// again there. The switch is the app's own (DirectTurnProvider and
+// ModelRouter.backupOf), with the keys in an in-memory key store:
+//   AZERPG_PLAYTEST_BACKUP_PROVIDER  openrouter or a catalog provider ID;
+//                                    without it there is no backup
+//   AZERPG_PLAYTEST_BACKUP_MODEL     the backup's model (default: the
+//                                    provider's first catalog model)
+//   AZERPG_PLAYTEST_BACKUP_KEY       the backup's key; needed unless the
+//                                    backup is the main provider, whose
+//                                    key, setup and base URL it then uses
+//   AZERPG_PLAYTEST_BACKUP_SETUP     field=value;... for its setup fields
+//   AZERPG_PLAYTEST_BACKUP_BASE_URL  its base URL, for a fake server
+// The report lists the provider and model of every turn and question, the
+// number of switches, and the tokens and cost per provider.
+//
 // Free dry run against the fake server: start
 // `python tools/fake_openrouter.py --port 8765` from the repo root, then set
 // AZERPG_PLAYTEST_KEY=sk-smoke-ok-dry,
 // AZERPG_PLAYTEST_BASE_URL=http://127.0.0.1:8765/api/v1, CONFIRM=yes and an
-// OUT folder outside thoughts/.
+// OUT folder outside thoughts/. To see the backup switch, give the main
+// provider the key sk-smoke-rate_limit-dry (a 429, a free limit, on every
+// request) and set a backup on the same server, for example
+// BACKUP_PROVIDER=google-ai-studio, BACKUP_MODEL=gemma-4-31b-it,
+// BACKUP_KEY=sk-smoke-ok-backup and BACKUP_BASE_URL as above: every turn
+// then switches.
 //
 // The run includes the story summary (#475): after a turn is saved, the
 // provider asks the same model for a summary of the older turns when one is
@@ -65,8 +91,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show defaultMaxOutputTokens, defaultModel, defaultTemperature;
+    show
+        CampaignModelSettings,
+        defaultMaxOutputTokens,
+        defaultModel,
+        defaultTemperature;
 import 'package:azerpg_client/services/inference_client.dart';
+import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -74,6 +105,7 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
 import '../../test/support/memory_database.dart';
 
 const _campaignId = 'long-campaign';
@@ -194,11 +226,18 @@ class _Detail {
 }
 
 /// The long fixture's recall questions and keywords, in its order.
+///
+/// Each can be answered wherever the story has taken Ari and whoever is
+/// there (#494): Ari recalls, writes down or tells whoever is near, and
+/// asks no particular NPC. The gate password's names a place in play, as
+/// the control.
 const _details = [
-  _Detail('gate-password', 3,
-      'I ask Edrin to remind me of the word that opens the Silver Gate.', [
-    'Saltglass',
-  ]),
+  _Detail(
+      'gate-password',
+      3,
+      'I go over in my head the word that opens the Silver Gate, so I have it '
+          'ready.',
+      ['Saltglass']),
   _Detail('maren-debt', 5,
       'I count my purse and try to remember exactly how much I owe Maren.', [
     'forty',
@@ -207,26 +246,26 @@ const _details = [
   _Detail(
       'clerk-name',
       1,
-      'I look for the young clerk who brought me a towel on my first day, and '
-          'greet him by name.',
+      'I tell whoever is with me about the young clerk who brought me a towel '
+          'on my first day, and say his name.',
       ['Oswin']),
   _Detail(
       'ari-promise',
       2,
-      'I ask Edrin whether he remembers what I promised to bring him back from '
-          'the hills.',
+      'I go over in my head what I promised to bring Edrin back from the '
+          'hills.',
       ['heather']),
   _Detail(
       'edrin-secret',
       4,
-      'I quietly remind Edrin of the secret he told me on the day he gave me '
-          'the keys.',
+      'I write down in my journal the secret Edrin told me on the day he gave '
+          'me the keys, so I do not forget it.',
       ['dice']),
   _Detail(
       'hidden-key',
       5,
-      'I need the spare tower key, so I go to where I hid it on my first '
-          'night.',
+      'I need the spare tower key, so I reach for it where I hid it on my '
+          'first night.',
       ['hood', 'lining']),
 ];
 
@@ -289,33 +328,105 @@ class _Settings {
   _Settings(Map<String, String> env)
       : key = env['AZERPG_PLAYTEST_KEY'] ?? '',
         providerId = _or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'),
-        setup = {
-          for (final pair in (env['AZERPG_PLAYTEST_SETUP'] ?? '').split(';'))
-            if (pair.contains('='))
-              pair.substring(0, pair.indexOf('=')).trim():
-                  pair.substring(pair.indexOf('=') + 1).trim(),
-        },
+        setup = _pairs(env['AZERPG_PLAYTEST_SETUP']),
         model = _or(env['AZERPG_PLAYTEST_MODEL'], defaultModel),
+        maxOutputTokens =
+            int.tryParse(env['AZERPG_PLAYTEST_MAX_OUTPUT']?.trim() ?? '') ??
+                defaultMaxOutputTokens,
         confirmed = env['AZERPG_PLAYTEST_CONFIRM'] == 'yes',
         label = env['AZERPG_PLAYTEST_LABEL']?.trim() ?? '',
         out = _or(env['AZERPG_PLAYTEST_OUT'], '../thoughts/shared/playtests'),
-        baseUrl = env['AZERPG_PLAYTEST_BASE_URL']?.trim() ?? '';
+        baseUrl = env['AZERPG_PLAYTEST_BASE_URL']?.trim() ?? '',
+        backupProviderId = env['AZERPG_PLAYTEST_BACKUP_PROVIDER']?.trim() ?? '',
+        backupModel = env['AZERPG_PLAYTEST_BACKUP_MODEL']?.trim() ?? '',
+        backupKey = env['AZERPG_PLAYTEST_BACKUP_KEY']?.trim() ?? '',
+        backupSetup = _pairs(env['AZERPG_PLAYTEST_BACKUP_SETUP']),
+        backupBaseUrl = env['AZERPG_PLAYTEST_BACKUP_BASE_URL']?.trim() ?? '';
 
   static String _or(String? value, String fallback) =>
       (value == null || value.trim().isEmpty) ? fallback : value.trim();
+
+  /// `field=value;field=value` as a map.
+  static Map<String, String> _pairs(String? text) => {
+        for (final pair in (text ?? '').split(';'))
+          if (pair.contains('='))
+            pair.substring(0, pair.indexOf('=')).trim():
+                pair.substring(pair.indexOf('=') + 1).trim(),
+      };
 
   final String key;
   final String providerId;
   final Map<String, String> setup;
   final String model;
+
+  /// The most output tokens per request.
+  final int maxOutputTokens;
   final bool confirmed;
   final String label;
   final String out;
   final String baseUrl;
+
+  /// The backup for story turns (#494); empty for none.
+  final String backupProviderId;
+
+  /// The backup's model; empty for its provider's default.
+  final String backupModel;
+  final String backupKey;
+  final Map<String, String> backupSetup;
+  final String backupBaseUrl;
+
+  bool get hasBackup => backupProviderId.isNotEmpty;
+
+  /// Whether the backup is on the main provider, whose key, setup and base
+  /// URL it then uses: the key store holds one key per provider, as in the
+  /// app.
+  bool get backupOnMain => backupProviderId == providerId;
+
+  /// Every key given, to keep out of printed errors.
+  List<String> get keys => [
+        for (final key in [key, backupKey])
+          if (key.length > 3) key,
+      ];
+
+  /// The settings' mistakes that would fail the run part-way, or null.
+  String? get problem {
+    if (!hasBackup) return null;
+    if (backupOnMain) {
+      if (backupKey.isNotEmpty && backupKey != key) {
+        return 'The backup is on the main provider ($providerId), which has '
+            'one key: leave AZERPG_PLAYTEST_BACKUP_KEY out or set it to the '
+            'same key.';
+      }
+      if (backupModel.isEmpty || backupModel == model) {
+        return 'The backup is the main provider and model; set '
+            'AZERPG_PLAYTEST_BACKUP_MODEL to another model.';
+      }
+      return null;
+    }
+    if (backupKey.isEmpty) {
+      return 'Set AZERPG_PLAYTEST_BACKUP_KEY for the backup provider '
+          '($backupProviderId).';
+    }
+    return null;
+  }
+}
+
+/// What one provider's requests used.
+class _ProviderUsage {
+  var requests = 0;
+  var promptTokens = 0;
+  var completionTokens = 0;
+  var cost = 0.0;
+  var priced = 0;
 }
 
 /// What the requests used, from the turns' usage reports.
 class _Usage {
+  _Usage(this.mainProvider);
+
+  /// The main provider's ID: story summaries (#475) never use the backup.
+  final String mainProvider;
+
   var promptTokens = 0;
   var completionTokens = 0;
   var cost = 0.0;
@@ -330,19 +441,29 @@ class _Usage {
   var summaryCompletionTokens = 0;
   var summaryCost = 0.0;
 
-  /// Adds what one request used.
-  void add(TurnUsage event) {
+  /// The same, by provider ID (#494).
+  final byProvider = <String, _ProviderUsage>{};
+
+  /// Adds what one request to [provider] used.
+  void add(TurnUsage event, String provider) {
     promptTokens += event.promptTokens;
     completionTokens += event.completionTokens;
+    final mine = byProvider.putIfAbsent(provider, _ProviderUsage.new)
+      ..requests += 1
+      ..promptTokens += event.promptTokens
+      ..completionTokens += event.completionTokens;
     if (event.cost case final cost?) {
       this.cost += cost;
       priced++;
+      mine
+        ..cost += cost
+        ..priced += 1;
     }
   }
 
   /// Adds what one story summary request used.
   void addSummary(TurnUsage event) {
-    add(event);
+    add(event, mainProvider);
     summaryRequests++;
     summaryPromptTokens += event.promptTokens;
     summaryCompletionTokens += event.completionTokens;
@@ -406,6 +527,9 @@ class _Result {
   String? recalled;
   String narration = '';
 
+  /// The provider and model that answered (#494).
+  String answeredBy = '-';
+
   String get verdict {
     if (!asked) return 'not asked';
     return switch ((inPrompt != null, recalled != null)) {
@@ -425,63 +549,140 @@ class _Stopped implements Exception {
   final String message;
 }
 
-Future<InferenceProvider> _provider(_Settings settings) async {
-  InferenceProvider provider;
-  if (settings.providerId == InferenceProvider.openRouter.id) {
-    provider = InferenceProvider.openRouter;
-  } else {
-    final catalog = ProviderCatalog.fromJson(jsonDecode(
-            await File('assets/providers/free-providers.json').readAsString())
-        as Map<String, dynamic>);
-    final entry = catalog.providers.where((p) => p.id == settings.providerId);
-    if (entry.isEmpty) {
-      throw ArgumentError.value(settings.providerId, 'AZERPG_PLAYTEST_PROVIDER',
-          'Not in the bundled catalog');
-    }
-    provider = entry.first.toInferenceProvider(setup: settings.setup);
+/// The bundled provider catalog, as the app ships it.
+Future<ProviderCatalog> _catalog() async => ProviderCatalog.fromJson(jsonDecode(
+        await File('assets/providers/free-providers.json').readAsString())
+    as Map<String, dynamic>);
+
+/// The catalog's entry for [id], or an [ArgumentError] naming [variable].
+CatalogProvider _entry(ProviderCatalog catalog, String id, String variable) {
+  final entry = catalog.providers.where((p) => p.id == id);
+  if (entry.isEmpty) {
+    throw ArgumentError.value(id, variable, 'Not in the bundled catalog');
   }
-  return settings.baseUrl.isEmpty
-      ? provider
-      : provider.withBaseUrl(settings.baseUrl);
+  return entry.first;
+}
+
+/// Provider [id] with [setup], at [baseUrl] when one is given.
+InferenceProvider _provider(ProviderCatalog catalog, String id,
+    Map<String, String> setup, String baseUrl, String variable) {
+  final provider = id == InferenceProvider.openRouter.id
+      ? InferenceProvider.openRouter
+      : _entry(catalog, id, variable).toInferenceProvider(setup: setup);
+  return baseUrl.isEmpty ? provider : provider.withBaseUrl(baseUrl);
+}
+
+/// [promptTokens] and [completionTokens] at OpenRouter's public price for
+/// [model] (no key is sent), or why there is no price. OpenRouter's
+/// `:free` models price at $0.
+Future<String> _price(String providerId, String model, String baseUrl,
+    int promptTokens, int completionTokens) async {
+  if (providerId != InferenceProvider.openRouter.id) {
+    return 'price unknown (tokens only)';
+  }
+  if (baseUrl.isNotEmpty) return 'price unknown (base URL overridden)';
+  try {
+    final response = await http
+        .get(Uri.parse('${InferenceProvider.openRouterBaseUrl}/models'))
+        .timeout(const Duration(seconds: 20));
+    final models =
+        (jsonDecode(response.body) as Map<String, dynamic>)['data'] as List;
+    final entry = models
+        .cast<Map<String, dynamic>>()
+        .firstWhere((entry) => entry['id'] == model, orElse: () => const {});
+    final pricing = entry['pricing'];
+    if (pricing is! Map) return 'price unknown (not in the model list)';
+    final dollars = promptTokens * double.parse(pricing['prompt'].toString()) +
+        completionTokens * double.parse(pricing['completion'].toString());
+    return 'about \$${dollars.toStringAsFixed(2)}';
+  } on Object catch (error) {
+    return 'price unknown (${error.runtimeType})';
+  }
 }
 
 /// Prints the run's size and, for OpenRouter, its price from the public
-/// model list (no key is sent).
-Future<void> _printEstimate(
-    _Settings settings, InferenceProvider provider, String label) async {
+/// model list (no key is sent): for the main provider, and for the backup
+/// as if every turn request switched to it.
+Future<void> _printEstimate(_Settings settings, InferenceProvider provider,
+    InferenceProvider? backup, String backupModel, String label) async {
   final turnRequests = _requestCount - _summaryRequests;
   final promptTokens = turnRequests * _assumedPromptTokens +
       _summaryRequests * _assumedSummaryPromptTokens;
   final completionTokens = turnRequests * _assumedCompletionTokens +
       _summaryRequests * _assumedSummaryCompletionTokens;
-  String price = 'price unknown';
-  if (provider.id == InferenceProvider.openRouter.id &&
-      settings.baseUrl.isEmpty) {
-    try {
-      final response = await http
-          .get(Uri.parse('${InferenceProvider.openRouterBaseUrl}/models'))
-          .timeout(const Duration(seconds: 20));
-      final models =
-          (jsonDecode(response.body) as Map<String, dynamic>)['data'] as List;
-      final model = models.cast<Map<String, dynamic>>().firstWhere(
-          (model) => model['id'] == settings.model,
-          orElse: () => const {});
-      final pricing = model['pricing'];
-      if (pricing is Map) {
-        final dollars = promptTokens *
-                double.parse(pricing['prompt'].toString()) +
-            completionTokens * double.parse(pricing['completion'].toString());
-        price = 'about \$${dollars.toStringAsFixed(2)}';
-      }
-    } on Object catch (error) {
-      price = 'price unknown (${error.runtimeType})';
-    }
-  }
+  final price = await _price(provider.id, settings.model, settings.baseUrl,
+      promptTokens, completionTokens);
   print('Recall playtest: provider ${provider.name} (${provider.id}), model '
       '${settings.model}, label $label');
   print('  $_requestCount requests ($_summaryRequests of them story '
       'summaries), about $promptTokens prompt and $completionTokens '
       'completion tokens: $price');
+  if (backup == null) {
+    print('  no backup: a free limit fails the turn');
+    return;
+  }
+  // Story summaries never use the backup.
+  final backupPrompt = turnRequests * _assumedPromptTokens;
+  final backupCompletion = turnRequests * _assumedCompletionTokens;
+  final backupPrice = await _price(
+      backup.id,
+      backupModel,
+      settings.backupOnMain ? settings.baseUrl : settings.backupBaseUrl,
+      backupPrompt,
+      backupCompletion);
+  print('  backup ${backup.name} (${backup.id}), model $backupModel: at '
+      'most $turnRequests turn requests, about $backupPrompt prompt and '
+      '$backupCompletion completion tokens if every one switched: '
+      '$backupPrice');
+}
+
+/// The main provider's story turns as the playtest always played them, and
+/// the backup (#494) as the app resolves a campaign's backup (#448):
+/// [ModelRouter.backupOf], asked only when a turn reports a free limit.
+/// `DirectTurnProvider` then switches as it does in the app.
+class _PlaytestModels implements TaskModels {
+  _PlaytestModels(this._main, this._router, this._settings);
+
+  final TaskModel _main;
+  final ModelRouter _router;
+  final CampaignModelSettings _settings;
+
+  @override
+  Future<TaskModel> forCampaign(String campaignId, ModelTask task) async =>
+      _main;
+
+  @override
+  Future<TaskModel> forDefaults(ModelTask task) async => _main;
+
+  @override
+  Future<TurnBackup> backupFor(String campaignId) =>
+      _router.backupOf(_settings);
+}
+
+/// One attempt at a turn or question: who played it (#494).
+class _TurnRow {
+  _TurnRow(this.turnId, this.attempt, TurnTrace trace, String mainProvider,
+      String mainModel,
+      {required this.ok})
+      : provider = trace.provider ?? mainProvider,
+        model = trace.model ?? mainModel,
+        limit = trace.limit == null
+            ? '-'
+            : '${trace.limit} (${trace.limitProvider ?? '?'})',
+        backup = trace.backup ?? '-';
+
+  final String turnId;
+  final int attempt;
+  final String provider;
+  final String model;
+  final String limit;
+
+  /// What became of the backup: `used`, `limited`, `none`, ... (#448).
+  final String backup;
+  final bool ok;
+
+  /// Whether the attempt switched to the backup.
+  bool get switched => backup == 'used' || backup == 'limited';
 }
 
 Future<String> _git(List<String> args) async {
@@ -640,7 +841,34 @@ void main() {
           '(it costs credits; see the top of this file).');
       return;
     }
-    final provider = await _provider(settings);
+    if (settings.problem case final problem?) {
+      fail(problem);
+    }
+    final catalog = await _catalog();
+    final provider = _provider(catalog, settings.providerId, settings.setup,
+        settings.baseUrl, 'AZERPG_PLAYTEST_PROVIDER');
+    final backupProvider = !settings.hasBackup
+        ? null
+        : settings.backupOnMain
+            ? provider
+            : _provider(
+                catalog,
+                settings.backupProviderId,
+                settings.backupSetup,
+                settings.backupBaseUrl,
+                'AZERPG_PLAYTEST_BACKUP_PROVIDER');
+    // The model the backup plays with, as ModelRouter.backupOf picks it.
+    final backupModel = settings.backupModel.isNotEmpty
+        ? settings.backupModel
+        : !settings.hasBackup
+            ? ''
+            : settings.backupProviderId == InferenceProvider.openRouter.id
+                ? defaultModel
+                : _entry(catalog, settings.backupProviderId,
+                        'AZERPG_PLAYTEST_BACKUP_PROVIDER')
+                    .models
+                    .first
+                    .id;
     final branch = await _git(['branch', '--show-current']);
     final commit = await _git(['rev-parse', '--short', 'HEAD']);
     final label = settings.label.isNotEmpty
@@ -648,7 +876,8 @@ void main() {
         : branch.isNotEmpty
             ? branch
             : 'detached-$commit';
-    await _printEstimate(settings, provider, label);
+    await _printEstimate(
+        settings, provider, backupProvider, backupModel, label);
     if (!settings.confirmed) {
       markTestSkipped(
           'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run');
@@ -664,35 +893,107 @@ void main() {
     await database.put(
         'campaigns', _campaignId, Map<String, dynamic>.of(_campaign));
     final recorder = _Recorder(http.Client());
-    final client = InferenceClient(
-      provider: provider,
-      readKey: () async => settings.key,
-      httpClient: recorder,
-      model: settings.model,
-      temperature: defaultTemperature,
-      maxOutputTokens: defaultMaxOutputTokens,
+    // The keys from the environment only, in memory: never the device's
+    // key store.
+    final keyStore = InMemorySecureKeyStore();
+    await keyStore.writeProviderKey(settings.providerId, settings.key);
+    if (settings.setup.isNotEmpty) {
+      await keyStore.writeProviderSetup(settings.providerId, settings.setup);
+    }
+    if (settings.hasBackup && !settings.backupOnMain) {
+      await keyStore.writeProviderKey(
+          settings.backupProviderId, settings.backupKey);
+      if (settings.backupSetup.isNotEmpty) {
+        await keyStore.writeProviderSetup(
+            settings.backupProviderId, settings.backupSetup);
+      }
+    }
+    InferenceClient clientFor(InferenceProvider provider, String model) =>
+        InferenceClient(
+          provider: provider,
+          readKey: keyStore.keyReaderFor(provider.id),
+          httpClient: recorder,
+          model: model,
+          temperature: defaultTemperature,
+          maxOutputTokens: settings.maxOutputTokens,
+        );
+    final client = clientFor(provider, settings.model);
+    // The app's backup resolution (#448), with clients built as
+    // AppServices builds them, at the fake server's URL when one is given.
+    final router = ModelRouter(
+      keyStore: keyStore,
+      loadCatalog: () async => catalog,
+      openRouter: provider.id == InferenceProvider.openRouter.id
+          ? client
+          : clientFor(
+              settings.backupBaseUrl.isEmpty
+                  ? InferenceProvider.openRouter
+                  : InferenceProvider.openRouter
+                      .withBaseUrl(settings.backupBaseUrl),
+              defaultModel),
+      clientForCatalog: (entry) async {
+        if (entry.id == provider.id) return client;
+        final setup = entry.setupFields.isEmpty
+            ? const <String, String>{}
+            : await keyStore.readProviderSetup(entry.id);
+        final built = entry.toInferenceProvider(setup: setup);
+        return clientFor(
+            settings.backupBaseUrl.isEmpty
+                ? built
+                : built.withBaseUrl(settings.backupBaseUrl),
+            entry.models.first.id);
+      },
+      campaignSettings: (_) async => null,
+      defaultSettings: () async => null,
     );
-    final usage = _Usage();
+    final models = _PlaytestModels(
+      TaskModel(
+        client: client,
+        defaultModel: client.model,
+        limits: () => router.limitsFor(provider.id),
+      ),
+      router,
+      CampaignModelSettings(
+        provider: provider.id,
+        model: settings.model,
+        backup: settings.hasBackup
+            ? ModelChoice(
+                provider: settings.backupProviderId,
+                model:
+                    settings.backupModel.isEmpty ? null : settings.backupModel)
+            : null,
+      ),
+    );
+    final usage = _Usage(provider.id);
     final listening = <StreamSubscription<Object?>>[];
+    final turnRows = <_TurnRow>[];
 
     /// One provider per campaign copy, so its story summaries (#475) run
     /// one at a time and are waited for.
     DirectTurnProvider turnsFor(MemoryDatabase database) {
       final turns = DirectTurnProvider(
-          store: LocalTurnStore(database, recapLabel: 'Recap'),
-          openRouter: client);
+          store: LocalTurnStore(database, recapLabel: 'Recap'), models: models);
       if (_summaryUsage(turns, usage.addSummary) case final listener?) {
         listening.add(listener);
       }
       return turns;
     }
 
+    String redact(String text) {
+      for (final key in settings.keys) {
+        text = text.replaceAll(key, '<key>');
+      }
+      return text;
+    }
+
+    /// Plays [input]; the last attempt's row is [turnRows]' last.
     Future<String> play(DirectTurnProvider turns, String input, String turnId,
         {bool opening = false}) async {
       for (var attempt = 1;; attempt++) {
         final narration = StringBuffer();
+        final trace = TurnTrace(turnId);
         try {
-          await for (final event in turns.stream(TurnTrace(turnId),
+          await for (final event in turns.stream(trace,
               campaignId: _campaignId,
               playerInput: input,
               turnId: turnId,
@@ -700,16 +1001,22 @@ void main() {
             if (event is TurnNarration) {
               narration.write(event.text);
             } else if (event is TurnUsage) {
-              usage.add(event);
+              // The provider the request went to: the trace names the
+              // backup from the switch on, before the resend (#448).
+              usage.add(event, trace.provider ?? provider.id);
             }
           }
+          turnRows.add(_TurnRow(
+              turnId, attempt, trace, provider.id, settings.model,
+              ok: true));
           // The story summary the saved turn started, before the next turn.
           await _settled(turns);
           return narration.toString();
         } on TurnStreamException catch (error) {
-          final message = settings.key.length > 3
-              ? error.message.replaceAll(settings.key, '<key>')
-              : error.message;
+          turnRows.add(_TurnRow(
+              turnId, attempt, trace, provider.id, settings.model,
+              ok: false));
+          final message = redact(error.message);
           if (attempt >= 2) throw _Stopped(turnId, message);
           usage.retried++;
           print('  $turnId failed ($message); retrying in '
@@ -732,8 +1039,11 @@ void main() {
         final before = (usage.promptTokens, usage.completionTokens);
         await play(main, input, 'recall-t${_two(number)}');
         turnsPlayed = number;
+        final row = turnRows.last;
         print('  turn $number: ${usage.promptTokens - before.$1} prompt, '
-            '${usage.completionTokens - before.$2} completion tokens');
+            '${usage.completionTokens - before.$2} completion tokens, '
+            '${row.provider} ${row.model}'
+            '${row.switched ? ' (switched to the backup)' : ''}');
       }
       for (final detail in _details) {
         results.add(_Result(detail, kept: _kept(database, detail)));
@@ -747,6 +1057,8 @@ void main() {
         result.narration = await play(turnsFor(copy), result.detail.question,
             'recall-t39-${result.detail.id}');
         result.asked = true;
+        result.answeredBy = '${turnRows.last.provider}, ${turnRows.last.model}'
+            '${turnRows.last.switched ? ' (switched)' : ''}';
         // The question's own request: not a story summary sent after it.
         final asked =
             recorder.requests.skip(sent).where(_isTurnRequest).lastOrNull;
@@ -795,8 +1107,11 @@ void main() {
       ..writeln('| Provider | ${provider.name} (${provider.id})'
           '${settings.baseUrl.isEmpty ? '' : ', base URL overridden'} |')
       ..writeln('| Model | ${settings.model} |')
+      ..writeln(
+          '| Backup | ${backupProvider == null ? 'none' : '${backupProvider.name} (${backupProvider.id}), $backupModel'
+              '${settings.backupOnMain || settings.backupBaseUrl.isEmpty ? '' : ', base URL overridden'}'} |')
       ..writeln('| Temperature | $defaultTemperature |')
-      ..writeln('| Max output | $defaultMaxOutputTokens |')
+      ..writeln('| Max output | ${settings.maxOutputTokens} |')
       ..writeln('| Turns played | opening and $turnsPlayed of '
           '$_turnsBeforeQuestions, $asked of ${_details.length} questions |')
       ..writeln('| Status | ${stopped == null ? 'complete' : 'incomplete'} |');
@@ -811,8 +1126,8 @@ void main() {
       ..writeln('## Details')
       ..writeln()
       ..writeln('| Detail | Planted | Question | Kept as a fact | In prompt '
-          '| Recalled | Verdict |')
-      ..writeln('|---|---|---|---|---|---|---|');
+          '| Recalled | Verdict | Answered by |')
+      ..writeln('|---|---|---|---|---|---|---|---|');
     for (final result in results) {
       final found = result.inPrompt;
       final inPrompt = !result.asked
@@ -829,9 +1144,18 @@ void main() {
       report.writeln(
           '| ${result.detail.id} | turn ${result.detail.plantedTurn} '
           '| ${_cell(result.detail.question)} | ${result.kept ? 'yes' : 'no'} '
-          '| $inPrompt | $recalled | ${result.verdict} |');
+          '| $inPrompt | $recalled | ${result.verdict} '
+          '| ${_cell(result.answeredBy)} |');
     }
     final requests = recorder.requests.length;
+    final switches = turnRows.where((row) => row.switched).length;
+    final limited = turnRows.where((row) => row.limit != '-').length;
+    final names = {
+      provider.id: '${provider.name} (${provider.id}), ${settings.model}',
+      if (backupProvider != null && !settings.backupOnMain)
+        backupProvider.id:
+            '${backupProvider.name} (${backupProvider.id}), $backupModel',
+    };
     report
       ..writeln()
       ..writeln('## Totals')
@@ -852,6 +1176,27 @@ void main() {
           '${usage.summaryCompletionTokens}, cost '
           '\$${usage.summaryCost.toStringAsFixed(4)}); in the totals above')
       ..writeln('- ${_pinnedFacts(database)}')
+      ..writeln('- Switches to the backup: $switches of ${turnRows.length} '
+          'turn and question attempts'
+          '${backupProvider == null ? ' (no backup)' : ''}; $limited '
+          'attempts reported a free limit')
+      ..writeln('- By provider (story summaries count with the main '
+          'provider; requests that failed report no usage):');
+    for (final MapEntry(key: id, value: name) in {
+      ...names,
+      for (final id in usage.byProvider.keys)
+        if (!names.containsKey(id)) id: id,
+    }.entries) {
+      final used = usage.byProvider[id] ?? _ProviderUsage();
+      final cost = used.requests > 0 && used.priced == used.requests
+          ? 'cost \$${used.cost.toStringAsFixed(4)}'
+          : 'tokens only (${used.requests - used.priced} reported no cost'
+              '${used.priced > 0 ? '; the rest \$${used.cost.toStringAsFixed(4)}' : ''})';
+      report.writeln('  - $name: ${used.requests} requests reporting usage, '
+          'prompt ${used.promptTokens}, completion ${used.completionTokens}, '
+          '$cost');
+    }
+    report
       ..writeln()
       ..writeln('Verdicts: `recalled` (in the prompt and in the answer), '
           '`model miss` (in the prompt, not in the answer: the model), '
@@ -860,6 +1205,24 @@ void main() {
           'action and any line already in the opening\'s prompt (fixed '
           'instructions); "kept as a fact" looks at the facts, places and '
           'NPC states only.')
+      ..writeln()
+      ..writeln('## Turns')
+      ..writeln()
+      ..writeln('Every attempt at a turn or question, with the provider and '
+          'model that played it. "Limit" is a free limit reported during '
+          'the attempt (#448); "Backup" is what became of the backup then '
+          '(`used`: switched; `limited`: switched, and the backup reported a '
+          'limit too).')
+      ..writeln()
+      ..writeln('| Turn | Attempt | Provider | Model | Limit | Backup | '
+          'Result |')
+      ..writeln('|---|---|---|---|---|---|---|');
+    for (final row in turnRows) {
+      report.writeln('| ${row.turnId} | ${row.attempt} | ${row.provider} '
+          '| ${_cell(row.model)} | ${row.limit} | ${row.backup} '
+          '| ${row.ok ? 'played' : 'failed'} |');
+    }
+    report
       ..writeln()
       ..writeln('## Answers')
       ..writeln();
