@@ -177,7 +177,11 @@ class ConversationController extends ChangeNotifier {
 
   /// Loads the turns and recap, recovering a pending turn saved before a
   /// restart. When the server cannot be reached, shows the cached history.
-  Future<void> reload() async {
+  Future<void> reload() => _reload();
+
+  /// [reload], dropping a pending turn that is not among the stored turns
+  /// when [dropPending] is set. Returns whether it dropped one.
+  Future<bool> _reload({bool dropPending = false}) async {
     _status = TurnStatus.connecting;
     _errorMessage = null;
     _loadingHistory = true;
@@ -221,7 +225,7 @@ class ConversationController extends ChangeNotifier {
       } catch (_) {
         status = const [];
       }
-      if (_disposed) return;
+      if (_disposed) return false;
       _messages
         ..clear()
         ..addAll(_messagesFrom(turns));
@@ -242,6 +246,13 @@ class ConversationController extends ChangeNotifier {
         _turnId = null;
         _lastInput = null;
       }
+      var dropped = false;
+      if (dropPending && _turnId != null) {
+        // Dismissed and not saved: give the action box back (#509).
+        _turnId = null;
+        _lastInput = null;
+        dropped = true;
+      }
       _status = _turnId == null ? TurnStatus.ready : TurnStatus.failed;
       if (_turnId != null) {
         _errorMessage = _pendingOpening
@@ -260,6 +271,7 @@ class ConversationController extends ChangeNotifier {
       }
       _loadingHistory = false;
       _notify();
+      return dropped;
     } catch (error) {
       _turnCount = null;
       final cached = await _cache.readHistory();
@@ -277,6 +289,7 @@ class ConversationController extends ChangeNotifier {
           'Unable to load this campaign from the device';
       _errorMessage = '$reason. Showing saved history.';
       _notify();
+      return false;
     }
   }
 
@@ -427,9 +440,28 @@ class ConversationController extends ChangeNotifier {
     await _subscription?.cancel();
   }
 
-  void dismissError() {
+  /// Hides the error. When a turn that failed, timed out or was cancelled is
+  /// still pending, checks whether it was saved after all (it is then
+  /// shown); if not, drops it so a new action can be sent, and returns its
+  /// action for the page to put back in the field (#509). Returns null when
+  /// nothing was dropped or the dropped turn was the opening. Offline, only
+  /// hides the error.
+  Future<String?> dismissError() async {
     _errorMessage = null;
     _notify();
+    final turnId = _turnId;
+    final action = _lastInput;
+    if (turnId == null || busy || _status == TurnStatus.offline) return null;
+    // A stopped turn may still be saving: let it finish before checking.
+    // It may end with an error, such as the client's idle timeout; the
+    // check below runs either way.
+    try {
+      await _subscription?.cancel();
+    } catch (_) {}
+    if (_disposed || _turnId != turnId || busy) return null;
+    final dropped = await _reload(dropPending: true);
+    if (!dropped || action == null || action.isEmpty) return null;
+    return action;
   }
 
   @override

@@ -498,6 +498,16 @@ class _ConversationPageState extends State<ConversationPage> {
     if (_controller.send(_input.text)) _input.clear();
   }
 
+  /// Dismisses the turn error; a dropped turn's action comes back in the
+  /// field, unless the player has started typing something else (#509).
+  Future<void> _dismissError() async {
+    final action = await _controller.dismissError();
+    if (!mounted || action == null || _input.text.trim().isNotEmpty) return;
+    _input.value = TextEditingValue(
+        text: action,
+        selection: TextSelection.collapsed(offset: action.length));
+  }
+
   /// The app bar's actions. On a wide window, every action as an icon. On
   /// a narrow one, Recap, Journal and Map as icons and the rest under More
   /// (#424). In simple mode (#431), Recap, with Campaign NPCs and Reload
@@ -700,7 +710,9 @@ class _ConversationPageState extends State<ConversationPage> {
                                   _ConnectBanner(
                                       onOpenProviders: _openProviders)
                               else if (controller.errorMessage != null)
-                                _TurnErrorBanner(controller: controller),
+                                _TurnErrorBanner(
+                                    controller: controller,
+                                    onDismiss: _dismissError),
                             ]),
                         _Composer(
                             input: _input,
@@ -1136,9 +1148,13 @@ class _TurnProgress extends StatelessWidget {
 
 /// The last error, with Retry (or reload when offline) and Dismiss.
 class _TurnErrorBanner extends StatelessWidget {
-  const _TurnErrorBanner({required this.controller});
+  const _TurnErrorBanner({required this.controller, required this.onDismiss});
 
   final ConversationController controller;
+
+  /// Hides the error, and gives the action box back when the failed turn
+  /// was not saved (#509).
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) =>
@@ -1150,8 +1166,7 @@ class _TurnErrorBanner extends StatelessWidget {
                     ? controller.retry
                     : null,
             child: const Text('Retry')),
-        TextButton(
-            onPressed: controller.dismissError, child: const Text('Dismiss')),
+        TextButton(onPressed: onDismiss, child: const Text('Dismiss')),
       ]);
 }
 

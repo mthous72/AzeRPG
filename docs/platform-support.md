@@ -585,8 +585,9 @@ import your cards and play. On, it is the full app.
   are hidden (#435).
 - **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
   **Recap**, **Cancel**, the pacing suggestion, check results in the story, and the banners that
-  say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Campaign NPCs**
-  and **Reload campaign** are under **More actions** at every window width. A thin progress bar
+  say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Dismiss** on a
+  failed turn checks whether it was saved; if not, it drops it and puts the action back in the
+  input row (#509). **Campaign NPCs** and **Reload campaign** are under **More actions** at every window width. A thin progress bar
   shows while a turn plays, in place of the `Status:` line. The session cost, place, scene and
   objective, character status, turn outcomes, continuity warnings and the Outline, NPC state,
   Play style, Content limits, Model, Journal, Places and Map buttons are hidden; they are still

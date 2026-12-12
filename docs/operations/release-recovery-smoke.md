@@ -55,7 +55,8 @@ Use `-d linux` on Linux.
 1. Create a campaign.
 2. For each row of the table, save the scenario key on OpenRouter's card on the **Providers** page, play a turn and check the message. It should match the table, followed by `(Request <id>)`.
 3. After each failure, set the key back to `sk-smoke-ok-1`, press **Retry** and check that the turn completes.
-4. Check that the fake's terminal never prints a `sk-smoke-` key or the text you typed.
+4. After one failure, press **Dismiss** instead: the action is back in the input row and **Send** plays it once.
+5. Check that the fake's terminal never prints a `sk-smoke-` key or the text you typed.
 
 ### 4. Interrupted turn and app restart
 
