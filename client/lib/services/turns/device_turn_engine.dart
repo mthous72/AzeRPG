@@ -436,11 +436,13 @@ class DeviceTurnEngine {
     final mechanics = narrative ? null : await _mechanics(turn, campaign);
     final warnings =
         continuityWarnings(turn, player: continuity, mechanics: mechanics);
-    // A relationship campaign tells the player what changed in words, and
-    // journals the turns that warm the relationship more than ever.
-    final relationship = npcIds.isNotEmpty && await isRelationship(campaign.id)
-        ? await _relationship(campaign, applied.campaign.primaryNpcState)
-        : null;
+    // A relationship campaign journals the turns that warm the relationship
+    // more than ever. It does not list the NPC's changes below the story
+    // (#479): the story shows them, and the NPC state page has them.
+    final relationship = await isRelationship(campaign.id);
+    final milestone = npcIds.isNotEmpty &&
+        relationship &&
+        await _milestone(campaign, applied.campaign.primaryNpcState);
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
@@ -474,7 +476,7 @@ class DeviceTurnEngine {
             mechanics.characters[target]!.state),
       if (await _journalRow(
               turn.copyWith({'applied_update_ids': appliedIds}), advance,
-              milestone: relationship?.milestone ?? false)
+              milestone: milestone)
           case final entry?)
         entry,
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
@@ -542,7 +544,7 @@ class DeviceTurnEngine {
     trace.continuityWarningsRejected = warnings.rejected.length;
     return SavedTurn(
       stateUpdates: npcIds.length,
-      stateChanges: relationship?.changes,
+      relationship: relationship,
       finishedBeat: advance?.finished,
       next: advance?.next,
       mechanicalChanges: [
@@ -696,19 +698,14 @@ class DeviceTurnEngine {
           if (character != null) character.id: character.name,
       };
 
-  /// What a relationship campaign's turn that left the primary NPC in
-  /// [after] changed, as the player is told it, and whether it is a
-  /// milestone; null when the campaign's characters cannot be read.
-  Future<({List<String> changes, bool milestone})?> _relationship(
-      Campaign campaign, NpcState? after) async {
+  /// Whether a relationship campaign's turn that left the primary NPC in
+  /// [after] is a milestone; false when the campaign's characters cannot be
+  /// read.
+  Future<bool> _milestone(Campaign campaign, NpcState? after) async {
     final user = await _character(campaign.userCharacterId);
     final npc = await _character(campaign.primaryNpcId);
-    if (user == null || npc == null) return null;
-    final before = campaign.primaryNpcState;
-    return (
-      changes: relationshipChanges(before, after, npc.name, user.name),
-      milestone: isRelationshipMilestone(before, after, user.name),
-    );
+    if (user == null || npc == null) return false;
+    return isRelationshipMilestone(campaign.primaryNpcState, after, user.name);
   }
 
   /// The row of [turn]'s journal entry, which names the act, scene and
@@ -1150,7 +1147,7 @@ class DeviceTurnPrompt extends TurnPrompt {
 class SavedTurn {
   const SavedTurn({
     this.stateUpdates = 0,
-    this.stateChanges,
+    this.relationship = false,
     this.finishedBeat,
     this.next,
     this.rejectedBeatProposals = const [],
@@ -1166,10 +1163,10 @@ class SavedTurn {
   /// How many proposals changed the NPC's state.
   final int stateUpdates;
 
-  /// In a relationship campaign, what the NPC's state changes were, in
-  /// words the player may read (see `relationshipChanges`); they take the
-  /// place of the count. Null in an adventure.
-  final List<String>? stateChanges;
+  /// Whether the turn is a relationship campaign's. Its NPC state changes
+  /// are not told below the story, not even as a count (#479): the heart
+  /// line above it and the NPC state page show the relationship.
+  final bool relationship;
 
   /// The beat the turn finished, in its new status, or null.
   final Beat? finishedBeat;
@@ -1190,11 +1187,9 @@ class SavedTurn {
 
   /// What the player is told the turn changed.
   List<String> get summaries => [
-        if (stateChanges case final changes?)
-          ...changes
-        else if (DeviceTurnEngine.outcomeSummary(stateUpdates)
-            case final summary?)
-          summary,
+        if (!relationship)
+          if (DeviceTurnEngine.outcomeSummary(stateUpdates) case final summary?)
+            summary,
         ...mechanicalChanges,
         if (finishedBeat case final beat?)
           DeviceTurnEngine.beatSummary(beat, next),
