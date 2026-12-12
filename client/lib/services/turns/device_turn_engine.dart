@@ -124,7 +124,9 @@ class DeviceTurnEngine {
   /// also asks the model to say when the beat is finished, and the result
   /// names that beat: pass it to [save]. The prompt also lists the
   /// campaign facts the player may know and asks the model to propose new
-  /// ones (see `applyFactProposals`). It lists the places the player knows
+  /// ones (see `applyFactProposals`); pinned facts (#487) come first, the
+  /// visible ones in the scene context and the hidden ones only in the
+  /// engine's instructions. It lists the places the player knows
   /// in the scene context, and the hidden ones only in the engine's
   /// instructions, and asks the model to propose places (see
   /// `applyLocationProposals`). The scene context names the current place
@@ -164,6 +166,10 @@ class DeviceTurnEngine {
         final places = await _placeMap(campaign.id);
         final history = _history(campaign, existing);
         final playNames = _playNames(cast, places);
+        final facts =
+            await _store.engineState.campaignFacts(campaign.id, env: env);
+        final names =
+            _names([user, npc, for (final other in cast) other.character]);
         // The lists start at the current place; with none, at the place
         // changed last.
         final current = latestPlaceId(existing);
@@ -213,9 +219,9 @@ class DeviceTurnEngine {
               ])
                 storyDetailsOf(await _store.character(id)),
             ]),
-            knownFacts: knownFactsText(
-                await _store.engineState.campaignFacts(campaign.id, env: env),
-                _names([user, npc, for (final other in cast) other.character]),
+            pinnedFacts: pinnedFactsText(facts, names),
+            hiddenPinnedFacts: hiddenPinnedFactsText(facts, names),
+            knownFacts: knownFactsText(facts, names,
                 inPlay: NamesInPlay.find(
                     _windowText(opening ? '' : playerInput, history),
                     playNames),
@@ -705,6 +711,20 @@ class DeviceTurnEngine {
   }
 
   /// The names of [characters] by ID.
+  /// The names campaign facts are described with in [campaignId]'s turn
+  /// prompt, by character ID: the player character, the primary NPC and
+  /// the other NPCs, as [prompt] names them. The NPC state page uses them
+  /// to tell which pinned facts are sent (#487). Empty when the campaign is
+  /// not stored.
+  Future<Map<String, String>> factNames(String campaignId) async {
+    final campaign = await _store.engineCampaign(campaignId, env: env);
+    if (campaign == null) return const {};
+    final user = await _character(campaign.userCharacterId);
+    final npc = await _character(campaign.primaryNpcId);
+    final cast = await _cast(campaignId, [user, npc]);
+    return _names([user, npc, for (final other in cast) other.character]);
+  }
+
   static Map<String, String> _names(Iterable<Character?> characters) => {
         for (final character in characters)
           if (character != null) character.id: character.name,

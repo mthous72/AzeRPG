@@ -87,7 +87,10 @@ abstract final class EngineTables {
   static const journalEntries = 'journal_entries';
 
   /// One row per memory, relationship or world fact:
-  /// `{id, campaign_id, kind, owner_id, record}` (see `CampaignFact`).
+  /// `{id, campaign_id, kind, owner_id, record}` (see `CampaignFact`), and
+  /// from schema v8 its pin state when it has one: `pinned` and
+  /// `pinned_at` when pinned, `player_unpinned` when the player unpinned it
+  /// (#487).
   static const campaignFacts = 'campaign_facts';
 
   /// One row per place: `{id, campaign_id, location}` (see [LocationRows]).

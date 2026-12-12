@@ -94,7 +94,10 @@ turn requests, and the story summary requests (#475) the provider makes after du
 with a model that writes them: through turns 9, 19 and 29). The playtest waits for each summary
 before the next turn, and its report lists the summary requests, their tokens and cost apart in
 **Totals** (they are also in the totals above them). Each question's "in prompt" check reads the
-question's own turn request, not a summary request sent after it. It costs credits, so it lives outside `client/test/`: `flutter test`, `tools/check.ps1`
+question's own turn request, not a summary request sent after it. **Totals** also counts the
+facts the model pinned in the main campaign (#487), by kind and visibility, and how many
+memories were pinned by their importance; the playtest pins nothing itself, and its "in prompt"
+column names a `Pinned ...:` heading when the answer was a pinned fact. It costs credits, so it lives outside `client/test/`: `flutter test`, `tools/check.ps1`
 and the pre-push hook never run it. It runs only by explicit path, and skips without a key.
 
 | Variable | Meaning | Default |

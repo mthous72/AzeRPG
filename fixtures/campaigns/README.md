@@ -21,7 +21,7 @@ The replay fails, naming the turn, if the engine refuses any proposal in the scr
 | File | Written by | Holds |
 |------|------------|-------|
 | `script.json` | hand | The characters, the campaign row, the opening and 40 turns (player input and the model's reply), the next action, the probes, the recall questions and the scripted story summary replies |
-| `baseline.json` | the test | Where each probe is in the next prompt, the tokens per layer, per message and in total, each recall question's result and the story summary requests |
+| `baseline.json` | the test | Where each probe is in the next prompt, the tokens per layer, per message and in total, each recall question's result, the pinned facts sent and the story summary requests |
 | `next-prompt.txt` | the test | The exact next prompt, as `TurnPrompt.text` renders it |
 | `long-campaign.azerpg.json` | the test | The replayed campaign as an importable bundle, for checks in the app |
 
@@ -47,6 +47,22 @@ The test builds each question as its own turn-41 prompt (the question in place o
 Each entry's `keywords` are the words the real-model recall playtest (`client/tool/playtest/recall_playtest_test.dart`, see `docs/operations/testing-strategy.md`) looks for in the model's answer. The playtest keeps its own copy of the questions and keywords; change both together.
 
 The #488 change appended one sentence and one proposal to turns 1, 2, 4 and 5 (nothing reworded) and left the next action's prompt unchanged: `next-prompt.txt` and every existing entry of `baseline.json` stayed the same.
+
+### Pinned facts (#487)
+
+Three proposals of the script are pinned, as a model following the facts contract plausibly would:
+
+| Probe | Turn | How it is pinned | Shown |
+|-------|------|------------------|-------|
+| `ari-promise` | 2 | Ari's memory proposed with `"importance": 0.9` | to the player: `Pinned facts:` in the scene context |
+| `edrin-secret` | 4 | Edrin's memory proposed with `"pinned": true` | to the player: `Pinned facts:` in the scene context |
+| `keeper-tide` | 7 | a new director-only world fact proposed with `"pinned": true` | only in the engine layer, under the hidden pinned facts heading |
+
+`keeper-tide` is the one new probe (`kind` `hidden_fact`, hidden): the circled tide hour in the old keeper's logbook, which turn 7's narration shows but never explains, so it must never reach a `user` message. The two other pins were added to existing proposals; their probes, the recall questions and the story summary replies are unchanged.
+
+The pins were chosen by the fixture's author, who knew the recall questions, so the fixture shows what pinning does when the right facts are pinned, not whether a model pins them. The real-model recall playtest reports how many facts a model pins on its own.
+
+`baseline.json` records under `pinned` the probes found in each pinned section of the next prompt (`visible` under `Pinned facts:`, `hidden` under the engine layer's heading) and each section's estimated tokens. The test "pinned facts are in the next prompt" checks the three probes are where the table says.
 
 ### Story summaries (#475)
 

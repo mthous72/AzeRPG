@@ -6,7 +6,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../engine/engine.dart' show LocationSource;
+import '../engine/engine.dart' show LocationSource, pinnedOnUpgrade;
 import 'local_database_api.dart';
 
 /// The versioned local persistence boundary used by standalone builds.
@@ -72,6 +72,13 @@ class LocalDatabase implements LocalDatabaseApi {
             // changes.
             await _createEngineTables(db);
           }
+          if (oldVersion < 8) {
+            // Version 8 keeps pin state on campaign facts (#487). A stored
+            // memory with importance of at least 0.9 is pinned, as a new one
+            // is; so is its copy in each snapshot, so a restore keeps it. No
+            // other row changes.
+            await _pinImportantMemories(db);
+          }
         }, onDowngrade: (db, storedVersion, _) {
           // A newer build wrote this database. Opening it would lower its
           // version and let this build save rows without the fields it does
@@ -100,8 +107,62 @@ class LocalDatabase implements LocalDatabaseApi {
   /// The schema version. 2 added snapshots; 3 added recaps; 4 added the
   /// engine's state: outlines, NPC state, mechanical state and the journal;
   /// 5 added campaign facts; 6 added places (`locations`); 7 added story
-  /// summaries (`story_summaries`).
-  static const schemaVersion = 7;
+  /// summaries (`story_summaries`); 8 stores pin state on campaign facts
+  /// (#487).
+  static const schemaVersion = 8;
+
+  /// The schema v8 upgrade (#487): pins each stored memory with an
+  /// importance of at least 0.9 (see `pinnedOnUpgrade`), in
+  /// `campaign_facts` and in each snapshot's copy. A row whose JSON cannot
+  /// be read is left as it is.
+  static Future<void> _pinImportantMemories(Database db) async {
+    Map<String, dynamic>? decoded(Object? payload) {
+      if (payload is! String) return null;
+      try {
+        final value = jsonDecode(payload);
+        return value is Map<String, dynamic> ? value : null;
+      } on FormatException {
+        return null;
+      }
+    }
+
+    for (final row in await db
+        .query(EngineTables.campaignFacts, columns: ['id', 'payload'])) {
+      final fact = decoded(row['payload']);
+      if (fact == null) continue;
+      if (pinnedOnUpgrade(fact) case final pinned?) {
+        await db.update(
+            EngineTables.campaignFacts, {'payload': jsonEncode(pinned)},
+            where: 'id = ?', whereArgs: [row['id']]);
+      }
+    }
+    for (final row in await db.query('snapshots', columns: ['id', 'payload'])) {
+      final snapshot = decoded(row['payload']);
+      final state = snapshot?['state'];
+      if (state is! Map<String, dynamic>) continue;
+      final facts = state['campaign_facts'];
+      if (facts is! List) continue;
+      var changed = false;
+      final upgraded = <Object?>[];
+      for (final fact in facts) {
+        final pinned =
+            fact is Map<String, dynamic> ? pinnedOnUpgrade(fact) : null;
+        changed |= pinned != null;
+        upgraded.add(pinned ?? fact);
+      }
+      if (!changed) continue;
+      await db.update(
+          'snapshots',
+          {
+            'payload': jsonEncode({
+              ...snapshot!,
+              'state': {...state, 'campaign_facts': upgraded},
+            }),
+          },
+          where: 'id = ?',
+          whereArgs: [row['id']]);
+    }
+  }
 
   /// The tables a campaign's rows are deleted from when it is replaced
   /// or deleted.

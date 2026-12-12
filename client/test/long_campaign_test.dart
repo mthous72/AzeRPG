@@ -11,7 +11,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:azerpg_client/engine/engine.dart' show readStorySummary;
+import 'package:azerpg_client/engine/engine.dart'
+    show
+        estimateTokens,
+        hiddenPinnedFactsHeading,
+        pinnedFactsHeading,
+        readStorySummary;
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/turns/last_prompt.dart';
@@ -62,11 +67,50 @@ Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt,
         for (final probe in campaign.probes) probe.id: _where(prompt, probe),
       },
       'recall': recall,
+      // The pinned facts the prompt sends (#487): which probes, and the
+      // tokens of each section.
+      'pinned': {
+        'visible': _pinned(campaign, prompt, pinnedFactsHeading),
+        'hidden': _pinned(campaign, prompt, hiddenPinnedFactsHeading),
+      },
       // The scripted story summary requests (#475) and their size.
       'story_summaries': [
         for (final request in storySummaries) request.toJson(),
       ],
     };
+
+/// The lines under [heading] in [prompt] (#487): the heading's line and
+/// the `- ` lines that follow it, or '' when no layer has it.
+String _pinnedSection(LastPrompt prompt, String heading) {
+  for (final message in prompt.messages) {
+    for (final layer in message.layers) {
+      final lines = layer.content.split('\n');
+      final start = lines.indexOf(heading);
+      if (start < 0) continue;
+      return [
+        heading,
+        for (final line
+            in lines.skip(start + 1).takeWhile((line) => line.startsWith('- ')))
+          line,
+      ].join('\n');
+    }
+  }
+  return '';
+}
+
+/// The probes whose needle is in [prompt]'s section under [heading], and
+/// that section's tokens.
+Map<String, Object?> _pinned(
+    LongCampaign campaign, LastPrompt prompt, String heading) {
+  final section = _pinnedSection(prompt, heading);
+  return {
+    'probes': [
+      for (final probe in campaign.probes)
+        if (section.contains(probe.needle)) probe.id,
+    ],
+    'tokens': section.isEmpty ? 0 : estimateTokens(section),
+  };
+}
 
 /// The first message and layer of [prompt] that holds [probe]'s needle.
 Map<String, Object?> _where(LastPrompt prompt, Probe probe) {
@@ -200,6 +244,26 @@ void main() {
             reason: probe.id);
       }
     }
+  });
+
+  test('pinned facts are in the next prompt (#487)', () async {
+    final prompt = LastPrompt.of(await campaign.nextPrompt(await played()));
+    String layer(String name) => [
+          for (final message in prompt.messages)
+            for (final layer in message.layers)
+              if (layer.name == name) layer.content,
+        ].join('\n');
+    final probeById = {for (final probe in campaign.probes) probe.id: probe};
+
+    final visible = _pinnedSection(prompt, pinnedFactsHeading);
+    expect(layer('scene'), contains(visible));
+    for (final id in ['ari-promise', 'edrin-secret']) {
+      expect(visible, contains(probeById[id]!.needle), reason: id);
+    }
+    final hidden = _pinnedSection(prompt, hiddenPinnedFactsHeading);
+    expect(layer('engine'), contains(hidden));
+    expect(hidden, contains(probeById['keeper-tide']!.needle));
+    expect(visible, isNot(contains(probeById['keeper-tide']!.needle)));
   });
 
   test('the next prompt matches the baseline', () async {

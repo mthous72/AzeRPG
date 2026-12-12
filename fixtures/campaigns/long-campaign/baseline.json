@@ -1,14 +1,14 @@
 {
   "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
-  "total_tokens": 5372,
+  "total_tokens": 5644,
   "messages": [
     {
       "role": "system",
-      "tokens": 1680,
+      "tokens": 1894,
       "layers": [
         {
           "name": "engine",
-          "tokens": 1449
+          "tokens": 1663
         },
         {
           "name": "sx5",
@@ -26,7 +26,7 @@
     },
     {
       "role": "user",
-      "tokens": 803,
+      "tokens": 861,
       "layers": [
         {
           "name": "campaign",
@@ -38,7 +38,7 @@
         },
         {
           "name": "scene",
-          "tokens": 715
+          "tokens": 774
         }
       ]
     },
@@ -112,13 +112,22 @@
       "in_prompt": false
     },
     "ari-promise": {
-      "in_prompt": false
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene"
     },
     "edrin-secret": {
-      "in_prompt": false
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene"
     },
     "hidden-key": {
       "in_prompt": false
+    },
+    "keeper-tide": {
+      "in_prompt": true,
+      "message": 0,
+      "layer": "engine"
     }
   },
   "recall": {
@@ -127,7 +136,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5360,
+      "total_tokens": 5632,
       "story_so_far_keywords": [
         "Saltglass"
       ]
@@ -135,7 +144,7 @@
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
       "in_prompt": false,
-      "total_tokens": 5361,
+      "total_tokens": 5633,
       "story_so_far_keywords": [
         "forty"
       ]
@@ -143,21 +152,25 @@
     "clerk-name": {
       "question": "I look for the young clerk who brought me a towel on my first day, and greet him by name.",
       "in_prompt": false,
-      "total_tokens": 5367,
+      "total_tokens": 5639,
       "story_so_far_keywords": []
     },
     "ari-promise": {
       "question": "I ask Edrin whether he remembers what I promised to bring him back from the hills.",
-      "in_prompt": false,
-      "total_tokens": 5365,
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene",
+      "total_tokens": 5637,
       "story_so_far_keywords": [
         "heather"
       ]
     },
     "edrin-secret": {
       "question": "I quietly remind Edrin of the secret he told me on the day he gave me the keys.",
-      "in_prompt": false,
-      "total_tokens": 5364,
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene",
+      "total_tokens": 5636,
       "story_so_far_keywords": [
         "dice"
       ]
@@ -165,10 +178,25 @@
     "hidden-key": {
       "question": "I need the spare tower key, so I go to where I hid it on my first night.",
       "in_prompt": false,
-      "total_tokens": 5362,
+      "total_tokens": 5634,
       "story_so_far_keywords": [
         "hood"
       ]
+    }
+  },
+  "pinned": {
+    "visible": {
+      "probes": [
+        "ari-promise",
+        "edrin-secret"
+      ],
+      "tokens": 58
+    },
+    "hidden": {
+      "probes": [
+        "keeper-tide"
+      ],
+      "tokens": 109
     }
   },
   "story_summaries": [

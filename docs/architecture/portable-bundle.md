@@ -57,8 +57,8 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
 - **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,
   oldest first; each NPC's state and each character's mechanical state, sorted by ID; and the
   journal, oldest entry first; and (format 3) the campaign's memories, relationships and world
-  facts, sorted by ID; (format 5) its places; and (format 6) its story summary (#475), at most
-  one row. A campaign with no engine state has empty lists. Each
+  facts, sorted by ID, with (format 7) each fact's pin state (#487); (format 5) its places; and
+  (format 6) its story summary (#475), at most one row. A campaign with no engine state has empty lists. Each
   snapshot's `state` is the engine state it kept
   ([data-model.md](data-model.md#the-device-database)).
 - **`settings`** holds the default campaign settings and, when the device has any, the player's
@@ -105,6 +105,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 4 | Adds each campaign's other NPCs: `additional_npc_ids` and their characters. |
 | 5 | Adds `locations` to each campaign's `engine_state`: every place, whatever its source. |
 | 6 | Adds `story_summaries` to each campaign's `engine_state`: its story summary, if any. |
+| 7 | Adds pin state to campaign fact rows: `pinned` and `pinned_at`, `player_unpinned` (#487). |
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a

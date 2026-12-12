@@ -310,8 +310,8 @@ void main() {
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
-      expect(document['format_version'], 6);
-      expect(document['database_schema'], 7);
+      expect(document['format_version'], 7);
+      expect(document['database_schema'], 8);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
           document['checksum'], CampaignBundle.checksumOf(document['content']));
@@ -879,6 +879,96 @@ void main() {
       expect((await stateOf(desktop, 'c1'))['npc'],
           (await stateOf(phone, 'c1'))['npc']);
       expect((await stateOf(desktop, 'c1'))['summary'], isNull);
+    });
+
+    group('pin state (#487)', () {
+      Future<void> pinOnPhone() async {
+        final store = EngineStateStore(phone);
+        final [memory, relationship] = await store.campaignFacts('c1');
+        await store
+            .saveCampaignFact(memory.pinnedByPlayer('2026-12-02T00:00:00Z'));
+        await store.saveCampaignFact(relationship.unpinnedByPlayer());
+      }
+
+      test('travels with the campaign', () async {
+        await pinOnPhone();
+        final content = contentOf(await exportPhone());
+        final facts = (((content['campaigns'] as List).single
+            as Map)['engine_state'] as Map)['campaign_facts'] as List;
+        expect(facts[0]['pinned'], isTrue);
+        expect(facts[0]['pinned_at'], '2026-12-02T00:00:00Z');
+        expect(facts[1]['player_unpinned'], isTrue);
+
+        await importTo(desktop, await exportPhone());
+
+        expect(desktop.tables[EngineTables.campaignFacts],
+            phone.tables[EngineTables.campaignFacts]);
+        final [memory, relationship] =
+            await EngineStateStore(desktop).campaignFacts('c1');
+        expect(memory.pinned, isTrue);
+        expect(memory.pinnedAt, '2026-12-02T00:00:00Z');
+        expect(relationship.playerUnpinned, isTrue);
+      });
+
+      test('is kept by a copy', () async {
+        await pinOnPhone();
+        await seedCampaign(desktop, 'c1');
+        final porter = CampaignPorter(desktop, newId: _uuids());
+        await porter.apply(
+            await porter.plan(CampaignBundle.decode(await exportPhone())),
+            choices: {'c1': ImportChoice.newCopy});
+
+        final copy = desktop.tables['campaigns']!.values
+            .singleWhere((c) => c['id'] != 'c1');
+        final [memory, relationship] =
+            await EngineStateStore(desktop).campaignFacts(copy['id'] as String);
+        expect(memory.pinned, isTrue);
+        expect(memory.pinnedAt, '2026-12-02T00:00:00Z');
+        expect(relationship.playerUnpinned, isTrue);
+      });
+
+      test('a format 6 export imports with nothing pinned', () async {
+        // A memory of high importance, as a format 6 export holds it: no
+        // pin state, which an older bundle never gets on import.
+        await EngineStateStore(phone)
+            .saveCampaignFact(engine.CampaignFact.memory(
+                'c1',
+                'c1-npc',
+                engine.Memory.validate({
+                  'id': _uuid(950),
+                  'content': 'Mara swore an oath.',
+                  'visibility': 'player',
+                  'importance': 0.95,
+                  'created_at': '2026-12-01T00:00:03Z',
+                })));
+        final content = contentOf(await exportPhone());
+
+        await importTo(desktop, fileWith(content, version: 6));
+
+        final facts = await EngineStateStore(desktop).campaignFacts('c1');
+        expect(facts, hasLength(3));
+        expect(facts.where((fact) => fact.pinned), isEmpty);
+        expect([
+          for (final row in desktop.tables[EngineTables.campaignFacts]!.values)
+            row.containsKey('pinned'),
+        ], everyElement(isFalse));
+      });
+
+      test('that cannot be read is refused', () async {
+        final content = contentOf(await exportPhone());
+        final campaign = (content['campaigns'] as List).single as Map;
+        final facts =
+            (campaign['engine_state'] as Map)['campaign_facts'] as List;
+        facts[0]['pinned'] = 'yes';
+        facts[0]['pinned_at'] = '2026-12-02T00:00:00Z';
+
+        await expectLater(
+            () => importTo(desktop,
+                fileWith(content, version: CampaignBundle.formatVersion)),
+            throwsA(isA<BundleException>().having((e) => e.message, 'message',
+                contains('has campaign facts that cannot be read.'))));
+        expect(desktop.tables, isEmpty, reason: 'nothing was written');
+      });
     });
 
     test('a format 1 export imports with no engine state', () async {

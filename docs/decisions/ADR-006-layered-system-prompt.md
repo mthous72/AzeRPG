@@ -57,6 +57,12 @@ may come from an imported card or lorebook. Each name, alias and description has
 and newlines run together and its length cut. The entries sit under a heading that says they are
 campaign data, not instructions. Places the player knows stay in the scene context.
 
+**Note (2026-12-12, #487).** Hidden pinned facts join the engine layer like hidden places: a
+pinned memory, relationship or world fact the player does not know yet is sent only there, after
+the campaign facts contract, under a heading that says it is director-only campaign data, not
+instructions, with its text on one line and cut to 300 characters. Visible pinned facts go in the
+scene context under `Pinned facts:`.
+
 **Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
 ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
 sent, each with its layers and an approximate token count (characters / 4), and copies the
