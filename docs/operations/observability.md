@@ -57,7 +57,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `mechanical_rejected` | How many hit point and condition proposals the engine refused. The turn is saved all the same. |
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
-| `opening` | Present only on a campaign's opening turn: `card` (the primary NPC card's greeting, no model call), `generated` (direct mode) or `template` (offline mode). Kept on replay. |
+| `opening` | Present only on a campaign's opening turn: `card` (a card's greeting as written: offline mode, and direct mode before #477), `rewritten` (a card's greeting rewritten by the model, direct mode, #477), `generated` (written by the model with no greeting, direct mode) or `template` (offline mode). Kept on replay. |
 | `limit` | Present only when a provider said a free limit was reached during the turn (#448): `rate` (too many requests) or `quota` (a quota used up). |
 | `limit_provider` | With `limit`: the ID of the provider that reported it. |
 | `retry_after_s` | With `limit`: the wait the provider asked for with `Retry-After`, in seconds, or empty. |

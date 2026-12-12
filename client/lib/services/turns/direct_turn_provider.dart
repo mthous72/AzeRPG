@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../../engine/engine.dart';
 import '../ids.dart';
 import '../local_recap.dart';
@@ -87,28 +85,12 @@ class DirectTurnProvider implements TurnProvider {
     final engine = DeviceTurnEngine(store);
     final id = turnId ?? newRequestId();
     Campaign? openingCampaign;
+    OpeningContext? openingParts;
     if (opening) {
-      final campaign = await engine.loadCampaign(campaignId, trace);
-      final greeting =
-          (await engine.openingContext(campaign, trace)).cardGreeting;
-      // A card's greeting needs no model, and costs nothing.
-      if (greeting != null) {
-        await engine.save(
-          campaign: campaign,
-          existing: existing,
-          id: id,
-          playerInput: '',
-          // As JSON, so text that starts with "{" is not read as a reply.
-          raw: jsonEncode({'narration': greeting, 'proposals': []}),
-          shown: greeting,
-          trace: trace,
-          opening: OpeningSource.card,
-        );
-        trace.savedTurnId = id;
-        yield TurnEvent.narration(greeting);
-        return;
-      }
-      openingCampaign = campaign;
+      openingCampaign = await engine.loadCampaign(campaignId, trace);
+      // A card's greeting is rewritten by the model in the story's voice,
+      // not shown as written (#477).
+      openingParts = await engine.openingContext(openingCampaign, trace);
     }
     final models = _models;
     if (models == null) {
@@ -207,6 +189,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       check: check?.result,
       opening: opening,
+      openingGreeting: openingParts,
     );
     trace.model = route.model ?? trace.model;
     final raw = StringBuffer();
@@ -266,7 +249,11 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       beatId: prompt.beatId,
       check: check,
-      opening: opening ? OpeningSource.generated : null,
+      opening: !opening
+          ? null
+          : openingParts?.cardGreeting != null
+              ? OpeningSource.rewritten
+              : OpeningSource.generated,
     );
     trace.savedTurnId = id;
     for (final summary in saved.summaries) {

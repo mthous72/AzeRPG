@@ -53,3 +53,42 @@ String fillCardMacros(
   required String userName,
 }) =>
     text.replaceAll(_npcMacro, npcName).replaceAll(_userMacro, userName).trim();
+
+/// A greeting from the player character's card ([fromUser]) or the primary
+/// NPC's, its macros filled from that card's side (#477): in the player's
+/// card, `{{char}}` is [userName] and `{{user}}` is [npcName], or "you" for a
+/// campaign with no primary NPC.
+String fillGreetingMacros(
+  String text, {
+  required bool fromUser,
+  required String userName,
+  required String? npcName,
+}) =>
+    fromUser
+        ? fillCardMacros(text, npcName: userName, userName: npcName ?? 'you')
+        : fillCardMacros(text,
+            npcName: npcName ?? 'the NPC', userName: userName);
+
+/// A greeting a campaign may open with (#477): the one at [index] of
+/// `cardGreetings` of the player character's card when [fromUser], else of
+/// the primary NPC's.
+typedef OpeningGreetingChoice = ({bool fromUser, int index});
+
+/// The greetings [user] and [npc] offer, the NPC's first, skipping blank
+/// ones. Either card may be null.
+List<OpeningGreetingChoice> openingGreetingChoices({
+  Map<String, dynamic>? user,
+  Map<String, dynamic>? npc,
+}) {
+  List<OpeningGreetingChoice> of(Map<String, dynamic>? card, bool fromUser) {
+    if (card == null) return const [];
+    final greetings = cardGreetings(card);
+    return [
+      for (var index = 0; index < greetings.length; index++)
+        if (greetings[index].trim().isNotEmpty)
+          (fromUser: fromUser, index: index),
+    ];
+  }
+
+  return [...of(npc, false), ...of(user, true)];
+}

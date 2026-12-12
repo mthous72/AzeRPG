@@ -26,6 +26,7 @@ import 'support/sse.dart';
 
 const campaignId = 'c';
 const npcId = 'npc-c';
+const userId = 'user-c';
 
 const trustProposal = {
   'type': 'npc_state',
@@ -632,6 +633,12 @@ void main() {
     Future<Played> open(TurnProvider provider, {String turnId = 'o1'}) =>
         play(provider, '', turnId: turnId, opening: true);
 
+    Future<void> userCard(Map<String, dynamic> extensions) async =>
+        database.put('characters', userId, {
+          ...(await database.get('characters', userId))!,
+          'extensions': extensions,
+        });
+
     Future<void> npcCard(Map<String, dynamic> extensions) =>
         database.put('characters', npcId, {
           'id': npcId,
@@ -677,6 +684,42 @@ void main() {
       expect(table('turns')['o1']!['narration'], 'Hello Ari, I am Edrin.');
     });
 
+    test('offline: the player card greets when the NPC card has none (#477)',
+        () async {
+      await npcCard({});
+      await userCard({'first_mes': '{{char}} looks for {{user}}.'});
+
+      final played = await open(OfflineTurnProvider(store: store));
+
+      expect(played.narration.join(), 'Ari looks for Edrin.');
+      expect(played.trace.opening, OpeningSource.card);
+    });
+
+    test('offline: the chosen card wins; a blank choice falls back (#477)',
+        () async {
+      await saveCampaignRows(database, campaignId,
+          campaign: {'opening_user_greeting': 2});
+      await npcCard({'first_mes': 'Edrin waves.'});
+      await userCard({
+        'first_mes': '',
+        'alternate_greetings': ['  ', 'Ari waits.'],
+      });
+      expect((await open(OfflineTurnProvider(store: store))).narration.join(),
+          'Ari waits.');
+
+      // A blank pick on the player's card opens with that card's first, as
+      // a blank pick on the NPC's card does.
+      final other = MemoryDatabase();
+      await saveCampaignRows(other, campaignId,
+          campaign: {'opening_user_greeting': 1});
+      for (final id in [npcId, userId]) {
+        await other.put('characters', id, database.tables['characters']![id]!);
+      }
+      final blank = await open(OfflineTurnProvider(
+          store: LocalTurnStore(other, recapLabel: 'Offline recap')));
+      expect(blank.narration.join(), 'Ari waits.');
+    });
+
     test('a greeting kept in unmapped_fields is read', () async {
       await npcCard({
         'unmapped_fields': {'first_mes': '{{char}} looks up.'},
@@ -711,16 +754,48 @@ void main() {
       expect(blank.narration.join(), 'First.');
     });
 
-    test('direct: a card greeting makes no request, even with checks',
+    test('direct: the model rewrites the card greeting, with no check (#477)',
         () async {
-      await npcCard({'first_mes': 'Hello {{user}}.'});
+      await npcCard({'first_mes': '*{{char}} looks up.* "Hello, {{user}}."'});
 
-      final played = await open(direct([], checks: true));
+      final played = await open(
+          direct([reply('Edrin looks up. "Hello, Ari."')], checks: true));
 
-      expect(played.narration.join(), 'Hello Ari.');
-      expect(requests, isEmpty);
-      expect(played.trace.opening, OpeningSource.card);
-      expect(table('turns')['o1']!['opening'], 'card');
+      expect(requests, hasLength(1));
+      final sent = contents();
+      expect(
+          sent.last,
+          rewriteGreetingInstruction(
+              userName: 'Ari',
+              npcName: 'Edrin',
+              greeting: '*Edrin looks up.* "Hello, Ari."',
+              fromUser: false));
+      expect(sent.where((text) => text.contains('Player action:')), isEmpty);
+      expect(played.narration.join(), 'Edrin looks up. "Hello, Ari."');
+      expect(played.trace.opening, OpeningSource.rewritten);
+      expect(played.trace.checkRolled, isFalse);
+      expect(table('turns')['o1']!['opening'], 'rewritten');
+    });
+
+    test("direct: the player card's chosen greeting is rewritten (#477)",
+        () async {
+      await saveCampaignRows(database, campaignId,
+          campaign: {'opening_user_greeting': 1});
+      await npcCard({'first_mes': 'Edrin waves.'});
+      await userCard({
+        'first_mes': 'First.',
+        'alternate_greetings': ['{{char}} smiles at {{user}}.'],
+      });
+
+      await open(direct([reply('Ari smiles at Edrin.')]));
+
+      expect(
+          contents().last,
+          rewriteGreetingInstruction(
+              userName: 'Ari',
+              npcName: 'Edrin',
+              greeting: 'Ari smiles at Edrin.',
+              fromUser: true));
     });
 
     test('direct: with no greeting, the model writes the opening', () async {
@@ -742,7 +817,8 @@ void main() {
 
     test('later turns see the opening in their history', () async {
       await npcCard({'first_mes': 'Edrin waves.'});
-      final provider = direct([reply('The gate opens.')]);
+      final provider =
+          direct([reply('Edrin waves.'), reply('The gate opens.')]);
       await open(provider);
 
       await play(provider, 'open the gate');
