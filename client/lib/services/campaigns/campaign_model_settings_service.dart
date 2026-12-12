@@ -68,6 +68,7 @@ class CampaignModelSettingsService {
       'backup_provider': settings.backup?.provider,
       'temperature': settings.temperature ?? defaultTemperature,
       'max_output_tokens': settings.maxOutputTokens ?? defaultMaxOutputTokens,
+      'reasoning': settings.reasoning,
     });
     return true;
   }
@@ -89,6 +90,7 @@ class CampaignModelSettingsService {
           provider: device.modelSettings.provider,
           tasks: device.modelSettings.tasks,
           backup: device.modelSettings.backup,
+          reasoning: device.modelSettings.reasoning,
         );
   }
 
@@ -98,7 +100,8 @@ class CampaignModelSettingsService {
       a.maxOutputTokens == b.maxOutputTokens &&
       a.provider == b.provider &&
       _sameTasks(a.tasks, b.tasks) &&
-      a.backup == b.backup;
+      a.backup == b.backup &&
+      a.reasoning == b.reasoning;
 
   static bool _sameTasks(
           Map<ModelTask, ModelChoice> a, Map<ModelTask, ModelChoice> b) =>

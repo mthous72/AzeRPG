@@ -149,6 +149,27 @@ void main() {
       expect(jsonEncode(await row()), before);
     });
 
+    test('stores the reasoning switch only when on, and logs it (#481)',
+        () async {
+      await saveCampaignRows(database, campaignId);
+
+      expect((await service.load(campaignId)).reasoning, isFalse);
+      expect(
+          await service.set(
+              campaignId, const CampaignModelSettings(reasoning: true)),
+          isTrue);
+      expect((await service.load(campaignId)).reasoning, isTrue);
+      final stored = (await row())['prompt_settings']['model_settings'];
+      expect(stored['reasoning'], isTrue);
+      expect(records.single.fields['reasoning'], isTrue);
+
+      await service.set(campaignId, const CampaignModelSettings());
+      expect(
+          ((await row())['prompt_settings']['model_settings'] as Map)
+              .containsKey('reasoning'),
+          isFalse);
+    });
+
     test('logs the change with the defaults resolved and no campaign ID',
         () async {
       await saveCampaignRows(database, campaignId);
@@ -248,6 +269,21 @@ void main() {
       expect(find.text('Model saved. Applies from the next turn.'),
           findsOneWidget);
       expect(records.single.fields['event'], campaignModelChangedEvent);
+    });
+
+    testWidgets('the dialog turns the reasoning switch on (#481)',
+        (tester) async {
+      await open(tester);
+
+      await openDialog(tester);
+      final toggle = find.byKey(const Key('campaign-model-reasoning'));
+      await tester.ensureVisible(toggle);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      expect((await stored(tester)).reasoning, isTrue);
     });
 
     testWidgets('types the model when there is no list', (tester) async {

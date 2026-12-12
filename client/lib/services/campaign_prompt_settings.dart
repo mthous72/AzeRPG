@@ -139,6 +139,7 @@ class CampaignModelSettings {
     this.provider = openRouterProviderId,
     this.tasks = const {},
     this.backup,
+    this.reasoning = false,
   });
 
   factory CampaignModelSettings.fromJson(Map<String, dynamic> json) {
@@ -156,6 +157,7 @@ class CampaignModelSettings {
               task: choice,
       },
       backup: ModelChoice.tryParse(json['backup']),
+      reasoning: json['reasoning'] == true,
     );
   }
 
@@ -174,6 +176,12 @@ class CampaignModelSettings {
   /// it and play on [provider] alone.
   final ModelChoice? backup;
 
+  /// Whether a model that reasons before it answers may reason as it
+  /// likes on story turns (#481). Off by default: it is asked to reason as
+  /// little as it can, so the output limit goes to the story. Older apps
+  /// ignore it.
+  final bool reasoning;
+
   /// The campaign's own choice, for its story turns.
   ModelChoice get turns => ModelChoice(provider: provider, model: model);
 
@@ -187,6 +195,7 @@ class CampaignModelSettings {
     String? provider,
     Map<ModelTask, ModelChoice>? tasks,
     Object? backup = _keep,
+    bool? reasoning,
   }) =>
       CampaignModelSettings(
         model: model,
@@ -195,6 +204,7 @@ class CampaignModelSettings {
         provider: provider ?? this.provider,
         tasks: tasks ?? this.tasks,
         backup: identical(backup, _keep) ? this.backup : backup as ModelChoice?,
+        reasoning: reasoning ?? this.reasoning,
       );
 
   static const _keep = Object();
@@ -210,6 +220,7 @@ class CampaignModelSettings {
               if (tasks[task] case final choice?) task.name: choice.toJson(),
           },
         if (backup case final backup?) 'backup': backup.toJson(),
+        if (reasoning) 'reasoning': true,
       };
 }
 

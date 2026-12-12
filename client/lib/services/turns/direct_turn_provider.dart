@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import '../../engine/engine.dart';
+import '../campaign_prompt_settings.dart' as device show CampaignPromptSettings;
 import '../ids.dart';
+import '../json_coerce.dart';
 import '../local_recap.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
@@ -138,6 +142,12 @@ class DirectTurnProvider implements TurnProvider {
       return taken;
     }
 
+    // A model that reasons first is asked to reason as little as it can,
+    // unless the campaign lets it (#481).
+    final lightReasoning = !device.CampaignPromptSettings.fromJson(
+            jsonMap((await store.campaign(campaignId))?['prompt_settings']))
+        .modelSettings
+        .reasoning;
     TurnCheck? check;
     if (narrativeChecks && !opening) {
       // Asked again at most once, on the backup (see [_switchOrFail]).
@@ -156,6 +166,7 @@ class DirectTurnProvider implements TurnProvider {
               temperature: model.temperature,
               maxOutputTokens: model.maxOutputTokens,
               onUsage: recordUsage(route.model ?? model.model),
+              lightReasoning: lightReasoning,
             ).join(),
           );
           trace.model = route.model ?? trace.model;
@@ -206,6 +217,7 @@ class DirectTurnProvider implements TurnProvider {
           maxOutputTokens: prompt.model?.maxOutputTokens,
           onUsage: recordUsage(
               route.model ?? prompt.model?.model ?? task.defaultModel),
+          lightReasoning: lightReasoning,
         )) {
           raw.write(chunk);
           final text = narration.feed(chunk);
@@ -215,6 +227,17 @@ class DirectTurnProvider implements TurnProvider {
       } on InferenceException catch (error) {
         for (final used in takeUsage()) {
           yield used;
+        }
+        // Cut off at the output limit after the story began: keep the
+        // story, and leave out the state updates that did not arrive whole
+        // (#481). Cut off before any story, the turn fails as before.
+        if (error.code == InferenceClient.truncatedCode) {
+          final rest = narration.finish();
+          if (rest.isNotEmpty) yield TurnEvent.narration(rest);
+          if (narration.emitted.trim().isNotEmpty) {
+            trace.cutOff = true;
+            break;
+          }
         }
         final failure = await _switchOrFail(error,
             route: route,
@@ -244,7 +267,10 @@ class DirectTurnProvider implements TurnProvider {
       existing: existing,
       id: id,
       playerInput: playerInput,
-      raw: raw.toString(),
+      // As JSON, so the cut-off reply's narration is read as it was shown.
+      raw: trace.cutOff
+          ? jsonEncode({'narration': narration.emitted, 'proposals': []})
+          : raw.toString(),
       shown: narration.emitted,
       trace: trace,
       beatId: prompt.beatId,
@@ -256,10 +282,16 @@ class DirectTurnProvider implements TurnProvider {
               : OpeningSource.generated,
     );
     trace.savedTurnId = id;
+    if (trace.cutOff) yield const TurnEvent.stateOutcome(cutOffNotice);
     for (final summary in saved.summaries) {
       yield TurnEvent.stateOutcome(summary);
     }
   }
+
+  /// What the player is told when a reply was cut off at the output token
+  /// limit and kept (#481).
+  static const cutOffNotice = 'The reply reached the output limit, so it '
+      'may end early and its story updates were skipped.';
 
   /// What a request of the turn that failed with [error] leads to: null
   /// when the turn has switched to the campaign's backup and the request

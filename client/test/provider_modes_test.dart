@@ -108,7 +108,7 @@ void main() {
       expect(bodies, hasLength(1));
     });
 
-    test('a cut-off reply fails the turn and saves nothing', () async {
+    test('a reply cut off after its story keeps the story (#481)', () async {
       final campaignId = await seedLocalCampaign(database);
       final turns = TurnStreamClient(
         mode: ProviderMode.direct,
@@ -117,6 +117,26 @@ void main() {
           keyStore: keyStore,
           httpClient: MockClient.streaming((_, __) async => sseResponse(
               [openRouterDelta('Edrin begins to', finishReason: 'length')])),
+        ),
+      );
+
+      await turns
+          .streamTurn(campaignId: campaignId, playerInput: 'wait')
+          .drain();
+
+      final saved = await turns.loadTurns(campaignId);
+      expect(saved.single.narration, 'Edrin begins to');
+    });
+
+    test('a reply cut off before any story fails the turn', () async {
+      final campaignId = await seedLocalCampaign(database);
+      final turns = TurnStreamClient(
+        mode: ProviderMode.direct,
+        localDatabase: database,
+        openRouterClient: OpenRouterClient(
+          keyStore: keyStore,
+          httpClient: MockClient.streaming((_, __) async =>
+              sseResponse([openRouterDelta('', finishReason: 'length')])),
         ),
       );
 

@@ -220,6 +220,7 @@ class FakeOpenRouterClient implements InferenceClient {
     double? temperature,
     int? maxOutputTokens,
     void Function(OpenRouterUsage usage)? onUsage,
+    bool lightReasoning = false,
   }) async* {}
 
   @override

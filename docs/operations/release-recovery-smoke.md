@@ -17,7 +17,8 @@ The fake OpenRouter (`tools/fake_openrouter.py`) picks its behaviour from the AP
 | `sk-smoke-timeout-1` | No answer for 45 seconds, longer than the app's timeout | `provider_timeout` | "OpenRouter did not respond in time. Try again shortly." |
 | `sk-smoke-malformed-1` | A stream event that isn't JSON | `provider_malformed_stream` | "OpenRouter returned invalid stream data. Try again." |
 | `sk-smoke-disconnect-1` | Part of a reply, then the connection drops | `provider_disconnected` | "The connection to OpenRouter was lost mid-reply. Try again." |
-| `sk-smoke-cut-1` | The reply stops at the output token limit | `provider_truncated` | "The reply was cut off at the output token limit. Raise the campaign's max output tokens, or try again." |
+| `sk-smoke-cut-1` | Part of the reply, then it stops at the output token limit | (none; `cut_off` in the turn event) | The turn keeps "The harbour bell rings twice," and shows "The reply reached the output limit, so it may end early and its story updates were skipped." (#481) |
+| `sk-smoke-cut_early-1` | The reply stops at the output token limit before any text | `provider_truncated` | "The reply was cut off at the output token limit. Raise the campaign's max output tokens, or try again." |
 | `sk-smoke-flaky-1` | 503 on the first request for this key, then a reply | `provider_unavailable`, then none | The unavailable message; **Retry** then completes the turn. |
 | `sk-smoke-hang-1` | Part of a reply, then nothing for 60 seconds | (none, or `provider_disconnected` once it gives up) | Used for the interruption steps below. |
 | `sk-smoke-ok-1` | A normal reply: "The harbour bell rings twice, and the gate opens." | (none) | The turn completes. |

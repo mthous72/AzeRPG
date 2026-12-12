@@ -75,6 +75,7 @@ void main() {
       {LocalDatabaseApi? on,
       int chunk = 7,
       bool checks = false,
+      bool cutOff = false,
       String? usage}) {
     var next = 0;
     final keyStore = FakeKeyStore(key: 'sk-test');
@@ -86,9 +87,14 @@ void main() {
         httpClient: MockClient.streaming((request, body) async {
           requests.add(jsonDecode(await utf8.decoder.bind(body).join())
               as Map<String, dynamic>);
+          final parts = pieces(replies[next++], chunk);
           return sseResponse([
-            for (final piece in pieces(replies[next++], chunk))
-              openRouterDelta(piece),
+            for (final (index, piece) in parts.indexed)
+              // With [cutOff], the provider stops each reply at its
+              // output limit, in its last chunk.
+              openRouterDelta(piece,
+                  finishReason:
+                      cutOff && index == parts.length - 1 ? 'length' : null),
             if (usage != null) usage,
             openRouterDone,
           ]);
@@ -130,6 +136,56 @@ void main() {
         for (final message in requests.last['messages'] as List<dynamic>)
           (message as Map<String, dynamic>)['content'] as String,
       ];
+  group('reasoning and cut-off replies (#481)', () {
+    test('asks OpenRouter for minimal reasoning on every turn request',
+        () async {
+      await play(
+          direct(['{"check": null}', reply('The gate opens.')], checks: true),
+          'open the gate');
+
+      expect(requests, hasLength(2));
+      for (final request in requests) {
+        expect(request['reasoning'], {'effort': 'minimal'});
+      }
+    });
+
+    test("the campaign's reasoning setting sends no reasoning field", () async {
+      await saveCampaignRows(database, campaignId, campaign: {
+        'prompt_settings': {
+          'model_settings': {'reasoning': true},
+        },
+      });
+
+      await play(direct([reply('The gate opens.')]), 'open the gate');
+
+      expect(requests.single.containsKey('reasoning'), isFalse);
+    });
+
+    test('a reply cut off after the story keeps the story, not the updates',
+        () async {
+      // The JSON stops inside the proposals, as the limit left it.
+      final whole = reply('Edrin nods.', [trustProposal]);
+      final cut = whole.substring(0, whole.indexOf('"updates"'));
+
+      final played =
+          await play(direct([cut], cutOff: true), 'ask Edrin', turnId: 't1');
+
+      expect(played.narration.join(), 'Edrin nods.');
+      expect(played.outcomes, [DirectTurnProvider.cutOffNotice]);
+      expect(played.trace.cutOff, isTrue);
+      expect(played.trace.savedTurnId, 't1');
+      expect(table('turns')['t1']!['narration'], 'Edrin nods.');
+      expect(
+          await EngineStateStore(database).npcState(campaignId, npcId), isNull);
+    });
+
+    test('a reply cut off before any story fails the turn', () async {
+      await expectLater(play(direct(['{"narr'], cutOff: true), 'ask Edrin'),
+          failsWith(InferenceClient.truncatedCode));
+      expect(table('turns'), isEmpty);
+    });
+  });
+
   group('session cost', () {
     test('asks OpenRouter for usage and reports it with the model', () async {
       await saveCampaignRows(database, campaignId, campaign: {

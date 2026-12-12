@@ -359,14 +359,24 @@ class InferenceClient {
         onUsage: onUsage,
       );
 
+  /// The code of the [InferenceException] a stream ends with when the
+  /// provider stopped the reply at the output token limit.
+  static const truncatedCode = 'provider_truncated';
+
   /// As [streamGenerate], for a prompt of several [messages], each a
   /// `role` (`system` or `user`) and its `content`, sent in order.
+  ///
+  /// With [lightReasoning], a model that reasons before it answers is asked
+  /// to reason as little as it can (#481): its reasoning counts toward the
+  /// output limit, and the player never sees it. Only OpenRouter is asked;
+  /// other providers get the request as before.
   Stream<String> streamChat({
     required List<Map<String, String>> messages,
     String? model,
     double? temperature,
     int? maxOutputTokens,
     void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
   }) async* {
     final key = await _readKey();
     final response = await sendWithTimeout(
@@ -379,6 +389,11 @@ class InferenceClient {
             'temperature': temperature ?? this.temperature,
             'max_tokens': maxOutputTokens ?? this.maxOutputTokens,
             'stream': true,
+            // "minimal", not "none": a model that must reason refuses
+            // "none" (OpenRouter's reasoning tokens guide).
+            if (lightReasoning &&
+                provider.id == InferenceProvider.openRouter.id)
+              'reasoning': {'effort': 'minimal'},
             // Asks for the request's tokens (and OpenRouter's cost) in the
             // last chunk, in the form this provider understands.
             ..._usageRequest,
@@ -432,17 +447,20 @@ class InferenceClient {
         // The final chunk can carry only usage, with no choices.
         if (choices == null || (choices as List).isEmpty) continue;
         final firstChoice = choices.first;
-        if (firstChoice is Map<String, dynamic> &&
-            firstChoice['finish_reason'] == 'length') {
-          throw const InferenceException(
-              'The reply was cut off at the output token limit',
-              code: 'provider_truncated');
-        }
         final delta =
             firstChoice is Map<String, dynamic> ? firstChoice['delta'] : null;
         final content = delta is Map<String, dynamic> ? delta['content'] : null;
         if (content != null && content is! String) throw malformed;
+        // The last text can come in the chunk that says the reply was cut
+        // off: given out first, so a caller that keeps a cut-off reply has
+        // all of it (#481).
         if (content is String && content.isNotEmpty) yield content;
+        if (firstChoice is Map<String, dynamic> &&
+            firstChoice['finish_reason'] == 'length') {
+          throw const InferenceException(
+              'The reply was cut off at the output token limit',
+              code: truncatedCode);
+        }
       }
     } on InferenceException {
       rethrow;
