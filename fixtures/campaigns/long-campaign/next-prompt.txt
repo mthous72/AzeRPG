@@ -75,10 +75,10 @@ Other NPCs in this campaign, besides the primary NPC:
 - Cora: A river pilot who knows every channel between the coast and the hills.
 Bring them in when the story calls for them, and voice each in character. Proposals of type "npc_state" change only the primary NPC.
 Known memories:
+- Brann remembers: Brann swore an oath never to forge a blade again.
+- Cora remembers: Cora lost her first boat on the Reedmarsh.
 - Brann remembers: Brann once shod horses for the Duke of Fenwatch.
-- Ari remembers: Ari hid the sealed letter inside her boot lining.
 - Cora remembers: Cora pulled Ari out of the Reedmarsh mud.
-- Ari remembers: Ari promised Kelda a letter to her son.
 - Brann remembers: Brann mended the Thornby well chain for free.
 - Ari remembers: Ari paid the toll keeper with a song instead of coin.
 - Ari remembers: Ari delivered the sealed letter to the Abbess of Greywater.
@@ -89,10 +89,10 @@ Known relationships:
 - Cora toward Ari: friendly (pulled Ari from the mud and will not let her out of sight)
 - Ari toward Cora: close (would trust Cora on any river)
 Known world facts:
-- Thornby burned its bridge to keep out the Duke's men.
-- Thornby's elder is a retired sea captain named Holt.
-- The Old Toll Bridge charges a copper for every foot.
-- The toll keeper keeps a ledger of every traveller.
+- Saltglass is the password of the Silver Gate.
+- The lighthouse fire on Gull Point has been dark for ten years.
+- Saltmere pays a tithe to the Duke of Fenwatch.
+- The Tarred Rope Inn will not serve anyone from Saltmere.
 - Greywater Abbey keeps the oldest library on the coast.
 - The Copper Market trades in salvage from wrecked ships.
 - The Abbess sent a reply sealed with green wax.

@@ -97,8 +97,11 @@ The player sees each fact they may know, in plain words, with the turn's outcome
 `Edrin remembers: <memory>`, `Edrin toward Ari: friendly (<label>)` (hostile, wary, neutral,
 friendly or close, from the value) and `New fact: <statement>`. A fact whose visibility is
 `director`, and a world fact whose status is `private`, is never mentioned. Later prompts list
-the facts the player may know at the end of the scene context: the latest eight memories, eight
-relationships and eight world facts, each cut to 300 characters. The retired backend's prompt,
+the facts the player may know at the end of the scene context: up to eight memories, eight
+relationships and eight world facts. First come those that refer to another NPC or a known place
+named in the player's action or the last two turns (by name or alias, as whole words, ignoring
+case and punctuation; not the player character or the primary NPC), then the most recently
+changed. They are listed oldest first, each cut to 300 characters. The retired backend's prompt,
 which the engine fixtures hold, has neither the request for facts nor the list.
 
 A direct turn can also propose places (`client/lib/engine/src/location_proposals.dart`). The

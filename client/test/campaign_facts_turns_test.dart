@@ -273,6 +273,84 @@ void main() {
         expect((item as Map)['content'], isNot(contains('smuggles')));
       }
     });
+
+    test('lists first the facts naming a known place named of late (#472)',
+        () async {
+      Map<String, dynamic> fact(String statement) => {
+            'type': 'world_fact',
+            'updates': {'statement': statement, 'visibility': 'player'},
+            'reason': 'It is so.',
+          };
+      const tithe = 'Saltmere pays a tithe to the Duke.';
+      const keys = 'Edrin keeps the harbour keys.';
+      const bell = 'The Drowned Chapel bell rings at night.';
+      final provider = direct([
+        reply('Ari steps off the boat.', [
+          {
+            'type': 'location',
+            'updates': {
+              'name': 'Saltmere',
+              'description': 'A harbour town.',
+              'visibility': 'player',
+              'discovery': 'visited',
+            },
+            'reason': 'Ari arrived.',
+          },
+          {
+            'type': 'location',
+            'updates': {
+              'name': 'The Drowned Chapel',
+              'description': 'A chapel under the tide.',
+              'visibility': 'director',
+            },
+            'reason': 'It is there, unseen.',
+          },
+          fact(tithe),
+          fact(keys),
+          fact(bell),
+        ]),
+        // Nine facts naming nothing: the first turn's fall out by recency.
+        reply('Gulls cry over the rooftops.',
+            [for (var i = 1; i <= 5; i++) fact('Rumour $i.')]),
+        reply(
+            'Night falls.', [for (var i = 6; i <= 9; i++) fact('Rumour $i.')]),
+        reply('Edrin shrugs.'),
+        reply('The road is wet.'),
+        reply('Time passes.'),
+        reply('Time passes.'),
+        reply('Time passes.'),
+      ]);
+      for (final input in ['arrive', 'look around', 'rest']) {
+        await play(provider, input);
+      }
+      final stored = await facts();
+      expect(stored, hasLength(12));
+      final names = {'user-c': 'Ari', 'npc-c': 'Edrin'};
+      final byRecency = knownFactsText(stored, names);
+      expect(byRecency, isNot(contains('Saltmere')));
+
+      // The primary NPC and a hidden place are not names in play.
+      await play(provider, 'I talk to Edrin about the Drowned Chapel');
+      expect(message(1), contains(byRecency));
+      for (final text in [tithe, keys, bell]) {
+        expect(message(1), isNot(contains(text)));
+      }
+
+      await play(provider, 'I walk back to Saltmere');
+      expect(message(1), contains('- $tithe\n'));
+      expect(message(1), isNot(contains(keys)));
+      expect(message(1), isNot(contains(bell)));
+
+      // The last two turns count: the walk is still one of them...
+      await play(provider, 'wait');
+      await play(provider, 'wait');
+      expect(message(1), contains(tithe));
+
+      // ...and is not, three turns on.
+      await play(provider, 'wait');
+      expect(message(1), isNot(contains(tithe)));
+      expect(message(1), contains(byRecency));
+    });
   });
 
   test('a restore puts the facts back as the kept turn left them', () async {

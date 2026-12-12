@@ -1,6 +1,8 @@
 // Turns propose memories, relationships and world facts that belong to the
 // campaign (#241): the engine checks each one, keeps the good ones and
 // leaves the rest out.
+import 'dart:math';
+
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -432,6 +434,206 @@ void main() {
     });
   });
 
+  group('the prompt with names in play', () {
+    final silverGate = [const PlayName('The Silver Gate')];
+
+    test('lists an old fact that names something in play', () {
+      final facts = _oneByOne([
+        establish({
+          'statement': 'The Silver Gate opens at dawn.',
+          'visibility': 'player',
+        }),
+        for (var i = 1; i < maxFactsInPrompt + 3; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final inPlay = NamesInPlay.find('I go to the silver gate', silverGate);
+      final lines = knownFactsText(facts, names, inPlay: inPlay).split('\n');
+      expect(lines, [
+        'Known world facts:',
+        '- The Silver Gate opens at dawn.',
+        for (var i = 4; i < maxFactsInPrompt + 3; i++) '- Fact $i.',
+      ]);
+    });
+
+    test('is the latest of each kind when nothing is matched', () {
+      final facts = _oneByOne([
+        establish({
+          'statement': 'The Silver Gate opens at dawn.',
+          'visibility': 'player',
+        }),
+        for (var i = 1; i < maxFactsInPrompt + 3; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final today = knownFactsText(facts, names);
+      expect(
+          knownFactsText(facts, names,
+              inPlay: NamesInPlay.find('I wait by the harbour.', silverGate)),
+          today);
+      expect(knownFactsText(facts, names, inPlay: NamesInPlay.none), today);
+    });
+
+    test('is the latest of each kind when those are what is matched', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < maxFactsInPrompt + 2; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+        establish({
+          'statement': 'The Silver Gate opens at dawn.',
+          'visibility': 'player',
+        }),
+      ]);
+
+      expect(
+          knownFactsText(facts, names,
+              inPlay: NamesInPlay.find('Silver Gate', silverGate)),
+          knownFactsText(facts, names));
+    });
+
+    test('lists what a character in play owns or is related to', () {
+      final facts = _oneByOne([
+        remember({
+          'character': 'Brann',
+          'content': 'The forge is cold.',
+          'visibility': 'player',
+        }),
+        remember({
+          'character': 'Edrin',
+          'content': 'The toll was paid.',
+          'visibility': 'player',
+        }),
+        for (var i = 0; i < maxFactsInPrompt; i++)
+          remember({
+            'character': 'Ari',
+            'content': 'Thing $i.',
+            'visibility': 'player',
+          }),
+        relate({
+          'from': 'Ari',
+          'to': 'Brann',
+          'value': 0.4,
+          'visibility': 'player',
+        }),
+        for (final (from, to) in const [
+          ('Ari', 'Edrin'),
+          ('Edrin', 'Ari'),
+          ('Ari', 'Cora'),
+          ('Cora', 'Ari'),
+          ('Ari', 'Maren'),
+          ('Maren', 'Ari'),
+          ('Edrin', 'Cora'),
+          ('Cora', 'Edrin'),
+          ('Edrin', 'Maren'),
+        ])
+          relate({
+            'from': from,
+            'to': to,
+            'value': 0.0,
+            'visibility': 'player',
+          }),
+      ]);
+
+      final inPlay = NamesInPlay.find('I visit Brann.', [
+        const PlayName('Brann', characterId: 'brann'),
+        const PlayName('Edrin', characterId: 'npc'),
+      ]);
+      expect(inPlay.characterIds, {'brann'});
+      final text = knownFactsText(facts, _castNames, inPlay: inPlay);
+      expect(text, contains('- Brann remembers: The forge is cold.\n'));
+      expect(text, contains('- Ari toward Brann: friendly\n'));
+      expect(text, isNot(contains('The toll was paid.')));
+      expect(text, isNot(contains('Thing 0.')));
+      expect(text, contains('Thing 1.'));
+      expect(text, isNot(contains('Ari toward Edrin')));
+      expect(text, isNot(contains('Edrin toward Ari')));
+      expect(text, contains('Ari toward Cora'));
+      expect(text.split('\n').where((line) => line.startsWith('- ')),
+          hasLength(2 * maxFactsInPrompt));
+    });
+
+    test('keeps the latest matched facts when more than the limit match', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < maxFactsInPrompt + 3; i++)
+          establish({
+            'statement': 'The Silver Gate fact $i.',
+            'visibility': 'player',
+          }),
+        for (var i = 0; i < 3; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final lines = knownFactsText(facts, names,
+              inPlay: NamesInPlay.find('Silver Gate', silverGate))
+          .split('\n');
+      expect(lines, [
+        'Known world facts:',
+        for (var i = 3; i < maxFactsInPrompt + 3; i++)
+          '- The Silver Gate fact $i.',
+      ]);
+    });
+
+    test('never lists what the player may not know', () {
+      final facts = _oneByOne([
+        establish({'statement': 'The Silver Gate is cursed.'}),
+        establish({
+          'statement': 'The Silver Gate hides a vault.',
+          'status': 'private',
+          'visibility': 'player',
+        }),
+        remember({
+          'character': 'Edrin',
+          'content': 'The Silver Gate key is mine.',
+        }),
+        for (var i = 0; i < maxFactsInPrompt; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final text = knownFactsText(facts, names,
+          inPlay: NamesInPlay.find('Silver Gate', silverGate));
+      expect(text, knownFactsText(facts, names));
+      expect(text, isNot(contains('Silver Gate')));
+    });
+
+    test('matches names as whole words', () {
+      final facts = _oneByOne([
+        establish({
+          'statement': 'Brandon guards the gate.',
+          'visibility': 'player',
+        }),
+        for (var i = 0; i < maxFactsInPrompt; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      expect(
+          knownFactsText(facts, names,
+              inPlay:
+                  NamesInPlay.find('I see Bran.', [const PlayName('Bran')])),
+          knownFactsText(facts, names));
+    });
+
+    test('is the same for the same facts, in any order', () {
+      // One clock reading for all: the facts are ordered by ID alone.
+      final facts = _oneByOne([
+        for (var i = 0; i < maxFactsInPrompt + 4; i++)
+          establish({
+            'statement': i.isEven ? 'Fact $i.' : 'The Silver Gate $i.',
+            'visibility': 'player',
+          }),
+      ], env: TestEnv());
+      final inPlay = NamesInPlay.find('Silver Gate', silverGate);
+
+      final text = knownFactsText(facts, names, inPlay: inPlay);
+      expect(knownFactsText(facts, names, inPlay: inPlay), text);
+      expect(
+          knownFactsText([...facts]..shuffle(Random(7)), names, inPlay: inPlay),
+          text);
+      expect(text.split('\n'), hasLength(maxFactsInPrompt + 1));
+      for (var i = 1; i < maxFactsInPrompt + 4; i += 2) {
+        expect(text, contains('- The Silver Gate $i.'));
+      }
+    });
+  });
+
   group('a stored fact', () {
     test('reads back as it was saved', () {
       for (final fact in apply([
@@ -462,6 +664,41 @@ void main() {
       }
     });
   });
+}
+
+/// Other NPCs for the names-in-play tests.
+final _others = [
+  for (final (id, name) in const [
+    ('brann', 'Brann'),
+    ('cora', 'Cora'),
+    ('maren', 'Maren'),
+  ])
+    Character.validate({
+      'id': id,
+      'name': name,
+      'role': 'npc',
+      'description': 'A neighbour.',
+    }),
+];
+
+const _castNames = {
+  ...names,
+  'brann': 'Brann',
+  'cora': 'Cora',
+  'maren': 'Maren',
+};
+
+/// The facts [proposals] record, one turn each, in order, by the
+/// characters of the campaign and its other NPCs.
+List<CampaignFact> _oneByOne(List<Map<String, dynamic>> proposals,
+    {EngineEnv? env}) {
+  final clock = env ?? _ClockEnv();
+  return [
+    for (final proposal in proposals)
+      ...applyFactProposals(turn([proposal]),
+              characters: [ari, edrin, ..._others], env: clock)
+          .recorded,
+  ];
 }
 
 /// An environment whose clock moves one second at each reading.
