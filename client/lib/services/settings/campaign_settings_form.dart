@@ -36,6 +36,9 @@ class CampaignSettingsForm extends ChangeNotifier {
   /// The backup's model; blank is the provider's default.
   final backupModel = TextEditingController();
 
+  /// Whether the model may reason as it likes on story turns (#481).
+  final reasoning = ValueNotifier<bool>(false);
+
   /// Story and world text from before the last randomize, for Undo.
   ({String storyTone, String worldRules})? _beforeRandomize;
 
@@ -64,6 +67,7 @@ class CampaignSettingsForm extends ChangeNotifier {
     }
     backupProvider.value = settings.modelSettings.backup?.provider;
     backupModel.text = settings.modelSettings.backup?.model ?? '';
+    reasoning.value = settings.modelSettings.reasoning;
     notifyListeners();
   }
 
@@ -95,6 +99,7 @@ class CampaignSettingsForm extends ChangeNotifier {
                 provider: backup, model: _blankToNull(backupModel.text)),
             null => null,
           },
+          reasoning: reasoning.value,
         ),
       );
 
@@ -176,6 +181,7 @@ class CampaignSettingsForm extends ChangeNotifier {
     }
     provider.dispose();
     backupProvider.dispose();
+    reasoning.dispose();
     for (final notifier in taskProviders.values) {
       notifier.dispose();
     }

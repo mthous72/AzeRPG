@@ -71,7 +71,7 @@ The model replies with narration and NPC state proposals. Only the narration is 
 player. When the reply ends, the engine validates the proposals and applies them to the primary
 NPC's state, and the turn, its snapshot, the recap and the new state are saved in one
 transaction. The player sees `Applied state updates: N` when N proposals changed the state (in a
-relationship campaign, what changed in plain words instead; see
+relationship campaign, nothing; see
 [How the relationship is going](#how-the-relationship-is-going)). A
 reply that cannot be read (`model_invalid_output`) or proposes a change the engine refuses
 (`model_invalid_update`) fails the turn and saves nothing. A reply in plain text is still
@@ -311,11 +311,11 @@ In a relationship campaign the player can follow the relationship while playing
   turn)". The bands are *hostile* (-1.0 to -0.5), *wary* (to -0.15), *unsure* (between -0.15 and
   0.15, and before any score), *warming* (from 0.15) and *close* (from 0.5). The move is worked out
   from the NPC's update history, so it follows a restore.
-- **After a turn.** In place of `Applied state updates: N`, the player is told what changed that
-  they may know: "Mara trusts you more", "Mara is now warming to you" when the band changed,
-  "Mara remembers: …" for each new memory the player may see, and "Mara feels more hope" for an
-  emotion that moved by 0.2 or more. Private notes, goals and memories only the director may see
-  are never told; a turn that changed only those says nothing.
+- **After a turn.** Nothing is listed below the story about the NPC, not even
+  `Applied state updates: N` ([#479](https://github.com/mthous72/AzeRPG/issues/479)): the story
+  shows how the NPC feels, and the status line above tracks the relationship. Before #479 each
+  change was listed ("Mara trusts you more", "Mara feels more hope"), which told the player what
+  the narration should show. The NPC state page still shows the NPC's emotions and memories.
 - **In the journal.** A turn that first brings the relationship to *warming* or *close* (a band it
   never reached before) has the `event_type` `relationship_milestone`, shown as "A milestone in
   the relationship". A turn that finishes a beat of the arc stays `beat_finished`.
@@ -481,8 +481,9 @@ the model.
   logged or put in a crash report, and it is gone when the play screen closes. A failed or
   cancelled turn keeps the prompt it sent; only the next story prompt replaces it.
 - It is the narration prompt only: the request that asks whether an action needs a check is
-  not shown. A card greeting opening, a turn replayed from storage and an offline turn send no
-  prompt, so they leave the view as it was. Offline mode has no Last prompt action.
+  not shown. An opening is a story prompt too: a generated one, and a card greeting the model
+  rewrites (#477). A turn replayed from storage and an offline turn send no prompt, so they leave
+  the view as it was. Offline mode has no Last prompt action.
 
 ### Story text size
 

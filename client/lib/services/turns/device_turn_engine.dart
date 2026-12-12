@@ -71,14 +71,17 @@ class DeviceTurnEngine {
   }
 
   /// What an opening turn of [campaign] is made from: the two characters'
-  /// names, the premise and opening hook, and the primary NPC card's greeting
-  /// (see `chooseCardGreeting`, with the campaign's `opening_greeting`) with
-  /// its macros filled, or null when the card has none. Throws a
-  /// [TurnStreamException] with `context_character_missing` when a character
-  /// is gone, and [campaignInvalid] when stored data cannot be read.
+  /// names, the premise and opening hook, and a card greeting with its
+  /// macros filled (see `fillGreetingMacros`), or null when neither card has
+  /// one. Throws a [TurnStreamException] with `context_character_missing`
+  /// when a character is gone, and [campaignInvalid] when stored data cannot
+  /// be read.
   ///
-  /// A campaign with no primary NPC (#432) has no NPC name and no card
-  /// greeting.
+  /// The greeting is from the player character's card when the campaign's
+  /// `opening_user_greeting` is set and that card has one (#477), else from
+  /// the primary NPC's card (with the campaign's `opening_greeting`), else
+  /// from the player character's card. Within a card, `chooseCardGreeting`
+  /// picks it. A campaign with no primary NPC (#432) has no NPC name.
   Future<OpeningContext> openingContext(Campaign campaign, TurnTrace trace) =>
       _readable(trace, () async {
         final user = await _character(campaign.userCharacterId);
@@ -95,23 +98,32 @@ class DeviceTurnEngine {
               requestId: trace.requestId,
               code: TurnContextError.characterMissing);
         }
-        final greeting = npcId == null || npc == null
-            ? null
-            : chooseCardGreeting(
-                cardGreetings(await _store.character(npcId)),
-                chosen:
-                    campaignOpeningGreeting(await _store.campaign(campaign.id)),
-              );
+        final row = await _store.campaign(campaign.id);
+        final npcGreetings = npcId == null || npc == null
+            ? const <String>[]
+            : cardGreetings(await _store.character(npcId));
+        final userGreetings =
+            cardGreetings(await _store.character(campaign.userCharacterId));
+        // The chosen card's greeting; with none there, the other card's.
+        final userChosen = campaignOpeningUserGreeting(row);
+        final npcGreeting = chooseCardGreeting(npcGreetings,
+            chosen: userChosen == null ? campaignOpeningGreeting(row) : null);
+        final userGreeting =
+            chooseCardGreeting(userGreetings, chosen: userChosen);
+        final fromUser =
+            (userChosen != null && userGreeting != null) || npcGreeting == null;
+        final greeting = fromUser ? userGreeting : npcGreeting;
         return OpeningContext(
           userName: user.name,
           npcName: npc?.name,
           premise: campaign.premise,
           hook: CampaignSettingsRandomizer.openingHook(
               campaign.promptSettings.storyTone),
-          cardGreeting: greeting == null || npc == null
+          cardGreeting: greeting == null
               ? null
-              : fillCardMacros(greeting,
-                  npcName: npc.name, userName: user.name),
+              : fillGreetingMacros(greeting,
+                  fromUser: fromUser, userName: user.name, npcName: npc?.name),
+          greetingFromUser: greeting != null && fromUser,
         );
       });
 
@@ -140,7 +152,9 @@ class DeviceTurnEngine {
   /// With [opening], the prompt is for the campaign's opening turn: the
   /// final player action is replaced by the instruction to open the
   /// campaign (see `openingInstruction`), and [playerInput] is not used.
-  /// Every other message is the same.
+  /// With an [openingGreeting], a card's greeting from [openingContext],
+  /// the instruction is instead to rewrite it (see
+  /// `rewriteGreetingInstruction`, #477). Every other message is the same.
   ///
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
@@ -154,6 +168,7 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     RuleCheckResult? check,
     bool opening = false,
+    OpeningContext? openingGreeting,
   }) =>
       _readable(trace, () async {
         final position = outlinePosition(
@@ -263,8 +278,21 @@ class DeviceTurnEngine {
           if (opening) ...[
             ...messages.take(messages.length - 1),
             // In place of "Player action: …": the player has not acted.
-            ChatMessage('user',
-                openingInstruction(userName: user!.name, npcName: npc?.name)),
+            ChatMessage(
+                'user',
+                switch (openingGreeting) {
+                  OpeningContext(
+                    :final cardGreeting?,
+                    :final greetingFromUser
+                  ) =>
+                    rewriteGreetingInstruction(
+                        userName: user!.name,
+                        npcName: npc?.name,
+                        greeting: cardGreeting,
+                        fromUser: greetingFromUser),
+                  _ => openingInstruction(
+                      userName: user!.name, npcName: npc?.name),
+                }),
           ] else
             ...messages,
           // The engine's own words, so as a system message: the result of
@@ -456,11 +484,13 @@ class DeviceTurnEngine {
     final mechanics = narrative ? null : await _mechanics(turn, campaign);
     final warnings =
         continuityWarnings(turn, player: continuity, mechanics: mechanics);
-    // A relationship campaign tells the player what changed in words, and
-    // journals the turns that warm the relationship more than ever.
-    final relationship = npcIds.isNotEmpty && await isRelationship(campaign.id)
-        ? await _relationship(campaign, applied.campaign.primaryNpcState)
-        : null;
+    // A relationship campaign journals the turns that warm the relationship
+    // more than ever. It does not list the NPC's changes below the story
+    // (#479): the story shows them, and the NPC state page has them.
+    final relationship = await isRelationship(campaign.id);
+    final milestone = npcIds.isNotEmpty &&
+        relationship &&
+        await _milestone(campaign, applied.campaign.primaryNpcState);
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
@@ -494,7 +524,7 @@ class DeviceTurnEngine {
             mechanics.characters[target]!.state),
       if (await _journalRow(
               turn.copyWith({'applied_update_ids': appliedIds}), advance,
-              milestone: relationship?.milestone ?? false)
+              milestone: milestone)
           case final entry?)
         entry,
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
@@ -562,7 +592,7 @@ class DeviceTurnEngine {
     trace.continuityWarningsRejected = warnings.rejected.length;
     return SavedTurn(
       stateUpdates: npcIds.length,
-      stateChanges: relationship?.changes,
+      relationship: relationship,
       finishedBeat: advance?.finished,
       next: advance?.next,
       mechanicalChanges: [
@@ -730,19 +760,14 @@ class DeviceTurnEngine {
           if (character != null) character.id: character.name,
       };
 
-  /// What a relationship campaign's turn that left the primary NPC in
-  /// [after] changed, as the player is told it, and whether it is a
-  /// milestone; null when the campaign's characters cannot be read.
-  Future<({List<String> changes, bool milestone})?> _relationship(
-      Campaign campaign, NpcState? after) async {
+  /// Whether a relationship campaign's turn that left the primary NPC in
+  /// [after] is a milestone; false when the campaign's characters cannot be
+  /// read.
+  Future<bool> _milestone(Campaign campaign, NpcState? after) async {
     final user = await _character(campaign.userCharacterId);
     final npc = await _character(campaign.primaryNpcId);
-    if (user == null || npc == null) return null;
-    final before = campaign.primaryNpcState;
-    return (
-      changes: relationshipChanges(before, after, npc.name, user.name),
-      milestone: isRelationshipMilestone(before, after, user.name),
-    );
+    if (user == null || npc == null) return false;
+    return isRelationshipMilestone(campaign.primaryNpcState, after, user.name);
   }
 
   /// The row of [turn]'s journal entry, which names the act, scene and
@@ -1187,6 +1212,7 @@ class OpeningContext {
     this.premise = '',
     this.hook,
     this.cardGreeting,
+    this.greetingFromUser = false,
   });
 
   /// The player character's name.
@@ -1201,9 +1227,13 @@ class OpeningContext {
   /// The "Opening hook:" line of the campaign's story and tone, or null.
   final String? hook;
 
-  /// The primary NPC card's greeting, macros filled, or null when it has
-  /// none.
+  /// The card greeting the campaign opens from, macros filled, or null when
+  /// neither card has one.
   final String? cardGreeting;
+
+  /// Whether [cardGreeting] is from the player character's card rather than
+  /// the primary NPC's (#477).
+  final bool greetingFromUser;
 }
 
 /// A narrative check rolled for a turn: what was rolled and the result.
@@ -1230,7 +1260,7 @@ class DeviceTurnPrompt extends TurnPrompt {
 class SavedTurn {
   const SavedTurn({
     this.stateUpdates = 0,
-    this.stateChanges,
+    this.relationship = false,
     this.finishedBeat,
     this.next,
     this.rejectedBeatProposals = const [],
@@ -1246,10 +1276,10 @@ class SavedTurn {
   /// How many proposals changed the NPC's state.
   final int stateUpdates;
 
-  /// In a relationship campaign, what the NPC's state changes were, in
-  /// words the player may read (see `relationshipChanges`); they take the
-  /// place of the count. Null in an adventure.
-  final List<String>? stateChanges;
+  /// Whether the turn is a relationship campaign's. Its NPC state changes
+  /// are not told below the story, not even as a count (#479): the heart
+  /// line above it and the NPC state page show the relationship.
+  final bool relationship;
 
   /// The beat the turn finished, in its new status, or null.
   final Beat? finishedBeat;
@@ -1270,11 +1300,9 @@ class SavedTurn {
 
   /// What the player is told the turn changed.
   List<String> get summaries => [
-        if (stateChanges case final changes?)
-          ...changes
-        else if (DeviceTurnEngine.outcomeSummary(stateUpdates)
-            case final summary?)
-          summary,
+        if (!relationship)
+          if (DeviceTurnEngine.outcomeSummary(stateUpdates) case final summary?)
+            summary,
         ...mechanicalChanges,
         if (finishedBeat case final beat?)
           DeviceTurnEngine.beatSummary(beat, next),

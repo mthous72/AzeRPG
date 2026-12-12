@@ -372,7 +372,10 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
           {required bool idle, required bool portable}) =>
       ListTile(
           title: Text(campaign.title),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          // The actions go under the title, not beside it: beside it, on a
+          // phone with every action shown, they left the title one letter
+          // wide (#483).
+          subtitle: Wrap(children: [
             if (portable)
               IconButton(
                   tooltip: 'Export ${campaign.title}',

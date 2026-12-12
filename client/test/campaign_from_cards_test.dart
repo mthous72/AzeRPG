@@ -43,6 +43,7 @@ class _RecordingStore extends LocalCampaignStore {
     String campaignType = CampaignType.adventure,
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
+    int? openingUserGreeting,
   }) {
     calls.add({
       'title': title,
@@ -54,6 +55,7 @@ class _RecordingStore extends LocalCampaignStore {
       'campaignType': campaignType,
       'contentLimits': contentLimits,
       'openingGreeting': openingGreeting,
+      'openingUserGreeting': openingUserGreeting,
     });
     return super.createCampaign(
       title: title,
@@ -65,6 +67,7 @@ class _RecordingStore extends LocalCampaignStore {
       campaignType: campaignType,
       contentLimits: contentLimits,
       openingGreeting: openingGreeting,
+      openingUserGreeting: openingUserGreeting,
     );
   }
 }
@@ -194,6 +197,37 @@ void main() {
     expect(created!.title, "Aria's story");
   });
 
+  testWidgets('both cards greet: the player picks the opening (#477)',
+      (tester) async {
+    await open(tester);
+    await importCharacter(tester, 'Aria');
+    await addNpc(tester, 'Brann');
+
+    expect(find.byKey(const Key('opening-greeting')), findsOneWidget);
+    expect(find.text("From Brann's card"), findsOneWidget);
+    expect(find.text('From your card (Aria)'), findsOneWidget);
+    expect(find.text('Brann greets Aria.'), findsOneWidget);
+    expect(find.text('Aria greets Brann.'), findsOneWidget);
+    await tapKey(tester, const Key('opening-greeting-user-0'));
+    await play(tester);
+
+    expect(store.calls.single['openingUserGreeting'], 0);
+    expect(store.calls.single['openingGreeting'], isNull);
+  });
+
+  testWidgets('removing the main NPC clears the pick (#477)', (tester) async {
+    await open(tester);
+    await importCharacter(tester, 'Aria');
+    await addNpc(tester, 'Brann');
+    await tapKey(tester, const Key('opening-greeting-user-0'));
+
+    await tapKey(tester, const Key('simple-npc-remove-0'));
+
+    expect(find.byKey(const Key('opening-greeting')), findsNothing);
+    await play(tester);
+    expect(store.calls.single['openingUserGreeting'], isNull);
+  });
+
   testWidgets('with one NPC: the main NPC', (tester) async {
     await open(tester);
     await importCharacter(tester, 'Aria');
@@ -311,7 +345,8 @@ void main() {
       expect(
           narration.join(),
           npcs.isEmpty
-              ? contains("Aria's story begins.")
+              // With no NPC, the player's own card greets (#477).
+              ? 'Aria greets you.'
               // The main NPC's first greeting.
               : 'Brann greets Aria.');
     });

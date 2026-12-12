@@ -47,9 +47,12 @@ on.
    not blocked by rules-mode stat checks: the simple creation page sets both
    ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model: the default,
    `anthropic/claude-haiku-5.5` (`openai/gpt-4o-mini` before 2026-12-11). Content
-   limits: only the adults-only rule. Prompt settings unchanged. The main NPC card's first
-   greeting opens the campaign; with no NPC, the opening is generated in direct mode and the
-   template offline.
+   limits: only the adults-only rule. Prompt settings unchanged. A card greeting opens the
+   campaign: when both the main NPC's card and the player's card have greetings, the player
+   picks one, and otherwise the one card's greeting is used. In direct mode the model rewrites
+   it in the story's voice, and offline it is shown as written. With no greeting, the opening
+   is generated in direct mode and the template offline
+   ([#477](https://github.com/mthous72/AzeRPG/issues/477)).
 4. **Hiding, not removing.** The home passes `advancedFeatures` to each screen it opens, and each
    screen passes it on. Screens hide what simple mode hides by that switch, or by being given a
    null service, as they already do for offline mode. No code is deleted. Turning Advanced

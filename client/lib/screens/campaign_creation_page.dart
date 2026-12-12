@@ -92,9 +92,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// none are stored and only the adults-only rule applies.
   ContentLimits? _limits;
 
-  /// Which of the primary NPC card's greetings opens the campaign (an index
-  /// into `cardGreetings`), or null when the card offers no choice.
-  int? _greeting;
+  /// The greeting the player picked to open the campaign, from the primary
+  /// NPC's card or their own (#477), or null for the first one offered.
+  /// Cleared when a character changes.
+  OpeningGreetingChoice? _greeting;
   bool _saving = false;
   String? _error;
 
@@ -123,20 +124,30 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     if (character != null && mounted) {
       setState(() {
         _characters[role] = character;
-        // A new NPC brings its own greetings: start from its first one.
-        if (role == CharacterRole.npc) {
-          final options = _greetingOptions(cardGreetings(character.json));
-          _greeting = options.length < 2 ? null : options.first;
-        }
+        // A new card brings its own greetings: start from the first one.
+        _greeting = null;
       });
     }
   }
 
-  /// The indexes of [greetings] that are not blank.
-  static List<int> _greetingOptions(List<String> greetings) => [
-        for (var index = 0; index < greetings.length; index++)
-          if (greetings[index].trim().isNotEmpty) index,
-      ];
+  /// The main NPC: the one set up, or with Advanced features off the first
+  /// imported.
+  SavedCharacter? get _mainNpc => widget.advancedFeatures
+      ? _characters[CharacterRole.npc]
+      : _npcs.firstOrNull;
+
+  /// The greetings the cards offer to open with (#477).
+  List<OpeningGreetingChoice> get _greetingChoices => openingGreetingChoices(
+      user: _characters[CharacterRole.user]?.json, npc: _mainNpc?.json);
+
+  /// The greeting that opens the campaign when the cards offer a choice:
+  /// the player's pick, else the first offered. Null with fewer than two,
+  /// so nothing is stored and the campaign opens with the one there is.
+  OpeningGreetingChoice? get _chosenGreeting {
+    final choices = _greetingChoices;
+    if (choices.length < 2) return null;
+    return choices.contains(_greeting) ? _greeting : choices.first;
+  }
 
   Future<void> _create() async {
     if (_title.text.trim().isEmpty) {
@@ -147,6 +158,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _saving = true;
       _error = null;
     });
+    final greeting = _chosenGreeting;
     try {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
@@ -156,7 +168,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
         campaignType: _campaignType,
-        openingGreeting: _greeting,
+        openingGreeting: _npcGreeting(greeting),
+        openingUserGreeting: _userGreeting(greeting),
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -169,15 +182,29 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     }
   }
 
-  /// The choice of the primary NPC card's opening greeting, or null when the
-  /// card has fewer than two greetings.
+  static int? _npcGreeting(OpeningGreetingChoice? greeting) =>
+      greeting == null || greeting.fromUser ? null : greeting.index;
+
+  static int? _userGreeting(OpeningGreetingChoice? greeting) =>
+      greeting != null && greeting.fromUser ? greeting.index : null;
+
+  /// The choice of the greeting that opens the campaign, from the main NPC's
+  /// card or the player's (#477), or null when the cards offer fewer than
+  /// two greetings.
   Widget? _greetingChoice() {
-    final npc = _characters[CharacterRole.npc];
-    if (npc == null) return null;
-    final greetings = cardGreetings(npc.json);
-    final options = _greetingOptions(greetings);
-    if (options.length < 2) return null;
-    final userName = _characters[CharacterRole.user]?.name ?? 'your character';
+    final chosen = _chosenGreeting;
+    if (chosen == null) return null;
+    final user = _characters[CharacterRole.user];
+    final npc = _mainNpc;
+    final choices = _greetingChoices;
+    final userName = user?.name ?? 'your character';
+    // Headings only when both cards offer greetings.
+    final both = choices.any((choice) => choice.fromUser) &&
+        choices.any((choice) => !choice.fromUser);
+    final cards = {
+      false: npc == null ? const <String>[] : cardGreetings(npc.json),
+      true: user == null ? const <String>[] : cardGreetings(user.json),
+    };
     return Column(
       key: const Key('opening-greeting'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,22 +213,43 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           padding: EdgeInsets.only(top: StorybookSpacing.medium),
           child: Text('Opening greeting'),
         ),
-        Text("Your story starts with this greeting from ${npc.name}'s card."),
-        for (final index in options)
+        const Text('Your story opens with this greeting, retold by the '
+            'narrator.'),
+        for (final (position, choice) in choices.indexed) ...[
+          if (both &&
+              (position == 0 ||
+                  choices[position - 1].fromUser != choice.fromUser))
+            Padding(
+              padding: const EdgeInsets.only(top: StorybookSpacing.small),
+              child: Text(
+                  choice.fromUser
+                      ? 'From your card ($userName)'
+                      : "From ${npc?.name}'s card",
+                  key: Key(choice.fromUser
+                      ? 'opening-greeting-user-card'
+                      : 'opening-greeting-npc-card'),
+                  style: Theme.of(context).textTheme.titleSmall),
+            ),
           ListTile(
-            key: Key('opening-greeting-$index'),
-            leading: Icon(_greeting == index
+            key: Key(choice.fromUser
+                ? 'opening-greeting-user-${choice.index}'
+                : 'opening-greeting-${choice.index}'),
+            leading: Icon(chosen == choice
                 ? Icons.radio_button_checked
                 : Icons.radio_button_unchecked),
-            title: Text(index == 0 ? 'Greeting' : 'Alternate $index'),
+            title: Text(
+                choice.index == 0 ? 'Greeting' : 'Alternate ${choice.index}'),
             subtitle: Text(
-                fillCardMacros(greetings[index],
-                    npcName: npc.name, userName: userName),
+                fillGreetingMacros(cards[choice.fromUser]![choice.index],
+                    fromUser: choice.fromUser,
+                    userName: userName,
+                    npcName: npc?.name),
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis),
-            selected: _greeting == index,
-            onTap: _saving ? null : () => setState(() => _greeting = index),
+            selected: chosen == choice,
+            onTap: _saving ? null : () => setState(() => _greeting = choice),
           ),
+        ],
       ],
     );
   }
@@ -242,7 +290,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     if (character == null || !mounted) return;
     setState(() {
       _error = _clash(character, replacing: _characters[CharacterRole.user]);
-      if (_error == null) _characters[CharacterRole.user] = character;
+      if (_error == null) {
+        _characters[CharacterRole.user] = character;
+        _greeting = null;
+      }
     });
   }
 
@@ -251,13 +302,17 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     if (npc == null || !mounted) return;
     setState(() {
       _error = _clash(npc);
-      if (_error == null && _npcs.length < maxCampaignNpcs) _npcs.add(npc);
+      if (_error == null && _npcs.length < maxCampaignNpcs) {
+        _npcs.add(npc);
+        _greeting = null;
+      }
     });
   }
 
   Future<void> _play() async {
     final user = _characters[CharacterRole.user];
     if (user == null) return;
+    final greeting = _chosenGreeting;
     setState(() {
       _saving = true;
       _error = null;
@@ -272,6 +327,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         additionalNpcIds: [for (final npc in _npcs.skip(1)) npc.id],
         playStyle: PlayStyle.narrative,
         campaignType: CampaignType.adventure,
+        openingGreeting: _npcGreeting(greeting),
+        openingUserGreeting: _userGreeting(greeting),
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -330,6 +387,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                     : () => setState(() {
                           _npcs.removeAt(index);
                           _error = null;
+                          _greeting = null;
                         }),
                 child: const Text('Remove')),
           ),
@@ -344,6 +402,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         if (full)
           const Text(
               'A new campaign can start with up to $maxCampaignNpcs NPCs.'),
+        if (_greetingChoice() case final choice?) choice,
         const SizedBox(height: StorybookSpacing.medium),
         if (_error case final error?) ErrorText(error),
         FilledButton(

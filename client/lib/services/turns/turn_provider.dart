@@ -192,6 +192,11 @@ class TurnTrace {
   /// Whether a narrative check was rolled for the turn.
   bool checkRolled = false;
 
+  /// Whether the provider cut the reply off at the output token limit
+  /// after narration had arrived, so the turn kept its narration and
+  /// skipped its state updates (#481).
+  bool cutOff = false;
+
   /// How many of the model's hit point and condition proposals the engine
   /// applied, and how many it refused.
   int mechanicalApplied = 0;

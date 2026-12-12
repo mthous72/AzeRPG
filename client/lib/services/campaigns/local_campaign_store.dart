@@ -81,6 +81,7 @@ class LocalCampaignStore implements CampaignStore {
     String campaignType = CampaignType.adventure,
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
+    int? openingUserGreeting,
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
@@ -108,7 +109,10 @@ class LocalCampaignStore implements CampaignStore {
           : CampaignType.adventure,
       if (contentLimits != null)
         contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
-      if (openingGreeting != null && openingGreeting >= 0)
+      // One card's greeting opens the campaign: the player's card wins.
+      if (openingUserGreeting != null && openingUserGreeting >= 0)
+        openingUserGreetingKey: openingUserGreeting
+      else if (openingGreeting != null && openingGreeting >= 0)
         openingGreetingKey: openingGreeting,
     };
     final cardPlaces = _cardPlaces;
