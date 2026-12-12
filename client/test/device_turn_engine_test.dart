@@ -322,6 +322,24 @@ void main() {
       expect(played.trace.savedTurnId, 't1');
     });
 
+    test('a relationship turn does not list the NPC changes (#479)', () async {
+      await saveCampaignRows(database, campaignId,
+          campaign: {'campaign_type': 'relationship'});
+
+      final played = await play(
+          direct([
+            reply('Edrin nods.', [trustProposal])
+          ]),
+          'ask Edrin',
+          turnId: 't1');
+
+      expect(played.outcomes, isEmpty);
+      // The change is still made: the NPC state page shows it.
+      final state =
+          await EngineStateStore(database).npcState(campaignId, npcId);
+      expect(state!.emotions, {'trust': 0.5});
+    });
+
     test('proposals are applied and saved with the turn', () async {
       final played = await play(
           direct([
