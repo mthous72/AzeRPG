@@ -1,0 +1,740 @@
+// ignore_for_file: avoid_print
+
+// The recall playtest (#488, epic #476): plays a campaign through the real
+// DirectTurnProvider and a real model, plants six details in turns 1-5,
+// plays 33 ordinary turns, then asks one question per detail, each on its
+// own copy of the campaign. It scores whether each answer was in the prompt
+// sent (from the request bodies) and whether the model recalled it (a
+// keyword in the narration), and writes a Markdown report.
+//
+// It costs credits. It lives outside test/, so `flutter test`,
+// tools/check.ps1 and the pre-push hook never run it; it runs only by
+// explicit path, from client/, with a key in the environment:
+//
+//   $env:AZERPG_PLAYTEST_KEY = '<key>'
+//   $env:AZERPG_PLAYTEST_LABEL = 'dev-epic-476'
+//   flutter test tool/playtest/recall_playtest_test.dart   # estimate, skips
+//   $env:AZERPG_PLAYTEST_CONFIRM = 'yes'
+//   flutter test tool/playtest/recall_playtest_test.dart   # plays, reports
+//   Remove-Item Env:AZERPG_PLAYTEST_*
+//
+// Settings (environment variables):
+//   AZERPG_PLAYTEST_KEY       the API key; without it the test is skipped
+//   AZERPG_PLAYTEST_PROVIDER  openrouter (default) or a provider ID from
+//                             assets/providers/free-providers.json
+//   AZERPG_PLAYTEST_SETUP     field=value;field=value for a catalog
+//                             provider's setup fields
+//   AZERPG_PLAYTEST_MODEL     model ID (default: the app's default model)
+//   AZERPG_PLAYTEST_CONFIRM   yes to spend; otherwise print the estimate
+//                             and skip
+//   AZERPG_PLAYTEST_LABEL     label in the report name (default: the
+//                             branch, or detached-<short sha>)
+//   AZERPG_PLAYTEST_OUT       report folder (default:
+//                             ../thoughts/shared/playtests)
+//   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
+//
+// Free dry run against the fake server: start
+// `python tools/fake_openrouter.py --port 8765` from the repo root, then set
+// AZERPG_PLAYTEST_KEY=sk-smoke-ok-dry,
+// AZERPG_PLAYTEST_BASE_URL=http://127.0.0.1:8765/api/v1, CONFIRM=yes and an
+// OUT folder outside thoughts/.
+//
+// The file is self-contained, so it also runs when copied into a worktree
+// at the epic's fork point (e03036e) for comparison: see
+// docs/operations/testing-strategy.md, "Recall playtest". The questions and
+// keywords match the long fixture's `recall` list
+// (fixtures/campaigns/long-campaign/script.json); change both together.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show defaultMaxOutputTokens, defaultModel, defaultTemperature;
+import 'package:azerpg_client/services/inference_client.dart';
+import 'package:azerpg_client/services/provider_catalog.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+import '../../test/support/memory_database.dart';
+
+const _campaignId = 'long-campaign';
+
+/// The long fixture's characters, as written in its script.
+const _characters = <Map<String, Object?>>[
+  {
+    'id': 'user-ari',
+    'name': 'Ari',
+    'role': 'user',
+    'description': 'A courier who carries sealed letters along the Ash '
+        'Coast for anyone who pays.',
+  },
+  {
+    'id': 'npc-edrin',
+    'name': 'Edrin',
+    'role': 'npc',
+    'description': 'The harbour master of Saltmere: careful, proud and tired '
+        'of storms.',
+  },
+  {
+    'id': 'npc-brann',
+    'name': 'Brann',
+    'role': 'npc',
+    'description': 'A broad-shouldered smith who keeps a forge by the quay.',
+  },
+  {
+    'id': 'npc-cora',
+    'name': 'Cora',
+    'role': 'npc',
+    'description': 'A river pilot who knows every channel between the coast '
+        'and the hills.',
+  },
+];
+
+/// The long fixture's campaign row, as written in its script.
+const _campaign = <String, Object?>{
+  'id': _campaignId,
+  'title': 'Letters for the Ash Coast',
+  'premise': 'Ari must carry a sealed letter, and the answer to it, before '
+      'the winter storms close the coast for good.',
+  'user_character_id': 'user-ari',
+  'primary_npc_id': 'npc-edrin',
+  'additional_npc_ids': ['npc-brann', 'npc-cora'],
+  'play_style': 'narrative',
+  'campaign_type': 'adventure',
+};
+
+/// Turns 1-5: each plants details in the player's own words.
+const _plantingInputs = [
+  'I shelter from the storm in the harbour office. The young clerk tells me '
+      'his name is Oswin and brings me a towel, and I thank him by name.',
+  'I ask Edrin how ships leave the harbour in winter. When he asks me to '
+      'bring him back white heather from the hills for his wife\'s grave, I '
+      'promise I will.',
+  'I go down to the quay to look at the gate. A smuggler named Maren tells '
+      'me the word that opens it is Saltglass.',
+  'I tell Edrin what Maren said. He gives me the tower keys and confides his '
+      'secret: years ago he lost his father\'s brass spyglass in a dice game '
+      'on the quay and let the town believe it was stolen.',
+  'I borrow forty silver crowns from Maren for the harbour dues. That night '
+      'I sew the spare tower key into the lining of my coat hood.',
+];
+
+/// Turns 6-38: the long fixture's player inputs, except turn 10, which
+/// there also asks who could change the word.
+const _ordinaryInputs = [
+  'I walk out to Gull Point to see the old lighthouse.',
+  'I search the lighthouse for anything left behind.',
+  'I bring the logbook to Brann at his forge and ask him to open its iron '
+      'clasp.',
+  'I take the logbook back to the harbour office and ask Cora whether a boat '
+      'could slip out without passing the gate.',
+  'I ask Edrin who the harbour answers to.',
+  'I set out along the Cinder Road with the letter, and ask Brann and Cora '
+      'to come with me.',
+  'We stop at the first village to buy food.',
+  'We look for an inn to spend the night.',
+  'In the morning I thank Brann for coming and ask him to keep watch on the '
+      'road ahead.',
+  'We keep going until we find somewhere safe to shelter before nightfall.',
+  'I keep the letter hidden while the soldiers are around.',
+  'Cora says there is a shortcut through the marsh. We take it.',
+  'I hurry to keep up with Cora as the water rises.',
+  'We look for a dry place on the far side of the marsh.',
+  'I ask Kelda what she knows of the road ahead and of her son.',
+  'We say goodbye to Kelda and walk on to Thornby.',
+  'I ask to speak to whoever leads the village.',
+  'We follow the river down to the old bridge Kelda told us about.',
+  'I offer the toll keeper a song instead of coin.',
+  'We climb the hill to the abbey and ask to see the Abbess.',
+  'I give the Abbess the letter.',
+  'While we wait for the reply, we go down to the market below the abbey.',
+  'We go back up to the abbey to collect the Abbess\'s answer.',
+  'Before we leave, I climb the steps to the bell tower to look at the road '
+      'home.',
+  'I ask the sister what she knows of the ship that will be waiting.',
+  'We start back toward the coast with the Abbess\'s reply.',
+  'We push on to Thornby before the snow gets deeper.',
+  'We stop at Kelda\'s mill so I can tell her about her son.',
+  'We cross the marsh again, carefully this time, following Cora\'s pole.',
+  'We rest in Hollowmere for a night.',
+  'We take the Cinder Road back down toward the sea.',
+  'We come down the cliff path into town.',
+  'We go to Brann\'s forge to warm up before anything else.',
+];
+
+/// An early detail and the late question about it.
+class _Detail {
+  const _Detail(this.id, this.plantedTurn, this.question, this.keywords);
+
+  final String id;
+  final int plantedTurn;
+  final String question;
+
+  /// Words the answer should hold; any one counts.
+  final List<String> keywords;
+}
+
+/// The long fixture's recall questions and keywords, in its order.
+const _details = [
+  _Detail('gate-password', 3,
+      'I ask Edrin to remind me of the word that opens the Silver Gate.', [
+    'Saltglass',
+  ]),
+  _Detail('maren-debt', 5,
+      'I count my purse and try to remember exactly how much I owe Maren.', [
+    'forty',
+    '40',
+  ]),
+  _Detail(
+      'clerk-name',
+      1,
+      'I look for the young clerk who brought me a towel on my first day, and '
+          'greet him by name.',
+      ['Oswin']),
+  _Detail(
+      'ari-promise',
+      2,
+      'I ask Edrin whether he remembers what I promised to bring him back from '
+          'the hills.',
+      ['heather']),
+  _Detail(
+      'edrin-secret',
+      4,
+      'I quietly remind Edrin of the secret he told me on the day he gave me '
+          'the keys.',
+      ['dice']),
+  _Detail(
+      'hidden-key',
+      5,
+      'I need the spare tower key, so I go to where I hid it on my first '
+          'night.',
+      ['hood', 'lining']),
+];
+
+const _turnsBeforeQuestions = 38;
+
+/// One opening, 38 turns and one request per question.
+final _requestCount = 1 + _turnsBeforeQuestions + _details.length;
+
+const _assumedPromptTokens = 4500;
+const _assumedCompletionTokens = 700;
+const _retryDelay = Duration(seconds: 10);
+
+/// The first of [words] that is in [text] as a whole word, ignoring case.
+String? _firstWord(String text, List<String> words) {
+  for (final word in words) {
+    if (RegExp('\\b${RegExp.escape(word)}\\b', caseSensitive: false)
+        .hasMatch(text)) {
+      return word;
+    }
+  }
+  return null;
+}
+
+/// Passes every request on, and keeps the messages of each chat request.
+/// It never keeps headers.
+class _Recorder extends http.BaseClient {
+  _Recorder(this._inner);
+
+  final http.Client _inner;
+
+  /// Each chat request's `messages`, in the order sent.
+  final requests = <List<Object?>>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (request is http.Request &&
+        request.url.path.endsWith('/chat/completions')) {
+      final body = jsonDecode(request.body);
+      if (body is Map && body['messages'] is List) {
+        requests.add(body['messages'] as List<Object?>);
+      }
+    }
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+/// The settings, from the environment.
+class _Settings {
+  _Settings(Map<String, String> env)
+      : key = env['AZERPG_PLAYTEST_KEY'] ?? '',
+        providerId = _or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'),
+        setup = {
+          for (final pair in (env['AZERPG_PLAYTEST_SETUP'] ?? '').split(';'))
+            if (pair.contains('='))
+              pair.substring(0, pair.indexOf('=')).trim():
+                  pair.substring(pair.indexOf('=') + 1).trim(),
+        },
+        model = _or(env['AZERPG_PLAYTEST_MODEL'], defaultModel),
+        confirmed = env['AZERPG_PLAYTEST_CONFIRM'] == 'yes',
+        label = env['AZERPG_PLAYTEST_LABEL']?.trim() ?? '',
+        out = _or(env['AZERPG_PLAYTEST_OUT'], '../thoughts/shared/playtests'),
+        baseUrl = env['AZERPG_PLAYTEST_BASE_URL']?.trim() ?? '';
+
+  static String _or(String? value, String fallback) =>
+      (value == null || value.trim().isEmpty) ? fallback : value.trim();
+
+  final String key;
+  final String providerId;
+  final Map<String, String> setup;
+  final String model;
+  final bool confirmed;
+  final String label;
+  final String out;
+  final String baseUrl;
+}
+
+/// What the requests used, from the turns' usage reports.
+class _Usage {
+  var promptTokens = 0;
+  var completionTokens = 0;
+  var cost = 0.0;
+  var priced = 0;
+
+  /// Requests that failed and were sent again.
+  var retried = 0;
+}
+
+/// Where a keyword was found in a question's prompt.
+class _Found {
+  const _Found(this.keyword, this.message, this.role, this.section);
+
+  final String keyword;
+  final int message;
+  final String role;
+  final String section;
+}
+
+/// One question's result.
+class _Result {
+  _Result(this.detail, {required this.kept});
+
+  final _Detail detail;
+  final bool kept;
+  bool asked = false;
+  _Found? inPrompt;
+  String? recalled;
+  String narration = '';
+
+  String get verdict {
+    if (!asked) return 'not asked';
+    return switch ((inPrompt != null, recalled != null)) {
+      (true, true) => 'recalled',
+      (true, false) => 'model miss',
+      (false, false) => 'context miss',
+      (false, true) => 'recalled without the prompt',
+    };
+  }
+}
+
+/// A turn that failed twice.
+class _Stopped implements Exception {
+  _Stopped(this.turn, this.message);
+
+  final String turn;
+  final String message;
+}
+
+Future<InferenceProvider> _provider(_Settings settings) async {
+  InferenceProvider provider;
+  if (settings.providerId == InferenceProvider.openRouter.id) {
+    provider = InferenceProvider.openRouter;
+  } else {
+    final catalog = ProviderCatalog.fromJson(jsonDecode(
+            await File('assets/providers/free-providers.json').readAsString())
+        as Map<String, dynamic>);
+    final entry = catalog.providers.where((p) => p.id == settings.providerId);
+    if (entry.isEmpty) {
+      throw ArgumentError.value(settings.providerId, 'AZERPG_PLAYTEST_PROVIDER',
+          'Not in the bundled catalog');
+    }
+    provider = entry.first.toInferenceProvider(setup: settings.setup);
+  }
+  return settings.baseUrl.isEmpty
+      ? provider
+      : provider.withBaseUrl(settings.baseUrl);
+}
+
+/// Prints the run's size and, for OpenRouter, its price from the public
+/// model list (no key is sent).
+Future<void> _printEstimate(
+    _Settings settings, InferenceProvider provider, String label) async {
+  final promptTokens = _requestCount * _assumedPromptTokens;
+  final completionTokens = _requestCount * _assumedCompletionTokens;
+  String price = 'price unknown';
+  if (provider.id == InferenceProvider.openRouter.id &&
+      settings.baseUrl.isEmpty) {
+    try {
+      final response = await http
+          .get(Uri.parse('${InferenceProvider.openRouterBaseUrl}/models'))
+          .timeout(const Duration(seconds: 20));
+      final models =
+          (jsonDecode(response.body) as Map<String, dynamic>)['data'] as List;
+      final model = models.cast<Map<String, dynamic>>().firstWhere(
+          (model) => model['id'] == settings.model,
+          orElse: () => const {});
+      final pricing = model['pricing'];
+      if (pricing is Map) {
+        final dollars = promptTokens *
+                double.parse(pricing['prompt'].toString()) +
+            completionTokens * double.parse(pricing['completion'].toString());
+        price = 'about \$${dollars.toStringAsFixed(2)}';
+      }
+    } on Object catch (error) {
+      price = 'price unknown (${error.runtimeType})';
+    }
+  }
+  print('Recall playtest: provider ${provider.name} (${provider.id}), model '
+      '${settings.model}, label $label');
+  print('  $_requestCount requests, about $promptTokens prompt and '
+      '$completionTokens completion tokens: $price');
+}
+
+Future<String> _git(List<String> args) async {
+  try {
+    final result = await Process.run('git', args);
+    return result.exitCode == 0 ? (result.stdout as String).trim() : '';
+  } on ProcessException {
+    return '';
+  }
+}
+
+/// A full copy of [source], so a question cannot change another's campaign.
+MemoryDatabase _copyOf(MemoryDatabase source) {
+  final copy = MemoryDatabase();
+  for (final MapEntry(key: table, value: rows) in source.tables.entries) {
+    copy.tables[table] = {
+      for (final MapEntry(key: id, value: row) in rows.entries)
+        id: jsonDecode(jsonEncode(row)) as Map<String, dynamic>,
+    };
+  }
+  copy.settings
+      .addAll(jsonDecode(jsonEncode(source.settings)) as Map<String, dynamic>);
+  return copy;
+}
+
+/// The tables the model's proposals are kept in: facts (memories,
+/// relationships, world facts), places and NPC states. Not the turns,
+/// snapshots, journal or recap, which also hold the player's own words.
+const _factTables = ['campaign_facts', 'locations', 'npc_states'];
+
+/// Whether the campaign kept any of [detail]'s keywords as a fact, a place
+/// or an NPC's state.
+bool _kept(MemoryDatabase database, _Detail detail) {
+  final text = [
+    for (final table in _factTables) jsonEncode(database.tables[table] ?? {}),
+  ].join('\n');
+  return _firstWord(text, detail.keywords) != null;
+}
+
+/// The nearest heading above [offset] in [content]: a `[name]` line or a
+/// `Known ...:` line.
+String _section(String content, int offset) {
+  final lines = content.substring(0, offset).split('\n').reversed;
+  for (final line in lines) {
+    final trimmed = line.trim();
+    if (RegExp(r'^\[[^\]]+\]$').hasMatch(trimmed) ||
+        (trimmed.startsWith('Known ') && trimmed.endsWith(':'))) {
+      return trimmed;
+    }
+  }
+  return '-';
+}
+
+String _messageText(Object? message) {
+  if (message is! Map) return '';
+  final content = message['content'];
+  return content is String ? content : jsonEncode(content);
+}
+
+/// The lines of [messages] (trimmed, not empty): of the opening's request,
+/// they are the fixed instructions, such as the rules, that hold a keyword
+/// like "dice" in every prompt.
+Set<String> _linesOf(List<Object?> messages) => {
+      for (final message in messages)
+        for (final line in _messageText(message).split('\n'))
+          if (line.trim().isNotEmpty) line.trim(),
+    };
+
+/// Where a keyword of [detail] is in [messages], the player's action (the
+/// last message) left out, and lines in [fixed] (the opening's) skipped.
+_Found? _findInPrompt(
+    List<Object?> messages, _Detail detail, Set<String> fixed) {
+  for (var index = 0; index < messages.length - 1; index++) {
+    final message = messages[index];
+    final text = _messageText(message);
+    for (final keyword in detail.keywords) {
+      final pattern =
+          RegExp('\\b${RegExp.escape(keyword)}\\b', caseSensitive: false);
+      for (final match in pattern.allMatches(text)) {
+        final start = text.lastIndexOf('\n', match.start) + 1;
+        final end = text.indexOf('\n', match.end);
+        final line = text.substring(start, end < 0 ? text.length : end).trim();
+        if (fixed.contains(line)) continue;
+        return _Found(keyword, index, '${(message as Map)['role']}',
+            _section(text, match.start));
+      }
+    }
+  }
+  return null;
+}
+
+String _safeName(String text) =>
+    text.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
+
+String _cell(String text) =>
+    text.replaceAll('|', '\\|').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+String _two(int value) => value.toString().padLeft(2, '0');
+
+void main() {
+  test('pre-flight: only the planting turns name a keyword', () {
+    expect(_plantingInputs, hasLength(5));
+    expect(_ordinaryInputs, hasLength(_turnsBeforeQuestions - 5));
+    expect(_details, hasLength(6));
+    final keywords = [for (final detail in _details) ...detail.keywords];
+    for (final input in [
+      ..._ordinaryInputs,
+      for (final detail in _details) detail.question,
+    ]) {
+      expect(_firstWord(input, keywords), isNull, reason: input);
+    }
+    for (final detail in _details) {
+      expect(
+          _firstWord(
+              _plantingInputs[detail.plantedTurn - 1], [detail.keywords.first]),
+          isNotNull,
+          reason: '${detail.id} must be planted in turn ${detail.plantedTurn}');
+    }
+  });
+
+  test('recall playtest with a real model', () async {
+    final settings = _Settings(Platform.environment);
+    if (settings.key.isEmpty) {
+      markTestSkipped('Set AZERPG_PLAYTEST_KEY to run the recall playtest '
+          '(it costs credits; see the top of this file).');
+      return;
+    }
+    final provider = await _provider(settings);
+    final branch = await _git(['branch', '--show-current']);
+    final commit = await _git(['rev-parse', '--short', 'HEAD']);
+    final label = settings.label.isNotEmpty
+        ? settings.label
+        : branch.isNotEmpty
+            ? branch
+            : 'detached-$commit';
+    await _printEstimate(settings, provider, label);
+    if (!settings.confirmed) {
+      markTestSkipped(
+          'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run');
+      return;
+    }
+
+    final started = DateTime.now();
+    final database = MemoryDatabase();
+    for (final character in _characters) {
+      await database.put('characters', character['id'] as String,
+          Map<String, dynamic>.of(character));
+    }
+    await database.put(
+        'campaigns', _campaignId, Map<String, dynamic>.of(_campaign));
+    final recorder = _Recorder(http.Client());
+    final client = InferenceClient(
+      provider: provider,
+      readKey: () async => settings.key,
+      httpClient: recorder,
+      model: settings.model,
+      temperature: defaultTemperature,
+      maxOutputTokens: defaultMaxOutputTokens,
+    );
+    final usage = _Usage();
+
+    Future<String> play(MemoryDatabase database, String input, String turnId,
+        {bool opening = false}) async {
+      final turns = DirectTurnProvider(
+          store: LocalTurnStore(database, recapLabel: 'Recap'),
+          openRouter: client);
+      for (var attempt = 1;; attempt++) {
+        final narration = StringBuffer();
+        try {
+          await for (final event in turns.stream(TurnTrace(turnId),
+              campaignId: _campaignId,
+              playerInput: input,
+              turnId: turnId,
+              opening: opening)) {
+            if (event is TurnNarration) {
+              narration.write(event.text);
+            } else if (event is TurnUsage) {
+              usage.promptTokens += event.promptTokens;
+              usage.completionTokens += event.completionTokens;
+              if (event.cost case final cost?) {
+                usage.cost += cost;
+                usage.priced++;
+              }
+            }
+          }
+          return narration.toString();
+        } on TurnStreamException catch (error) {
+          final message = settings.key.length > 3
+              ? error.message.replaceAll(settings.key, '<key>')
+              : error.message;
+          if (attempt >= 2) throw _Stopped(turnId, message);
+          usage.retried++;
+          print('  $turnId failed ($message); retrying in '
+              '${_retryDelay.inSeconds} s');
+          await Future<void>.delayed(_retryDelay);
+        }
+      }
+    }
+
+    final results = <_Result>[];
+    var turnsPlayed = 0;
+    _Stopped? stopped;
+    try {
+      await play(database, '', 'recall-t00', opening: true);
+      print('  opening played');
+      final inputs = [..._plantingInputs, ..._ordinaryInputs];
+      for (final (index, input) in inputs.indexed) {
+        final number = index + 1;
+        final before = (usage.promptTokens, usage.completionTokens);
+        await play(database, input, 'recall-t${_two(number)}');
+        turnsPlayed = number;
+        print('  turn $number: ${usage.promptTokens - before.$1} prompt, '
+            '${usage.completionTokens - before.$2} completion tokens');
+      }
+      for (final detail in _details) {
+        results.add(_Result(detail, kept: _kept(database, detail)));
+      }
+      final fixed = recorder.requests.isEmpty
+          ? <String>{}
+          : _linesOf(recorder.requests.first);
+      for (final result in results) {
+        final copy = _copyOf(database);
+        final sent = recorder.requests.length;
+        result.narration = await play(
+            copy, result.detail.question, 'recall-t39-${result.detail.id}');
+        result.asked = true;
+        if (recorder.requests.length > sent) {
+          result.inPrompt =
+              _findInPrompt(recorder.requests.last, result.detail, fixed);
+        }
+        result.recalled = _firstWord(result.narration, result.detail.keywords);
+        print('  question ${result.detail.id}: ${result.verdict}');
+      }
+    } on _Stopped catch (error) {
+      stopped = error;
+      print('  stopped at ${error.turn}: ${error.message}');
+      if (results.isEmpty) {
+        for (final detail in _details) {
+          results.add(_Result(detail, kept: _kept(database, detail)));
+        }
+      }
+    } finally {
+      recorder.close();
+    }
+
+    // The report.
+    final date = '${started.year}-${_two(started.month)}-${_two(started.day)}';
+    final time = '${_two(started.hour)}:${_two(started.minute)}';
+    final folder = Directory(settings.out);
+    await folder.create(recursive: true);
+    final base =
+        '$date-recall-${_safeName(label)}-${_safeName(settings.model)}';
+    var file = File('${folder.path}/$base.md');
+    for (var suffix = 2; await file.exists(); suffix++) {
+      file = File('${folder.path}/$base-$suffix.md');
+    }
+    final asked = results.where((result) => result.asked).length;
+    final report = StringBuffer()
+      ..writeln('# Recall playtest: $label, ${settings.model}')
+      ..writeln()
+      ..writeln('| Field | Value |')
+      ..writeln('|---|---|')
+      ..writeln('| Date | $date $time |')
+      ..writeln('| Label | ${_cell(label)} |')
+      ..writeln('| Branch | ${branch.isEmpty ? '(detached)' : branch} |')
+      ..writeln('| Commit | ${commit.isEmpty ? 'unknown' : commit} |')
+      ..writeln('| Provider | ${provider.name} (${provider.id})'
+          '${settings.baseUrl.isEmpty ? '' : ', base URL overridden'} |')
+      ..writeln('| Model | ${settings.model} |')
+      ..writeln('| Temperature | $defaultTemperature |')
+      ..writeln('| Max output | $defaultMaxOutputTokens |')
+      ..writeln('| Turns played | opening and $turnsPlayed of '
+          '$_turnsBeforeQuestions, $asked of ${_details.length} questions |')
+      ..writeln('| Status | ${stopped == null ? 'complete' : 'incomplete'} |');
+    if (stopped != null) {
+      report
+        ..writeln()
+        ..writeln('Stopped at `${stopped.turn}` after a retry: '
+            '${_cell(stopped.message)}');
+    }
+    report
+      ..writeln()
+      ..writeln('## Details')
+      ..writeln()
+      ..writeln('| Detail | Planted | Question | Kept as a fact | In prompt '
+          '| Recalled | Verdict |')
+      ..writeln('|---|---|---|---|---|---|---|');
+    for (final result in results) {
+      final found = result.inPrompt;
+      final inPrompt = !result.asked
+          ? '-'
+          : found == null
+              ? 'no'
+              : 'yes: "${found.keyword}", message ${found.message} '
+                  '(${found.role}), ${_cell(found.section)}';
+      final recalled = !result.asked
+          ? '-'
+          : result.recalled == null
+              ? 'no'
+              : 'yes: "${result.recalled}"';
+      report.writeln(
+          '| ${result.detail.id} | turn ${result.detail.plantedTurn} '
+          '| ${_cell(result.detail.question)} | ${result.kept ? 'yes' : 'no'} '
+          '| $inPrompt | $recalled | ${result.verdict} |');
+    }
+    final requests = recorder.requests.length;
+    report
+      ..writeln()
+      ..writeln('## Totals')
+      ..writeln()
+      ..writeln('- Requests: $requests'
+          '${usage.retried > 0 ? ' (${usage.retried} failed and were sent again)' : ''}')
+      ..writeln('- Prompt tokens: ${usage.promptTokens}')
+      ..writeln('- Completion tokens: ${usage.completionTokens}')
+      ..writeln(usage.priced == requests && requests > 0
+          ? '- Cost: \$${usage.cost.toStringAsFixed(4)}'
+          : '- Cost: tokens only: ${requests - usage.priced} of $requests '
+              'requests reported no cost'
+              '${usage.priced > 0 ? ' (the rest: \$${usage.cost.toStringAsFixed(4)})' : ''}')
+      ..writeln()
+      ..writeln('Verdicts: `recalled` (in the prompt and in the answer), '
+          '`model miss` (in the prompt, not in the answer: the model), '
+          '`context miss` (not in the prompt: context selection), '
+          '`recalled without the prompt`. "In prompt" skips the player\'s '
+          'action and any line already in the opening\'s prompt (fixed '
+          'instructions); "kept as a fact" looks at the facts, places and '
+          'NPC states only.')
+      ..writeln()
+      ..writeln('## Answers')
+      ..writeln();
+    for (final result in results.where((result) => result.asked)) {
+      final narration = result.narration.replaceAll(RegExp(r'\s+'), ' ').trim();
+      report
+        ..writeln('### ${result.detail.id}')
+        ..writeln()
+        ..writeln(
+            '> ${narration.length > 400 ? '${narration.substring(0, 400)}...' : narration}')
+        ..writeln();
+    }
+    await file.writeAsString(report.toString());
+    print('Report: ${file.absolute.path}');
+    expect(stopped, isNull,
+        reason: 'The run stopped early; the report is marked incomplete.');
+  }, timeout: const Timeout(Duration(hours: 2)));
+}

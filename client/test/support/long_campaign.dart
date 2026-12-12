@@ -15,7 +15,8 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 /// same next prompt. No model is called.
 ///
 /// Later issues of epic #476 extend the script as data: a lorebook card in
-/// `characters` (#474), scripted summary replies (#475). The turn IDs are
+/// `characters` (#474), scripted summary replies (#475), recall questions
+/// (#488). The turn IDs are
 /// [turnId], and the clock and IDs come from [FixtureEnv].
 class LongCampaign {
   LongCampaign._(this.script)
@@ -24,6 +25,10 @@ class LongCampaign {
         probes = [
           for (final probe in script['probes'] as List)
             Probe.fromJson(probe as Map<String, dynamic>),
+        ],
+        recall = [
+          for (final question in script['recall'] as List? ?? const [])
+            RecallQuestion.fromJson(question as Map<String, dynamic>),
         ];
 
   /// The fixture's folder, from `client/` where the tests run.
@@ -46,6 +51,9 @@ class LongCampaign {
 
   /// The early items whose place in the next prompt is measured.
   final List<Probe> probes;
+
+  /// Late questions about early details, each asked as its own next action.
+  final List<RecallQuestion> recall;
 
   /// The scripted turns, played as turns 1 to [turns].length.
   List<Map<String, dynamic>> get turns =>
@@ -122,8 +130,10 @@ class LongCampaign {
 
   /// The prompt the turn after the script would send, with [nextAction],
   /// built as a direct turn builds it, from what [playInto] saved in
-  /// [database].
-  Future<DeviceTurnPrompt> nextPrompt(LocalDatabaseApi database) async {
+  /// [database]; with [action] in place of [nextAction], for a recall
+  /// question (#488).
+  Future<DeviceTurnPrompt> nextPrompt(LocalDatabaseApi database,
+      {String? action}) async {
     final engine = _replays[database];
     if (engine == null) {
       throw StateError('Play the long campaign into this database first.');
@@ -133,7 +143,7 @@ class LongCampaign {
     return engine.prompt(
       campaign: await engine.loadCampaign(id, trace),
       existing: await store.listTurns(id),
-      playerInput: nextAction,
+      playerInput: action ?? nextAction,
       sx5Instructions: Sx5Framework.builtIn.instructions,
       defaults: const ModelOverrides(
         model: defaultModel,
@@ -165,6 +175,25 @@ class Probe {
 
   /// A short piece of its stored text, copied exactly.
   final String needle;
+}
+
+/// A late question about an early detail (#488): asked as its own turn-41
+/// action, it should find [probe]'s needle in the prompt.
+class RecallQuestion {
+  RecallQuestion.fromJson(Map<String, dynamic> json)
+      : probe = json['probe'] as String,
+        question = json['question'] as String,
+        keywords = (json['keywords'] as List).cast<String>();
+
+  /// The probe whose needle answers it.
+  final String probe;
+
+  /// The player's action that asks it.
+  final String question;
+
+  /// Words a model's answer should contain; the real-model playtest scores
+  /// with these (`client/tool/playtest/`).
+  final List<String> keywords;
 }
 
 /// A clock that moves on one minute each time it is read, from
