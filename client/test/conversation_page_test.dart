@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/conversation/conversation_cache.dart';
+import 'package:azerpg_client/services/conversation/conversation_controller.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/current_scene.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,11 +36,57 @@ class _ControlledProvider extends FakeTurnProvider {
       controller.stream.map(TurnNarration.new);
 }
 
-/// Every turn fails at once.
+/// Every turn fails at once. Set [loadFails] to make loading turns fail.
 class _FailingProvider extends FakeTurnProvider {
+  /// The input each turn was played with, in order.
+  final inputs = <String>[];
+  bool loadFails = false;
+
+  @override
+  Future<List<TurnRecord>> loadTurns(String campaignId) async {
+    if (loadFails) throw const TurnStreamException('offline');
+    return turns;
+  }
+
   @override
   Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    inputs.add(playerInput);
     throw const TurnStreamException('The turn stream disconnected');
+  }
+}
+
+/// Every turn plays a partial reply, then stays open without ending.
+///
+/// A cancelled turn ends only when its stream does: in direct mode, when
+/// the next part of the reply arrives or the client's idle timeout ends it.
+/// [streams] holds each turn's stream so a test can end it that way.
+class _HangingProvider extends FakeTurnProvider {
+  final streams = <StreamController<TurnEvent>>[];
+
+  @override
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    final source = StreamController<TurnEvent>();
+    streams.add(source);
+    yield const TurnEvent.narration('partial');
+    yield* source.stream;
+  }
+}
+
+/// Plays a partial reply, then waits for [gate] before saving the turn, as
+/// a direct-mode turn saves after its reply (#509).
+class _GatedProvider extends FakeTurnProvider {
+  final gate = Completer<void>();
+
+  @override
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    yield const TurnEvent.narration('partial');
+    await gate.future;
+    turns = [
+      ...turns,
+      TurnRecord(
+          id: turnId!, playerInput: playerInput, narration: 'Saved narration'),
+    ];
+    yield const TurnEvent.narration(' more');
   }
 }
 
@@ -208,11 +257,12 @@ void main() {
   });
 
   testWidgets('shows disconnected state and allows dismissal', (tester) async {
+    final provider = _FailingProvider();
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
         cache: SecureStorageCacheStore(MemoryStorage()),
-        streamClient: _FailingProvider().client,
+        streamClient: provider.client,
       ),
     ));
     await tester.pumpAndSettle();
@@ -225,6 +275,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('The turn stream disconnected (Request '),
         findsNothing);
+    // The action box is back, holding the action (#509).
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.enabled, true);
+    expect(field.controller!.text, 'wait');
+    expect(
+        field.controller!.selection, const TextSelection.collapsed(offset: 4));
+
+    // Sending it plays a new turn; the dropped one is not played again.
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(provider.turnIds, hasLength(2));
+    expect(provider.turnIds[1], isNot(provider.turnIds[0]));
+    expect(provider.inputs, ['wait', 'wait']);
   });
   testWidgets('retry keeps the turn id and discards interrupted narration',
       (tester) async {
@@ -491,6 +554,292 @@ void main() {
 
       expect(find.byKey(const Key('current-place')), findsOneWidget);
       expect(find.byKey(const Key('current-scene')), findsOneWidget);
+    });
+  });
+
+  group('Dismiss on a failed turn (#509)', () {
+    Future<void> settlePage(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openPage(WidgetTester tester, FakeTurnProvider provider,
+        {MemoryStorage? storage, bool playOpening = false}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(storage ?? MemoryStorage()),
+          streamClient: provider.client,
+          playOpening: playOpening,
+        ),
+      ));
+      await settlePage(tester);
+    }
+
+    Future<void> sendAction(WidgetTester tester, String action) async {
+      await tester.enterText(find.byType(TextField), action);
+      await tester.tap(find.byTooltip('Send'));
+      await settlePage(tester);
+    }
+
+    Future<void> dismiss(WidgetTester tester) async {
+      await tester.tap(find.text('Dismiss'));
+      await settlePage(tester);
+    }
+
+    TextField field(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField));
+
+    testWidgets('an edited action is sent as edited', (tester) async {
+      final provider = _FailingProvider();
+      await openPage(tester, provider);
+      await sendAction(tester, 'wait');
+      await dismiss(tester);
+      expect(field(tester).controller!.text, 'wait');
+
+      await sendAction(tester, 'wait longer');
+      expect(provider.inputs, ['wait', 'wait longer']);
+      expect(provider.turnIds[1], isNot(provider.turnIds[0]));
+    });
+
+    testWidgets('a turn saved before it failed is shown, not put back',
+        (tester) async {
+      final provider = _RestartProvider();
+      await openPage(tester, provider);
+      await sendAction(tester, 'look');
+      expect(find.textContaining('disconnected'), findsOneWidget);
+
+      await dismiss(tester);
+      expect(find.text('Recovered after restart'), findsOneWidget);
+      expect(field(tester).enabled, true);
+      expect(field(tester).controller!.text, isEmpty);
+      expect(provider.turnIds, hasLength(1));
+    });
+
+    testWidgets('nothing is pending after a restart', (tester) async {
+      final storage = MemoryStorage();
+      final provider = _FailingProvider();
+      await openPage(tester, provider, storage: storage);
+      await sendAction(tester, 'wait');
+      await dismiss(tester);
+
+      final pending = jsonDecode(storage.values['campaign_pending_campaign']!)
+          as Map<String, dynamic>;
+      expect(pending['turnId'], isNull);
+      final history = jsonDecode(storage.values['campaign_history_campaign']!)
+          as Map<String, dynamic>;
+      expect(history['pendingTurnId'], isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await openPage(tester, provider, storage: storage);
+      expect(find.textContaining('interrupted'), findsNothing);
+      expect(field(tester).enabled, true);
+    });
+
+    testWidgets('a cancelled turn gives the action back', (tester) async {
+      final provider = _HangingProvider();
+      await openPage(tester, provider);
+      await tester.enterText(find.byType(TextField), 'look');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text('Cancel'));
+      await settlePage(tester);
+      expect(find.text('Status: cancelled'), findsOneWidget);
+
+      // Dismiss waits for the stopped turn to end before checking whether
+      // it was saved.
+      await dismiss(tester);
+      expect(find.textContaining('Turn cancelled'), findsNothing);
+      expect(field(tester).enabled, false);
+      await provider.streams.single.close();
+      await settlePage(tester);
+
+      expect(field(tester).enabled, true);
+      expect(field(tester).controller!.text, 'look');
+      expect(provider.turnIds, hasLength(1));
+    });
+
+    testWidgets('text already in the field is kept', (tester) async {
+      final provider = _FailingProvider();
+      await openPage(tester, provider);
+      await sendAction(tester, 'wait');
+      field(tester).controller!.text = 'my draft';
+      await tester.pump();
+
+      await dismiss(tester);
+      expect(field(tester).enabled, true);
+      expect(field(tester).controller!.text, 'my draft');
+    });
+
+    testWidgets('a failed opening is dropped and puts nothing in the field',
+        (tester) async {
+      final provider = _FailingProvider();
+      await openPage(tester, provider, playOpening: true);
+      expect(provider.openings, [true]);
+      expect(find.textContaining('disconnected'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'my draft');
+      await tester.pump();
+
+      await dismiss(tester);
+      expect(field(tester).enabled, true);
+      expect(field(tester).controller!.text, 'my draft');
+      // The opening is not played again.
+      expect(provider.turnIds, hasLength(1));
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('offline, it only hides the message', (tester) async {
+      final storage = MemoryStorage();
+      storage.values['campaign_history_campaign'] = jsonEncode({
+        'messages': [
+          {'text': 'Saved turn', 'player': false}
+        ],
+        'recap': '',
+        'pendingTurnId': 'pending-turn',
+        'pendingInput': 'look',
+      });
+      final provider = RecoveryProvider(offline: true);
+      await openPage(tester, provider, storage: storage);
+      expect(find.textContaining('Showing saved history'), findsOneWidget);
+      expect(field(tester).enabled, false);
+
+      await dismiss(tester);
+      expect(find.textContaining('Showing saved history'), findsNothing);
+      expect(field(tester).enabled, false);
+      expect(field(tester).controller!.text, isEmpty);
+      expect(provider.turnIds, isEmpty);
+    });
+
+    group('the controller', () {
+      ConversationController controller(FakeTurnProvider provider) {
+        final conversation = ConversationController(
+          campaignId: 'campaign',
+          streamClient: provider.client,
+          cache: ConversationCache(
+              SecureStorageCacheStore(MemoryStorage()), 'campaign'),
+        );
+        addTearDown(conversation.dispose);
+        return conversation;
+      }
+
+      /// Waits until [conversation] has no turn playing.
+      Future<void> settle(ConversationController conversation) async {
+        for (var i = 0; i < 1000 && conversation.busy; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        await pumpEventQueue();
+      }
+
+      test('returns the action of an unsaved failed turn and allows sending',
+          () async {
+        final conversation = controller(_FailingProvider());
+        await conversation.reload();
+        expect(conversation.send('look'), true);
+        await settle(conversation);
+        expect(conversation.status, TurnStatus.failed);
+        expect(conversation.canSend, false);
+
+        expect(await conversation.dismissError(), 'look');
+        expect(conversation.canSend, true);
+        expect(conversation.canRetry, false);
+        expect(conversation.status, TurnStatus.ready);
+        expect(conversation.errorMessage, isNull);
+      });
+
+      test('returns null and shows a turn that was saved', () async {
+        final conversation = controller(_RestartProvider());
+        await conversation.reload();
+        conversation.send('look');
+        await settle(conversation);
+
+        expect(await conversation.dismissError(), isNull);
+        expect(conversation.messages.map((m) => m.text),
+            contains('Recovered after restart'));
+        expect(conversation.canSend, true);
+      });
+
+      test('waits for a cancelled turn to finish saving', () async {
+        final provider = _GatedProvider();
+        final conversation = controller(provider);
+        await conversation.reload();
+        conversation.send('look');
+        for (var i = 0;
+            i < 1000 && conversation.status != TurnStatus.streaming;
+            i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(conversation.status, TurnStatus.streaming);
+
+        unawaited(conversation.cancel());
+        var done = false;
+        final dismissing =
+            conversation.dismissError().whenComplete(() => done = true);
+        await pumpEventQueue();
+        expect(done, false);
+
+        provider.gate.complete();
+        expect(await dismissing, isNull);
+        expect(conversation.messages.map((m) => m.text),
+            contains('Saved narration'));
+        expect(conversation.canSend, true);
+        expect(provider.turnIds, hasLength(1));
+      });
+
+      test('a cancelled turn ended by the idle timeout gives the action back',
+          () async {
+        final provider = _HangingProvider();
+        final conversation = controller(provider);
+        await conversation.reload();
+        conversation.send('look');
+        for (var i = 0;
+            i < 1000 && conversation.status != TurnStatus.streaming;
+            i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(conversation.status, TurnStatus.streaming);
+
+        // The stopped turn ends with the timeout's error.
+        unawaited(conversation.cancel().catchError((Object _) {}));
+        final dismissing = conversation.dismissError();
+        await pumpEventQueue();
+        provider.streams.single.addError(TimeoutException('idle timeout'));
+
+        expect(await dismissing, 'look');
+        expect(conversation.canSend, true);
+        expect(provider.turnIds, hasLength(1));
+      });
+
+      test('keeps the turn when the history cannot be loaded', () async {
+        final provider = _FailingProvider();
+        final conversation = controller(provider);
+        await conversation.reload();
+        conversation.send('look');
+        await settle(conversation);
+        provider.loadFails = true;
+
+        expect(await conversation.dismissError(), isNull);
+        expect(conversation.status, TurnStatus.offline);
+        expect(conversation.canSend, false);
+        expect(conversation.canRetry, true);
+      });
+
+      test('drops a failed opening and returns null', () async {
+        final provider = _FailingProvider();
+        final conversation = controller(provider);
+        await conversation.reload();
+        expect(conversation.startOpening(), true);
+        await settle(conversation);
+        expect(conversation.status, TurnStatus.failed);
+
+        expect(await conversation.dismissError(), isNull);
+        expect(conversation.canSend, true);
+        expect(conversation.canRetry, false);
+        expect(provider.turnIds, hasLength(1));
+      });
     });
   });
 }
