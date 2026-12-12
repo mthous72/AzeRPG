@@ -67,6 +67,11 @@ class LocalDatabase implements LocalDatabaseApi {
             // Version 6 adds places, empty. No existing row changes.
             await _createEngineTables(db);
           }
+          if (oldVersion < 7) {
+            // Version 7 adds story summaries (#475), empty. No existing row
+            // changes.
+            await _createEngineTables(db);
+          }
         }, onDowngrade: (db, storedVersion, _) {
           // A newer build wrote this database. Opening it would lower its
           // version and let this build save rows without the fields it does
@@ -94,8 +99,9 @@ class LocalDatabase implements LocalDatabaseApi {
 
   /// The schema version. 2 added snapshots; 3 added recaps; 4 added the
   /// engine's state: outlines, NPC state, mechanical state and the journal;
-  /// 5 added campaign facts; 6 added places (`locations`).
-  static const schemaVersion = 6;
+  /// 5 added campaign facts; 6 added places (`locations`); 7 added story
+  /// summaries (`story_summaries`).
+  static const schemaVersion = 7;
 
   /// The tables a campaign's rows are deleted from when it is replaced
   /// or deleted.
@@ -482,6 +488,12 @@ class LocalDatabase implements LocalDatabaseApi {
       // The recap described the removed turns.
       await txn
           .delete('recaps', where: 'campaign_id = ?', whereArgs: [campaignId]);
+      // A summary that covers removed turns is dropped; an earlier one is
+      // kept.
+      await txn.delete(EngineTables.storySummaries,
+          where: "campaign_id = ? AND "
+              "json_extract(payload, '\$.through_sequence') > ?",
+          whereArgs: [campaignId, sequence]);
       await txn.delete(EngineTables.journalEntries,
           where: "campaign_id = ? AND json_extract(payload, '\$.turn_id') "
               'NOT IN (SELECT id FROM turns WHERE campaign_id = ?)',

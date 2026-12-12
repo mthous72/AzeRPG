@@ -113,7 +113,7 @@ class CampaignPorter {
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 6;
+  static const databaseSchema = 7;
 
   /// A bundle of the campaigns with [campaignIds], in that order, with their
   /// characters, turns, snapshots, recaps and engine state and the default
@@ -215,6 +215,7 @@ class CampaignPorter {
           EngineTables.journalEntries, (a, b) => byKey('created_at', a, b)),
       campaignFacts: await rows(EngineTables.campaignFacts, _compareIds),
       locations: await rows(EngineTables.locations, _compareIds),
+      storySummaries: await rows(EngineTables.storySummaries, _compareIds),
     );
   }
 
@@ -370,6 +371,9 @@ class CampaignPorter {
         (EngineTables.journalEntries, engineState.journalEntries),
         (EngineTables.campaignFacts, engineState.campaignFacts),
         (EngineTables.locations, engineState.locations),
+        // A merge whose file has no story summary keeps the device's, which
+        // still covers turns both have.
+        (EngineTables.storySummaries, engineState.storySummaries),
       ]) {
         for (final row in engineRows) {
           final payload = renamed(row);

@@ -90,7 +90,11 @@ six details planted in turns 1-5 (a minor character's name, a promise, a passwor
 NPC's secret, where a key was hidden) when asked about them 33-37 turns later, and whether each
 answer was in the prompt sent. It plays an opening, 5 planting turns and 33 ordinary turns through
 the real `DirectTurnProvider`, then asks each question on its own copy of the campaign: 45
-requests. It costs credits, so it lives outside `client/test/`: `flutter test`, `tools/check.ps1`
+turn requests, and the story summary requests (#475) the provider makes after due turns (three
+with a model that writes them: through turns 9, 19 and 29). The playtest waits for each summary
+before the next turn, and its report lists the summary requests, their tokens and cost apart in
+**Totals** (they are also in the totals above them). Each question's "in prompt" check reads the
+question's own turn request, not a summary request sent after it. It costs credits, so it lives outside `client/test/`: `flutter test`, `tools/check.ps1`
 and the pre-push hook never run it. It runs only by explicit path, and skips without a key.
 
 | Variable | Meaning | Default |
@@ -137,7 +141,12 @@ A free dry run checks the whole flow against the fake server: start
 `python tools/fake_openrouter.py --port 8765`, then set `AZERPG_PLAYTEST_KEY=sk-smoke-ok-dry`,
 `AZERPG_PLAYTEST_BASE_URL=http://127.0.0.1:8765/api/v1`, `AZERPG_PLAYTEST_CONFIRM=yes` and an
 `AZERPG_PLAYTEST_OUT` outside `thoughts/`. Its fixed reply recalls nothing, and it reports no
-usage, so the report shows tokens only.
+usage, so the report shows tokens only. Its reply to a story summary request is the turn's JSON,
+which holds no summary, so nothing is saved and the summary is asked for again after every later
+turn: a dry run sends many more summary requests than a real one.
+
+The file reads the provider's story summary members dynamically, so the same file still compiles
+and runs at the fork point `e03036e`, whose provider has none: there it makes no summary requests.
 
 Each run writes `YYYY-MM-DD-recall-<label>-<model>.md` to the report folder: the run's settings
 and commit, one row per detail and the totals. It never holds request bodies, headers or the key.

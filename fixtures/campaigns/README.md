@@ -20,8 +20,8 @@ The replay fails, naming the turn, if the engine refuses any proposal in the scr
 
 | File | Written by | Holds |
 |------|------------|-------|
-| `script.json` | hand | The characters, the campaign row, the opening and 40 turns (player input and the model's reply), the next action, the probes and the recall questions |
-| `baseline.json` | the test | Where each probe is in the next prompt, the tokens per layer, per message and in total, and each recall question's result |
+| `script.json` | hand | The characters, the campaign row, the opening and 40 turns (player input and the model's reply), the next action, the probes, the recall questions and the scripted story summary replies |
+| `baseline.json` | the test | Where each probe is in the next prompt, the tokens per layer, per message and in total, each recall question's result and the story summary requests |
 | `next-prompt.txt` | the test | The exact next prompt, as `TurnPrompt.text` renders it |
 | `long-campaign.azerpg.json` | the test | The replayed campaign as an importable bundle, for checks in the app |
 
@@ -48,6 +48,22 @@ Each entry's `keywords` are the words the real-model recall playtest (`client/to
 
 The #488 change appended one sentence and one proposal to turns 1, 2, 4 and 5 (nothing reworded) and left the next action's prompt unchanged: `next-prompt.txt` and every existing entry of `baseline.json` stayed the same.
 
+### Story summaries (#475)
+
+A direct campaign's story summary is written by the story model after a turn is saved, once 10 or more turns older than the latest 8 are not covered by one. The replay runs the same `StorySummarizer` after every saved turn (the opening included), and answers each request it sends with a scripted reply from the top-level `story_summaries` list of `script.json`, keyed by `through_turn`, the last turn the request covers. No model is called. The schedule is:
+
+| Sent after turn | Covers | Reply |
+|-----------------|--------|-------|
+| 17 | turns 0-9 | `through_turn` 9 |
+| 27 | turns 10-19, with the summary through 9 | `through_turn` 19 (wrapped in a code fence, to exercise the reader) |
+| 37 | turns 20-29, with the summary through 19 | `through_turn` 29 |
+
+The replay fails when a due request has no scripted reply, when a reply is not saved, or when a scripted reply is never asked for. The next prompt's `Story so far` then starts with the summary through turn 29, followed by the narration of turns 30-32, which no summary covers yet.
+
+The replies were written by hand as a good summarizer following the request's instructions would write them: third person, past tense, at most 400 words, from the turns each request sends and the previous reply. They are not written from the probe list: they copy no needle and do not force every planted detail in, and they never mention the hidden Drowned Chapel (it is never in narration). Keep to this when changing them. Because their author knew the probes, they are not an unbiased measure; the real-model recall playtest is.
+
+`baseline.json` records each request under `story_summaries` (the turn it was sent after, the last turn it covers, how many turns it covers anew, its estimated request tokens and the saved summary's tokens), and each recall question gains `story_so_far_keywords`: the question's keywords found, as whole words, in that prompt's `Story so far` layer. Probes still match their needle exactly, which a summary's own words cannot do; the keywords show a paraphrase reaching the prompt.
+
 ### Rewriting the baseline
 
 When a change to the engine changes the prompt on purpose, rewrite the three generated files from `client/`:
@@ -73,6 +89,6 @@ Every PR in epic #476 rewrites the baseline. Its description records the probe t
 
 ### Growing the script
 
-Later issues of the epic extend the script as data, for example a lorebook card in `characters` (#474) or scripted summary replies (#475). The loader, `client/test/support/long_campaign.dart`, exposes the turn IDs and the fixed clock and IDs (`FixtureEnv`) so new steps fit the replay. Recall questions are added the same way as probes: append to `recall`, naming a probe.
+Later issues of the epic extend the script as data, for example a lorebook card in `characters` (#474) or the scripted story summary replies (#475, see above). A change that moves the summary schedule needs a reply for each new `through_turn`. The loader, `client/test/support/long_campaign.dart`, exposes the turn IDs and the fixed clock and IDs (`FixtureEnv`) so new steps fit the replay. Recall questions are added the same way as probes: append to `recall`, naming a probe.
 
 Do not change existing turns or probes casually: the probes measure those turns, and a change to them hides the effect of the PR that made it. Add turns or probes instead, and say why in the PR.

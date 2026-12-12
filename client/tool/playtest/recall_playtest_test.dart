@@ -39,11 +39,21 @@
 // AZERPG_PLAYTEST_BASE_URL=http://127.0.0.1:8765/api/v1, CONFIRM=yes and an
 // OUT folder outside thoughts/.
 //
+// The run includes the story summary (#475): after a turn is saved, the
+// provider asks the same model for a summary of the older turns when one is
+// due (through turns 9, 19 and 29 in this run). The playtest waits for each
+// before the next turn, so the run is deterministic though the app does not
+// wait, and reports the summary requests and their cost apart in Totals. A
+// dry run against the fake server gets turn JSON for the summary requests,
+// which holds no summary: nothing is saved and the request is sent again
+// after each later turn.
+//
 // The file is self-contained, so it also runs when copied into a worktree
 // at the epic's fork point (e03036e) for comparison: see
 // docs/operations/testing-strategy.md, "Recall playtest". The questions and
 // keywords match the long fixture's `recall` list
 // (fixtures/campaigns/long-campaign/script.json); change both together.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -215,11 +225,19 @@ const _details = [
 
 const _turnsBeforeQuestions = 38;
 
-/// One opening, 38 turns and one request per question.
-final _requestCount = 1 + _turnsBeforeQuestions + _details.length;
+/// The story summary requests (#475) a run makes: through turns 9, 19 and
+/// 29.
+const _summaryRequests = 3;
+
+/// One opening, 38 turns, one request per question and the story
+/// summaries.
+final _requestCount =
+    1 + _turnsBeforeQuestions + _details.length + _summaryRequests;
 
 const _assumedPromptTokens = 4500;
 const _assumedCompletionTokens = 700;
+const _assumedSummaryPromptTokens = 4000;
+const _assumedSummaryCompletionTokens = 600;
 const _retryDelay = Duration(seconds: 10);
 
 /// The first of [words] that is in [text] as a whole word, ignoring case.
@@ -298,7 +316,67 @@ class _Usage {
 
   /// Requests that failed and were sent again.
   var retried = 0;
+
+  /// The story summary requests (#475), also counted above.
+  var summaryRequests = 0;
+  var summaryPromptTokens = 0;
+  var summaryCompletionTokens = 0;
+  var summaryCost = 0.0;
+
+  /// Adds what one request used.
+  void add(TurnUsage event) {
+    promptTokens += event.promptTokens;
+    completionTokens += event.completionTokens;
+    if (event.cost case final cost?) {
+      this.cost += cost;
+      priced++;
+    }
+  }
+
+  /// Adds what one story summary request used.
+  void addSummary(TurnUsage event) {
+    add(event);
+    summaryRequests++;
+    summaryPromptTokens += event.promptTokens;
+    summaryCompletionTokens += event.completionTokens;
+    summaryCost += event.cost ?? 0;
+    print('  story summary: ${event.promptTokens} prompt, '
+        '${event.completionTokens} completion tokens');
+  }
 }
+
+/// The story summary (#475) runs after a turn and reports its usage apart
+/// from the turn. Read dynamically: at the epic's fork point the provider
+/// has neither member, and the file must still run there.
+Future<void> _settled(Object turns) async {
+  try {
+    await ((turns as dynamic).summariesSettled() as Future<void>);
+  } on NoSuchMethodError {
+    // Before #475: no story summary.
+  }
+}
+
+/// Listens to [turns]' story summary usage, or null before #475.
+StreamSubscription<Object?>? _summaryUsage(
+    Object turns, void Function(TurnUsage) add) {
+  try {
+    return ((turns as dynamic).storySummaryUsage as Stream<Object?>)
+        .listen((event) => add((event as dynamic).usage as TurnUsage));
+  } on NoSuchMethodError {
+    return null;
+  }
+}
+
+/// Whether [messages] are a story summary request's (#475).
+bool _isSummaryRequest(List<Object?> messages) =>
+    messages.isNotEmpty &&
+    _messageText(messages.first).startsWith('You keep the story summary');
+
+/// Whether [messages] are a story turn's: the last is the player's action.
+/// A story summary request is not.
+bool _isTurnRequest(List<Object?> messages) =>
+    messages.isNotEmpty &&
+    _messageText(messages.last).startsWith('Player action:');
 
 /// Where a keyword was found in a question's prompt.
 class _Found {
@@ -364,8 +442,11 @@ Future<InferenceProvider> _provider(_Settings settings) async {
 /// model list (no key is sent).
 Future<void> _printEstimate(
     _Settings settings, InferenceProvider provider, String label) async {
-  final promptTokens = _requestCount * _assumedPromptTokens;
-  final completionTokens = _requestCount * _assumedCompletionTokens;
+  final turnRequests = _requestCount - _summaryRequests;
+  final promptTokens = turnRequests * _assumedPromptTokens +
+      _summaryRequests * _assumedSummaryPromptTokens;
+  final completionTokens = turnRequests * _assumedCompletionTokens +
+      _summaryRequests * _assumedSummaryCompletionTokens;
   String price = 'price unknown';
   if (provider.id == InferenceProvider.openRouter.id &&
       settings.baseUrl.isEmpty) {
@@ -391,8 +472,9 @@ Future<void> _printEstimate(
   }
   print('Recall playtest: provider ${provider.name} (${provider.id}), model '
       '${settings.model}, label $label');
-  print('  $_requestCount requests, about $promptTokens prompt and '
-      '$completionTokens completion tokens: $price');
+  print('  $_requestCount requests ($_summaryRequests of them story '
+      'summaries), about $promptTokens prompt and $completionTokens '
+      'completion tokens: $price');
 }
 
 Future<String> _git(List<String> args) async {
@@ -553,12 +635,22 @@ void main() {
       maxOutputTokens: defaultMaxOutputTokens,
     );
     final usage = _Usage();
+    final listening = <StreamSubscription<Object?>>[];
 
-    Future<String> play(MemoryDatabase database, String input, String turnId,
-        {bool opening = false}) async {
+    /// One provider per campaign copy, so its story summaries (#475) run
+    /// one at a time and are waited for.
+    DirectTurnProvider turnsFor(MemoryDatabase database) {
       final turns = DirectTurnProvider(
           store: LocalTurnStore(database, recapLabel: 'Recap'),
           openRouter: client);
+      if (_summaryUsage(turns, usage.addSummary) case final listener?) {
+        listening.add(listener);
+      }
+      return turns;
+    }
+
+    Future<String> play(DirectTurnProvider turns, String input, String turnId,
+        {bool opening = false}) async {
       for (var attempt = 1;; attempt++) {
         final narration = StringBuffer();
         try {
@@ -570,14 +662,11 @@ void main() {
             if (event is TurnNarration) {
               narration.write(event.text);
             } else if (event is TurnUsage) {
-              usage.promptTokens += event.promptTokens;
-              usage.completionTokens += event.completionTokens;
-              if (event.cost case final cost?) {
-                usage.cost += cost;
-                usage.priced++;
-              }
+              usage.add(event);
             }
           }
+          // The story summary the saved turn started, before the next turn.
+          await _settled(turns);
           return narration.toString();
         } on TurnStreamException catch (error) {
           final message = settings.key.length > 3
@@ -595,14 +684,15 @@ void main() {
     final results = <_Result>[];
     var turnsPlayed = 0;
     _Stopped? stopped;
+    final main = turnsFor(database);
     try {
-      await play(database, '', 'recall-t00', opening: true);
+      await play(main, '', 'recall-t00', opening: true);
       print('  opening played');
       final inputs = [..._plantingInputs, ..._ordinaryInputs];
       for (final (index, input) in inputs.indexed) {
         final number = index + 1;
         final before = (usage.promptTokens, usage.completionTokens);
-        await play(database, input, 'recall-t${_two(number)}');
+        await play(main, input, 'recall-t${_two(number)}');
         turnsPlayed = number;
         print('  turn $number: ${usage.promptTokens - before.$1} prompt, '
             '${usage.completionTokens - before.$2} completion tokens');
@@ -616,12 +706,14 @@ void main() {
       for (final result in results) {
         final copy = _copyOf(database);
         final sent = recorder.requests.length;
-        result.narration = await play(
-            copy, result.detail.question, 'recall-t39-${result.detail.id}');
+        result.narration = await play(turnsFor(copy), result.detail.question,
+            'recall-t39-${result.detail.id}');
         result.asked = true;
-        if (recorder.requests.length > sent) {
-          result.inPrompt =
-              _findInPrompt(recorder.requests.last, result.detail, fixed);
+        // The question's own request: not a story summary sent after it.
+        final asked =
+            recorder.requests.skip(sent).where(_isTurnRequest).lastOrNull;
+        if (asked != null) {
+          result.inPrompt = _findInPrompt(asked, result.detail, fixed);
         }
         result.recalled = _firstWord(result.narration, result.detail.keywords);
         print('  question ${result.detail.id}: ${result.verdict}');
@@ -635,6 +727,9 @@ void main() {
         }
       }
     } finally {
+      for (final listener in listening) {
+        await listener.cancel();
+      }
       recorder.close();
     }
 
@@ -712,6 +807,12 @@ void main() {
           : '- Cost: tokens only: ${requests - usage.priced} of $requests '
               'requests reported no cost'
               '${usage.priced > 0 ? ' (the rest: \$${usage.cost.toStringAsFixed(4)})' : ''}')
+      ..writeln('- Story summary requests: '
+          '${recorder.requests.where(_isSummaryRequest).length}, '
+          '${usage.summaryRequests} reporting usage (prompt '
+          '${usage.summaryPromptTokens}, completion '
+          '${usage.summaryCompletionTokens}, cost '
+          '\$${usage.summaryCost.toStringAsFixed(4)}); in the totals above')
       ..writeln()
       ..writeln('Verdicts: `recalled` (in the prompt and in the answer), '
           '`model miss` (in the prompt, not in the answer: the model), '

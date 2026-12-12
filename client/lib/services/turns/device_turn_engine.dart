@@ -238,10 +238,18 @@ class DeviceTurnEngine {
         }
         final model = effectiveModelSettings(campaign, defaults: defaults);
         trace.model = model.model;
+        // The story summary (#475) gives the older turns; one whose last
+        // turn is not in the history is not used.
+        final summary = await _store.engineState.storySummary(campaign.id);
         final prompt = context.turnPrompt(
           opening ? openingAction : playerInput,
           model: model,
-          history: TurnHistory.fromTurns(campaign, history, env: env),
+          history: TurnHistory.fromTurns(campaign, history,
+              env: env,
+              summary: summary == null
+                  ? null
+                  : StorySummary(summary.summary,
+                      throughTurnId: summary.throughTurnId)),
         );
         final messages = prompt.messages;
         final beat = position?.beat;
@@ -1098,6 +1106,12 @@ class DeviceTurnEngine {
             if (place.playerVisible)
               PlayName(place.name, aliases: place.aliases),
       ];
+
+  /// The turns a prompt's history reads from the stored [existing] turns,
+  /// oldest first, for the story summary (#475).
+  List<Turn> storyTurns(
+          Campaign campaign, List<Map<String, dynamic>> existing) =>
+      _history(campaign, existing);
 
   /// The stored turns the engine can read, oldest first. The campaign's
   /// opening turn, which has no player input, is read as [openingAction];

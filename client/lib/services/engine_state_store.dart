@@ -1,10 +1,24 @@
 import '../engine/engine.dart';
 import 'local_database.dart';
 
+/// A campaign's saved story summary (#475): the summary of its turns up to
+/// the one at [throughSequence], whose ID is [throughTurnId].
+class StoredStorySummary {
+  const StoredStorySummary({
+    required this.summary,
+    required this.throughSequence,
+    required this.throughTurnId,
+  });
+
+  final String summary;
+  final int throughSequence;
+  final String throughTurnId;
+}
+
 /// A campaign's engine state in the local database: its outlines, each
 /// NPC's state, each character's mechanical state, the journal (schema v4),
-/// its memories, relationships and world facts (schema v5) and its places
-/// (schema v6), in [EngineTables].
+/// its memories, relationships and world facts (schema v5), its places
+/// (schema v6) and its story summary (schema v7), in [EngineTables].
 ///
 /// What is read is validated, as the backend validates what it loads, so a
 /// number stored as `0` is read as `0.0` and a stored row that no longer
@@ -58,6 +72,28 @@ class EngineStateStore {
   /// The row of a place in a campaign (see [LocationRows]).
   static LocalRow locationRow(String campaignId, Location location) =>
       LocationRows.of(campaignId, location);
+
+  /// The row ID of a campaign's story summary: one per campaign.
+  static String storySummaryId(String campaignId) =>
+      '$campaignId:story-summary';
+
+  /// The row of a campaign's story summary. It is not part of a
+  /// [SnapshotState]: a restore drops it by its sequence instead.
+  static LocalRow storySummaryRow(
+      String campaignId, StoredStorySummary summary) {
+    final id = storySummaryId(campaignId);
+    return (
+      table: EngineTables.storySummaries,
+      id: id,
+      payload: {
+        'id': id,
+        'campaign_id': campaignId,
+        'summary': summary.summary,
+        'through_sequence': summary.throughSequence,
+        'through_turn_id': summary.throughTurnId,
+      },
+    );
+  }
 
   static LocalRow _stateRow(String table, String campaignId, String characterId,
       Map<String, dynamic> state) {
@@ -190,6 +226,30 @@ class EngineStateStore {
         final byTime = a.createdAt.compareTo(b.createdAt);
         return byTime != 0 ? byTime : a.id.compareTo(b.id);
       });
+  }
+
+  /// Saves [summary] as the campaign's story summary, in place of the one
+  /// before.
+  Future<void> saveStorySummary(
+          String campaignId, StoredStorySummary summary) =>
+      _put(storySummaryRow(campaignId, summary));
+
+  /// A campaign's saved story summary, or null when there is none or it
+  /// cannot be read.
+  Future<StoredStorySummary?> storySummary(String campaignId) async {
+    final row = await _database.get(
+        EngineTables.storySummaries, storySummaryId(campaignId));
+    if (row
+        case {
+          'campaign_id': final String rowCampaign,
+          'summary': final String summary,
+          'through_sequence': final int sequence,
+          'through_turn_id': final String turnId,
+        } when rowCampaign == campaignId && summary.isNotEmpty) {
+      return StoredStorySummary(
+          summary: summary, throughSequence: sequence, throughTurnId: turnId);
+    }
+    return null;
   }
 
   /// The engine state to keep in a snapshot taken now. [pending] are rows
