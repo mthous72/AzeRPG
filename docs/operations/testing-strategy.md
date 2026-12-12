@@ -111,6 +111,7 @@ and the pre-push hook never run it. It runs only by explicit path, and skips wit
 | `AZERPG_PLAYTEST_LABEL` | label in the report name | the branch, or `detached-<short sha>` |
 | `AZERPG_PLAYTEST_OUT` | report folder | `../thoughts/shared/playtests` (from `client/`) |
 | `AZERPG_PLAYTEST_BASE_URL` | the provider's base URL, for a fake server | none |
+| `AZERPG_PLAYTEST_REASONING` | `light`: OpenRouter is asked for minimal reasoning on story turns and story summaries, as the app does by default (#481, #499); `model`: the campaign's reasoning switch is on and the model reasons as it likes. Anything else fails the run before any request. Not supported at `e03036e`, where it is reported as unsupported and ignored | `light` |
 | `AZERPG_PLAYTEST_BACKUP_PROVIDER` | a backup for story turns (#494): `openrouter` or a catalog provider ID | none (no backup) |
 | `AZERPG_PLAYTEST_BACKUP_MODEL` | the backup's model ID | the backup provider's first catalog model (OpenRouter: the app's default) |
 | `AZERPG_PLAYTEST_BACKUP_KEY` | the backup's key; needed unless the backup is the main provider, whose key, setup and base URL it then uses | none |
@@ -190,6 +191,10 @@ switches, and no story summary is asked for.
 
 The file reads the provider's story summary members dynamically, so the same file still compiles
 and runs at the fork point `e03036e`, whose provider has none: there it makes no summary requests.
+It reads the campaign's reasoning setting (#481) the same way: the estimate and the report's
+**Reasoning** row state `AZERPG_PLAYTEST_REASONING`, or that it is unsupported at that commit, and
+**Totals** counts the story turn and summary requests whose body asked for light reasoning. Only
+OpenRouter is asked, so requests to another provider, such as a backup's, never count.
 The backup (#448) is older than the epic, so it works at the fork point too.
 
 Each run writes `YYYY-MM-DD-recall-<label>-<model>.md` to the report folder: the run's settings
