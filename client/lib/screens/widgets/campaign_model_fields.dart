@@ -119,6 +119,21 @@ class CampaignModelFields extends StatelessWidget {
             decoration:
                 const InputDecoration(labelText: 'Maximum output tokens'),
           ),
+          // Off, a model that reasons first is asked to reason as little as
+          // it can, so the output limit goes to the story (#481).
+          ValueListenableBuilder<bool>(
+            valueListenable: form.reasoning,
+            builder: (context, reasoning, _) => SwitchListTile(
+              key: const Key('campaign-model-reasoning'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Let the model reason before each turn'),
+              subtitle: const Text('Slower and uses more of the output '
+                  'limit. Only some models reason, and only OpenRouter is '
+                  'asked.'),
+              value: reasoning,
+              onChanged: (value) => form.reasoning.value = value,
+            ),
+          ),
         ],
       );
 }

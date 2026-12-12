@@ -58,6 +58,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (a card's greeting as written: offline mode, and direct mode before #477), `rewritten` (a card's greeting rewritten by the model, direct mode, #477), `generated` (written by the model with no greeting, direct mode) or `template` (offline mode). Kept on replay. |
+| `cut_off` | Present only, as `true`, when the provider cut the reply off at the output token limit after narration arrived: the turn kept the narration and skipped its state updates (#481). |
 | `limit` | Present only when a provider said a free limit was reached during the turn (#448): `rate` (too many requests) or `quota` (a quota used up). |
 | `limit_provider` | With `limit`: the ID of the provider that reported it. |
 | `retry_after_s` | With `limit`: the wait the provider asked for with `Retry-After`, in seconds, or empty. |
@@ -124,6 +125,7 @@ One each time the player changes a campaign's model settings from the play scree
 | `backup_provider` | The backup provider ID for story turns, or empty when none (#448). |
 | `temperature` | The temperature it now uses, with the default filled in. |
 | `max_output_tokens` | The maximum output tokens it now uses, with the default filled in. |
+| `reasoning` | Whether the campaign lets a reasoning model reason as it likes on story turns (#481). `false` by default: OpenRouter is asked for `reasoning: {"effort": "minimal"}`. |
 
 It has no request ID and no campaign ID.
 
@@ -216,7 +218,7 @@ These names are stable: tests and reports may depend on them.
 | `provider_malformed_stream` | The stream was not valid server-sent events JSON. | Proxy or upstream fault. |
 | `provider_malformed_response` | A non-streaming reply was not JSON. | Proxy or upstream fault. |
 | `provider_empty_stream` | The stream ended with no text. | Upstream fault. |
-| `provider_truncated` | The reply hit the output token limit. | Increase the campaign's max output tokens. |
+| `provider_truncated` | The reply hit the output token limit before any narration. A story turn cut off after narration arrived keeps it instead (`cut_off`, #481). | Increase the campaign's max output tokens, or turn off the campaign's reasoning switch. |
 | `provider_stream_error` | OpenRouter reported an error inside the stream. | Upstream fault mid-reply. |
 | `provider_error` | Any other OpenRouter failure. | Check `http_status`. |
 
