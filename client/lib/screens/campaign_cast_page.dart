@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../engine/engine.dart' show maxCampaignNpcs;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
+import '../services/characters/lorebook_review.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
@@ -123,6 +126,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
                 roleLabel: 'NPC',
                 generator: widget.cast.generatorFor(widget.campaignId),
                 repairer: widget.cast.repairerFor(widget.campaignId),
+                lorebookSuggester:
+                    widget.cast.lorebookSuggesterFor(widget.campaignId),
                 narrative: _view?.narrative ?? false,
                 title: 'New NPC',
                 attachLabel: 'Add to campaign',
@@ -144,6 +149,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
                 narrative: view.narrative,
                 title: 'Add NPC card',
                 advancedFeatures: false,
+                lorebookSuggester:
+                    widget.cast.lorebookSuggesterFor(widget.campaignId),
                 pickFile: widget.pickFile)));
     if (character == null || !mounted) return;
     await _change(() => widget.cast.add(
@@ -151,7 +158,10 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
         countMainNpc: true));
   }
 
+  /// Edits [member]. A changed review of its lorebook's places (#356)
+  /// copies them into this campaign.
   Future<void> _edit(CastNpc member) async {
+    final before = StoredLorebookReview.of(member.character.json)?.toJson();
     final saved = await Navigator.of(context).push<SavedCharacter>(
         MaterialPageRoute(
             builder: (_) => CharacterSetupPage(
@@ -160,12 +170,21 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
                 roleLabel: 'NPC',
                 generator: widget.cast.generatorFor(widget.campaignId),
                 repairer: widget.cast.repairerFor(widget.campaignId),
+                lorebookSuggester:
+                    widget.cast.lorebookSuggesterFor(widget.campaignId),
                 initial: member.character.json,
                 narrative: _view?.narrative ?? false,
                 title: 'Edit ${member.name}',
                 attachLabel: 'Save character',
                 advancedFeatures: widget.advancedFeatures)));
-    if (saved != null && mounted) await _load();
+    if (saved == null || !mounted) return;
+    final after = StoredLorebookReview.of(saved.json)?.toJson();
+    if (after != null && jsonEncode(after) != jsonEncode(before)) {
+      await _change(
+          () => widget.cast.copyCardPlaces(widget.campaignId, member.id));
+    } else {
+      await _load();
+    }
   }
 
   Future<void> _remove(CastNpc member) async {

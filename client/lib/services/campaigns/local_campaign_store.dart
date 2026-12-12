@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
+import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../../engine/engine.dart'
     show CampaignType, ContentLimits, PlayStyle, maxCampaignNpcs;
 import '../ids.dart';
+import '../json_coerce.dart';
 import '../local_database.dart';
+import '../places/card_places_copier.dart';
 import '../settings/default_prompt_settings_store.dart';
 import 'campaign_store.dart';
 
@@ -21,22 +24,30 @@ class LocalCampaignStore implements CampaignStore {
     SnapshotRepository? snapshots,
     SettingsRepository? settings,
     LocalCardParser? cardParser,
+    CardPlacesCopier? cardPlaces,
+    LocalDatabaseApi? database,
   })  : _campaigns = campaigns,
         _characters = characters,
         _snapshots = snapshots,
+        _cardPlaces = cardPlaces,
+        _database = database,
         _defaults =
             settings == null ? null : DefaultPromptSettingsStore(settings),
         _cardParser = cardParser ?? LocalCardParser();
 
   /// A store on [database]. Default settings come from [settings], or from
-  /// the same database when it is not given.
+  /// the same database when it is not given. A new campaign gets the places
+  /// kept with its characters (#356), logged to [logger].
   factory LocalCampaignStore.fromDatabase(LocalDatabaseApi database,
-          {SettingsRepository? settings}) =>
+          {SettingsRepository? settings,
+          DiagnosticLogger logger = const DiagnosticLogger()}) =>
       LocalCampaignStore(
         campaigns: LocalCampaignRepository(database),
         characters: LocalCharacterRepository(database),
         snapshots: LocalSnapshotRepository(database),
         settings: settings ?? LocalSettingsRepository(database),
+        cardPlaces: CardPlacesCopier(database, logger: logger),
+        database: database,
       );
 
   final CampaignRepository _campaigns;
@@ -44,6 +55,8 @@ class LocalCampaignStore implements CampaignStore {
   final SnapshotRepository? _snapshots;
   final DefaultPromptSettingsStore? _defaults;
   final LocalCardParser _cardParser;
+  final CardPlacesCopier? _cardPlaces;
+  final LocalDatabaseApi? _database;
 
   CharacterRepository get _characterStore =>
       _characters ?? (throw StateError('No character repository was given'));
@@ -98,7 +111,28 @@ class LocalCampaignStore implements CampaignStore {
       if (openingGreeting != null && openingGreeting >= 0)
         openingGreetingKey: openingGreeting,
     };
-    await _campaigns.save(payload);
+    final cardPlaces = _cardPlaces;
+    final database = _database;
+    if (cardPlaces == null || database == null) {
+      await _campaigns.save(payload);
+      return CampaignSummary.fromJson(payload);
+    }
+    // The places kept with the characters (#356) are written with the
+    // campaign, so it never exists without them.
+    final user = await database.get('characters', userCharacterId);
+    final places = await cardPlaces.rowsFor(
+        id,
+        [
+          userCharacterId,
+          if (primaryNpcId != null) primaryNpcId,
+          ...additionalNpcIds,
+        ],
+        userName: jsonText(user?['name']),
+        newCampaign: true);
+    await database.applyChanges(LocalChanges(rows: [
+      (table: 'campaigns', id: id, payload: payload),
+      ...places,
+    ]));
     return CampaignSummary.fromJson(payload);
   }
 

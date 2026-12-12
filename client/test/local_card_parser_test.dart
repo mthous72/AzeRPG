@@ -113,4 +113,58 @@ void main() {
     expect(character(card)['provenance']['source_format'], 'markdown');
     expect(card['diagnostics'], isEmpty);
   });
+
+  group('lorebooks (#356)', () {
+    Map<String, dynamic> lorebookCard(List<Map<String, dynamic>> entries) =>
+        charaCardV2(data: {
+          'role': 'npc',
+          'character_book': {'entries': entries},
+        });
+
+    test('a Locations section is kept as written, with no warning', () {
+      final card = parser.parseMarkdown(
+          '# Name\nWren\n\n## Role\nnpc\n\n## Locations\n'
+          '- Ashford Market: Stalls.\n\n# Places\n- Saltgate Road',
+          sourceName: 'wren.md');
+      final extensions = character(card)['extensions'] as Map;
+      expect(extensions['markdown_locations'],
+          '- Ashford Market: Stalls.\n\n- Saltgate Road');
+      expect(extensions.containsKey('markdown_sections'), isFalse);
+      expect(card['diagnostics'], isEmpty);
+    });
+
+    test('a disabled entry is reported as skipped', () {
+      final card = parser.parseJson(
+          jsonEncode(lorebookCard([
+            {'name': 'Market', 'keys': <String>[], 'content': 'Stalls.'},
+            {'name': 'Tower', 'enabled': false, 'content': 'Dark.'},
+          ])),
+          sourceName: 'wren.json');
+      expect(card['diagnostics'], [
+        {
+          'code': 'lorebook_entry_skipped',
+          'severity': 'warning',
+          'message': '1 lorebook entry was skipped: 1 disabled.',
+          'field_path': 'character.lorebook',
+          'requires_review': false,
+        }
+      ]);
+      expect(character(card)['provenance']['repair_status'], 'needs_review');
+    });
+
+    test('a clean lorebook gives no diagnostics', () {
+      final card = parser.parseJson(
+          jsonEncode(lorebookCard([
+            {
+              'name': 'Market',
+              'keys': ['stalls'],
+              'content': 'Stalls.'
+            },
+          ])),
+          sourceName: 'wren.json');
+      expect(card['diagnostics'], isEmpty);
+      expect(
+          (character(card)['extensions'] as Map)['character_book'], isNotNull);
+    });
+  });
 }

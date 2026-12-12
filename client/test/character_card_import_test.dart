@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/local_database.dart';
@@ -7,8 +8,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/screens/widgets/lorebook_review_dialog.dart';
+import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
+import 'package:azerpg_client/services/characters/character_card.dart'
+    show SavedCharacter;
+import 'package:azerpg_client/services/characters/lorebook_review.dart';
+import 'package:azerpg_client/services/characters/lorebook_suggester.dart';
 
 import 'support/app_storage.dart';
+import 'support/memory_database.dart';
 
 import 'support/png_fixtures.dart';
 
@@ -121,4 +129,251 @@ void main() {
       expect(find.textContaining('Format:'), findsNothing);
     });
   });
+
+  group('lorebook places (#356)', () {
+    late MemoryDatabase memory;
+    SavedCharacter? attached;
+
+    PlatformFile fixture(String name) {
+      final bytes = File('../fixtures/character_cards/$name').readAsBytesSync();
+      return PlatformFile(name: name, size: bytes.length, bytes: bytes);
+    }
+
+    /// Opens the setup page (Advanced) for an NPC and imports [file].
+    Future<void> importCard(WidgetTester tester, PlatformFile file,
+        {LorebookSuggester? suggester}) async {
+      tester.view
+        ..physicalSize = const Size(1000, 2600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      memory = MemoryDatabase();
+      attached = null;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                attached = await Navigator.of(context)
+                    .push<SavedCharacter>(MaterialPageRoute(
+                  builder: (_) => CharacterSetupPage(
+                    campaignStore: LocalCampaignStore.fromDatabase(memory),
+                    role: CharacterRole.npc,
+                    narrative: true,
+                    pickFile: () async => file,
+                    lorebookSuggester: suggester,
+                  ),
+                ));
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import character card'));
+      await tester.pumpAndSettle();
+    }
+
+    bool ticked(WidgetTester tester, String key) =>
+        tester.widget<CheckboxListTile>(find.byKey(Key(key))).value ?? false;
+
+    Future<void> attach(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Attach character'));
+      await tester.tap(find.text('Attach character'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<Map<String, dynamic>> stored(WidgetTester tester) async =>
+        (await tester.runAsync(() => memory.get('characters', attached!.id)))!;
+
+    testWidgets('a suggester pre-ticks the places; Keep and Attach save them',
+        (tester) async {
+      final suggester = _FakeSuggester(choices: {
+        0: LorebookChoice.place,
+        1: LorebookChoice.place,
+        5: LorebookChoice.place,
+      });
+      await importCard(tester, fixture('json_chara_v2_lorebook.json'),
+          suggester: suggester);
+
+      expect(find.text("Places in Wren Halloway's lorebook"), findsOneWidget);
+      expect(suggester.asked, ['Wren Halloway']);
+      expect(ticked(tester, 'lorebook-entry-0'), isTrue);
+      expect(ticked(tester, 'lorebook-entry-1'), isTrue);
+      expect(ticked(tester, 'lorebook-entry-2'), isFalse);
+      expect(ticked(tester, 'lorebook-entry-5'), isTrue);
+      // The disabled entry is not listed; the note says so.
+      expect(find.byKey(const Key('lorebook-entry-4')), findsNothing);
+      expect(tester.widget<Text>(find.byKey(const Key('lorebook-note'))).data,
+          '1 lorebook entry was skipped: 1 disabled.');
+
+      await tester.tap(find.byKey(const Key('lorebook-entry-5')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('lorebook-keep')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('card-places')), findsOneWidget);
+      expect(
+          find.text('2 places: Ashford Market, The Drowned Chapel '
+              '(hidden until found)'),
+          findsOneWidget);
+      await attach(tester);
+
+      final saved = await stored(tester);
+      final review = saved['extensions']['lorebook_review'] as Map;
+      expect(review['show_all'], isFalse);
+      expect([for (final place in review['places'] as List) place['name']],
+          ['Ashford Market', 'The Drowned Chapel']);
+      expect(saved['extensions']['character_book'], isNotNull);
+    });
+
+    testWidgets('offline, nothing is ticked', (tester) async {
+      await importCard(tester, fixture('json_chara_v2_lorebook.json'));
+
+      for (final index in [0, 1, 2, 3, 5, 6]) {
+        expect(ticked(tester, 'lorebook-entry-$index'), isFalse);
+      }
+      expect(find.byKey(const Key('lorebook-keep')), findsOneWidget);
+    });
+
+    testWidgets('a Markdown card ticks its locations offline', (tester) async {
+      await importCard(tester, fixture('markdown_locations.md'));
+
+      for (final index in [0, 1, 2]) {
+        expect(ticked(tester, 'lorebook-entry-$index'), isTrue);
+      }
+      await tester.tap(find.byKey(const Key('lorebook-show-all')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('lorebook-keep')));
+      await tester.pumpAndSettle();
+      await attach(tester);
+
+      final review = (await stored(tester))['extensions']['lorebook_review'];
+      expect(review['show_all'], isTrue);
+      expect(review['places'], hasLength(3));
+    });
+
+    testWidgets('Skip saves no review', (tester) async {
+      await importCard(tester, fixture('json_chara_v2_lorebook.json'));
+
+      await tester.tap(find.byKey(const Key('lorebook-skip')));
+      await tester.pumpAndSettle();
+      expect(find.text('No places chosen yet.'), findsOneWidget);
+      await attach(tester);
+
+      final saved = await stored(tester);
+      expect(
+          (saved['extensions'] as Map).containsKey('lorebook_review'), isFalse);
+    });
+
+    testWidgets('a card without a lorebook shows no review', (tester) async {
+      final bytes = utf8.encode(jsonEncode(charaCardV2(data: {'role': 'npc'})));
+      await importCard(tester,
+          PlatformFile(name: 'mara.json', size: bytes.length, bytes: bytes),
+          suggester: _FakeSuggester(choices: const {}));
+
+      expect(find.byType(LorebookReviewDialog), findsNothing);
+      expect(find.byKey(const Key('review-places')), findsNothing);
+      await attach(tester);
+
+      final saved = await stored(tester);
+      expect(
+          (saved['extensions'] as Map).containsKey('lorebook_review'), isFalse);
+    });
+
+    testWidgets('a suggester that fails says so and ticks nothing',
+        (tester) async {
+      await importCard(tester, fixture('json_chara_v2_lorebook.json'),
+          suggester: _FakeSuggester(fails: true));
+
+      expect(find.textContaining('Could not suggest places.'), findsOneWidget);
+      expect(ticked(tester, 'lorebook-entry-0'), isFalse);
+    });
+
+    testWidgets('Review places reopens the review with the stored places',
+        (tester) async {
+      await importCard(tester, fixture('json_chara_v2_lorebook.json'),
+          suggester: _FakeSuggester(choices: const {1: LorebookChoice.place}));
+      await tester.tap(find.byKey(const Key('lorebook-keep')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 place: The Drowned Chapel (hidden until found)'),
+          findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('review-places')));
+      await tester.tap(find.byKey(const Key('review-places')));
+      await tester.pumpAndSettle();
+
+      expect(ticked(tester, 'lorebook-entry-0'), isFalse);
+      expect(ticked(tester, 'lorebook-entry-1'), isTrue);
+      await tester.tap(find.byKey(const Key('lorebook-entry-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('lorebook-keep')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('2 places: Ashford Market, The Drowned Chapel '
+              '(hidden until found)'),
+          findsOneWidget);
+    });
+
+    testWidgets('a saved character shows its places in the details',
+        (tester) async {
+      tester.view
+        ..physicalSize = const Size(1000, 2600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final card = jsonDecode(
+          File('../fixtures/character_cards/json_chara_v2_lorebook.json')
+              .readAsStringSync()) as Map<String, dynamic>;
+      final book = (card['data'] as Map)['character_book'];
+      await tester.pumpWidget(MaterialApp(
+          home: CharacterSetupPage(
+        campaignStore: LocalCampaignStore.fromDatabase(MemoryDatabase()),
+        role: CharacterRole.npc,
+        narrative: true,
+        initial: {
+          'id': 'wren',
+          'name': 'Wren Halloway',
+          'role': 'npc',
+          'description': 'A harbor pilot.',
+          'extensions': {
+            'character_book': book,
+            'lorebook_review': const StoredLorebookReview(
+              reviewedAt: '2026-12-12T10:00:00Z',
+              showAll: true,
+              places: [CardPlace(name: 'Saltgate Road')],
+            ).toJson(),
+          },
+        },
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 place: Saltgate Road (shown from the start)'),
+          findsOneWidget);
+      expect(find.textContaining('lorebook_review'), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('review-places')));
+      await tester.tap(find.byKey(const Key('review-places')));
+      await tester.pumpAndSettle();
+
+      expect(ticked(tester, 'lorebook-entry-5'), isTrue);
+      expect(ticked(tester, 'lorebook-entry-0'), isFalse);
+      expect(ticked(tester, 'lorebook-show-all'), isTrue);
+    });
+  });
+}
+
+/// A suggester that answers [choices], or fails; it asks no model.
+class _FakeSuggester implements LorebookSuggester {
+  _FakeSuggester({this.choices = const {}, this.fails = false});
+
+  final Map<int, LorebookChoice> choices;
+  final bool fails;
+  final List<String> asked = [];
+
+  @override
+  Future<Map<int, LorebookChoice>> suggest(List<LorebookEntry> entries,
+      {required String characterName}) async {
+    asked.add(characterName);
+    if (fails) throw StateError('no model');
+    return choices;
+  }
 }

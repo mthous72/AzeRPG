@@ -7,6 +7,10 @@ import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_import_service.dart';
 import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/screens/widgets/lorebook_review_dialog.dart';
+import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
+import 'package:azerpg_client/services/characters/lorebook_review.dart';
+import 'package:azerpg_client/services/characters/lorebook_suggester.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 import 'support/png_fixtures.dart';
 
 /// The import-only character step, with Advanced features off (#433).
@@ -488,4 +493,87 @@ void main() {
       expect(find.text('Use this character'), findsNothing);
     });
   });
+
+  group('lorebook places (#356)', () {
+    testWidgets(
+        'the short review follows the pick and Use this character saves it',
+        (tester) async {
+      final memory = MemoryDatabase();
+      final bytes =
+          File('../fixtures/character_cards/json_chara_v2_lorebook.json')
+              .readAsBytesSync();
+      final file = PlatformFile(
+          name: 'json_chara_v2_lorebook.json',
+          size: bytes.length,
+          bytes: bytes);
+      SavedCharacter? result;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await Navigator.of(context)
+                    .push<SavedCharacter>(MaterialPageRoute(
+                  builder: (_) => CharacterSetupPage(
+                    campaignStore: LocalCampaignStore.fromDatabase(memory),
+                    role: CharacterRole.npc,
+                    narrative: true,
+                    advancedFeatures: false,
+                    lorebookSuggester: _PlacesSuggester(),
+                    pickFile: () async => file,
+                  ),
+                ));
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(LorebookReviewDialog);
+      expect(dialog, findsOneWidget);
+      expect(tester.widget<LorebookReviewDialog>(dialog).compact, isTrue);
+      // Names only, the ticked ones first.
+      final names = [
+        for (final tile in tester.widgetList<CheckboxListTile>(find.descendant(
+            of: dialog,
+            matching: find.byWidgetPredicate((widget) =>
+                widget is CheckboxListTile &&
+                '${widget.key}'.contains('lorebook-entry')))))
+          (tile.title as Text).data,
+      ];
+      expect(names.take(2), ['Ashford Market', 'Saltgate Road']);
+      expect(find.text('Also called market, Ashford Square'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('lorebook-keep')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(
+              '2 places from the lorebook, hidden until the story reveals them.'),
+          findsOneWidget);
+
+      await tester.tap(find.text('Use this character'));
+      await tester.pumpAndSettle();
+      final saved =
+          (await tester.runAsync(() => memory.get('characters', result!.id)))!;
+      expect([
+        for (final place
+            in saved['extensions']['lorebook_review']['places'] as List)
+          place['name']
+      ], [
+        'Ashford Market',
+        'Saltgate Road'
+      ]);
+    });
+  });
+}
+
+/// Suggests Ashford Market and Saltgate Road as places; asks no model.
+class _PlacesSuggester implements LorebookSuggester {
+  @override
+  Future<Map<int, LorebookChoice>> suggest(List<LorebookEntry> entries,
+          {required String characterName}) async =>
+      {0: LorebookChoice.place, 5: LorebookChoice.place};
 }

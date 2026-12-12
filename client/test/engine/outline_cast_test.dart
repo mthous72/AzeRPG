@@ -48,6 +48,26 @@ void main() {
       });
     });
 
+    test('leaves out places chosen from a card (#356)', () {
+      final row = maraRow();
+      row['extensions'] = {
+        ...row['extensions'] as Map<String, dynamic>,
+        'lorebook_review': {
+          'version': 1,
+          'places': [
+            {'name': 'Ashford Market'}
+          ],
+        },
+        'markdown_locations': '- Ashford Market: Stalls.',
+      };
+
+      final extensions = outlineCardJson(row)!['extensions'] as Map;
+
+      expect(extensions.containsKey('lorebook_review'), isFalse);
+      expect(extensions.containsKey('markdown_locations'), isFalse);
+      expect(extensions['scenario'], isNotNull);
+    });
+
     test('leaves out images at any depth', () {
       final card = outlineCardJson({
         ...maraRow(),

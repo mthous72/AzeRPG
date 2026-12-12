@@ -268,6 +268,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           campaignStore: services.campaignStore,
           characterGenerator: services.characterGenerator,
           cardRepairer: services.cardRepairer,
+          lorebookSuggester: services.lorebookSuggester,
           playStyles: true,
           contentLimits: true,
           advancedFeatures: services.advancedFeatures.isOn,

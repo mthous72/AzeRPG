@@ -6,6 +6,7 @@ import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
+import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -236,6 +237,117 @@ void main() {
         'goals': <String>[],
         'personality': <String>[],
       });
+    });
+  });
+
+  group('lorebook review (#356)', () {
+    CharacterCard card() => CharacterCard.fromJson({
+          'character': {
+            'id': 'wren-id',
+            'name': 'Wren',
+            'role': 'npc',
+            'description': 'A harbor pilot.',
+            'aliases': <String>[],
+            'goals': ['Keep the channel open'],
+            'personality': <String>[],
+            'extensions': {
+              'character_book': {
+                'entries': [
+                  {'name': 'Ashford Market', 'content': 'Stalls.'},
+                ],
+              },
+            },
+            'provenance': {
+              'source_format': 'json',
+              'source_name': 'wren.json',
+              'imported_at': '2026-12-01T10:00:00Z',
+              'repair_status': 'original',
+            },
+          },
+          'diagnostics': const <Object>[],
+        });
+    const review = StoredLorebookReview(
+      reviewedAt: '2026-12-12T10:00:00Z',
+      showAll: false,
+      places: [
+        CardPlace(
+            name: 'Ashford Market',
+            aliases: ['market'],
+            description: 'Stalls.'),
+      ],
+    );
+
+    test('applying a review makes the editor dirty', () {
+      final editor = CharacterCardEditor(card: card(), slot: CharacterRole.npc);
+      expect(editor.isDirty, isFalse);
+      expect(editor.lorebookReview, isNull);
+
+      editor.applyLorebookReview(review);
+
+      expect(editor.isDirty, isTrue);
+      expect(editor.hasEditsExcept(const {}), isTrue);
+      expect(editor.lorebookReview, same(review));
+    });
+
+    for (final narrative in [false, true]) {
+      test(
+          'saving writes the review and keeps the lorebook '
+          '(${narrative ? 'narrative' : 'rules'})', () {
+        final editor = CharacterCardEditor(
+            card: card(), slot: CharacterRole.npc, narrative: narrative);
+        editor.applyLorebookReview(review);
+
+        expect(editor.save(), isTrue);
+
+        final extensions = editor.card.character['extensions'] as Map;
+        expect(extensions['lorebook_review'], review.toJson());
+        expect(extensions['character_book'], isNotNull);
+        expect(editor.card.provenance!['repair_status'], 'original');
+        expect(editor.isDirty, isFalse);
+        expect(editor.lorebookReview!.toJson(), review.toJson());
+      });
+    }
+
+    test('a changed field still marks the card repaired', () {
+      final editor = CharacterCardEditor(card: card(), slot: CharacterRole.npc)
+        ..applyLorebookReview(review)
+        ..setText(CardField.description, 'A wry harbor pilot.');
+      expect(editor.save(), isTrue);
+      expect(editor.card.provenance!['repair_status'], 'repaired');
+    });
+
+    test('a card with no extensions is not marked repaired by a review', () {
+      final editor = CharacterCardEditor(
+          card: CharacterCard.fromJson({
+            'character': {
+              'name': 'Wren',
+              'role': 'npc',
+              'description': 'A harbor pilot.',
+              'aliases': <String>[],
+              'goals': <String>[],
+              'personality': <String>[],
+              'provenance': {'repair_status': 'original'},
+            },
+          }),
+          slot: CharacterRole.npc)
+        ..applyLorebookReview(review);
+      expect(editor.save(), isTrue);
+      expect(editor.card.provenance!['repair_status'], 'original');
+    });
+
+    test('undo drops an unsaved review', () {
+      final editor = CharacterCardEditor(card: card(), slot: CharacterRole.npc)
+        ..applyLorebookReview(review);
+
+      editor.undo();
+
+      expect(editor.lorebookReview, isNull);
+      expect(editor.isDirty, isFalse);
+      expect(editor.save(), isTrue);
+      expect(
+          (editor.card.character['extensions'] as Map)
+              .containsKey('lorebook_review'),
+          isFalse);
     });
   });
 

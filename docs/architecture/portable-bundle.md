@@ -93,7 +93,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 6. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 7. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
@@ -106,6 +106,10 @@ step in `CampaignBundle.upgrade` for each format change.
 | 5 | Adds `locations` to each campaign's `engine_state`: every place, whatever its source. |
 | 6 | Adds `story_summaries` to each campaign's `engine_state`: its story summary, if any. |
 | 7 | Adds pin state to campaign fact rows: `pinned` and `pinned_at`, `player_unpinned` (#487). |
+
+A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
+places copied from them into a campaign travel in its `engine_state.locations`, so no format
+change was needed.
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a

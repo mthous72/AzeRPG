@@ -150,6 +150,12 @@ coordinates.
   validation. A scene whose `location_id` names no stored place reads as having no place.
 - Removing a place clears it from the scenes of the latest outline and the outline in play.
   Older outline versions are left as they are.
+- Places from character cards (#356) are copied into a campaign with source `card`, kind other,
+  `heard_of`, no parent or links, and `director` visibility unless the player chose **Show all
+  from the start**. One whose name or alias matches a stored place, by name or alias and hidden
+  or not, only gives it new aliases: the stored place keeps its name, description, kind,
+  visibility and source. Hidden card places are revealed only as other hidden places are, by the
+  model's proposals and moves; nothing matches their names in the story text.
 
 ## Follow-up work
 
