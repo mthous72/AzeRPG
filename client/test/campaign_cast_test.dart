@@ -363,6 +363,61 @@ void main() {
           await EngineStateStore(database).locations(campaignId), hasLength(1));
     });
 
+    test('an NPC with lore brings it in the same write (#474)', () async {
+      final database = _CountingDatabase(await seeded());
+      Map<String, dynamic> reviewed(List<CardLore> lore) => {
+            ...npc('bram', 'Bram'),
+            'extensions': {
+              lorebookReviewKey: StoredLorebookReview(
+                reviewedAt: '2026-12-12T10:00:00Z',
+                showAll: false,
+                places: const [CardPlace(name: 'Net Shed')],
+                lore: lore,
+              ).toJson(),
+            },
+          };
+      await database.put(
+          'characters',
+          'bram',
+          reviewed(const [
+            CardLore(name: 'The Tidewardens', keys: ['wardens']),
+          ]));
+      database.writes = 0;
+      final cast = service(database);
+
+      await cast.add(campaignId, 'bram');
+
+      expect(database.writes, 1);
+      final facts = await EngineStateStore(database).campaignFacts(campaignId);
+      expect([for (final fact in facts) fact.lore?.entry], ['The Tidewardens']);
+      expect(facts.single.lore!.characterId, 'bram');
+      expect(facts.single.playerVisible, isFalse);
+
+      // A new review copies again: the same entry is updated, a new one
+      // added, and nothing is duplicated.
+      await database.put(
+          'characters',
+          'bram',
+          reviewed(const [
+            CardLore(name: 'The Tidewardens', keys: ['wardens', 'guild']),
+            CardLore(name: 'Captain Ilsa Brand'),
+          ]));
+      database.writes = 0;
+      await cast.copyCardLorebook(campaignId, 'bram');
+      await cast.copyCardLorebook(campaignId, 'bram');
+
+      expect(database.writes, 1, reason: 'the second copy changes nothing');
+      final after = await EngineStateStore(database).campaignFacts(campaignId);
+      expect([for (final fact in after) fact.lore!.entry]..sort(),
+          ['Captain Ilsa Brand', 'The Tidewardens']);
+      final wardens =
+          after.singleWhere((fact) => fact.lore!.entry == 'The Tidewardens');
+      expect(wardens.id, facts.single.id);
+      expect(wardens.lore!.keys, ['wardens', 'guild']);
+      expect(
+          await EngineStateStore(database).locations(campaignId), hasLength(1));
+    });
+
     test('a failed write adds neither the NPC nor its places (#356)', () async {
       final database = await seeded();
       await database.put('characters', 'bram', {
@@ -796,7 +851,8 @@ void main() {
         await tester.ensureVisible(find.byKey(const Key('review-places')));
         await tester.tap(find.byKey(const Key('review-places')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('lorebook-entry-0')));
+        // Offline, every entry starts as lore; Net Shed is a place.
+        await tester.tap(find.byKey(const Key('lorebook-entry-0-place')));
         await tester.pump();
         await tester.tap(find.byKey(const Key('lorebook-keep')));
         await tester.pumpAndSettle();
@@ -820,6 +876,11 @@ void main() {
       expect(places.single.description, 'Where Bram mends nets.');
       expect(places.single.playerVisible, isFalse);
       expect(find.byKey(const Key('cast-member-bram')), findsOneWidget);
+      // Old Tom, left as lore, is a hidden lore fact (#474).
+      final facts = (await tester.runAsync(
+          () => EngineStateStore(database).campaignFacts(campaignId)))!;
+      expect([for (final fact in facts) fact.lore?.entry], ['Old Tom']);
+      expect(facts.single.playerVisible, isFalse);
     });
 
     testWidgets('an edit that leaves the places alone copies nothing (#356)',

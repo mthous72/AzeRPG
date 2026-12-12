@@ -111,7 +111,8 @@ class CampaignCastService {
 
   final LocalDatabaseApi _database;
 
-  /// Copies the places kept with an NPC into the campaign it joins (#356).
+  /// Copies the places (#356) and lore (#474) kept with an NPC into the
+  /// campaign it joins.
   final CardPlacesCopier _cardPlaces;
 
   /// Where a new or edited NPC is saved, as the campaign creation screen
@@ -256,15 +257,16 @@ class CampaignCastService {
     ]));
   }
 
-  /// Adds the places kept with [characterId] to [campaignId]'s, as after a
-  /// new review of its lorebook (#356). Places already there gain only new
-  /// aliases; none is taken away.
-  Future<void> copyCardPlaces(String campaignId, String characterId) async {
+  /// Adds the places (#356) and lore (#474) kept with [characterId] to
+  /// [campaignId]'s, as after a new review of its lorebook. Places already
+  /// there gain only new aliases; lore already there is updated by entry
+  /// name; none is taken away.
+  Future<void> copyCardLorebook(String campaignId, String characterId) async {
     final campaign = await _campaign(campaignId);
-    final places = await _cardPlaces.rowsFor(campaignId, [characterId],
+    final rows = await _cardPlaces.rowsFor(campaignId, [characterId],
         userName: await _userName(campaign));
-    if (places.isEmpty) return;
-    await _database.applyChanges(LocalChanges(rows: places));
+    if (rows.isEmpty) return;
+    await _database.applyChanges(LocalChanges(rows: rows));
   }
 
   /// The name of [campaign]'s player character, or ''.

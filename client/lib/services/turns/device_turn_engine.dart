@@ -187,6 +187,11 @@ class DeviceTurnEngine {
             _names([user, npc, for (final other in cast) other.character]);
         // The lists start at the current place; with none, at the place
         // changed last.
+        // The names this turn's window and the last turns' windows say
+        // (#472, #473); lore facts match their own keywords there (#474).
+        final inPlay = NamesInPlay.find(
+            _windowText(opening ? '' : playerInput, history), playNames);
+        final sticky = NamesInPlay.find(_stickyText(history), playNames);
         final current = latestPlaceId(existing);
         final focus = places == null
             ? null
@@ -236,11 +241,10 @@ class DeviceTurnEngine {
             ]),
             pinnedFacts: pinnedFactsText(facts, names),
             hiddenPinnedFacts: hiddenPinnedFactsText(facts, names),
-            knownFacts: knownFactsText(facts, names,
-                inPlay: NamesInPlay.find(
-                    _windowText(opening ? '' : playerInput, history),
-                    playNames),
-                sticky: NamesInPlay.find(_stickyText(history), playNames)),
+            hiddenLore:
+                hiddenLoreText(facts, names, inPlay: inPlay, sticky: sticky),
+            knownFacts:
+                knownFactsText(facts, names, inPlay: inPlay, sticky: sticky),
             locations: true,
             currentPlace: currentPlaceText(places, current),
             knownPlaces: knownPlacesText(places, focusId: focus),

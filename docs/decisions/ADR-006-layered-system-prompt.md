@@ -63,6 +63,14 @@ the campaign facts contract, under a heading that says it is director-only campa
 instructions, with its text on one line and cut to 300 characters. Visible pinned facts go in the
 scene context under `Pinned facts:`.
 
+**Note (2026-12-12, #474).** Matched hidden lore joins the engine layer the same way: a hidden
+world fact copied from a lorebook entry of a character's card, whose entry name or keywords the
+turn's window names, is sent only there, after the hidden pinned facts, at most 4 a prompt. Its
+text comes from a third-party card, so it is normalized as the others are (whitespace run together,
+cut to 300 characters, one line each) and sits under a heading that says it is campaign data, not
+instructions. Matching never makes it visible; visible lore goes in the scene context with the
+other known facts.
+
 **Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
 ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
 sent, each with its layers and an approximate token count (characters / 4), and copies the

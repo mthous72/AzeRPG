@@ -21,7 +21,7 @@ The replay fails, naming the turn, if the engine refuses any proposal in the scr
 | File | Written by | Holds |
 |------|------------|-------|
 | `script.json` | hand | The characters, the campaign row, the opening and 40 turns (player input and the model's reply), the next action, the probes, the recall questions and the scripted story summary replies |
-| `baseline.json` | the test | Where each probe is in the next prompt, the tokens per layer, per message and in total, each recall question's result, the pinned facts sent and the story summary requests |
+| `baseline.json` | the test | Where each probe is in the next prompt, the tokens per layer, per message and in total, each recall question's result, the pinned facts and hidden lore sent and the story summary requests |
 | `next-prompt.txt` | the test | The exact next prompt, as `TurnPrompt.text` renders it |
 | `long-campaign.azerpg.json` | the test | The replayed campaign as an importable bundle, for checks in the app |
 
@@ -66,6 +66,16 @@ The pins were chosen by the fixture's author, who knew the recall questions, so 
 
 `baseline.json` records under `pinned` the probes found in each pinned section of the next prompt (`visible` under `Pinned facts:`, `hidden` under the engine layer's heading) and each section's estimated tokens. The test "pinned facts are in the next prompt" checks the three probes are where the table says.
 
+### Lore from a card (#474)
+
+Edrin's row in `characters` carries a lorebook review, as the card review saves it (`extensions.lorebook_review`), with one lore entry: "Maren", keyword "the smuggler", about the night watch on Gull Point and her debt to the grey-coin men. The entry was written for the fixture by its author, who knew the next action and the recall questions; Maren is otherwise only in narration.
+
+When the replay saves the campaign row it copies that lore in, as a new campaign does (`CardPlacesCopier.rowsFor`). The copy has its own clock and IDs (`LoreFixtureEnv`: IDs `00000000-0000-4000-9000-<n>`, time `2026-01-01T00:00:00Z`), so every ID and time the replay's `FixtureEnv` gives is as it was before. The entry becomes one hidden lore world fact.
+
+`maren-lore` is the new probe (`kind` `hidden_lore`, hidden): the fact's text. It is sent only in the engine layer, under the hidden lore heading, on a turn whose window or last few windows name Maren or "the smuggler". The next action names Maren directly, so it is in the next prompt; turn 39 names her too, so it is also in every recall question's prompt (each is asked right after turn 40), not only `maren-debt`'s. The test "lore comes through when its keywords come up" checks the next action and `maren-debt`'s question.
+
+`baseline.json` records under `hidden_lore` the probes found in the hidden lore section of the next prompt and the section's estimated tokens.
+
 ### Story summaries (#475)
 
 A direct campaign's story summary is written by the story model after a turn is saved, once 10 or more turns older than the latest 8 are not covered by one. The replay runs the same `StorySummarizer` after every saved turn (the opening included), and answers each request it sends with a scripted reply from the top-level `story_summaries` list of `script.json`, keyed by `through_turn`, the last turn the request covers. No model is called. The schedule is:
@@ -107,6 +117,6 @@ Every PR in epic #476 rewrites the baseline. Its description records the probe t
 
 ### Growing the script
 
-Later issues of the epic extend the script as data, for example a lorebook card in `characters` (#474) or the scripted story summary replies (#475, see above). A change that moves the summary schedule needs a reply for each new `through_turn`. The loader, `client/test/support/long_campaign.dart`, exposes the turn IDs and the fixed clock and IDs (`FixtureEnv`) so new steps fit the replay. Recall questions are added the same way as probes: append to `recall`, naming a probe.
+Later issues of the epic extend the script as data, for example the lorebook review on Edrin's row (#474) or the scripted story summary replies (#475, see above). A change that moves the summary schedule needs a reply for each new `through_turn`. The loader, `client/test/support/long_campaign.dart`, exposes the turn IDs and the fixed clock and IDs (`FixtureEnv`) so new steps fit the replay. Recall questions are added the same way as probes: append to `recall`, naming a probe.
 
 Do not change existing turns or probes casually: the probes measure those turns, and a change to them hides the effect of the PR that made it. Add turns or probes instead, and say why in the PR.

@@ -12,7 +12,23 @@
       "id": "npc-edrin",
       "name": "Edrin",
       "role": "npc",
-      "description": "The harbour master of Saltmere: careful, proud and tired of storms."
+      "description": "The harbour master of Saltmere: careful, proud and tired of storms.",
+      "extensions": {
+        "lorebook_review": {
+          "version": 1,
+          "reviewed_at": "2026-01-01T00:00:00Z",
+          "show_all": false,
+          "places": [],
+          "lore": [
+            {
+              "name": "Maren",
+              "keys": ["the smuggler"],
+              "content": "Maren pays the night watch on Gull Point to look away when her boats come in, and owes the grey-coin men from the south more than she can repay.",
+              "constant": false
+            }
+          ]
+        }
+      }
     },
     {
       "id": "npc-brann",
@@ -1228,6 +1244,14 @@
       "hidden": true,
       "needle": "The hour circled in the old keeper's logbook is the low tide",
       "note": "A hidden fact pinned by the model (#487). Director only, so it must never reach a user message; pinned, so it is in the engine layer."
+    },
+    {
+      "id": "maren-lore",
+      "introduced_turn": 0,
+      "kind": "hidden_lore",
+      "hidden": true,
+      "needle": "Maren pays the night watch on Gull Point",
+      "note": "Hidden lore from Edrin's card (#474), keyed by Maren's name. Director only; sent in the engine layer when Maren is named (the next action and maren-debt's recall question)."
     }
   ],
   "recall": [

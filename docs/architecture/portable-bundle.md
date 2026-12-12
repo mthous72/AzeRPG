@@ -57,7 +57,8 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
 - **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,
   oldest first; each NPC's state and each character's mechanical state, sorted by ID; and the
   journal, oldest entry first; and (format 3) the campaign's memories, relationships and world
-  facts, sorted by ID, with (format 7) each fact's pin state (#487); (format 5) its places; and
+  facts, sorted by ID, with (format 7) each fact's pin state (#487) and (format 8) a lore fact's
+  `lore` (#474); (format 5) its places; and
   (format 6) its story summary (#475), at most one row. A campaign with no engine state has empty lists. Each
   snapshot's `state` is the engine state it kept
   ([data-model.md](data-model.md#the-device-database)).
@@ -93,7 +94,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 7. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 8. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
@@ -106,10 +107,16 @@ step in `CampaignBundle.upgrade` for each format change.
 | 5 | Adds `locations` to each campaign's `engine_state`: every place, whatever its source. |
 | 6 | Adds `story_summaries` to each campaign's `engine_state`: its story summary, if any. |
 | 7 | Adds pin state to campaign fact rows: `pinned` and `pinned_at`, `player_unpinned` (#487). |
+| 8 | Adds `lore` to world fact rows copied from a lorebook entry: `source`, `entry`, `keys`, `character_id` (#474). |
 
 A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
 places copied from them into a campaign travel in its `engine_state.locations`, so no format
-change was needed.
+change was needed. Its lore entries (#474) travel in the same review; the lore facts copied from
+them do need format 8, because a build that writes format 7 would import a fact row and drop its
+`lore`. A format 7 or older file has no lore: its world facts import as story facts and nothing is
+added. A fact row's `lore` must be readable (`CampaignFact.read`), or the file is refused with
+`has campaign facts that cannot be read.` A new copy gives `lore.character_id` the copied
+character's new ID with the other IDs.
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a

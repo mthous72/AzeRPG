@@ -342,8 +342,8 @@ void main() {
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
-      expect(document['format_version'], 7);
-      expect(document['database_schema'], 8);
+      expect(document['format_version'], 8);
+      expect(document['database_schema'], 9);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
           document['checksum'], CampaignBundle.checksumOf(document['content']));
@@ -993,6 +993,80 @@ void main() {
             (campaign['engine_state'] as Map)['campaign_facts'] as List;
         facts[0]['pinned'] = 'yes';
         facts[0]['pinned_at'] = '2026-12-02T00:00:00Z';
+
+        await expectLater(
+            () => importTo(desktop,
+                fileWith(content, version: CampaignBundle.formatVersion)),
+            throwsA(isA<BundleException>().having((e) => e.message, 'message',
+                contains('has campaign facts that cannot be read.'))));
+        expect(desktop.tables, isEmpty, reason: 'nothing was written');
+      });
+    });
+
+    group('lore (#474)', () {
+      Future<void> addLoreOnPhone() => EngineStateStore(phone)
+          .saveCampaignFact(engine.CampaignFact.worldFact(
+              'c1',
+              engine.WorldFact.validate({
+                'id': _uuid(960),
+                'statement': 'The Tidewardens: They guard the channel.',
+                'visibility': 'director',
+                'created_at': '2026-12-01T00:00:04Z',
+              }),
+              lore: const engine.FactLore(
+                source: engine.LoreSource.card,
+                entry: 'The Tidewardens',
+                keys: ['wardens'],
+                characterId: 'c1-npc',
+              )));
+
+      test('travels with the campaign', () async {
+        await addLoreOnPhone();
+        final content = contentOf(await exportPhone());
+        final facts = (((content['campaigns'] as List).single
+            as Map)['engine_state'] as Map)['campaign_facts'] as List;
+        expect(facts.last['lore'], {
+          'source': 'card',
+          'entry': 'The Tidewardens',
+          'keys': ['wardens'],
+          'character_id': 'c1-npc',
+        });
+
+        await importTo(desktop, await exportPhone());
+
+        expect(desktop.tables[EngineTables.campaignFacts],
+            phone.tables[EngineTables.campaignFacts]);
+        final lore = (await EngineStateStore(desktop).campaignFacts('c1'))
+            .singleWhere((fact) => fact.isLore);
+        expect(lore.lore!.keys, ['wardens']);
+      });
+
+      test("a copy names the copied character as the lore's owner", () async {
+        await addLoreOnPhone();
+        await seedCampaign(desktop, 'c1');
+        final porter = CampaignPorter(desktop, newId: _uuids());
+        await porter.apply(
+            await porter.plan(CampaignBundle.decode(await exportPhone())),
+            choices: {'c1': ImportChoice.newCopy});
+
+        final copy = desktop.tables['campaigns']!.values
+            .singleWhere((c) => c['id'] != 'c1');
+        final npc = copy['primary_npc_id'] as String;
+        expect(npc, isNot('c1-npc'));
+        final lore = (await EngineStateStore(desktop)
+                .campaignFacts(copy['id'] as String))
+            .singleWhere((fact) => fact.isLore);
+        expect(lore.lore!.characterId, npc);
+        expect(lore.lore!.entry, 'The Tidewardens');
+      });
+
+      test('that cannot be read is refused', () async {
+        await addLoreOnPhone();
+        final content = contentOf(await exportPhone());
+        final campaign = (content['campaigns'] as List).single as Map;
+        final facts =
+            (campaign['engine_state'] as Map)['campaign_facts'] as List;
+        (facts.last as Map)['lore'] = {'source': 'rumour', 'entry': 'x'};
 
         await expectLater(
             () => importTo(desktop,

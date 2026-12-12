@@ -181,7 +181,7 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     final after = StoredLorebookReview.of(saved.json)?.toJson();
     if (after != null && jsonEncode(after) != jsonEncode(before)) {
       await _change(
-          () => widget.cast.copyCardPlaces(widget.campaignId, member.id));
+          () => widget.cast.copyCardLorebook(widget.campaignId, member.id));
     } else {
       await _load();
     }

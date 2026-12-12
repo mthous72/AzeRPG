@@ -22,12 +22,12 @@ class CharacterCardEditorView extends StatelessWidget {
       this.roleLabel,
       this.onBuildSheet,
       super.key})
-      : onReviewPlaces = null,
+      : onReviewLorebook = null,
         _details = false;
 
-  /// The card's diagnostics, its places, source and preserved data.
+  /// The card's diagnostics, its lorebook, source and preserved data.
   const CharacterCardEditorView.details(
-      {required this.editor, this.onReviewPlaces, super.key})
+      {required this.editor, this.onReviewLorebook, super.key})
       : enabled = true,
         roleLabel = null,
         onBuildSheet = null,
@@ -46,9 +46,9 @@ class CharacterCardEditorView extends StatelessWidget {
   /// sheet section: no SRD rules, or a narrative editor.
   final VoidCallback? onBuildSheet;
 
-  /// Opens the review of the card's lorebook (#356). Null hides the Places
-  /// section: the card has no lorebook entries to review.
-  final VoidCallback? onReviewPlaces;
+  /// Opens the review of the card's lorebook (#356, #474). Null hides the
+  /// Lorebook section: the card has no lorebook entries to review.
+  final VoidCallback? onReviewLorebook;
 
   final bool _details;
 
@@ -61,7 +61,7 @@ class CharacterCardEditorView extends StatelessWidget {
                 diagnostics: editor.diagnostics,
                 narrative: editor.narrative,
                 review: editor.lorebookReview,
-                onReviewPlaces: onReviewPlaces)
+                onReviewLorebook: onReviewLorebook)
             : _EditorForm(
                 editor: editor,
                 enabled: enabled,
@@ -423,16 +423,17 @@ class _CardDetails extends StatelessWidget {
       required this.diagnostics,
       required this.narrative,
       this.review,
-      this.onReviewPlaces});
+      this.onReviewLorebook});
   final CharacterCard card;
 
-  /// The places chosen from the card's lorebook, as the draft holds them.
+  /// The places and lore chosen from the card's lorebook, as the draft
+  /// holds them.
   final StoredLorebookReview? review;
 
-  /// Opens the lorebook review; null hides the Places section.
-  final VoidCallback? onReviewPlaces;
+  /// Opens the lorebook review; null hides the Lorebook section.
+  final VoidCallback? onReviewLorebook;
 
-  /// Shown under Places, not as preserved data.
+  /// Shown under Lorebook, not as preserved data.
   static const _placeKeys = {lorebookReviewKey, 'markdown_locations'};
 
   /// The diagnostics the player is shown (see
@@ -543,6 +544,21 @@ class _CardDetails extends StatelessWidget {
     return '$count: $names ($when)';
   }
 
+  /// The lore chosen, such as "4 lore entries: Captain Ilsa Brand, The
+  /// Tidewardens, Saltgate Road, …" (#474).
+  String get _loreText {
+    final lore = review?.lore ?? const <CardLore>[];
+    if (lore.isEmpty) return 'No lore chosen yet.';
+    const shownNames = 3;
+    final names = [
+      for (final entry in lore.take(shownNames)) entry.name,
+      if (lore.length > shownNames) '…',
+    ].join(', ');
+    final count =
+        lore.length == 1 ? '1 lore entry' : '${lore.length} lore entries';
+    return '$count: $names';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -572,16 +588,17 @@ class _CardDetails extends StatelessWidget {
                 ? null
                 : Text(diagnostic.fieldPath!),
           ),
-        if (onReviewPlaces case final reviewPlaces?) ...[
-          const _Heading('Places'),
+        if (onReviewLorebook case final reviewLorebook?) ...[
+          const _Heading('Lorebook'),
           Text(_placesText, key: const Key('card-places')),
+          Text(_loreText, key: const Key('card-lore')),
           const SizedBox(height: StorybookSpacing.small),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton(
                 key: const Key('review-places'),
-                onPressed: reviewPlaces,
-                child: const Text('Review places')),
+                onPressed: reviewLorebook,
+                child: const Text('Review lorebook')),
           ),
         ],
         const _Heading('Source'),

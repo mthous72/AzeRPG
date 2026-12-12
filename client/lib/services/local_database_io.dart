@@ -79,6 +79,11 @@ class LocalDatabase implements LocalDatabaseApi {
             // other row changes.
             await _pinImportantMemories(db);
           }
+          if (oldVersion < 9) {
+            // Version 9 keeps lore on campaign facts (#474). No row changes:
+            // the bump only makes older builds refuse a database whose fact
+            // rows they would strip of `lore` when they rewrite them.
+          }
         }, onDowngrade: (db, storedVersion, _) {
           // A newer build wrote this database. Opening it would lower its
           // version and let this build save rows without the fields it does
@@ -108,8 +113,8 @@ class LocalDatabase implements LocalDatabaseApi {
   /// engine's state: outlines, NPC state, mechanical state and the journal;
   /// 5 added campaign facts; 6 added places (`locations`); 7 added story
   /// summaries (`story_summaries`); 8 stores pin state on campaign facts
-  /// (#487).
-  static const schemaVersion = 8;
+  /// (#487); 9 keeps lore on campaign facts (#474).
+  static const schemaVersion = 9;
 
   /// The schema v8 upgrade (#487): pins each stored memory with an
   /// importance of at least 0.9 (see `pinnedOnUpgrade`), in
