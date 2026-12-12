@@ -70,14 +70,17 @@ class DeviceTurnEngine {
   }
 
   /// What an opening turn of [campaign] is made from: the two characters'
-  /// names, the premise and opening hook, and the primary NPC card's greeting
-  /// (see `chooseCardGreeting`, with the campaign's `opening_greeting`) with
-  /// its macros filled, or null when the card has none. Throws a
-  /// [TurnStreamException] with `context_character_missing` when a character
-  /// is gone, and [campaignInvalid] when stored data cannot be read.
+  /// names, the premise and opening hook, and a card greeting with its
+  /// macros filled (see `fillGreetingMacros`), or null when neither card has
+  /// one. Throws a [TurnStreamException] with `context_character_missing`
+  /// when a character is gone, and [campaignInvalid] when stored data cannot
+  /// be read.
   ///
-  /// A campaign with no primary NPC (#432) has no NPC name and no card
-  /// greeting.
+  /// The greeting is from the player character's card when the campaign's
+  /// `opening_user_greeting` is set and that card has one (#477), else from
+  /// the primary NPC's card (with the campaign's `opening_greeting`), else
+  /// from the player character's card. Within a card, `chooseCardGreeting`
+  /// picks it. A campaign with no primary NPC (#432) has no NPC name.
   Future<OpeningContext> openingContext(Campaign campaign, TurnTrace trace) =>
       _readable(trace, () async {
         final user = await _character(campaign.userCharacterId);
@@ -94,23 +97,32 @@ class DeviceTurnEngine {
               requestId: trace.requestId,
               code: TurnContextError.characterMissing);
         }
-        final greeting = npcId == null || npc == null
-            ? null
-            : chooseCardGreeting(
-                cardGreetings(await _store.character(npcId)),
-                chosen:
-                    campaignOpeningGreeting(await _store.campaign(campaign.id)),
-              );
+        final row = await _store.campaign(campaign.id);
+        final npcGreetings = npcId == null || npc == null
+            ? const <String>[]
+            : cardGreetings(await _store.character(npcId));
+        final userGreetings =
+            cardGreetings(await _store.character(campaign.userCharacterId));
+        // The chosen card's greeting; with none there, the other card's.
+        final userChosen = campaignOpeningUserGreeting(row);
+        final npcGreeting = chooseCardGreeting(npcGreetings,
+            chosen: userChosen == null ? campaignOpeningGreeting(row) : null);
+        final userGreeting =
+            chooseCardGreeting(userGreetings, chosen: userChosen);
+        final fromUser =
+            (userChosen != null && userGreeting != null) || npcGreeting == null;
+        final greeting = fromUser ? userGreeting : npcGreeting;
         return OpeningContext(
           userName: user.name,
           npcName: npc?.name,
           premise: campaign.premise,
           hook: CampaignSettingsRandomizer.openingHook(
               campaign.promptSettings.storyTone),
-          cardGreeting: greeting == null || npc == null
+          cardGreeting: greeting == null
               ? null
-              : fillCardMacros(greeting,
-                  npcName: npc.name, userName: user.name),
+              : fillGreetingMacros(greeting,
+                  fromUser: fromUser, userName: user.name, npcName: npc?.name),
+          greetingFromUser: greeting != null && fromUser,
         );
       });
 
@@ -137,7 +149,9 @@ class DeviceTurnEngine {
   /// With [opening], the prompt is for the campaign's opening turn: the
   /// final player action is replaced by the instruction to open the
   /// campaign (see `openingInstruction`), and [playerInput] is not used.
-  /// Every other message is the same.
+  /// With an [openingGreeting], a card's greeting from [openingContext],
+  /// the instruction is instead to rewrite it (see
+  /// `rewriteGreetingInstruction`, #477). Every other message is the same.
   ///
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
@@ -151,6 +165,7 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     RuleCheckResult? check,
     bool opening = false,
+    OpeningContext? openingGreeting,
   }) =>
       _readable(trace, () async {
         final position = outlinePosition(
@@ -243,8 +258,21 @@ class DeviceTurnEngine {
           if (opening) ...[
             ...messages.take(messages.length - 1),
             // In place of "Player action: …": the player has not acted.
-            ChatMessage('user',
-                openingInstruction(userName: user!.name, npcName: npc?.name)),
+            ChatMessage(
+                'user',
+                switch (openingGreeting) {
+                  OpeningContext(
+                    :final cardGreeting?,
+                    :final greetingFromUser
+                  ) =>
+                    rewriteGreetingInstruction(
+                        userName: user!.name,
+                        npcName: npc?.name,
+                        greeting: cardGreeting,
+                        fromUser: greetingFromUser),
+                  _ => openingInstruction(
+                      userName: user!.name, npcName: npc?.name),
+                }),
           ] else
             ...messages,
           // The engine's own words, so as a system message: the result of
@@ -1107,6 +1135,7 @@ class OpeningContext {
     this.premise = '',
     this.hook,
     this.cardGreeting,
+    this.greetingFromUser = false,
   });
 
   /// The player character's name.
@@ -1121,9 +1150,13 @@ class OpeningContext {
   /// The "Opening hook:" line of the campaign's story and tone, or null.
   final String? hook;
 
-  /// The primary NPC card's greeting, macros filled, or null when it has
-  /// none.
+  /// The card greeting the campaign opens from, macros filled, or null when
+  /// neither card has one.
   final String? cardGreeting;
+
+  /// Whether [cardGreeting] is from the player character's card rather than
+  /// the primary NPC's (#477).
+  final bool greetingFromUser;
 }
 
 /// A narrative check rolled for a turn: what was rolled and the result.

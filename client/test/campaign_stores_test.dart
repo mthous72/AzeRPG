@@ -55,6 +55,23 @@ void main() {
       expect(campaigns.saved.last.containsKey('opening_greeting'), isFalse);
     });
 
+    test('a greeting from the player card is stored on its own (#477)',
+        () async {
+      final campaigns = MemoryCampaignRepository();
+      final client = LocalCampaignStore(campaigns: campaigns);
+
+      await client.createCampaign(
+          title: 'Mine',
+          premise: '',
+          userCharacterId: 'u',
+          primaryNpcId: 'n',
+          openingGreeting: 2,
+          openingUserGreeting: 1);
+
+      expect(campaigns.saved.single['opening_user_greeting'], 1);
+      expect(campaigns.saved.single.containsKey('opening_greeting'), isFalse);
+    });
+
     test('the NPCs are stored only when given (#432)', () async {
       final campaigns = MemoryCampaignRepository();
       final client = LocalCampaignStore(campaigns: campaigns);

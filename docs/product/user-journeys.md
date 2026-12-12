@@ -7,7 +7,9 @@
 3. Optionally add NPC cards, up to 6. The first is the main NPC; the others join the cast. With
    none, the story starts without an NPC.
 4. Choose **Play**. The campaign is an adventure played as a story, titled from the cards' names,
-   and opens with the main NPC card's first greeting, or a generated opening when there is none.
+   and opens with a card greeting retold by the narrator, or a generated opening when there is
+   none. When both your card and the main NPC's card have greetings, pick the one to open with
+   before choosing **Play**.
 5. Enter freeform dialogue or action.
 6. To bring in another NPC, open **More** → **Campaign NPCs** → **Add NPC card** (up to 6 NPCs
    in all).

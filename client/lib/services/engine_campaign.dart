@@ -91,10 +91,23 @@ String campaignTypeOf(Map<String, dynamic>? campaign) =>
 /// [playStyleKey], it is the device's own.
 const openingGreetingKey = 'opening_greeting';
 
+/// The key of a campaign row that holds which of the player character's
+/// card greetings opens the campaign (#477): an index into `cardGreetings`.
+/// A campaign stores this or [openingGreetingKey], not both. Older apps
+/// ignore it and open from the primary NPC card.
+const openingUserGreetingKey = 'opening_user_greeting';
+
 /// [campaign]'s chosen opening greeting, or null when none is stored or the
 /// value is not a non-negative whole number.
-int? campaignOpeningGreeting(Map<String, dynamic>? campaign) {
-  final stored = campaign?[openingGreetingKey];
+int? campaignOpeningGreeting(Map<String, dynamic>? campaign) =>
+    _greetingIndex(campaign?[openingGreetingKey]);
+
+/// [campaign]'s chosen greeting from the player character's card (#477),
+/// read like [campaignOpeningGreeting].
+int? campaignOpeningUserGreeting(Map<String, dynamic>? campaign) =>
+    _greetingIndex(campaign?[openingUserGreetingKey]);
+
+int? _greetingIndex(Object? stored) {
   if (stored is int) return stored >= 0 ? stored : null;
   if (stored is double &&
       stored.isFinite &&
