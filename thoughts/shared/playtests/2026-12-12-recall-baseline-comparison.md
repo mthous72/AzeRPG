@@ -39,3 +39,18 @@ A third run on the dev branch at `e31d04c` plus #496 with a free model: main `me
 - **The backup was never needed:** no free limit was hit in 46 turn attempts.
 - What this shows: the epic's memory depends on the model following the turn contract and writing summaries. A model that can't do either gets no benefit. Two things would help: main's #481 "light reasoning" setting, and a backoff for failed summaries, which are now retried after every turn.
 - Before this run, two free options failed outright on 2026-12-12. OpenRouter's free Gemma models were rate-limited upstream (Google's shared pool), and the owner's Google AI Studio key returned "prepayment credits are depleted" (HTTP 402). Every OpenRouter `:free` model is a reasoning model; with the default 2,048-token limit, `muse-ember` was cut off on turn 0, which #496 fixed.
+
+## Free model with light reasoning (#499)
+
+The same free setup rerun on the dev branch at `2011d2b`, after main (#481) was merged in and #499 sent light reasoning on story summaries too ([report](2026-12-12-recall-dev-epic-476-free-backup-light-meta-muse-ember-1.1-free.md)). Main `meta/muse-ember-1.1:free`, backup Agnes AI, output limit 8,192, light reasoning on all 48 requests. Cost $0.00.
+
+| | Free, model's own reasoning (#498) | Free, light reasoning |
+|---|---|---|
+| Recalled | 0 of 6 (all context misses) | **6 of 6** |
+| Planted details kept as facts | 0 | 4 |
+| Story summaries saved | 2 of 10 requests | 3 of 3 |
+| Facts pinned by the model | 1 | 2 (Edrin's secret reached the prompt under `Pinned facts:`) |
+| Completion tokens | 153,498 | 22,381 |
+| Requests | 56 | 48 |
+
+Each part of the epic carried a detail: known facts (the password, the debt), the character layer (the promise), a pinned fact (the secret), and the story summary (the clerk's name, the hidden key). With the model's own reasoning, the free model spent its output on reasoning and failed the turn contract; with light reasoning it followed it. One run each, so the result is noisy, but the difference is large. The backup was again never needed.
