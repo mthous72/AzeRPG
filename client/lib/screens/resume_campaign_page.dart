@@ -4,9 +4,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_deleter.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
+import '../services/campaigns/default_models_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/journal/journal_service.dart';
@@ -19,6 +21,7 @@ import '../services/places/places_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/secure_key_store.dart';
+import '../services/settings/director_mode_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
@@ -45,6 +48,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.journal,
       this.places,
       this.cast,
+      this.characters,
       this.playStyle,
       this.contentLimits,
       this.modelSettings,
@@ -52,6 +56,8 @@ class ResumeCampaignPage extends StatefulWidget {
       this.providers,
       this.keyStore,
       this.textSize,
+      this.directorMode,
+      this.defaultModels,
       this.pickBundle,
       this.saveBundle,
       this.advancedFeatures = true,
@@ -84,6 +90,10 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Passed to the conversation, which opens the campaign's other NPCs.
   final CampaignCastService? cast;
 
+  /// Passed to the play screen, which shows the campaign's characters'
+  /// sheets (#514).
+  final CampaignCharactersService? characters;
+
   /// Passed to the play screen, where the campaign's play style changes.
   final PlayStyleService? playStyle;
 
@@ -105,6 +115,14 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Passed to the play screen, where the story text size changes (#418).
   final StoryTextSizeStore? textSize;
+
+  /// Passed to the play screen: each campaign's director mode, for Last
+  /// prompt (#471).
+  final DirectorModeStore? directorMode;
+
+  /// Passed to the play screen, which says when the campaign's models
+  /// differ from the default models (#510).
+  final DefaultModelsService? defaultModels;
 
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
@@ -423,6 +441,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   journal: widget.journal,
                   places: widget.places,
                   cast: widget.cast,
+                  characters: widget.characters,
                   playStyle: widget.playStyle,
                   contentLimits: widget.contentLimits,
                   modelSettings: widget.modelSettings,
@@ -430,6 +449,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   providers: widget.providers,
                   keyStore: widget.keyStore,
                   textSize: widget.textSize,
+                  directorMode: widget.directorMode,
+                  defaultModels: widget.defaultModels,
                   playOpening: true,
                   advancedFeatures: widget.advancedFeatures))));
 }
