@@ -30,3 +30,12 @@ Two runs of `client/tool/playtest/recall_playtest_test.dart` (#488) on 2026-12-1
 - **The model misses are partly the test's fault.** By the questions, the story had moved Ari to a smokehouse in Hollowmere while Edrin stayed at Saltmere. Both questions about Edrin ("I ask Edrin…", "I remind Edrin…") were answered with "Edrin isn't here", which is correct play, not a memory failure. The questions should work wherever the story has gone.
 - **The model pinned nothing** in a 38-turn campaign, so #487's model pinning did not come into play. Its value here is the player's Pin and the lorebook `constant` entries (#474).
 - Prompts are about 11% larger after the epic, mostly the summary and the pinning contract.
+
+## Free model with a backup (#494, #496)
+
+A third run on the dev branch at `e31d04c` plus #496 with a free model: main `meta/muse-ember-1.1:free` on OpenRouter, backup Agnes AI `agnes-3.0-flash`, output limit 8,192 tokens ([report](2026-12-12-recall-dev-epic-476-free-backup-meta-muse-ember-1.1-free.md)). Cost $0.00.
+
+- **0 of 6 recalled, all context misses.** The model barely followed the reply format. Only one fact was kept in 38 turns (none of the planted details), and 8 of its 10 story summary requests were cut off after 6,000-7,000 reasoning tokens. With neither facts nor a summary, nothing from turns 1-5 could reach a prompt 33 turns later. The answers show the story stuck in one scene.
+- **The backup was never needed:** no free limit was hit in 46 turn attempts.
+- What this shows: the epic's memory depends on the model following the turn contract and writing summaries. A model that can't do either gets no benefit. Two things would help: main's #481 "light reasoning" setting, and a backoff for failed summaries, which are now retried after every turn.
+- Before this run, two free options failed outright on 2026-12-12. OpenRouter's free Gemma models were rate-limited upstream (Google's shared pool), and the owner's Google AI Studio key returned "prepayment credits are depleted" (HTTP 402). Every OpenRouter `:free` model is a reasoning model; with the default 2,048-token limit, `muse-ember` was cut off on turn 0, which #496 fixed.
