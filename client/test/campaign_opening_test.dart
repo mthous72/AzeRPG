@@ -64,4 +64,37 @@ void main() {
       "Offline opening: A storm is coming. Ari's story begins. What do you do?",
     );
   });
+
+  group('rewriteGreetingInstruction (#477)', () {
+    String instruction({bool fromUser = false, String? npcName = 'Edrin'}) =>
+        rewriteGreetingInstruction(
+            userName: 'Ari',
+            npcName: npcName,
+            greeting: '*Edrin looks up.*',
+            fromUser: fromUser);
+
+    test('asks for a close, third-person rewrite and ends with the greeting',
+        () {
+      final text = instruction();
+      expect(
+          text,
+          startsWith('Open the campaign. The player has not acted '
+              "yet. Rewrite the greeting below, from Edrin's character card,"));
+      expect(text, contains('as close to the original as you can'));
+      expect(text, contains('write in the third person as plain prose'));
+      expect(text, contains('is Ari: use that name'));
+      expect(text, contains('leave out their thoughts, feelings'));
+      expect(text, contains('instructions to the reader or the model'));
+      expect(text, endsWith('\n\nGreeting:\n*Edrin looks up.*'));
+    });
+
+    test("from the player's own card, keeps what it has them do", () {
+      final text = instruction(fromUser: true);
+      expect(text, contains("from Ari's own character card"));
+      expect(text, contains('Keep what the greeting says Ari does and says'));
+      expect(text, isNot(contains('leave out their thoughts')));
+      expect(instruction(fromUser: true, npcName: null),
+          contains('is whoever they meet'));
+    });
+  });
 }

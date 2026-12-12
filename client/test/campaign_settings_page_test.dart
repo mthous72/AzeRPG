@@ -298,6 +298,7 @@ void main() {
     });
 
     testWidgets('previews the director context', (tester) async {
+      _useTallView(tester);
       await tester
           .pumpWidget(MaterialApp(home: CampaignSettingsPage(onSave: (_) {})));
       await tester.pumpAndSettle();

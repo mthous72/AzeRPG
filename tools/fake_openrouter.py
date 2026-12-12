@@ -20,6 +20,8 @@ key in the app's OpenRouter settings:
 | malformed    | Sends a stream event that is not JSON.                         |
 | disconnect   | Sends part of the reply, then drops the connection.            |
 | cut          | Sends part of the reply, then finishes with "length".          |
+| cut_early    | Finishes with "length" before any text, as when reasoning used |
+|              | the whole output limit.                                        |
 | flaky        | 503 on the first request for this key, then a normal reply.    |
 | hang         | Sends part of the reply, then holds the connection open.       |
 
@@ -189,6 +191,7 @@ _SCENARIOS: dict[str, Callable[[_Handler, _Call], None]] = {
     "cut": lambda handler, _call: handler._stream(
         [_delta(REPLY[0]), _delta(REPLY[1], "length"), _DONE]
     ),
+    "cut_early": lambda handler, _call: handler._stream([_delta("", "length"), _DONE]),
     "hang": lambda handler, _call: handler._stream(
         [_delta(REPLY[0])], finish=False, hold=True
     ),

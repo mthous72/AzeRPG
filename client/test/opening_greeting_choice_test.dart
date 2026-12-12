@@ -1,5 +1,5 @@
 // Choosing which of the primary NPC card's greetings opens a new campaign
-// (#325).
+// (#325), or one of the player card's (#477).
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +11,9 @@ import 'support/fakes.dart';
 /// records the greeting the campaign is created with.
 class _GreetingStore extends FakeCharacterStore {
   Map<String, dynamic> npcExtensions = const {};
+  Map<String, dynamic> userExtensions = const {};
   int? openingGreeting;
+  int? openingUserGreeting;
   bool created = false;
 
   @override
@@ -22,7 +24,7 @@ class _GreetingStore extends FakeCharacterStore {
       SavedCharacter({
         ...character,
         'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
-        if (expectedRole == 'npc') 'extensions': npcExtensions,
+        'extensions': expectedRole == 'npc' ? npcExtensions : userExtensions,
       });
 
   @override
@@ -36,9 +38,11 @@ class _GreetingStore extends FakeCharacterStore {
     String campaignType = 'adventure',
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
+    int? openingUserGreeting,
   }) async {
     created = true;
     this.openingGreeting = openingGreeting;
+    this.openingUserGreeting = openingUserGreeting;
     return CampaignSummary(id: 'campaign-id', title: title);
   }
 }
@@ -113,6 +117,59 @@ void main() {
 
     expect(store.created, isTrue);
     expect(store.openingGreeting, 1);
+  });
+
+  testWidgets('both cards offer their greetings; the player picks theirs',
+      (tester) async {
+    store.npcExtensions = {'first_mes': '{{char}} waves.'};
+    store.userExtensions = {
+      'first_mes': '{{char}} looks for {{user}}.',
+      'alternate_greetings': ['   '],
+    };
+    await open(tester);
+    await attach(tester, 'Ari');
+    await attach(tester, 'Edrin');
+
+    expect(find.byKey(_choice), findsOneWidget);
+    expect(find.text("From Edrin's card"), findsOneWidget);
+    expect(find.text('From your card (Ari)'), findsOneWidget);
+    expect(find.text('Edrin waves.'), findsOneWidget);
+    // In the player's card, {{char}} is the player and {{user}} the NPC.
+    expect(find.text('Ari looks for Edrin.'), findsOneWidget);
+    expect(find.byKey(const Key('opening-greeting-user-1')), findsNothing);
+    expect(
+        tester
+            .widget<ListTile>(find.byKey(const Key('opening-greeting-0')))
+            .selected,
+        isTrue);
+
+    final mine = find.byKey(const Key('opening-greeting-user-0'));
+    await tester.ensureVisible(mine);
+    await tester.tap(mine);
+    await tester.pump();
+    expect(tester.widget<ListTile>(mine).selected, isTrue);
+    await create(tester);
+
+    expect(store.openingUserGreeting, 0);
+    expect(store.openingGreeting, isNull);
+  });
+
+  testWidgets('only the player card greets: no choice, no headings',
+      (tester) async {
+    store.userExtensions = {
+      'first_mes': 'One.',
+      'alternate_greetings': ['Two.'],
+    };
+    await open(tester);
+    await attach(tester, 'Ari');
+    await attach(tester, 'Edrin');
+
+    expect(find.byKey(_choice), findsOneWidget);
+    expect(find.textContaining('From '), findsNothing);
+    await create(tester);
+
+    expect(store.openingUserGreeting, 0);
+    expect(store.openingGreeting, isNull);
   });
 
   testWidgets('a card with one greeting offers no choice', (tester) async {

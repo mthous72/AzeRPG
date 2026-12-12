@@ -5,7 +5,9 @@ import 'dart:math';
 import '../../engine/engine.dart';
 import '../crash/turn_events.dart' show storySummaryEvent;
 import '../diagnostic_logger.dart';
+import '../campaign_prompt_settings.dart' as device show CampaignPromptSettings;
 import '../ids.dart';
+import '../json_coerce.dart';
 import '../local_recap.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
@@ -35,10 +37,11 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// the action needs a check. The engine rolls it, the player is shown the
 /// roll before the narration, and the narration is told to follow it.
 ///
-/// A campaign's opening turn is the primary NPC card's greeting, with no
-/// model call, or else written by the model from the campaign's prompt with
-/// the instruction to open the campaign in place of a player action. An
-/// opening asks for no check.
+/// A campaign's opening turn is a card's greeting rewritten by the model in
+/// the story's voice (#477), or else written by the model from the
+/// campaign's prompt with the instruction to open the campaign in place of
+/// a player action. Either way it is a story prompt. An opening asks for no
+/// check.
 ///
 /// Each request reports what OpenRouter says it used as a [TurnUsage],
 /// as soon as the request ends, even when the turn then fails: it was paid
@@ -131,28 +134,12 @@ class DirectTurnProvider implements TurnProvider {
     final engine = DeviceTurnEngine(store);
     final id = turnId ?? newRequestId();
     Campaign? openingCampaign;
+    OpeningContext? openingParts;
     if (opening) {
-      final campaign = await engine.loadCampaign(campaignId, trace);
-      final greeting =
-          (await engine.openingContext(campaign, trace)).cardGreeting;
-      // A card's greeting needs no model, and costs nothing.
-      if (greeting != null) {
-        await engine.save(
-          campaign: campaign,
-          existing: existing,
-          id: id,
-          playerInput: '',
-          // As JSON, so text that starts with "{" is not read as a reply.
-          raw: jsonEncode({'narration': greeting, 'proposals': []}),
-          shown: greeting,
-          trace: trace,
-          opening: OpeningSource.card,
-        );
-        trace.savedTurnId = id;
-        yield TurnEvent.narration(greeting);
-        return;
-      }
-      openingCampaign = campaign;
+      openingCampaign = await engine.loadCampaign(campaignId, trace);
+      // A card's greeting is rewritten by the model in the story's voice,
+      // not shown as written (#477).
+      openingParts = await engine.openingContext(openingCampaign, trace);
     }
     final models = _models;
     if (models == null) {
@@ -200,6 +187,12 @@ class DirectTurnProvider implements TurnProvider {
       return taken;
     }
 
+    // A model that reasons first is asked to reason as little as it can,
+    // unless the campaign lets it (#481).
+    final lightReasoning = !device.CampaignPromptSettings.fromJson(
+            jsonMap((await store.campaign(campaignId))?['prompt_settings']))
+        .modelSettings
+        .reasoning;
     TurnCheck? check;
     if (narrativeChecks && !opening) {
       // Asked again at most once, on the backup (see [_switchOrFail]).
@@ -218,6 +211,7 @@ class DirectTurnProvider implements TurnProvider {
               temperature: model.temperature,
               maxOutputTokens: model.maxOutputTokens,
               onUsage: recordUsage(route.model ?? model.model),
+              lightReasoning: lightReasoning,
             ).join(),
           );
           trace.model = route.model ?? trace.model;
@@ -251,6 +245,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       check: check?.result,
       opening: opening,
+      openingGreeting: openingParts,
     );
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
@@ -270,6 +265,7 @@ class DirectTurnProvider implements TurnProvider {
           maxOutputTokens: prompt.model?.maxOutputTokens,
           onUsage: recordUsage(
               route.model ?? prompt.model?.model ?? task.defaultModel),
+          lightReasoning: lightReasoning,
         )) {
           raw.write(chunk);
           final text = narration.feed(chunk);
@@ -279,6 +275,17 @@ class DirectTurnProvider implements TurnProvider {
       } on InferenceException catch (error) {
         for (final used in takeUsage()) {
           yield used;
+        }
+        // Cut off at the output limit after the story began: keep the
+        // story, and leave out the state updates that did not arrive whole
+        // (#481). Cut off before any story, the turn fails as before.
+        if (error.code == InferenceClient.truncatedCode) {
+          final rest = narration.finish();
+          if (rest.isNotEmpty) yield TurnEvent.narration(rest);
+          if (narration.emitted.trim().isNotEmpty) {
+            trace.cutOff = true;
+            break;
+          }
         }
         final failure = await _switchOrFail(error,
             route: route,
@@ -308,12 +315,19 @@ class DirectTurnProvider implements TurnProvider {
       existing: existing,
       id: id,
       playerInput: playerInput,
-      raw: raw.toString(),
+      // As JSON, so the cut-off reply's narration is read as it was shown.
+      raw: trace.cutOff
+          ? jsonEncode({'narration': narration.emitted, 'proposals': []})
+          : raw.toString(),
       shown: narration.emitted,
       trace: trace,
       beatId: prompt.beatId,
       check: check,
-      opening: opening ? OpeningSource.generated : null,
+      opening: !opening
+          ? null
+          : openingParts?.cardGreeting != null
+              ? OpeningSource.rewritten
+              : OpeningSource.generated,
     );
     trace.savedTurnId = id;
     // After the save, apart from the turn (#475): never delays the narration
@@ -325,6 +339,7 @@ class DirectTurnProvider implements TurnProvider {
           maxOutputTokens:
               prompt.model?.maxOutputTokens ?? client.maxOutputTokens);
     }
+    if (trace.cutOff) yield const TurnEvent.stateOutcome(cutOffNotice);
     for (final summary in saved.summaries) {
       yield TurnEvent.stateOutcome(summary);
     }
@@ -428,6 +443,11 @@ class DirectTurnProvider implements TurnProvider {
     );
     return done.future;
   }
+
+  /// What the player is told when a reply was cut off at the output token
+  /// limit and kept (#481).
+  static const cutOffNotice = 'The reply reached the output limit, so it '
+      'may end early and its story updates were skipped.';
 
   /// What a request of the turn that failed with [error] leads to: null
   /// when the turn has switched to the campaign's backup and the request

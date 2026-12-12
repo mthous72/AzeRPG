@@ -208,6 +208,7 @@ class TurnStreamClient {
           'duration_ms': stopwatch.elapsedMilliseconds,
           if (errorType != null) 'error_type': errorType,
           if (trace.opening != null) 'opening': trace.opening,
+          if (trace.cutOff) 'cut_off': true,
           // Provider IDs and fixed words only (#448): never a key or text.
           if (trace.limit != null) ...{
             'limit': trace.limit,

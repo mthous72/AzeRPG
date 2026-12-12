@@ -123,6 +123,47 @@ void main() {
     expect(routerBody.containsKey('stream_options'), isFalse);
   });
 
+  test('light reasoning is asked of OpenRouter only, and only when wanted',
+      () async {
+    List<Map<String, dynamic>> bodies(List<_Sent> sent) =>
+        [for (final request in sent) request.body as Map<String, dynamic>];
+    const messages = [
+      {'role': 'user', 'content': 'u'}
+    ];
+    final routerSent = <_Sent>[];
+    final router = OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
+      httpClient: _streaming(routerSent, [openRouterDone]),
+    );
+    await router.streamChat(messages: messages, lightReasoning: true).drain();
+    await router.streamChat(messages: messages).drain();
+    final freeSent = <_Sent>[];
+    await _freeClient(_streaming(freeSent, [openRouterDone]))
+        .streamChat(messages: messages, lightReasoning: true)
+        .drain();
+
+    expect(bodies(routerSent).first['reasoning'], {'effort': 'minimal'});
+    expect(bodies(routerSent).last.containsKey('reasoning'), isFalse);
+    expect(bodies(freeSent).single.containsKey('reasoning'), isFalse);
+  });
+
+  test('the text in the chunk that says the reply was cut off is given out',
+      () async {
+    final client = _freeClient(_streaming([], [
+      openRouterDelta('Edrin begins '),
+      openRouterDelta('to speak', finishReason: 'length'),
+    ]));
+    final text = <String>[];
+
+    await expectLater(
+        client.streamChat(messages: [
+          {'role': 'user', 'content': 'u'}
+        ]).forEach(text.add),
+        throwsA(isA<InferenceException>().having(
+            (error) => error.code, 'code', InferenceClient.truncatedCode)));
+    expect(text.join(), 'Edrin begins to speak');
+  });
+
   test('a provider that rejects usage fields is asked for none', () async {
     final sent = <_Sent>[];
     await _freeClient(_streaming(sent, [openRouterDone]),

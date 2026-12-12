@@ -297,7 +297,7 @@ void main() {
       'private_notes': ['She is hiding a letter.'],
     });
 
-    test('in a relationship campaign tells what changed, in words', () async {
+    test('in a relationship campaign lists no NPC changes (#479)', () async {
       await campaign(CampaignType.relationship);
       final provider = direct([
         reply('Edrin smiles.', [warmer])
@@ -305,12 +305,8 @@ void main() {
 
       final outcomes = await play(provider, 't1');
 
-      expect(outcomes, [
-        'Edrin trusts you more.',
-        'Edrin is now warming to you.',
-        'Edrin remembers: You fixed her fence.',
-      ]);
-      expect(outcomes.join(), isNot(contains('letter')));
+      // The story shows the change; the status line tracks it.
+      expect(outcomes, isEmpty);
       expect(await provider.loadStatus(campaignId),
           ['Edrin is warming to you (closer this turn)']);
       final entry = (await state.journal(campaignId)).single;
