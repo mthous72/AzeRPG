@@ -121,8 +121,8 @@ class LocalCampaignStore implements CampaignStore {
       await _campaigns.save(payload);
       return CampaignSummary.fromJson(payload);
     }
-    // The places kept with the characters (#356) are written with the
-    // campaign, so it never exists without them.
+    // The places (#356) and lore (#474) kept with the characters are
+    // written with the campaign, so it never exists without them.
     final user = await database.get('characters', userCharacterId);
     final places = await cardPlaces.rowsFor(
         id,

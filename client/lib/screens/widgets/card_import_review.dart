@@ -12,7 +12,7 @@ class CardImportReview extends StatelessWidget {
       {required this.name,
       required this.description,
       this.portrait,
-      this.placesNote,
+      this.lorebookNote,
       super.key});
 
   final String name;
@@ -22,10 +22,10 @@ class CardImportReview extends StatelessWidget {
   /// is shown for the review only; the card does not keep it.
   final Uint8List? portrait;
 
-  /// What became of the places in the card's lorebook (#356), such as "3
-  /// places from the lorebook, hidden until the story reveals them.", or
-  /// null when none were kept.
-  final String? placesNote;
+  /// What was kept from the card's lorebook (#356, #474), such as "2 places
+  /// and 4 lore entries from the lorebook. Places are hidden until the story
+  /// reveals them.", or null when nothing was kept.
+  final String? lorebookNote;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +58,7 @@ class CardImportReview extends StatelessWidget {
               maxLines: 4,
               overflow: TextOverflow.ellipsis),
         ],
-        if (placesNote case final note?) ...[
+        if (lorebookNote case final note?) ...[
           const SizedBox(height: StorybookSpacing.small),
           Text(note, key: const Key('import-review-places')),
         ],

@@ -178,6 +178,22 @@ void main() {
     bool ticked(WidgetTester tester, String key) =>
         tester.widget<CheckboxListTile>(find.byKey(Key(key))).value ?? false;
 
+    /// The choice set for entry [index] in the lorebook review.
+    LorebookChoice choiceOf(WidgetTester tester, int index) => tester
+        .widget<SegmentedButton<LorebookChoice>>(find.descendant(
+            of: find.byKey(Key('lorebook-entry-$index')),
+            matching: find.byType(SegmentedButton<LorebookChoice>)))
+        .selected
+        .single;
+
+    Future<void> choose(
+        WidgetTester tester, int index, LorebookChoice choice) async {
+      final segment = find.byKey(Key('lorebook-entry-$index-${choice.wire}'));
+      await tester.ensureVisible(segment);
+      await tester.tap(segment);
+      await tester.pump();
+    }
+
     Future<void> attach(WidgetTester tester) async {
       await tester.ensureVisible(find.text('Attach character'));
       await tester.tap(find.text('Attach character'));
@@ -187,35 +203,51 @@ void main() {
     Future<Map<String, dynamic>> stored(WidgetTester tester) async =>
         (await tester.runAsync(() => memory.get('characters', attached!.id)))!;
 
-    testWidgets('a suggester pre-ticks the places; Keep and Attach save them',
-        (tester) async {
+    testWidgets(
+        'a suggester pre-sets places, lore and skip; Keep and Attach save '
+        'them', (tester) async {
       final suggester = _FakeSuggester(choices: {
         0: LorebookChoice.place,
         1: LorebookChoice.place,
+        2: LorebookChoice.lore,
+        3: LorebookChoice.skip,
         5: LorebookChoice.place,
       });
       await importCard(tester, fixture('json_chara_v2_lorebook.json'),
           suggester: suggester);
 
-      expect(find.text("Places in Wren Halloway's lorebook"), findsOneWidget);
+      expect(find.text("Wren Halloway's lorebook"), findsOneWidget);
       expect(suggester.asked, ['Wren Halloway']);
-      expect(ticked(tester, 'lorebook-entry-0'), isTrue);
-      expect(ticked(tester, 'lorebook-entry-1'), isTrue);
-      expect(ticked(tester, 'lorebook-entry-2'), isFalse);
-      expect(ticked(tester, 'lorebook-entry-5'), isTrue);
+      expect([
+        for (final index in [0, 1, 2, 3, 5, 6]) choiceOf(tester, index)
+      ], [
+        LorebookChoice.place,
+        LorebookChoice.place,
+        LorebookChoice.lore,
+        LorebookChoice.skip,
+        LorebookChoice.place,
+        // An entry the reply leaves out is lore.
+        LorebookChoice.lore,
+      ]);
       // The disabled entry is not listed; the note says so.
       expect(find.byKey(const Key('lorebook-entry-4')), findsNothing);
       expect(tester.widget<Text>(find.byKey(const Key('lorebook-note'))).data,
           '1 lorebook entry was skipped: 1 disabled.');
+      // The Great Flood is marked as always known.
+      expect(
+          find.byKey(const Key('lorebook-entry-6-constant')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('lorebook-entry-5')));
-      await tester.pump();
+      await choose(tester, 5, LorebookChoice.lore);
       await tester.tap(find.byKey(const Key('lorebook-keep')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('card-places')), findsOneWidget);
       expect(
           find.text('2 places: Ashford Market, The Drowned Chapel '
               '(hidden until found)'),
+          findsOneWidget);
+      expect(
+          find.text('3 lore entries: Captain Ilsa Brand, Saltgate Road, '
+              'The Great Flood'),
           findsOneWidget);
       await attach(tester);
 
@@ -224,23 +256,29 @@ void main() {
       expect(review['show_all'], isFalse);
       expect([for (final place in review['places'] as List) place['name']],
           ['Ashford Market', 'The Drowned Chapel']);
+      final lore = review['lore'] as List;
+      expect([for (final entry in lore) entry['name']],
+          ['Captain Ilsa Brand', 'Saltgate Road', 'The Great Flood']);
+      expect(lore.first['keys'], ['Ilsa', 'captain']);
+      expect(lore.last['constant'], isTrue);
       expect(saved['extensions']['character_book'], isNotNull);
     });
 
-    testWidgets('offline, nothing is ticked', (tester) async {
+    testWidgets('offline, every entry starts as lore', (tester) async {
       await importCard(tester, fixture('json_chara_v2_lorebook.json'));
 
       for (final index in [0, 1, 2, 3, 5, 6]) {
-        expect(ticked(tester, 'lorebook-entry-$index'), isFalse);
+        expect(choiceOf(tester, index), LorebookChoice.lore);
       }
       expect(find.byKey(const Key('lorebook-keep')), findsOneWidget);
     });
 
-    testWidgets('a Markdown card ticks its locations offline', (tester) async {
+    testWidgets('a Markdown card sets its locations as places offline',
+        (tester) async {
       await importCard(tester, fixture('markdown_locations.md'));
 
       for (final index in [0, 1, 2]) {
-        expect(ticked(tester, 'lorebook-entry-$index'), isTrue);
+        expect(choiceOf(tester, index), LorebookChoice.place);
       }
       await tester.tap(find.byKey(const Key('lorebook-show-all')));
       await tester.pump();
@@ -259,6 +297,7 @@ void main() {
       await tester.tap(find.byKey(const Key('lorebook-skip')));
       await tester.pumpAndSettle();
       expect(find.text('No places chosen yet.'), findsOneWidget);
+      expect(find.text('No lore chosen yet.'), findsOneWidget);
       await attach(tester);
 
       final saved = await stored(tester);
@@ -281,16 +320,17 @@ void main() {
           (saved['extensions'] as Map).containsKey('lorebook_review'), isFalse);
     });
 
-    testWidgets('a suggester that fails says so and ticks nothing',
+    testWidgets('a suggester that fails says so and starts every entry as lore',
         (tester) async {
       await importCard(tester, fixture('json_chara_v2_lorebook.json'),
           suggester: _FakeSuggester(fails: true));
 
-      expect(find.textContaining('Could not suggest places.'), findsOneWidget);
-      expect(ticked(tester, 'lorebook-entry-0'), isFalse);
+      expect(
+          find.textContaining('Could not sort the entries.'), findsOneWidget);
+      expect(choiceOf(tester, 0), LorebookChoice.lore);
     });
 
-    testWidgets('Review places reopens the review with the stored places',
+    testWidgets('Review lorebook reopens the review with the stored choices',
         (tester) async {
       await importCard(tester, fixture('json_chara_v2_lorebook.json'),
           suggester: _FakeSuggester(choices: const {1: LorebookChoice.place}));
@@ -298,15 +338,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 place: The Drowned Chapel (hidden until found)'),
           findsOneWidget);
+      expect(find.text('Review lorebook'), findsOneWidget);
 
       await tester.ensureVisible(find.byKey(const Key('review-places')));
       await tester.tap(find.byKey(const Key('review-places')));
       await tester.pumpAndSettle();
 
-      expect(ticked(tester, 'lorebook-entry-0'), isFalse);
-      expect(ticked(tester, 'lorebook-entry-1'), isTrue);
-      await tester.tap(find.byKey(const Key('lorebook-entry-0')));
-      await tester.pump();
+      expect(choiceOf(tester, 0), LorebookChoice.lore);
+      expect(choiceOf(tester, 1), LorebookChoice.place);
+      await choose(tester, 0, LorebookChoice.place);
       await tester.tap(find.byKey(const Key('lorebook-keep')));
       await tester.pumpAndSettle();
       expect(
@@ -315,7 +355,7 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('a saved character shows its places in the details',
+    testWidgets('a saved character shows its places and lore in the details',
         (tester) async {
       tester.view
         ..physicalSize = const Size(1000, 2600)
@@ -341,21 +381,25 @@ void main() {
               reviewedAt: '2026-12-12T10:00:00Z',
               showAll: true,
               places: [CardPlace(name: 'Saltgate Road')],
+              lore: [CardLore(name: 'The Tidewardens')],
             ).toJson(),
           },
         },
       )));
       await tester.pumpAndSettle();
 
+      expect(find.text('Lorebook'), findsOneWidget);
       expect(find.text('1 place: Saltgate Road (shown from the start)'),
           findsOneWidget);
+      expect(find.text('1 lore entry: The Tidewardens'), findsOneWidget);
       expect(find.textContaining('lorebook_review'), findsNothing);
       await tester.ensureVisible(find.byKey(const Key('review-places')));
       await tester.tap(find.byKey(const Key('review-places')));
       await tester.pumpAndSettle();
 
-      expect(ticked(tester, 'lorebook-entry-5'), isTrue);
-      expect(ticked(tester, 'lorebook-entry-0'), isFalse);
+      expect(choiceOf(tester, 5), LorebookChoice.place);
+      expect(choiceOf(tester, 3), LorebookChoice.lore);
+      expect(choiceOf(tester, 0), LorebookChoice.skip);
       expect(ticked(tester, 'lorebook-show-all'), isTrue);
     });
   });

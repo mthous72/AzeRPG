@@ -90,7 +90,7 @@ void main() {
     final database = await LocalDatabase.open();
     addTearDown(database.close);
     final check = database.database;
-    expect(await check.getVersion(), 8);
+    expect(await check.getVersion(), LocalDatabase.schemaVersion);
     Future<Map<String, Map<String, dynamic>>> rows() async => {
           for (final row in await check.query(EngineTables.campaignFacts))
             row['id']! as String:

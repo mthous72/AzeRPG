@@ -25,7 +25,7 @@ between devices with its engine state.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 8. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 9. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -38,7 +38,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
 | `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
-| `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}`, and from v8 its pin state when it has one: `pinned` and `pinned_at` when pinned, `player_unpinned` when the player unpinned it (#487) | v5 |
+| `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}`, and from v8 its pin state when it has one: `pinned` and `pinned_at` when pinned, `player_unpinned` when the player unpinned it (#487); from v9 a world fact copied from a lorebook entry has `lore` (#474) | v5 |
 | `locations` | place: `{id, campaign_id, location}` (see [Locations](#locations)) | v6 |
 | `story_summaries` | campaign: its story summary (#475), `{id, campaign_id, summary, through_sequence, through_turn_id}`, whose `id` is `<campaign>:story-summary`; the summary covers the turns up to the one at `through_sequence`, whose ID is `through_turn_id` | v7 |
 
@@ -116,6 +116,14 @@ from v7 pins every stored memory whose importance is 0.9 or more, as of its `cre
 state its turn left, and a restore brings it back with the facts, so a pin the player made after
 that snapshot is undone.
 
+A world fact copied from a lorebook entry (#474) has `lore` on its row, beside `record`, the same
+way: `{source, entry, keys, character_id}`. `source` is `card` (an entry of a character's card) or
+`lorebook` (a lorebook file, #357); `entry` is the entry's name (1-200 characters), `keys` its
+keywords (at most 8, each 1-200 characters) and `character_id` the character whose card it is from
+(null for a file). Only a world fact may have it; a row without it is not lore and is written as
+before v9. Migrating from v8 changes no row: the version only makes older builds, which would drop
+`lore` when they rewrite a fact, refuse the database (#311).
+
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
 
 ## Character sheets
@@ -136,22 +144,25 @@ bonus, armor class, hit points, hit dice, speed, saving throws, skills, proficie
 table or schema version changed: a sheet travels inside the character payload, and a sheet that does
 not validate is kept as data and ignored.
 
-## Places kept with a character
+## Places and lore kept with a character
 
 An imported card's lorebook stays at `extensions.character_book` (or, for cards saved by older
 paths, `extensions.unmapped_fields.character_book`), and a Markdown card's `# Locations` section at
 `extensions.markdown_locations`, its text as written (#356). The places the player chose from
-either are at `extensions.lorebook_review`:
+either, and the entries kept as lore (#474), are at `extensions.lorebook_review`:
 
 ```json
 {"version": 1, "reviewed_at": "2026-12-12T10:00:00Z", "show_all": false,
- "places": [{"name": "Ashford Market", "aliases": ["market"], "description": "..."}]}
+ "places": [{"name": "Ashford Market", "aliases": ["market"], "description": "..."}],
+ "lore": [{"name": "The Tidewardens", "keys": ["wardens"], "content": "...", "constant": false}]}
 ```
 
-A review that cannot be read (another `version`, no `places` list) copies nothing; a place with no
-name is left out and unknown keys are ignored, so later versions can add to it. `{{char}}` and
-`{{user}}` are kept as written and filled when the places are copied into a campaign. No table or
-schema version changed.
+A review that cannot be read (another `version`, no `places` list) copies nothing; a place or lore
+entry with no name is left out and unknown keys are ignored, so later versions can add to it. A
+review saved before #474 has no `lore` key: it copies no lore, and when it is opened again its
+entries that are not places start as lore. `{{char}}` and `{{user}}` are kept as written and filled
+when the places and lore are copied into a campaign. No table or schema version changed for the
+review itself.
 
 ## Locations
 
@@ -196,7 +207,9 @@ merge or remove only re-points keeps its source.
 
 `card` places are copied from the characters' `extensions.lorebook_review` (#356) when a campaign
 is created or an NPC joins it, in the same transaction. They are not from play, so a snapshot
-restore never removes them, and a later review never takes them away.
+restore never removes them, and a later review never takes them away. The lore entries of the same
+reviews are copied in the same transaction as hidden world facts with `lore` (see above); a
+constant entry is visible and pinned.
 
 ### Positions
 

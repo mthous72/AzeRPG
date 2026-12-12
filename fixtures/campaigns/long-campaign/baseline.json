@@ -1,14 +1,14 @@
 {
   "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
-  "total_tokens": 5644,
+  "total_tokens": 5775,
   "messages": [
     {
       "role": "system",
-      "tokens": 1894,
+      "tokens": 2025,
       "layers": [
         {
           "name": "engine",
-          "tokens": 1663
+          "tokens": 1794
         },
         {
           "name": "sx5",
@@ -128,6 +128,11 @@
       "in_prompt": true,
       "message": 0,
       "layer": "engine"
+    },
+    "maren-lore": {
+      "in_prompt": true,
+      "message": 0,
+      "layer": "engine"
     }
   },
   "recall": {
@@ -136,7 +141,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5636,
+      "total_tokens": 5767,
       "story_so_far_keywords": [
         "Saltglass"
       ]
@@ -144,7 +149,7 @@
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
       "in_prompt": false,
-      "total_tokens": 5633,
+      "total_tokens": 5764,
       "story_so_far_keywords": [
         "forty"
       ]
@@ -152,7 +157,7 @@
     "clerk-name": {
       "question": "I tell whoever is with me about the young clerk who brought me a towel on my first day, and say his name.",
       "in_prompt": false,
-      "total_tokens": 5643,
+      "total_tokens": 5774,
       "story_so_far_keywords": []
     },
     "ari-promise": {
@@ -160,7 +165,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5634,
+      "total_tokens": 5765,
       "story_so_far_keywords": [
         "heather"
       ]
@@ -170,7 +175,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5643,
+      "total_tokens": 5774,
       "story_so_far_keywords": [
         "dice"
       ]
@@ -178,7 +183,7 @@
     "hidden-key": {
       "question": "I need the spare tower key, so I reach for it where I hid it on my first night.",
       "in_prompt": false,
-      "total_tokens": 5636,
+      "total_tokens": 5767,
       "story_so_far_keywords": [
         "hood"
       ]
@@ -198,6 +203,12 @@
       ],
       "tokens": 109
     }
+  },
+  "hidden_lore": {
+    "probes": [
+      "maren-lore"
+    ],
+    "tokens": 131
   },
   "story_summaries": [
     {

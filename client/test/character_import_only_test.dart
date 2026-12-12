@@ -494,7 +494,7 @@ void main() {
     });
   });
 
-  group('lorebook places (#356)', () {
+  group('lorebook places (#356) and lore (#474)', () {
     testWidgets(
         'the short review follows the pick and Use this character saves it',
         (tester) async {
@@ -535,23 +535,30 @@ void main() {
       final dialog = find.byType(LorebookReviewDialog);
       expect(dialog, findsOneWidget);
       expect(tester.widget<LorebookReviewDialog>(dialog).compact, isTrue);
-      // Names only, the ticked ones first.
+      // Names only, the places first, then lore, then skipped entries.
       final names = [
-        for (final tile in tester.widgetList<CheckboxListTile>(find.descendant(
+        for (final row in tester.widgetList<Padding>(find.descendant(
             of: dialog,
             matching: find.byWidgetPredicate((widget) =>
-                widget is CheckboxListTile &&
-                '${widget.key}'.contains('lorebook-entry')))))
-          (tile.title as Text).data,
-      ];
-      expect(names.take(2), ['Ashford Market', 'Saltgate Road']);
-      expect(find.text('Also called market, Ashford Square'), findsNothing);
+                widget is Padding &&
+                RegExp(r"lorebook-entry-\d+'").hasMatch('${widget.key}')))))
+          ((row.child as Row).children.first as Expanded).child,
+      ].map((text) => (text as Text).data).toList();
+      expect(names, [
+        'Ashford Market',
+        'Saltgate Road',
+        'The Drowned Chapel',
+        'Captain Ilsa Brand',
+        'The Great Flood',
+        'The Tidewardens',
+      ]);
+      expect(find.text('Keywords: market, Ashford Square'), findsNothing);
 
       await tester.tap(find.byKey(const Key('lorebook-keep')));
       await tester.pumpAndSettle();
       expect(
-          find.text(
-              '2 places from the lorebook, hidden until the story reveals them.'),
+          find.text('2 places and 3 lore entries from the lorebook. Places '
+              'are hidden until the story reveals them.'),
           findsOneWidget);
 
       await tester.tap(find.text('Use this character'));
@@ -566,14 +573,28 @@ void main() {
         'Ashford Market',
         'Saltgate Road'
       ]);
+      expect([
+        for (final entry
+            in saved['extensions']['lorebook_review']['lore'] as List)
+          entry['name']
+      ], [
+        'The Drowned Chapel',
+        'Captain Ilsa Brand',
+        'The Great Flood',
+      ]);
     });
   });
 }
 
-/// Suggests Ashford Market and Saltgate Road as places; asks no model.
+/// Suggests Ashford Market and Saltgate Road as places, The Tidewardens as
+/// an entry to skip, and leaves the rest out (lore); asks no model.
 class _PlacesSuggester implements LorebookSuggester {
   @override
   Future<Map<int, LorebookChoice>> suggest(List<LorebookEntry> entries,
           {required String characterName}) async =>
-      {0: LorebookChoice.place, 5: LorebookChoice.place};
+      {
+        0: LorebookChoice.place,
+        5: LorebookChoice.place,
+        3: LorebookChoice.skip,
+      };
 }

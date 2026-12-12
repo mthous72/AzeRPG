@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:azerpg_client/engine/engine.dart'
     show
         estimateTokens,
+        hiddenLoreHeading,
         hiddenPinnedFactsHeading,
         pinnedFactsHeading,
         readStorySummary;
@@ -73,6 +74,9 @@ Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt,
         'visible': _pinned(campaign, prompt, pinnedFactsHeading),
         'hidden': _pinned(campaign, prompt, hiddenPinnedFactsHeading),
       },
+      // The hidden lore the prompt sends (#474): which probes, and the
+      // tokens of the section.
+      'hidden_lore': _pinned(campaign, prompt, hiddenLoreHeading),
       // The scripted story summary requests (#475) and their size.
       'story_summaries': [
         for (final request in storySummaries) request.toJson(),
@@ -264,6 +268,24 @@ void main() {
     expect(layer('engine'), contains(hidden));
     expect(hidden, contains(probeById['keeper-tide']!.needle));
     expect(visible, isNot(contains(probeById['keeper-tide']!.needle)));
+  });
+
+  test('lore comes through when its keywords come up (#474)', () async {
+    final probe =
+        campaign.probes.singleWhere((probe) => probe.id == 'maren-lore');
+    expect(probe.hidden, isTrue);
+    final question = campaign.recall
+        .singleWhere((question) => question.probe == 'maren-debt');
+    for (final action in [campaign.nextAction, question.question]) {
+      expect(action, contains('Maren'));
+      final prompt = LastPrompt.of(
+          await campaign.nextPrompt(await played(), action: action));
+      expect(_where(prompt, probe),
+          {'in_prompt': true, 'message': 0, 'layer': 'engine'},
+          reason: action);
+      expect(_pinnedSection(prompt, hiddenLoreHeading), contains(probe.needle),
+          reason: action);
+    }
   });
 
   test('the next prompt matches the baseline', () async {

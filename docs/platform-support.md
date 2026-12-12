@@ -562,10 +562,11 @@ import your cards and play. On, it is the full app.
   - `This card has no name, so it cannot be used.`
   - `This card has errors that stop it from being used.`
 
-  A card with a lorebook or a `# Locations` section is followed by a short places screen: the
-  entries' names on one line each, the suggested places ticked and listed first, **Show all from
-  the start**, **Skip** and **Keep places** (#356). The review then says how many places were
-  kept, such as `3 places from the lorebook, hidden until the story reveals them.`
+  A card with a lorebook or a `# Locations` section is followed by a short lorebook screen: one
+  dense row per entry, its name and **Place** / **Lore** / **Skip**, places listed first, then
+  lore, then skipped entries, **Show places from the start**, **Skip** and **Keep** (#356, #474).
+  The review then says what was kept, such as `2 places and 4 lore entries from the lorebook.
+  Places are hidden until the story reveals them.`
 
   **Randomize**, **Generate with LLM**, **Suggest fixes**, the sheet builder, the card form and
   the diagnostics, provenance and preserved-data panels are hidden. **Use this character** saves
@@ -581,7 +582,7 @@ import your cards and play. On, it is the full app.
   device library. An NPC added to a campaign with no main NPC joins the others; it is never made
   the main NPC. Picking saved NPCs, **Edit** and **Remove** are hidden.
 
-### Places from character cards (#356)
+### Places and lore from character cards (#356, #474)
 
 Character cards often describe places. A Chara Card v2 or v3 card, as JSON or embedded in a PNG,
 may carry a lorebook (`data.character_book`); the importer keeps it whole with the character, as
@@ -611,21 +612,31 @@ previous item's description.
   and a lorebook that is not an object with entries is `The card's lorebook could not be read.`
   As with any diagnostic, the card is marked `needs_review`; none of them blocks saving.
 - **The review.** Right after a card with reviewable entries is picked, in the full editor and in
-  the simple-mode character step, the player ticks the entries that are places, in
-  `Places in <name>'s lorebook`. **Skip** keeps nothing; **Keep places** keeps the ticked ones,
-  none included. The full editor lists each entry with its other names and the start of its
-  content; simple mode lists names only. Skipped and shortened counts are shown above the list.
-- **Pre-ticked places.** In direct mode one request to the provider and model chosen for
+  the simple-mode character step, the player sets each entry to **Place**, **Lore** or **Skip**
+  in `<name>'s lorebook`. A place goes on the map; lore is what the character knows, which the
+  story gets when its keywords come up, without showing it to the player (#474). **Skip** (the
+  dialog's button) keeps nothing; **Keep** keeps every entry as set. The full editor lists each
+  entry with its keywords, the start of its content and `Always known` for an entry the card marks
+  `constant`; simple mode lists names only, places first, then lore, then skipped entries.
+  Skipped and shortened counts are shown above the list.
+- **Starting choices.** In direct mode one request to the provider and model chosen for
   character cards (the default campaign settings' choice; from the Campaign NPCs screen, the
-  campaign's) suggests which entries are places. It sends the character's name and, for each
-  entry, its name, its keywords and the first 300 characters of its content. If it fails, nothing
-  is ticked and the screen says `Could not suggest places. Tick them yourself.` Offline no request
-  is made and nothing is ticked, except a Markdown card's locations, which are always ticked.
-- **Show all from the start.** Off by default: each place is hidden from the player until the
+  campaign's) sorts the entries into place, lore or skip: a place is somewhere one could be or
+  travel to, lore anything else the story could use (people, factions, items, events, history,
+  customs), and skip an entry that is not about the story's world, such as instructions to the
+  writer. It sends the character's name and, for each entry, its name, its keywords and the first
+  300 characters of its content. An entry the reply leaves out, or gives an unknown choice, is
+  lore. If the request fails, the screen says `Could not sort the entries. Choose them yourself.`
+  and the offline choices are used. Offline no request is made: every entry starts as lore,
+  except a Markdown card's locations, which start as places.
+- **Show places from the start.** Off by default: each place is hidden from the player until the
   story reveals it, as places from play are (#346). On, the places are on the player's list and
-  map from the first turn.
-- **Kept with the character.** The chosen places are saved in the character as
-  `extensions.lorebook_review`; choosing them does not mark the card repaired.
+  map from the first turn. It does not apply to lore: lore stays hidden either way, except
+  entries the card marks as always known.
+- **Kept with the character.** The chosen places and lore are saved in the character as
+  `extensions.lorebook_review` (`places` and `lore`); choosing them does not mark the card
+  repaired. A review saved before #474 has no `lore`; when it is opened again, its entries that
+  are not places start as lore.
 - **Copied into campaigns.** A new campaign gets the places of its player character, primary NPC
   and other NPCs, in that order, in the same write as the campaign. An NPC added later from the
   Campaign NPCs screen brings its places in the same write. Each new place has source `card`, kind
@@ -634,11 +645,32 @@ previous item's description.
   campaign already has, hidden or not, adds only its new other names; the campaign's place keeps
   its name, description, visibility and source. An other name another place has is left out.
   Places are never removed from a campaign by a later review.
-- **Earlier imports.** The card details have a **Places** section (`No places chosen yet.` or the
-  places kept, such as `2 places: Ashford Market, The Drowned Chapel (hidden until found)`) with
-  **Review places**, which reopens the review with the kept places ticked and makes no request.
-  From the Campaign NPCs screen, **Edit**, **Review places** and **Save character** copy a changed
-  review into that campaign. Existing campaigns get nothing otherwise.
+- **Lore in campaigns (#474).** The lore entries are copied with the places, in the same write.
+  Each becomes a world fact whose text is `<entry name>: <content>` (macros filled as for places,
+  cut to 2000 characters), status known, with the entry's name, keywords and owning character
+  kept on the fact. It is director-only, so the player does not see it; an entry the card marks
+  `constant` is player-visible and pinned (#487), so it is in every prompt while it is among the
+  6 latest pins. Copying the same character's review again updates its lore facts by entry name
+  (text and keywords; their visibility and pin are kept, and a player's unpin stands). Another
+  character's entry of the same name, or a fact the campaign already states, is left as it is.
+  Setting an entry to Skip or Place later never removes its lore fact.
+- **Lore in the prompt.** A lore fact is in play on a turn when the action or the last two turns
+  name its entry or one of its keywords (whole words, any case), or name a character or place in
+  play that its text mentions (#472), and stays for a few turns after, as other facts do (#473).
+  A visible lore fact then goes in the usual known-facts tiers. A hidden one goes only into the
+  engine's protected instructions, after the hidden pinned facts, under `Lore the player does not
+  know yet, from the characters' cards, about what this turn names.`, one flattened line each, at
+  most 4 a prompt (in play before sticky, newest first); a hidden lore fact that is pinned is sent
+  with the pinned facts instead. Nothing else of a lorebook is used: secondary keys, regular
+  expression keys, order, position, depth, probability, recursion, scan depth and token budget
+  are ignored.
+- **Earlier imports.** The card details have a **Lorebook** section with a places line
+  (`No places chosen yet.` or the places kept, such as `2 places: Ashford Market, The Drowned
+  Chapel (hidden until found)`) and a lore line (`No lore chosen yet.` or such as `4 lore entries:
+  Captain Ilsa Brand, The Tidewardens, Saltgate Road, …`), with **Review lorebook**, which reopens
+  the review with the kept choices and makes no request. From the Campaign NPCs screen, **Edit**,
+  **Review lorebook** and **Save character** copy a changed review into that campaign. Existing
+  campaigns get nothing otherwise.
 
 ### NPC state on the device
 

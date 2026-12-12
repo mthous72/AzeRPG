@@ -47,11 +47,13 @@ The writer names its own files. It builds a short campaign with the offline prov
 | `client/382ff6d-schema-v5` | The client at #374, the last before places were stored (#345). |
 | `client/54f3514-schema-v6` | The client at #488, the last before story summaries were stored (#475). |
 | `client/e8056a3-schema-v7` | The client at #475, the last before pinned facts were stored (#487). |
+| `client/bce5841-schema-v8` | The client at #356, the last before lore facts were stored (#474). |
 | `bundles/6901e86-format-v1` | The first build with campaign export (#85). It exports the `944a6f7` campaign after upgrading it. |
 | `bundles/b66c506-format-v1` | The client at #237. |
 | `bundles/9066b8e-format-v2` | The client at #264, the first whose exports carry engine state. |
 | `bundles/382ff6d-format-v4` | The client at #374, the last before exports carried places (#345). |
 | `bundles/54f3514-format-v5` | The client at #488, the last before exports carried story summaries (#475). |
 | `bundles/e8056a3-format-v6` | The client at #475, the last before exports carried pinned facts (#487). |
+| `bundles/bce5841-format-v7` | The client at #356, the last before exports carried lore facts (#474). |
 
 Backend databases were also kept here until the backend was retired in #304 (ADR-010); they are in the git history before it. The older fixtures were written by checking out the commit and running the same steps through that build's own API. The client writer was copied into the older checkout to do this.
