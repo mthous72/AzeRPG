@@ -75,8 +75,10 @@ void main() {
       () async {
     final id = await startCampaign(showAll: false);
 
+    // Places copied in one write share a creation time, so their order
+    // follows their random IDs: compare as a set.
     expect(await listed(id, director: true),
-        ['Ashford Market', 'The Drowned Chapel']);
+        unorderedEquals(['Ashford Market', 'The Drowned Chapel']));
     expect(await listed(id, director: false), isEmpty);
     final view = await PlacesService(database).load(id, director: true);
     for (final item in view.places) {
@@ -84,14 +86,19 @@ void main() {
       expect(item.place.playerVisible, isFalse);
       expect(item.place.discovery, LocationDiscovery.heardOf);
     }
-    expect(view.places.first.place.aliases, ['market', 'Ashford Square']);
+    expect(
+        view.places
+            .singleWhere((item) => item.place.name == 'Ashford Market')
+            .place
+            .aliases,
+        ['market', 'Ashford Square']);
   });
 
   test('with Show all from the start, the player sees them', () async {
     final id = await startCampaign(showAll: true);
 
     expect(await listed(id, director: false),
-        ['Ashford Market', 'The Drowned Chapel']);
+        unorderedEquals(['Ashford Market', 'The Drowned Chapel']));
   });
 
   test('a store without a database creates campaigns as before', () async {
