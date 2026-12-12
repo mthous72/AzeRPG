@@ -163,6 +163,7 @@ class DeviceTurnEngine {
         final cast = await _cast(campaign.id, [user, npc]);
         final places = await _placeMap(campaign.id);
         final history = _history(campaign, existing);
+        final playNames = _playNames(cast, places);
         // The lists start at the current place; with none, at the place
         // changed last.
         final current = latestPlaceId(existing);
@@ -215,8 +216,10 @@ class DeviceTurnEngine {
             knownFacts: knownFactsText(
                 await _store.engineState.campaignFacts(campaign.id, env: env),
                 _names([user, npc, for (final other in cast) other.character]),
-                inPlay: _namesInPlay(
-                    opening ? '' : playerInput, history, cast, places)),
+                inPlay: NamesInPlay.find(
+                    _windowText(opening ? '' : playerInput, history),
+                    playNames),
+                sticky: NamesInPlay.find(_stickyText(history), playNames)),
             locations: true,
             currentPlace: currentPlaceText(places, current),
             knownPlaces: knownPlacesText(places, focusId: focus),
@@ -1056,34 +1059,45 @@ class DeviceTurnEngine {
     }, env);
   }
 
-  /// The names in play for a turn's facts (#472): the other NPCs and the
-  /// places the player knows that [action] or the last 2 of [history] name.
-  /// The player character and the primary NPC are not counted: they are
-  /// named nearly every turn. Hidden places are not counted either.
-  static NamesInPlay _namesInPlay(
-          String action,
-          List<Turn> history,
+  /// What a turn's prompt reads for names in play (#472): its [action] and
+  /// the last [factWindowTurns] of the turns [before] it, input and
+  /// narration.
+  static String _windowText(String action, List<Turn> before) => [
+        action,
+        for (final turn
+            in before.skip(max(0, before.length - factWindowTurns))) ...[
+          turn.playerInput,
+          turn.narration
+        ],
+      ].join('\n');
+
+  /// The windows of the last [stickyFactTurns] turns of [history], each as
+  /// that turn's prompt read it (#473). Facts naming what these name stay
+  /// in the prompt for a few turns after the name was last said.
+  static String _stickyText(List<Turn> history) => [
+        for (var k = max(0, history.length - stickyFactTurns);
+            k < history.length;
+            k++)
+          _windowText(history[k].playerInput, history.sublist(0, k)),
+      ].join('\n');
+
+  /// The names that can be in play for a turn's facts (#472): the other
+  /// NPCs and the places the player knows. The player character and the
+  /// primary NPC are not counted: they are named nearly every turn. Hidden
+  /// places are not counted either.
+  static List<PlayName> _playNames(
           List<({CastMember member, Character character})> cast,
           LocationMap? places) =>
-      NamesInPlay.find(
-        [
-          action,
-          for (final turn in history.skip(max(0, history.length - 2))) ...[
-            turn.playerInput,
-            turn.narration,
-          ],
-        ].join('\n'),
-        [
-          for (final other in cast)
-            PlayName(other.member.name,
-                aliases: other.member.aliases,
-                characterId: other.member.characterId),
-          if (places != null)
-            for (final place in places.locations)
-              if (place.playerVisible)
-                PlayName(place.name, aliases: place.aliases),
-        ],
-      );
+      [
+        for (final other in cast)
+          PlayName(other.member.name,
+              aliases: other.member.aliases,
+              characterId: other.member.characterId),
+        if (places != null)
+          for (final place in places.locations)
+            if (place.playerVisible)
+              PlayName(place.name, aliases: place.aliases),
+      ];
 
   /// The stored turns the engine can read, oldest first. The campaign's
   /// opening turn, which has no player input, is read as [openingAction];

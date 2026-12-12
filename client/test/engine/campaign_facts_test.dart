@@ -634,6 +634,181 @@ void main() {
     });
   });
 
+  group('the prompt with sticky names', () {
+    const silverGate = PlayName('The Silver Gate');
+    const cinderRoad = PlayName('The Cinder Road');
+    final inPlay = NamesInPlay.find('I go to the Silver Gate.', [silverGate]);
+    final sticky =
+        NamesInPlay.find('We came by the Cinder Road.', [cinderRoad]);
+
+    test('lists them after the facts in play, before the latest', () {
+      final facts = _oneByOne([
+        establish({
+          'statement': 'The Silver Gate opens at dawn.',
+          'visibility': 'player',
+        }),
+        establish({
+          'statement': 'The Cinder Road is paved with ash.',
+          'visibility': 'player',
+        }),
+        for (var i = 2; i < maxFactsInPrompt + 3; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final lines = knownFactsText(facts, names, inPlay: inPlay, sticky: sticky)
+          .split('\n');
+      expect(lines, [
+        'Known world facts:',
+        '- The Silver Gate opens at dawn.',
+        '- The Cinder Road is paved with ash.',
+        for (var i = 5; i < maxFactsInPrompt + 3; i++) '- Fact $i.',
+      ]);
+    });
+
+    test('share the limit with the facts in play', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < 4; i++)
+          establish({
+            'statement': 'The Cinder Road fact $i.',
+            'visibility': 'player',
+          }),
+        for (var i = 0; i < 6; i++)
+          establish({
+            'statement': 'The Silver Gate fact $i.',
+            'visibility': 'player',
+          }),
+        for (var i = 0; i < 3; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      expect(
+          knownFactsText(facts, names, inPlay: inPlay, sticky: sticky)
+              .split('\n'),
+          [
+            'Known world facts:',
+            '- The Cinder Road fact 2.',
+            '- The Cinder Road fact 3.',
+            for (var i = 0; i < 6; i++) '- The Silver Gate fact $i.',
+          ]);
+    });
+
+    test('are left out when the facts in play fill the list', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < 2; i++)
+          establish({
+            'statement': 'The Cinder Road fact $i.',
+            'visibility': 'player',
+          }),
+        for (var i = 0; i < maxFactsInPrompt + 1; i++)
+          establish({
+            'statement': 'The Silver Gate fact $i.',
+            'visibility': 'player',
+          }),
+      ]);
+
+      expect(
+          knownFactsText(facts, names, inPlay: inPlay, sticky: sticky)
+              .split('\n'),
+          [
+            'Known world facts:',
+            for (var i = 1; i < maxFactsInPrompt + 1; i++)
+              '- The Silver Gate fact $i.',
+          ]);
+    });
+
+    test('count a fact that is also in play once', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < 6; i++)
+          establish({
+            'statement': 'The Cinder Road fact $i.',
+            'visibility': 'player',
+          }),
+        for (var i = 0; i < 3; i++)
+          establish({
+            'statement': 'The Cinder Road meets the Silver Gate, $i.',
+            'visibility': 'player',
+          }),
+        for (var i = 0; i < 2; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final items = knownFactsText(facts, names, inPlay: inPlay, sticky: sticky)
+          .split('\n')
+          .skip(1)
+          .toList();
+      expect(items, hasLength(maxFactsInPrompt));
+      expect(items.toSet(), hasLength(maxFactsInPrompt));
+      expect(items, [
+        for (var i = 1; i < 6; i++) '- The Cinder Road fact $i.',
+        for (var i = 0; i < 3; i++)
+          '- The Cinder Road meets the Silver Gate, $i.',
+      ]);
+    });
+
+    test('change nothing when there are none', () {
+      final facts = _oneByOne([
+        establish({
+          'statement': 'The Cinder Road is paved with ash.',
+          'visibility': 'player',
+        }),
+        establish({
+          'statement': 'The Silver Gate opens at dawn.',
+          'visibility': 'player',
+        }),
+        for (var i = 0; i < maxFactsInPrompt + 2; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final today = knownFactsText(facts, names, inPlay: inPlay);
+      expect(
+          knownFactsText(facts, names,
+              inPlay: inPlay, sticky: NamesInPlay.none),
+          today);
+      expect(
+          knownFactsText(facts, names,
+              inPlay: inPlay,
+              sticky: NamesInPlay.find('I wait by the harbour.', [cinderRoad])),
+          today);
+      expect(today, isNot(contains('Cinder Road')));
+    });
+
+    test('keep what a character named of late owns', () {
+      final facts = _oneByOne([
+        remember({
+          'character': 'Brann',
+          'content': 'The forge is cold.',
+          'visibility': 'player',
+        }),
+        for (var i = 0; i < maxFactsInPrompt; i++)
+          remember({
+            'character': 'Ari',
+            'content': 'Thing $i.',
+            'visibility': 'player',
+          }),
+      ]);
+
+      final brann = NamesInPlay.find(
+          'I visit Brann.', [const PlayName('Brann', characterId: 'brann')]);
+      expect(knownFactsText(facts, _castNames),
+          isNot(contains('The forge is cold.')));
+      final text = knownFactsText(facts, _castNames, sticky: brann);
+      expect(text, contains('- Brann remembers: The forge is cold.\n'));
+      expect(text, isNot(contains('Thing 0.')));
+    });
+
+    test('never list what the player may not know', () {
+      final facts = _oneByOne([
+        establish({'statement': 'The Cinder Road hides a camp.'}),
+        for (var i = 0; i < maxFactsInPrompt; i++)
+          establish({'statement': 'Fact $i.', 'visibility': 'player'}),
+      ]);
+
+      final text = knownFactsText(facts, names, sticky: sticky);
+      expect(text, knownFactsText(facts, names));
+      expect(text, isNot(contains('Cinder Road')));
+    });
+  });
+
   group('a stored fact', () {
     test('reads back as it was saved', () {
       for (final fact in apply([

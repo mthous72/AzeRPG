@@ -8,11 +8,10 @@
 /// this has no parity fixtures.
 ///
 /// The turn prompt lists up to [maxFactsInPrompt] facts of each kind: first
-/// those that refer to a name in play ([NamesInPlay], #472), then the most
+/// those that refer to a name in play ([NamesInPlay], #472), then those that
+/// did on one of the last [stickyFactTurns] turns (#473), then the most
 /// recently changed of the rest, printed oldest first.
 library;
-
-import 'dart:math';
 
 import 'errors.dart';
 import 'models.dart';
@@ -40,8 +39,18 @@ const factProposalTypes = {
 const maxFactsPerTurn = 5;
 
 /// The most facts of each kind the prompt lists: those referring to a name
-/// in play first, then the latest ones.
+/// in play first, then those that did on one of the last [stickyFactTurns]
+/// turns, then the latest ones.
 const maxFactsInPrompt = 8;
+
+/// How many turns before the action a turn's window reads, input and
+/// narration, for names in play (#472).
+const factWindowTurns = 2;
+
+/// For how many turns a fact that referred to a name in play stays in the
+/// prompt with no new mention: a fact matched in the window of any of the
+/// last [stickyFactTurns] turns is listed after this turn's matches (#473).
+const stickyFactTurns = 3;
 
 /// The longest text an outcome summary quotes from a fact.
 const _summaryLength = 120;
@@ -394,16 +403,19 @@ String? _describe(CampaignFact fact, Map<String, String> names, int length,
 
 /// The campaign facts the player may know, for the turn prompt: up to
 /// [maxFactsInPrompt] of each kind, oldest first, or '' when there are
-/// none. Facts that refer to something [inPlay] (a character in play by ID,
-/// or a name in play in their text) are kept first, the most recently
-/// changed of them; the room left goes to the most recently changed of the
-/// rest. With nothing in play, these are simply the latest of each kind.
+/// none. Facts are kept in three tiers, each the most recently changed
+/// first: those that refer to something [inPlay] (a character in play by
+/// ID, or a name in play in their text), then those that refer to something
+/// [sticky] (in play on one of the last [stickyFactTurns] turns), then the
+/// rest. With nothing in play or sticky, these are simply the latest of each
+/// kind.
 /// Characters are named from [names]; a fact naming a character that is
 /// gone is left out. Each fact's text is cut to [_promptLength] characters.
 String knownFactsText(
   List<CampaignFact> facts,
   Map<String, String> names, {
   NamesInPlay inPlay = NamesInPlay.none,
+  NamesInPlay sticky = NamesInPlay.none,
 }) {
   List<String> lines(String kind) {
     final visible = [
@@ -416,14 +428,22 @@ String knownFactsText(
         final byTime = a.$1.changedAt.compareTo(b.$1.changedAt);
         return byTime != 0 ? byTime : a.$1.id.compareTo(b.$1.id);
       });
-    final matched = [
-      for (final (fact, _) in visible)
-        if (_inPlay(fact, inPlay)) fact.id,
-    ];
-    final keep = {...matched.skip(max(0, matched.length - maxFactsInPrompt))};
-    for (final (fact, _) in visible.reversed) {
-      if (keep.length >= maxFactsInPrompt) break;
-      keep.add(fact.id);
+    final keep = <String>{};
+    for (final tier in [
+      [
+        for (final (fact, _) in visible.reversed)
+          if (_inPlay(fact, inPlay)) fact,
+      ],
+      [
+        for (final (fact, _) in visible.reversed)
+          if (_inPlay(fact, sticky)) fact,
+      ],
+      [for (final (fact, _) in visible.reversed) fact],
+    ]) {
+      for (final fact in tier) {
+        if (keep.length >= maxFactsInPrompt) break;
+        keep.add(fact.id);
+      }
     }
     return [
       for (final (fact, line) in visible)

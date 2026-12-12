@@ -1,6 +1,6 @@
 {
   "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
-  "total_tokens": 5530,
+  "total_tokens": 5528,
   "messages": [
     {
       "role": "system",
@@ -26,7 +26,7 @@
     },
     {
       "role": "user",
-      "tokens": 805,
+      "tokens": 803,
       "layers": [
         {
           "name": "campaign",
@@ -38,7 +38,7 @@
         },
         {
           "name": "scene",
-          "tokens": 718
+          "tokens": 715
         }
       ]
     },
