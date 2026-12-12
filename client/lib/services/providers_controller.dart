@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'campaign_prompt_settings.dart';
 import 'custom_providers.dart';
 import 'inference_client.dart';
+import 'paid_providers.dart';
+import 'paid_providers.dart' as paid_providers show paidProviders;
 import 'provider_catalog.dart';
 import 'secure_key_store.dart';
 import 'settings/default_prompt_settings_store.dart';
@@ -62,7 +64,9 @@ class ProvidersController extends ChangeNotifier {
     CustomProviderStore? customStore,
     CustomClientFactory? customClientFor,
     DefaultPromptSettingsStore? defaults,
+    InferenceClient Function(PaidProvider provider)? paidClientFor,
   })  : _keyStore = keyStore,
+        _paidClientFor = paidClientFor,
         _loadCatalog = loadCatalog,
         _clientFor = clientFor,
         _customStore = customStore,
@@ -74,6 +78,10 @@ class ProvidersController extends ChangeNotifier {
   final CatalogClientFactory _clientFor;
   final CustomProviderStore? _customStore;
   final CustomClientFactory? _customClientFor;
+
+  /// Builds a built-in paid provider's client (#508). In the app:
+  /// [AppServices.clientForPaid].
+  final InferenceClient Function(PaidProvider provider)? _paidClientFor;
 
   /// The default campaign settings, where "Use for stories" is kept (#449).
   final DefaultPromptSettingsStore? _defaults;
@@ -97,6 +105,28 @@ class ProvidersController extends ChangeNotifier {
 
   /// Whether custom providers can be added here (#447).
   bool get supportsCustom => _customStore != null && _customClientFor != null;
+
+  /// Whether the built-in paid providers are offered here (#508).
+  bool get supportsPaid => _paidClientFor != null;
+
+  /// The built-in paid providers (#508), when [supportsPaid].
+  List<PaidProvider> get paidProviders =>
+      supportsPaid ? paid_providers.paidProviders : const [];
+
+  /// The name shown for [providerId]: OpenRouter's, a paid provider's, the
+  /// catalog's or a custom provider's; the ID itself when none is known.
+  String providerNameOf(String providerId) {
+    if (providerId == openRouterProviderId) {
+      return InferenceProvider.openRouter.name;
+    }
+    if (paidProvider(providerId) case final paid? when supportsPaid) {
+      return paid.name;
+    }
+    for (final custom in _customs) {
+      if (custom.id == providerId) return custom.name;
+    }
+    return _catalog?.provider(providerId)?.name ?? providerId;
+  }
 
   /// The player's custom providers, in the order they were added.
   List<CustomProvider> get customProviders => _customs;
@@ -132,6 +162,8 @@ class ProvidersController extends ChangeNotifier {
     if (!hasKey(providerId)) return false;
     // OpenRouter plays with its key, whatever the catalog says.
     if (providerId == openRouterProviderId) return true;
+    // A paid provider (#508) plays with its key and default model.
+    if (supportsPaid && paidProvider(providerId) != null) return true;
     final provider = _catalog?.provider(providerId);
     if (provider == null || provider.models.isEmpty) return false;
     final values = setup(providerId);
@@ -218,6 +250,7 @@ class ProvidersController extends ChangeNotifier {
       }
       try {
         _withKeys = await _keyStore.providersWithKeys([
+          if (supportsPaid) ...paidProviderIds,
           ...catalog.providers.map((p) => p.id),
           ..._customs.map((p) => p.id),
         ]);
@@ -250,19 +283,24 @@ class ProvidersController extends ChangeNotifier {
 
   /// Saves [key] for [provider], replacing any saved one. Returns false and
   /// sets [message] when the key is blank or storage fails.
-  Future<bool> saveKey(CatalogProvider provider, String key) async {
+  Future<bool> saveKey(CatalogProvider provider, String key) =>
+      saveKeyFor(provider.id, key);
+
+  /// Saves [key] for the provider with [id], a catalog or built-in paid
+  /// provider (#508), as [saveKey] does.
+  Future<bool> saveKeyFor(String id, String key) async {
     try {
-      await _keyStore.writeProviderKey(provider.id, key);
-      _withKeys = {..._withKeys, provider.id};
-      _tested.remove(provider.id);
-      _messages.remove(provider.id);
-      await _chooseIfNoneReady(provider.id);
+      await _keyStore.writeProviderKey(id, key);
+      _withKeys = {..._withKeys, id};
+      _tested.remove(id);
+      _messages.remove(id);
+      await _chooseIfNoneReady(id);
       return true;
     } on ArgumentError {
-      _messages[provider.id] = 'Paste a key first';
+      _messages[id] = 'Paste a key first';
       return false;
     } catch (_) {
-      _messages[provider.id] = _storageErrorMessage;
+      _messages[id] = _storageErrorMessage;
       return false;
     } finally {
       _notify();
@@ -292,16 +330,20 @@ class ProvidersController extends ChangeNotifier {
   }
 
   /// Removes [provider]'s key and its setup values.
-  Future<bool> removeKey(CatalogProvider provider) async {
+  Future<bool> removeKey(CatalogProvider provider) => removeKeyFor(provider.id);
+
+  /// Removes the key, and any setup values, of the provider with [id], a
+  /// catalog or built-in paid provider (#508), as [removeKey] does.
+  Future<bool> removeKeyFor(String id) async {
     try {
-      await _keyStore.deleteProviderKey(provider.id);
-      _withKeys = {..._withKeys}..remove(provider.id);
-      _setups.remove(provider.id);
-      _tested.remove(provider.id);
-      _messages.remove(provider.id);
+      await _keyStore.deleteProviderKey(id);
+      _withKeys = {..._withKeys}..remove(id);
+      _setups.remove(id);
+      _tested.remove(id);
+      _messages.remove(id);
       return true;
     } catch (_) {
-      _messages[provider.id] = _storageErrorMessage;
+      _messages[id] = _storageErrorMessage;
       return false;
     } finally {
       _notify();
@@ -330,6 +372,16 @@ class ProvidersController extends ChangeNotifier {
             model: provider.defaultModelId),
         close: true,
         missingSetup: () => 'Save the provider again',
+      );
+
+  /// Tests a built-in paid provider's saved key (#508): an authenticated
+  /// model list, which uses no quota.
+  Future<bool> testPaid(PaidProvider provider) => _test(
+        provider.id,
+        provider.name,
+        () async => _paidClientFor!(provider),
+        close: true,
+        missingSetup: () => 'Save the key again',
       );
 
   Future<bool> _test(
@@ -380,6 +432,7 @@ class ProvidersController extends ChangeNotifier {
   /// Every provider ID in use, which a new custom provider's must not be.
   Set<String> get _takenIds => {
         SecureKeyStore.openRouterId,
+        ...paidProviderIds,
         ...?_catalog?.providers.map((p) => p.id),
         ..._customs.map((p) => p.id),
       };

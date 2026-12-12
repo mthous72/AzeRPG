@@ -37,26 +37,40 @@ String describeFailure(String action, Object error,
 /// For example `Groq's free limit was reached: too many requests for now.
 /// Try again in 30 seconds. Groq's free limits: 30 requests a minute; 1,000
 /// requests a day.`
+///
+/// With [paid], the provider is the player's own paid account (#508): the
+/// limit is the account's rate limit or its quota or spending limit, not a
+/// free limit.
 String rateLimitMessage({
   required String provider,
   required LimitKind kind,
   Duration? retryAfter,
   ProviderLimits limits = ProviderLimits.none,
+  bool paid = false,
 }) =>
     [
-      switch (kind) {
-        LimitKind.rate =>
+      switch ((kind, paid)) {
+        (LimitKind.rate, false) =>
           "$provider's free limit was reached: too many requests for now.",
-        LimitKind.quota => "$provider's free quota is used up for now.",
+        (LimitKind.quota, false) =>
+          "$provider's free quota is used up for now.",
+        (LimitKind.rate, true) =>
+          "$provider's rate limit was reached: too many requests for now.",
+        (LimitKind.quota, true) =>
+          'Your $provider quota or spending limit is used up. Add credit or '
+              "raise the limit on $provider's site, or choose another "
+              'provider.',
       },
       switch ((retryAfter, kind)) {
         (final wait?, _) => 'Try again in ${waitWording(wait)}.',
         (null, LimitKind.rate) => 'Wait a minute, then try again.',
+        // The paid wording already says what to do.
+        (null, LimitKind.quota) when paid => null,
         (null, LimitKind.quota) =>
           'Try again after it resets, or choose another provider.',
       },
       if (!limits.isEmpty) "$provider's free limits: ${limits.plain}.",
-    ].join(' ');
+    ].whereType<String>().join(' ');
 
 /// [wait] as the player reads it: "30 seconds", "2 minutes", "about 3
 /// hours". Rounded up, so the player never tries too early.

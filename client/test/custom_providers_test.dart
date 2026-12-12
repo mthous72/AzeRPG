@@ -127,6 +127,17 @@ void main() {
       }
     });
 
+    test('a custom provider named after a paid one gets its own ID (#508)', () {
+      for (final (name, id) in [
+        ('OpenAI', 'custom-openai'),
+        ('Anthropic', 'custom-anthropic'),
+        ('xAI', 'custom-xai'),
+      ]) {
+        expect(CustomProvider.newId(name, const ['openai', 'anthropic', 'xai']),
+            id);
+      }
+    });
+
     test('the catalog cannot hold a custom- ID, so the two never collide', () {
       Map<String, dynamic> provider(String id) => {
             'id': id,

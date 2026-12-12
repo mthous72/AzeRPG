@@ -122,6 +122,10 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
     shown in `direct` mode whenever that provider is not ready (`ModelRouter.readiness`), and
     never offline. In advanced mode the per-campaign and per-task picker (decision 8) starts from
     the same defaults. Messages that named OpenRouter settings now name the Providers page.
+12. **Built-in paid providers** ([#508](https://github.com/mthous72/AzeRPG/issues/508)).
+    Anthropic, OpenAI and xAI (Grok) are built in next to OpenRouter, with the player's own
+    paid key; Anthropic through its own Messages API. See
+    [ADR-015](ADR-015-built-in-paid-providers.md).
 
 ## Consequences
 
@@ -135,8 +139,9 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
   names or prices shows IDs with no price.
 - **Web build:** most providers do not allow browser requests from another origin (CORS), so the
   web build may be unable to reach them. Fixing that is out of scope.
-- Out of scope, as for the epic: providers with the Anthropic API, embeddings, image and speech
-  models.
+- Out of scope, as for the epic: embeddings, image and speech models. Providers with the
+  Anthropic API were added by [ADR-015](ADR-015-built-in-paid-providers.md)
+  ([#508](https://github.com/mthous72/AzeRPG/issues/508)).
 
 ## Follow-up work
 

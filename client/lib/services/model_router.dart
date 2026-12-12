@@ -16,6 +16,7 @@ library;
 import 'campaign_prompt_settings.dart';
 import 'custom_providers.dart';
 import 'inference_client.dart';
+import 'paid_providers.dart';
 import 'provider_catalog.dart';
 import 'secure_key_store.dart';
 
@@ -169,6 +170,7 @@ class ModelOption {
     this.vision = false,
     this.free = false,
     this.custom = false,
+    this.paid = false,
   });
 
   final String id;
@@ -187,13 +189,20 @@ class ModelOption {
   /// Whether it belongs to a custom provider (#447), where "free" means
   /// nothing: the player's own server or account.
   final bool custom;
+
+  /// Whether it belongs to a built-in paid provider (#508): the player's
+  /// own paid account.
+  final bool paid;
 }
 
 /// A provider's models for the picker, with the reason its live list could
 /// not be read, if it could not.
 class ProviderModelList {
   const ProviderModelList(
-      {required this.models, this.liveError, this.custom = false});
+      {required this.models,
+      this.liveError,
+      this.custom = false,
+      this.paid = false});
 
   final List<ModelOption> models;
   final String? liveError;
@@ -201,6 +210,10 @@ class ProviderModelList {
   /// Whether these are a custom provider's models (#447): the ones the
   /// player saved, then its live list.
   final bool custom;
+
+  /// Whether these are a built-in paid provider's models (#508): the ones
+  /// AzeRPG suggests, then its live list.
+  final bool paid;
 
   ModelOption? find(String id) {
     for (final model in models) {
@@ -236,7 +249,9 @@ class ModelRouter implements TaskModels {
     required Future<CampaignModelSettings?> Function() defaultSettings,
     Future<List<CustomProvider>> Function()? customProviders,
     InferenceClient Function(CustomProvider provider)? clientForCustom,
+    InferenceClient Function(PaidProvider provider)? clientForPaid,
   })  : _keyStore = keyStore,
+        _clientForPaid = clientForPaid,
         _customProviders = customProviders ?? (() async => const []),
         _clientForCustom = clientForCustom,
         _loadCatalog = loadCatalog,
@@ -255,6 +270,15 @@ class ModelRouter implements TaskModels {
   final Future<CampaignModelSettings?> Function() _defaultSettings;
   final Future<List<CustomProvider>> Function() _customProviders;
   final InferenceClient Function(CustomProvider provider)? _clientForCustom;
+
+  /// Builds a built-in paid provider's client (#508). Null: paid providers
+  /// are unknown here, as in a router built before them.
+  final InferenceClient Function(PaidProvider provider)? _clientForPaid;
+
+  /// The built-in paid provider with [providerId] (#508), when this router
+  /// can build its client.
+  PaidProvider? _paid(String providerId) =>
+      _clientForPaid == null ? null : paidProvider(providerId);
 
   /// The custom provider with [providerId] (#447), or null. Only `custom-`
   /// IDs are looked up; the catalog never has one.
@@ -364,6 +388,7 @@ class ModelRouter implements TaskModels {
   /// for a custom provider, or when the catalog cannot be read.
   Future<ProviderLimits> limitsFor(String providerId) async {
     if (CustomProvider.isCustomId(providerId)) return ProviderLimits.none;
+    if (_paid(providerId) != null) return ProviderLimits.none;
     try {
       final provider = (await _loadCatalog()).provider(providerId);
       return provider == null
@@ -378,6 +403,9 @@ class ModelRouter implements TaskModels {
   Future<(InferenceClient, String)> _client(String providerId) async {
     if (providerId == openRouterProviderId) {
       return (_openRouter, _openRouter.model);
+    }
+    if (_paid(providerId) case final paid?) {
+      return (_clientForPaid!(paid), paid.defaultModel);
     }
     if (CustomProvider.isCustomId(providerId)) {
       final custom = await _custom(providerId);
@@ -434,7 +462,9 @@ class ModelRouter implements TaskModels {
   /// removed or has no key never fails part-way through one.
   Future<ProviderReadiness> readiness(String providerId) async {
     try {
-      if (CustomProvider.isCustomId(providerId)) {
+      if (_paid(providerId) != null) {
+        // Known: only its key decides.
+      } else if (CustomProvider.isCustomId(providerId)) {
         final custom = await _custom(providerId);
         if (custom == null) return ProviderReadiness.unknown;
         if (!custom.needsKey) return ProviderReadiness.ready;
@@ -456,6 +486,7 @@ class ModelRouter implements TaskModels {
     if (providerId == openRouterProviderId) {
       return InferenceProvider.openRouter.name;
     }
+    if (_paid(providerId) case final paid?) return paid.name;
     try {
       if (await _custom(providerId) case final custom?) return custom.name;
     } catch (_) {
@@ -475,6 +506,8 @@ class ModelRouter implements TaskModels {
     final customs = await _customProviders();
     final names = {
       openRouterProviderId: InferenceProvider.openRouter.name,
+      if (_clientForPaid != null)
+        for (final provider in paidProviders) provider.id: provider.name,
       for (final provider in catalog.providers)
         if (provider.id != openRouterProviderId) provider.id: provider.name,
       for (final provider in customs) provider.id: provider.name,
@@ -501,6 +534,7 @@ class ModelRouter implements TaskModels {
   /// live `/models` list names, when it has one and a key is saved.
   /// OpenRouter's priced list is `OpenRouterModelCatalog`'s.
   Future<ProviderModelList> modelsFor(String providerId) async {
+    if (_paid(providerId) case final paid?) return _paidModels(paid);
     if (CustomProvider.isCustomId(providerId)) {
       return _customModels(providerId);
     }
@@ -541,6 +575,42 @@ class ModelRouter implements TaskModels {
       }
     }
     return ProviderModelList(models: models, liveError: liveError);
+  }
+
+  /// A paid provider's models (#508): those AzeRPG suggests, then the chat
+  /// models only its live `/models` list names, when a key is saved.
+  Future<ProviderModelList> _paidModels(PaidProvider provider) async {
+    final models = [
+      for (final model in provider.suggested)
+        ModelOption(
+          id: model.id,
+          name: model.name,
+          contextLength: model.contextLength,
+          paid: true,
+        ),
+    ];
+    String? liveError;
+    if (await hasKey(provider.id)) {
+      final client = _clientForPaid!(provider);
+      try {
+        final known = {for (final model in models) model.id};
+        for (final live in await client.listModels()) {
+          if (provider.offers(live.id) && known.add(live.id)) {
+            models.add(ModelOption(
+              id: live.id,
+              name: live.name,
+              contextLength: live.contextLength,
+              paid: true,
+            ));
+          }
+        }
+      } on InferenceException catch (error) {
+        liveError = error.message;
+      } catch (_) {
+        liveError = "Could not load ${provider.name}'s model list.";
+      }
+    }
+    return ProviderModelList(models: models, liveError: liveError, paid: true);
   }
 
   /// A custom provider's models: those the player saved, then those only

@@ -13,7 +13,9 @@ A provider is kept when it:
 
 Other flags (logs-prompts, limited-time, models-unconfirmed, ...) are passed through for players
 to see. Anthropic-API URLs, embeddings, image, speech and other non-chat models are left out, as
-are the source's local runtimes (local-ollama, ...), which are custom providers (#447).
+are the source's local runtimes (local-ollama, ...), which are custom providers (#447). The IDs
+anthropic, openai and xai are reserved for the app's built-in paid providers (#508, ADR-015) and
+are never taken from the source.
 
 The downloads are untrusted data: they are only parsed as JSON, every field is type-checked,
 strings are cleaned of control characters and capped in length, and URLs must be https with a
@@ -66,6 +68,8 @@ SOURCE = {
 
 TIERS = {"permanent", "renewable", "trial"}
 EXCLUDED_FLAGS = {"not-chat", "base-url-unconfirmed"}
+# The app's built-in paid providers (#508, ADR-015): their IDs never come from the catalog.
+RESERVED_IDS = {"anthropic", "openai", "xai"}
 PROVIDER_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 FLAG = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -193,6 +197,9 @@ def convert_provider(raw, models):
     if provider_id.startswith("custom-"):
         # The app keeps custom- IDs for the player's own providers (#447).
         raise CatalogError(f"{where}: custom- IDs are reserved")
+    if provider_id in RESERVED_IDS:
+        # Built-in paid providers (#508); the app describes them itself.
+        raise CatalogError(f"{where}: {provider_id} is a built-in paid provider")
     tier = raw.get("tier")
     if tier not in TIERS:
         raise CatalogError(f"{where}: unknown tier {tier!r}")

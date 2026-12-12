@@ -4,6 +4,7 @@
 // test touches real secure storage, %APPDATA% or a browser.
 import 'package:azerpg_client/screens/providers_page.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/providers_controller.dart';
@@ -11,6 +12,8 @@ import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
@@ -81,6 +84,7 @@ class _Harness {
     SecureKeyStore? keyStore,
     this.defaults,
     this.onContinue,
+    this.paid = false,
   })  : catalog = catalog ?? _catalog,
         keys = keyStore ?? InMemorySecureKeyStore();
 
@@ -102,6 +106,16 @@ class _Harness {
   bool accepts = true;
   bool unreachable = false;
   bool linkOpens;
+
+  /// Whether the page offers the built-in paid providers (#508).
+  final bool paid;
+
+  /// What a paid provider's key test is answered with.
+  int paidStatus = 200;
+
+  /// The key test requests sent to paid providers.
+  final paidRequests = <http.Request>[];
+
   late final controller = ProvidersController(
     keyStore: keys,
     loadCatalog: () async => catalog,
@@ -113,6 +127,15 @@ class _Harness {
       return FakeOpenRouterClient(accepts: accepts, unreachable: unreachable);
     },
     defaults: defaults,
+    // As AppServices.clientForPaid, over a fake network.
+    paidClientFor: paid
+        ? (provider) => buildInferenceClient(provider.provider,
+                readKey: keys.keyReaderFor(provider.id),
+                httpClient: MockClient((request) async {
+              paidRequests.add(request);
+              return http.Response('{"data": []}', paidStatus);
+            }))
+        : null,
   );
 
   Future<void> pump(WidgetTester tester,
@@ -630,6 +653,154 @@ void main() {
       await _tap(tester, find.byKey(const Key('provider-save-groq')));
 
       expect(find.text('Your story will use Groq.'), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('providers-continue')));
+      expect(continued, 1);
+    });
+  });
+
+  group('Paid providers (#508)', () {
+    DefaultPromptSettingsStore defaultsIn(MemoryDatabase database) =>
+        DefaultPromptSettingsStore(LocalSettingsRepository(database));
+
+    testWidgets('a group of three after Easy to start, before the tiers',
+        (tester) async {
+      await _Harness(paid: true).pump(tester);
+
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      final paid = find.byKey(const Key('providers-paid'));
+      expect(paid, findsOneWidget);
+      expect(find.byKey(const Key('providers-paid-note')), findsOneWidget);
+      expect(top(paid), greaterThan(top(_tile('openrouter'))));
+      expect(top(_tile('anthropic')), greaterThan(top(paid)));
+      expect(top(_tile('openai')), greaterThan(top(_tile('anthropic'))));
+      expect(top(_tile('xai')), greaterThan(top(_tile('openai'))));
+      expect(top(find.byKey(const Key('providers-tier-permanent'))),
+          greaterThan(top(_tile('xai'))));
+      expect(find.text('xAI (Grok)'), findsOneWidget);
+      expect(find.text('Paid · needs a card'), findsNWidgets(3));
+      expect(_status('openai', 'No key'), findsOneWidget);
+    });
+
+    testWidgets('not offered where the app gives no paid clients',
+        (tester) async {
+      await _Harness().pump(tester);
+      expect(find.byKey(const Key('providers-paid')), findsNothing);
+      expect(_tile('anthropic'), findsNothing);
+    });
+
+    testWidgets(
+        'save makes the first playable key the one for stories; test, '
+        'reject and remove', (tester) async {
+      final defaults = defaultsIn(MemoryDatabase());
+      final harness = _Harness(paid: true, defaults: defaults);
+      await harness.pump(tester);
+      await _expand(tester, 'OpenAI');
+      expect(find.textContaining('not sent; the model uses its own'),
+          findsOneWidget);
+      expect(find.textContaining('gpt-5.4-mini'), findsOneWidget);
+
+      await tester.enterText(
+          find.byKey(const Key('provider-key-openai')), 'sk-proj-1');
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-openai')));
+
+      expect(await harness.store.readProviderKey('openai'), 'sk-proj-1');
+      expect(_status('openai', 'Key saved'), findsOneWidget);
+      expect(find.byKey(const Key('provider-story-openai')), findsOneWidget);
+      expect(
+          find.text('OpenAI key saved. New campaigns tell their story with '
+              'OpenAI.'),
+          findsOneWidget);
+      expect((await defaults.load())!.modelSettings.provider, 'openai');
+
+      await _tap(tester, find.byKey(const Key('provider-test-openai')));
+      expect(_status('openai', 'Key tested OK'), findsOneWidget);
+      expect(harness.paidRequests.single.url.toString(),
+          'https://api.openai.com/v1/models');
+      expect(harness.paidRequests.single.headers['Authorization'],
+          'Bearer sk-proj-1');
+
+      harness.paidStatus = 401;
+      await _tap(tester, find.byKey(const Key('provider-test-openai')));
+      expect(_status('openai', 'Key rejected'), findsOneWidget);
+      expect(find.text('OpenAI rejected the key'), findsOneWidget);
+
+      await _tap(tester, find.byKey(const Key('provider-remove-openai')));
+      await _tap(tester, find.byKey(const Key('provider-remove-confirm')));
+      expect(await harness.store.readProviderKey('openai'), isNull);
+      expect(_status('openai', 'No key'), findsOneWidget);
+      expect(find.text('OpenAI key removed from this device'), findsOneWidget);
+    });
+
+    testWidgets("Anthropic's key test uses its own header", (tester) async {
+      final harness = _Harness(paid: true);
+      await harness.store.writeProviderKey('anthropic', 'sk-ant-1');
+      await harness.pump(tester);
+      await _expand(tester, 'Anthropic');
+
+      await _tap(tester, find.byKey(const Key('provider-test-anthropic')));
+
+      expect(_status('anthropic', 'Key tested OK'), findsOneWidget);
+      final request = harness.paidRequests.single;
+      expect(request.url.host, 'api.anthropic.com');
+      expect(request.headers['x-api-key'], 'sk-ant-1');
+      expect(request.headers.containsKey('Authorization'), isFalse);
+    });
+
+    testWidgets('Get a key and Website open the provider pages',
+        (tester) async {
+      final harness = _Harness(paid: true);
+      await harness.pump(tester);
+
+      await _expand(tester, 'Anthropic');
+      await _tap(tester, find.byKey(const Key('provider-get-key-anthropic')));
+      await _expand(tester, 'xAI (Grok)');
+      await _tap(tester, find.byKey(const Key('provider-get-key-xai')));
+      await _tap(tester, find.byKey(const Key('provider-website-xai')));
+
+      expect(harness.opened, [
+        Uri.parse('https://platform.claude.com/settings/keys'),
+        Uri.parse('https://console.x.ai'),
+        Uri.parse('https://x.ai'),
+      ]);
+    });
+
+    testWidgets(
+        'filters: no card or always free hide the group; has a key shows '
+        'only paid cards with a key', (tester) async {
+      final harness = _Harness(paid: true);
+      await harness.store.writeProviderKey('xai', 'xai-1');
+      await harness.pump(tester);
+
+      await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
+      expect(find.byKey(const Key('providers-paid')), findsNothing);
+      expect(_tile('xai'), findsNothing);
+      await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
+
+      await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
+      expect(find.byKey(const Key('providers-paid')), findsNothing);
+      await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
+
+      await _tap(tester, find.byKey(const Key('providers-filter-key')));
+      expect(_tile('xai'), findsOneWidget);
+      expect(_tile('openai'), findsNothing);
+      expect(_tile('anthropic'), findsNothing);
+    });
+
+    testWidgets('Continue is enabled after an xAI key', (tester) async {
+      var continued = 0;
+      final harness = _Harness(
+          paid: true,
+          defaults: defaultsIn(MemoryDatabase()),
+          onContinue: () => continued++);
+      await harness.pump(tester);
+
+      await _expand(tester, 'xAI (Grok)');
+      await tester.enterText(find.byKey(const Key('provider-key-xai')), 'x1');
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-xai')));
+
+      expect(find.text('Your story will use xAI (Grok).'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('providers-continue')));
       expect(continued, 1);
     });

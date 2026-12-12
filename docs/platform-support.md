@@ -16,7 +16,7 @@ Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
 | Mode | Campaigns and characters | Turns | Platforms |
 | --- | --- | --- | --- |
 | `offline` | Local database | Deterministic placeholder narration, run through the device engine. Default for debug builds: `flutter run`, `flutter test` and the integration tests | Android, desktop |
-| `direct` | Local database | Streamed from the provider each campaign uses (OpenRouter unless another is chosen) with the key saved on the **Providers** page, run through the device engine. Default for release and profile builds | Android, desktop |
+| `direct` | Local database | Streamed from the provider each campaign uses (OpenRouter unless another is chosen: OpenRouter, a paid provider (Anthropic, OpenAI, xAI), a free catalog provider or a custom provider) with the key saved on the **Providers** page, run through the device engine. Default for release and profile builds | Android, desktop |
 
 With no define, the build type decides (#438). Pass `--dart-define=AZERPG_PROVIDER_MODE=offline`
 for an offline release build (what `-ProviderMode offline` does) or `=direct` to play from a
@@ -35,6 +35,44 @@ Every distribution is standalone ([ADR-010](decisions/ADR-010-standalone-distrib
 app runs the campaign engine itself and keeps everything in its local database, and there is no
 web build. Any other mode name, including the old `backend`, is read as `offline`. The Python backend was
 removed in #304.
+
+### Paid providers (#508)
+
+**Tools › Providers** lists, in order: **Easy to start (free, no card)**, then **Paid
+providers**, then the player's custom providers, then the free catalog by tier. **Paid
+providers** holds Anthropic, OpenAI and xAI (Grok), with the note "Your own account with the
+provider. You pay it for what you use; AzeRPG shows the tokens each session used." Each card says
+"Paid · needs a card", shows **Used for stories** and the key status, the default story model,
+whether a temperature is sent, and has **Get a key** (the provider's key page), **Website**, the
+key field, **Save key** / **Replace key**, **Test key**, **Remove key** (it asks first) and
+**Use for stories**, as the other cards do. **No card needed** and **Always free** hide the group;
+**Has a key** shows only the paid cards with a saved key. Keys are kept as
+`provider_api_key_anthropic`, `provider_api_key_openai` and `provider_api_key_xai` in secure
+storage and are never exported ([ADR-015](decisions/ADR-015-built-in-paid-providers.md)).
+
+| | Anthropic | OpenAI | xAI (Grok) |
+| --- | --- | --- | --- |
+| API | Anthropic Messages API (`/v1/messages`, `x-api-key`, `anthropic-version: 2023-06-01`) | Chat Completions | Chat Completions |
+| Default story model | `claude-haiku-5-5` | `gpt-5.4-mini` | `grok-4.3` |
+| Suggested models | Haiku 5.5, Sonnet 5.5, Opus 5.5 | gpt-5.4-mini, gpt-5.6-luna, gpt-5.6-terra, gpt-4.1-mini | grok-4.3, grok-4.7, grok-4.20-0309-non-reasoning |
+| Model list | suggested, then `GET /v1/models` (`claude-` ids, up to 5 pages) | suggested, then `GET /v1/models` (chat models only) | suggested, then `GET /v1/models` (no image or video models) |
+| Key test | `GET /v1/models?limit=1` | `GET /v1/models` | `GET /v1/models` |
+| Light reasoning (story turns, checks, summaries) | `thinking: disabled`; Sonnet 5.5 `between_tools` with `output_config.effort: low`; Opus 5.5 and Fable effort `low` | `reasoning_effort`: `none` (GPT-5.1 and later), `minimal` (GPT-5), `low` (o-series), none for other models | `reasoning_effort`: `none` (grok-4.3), `low` (4.5-4.7, grok-3-mini), none for non-reasoning models |
+| Output limit field | `max_tokens` | `max_completion_tokens` | `max_tokens` |
+| Temperature sent | no | no | yes |
+| Usage | tokens, reported once per request | tokens | tokens (its running total, reported once) |
+| Cost | tokens only, no price | tokens only, no price | tokens only, no price |
+| Refusal | `stop_reason: refusal` | `finish_reason: content_filter` or a `refusal` delta | `finish_reason: content_filter` or a `refusal` delta |
+| Web build | not supported | not supported | not supported |
+
+A model that rejects the light-reasoning field (HTTP 400) is asked once more without it, and is
+sent none from then on in that session. With the campaign's reasoning switch on, nothing is sent
+and each provider's default applies. A refusal ends the reply with "`<Provider>` declined to
+write this reply. Try rewording your action, or choose another model." (`provider_refused`),
+after any text already shown; it is not a limit, so no backup is used. A limit on a paid account
+says "`<Provider>`'s rate limit was reached" or "Your `<Provider>` quota or spending limit is used
+up. Add credit or raise the limit on `<Provider>`'s site, or choose another provider."; a paid
+provider can be a campaign's backup (#448) like any other.
 
 ### Turns on the device
 

@@ -10,6 +10,7 @@ import 'json_http.dart';
 import 'network_timeouts.dart';
 import 'openrouter_models.dart';
 import 'rate_limits.dart';
+import 'reasoning_forms.dart';
 import 'sse_parser.dart';
 import 'user_messages.dart' show rateLimitMessage;
 
@@ -33,13 +34,15 @@ class InferenceException implements Exception {
     int? httpStatus,
     Duration? retryAfter,
     ProviderLimits limits = ProviderLimits.none,
+    bool paid = false,
   }) =>
       InferenceException(
         rateLimitMessage(
             provider: provider,
             kind: kind,
             retryAfter: retryAfter,
-            limits: limits),
+            limits: limits,
+            paid: paid),
         code: kind.code,
         httpStatus: httpStatus,
         limit: kind,
@@ -99,13 +102,16 @@ class InferenceException implements Exception {
   /// The error for an HTTP error [status] from [provider] (a name): a
   /// message the player can act on and the matching category. [body] is
   /// only read to tell a free limit apart (#448), never shown; [retryAfter]
-  /// is the wait the provider asked for.
+  /// is the wait the provider asked for. With [paid], the key is the
+  /// player's own paid account (#508), and a limit or missing credit is
+  /// worded as that account's.
   static InferenceException forStatus(int status, String provider,
-      {String body = '', Duration? retryAfter}) {
+      {String body = '', Duration? retryAfter, bool paid = false}) {
     if (limitKindOf(status, body) case final kind?) {
       return InferenceException.limitReached(provider, kind,
-          httpStatus: status, retryAfter: retryAfter);
+          httpStatus: status, retryAfter: retryAfter, paid: paid);
     }
+    if (status == 402 && paid) return outOfCredit(provider);
     final (message, code) = switch (status) {
       401 || 403 => (
           '$provider rejected the key. Check it on the Providers page.',
@@ -124,6 +130,15 @@ class InferenceException implements Exception {
     };
     return InferenceException(message, code: code, httpStatus: status);
   }
+
+  /// The error when [provider] (a name) says the player's paid account has
+  /// no credit left (#508).
+  static InferenceException outOfCredit(String provider, {int? httpStatus}) =>
+      InferenceException(
+          'Your $provider account is out of credit. Add credit on '
+          "$provider's site, or choose another provider.",
+          code: 'provider_payment_required',
+          httpStatus: httpStatus ?? 402);
 
   @override
   String toString() => 'InferenceException: $message';
@@ -304,15 +319,15 @@ class InferenceClient {
       () => _httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
         headers: _headers(key),
-        body: jsonEncode({
-          'model': model ?? this.model,
-          'messages': [
+        body: jsonEncode(_chatBody(
+          model: model ?? this.model,
+          messages: [
             {'role': 'system', 'content': systemPrompt},
             {'role': 'user', 'content': userMessage},
           ],
-          'temperature': temperature,
-          'max_tokens': maxOutputTokens,
-        }),
+          temperature: temperature,
+          maxOutputTokens: maxOutputTokens,
+        )),
       ),
       timeout: timeout,
       onFailure: _failure,
@@ -320,6 +335,9 @@ class InferenceClient {
       read: (json) => switch (json) {
         {'choices': [{'message': {'content': final String content}}, ...]} =>
           content,
+        {'choices': [{'message': {'refusal': final String refusal}}, ...]}
+            when provider.reportsRefusals && refusal.isNotEmpty =>
+          throw _requests.refused(),
         _ => null,
       },
     );
@@ -363,13 +381,23 @@ class InferenceClient {
   /// provider stopped the reply at the output token limit.
   static const truncatedCode = 'provider_truncated';
 
+  /// The code of the [InferenceException] a reply ends with when a paid
+  /// provider's model declined to write it (#508).
+  static const refusedCode = 'provider_refused';
+
+  /// The error for a reply cut off at the output token limit.
+  static const truncated = InferenceException(
+      'The reply was cut off at the output token limit',
+      code: truncatedCode);
+
   /// As [streamGenerate], for a prompt of several [messages], each a
   /// `role` (`system` or `user`) and its `content`, sent in order.
   ///
   /// With [lightReasoning], a model that reasons before it answers is asked
   /// to reason as little as it can (#481): its reasoning counts toward the
-  /// output limit, and the player never sees it. Only OpenRouter is asked;
-  /// other providers get the request as before.
+  /// output limit, and the player never sees it. It is asked in the
+  /// provider's own form ([InferenceProvider.reasoning], #508); a provider
+  /// with none gets the request as before.
   Stream<String> streamChat({
     required List<Map<String, String>> messages,
     String? model,
@@ -379,43 +407,47 @@ class InferenceClient {
     bool lightReasoning = false,
   }) async* {
     final key = await _readKey();
-    final response = await sendWithTimeout(
-      () => _httpClient.send(
+    final chosen = model ?? this.model;
+    final response = await _requests.sendWithLightReasoning(
+      model: chosen,
+      lightReasoning: lightReasoning,
+      send: (reasoning) => _httpClient.send(
         http.Request('POST', Uri.parse('$baseUrl/chat/completions'))
           ..headers.addAll(_headers(key))
           ..body = jsonEncode({
-            'model': model ?? this.model,
-            'messages': messages,
-            'temperature': temperature ?? this.temperature,
-            'max_tokens': maxOutputTokens ?? this.maxOutputTokens,
+            ..._chatBody(
+              model: chosen,
+              messages: messages,
+              temperature: temperature ?? this.temperature,
+              maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
+            ),
             'stream': true,
-            // "minimal", not "none": a model that must reason refuses
-            // "none" (OpenRouter's reasoning tokens guide).
-            if (lightReasoning &&
-                provider.id == InferenceProvider.openRouter.id)
-              'reasoning': {'effort': 'minimal'},
+            ...reasoning,
             // Asks for the request's tokens (and OpenRouter's cost) in the
             // last chunk, in the form this provider understands.
             ..._usageRequest,
           }),
       ),
-      timeout: timeout,
-      anyError: true,
-      onFailure: (failure) => _failure(FailedRequest(switch (failure) {
-        HttpFailure.timeout => RequestFailure.timeout,
-        HttpFailure.unreachable => RequestFailure.unreachable,
-      })),
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw _statusError(response.statusCode,
-          body: await _errorBody(response), headers: response.headers);
+      throw _requests.statusError(response.statusCode,
+          body: await _requests.errorBody(response), headers: response.headers);
     }
 
     final malformed = InferenceException(
       '$_name returned malformed streaming data',
       code: 'provider_malformed_stream',
     );
+    // A provider whose every chunk carries the usage so far (#508): only
+    // the last is reported, once, so tokens are not counted twice.
+    InferenceUsage? runningUsage;
+    void reportRunningUsage() {
+      final usage = runningUsage;
+      runningUsage = null;
+      if (usage != null) onUsage?.call(usage);
+    }
+
     try {
       // A gap longer than [timeout] with no bytes ends the stream, so a
       // stalled reply cannot leave the caller waiting forever. The timeout
@@ -424,7 +456,10 @@ class InferenceClient {
       await for (final event
           in response.stream.timeout(timeout).transform(const SseParser())) {
         final payload = event.data.trim();
-        if (payload == '[DONE]') return;
+        if (payload == '[DONE]') {
+          reportRunningUsage();
+          return;
+        }
         final decoded = jsonDecode(payload);
         if (decoded is! Map<String, dynamic>) throw malformed;
         if (decoded['error'] != null) {
@@ -432,7 +467,8 @@ class InferenceClient {
           // 200 (#448).
           if (streamErrorLimitKind(decoded['error']) case final kind?) {
             throw InferenceException.limitReached(_name, kind,
-                retryAfter: parseRetryAfter(response.headers['retry-after']));
+                retryAfter: parseRetryAfter(response.headers['retry-after']),
+                paid: provider.paidAccount);
           }
           throw InferenceException('$_name returned a provider error',
               code: 'provider_stream_error');
@@ -442,7 +478,13 @@ class InferenceClient {
         if (onUsage != null) {
           final usage = InferenceUsage.fromJson(decoded['usage'],
               readCost: provider.reportsCost);
-          if (usage != null) onUsage(usage);
+          if (usage != null) {
+            if (provider.cumulativeUsage) {
+              runningUsage = usage;
+            } else {
+              onUsage(usage);
+            }
+          }
         }
         // The final chunk can carry only usage, with no choices.
         if (choices == null || (choices as List).isEmpty) continue;
@@ -455,13 +497,20 @@ class InferenceClient {
         // off: given out first, so a caller that keeps a cut-off reply has
         // all of it (#481).
         if (content is String && content.isNotEmpty) yield content;
-        if (firstChoice is Map<String, dynamic> &&
-            firstChoice['finish_reason'] == 'length') {
-          throw const InferenceException(
-              'The reply was cut off at the output token limit',
-              code: truncatedCode);
+        final finish = firstChoice is Map<String, dynamic>
+            ? firstChoice['finish_reason']
+            : null;
+        if (finish == 'length') {
+          reportRunningUsage();
+          throw truncated;
+        }
+        if (provider.reportsRefusals &&
+            (finish == 'content_filter' || _refuses(delta))) {
+          reportRunningUsage();
+          throw _requests.refused();
         }
       }
+      reportRunningUsage();
     } on InferenceException {
       rethrow;
     } on FormatException {
@@ -474,6 +523,36 @@ class InferenceClient {
           code: 'provider_disconnected');
     }
   }
+
+  /// Whether a stream chunk's [delta] carries a refusal (#508).
+  static bool _refuses(Object? delta) =>
+      delta is Map<String, dynamic> &&
+      delta['refusal'] is String &&
+      (delta['refusal'] as String).isNotEmpty;
+
+  /// What this client shares with every other API's client: errors,
+  /// error bodies and the light-reasoning retry (#508).
+  late final ProviderRequests _requests =
+      ProviderRequests(provider, timeout: timeout);
+
+  /// The chat body's model, messages, temperature (when [provider] is sent
+  /// one) and output limit (in [provider]'s field), as [generate] and
+  /// [streamChat] send them.
+  Map<String, Object?> _chatBody({
+    required String model,
+    required List<Map<String, String>> messages,
+    required double temperature,
+    required int maxOutputTokens,
+  }) =>
+      {
+        'model': model,
+        'messages': messages,
+        if (provider.sendsTemperature) 'temperature': temperature,
+        switch (provider.outputTokenField) {
+          OutputTokenField.maxTokens => 'max_tokens',
+          OutputTokenField.maxCompletionTokens => 'max_completion_tokens',
+        }: maxOutputTokens,
+      };
 
   /// Releases the HTTP client this object created. A client passed in by
   /// the caller is left open for the caller to close.
@@ -514,16 +593,97 @@ class InferenceClient {
     return key;
   }
 
-  InferenceException _statusError(int status,
+  /// The error for a request that failed, as [ProviderRequests.failure].
+  InferenceException _failure(FailedRequest failure) =>
+      _requests.failure(failure);
+}
+
+/// What every chat client for [provider] shares, whatever API it speaks
+/// (#508): the errors it throws, how it reads an error body, and the
+/// one-time retry without light-reasoning fields. `AnthropicClient` uses it
+/// as [InferenceClient] does.
+class ProviderRequests {
+  ProviderRequests(this.provider, {required this.timeout});
+
+  final InferenceProvider provider;
+
+  /// How long to wait for a response.
+  final Duration timeout;
+
+  String get _name => provider.name;
+
+  /// The models that rejected the light-reasoning fields: they are sent the
+  /// request without them from then on (#508).
+  final _noLightReasoning = <String>{};
+
+  /// The error for a reply [provider] declined to write (#508).
+  InferenceException refused() => InferenceException(
+      '$_name declined to write this reply. Try rewording your action, or '
+      'choose another model.',
+      code: InferenceClient.refusedCode);
+
+  /// Sends a streamed request with [send], given the light-reasoning body
+  /// fields for [model] when [lightReasoning] (empty otherwise).
+  ///
+  /// A provider other than OpenRouter that answers 400 to a request that
+  /// carried those fields is asked once more without them, and [model] is
+  /// remembered so later requests skip them (#508): a model the bundled
+  /// table does not know, or a newer one, still plays. Nothing else is
+  /// retried.
+  Future<http.StreamedResponse> sendWithLightReasoning({
+    required String model,
+    required bool lightReasoning,
+    required Future<http.StreamedResponse> Function(
+            Map<String, Object> reasoning)
+        send,
+  }) async {
+    final fields = lightReasoning && !_noLightReasoning.contains(model)
+        ? lightReasoningFields(provider.reasoning, model)
+        : const <String, Object>{};
+    final response = await open(() => send(fields));
+    if (response.statusCode != 400 ||
+        fields.isEmpty ||
+        provider.reasoning == ReasoningControl.openRouter) {
+      return response;
+    }
+    try {
+      await response.stream.drain<void>();
+    } catch (_) {
+      // The status is what matters.
+    }
+    _noLightReasoning.add(model);
+    return open(() => send(const {}));
+  }
+
+  /// Sends a streamed request with [timeout], as an [InferenceException]
+  /// when it gets no response.
+  Future<http.StreamedResponse> open(
+          Future<http.StreamedResponse> Function() send) =>
+      sendWithTimeout(
+        send,
+        timeout: timeout,
+        anyError: true,
+        onFailure: (failure) => this.failure(FailedRequest(switch (failure) {
+          HttpFailure.timeout => RequestFailure.timeout,
+          HttpFailure.unreachable => RequestFailure.unreachable,
+        })),
+      );
+
+  /// The error for an HTTP error [status]: [InferenceException.forStatus],
+  /// worded for a paid account when [provider] is one.
+  InferenceException statusError(int status,
           {String body = '', Map<String, String> headers = const {}}) =>
       InferenceException.forStatus(status, _name,
-          body: body, retryAfter: parseRetryAfter(headers['retry-after']));
+          body: body,
+          retryAfter: parseRetryAfter(headers['retry-after']),
+          paid: provider.paidAccount);
 
-  /// The start of an error reply's body, read only to tell a free limit
-  /// apart (#448): for 402, 403 and 429. Any other body is drained unread.
-  /// Never shown or logged.
-  Future<String> _errorBody(http.StreamedResponse response) async {
-    if (!const {402, 403, 429}.contains(response.statusCode)) {
+  /// The start of an error reply's body, read only to tell a limit apart
+  /// (#448): for [statuses], by default 402, 403 and 429. Any other body is
+  /// drained unread. Never shown or logged.
+  Future<String> errorBody(http.StreamedResponse response,
+      {Set<int> statuses = const {402, 403, 429}}) async {
+    if (!statuses.contains(response.statusCode)) {
       try {
         await response.stream.drain<void>();
       } catch (_) {
@@ -546,16 +706,15 @@ class InferenceClient {
 
   static const _errorBodyLimit = 16 * 1024;
 
-  /// The error for a request that failed: [InferenceException.forStatus]
-  /// for an HTTP error status, and a fixed message otherwise.
-  InferenceException _failure(FailedRequest failure) =>
-      switch (failure.reason) {
+  /// The error for a request that failed: [statusError] for an HTTP error
+  /// status, and a fixed message otherwise.
+  InferenceException failure(FailedRequest failure) => switch (failure.reason) {
         RequestFailure.timeout => InferenceException('$_name request timed out',
             code: 'provider_timeout'),
         RequestFailure.unreachable => InferenceException(
             'Unable to reach $_name',
             code: 'provider_network'),
-        RequestFailure.status => _statusError(failure.statusCode!,
+        RequestFailure.status => statusError(failure.statusCode!,
             body: failure.response?.body ?? '',
             headers: failure.response?.headers ?? const {}),
         RequestFailure.malformed => InferenceException(

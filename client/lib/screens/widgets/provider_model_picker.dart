@@ -304,7 +304,9 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
           Text(
               list.custom
                   ? 'Showing the models you saved. $error'
-                  : 'Showing the free models AzeRPG knows. $error',
+                  : list.paid
+                      ? 'Showing the models AzeRPG suggests. $error'
+                      : 'Showing the free models AzeRPG knows. $error',
               style: theme.textTheme.bodySmall),
         const SizedBox(height: StorybookSpacing.small),
         OutlinedButton.icon(
@@ -318,11 +320,13 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
   }
 }
 
-/// What is known of [model] on one line: free or not, context length and
-/// image support.
+/// What is known of [model] on one line: free, paid (#508) or not in the
+/// free list, context length and image support.
 String modelDetails(ModelOption model) => [
       if (model.custom)
         'Your provider'
+      else if (model.paid)
+        'Paid (your account)'
       else if (model.free)
         'Free'
       else
