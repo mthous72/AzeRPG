@@ -4,20 +4,29 @@ import 'dart:convert';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
+import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/default_models_service.dart';
 import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/local_repositories.dart';
+import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
+import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/journal/journal_service.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign;
+import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/model_router.dart';
 import 'support/recap.dart';
 
 class OfflineCampaignApi extends FakeCampaignStore {
@@ -120,6 +129,93 @@ void main() {
     final page =
         tester.widget<SnapshotRestorePage>(find.byType(SnapshotRestorePage));
     expect(page.campaignId, 'campaign-7');
+  });
+
+  group('play screen services (#514)', () {
+    const campaignId = 'resumed';
+    late MemoryDatabase database;
+    late DefaultPromptSettingsStore defaults;
+    late CampaignModelSettingsService campaigns;
+    late DefaultModelsService defaultModels;
+    late DirectorModeStore directorMode;
+    late CampaignCharactersService characters;
+
+    Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
+          database = MemoryDatabase();
+          final keys = InMemorySecureKeyStore();
+          await keys.writeOpenRouterKey('sk-or-v1-resume');
+          await keys.writeProviderKey('xai', 'xai-test');
+          defaults =
+              DefaultPromptSettingsStore(LocalSettingsRepository(database));
+          campaigns = CampaignModelSettingsService(database);
+          await saveCampaignRows(database, campaignId, campaign: {
+            'prompt_settings': {
+              'model_settings': const CampaignModelSettings().toJson()
+            },
+          });
+          await defaults.save(const CampaignPromptSettings(
+              storyTone: '',
+              modelSettings: CampaignModelSettings(provider: 'xai')));
+          defaultModels = DefaultModelsService(
+            defaults: defaults,
+            campaigns: campaigns,
+            router: testRouter(keys),
+            database: database,
+          );
+          directorMode = DirectorModeStore(database);
+          characters = CampaignCharactersService(database);
+        });
+
+    Future<void> openFromResume(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final storage = MemoryStorage();
+      storage.values['campaign_list'] =
+          '[{"id":"$campaignId","title":"Resumed campaign"}]';
+      await tester.pumpWidget(MaterialApp(
+          home: ResumeCampaignPage(
+        campaignStore: OfflineCampaignApi(),
+        streamClient: FakeTurnProvider().client,
+        cache: SecureStorageCacheStore(storage),
+        modelSettings: campaigns,
+        characters: characters,
+        directorMode: directorMode,
+        defaultModels: defaultModels,
+      )));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resumed campaign'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the default models notice (#510)', (tester) async {
+      await seed(tester);
+      await openFromResume(tester);
+
+      expect(find.byType(ConversationPage), findsOneWidget);
+      expect(find.byKey(const Key('model-defaults-notice')), findsOneWidget);
+      expect(
+          tester
+              .widget<Text>(find.byKey(const Key('model-defaults-text')))
+              .data,
+          'This campaign uses anthropic/claude-haiku-5.5 on OpenRouter. '
+          'Your default is Grok 4.3 on xAI (Grok).');
+    });
+
+    testWidgets('passes director mode, the defaults and Characters',
+        (tester) async {
+      await seed(tester);
+      await openFromResume(tester);
+
+      final page =
+          tester.widget<ConversationPage>(find.byType(ConversationPage));
+      expect(page.directorMode, same(directorMode));
+      expect(page.defaultModels, same(defaultModels));
+      expect(page.characters, same(characters));
+      // Last prompt shows only with director mode passed (#471).
+      expect(find.byKey(const Key('last-prompt')), findsOneWidget);
+      expect(find.byKey(const Key('open-characters')), findsOneWidget);
+    });
   });
 
   group('book', () {

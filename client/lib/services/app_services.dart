@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 
 import 'campaign_prompt_settings.dart';
 import 'campaigns/campaign_cast_service.dart';
+import 'campaigns/campaign_characters_service.dart';
 import 'campaigns/campaign_deleter.dart';
 import 'campaigns/campaign_model_settings_service.dart';
 import 'campaigns/content_limits_service.dart';
@@ -270,6 +271,12 @@ class AppServices {
               logger: DiagnosticLogger(sink: turnEvents.sink))
           : null,
       logger: DiagnosticLogger(sink: turnEvents.sink));
+
+  /// Reads each campaign's characters for the play screen's Characters
+  /// view (#514): read-only, from local rows and the bundled rules, so it
+  /// works offline and while a turn plays.
+  late final CampaignCharactersService campaignCharactersService =
+      CampaignCharactersService(database);
 
   /// Reads each campaign's journal.
   late final JournalService journalService = JournalService(database);

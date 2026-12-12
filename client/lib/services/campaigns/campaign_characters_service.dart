@@ -1,0 +1,194 @@
+import '../../engine/engine.dart'
+    show
+        CharacterSheet,
+        EngineValueError,
+        InvalidInputError,
+        MechanicalState,
+        PlayStyle,
+        SheetStats,
+        SrdRules,
+        characterSheetOf,
+        deriveSheet;
+import '../characters/character_card.dart' show CharacterRole;
+import '../engine_campaign.dart' show additionalNpcIds, campaignPlayStyle;
+import '../engine_state_store.dart';
+import '../json_coerce.dart';
+import '../local_database_api.dart';
+import '../srd_rules_loader.dart';
+import 'campaign_cast_service.dart' show CastException;
+
+/// Where a character stands in the campaign (#514).
+enum PlayCharacterRole { player, primaryNpc, npc }
+
+/// One of a campaign's characters as the play screen's Characters view
+/// shows it (#514). Read-only.
+class PlayCharacter {
+  const PlayCharacter({
+    required this.id,
+    required this.role,
+    required this.card,
+    this.sheet,
+    this.stats,
+    this.sheetNote,
+    this.story,
+    this.cardState,
+  });
+
+  final String id;
+  final PlayCharacterRole role;
+
+  /// The card's JSON as stored.
+  final Map<String, dynamic> card;
+
+  /// The D&D sheet, or null when the card has none (or an unreadable one).
+  final CharacterSheet? sheet;
+
+  /// The sheet's numbers; null without a sheet or when they cannot be
+  /// worked out.
+  final SheetStats? stats;
+
+  /// Why [stats] is null although [sheet] is not, shown to the player.
+  final String? sheetNote;
+
+  /// What the campaign's turns left (`mechanical_states`), or null when the
+  /// story has not changed this character yet.
+  final MechanicalState? story;
+
+  /// The card's own `mechanical`, or null when absent or unreadable.
+  final MechanicalState? cardState;
+
+  String get name => jsonText(card['name']);
+}
+
+/// A campaign's characters for the Characters view (#514).
+class CampaignCharacters {
+  const CampaignCharacters(
+      {required this.characters, this.narrative = false, this.rules});
+
+  /// Player character, primary NPC, then the other NPCs in campaign order.
+  final List<PlayCharacter> characters;
+
+  /// Narrative play style: no hit points or conditions are tracked.
+  final bool narrative;
+
+  /// The SRD rules, or null when they could not be loaded (or no card has a
+  /// sheet).
+  final SrdRules? rules;
+}
+
+/// Reads a campaign's characters for the play screen's Characters view
+/// (#514): the cards, their sheets and numbers, and what the story left.
+/// Read-only and offline: it reads local rows and the bundled rules, and
+/// never writes, so it is safe while a turn plays.
+class CampaignCharactersService {
+  CampaignCharactersService(this._database,
+      {Future<SrdRules> Function()? rules})
+      : _rules = rules ?? SrdRulesLoader.shared.load;
+
+  final LocalDatabaseApi _database;
+  final Future<SrdRules> Function() _rules;
+
+  /// Shown when the rules data could not be loaded.
+  static const rulesNote = 'The rules data could not be loaded, so this '
+      "sheet's numbers are not shown.";
+
+  /// Shown when the sheet names something the rules do not have.
+  static const unknownNote = 'This sheet names a class, species or '
+      "background this app does not know, so its numbers are not shown.";
+
+  /// The characters of [campaignId] in play order. Throws a
+  /// [CastException] when the campaign is not on this device.
+  Future<CampaignCharacters> load(String campaignId) async {
+    final campaign = await _database.get('campaigns', campaignId) ??
+        (throw const CastException('This campaign is not on this device.'));
+
+    final cards = <(String, PlayCharacterRole, Map<String, dynamic>)>[];
+    final seen = <String>{};
+    Future<void> add(Object? id, PlayCharacterRole role,
+        {bool npcOnly = false}) async {
+      if (id is! String || id.isEmpty || seen.contains(id)) return;
+      final card = await cardOf(campaignId, id);
+      if (card == null) return;
+      if (npcOnly && card['role'] != CharacterRole.npc.wire) return;
+      seen.add(id);
+      cards.add((id, role, card));
+    }
+
+    await add(campaign['user_character_id'], PlayCharacterRole.player);
+    await add(campaign['primary_npc_id'], PlayCharacterRole.primaryNpc);
+    for (final id in additionalNpcIds(campaign)) {
+      await add(id, PlayCharacterRole.npc, npcOnly: true);
+    }
+
+    final sheets = [for (final (_, _, card) in cards) characterSheetOf(card)];
+    SrdRules? rules;
+    if (sheets.any((sheet) => sheet != null)) {
+      try {
+        rules = await _rules();
+      } on Object {
+        rules = null;
+      }
+    }
+
+    final characters = <PlayCharacter>[];
+    for (final (index, (id, role, card)) in cards.indexed) {
+      final sheet = sheets[index];
+      SheetStats? stats;
+      String? note;
+      if (sheet != null) {
+        if (rules == null) {
+          note = rulesNote;
+        } else {
+          try {
+            stats = deriveSheet(sheet, rules);
+          } on InvalidInputError {
+            note = unknownNote;
+          }
+        }
+      }
+      characters.add(PlayCharacter(
+        id: id,
+        role: role,
+        card: card,
+        sheet: sheet,
+        stats: stats,
+        sheetNote: note,
+        story: await _story(campaignId, id),
+        cardState: _cardState(card),
+      ));
+    }
+    return CampaignCharacters(
+      characters: characters,
+      narrative: campaignPlayStyle(campaign) == PlayStyle.narrative,
+      rules: rules,
+    );
+  }
+
+  /// The card [campaignId] plays [characterId] with. Today this is the
+  /// device's saved character. #515 may make it the campaign's own copy;
+  /// every read in this service goes through here.
+  Future<Map<String, dynamic>?> cardOf(String campaignId, String characterId) =>
+      _database.get('characters', characterId);
+
+  Future<MechanicalState?> _story(String campaignId, String id) async {
+    try {
+      return await EngineStateStore(_database).mechanicalState(campaignId, id);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
+  static MechanicalState? _cardState(Map<String, dynamic> card) {
+    final mechanical = card['mechanical'];
+    if (mechanical is! Map) return null;
+    try {
+      return MechanicalState.validate(mechanical);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+}

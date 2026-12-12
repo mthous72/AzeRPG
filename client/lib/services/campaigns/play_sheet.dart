@@ -1,0 +1,330 @@
+/// What the play screen's Characters view shows for one character (#514):
+/// titled sections of display lines, made from a [PlayCharacter]. Pure Dart,
+/// so it is tested without widgets.
+library;
+
+import '../../engine/engine.dart'
+    show
+        MechanicalState,
+        SrdRules,
+        abilityKeys,
+        abilityModifier,
+        spellSlotResourcePrefix;
+import '../json_coerce.dart';
+import 'campaign_characters_service.dart';
+
+/// One titled part of a sheet.
+class PlaySheetSection {
+  const PlaySheetSection(this.id, this.heading, this.lines);
+
+  /// Stable id for keys and tests: vitals, conditions, abilities, saves,
+  /// skills, spells, features, equipment, proficiencies, resources, about.
+  final String id;
+  final String heading;
+  final List<String> lines;
+}
+
+/// A character's sheet as the Characters view shows it.
+class PlaySheet {
+  const PlaySheet(
+      {required this.roleLabel,
+      this.identity,
+      this.note,
+      required this.sections});
+
+  /// Your character, Main NPC or NPC.
+  final String roleLabel;
+
+  /// Such as "Level 3 Elf Wizard (Evoker)", or null when unknown.
+  final String? identity;
+
+  /// Why numbers are missing, or the narrative note; null for none.
+  final String? note;
+
+  /// Empty sections are left out.
+  final List<PlaySheetSection> sections;
+
+  /// The section [id], or null.
+  PlaySheetSection? section(String id) {
+    for (final section in sections) {
+      if (section.id == id) return section;
+    }
+    return null;
+  }
+}
+
+/// Shown in a narrative campaign.
+const narrativeSheetNote = 'This campaign is played without game mechanics, '
+    'so hit points and conditions are not tracked.';
+
+/// [character]'s sheet for the Characters view. HP and conditions come from
+/// the story (unless [narrative]); every other number from the sheet's
+/// derived stats, or, without them, from the story or card state.
+PlaySheet playSheetOf(PlayCharacter character,
+    {SrdRules? rules, bool narrative = false}) {
+  final sheet = character.sheet;
+  final stats = character.stats;
+  final story = narrative ? null : character.story;
+  // What the card or story says, for what the sheet does not give.
+  final state = character.story ?? character.cardState;
+
+  // Identity.
+  String? identity;
+  if (sheet != null) {
+    final cls = rules?.classNamed(sheet.classKey);
+    final species =
+        rules?.speciesNamed(sheet.species)?.name ?? _words(sheet.species);
+    final subclass = sheet.subclass;
+    final subclassName = subclass == null || subclass.isEmpty
+        ? ''
+        : ' (${cls?.subclass.key == subclass ? cls!.subclass.name : _words(subclass)})';
+    identity = 'Level ${sheet.level} $species '
+        '${cls?.name ?? _words(sheet.classKey)}$subclassName';
+  } else if (state?.level case final level?) {
+    identity = 'Level $level';
+  }
+
+  // Vitals.
+  final vitals = <String>[];
+  final hp = _hitPoints(character, story);
+  if (hp != null) vitals.add('Hit points: $hp');
+  final armorClass = stats?.armorClass ?? state?.armorClass;
+  if (armorClass != null) vitals.add('Armor class $armorClass');
+  final speed = stats?.speed ?? state?.speed;
+  if (speed != null) vitals.add('Speed: $speed ft.');
+  final proficiency = stats?.proficiencyBonus ?? state?.proficiencyBonus;
+  if (proficiency != null) {
+    vitals.add('Proficiency bonus ${_signed(proficiency)}');
+  }
+  final initiative = stats?.initiative ??
+      switch (state?.abilityScores) {
+        final scores? => abilityModifier(scores.dexterity),
+        null => null,
+      };
+  if (initiative != null) vitals.add('Initiative ${_signed(initiative)}');
+  final hitDice = stats?.hitDice ?? state?.hitDice;
+  if (hitDice != null && hitDice.isNotEmpty) vitals.add('Hit dice $hitDice');
+
+  // Conditions: the story's, or a text card's own.
+  final conditions = narrative
+      ? const <String>[]
+      : (story ?? (sheet == null ? character.cardState : null))?.conditions ??
+          const <String>[];
+
+  // Ability scores.
+  final scores = stats?.abilityScores.json ?? state?.abilityScores?.json;
+  final abilities = [
+    if (scores != null)
+      for (final ability in abilityKeys)
+        if (scores[ability] case final int score)
+          '${_words(ability)} $score (${_signed(abilityModifier(score))})',
+  ];
+
+  // Saving throws.
+  final saves = <String>[];
+  if (stats != null) {
+    final proficient = sheet!.savingThrowProficiencies.toSet();
+    for (final ability in abilityKeys) {
+      final bonus = stats.savingThrows[ability];
+      if (bonus == null) continue;
+      saves.add('${_words(ability)} ${_signed(bonus)}'
+          '${proficient.contains(ability) ? ' (proficient)' : ''}');
+    }
+  } else if (state != null) {
+    for (final MapEntry(:key, :value) in state.savingThrows.entries) {
+      saves.add('${_words(key)} ${_signed(value)}');
+    }
+  }
+
+  // Skills.
+  final skills = <String>[];
+  if (stats != null) {
+    final proficient = sheet!.skillProficiencies.toSet();
+    final ordered = rules == null
+        ? [for (final key in stats.skills.keys) (key, _words(key))]
+        : [for (final skill in rules.skills) (skill.key, skill.name)];
+    for (final (key, name) in ordered) {
+      final bonus = stats.skills[key];
+      if (bonus == null) continue;
+      skills.add('$name ${_signed(bonus)}'
+          '${proficient.contains(key) ? ' (proficient)' : ''}');
+    }
+  } else if (state != null) {
+    for (final MapEntry(:key, :value) in state.skills.entries) {
+      skills.add('${_words(key)} ${_signed(value)}');
+    }
+  }
+
+  // Spellcasting.
+  final spells = <String>[];
+  if (stats?.spellSaveDc case final dc?) spells.add('Spell save DC $dc');
+  if (stats?.spellAttackBonus case final bonus?) {
+    spells.add('Spell attack ${_signed(bonus)}');
+  }
+  if (stats != null) {
+    final slots = [
+      for (final (index, count) in stats.spellSlots.indexed)
+        if (count > 0) '${_ordinal(index + 1)} $count',
+    ];
+    if (slots.isNotEmpty) spells.add('Slots: ${slots.join(', ')}');
+  }
+  if (sheet != null && sheet.spells.isNotEmpty) {
+    final byLevel = <int, List<String>>{};
+    final unknown = <String>[];
+    for (final chosen in sheet.spells) {
+      final known = rules?.spell(chosen.spell);
+      final name = known?.name ?? _words(chosen.spell);
+      if (known == null) {
+        unknown.add(chosen.prepared ? name : '$name (not prepared)');
+      } else if (known.level == 0) {
+        (byLevel[0] ??= []).add(name);
+      } else {
+        (byLevel[known.level] ??= [])
+            .add(chosen.prepared ? name : '$name (not prepared)');
+      }
+    }
+    for (final level in byLevel.keys.toList()..sort()) {
+      final names = byLevel[level]!.join(', ');
+      spells.add(level == 0 ? 'Cantrips: $names' : 'Level $level: $names');
+    }
+    if (unknown.isNotEmpty) spells.add('Spells: ${unknown.join(', ')}');
+  }
+
+  // Features.
+  final features = [
+    if (stats != null) ...[
+      for (final feature in stats.levelFeatures)
+        'Level ${feature.level}: ${feature.name}',
+      ...stats.features,
+    ],
+  ];
+
+  // Equipment.
+  final equipment = <String>[];
+  if (sheet != null) {
+    final items = sheet.equipment;
+    for (final item in [
+      ...items.where((i) => i.equipped),
+      ...items.where((i) => !i.equipped),
+    ]) {
+      final weapon = item.item == null ? null : rules?.item(item.item!)?.weapon;
+      final buffer = StringBuffer(item.name);
+      if (item.quantity > 1) buffer.write(' (x${item.quantity})');
+      if (item.equipped) buffer.write(' (equipped)');
+      if (weapon != null) {
+        buffer.write(' — ${weapon.damage} ${weapon.damageType}');
+        if (weapon.properties.isNotEmpty) {
+          buffer.write('; ${weapon.properties.join(', ')}');
+        }
+      }
+      equipment.add(buffer.toString());
+    }
+    if (sheet.gold > 0) equipment.add('${sheet.gold} GP');
+  } else if (state != null) {
+    equipment.addAll(state.inventory);
+  }
+
+  // Proficiencies.
+  final proficiencies = <String>[];
+  if (stats != null) {
+    if (stats.proficiencies.isNotEmpty) {
+      proficiencies.add(stats.proficiencies.join('; '));
+    }
+  } else if (state != null) {
+    if (state.proficiencies.isNotEmpty) {
+      proficiencies.add(state.proficiencies.join('; '));
+    }
+    if (state.languages.isNotEmpty) {
+      proficiencies.add('Languages: ${state.languages.join(', ')}');
+    }
+  }
+
+  // Other resources; the spell slots are under Spellcasting with a sheet.
+  final resources = [
+    for (final MapEntry(:key, :value) in (state?.resources ?? const {}).entries)
+      if (sheet == null || !key.startsWith(spellSlotResourcePrefix))
+        '${_words(key)}: $value',
+  ];
+
+  // The card's text.
+  final card = character.card;
+  final personality = jsonStrings(card['personality']);
+  final goals = jsonStrings(card['goals']);
+  final about = [
+    if (jsonText(card['description']) case final text when text.isNotEmpty)
+      text,
+    if (personality.isNotEmpty) 'Personality: ${personality.join('; ')}',
+    if (goals.isNotEmpty) 'Goals: ${goals.join('; ')}',
+  ];
+
+  final aboutSection = PlaySheetSection('about', 'About', about);
+  final sections = [
+    if (sheet == null) aboutSection,
+    PlaySheetSection('vitals', 'Vitals', vitals),
+    PlaySheetSection('conditions', 'Conditions',
+        conditions.isEmpty ? const [] : [conditions.join(', ')]),
+    PlaySheetSection('abilities', 'Ability scores', abilities),
+    PlaySheetSection('saves', 'Saving throws', saves),
+    PlaySheetSection('skills', 'Skills', skills),
+    PlaySheetSection('spells', 'Spellcasting', spells),
+    PlaySheetSection('features', 'Features', features),
+    PlaySheetSection('equipment', 'Equipment', equipment),
+    PlaySheetSection('proficiencies', 'Proficiencies', proficiencies),
+    PlaySheetSection('resources', 'Resources', resources),
+    if (sheet != null) aboutSection,
+  ].where((section) => section.lines.isNotEmpty).toList();
+
+  final notes = [
+    if (character.sheetNote case final note?) note,
+    if (narrative) narrativeSheetNote,
+  ];
+  return PlaySheet(
+    roleLabel: switch (character.role) {
+      PlayCharacterRole.player => 'Your character',
+      PlayCharacterRole.primaryNpc => 'Main NPC',
+      PlayCharacterRole.npc => 'NPC',
+    },
+    identity: identity,
+    note: notes.isEmpty ? null : notes.join('\n'),
+    sections: sections,
+  );
+}
+
+/// "C/M": the story's when it tracks them, else the sheet's maximum, else
+/// the card's; null when nothing says.
+String? _hitPoints(PlayCharacter character, MechanicalState? story) {
+  final stats = character.stats;
+  final card = character.cardState;
+  final storyCurrent = story?.hitPointsCurrent;
+  if (storyCurrent != null) {
+    final maximum = story!.hitPointsMaximum ??
+        stats?.hitPointsMaximum ??
+        card?.hitPointsMaximum;
+    return maximum == null ? '$storyCurrent' : '$storyCurrent/$maximum';
+  }
+  if (stats != null) {
+    return '${stats.hitPointsMaximum}/${stats.hitPointsMaximum}';
+  }
+  final current = card?.hitPointsCurrent;
+  final maximum = card?.hitPointsMaximum;
+  if (current == null && maximum == null) return null;
+  if (maximum == null) return '$current';
+  return '${current ?? maximum}/$maximum';
+}
+
+String _signed(int value) => value >= 0 ? '+$value' : '$value';
+
+/// `sleight-of-hand` or `spell_slots_1` as "Sleight Of Hand", with the
+/// first letter of each word capitalised.
+String _words(String key) => key
+    .split(RegExp(r'[-_\s]+'))
+    .where((word) => word.isNotEmpty)
+    .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+    .join(' ');
+
+String _ordinal(int n) => switch (n) {
+      1 => '1st',
+      2 => '2nd',
+      3 => '3rd',
+      _ => '${n}th',
+    };

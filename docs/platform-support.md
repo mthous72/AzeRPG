@@ -628,7 +628,8 @@ import your cards and play. On, it is the full app.
   **Export all campaigns**, and each campaign's Export, Outline, Journal and **Restore snapshot**
   are hidden (#435).
 - **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
-  **Recap**, **Cancel**, the pacing suggestion, check results in the story, and the banners that
+  **Recap** and **Characters** (icons at every window width, #514), **Cancel**, the pacing
+  suggestion, check results in the story, and the banners that
   say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Dismiss** on a
   failed turn checks whether it was saved; if not, it drops it and puts the action back in the
   input row (#509). **Campaign NPCs** and **Reload campaign** are under **More actions** at every window width. A thin progress bar
@@ -813,6 +814,47 @@ offline and direct mode.
   start from their card like the two main characters', and the play screen shows their status
   line when they are hurt or have a condition. `npc_state` proposals still change only the
   primary NPC, so other NPCs have no goals, emotions or knowledge of their own beyond their card.
+
+### Characters on the play screen
+
+The play screen's **Characters** button (#514) shows the sheets of the campaign's characters,
+read-only (`client/lib/screens/widgets/characters_view.dart`,
+`client/lib/services/campaigns/campaign_characters_service.dart`).
+
+- **Order.** The player character, then the primary NPC (when the campaign has one), then the
+  other NPCs in the campaign's order. A character no longer on the device is left out.
+- **What a sheet shows.** A character with a fifth edition sheet shows its level, species, class
+  and subclass; hit points, armor class, speed, proficiency bonus, initiative and hit dice; its
+  conditions; ability scores with modifiers; saving throws and all 18 skills with their bonuses,
+  the proficient ones marked; spellcasting (save DC, attack bonus, slots, cantrips and spells by
+  level, marked when not prepared); class and subclass features by level, species traits and
+  the origin feat; equipment, equipped first, with each weapon's damage dice, type and
+  properties (no attack bonus: the sheet does not model weapon attacks), and gold;
+  proficiencies; other resources; and the card's description, personality and goals last.
+- **Story values.** The engine changes only current hit points and conditions, so those come
+  from what the campaign's turns recorded, once a turn has changed the character. Before that,
+  hit points show the sheet's maximum and there are no conditions. Every other number comes from
+  the sheet.
+- **Cards without a sheet** show their text first (description, personality, goals), then
+  whatever numbers the card's or the story's mechanical state holds. When a sheet names a
+  class, species or background the rules do not have, or the bundled rules cannot be read, the
+  character shows a note saying why its numbers are missing, with the same fallback.
+- **Where it opens.** Below 1120 px wide it opens as a bottom sheet over the story, up to 90%
+  of the height, with **Close**. From 1120 px it docks as a 360 px panel at the right of the
+  story and stays open across turns until it is closed. Either way the typed action and the
+  story's scroll position are kept.
+- **App bar.** With [Advanced features](#advanced-features) on it comes right after **Recap**.
+  On a narrow window (below 720 px) **Recap**, **Characters** and **Journal** are icons, and
+  **Map** moved under **More actions**, beside **Places**, so the bar keeps four buttons. Off,
+  **Characters** is an icon next to **Recap** at every width.
+- **While a turn plays** it stays enabled, like Recap: it only reads.
+- **Offline.** It reads only rows on the device and the bundled SRD rules, so it works in
+  offline and direct mode, with no network.
+- **Refresh.** When a turn ends, a view that has been opened reloads, so new hit points and
+  conditions show without reopening it. It also reloads after **Campaign NPCs** closes.
+- **Narrative campaigns** show the sheet's numbers but not the story's hit points or conditions,
+  with a note that the campaign is played without game mechanics.
+- It is read-only. Editing a character from the play screen is #515.
 
 ### Journal on the device
 

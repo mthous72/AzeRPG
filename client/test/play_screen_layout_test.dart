@@ -2,7 +2,8 @@
 // the window, under More on a narrow one, and the rows above and below the
 // story scroll inside a share of the body, so the story keeps its height at
 // system text size 200%. With Advanced features off (#431) the app bar
-// shows Recap and More only, and the developer rows are hidden.
+// shows Recap, Characters (#514) and More only, and the developer rows are
+// hidden.
 import 'dart:async';
 
 import 'package:azerpg_client/screens/campaign_cast_page.dart';
@@ -16,6 +17,7 @@ import 'package:azerpg_client/screens/places_page.dart';
 import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
 import 'package:azerpg_client/screens/widgets/story_text_size.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
+import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/campaigns/content_limits_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -36,6 +38,7 @@ import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'engine/srd_support.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
@@ -52,6 +55,7 @@ const _labels = [
   'Model',
   'Last prompt',
   'Recap',
+  'Characters',
   'Journal',
   'Places',
   'Map',
@@ -59,11 +63,12 @@ const _labels = [
 ];
 
 /// The actions shown as icons on a narrow window; the rest are under More.
-const _phoneIcons = ['Recap', 'Journal', 'Map'];
+/// Characters takes Map's place (#514).
+const _phoneIcons = ['Recap', 'Characters', 'Journal'];
 
 /// The actions shown as icons with Advanced features off (#431), at every
 /// width; [_simpleMenu] is under More.
-const _simpleIcons = ['Recap'];
+const _simpleIcons = ['Recap', 'Characters'];
 
 /// The actions under More with Advanced features off (#431).
 const _simpleMenu = ['Campaign NPCs', 'Reload campaign'];
@@ -134,8 +139,8 @@ void main() {
     });
 
     testWidgets(
-        'disables the menu items but not Recap or Last prompt while a turn '
-        'plays', (tester) async {
+        'disables the menu items but not Recap, Characters or Last prompt '
+        'while a turn plays', (tester) async {
       final provider = _Provider(recap: 'Recap: So far.', hang: true);
       await _pumpPlay(tester, size: _phones.first, provider: provider);
       await tester.enterText(find.byType(TextField), 'open the door');
@@ -144,7 +149,7 @@ void main() {
 
       await _openMore(tester);
       for (final label in _menuLabels) {
-        if (label == 'Last prompt') continue;
+        if (label == 'Last prompt' || label == 'Characters') continue;
         expect(
             tester
                 .widget<MenuItemButton>(
@@ -158,6 +163,12 @@ void main() {
               .widget<IconButton>(find.byKey(const Key('open-recap')))
               .onPressed,
           isNotNull);
+      expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('open-characters')))
+              .onPressed,
+          isNotNull,
+          reason: 'it only reads (#514)');
       expect(
           tester
               .widget<MenuItemButton>(
@@ -274,7 +285,8 @@ void main() {
     for (final size in [..._wide, ..._phones]) {
       final name = _name(size);
 
-      testWidgets('shows only Recap and More on $name', (tester) async {
+      testWidgets('shows only Recap, Characters and More on $name',
+          (tester) async {
         await _pumpPlay(tester, size: size, advancedFeatures: false);
 
         for (final label in _simpleIcons) {
@@ -500,6 +512,7 @@ Finder _target(String label) => switch (label) {
       'Model' => find.byType(CampaignModelDialog),
       'Last prompt' => find.byType(LastPromptPage),
       'Recap' => find.byKey(const Key('recap')),
+      'Characters' => find.byKey(const Key('characters-view')),
       'Journal' => find.byType(JournalPage),
       'Places' => find.byType(PlacesPage),
       'Map' => find.byType(MapPage),
@@ -651,6 +664,8 @@ Future<void> _pumpPlay(WidgetTester tester,
           characters: LocalCampaignStore(
               campaigns: LocalCampaignRepository(db),
               characters: LocalCharacterRepository(db))),
+      characters:
+          CampaignCharactersService(db, rules: () async => loadSrdRules()),
       playStyle: PlayStyleService(db),
       contentLimits: ContentLimitsService(db),
       modelSettings: modelSettings ? CampaignModelSettingsService(db) : null,
