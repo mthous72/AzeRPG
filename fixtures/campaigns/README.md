@@ -46,6 +46,8 @@ The test builds each question as its own turn-41 prompt (the question in place o
 
 Each entry's `keywords` are the words the real-model recall playtest (`client/tool/playtest/recall_playtest_test.dart`, see `docs/operations/testing-strategy.md`) looks for in the model's answer. The playtest keeps its own copy of the questions and keywords; change both together.
 
+Each question can be answered wherever the story has taken Ari and whoever is with her (#494): Ari goes over the detail in her head, writes it down or tells whoever is near, and asks no particular NPC. Only `gate-password`'s question names a place in play (the Silver Gate), as the control. The #494 rewording changed five questions (`maren-debt`'s already worked anywhere) and only the `recall` entries of `baseline.json`: every question's `in_prompt`, message and layer stayed the same, and only each prompt's total tokens moved with the question's length.
+
 The #488 change appended one sentence and one proposal to turns 1, 2, 4 and 5 (nothing reworded) and left the next action's prompt unchanged: `next-prompt.txt` and every existing entry of `baseline.json` stayed the same.
 
 ### Pinned facts (#487)
