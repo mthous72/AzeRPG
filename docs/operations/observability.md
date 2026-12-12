@@ -125,7 +125,7 @@ One each time the player changes a campaign's model settings from the play scree
 | `backup_provider` | The backup provider ID for story turns, or empty when none (#448). |
 | `temperature` | The temperature it now uses, with the default filled in. |
 | `max_output_tokens` | The maximum output tokens it now uses, with the default filled in. |
-| `reasoning` | Whether the campaign lets a reasoning model reason as it likes on story turns (#481). `false` by default: OpenRouter is asked for `reasoning: {"effort": "minimal"}`. |
+| `reasoning` | Whether the campaign lets a reasoning model reason as it likes on story turns (#481) and story summaries (#499). `false` by default: OpenRouter is asked for `reasoning: {"effort": "minimal"}`. |
 
 It has no request ID and no campaign ID.
 

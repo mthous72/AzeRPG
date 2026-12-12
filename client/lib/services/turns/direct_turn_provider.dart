@@ -337,7 +337,8 @@ class DirectTurnProvider implements TurnProvider {
           task: task,
           model: prompt.model?.model ?? task.defaultModel,
           maxOutputTokens:
-              prompt.model?.maxOutputTokens ?? client.maxOutputTokens);
+              prompt.model?.maxOutputTokens ?? client.maxOutputTokens,
+          lightReasoning: lightReasoning);
     }
     if (trace.cutOff) yield const TurnEvent.stateOutcome(cutOffNotice);
     for (final summary in saved.summaries) {
@@ -350,11 +351,15 @@ class DirectTurnProvider implements TurnProvider {
   void _startSummary(LocalTurnStore store, Campaign campaign,
       {required TaskModel task,
       required String model,
-      required int maxOutputTokens}) {
+      required int maxOutputTokens,
+      required bool lightReasoning}) {
     final id = campaign.id;
     if (_summarizing.containsKey(id)) return;
     _summarizing[id] = _summarize(store, campaign,
-            task: task, model: model, maxOutputTokens: maxOutputTokens)
+            task: task,
+            model: model,
+            maxOutputTokens: maxOutputTokens,
+            lightReasoning: lightReasoning)
         .whenComplete(() {
       // A block: returning the removed future would wait on itself.
       _summarizing.remove(id);
@@ -363,10 +368,15 @@ class DirectTurnProvider implements TurnProvider {
 
   /// Brings [campaign]'s story summary up to date with [model] on [task]'s
   /// provider, and logs the request. Never throws.
+  ///
+  /// [lightReasoning] is the campaign's reasoning setting, as its story
+  /// turns use it (#481, #499). A reply cut off at the output limit still
+  /// saves nothing: [_collect] ends with the error.
   Future<void> _summarize(LocalTurnStore store, Campaign campaign,
       {required TaskModel task,
       required String model,
-      required int maxOutputTokens}) async {
+      required int maxOutputTokens,
+      required bool lightReasoning}) async {
     try {
       final stopwatch = Stopwatch()..start();
       final result = await StorySummarizer(store).update(campaign,
@@ -386,6 +396,7 @@ class DirectTurnProvider implements TurnProvider {
                       completionTokens: used.completionTokens,
                       cost: used.cost,
                     ))),
+                lightReasoning: lightReasoning,
               ),
               storySummaryTimeLimit));
       if (result.outcome == StorySummaryOutcome.notDue) return;
