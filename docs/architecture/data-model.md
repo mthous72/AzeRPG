@@ -25,7 +25,7 @@ between devices with its engine state.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 7. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 8. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -38,7 +38,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
 | `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
-| `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}` | v5 |
+| `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}`, and from v8 its pin state when it has one: `pinned` and `pinned_at` when pinned, `player_unpinned` when the player unpinned it (#487) | v5 |
 | `locations` | place: `{id, campaign_id, location}` (see [Locations](#locations)) | v6 |
 | `story_summaries` | campaign: its story summary (#475), `{id, campaign_id, summary, through_sequence, through_turn_id}`, whose `id` is `<campaign>:story-summary`; the summary covers the turns up to the one at `through_sequence`, whose ID is `through_turn_id` | v7 |
 
@@ -106,6 +106,15 @@ or before the restore point and deletes it otherwise; the next due turn writes a
 prompt also ignores a summary whose `through_turn_id` is not among the campaign's turns.
 Deleting or replacing a campaign clears it with the other engine tables. Migrating from v6 adds
 the empty `story_summaries` table and changes no existing row.
+
+A campaign fact's pin state (#487) is on its row, beside `record`, so the engine's models are
+unchanged: `pinned: true` with `pinned_at` (when it was pinned, the time the most recently pinned
+are picked by) and `player_unpinned: true` once the player unpinned it, so no later proposal pins
+it again. A row with none is not pinned, and an unpinned row is written as before v8. Migrating
+from v7 pins every stored memory whose importance is 0.9 or more, as of its `created_at`, in
+`campaign_facts` and in each snapshot's copy, and changes no other row. A snapshot keeps the pin
+state its turn left, and a restore brings it back with the facts, so a pin the player made after
+that snapshot is undone.
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
 

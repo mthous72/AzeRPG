@@ -113,7 +113,7 @@ class CampaignPorter {
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 7;
+  static const databaseSchema = 8;
 
   /// A bundle of the campaigns with [campaignIds], in that order, with their
   /// characters, turns, snapshots, recaps and engine state and the default

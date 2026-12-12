@@ -34,8 +34,8 @@ class CampaignBundle {
   /// read; newer ones are refused. Version 2 added each campaign's engine
   /// state; version 3 its memories, relationships and world facts;
   /// version 4 its other NPCs; version 5 its places; version 6 its story
-  /// summary (#475).
-  static const formatVersion = 6;
+  /// summary (#475); version 7 the pin state of its campaign facts (#487).
+  static const formatVersion = 7;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -143,7 +143,9 @@ class CampaignBundle {
   /// Version 3 has no other NPCs: a campaign with no `additional_npc_ids`
   /// has none. Version 4 has no places: a campaign with no `locations` in
   /// its engine state has none. Version 5 has no story summary: a campaign
-  /// with no `story_summaries` in its engine state has none.
+  /// with no `story_summaries` in its engine state has none. Version 6 has
+  /// no pin state: a fact row with none is not pinned, so nothing is pinned
+  /// (not even a memory of high importance, as the database upgrade pins).
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -407,7 +409,7 @@ class BundledEngineState {
   }
 
   /// Whether [row] is a campaign fact the engine reads, stored under its
-  /// own ID.
+  /// own ID. Its pin state (#487) must be readable too.
   static bool _readsFact(Map<String, dynamic> row) {
     try {
       return engine.CampaignFact.read(row).rowId == row['id'];

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show maxPinnedFacts;
 import '../services/npc_state/npc_state_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -14,6 +15,12 @@ import 'widgets/messages.dart';
 /// The NPC's private notes and director-only entries are shown only while
 /// the campaign's director mode is on, each marked as director-only. The
 /// player turns it on and off here.
+///
+/// Each campaign fact listed (the NPC's memories and relationships, and the
+/// world facts) has a Pin / Unpin button (#487); a hidden one only while
+/// director mode is on, as it is listed only then. A pinned fact says
+/// whether every prompt sends it or it is over the limit of
+/// [maxPinnedFacts], and the left page counts them.
 class NpcStatePage extends StatefulWidget {
   const NpcStatePage(
       {required this.campaignId, required this.npcState, super.key});
@@ -37,6 +44,7 @@ class NpcStatePage extends StatefulWidget {
 class _NpcStatePageState extends State<NpcStatePage> {
   NpcStateView? _view;
   bool _loading = true;
+  bool _pinning = false;
   String? _error;
 
   @override
@@ -74,6 +82,23 @@ class _NpcStatePageState extends State<NpcStatePage> {
       if (!mounted) return;
       context.showMessage(describeFailure('That did not work', error));
       return;
+    }
+    if (mounted) await _load();
+  }
+
+  Future<void> _setPinned(FactPin pin) async {
+    setState(() => _pinning = true);
+    try {
+      await widget.npcState
+          .setPinned(widget.campaignId, pin.factId, pinned: !pin.pinned);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(error is NpcStateException
+          ? error.message
+          : describeFailure('That did not work', error));
+      return;
+    } finally {
+      if (mounted) setState(() => _pinning = false);
     }
     if (mounted) await _load();
   }
@@ -121,6 +146,15 @@ class _NpcStatePageState extends State<NpcStatePage> {
         const SizedBox(height: 4),
         Text('What you know of ${view.name}, as the turns so far left it.',
             style: theme.textTheme.bodySmall),
+        if (view.pinnedCount > 0) ...[
+          const SizedBox(height: 4),
+          Text(
+              'Pinned facts are sent to the story in every turn, the latest '
+              '$maxPinnedFacts at most. ${view.sentPinnedCount} of '
+              '${view.pinnedCount} pinned are sent.',
+              key: const Key('npc-pins'),
+              style: theme.textTheme.bodySmall),
+        ],
         if (view.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.page),
@@ -132,10 +166,13 @@ class _NpcStatePageState extends State<NpcStatePage> {
           ),
         ..._texts('Goals', 'npc-goals', view.goals),
         ..._texts('Knowledge', 'npc-knowledge', view.knowledge),
-        ..._scores('Emotions', 'npc-emotions', view.emotions),
+        ..._scores('Emotions', 'npc-emotions', [
+          for (final (:name, :value) in view.emotions)
+            (name: name, value: value, pin: null),
+        ]),
         ..._scores('Relationships', 'npc-relationships', view.relationships),
-        ..._texts('Memories', 'npc-memories', view.memories),
-        ..._texts('World facts', 'npc-facts', view.worldFacts),
+        ..._entries('Memories', 'npc-memories', view.memories),
+        ..._entries('World facts', 'npc-facts', view.worldFacts),
         // Sets the director switch off from the sections above it when
         // they share one page.
         const SizedBox(height: StorybookSpacing.page),
@@ -149,14 +186,17 @@ class _NpcStatePageState extends State<NpcStatePage> {
         ),
         ..._directorTexts(
             'Private notes', 'npc-private-notes', view.privateNotes),
-        ..._directorTexts(
+        ..._directorEntries(
             'Hidden relationships', 'npc-director-relationships', [
           for (final item in view.directorRelationships)
-            '${item.name}: ${NpcStatePage.score(item.value)}',
+            (
+              text: '${item.name}: ${NpcStatePage.score(item.value)}',
+              pin: item.pin,
+            ),
         ]),
-        ..._directorTexts(
+        ..._directorEntries(
             'Hidden memories', 'npc-director-memories', view.directorMemories),
-        ..._directorTexts('Hidden world facts', 'npc-director-facts',
+        ..._directorEntries('Hidden world facts', 'npc-director-facts',
             view.directorWorldFacts),
       ],
     );
@@ -177,47 +217,89 @@ class _NpcStatePageState extends State<NpcStatePage> {
 
   /// A titled list of [items], or nothing when there are none.
   List<Widget> _texts(String title, String key, List<String> items) =>
+      _entries(title, key, [for (final item in items) (text: item, pin: null)]);
+
+  /// A titled list of [items], each campaign fact with its pin, or nothing
+  /// when there are none.
+  List<Widget> _entries(String title, String key, List<NpcEntry> items) =>
       items.isEmpty
           ? const []
           : _section(title, key, [
               for (final item in items)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text('• $item'),
-                ),
+                _pinnable(
+                    item.pin,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text('• ${item.text}${_pinNote(item.pin)}'),
+                    )),
             ]);
 
   /// A titled list of director-only [items], each marked as such, or
   /// nothing when there are none.
   List<Widget> _directorTexts(String title, String key, List<String> items) =>
-      items.isEmpty
-          ? const []
-          : _section(title, key, [
-              for (final item in items) DirectorOnly(item),
-            ]);
+      _directorEntries(
+          title, key, [for (final item in items) (text: item, pin: null)]);
 
-  /// A titled list of scores from -1.0 to 1.0, or nothing when there are
-  /// none.
-  List<Widget> _scores(String title, String key, List<NpcScore> items) =>
+  /// [_directorTexts] of entries that may be campaign facts with a pin.
+  List<Widget> _directorEntries(
+          String title, String key, List<NpcEntry> items) =>
       items.isEmpty
           ? const []
           : _section(title, key, [
               for (final item in items)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: MergeSemantics(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('${item.name}: '
-                              '${NpcStatePage.score(item.value)}'),
-                          const SizedBox(height: 2),
-                          ExcludeSemantics(
-                            child: LinearProgressIndicator(
-                                value: ((item.value + 1) / 2).clamp(0, 1)),
-                          ),
-                        ]),
-                  ),
-                ),
+                _pinnable(item.pin,
+                    DirectorOnly('${item.text}${_pinNote(item.pin)}')),
             ]);
+
+  /// A titled list of scores from -1.0 to 1.0, or nothing when there are
+  /// none.
+  List<Widget> _scores(String title, String key, List<NpcScoreEntry> items) =>
+      items.isEmpty
+          ? const []
+          : _section(title, key, [
+              for (final item in items)
+                _pinnable(
+                    item.pin,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: MergeSemantics(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${item.name}: '
+                                  '${NpcStatePage.score(item.value)}'
+                                  '${_pinNote(item.pin)}'),
+                              const SizedBox(height: 2),
+                              ExcludeSemantics(
+                                child: LinearProgressIndicator(
+                                    value: ((item.value + 1) / 2).clamp(0, 1)),
+                              ),
+                            ]),
+                      ),
+                    )),
+            ]);
+
+  /// What an entry's text ends with for its [pin] (#487): whether a pinned
+  /// fact is sent, or nothing.
+  static String _pinNote(FactPin? pin) => switch (pin) {
+        FactPin(pinned: true, sent: true) => ' · pinned',
+        FactPin(pinned: true) =>
+          ' · pinned, not sent (over the limit of $maxPinnedFacts)',
+        _ => '',
+      };
+
+  /// [child] with a Pin / Unpin button beside it when it is a campaign
+  /// fact ([pin] is not null).
+  Widget _pinnable(FactPin? pin, Widget child) {
+    if (pin == null) return child;
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Expanded(child: child),
+      IconButton(
+        key: Key('pin-${pin.factId}'),
+        tooltip: pin.pinned ? 'Unpin' : 'Pin',
+        onPressed: _pinning || _loading ? null : () => _setPinned(pin),
+        icon: Icon(pin.pinned ? Icons.push_pin : Icons.push_pin_outlined),
+      ),
+    ]);
+  }
 }

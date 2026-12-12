@@ -48,6 +48,13 @@
 // which holds no summary: nothing is saved and the request is sent again
 // after each later turn.
 //
+// The run includes pinning (#487), chosen by the model: the contract lets
+// it pin a fact with "pinned": true, and a memory proposed with an
+// importance of 0.9 or more is pinned. The playtest scripts no pins; Totals
+// reports how many facts the model pinned in the main campaign, read from
+// the stored rows as raw JSON (so the file still runs at the fork point,
+// where there are none).
+//
 // The file is self-contained, so it also runs when copied into a worktree
 // at the epic's fork point (e03036e) for comparison: see
 // docs/operations/testing-strategy.md, "Recall playtest". The questions and
@@ -514,14 +521,45 @@ bool _kept(MemoryDatabase database, _Detail detail) {
   return _firstWord(text, detail.keywords) != null;
 }
 
-/// The nearest heading above [offset] in [content]: a `[name]` line or a
-/// `Known ...:` line.
+/// The facts the model pinned in [database] (#487), by kind and
+/// visibility, read from the stored rows as raw JSON, for Totals.
+String _pinnedFacts(MemoryDatabase database) {
+  var all = 0, memories = 0, byImportance = 0, relationships = 0;
+  var worldFacts = 0, hidden = 0;
+  for (final row in (database.tables['campaign_facts'] ?? const {}).values) {
+    if (row['pinned'] != true) continue;
+    all++;
+    final record = row['record'];
+    final fields = record is Map ? record : const {};
+    switch (row['kind']) {
+      case 'memory':
+        memories++;
+        final importance = fields['importance'];
+        if (importance is num && importance >= 0.9) byImportance++;
+      case 'relationship':
+        relationships++;
+      case 'world_fact':
+        worldFacts++;
+    }
+    if (fields['visibility'] != 'player' || fields['status'] == 'private') {
+      hidden++;
+    }
+  }
+  return 'Pinned facts: $all (memories $memories, of which $byImportance by '
+      'importance; relationships $relationships; world facts $worldFacts; '
+      'hidden $hidden). The prompt sends at most 6.';
+}
+
+/// The nearest heading above [offset] in [content]: a `[name]` line, a
+/// `Known ...:` line, or a `Pinned ...:` line (the visible pinned facts'
+/// heading and the hidden ones', #487).
 String _section(String content, int offset) {
   final lines = content.substring(0, offset).split('\n').reversed;
   for (final line in lines) {
     final trimmed = line.trim();
     if (RegExp(r'^\[[^\]]+\]$').hasMatch(trimmed) ||
-        (trimmed.startsWith('Known ') && trimmed.endsWith(':'))) {
+        (trimmed.startsWith('Known ') && trimmed.endsWith(':')) ||
+        (trimmed.startsWith('Pinned ') && trimmed.endsWith(':'))) {
       return trimmed;
     }
   }
@@ -813,6 +851,7 @@ void main() {
           '${usage.summaryPromptTokens}, completion '
           '${usage.summaryCompletionTokens}, cost '
           '\$${usage.summaryCost.toStringAsFixed(4)}); in the totals above')
+      ..writeln('- ${_pinnedFacts(database)}')
       ..writeln()
       ..writeln('Verdicts: `recalled` (in the prompt and in the answer), '
           '`model miss` (in the prompt, not in the answer: the model), '

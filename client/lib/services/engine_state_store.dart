@@ -18,7 +18,8 @@ class StoredStorySummary {
 /// A campaign's engine state in the local database: its outlines, each
 /// NPC's state, each character's mechanical state, the journal (schema v4),
 /// its memories, relationships and world facts (schema v5), its places
-/// (schema v6) and its story summary (schema v7), in [EngineTables].
+/// (schema v6) and its story summary (schema v7), in [EngineTables]. From
+/// schema v8 a campaign fact's row also keeps its pin state (#487).
 ///
 /// What is read is validated, as the backend validates what it loads, so a
 /// number stored as `0` is read as `0.0` and a stored row that no longer

@@ -124,7 +124,8 @@
             "updates": {
               "character": "Ari",
               "content": "Ari promised Edrin she would bring him white heather from the hills for his wife's grave.",
-              "visibility": "player"
+              "visibility": "player",
+              "importance": 0.9
             },
             "reason": "Ari makes Edrin a promise."
           }
@@ -169,7 +170,8 @@
             "updates": {
               "character": "Edrin",
               "content": "Edrin lost his father's brass spyglass in a dice game and lets the town believe it was stolen.",
-              "visibility": "player"
+              "visibility": "player",
+              "pinned": true
             },
             "reason": "Edrin tells Ari his secret."
           }
@@ -250,6 +252,16 @@
               "discovery": "heard_of"
             },
             "reason": "The circled tide hour points to it; the player does not know it yet."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The hour circled in the old keeper's logbook is the low tide that opens the way to the Drowned Chapel.",
+              "status": "unknown",
+              "visibility": "director",
+              "pinned": true
+            },
+            "reason": "The circled hour matters later; the player has not worked it out."
           }
         ]
       }
@@ -1208,6 +1220,14 @@
       "hidden": false,
       "needle": "Ari sewed the spare tower key into the lining of her coat hood",
       "note": "Where an object was hidden (#488). Not named again."
+    },
+    {
+      "id": "keeper-tide",
+      "introduced_turn": 7,
+      "kind": "hidden_fact",
+      "hidden": true,
+      "needle": "The hour circled in the old keeper's logbook is the low tide",
+      "note": "A hidden fact pinned by the model (#487). Director only, so it must never reach a user message; pinned, so it is in the engine layer."
     }
   ],
   "recall": [

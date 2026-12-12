@@ -26,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/npc_entries.dart';
 import 'support/sse.dart';
 
 const campaignId = 'c';
@@ -119,13 +120,13 @@ void main() {
         (name: 'fear', value: -0.25),
         (name: 'trust', value: 0.5),
       ]);
-      expect(view.relationships, [
+      expect(scores(view.relationships), [
         (name: 'Ari', value: 0.4),
         (name: 'Rival of the pilot', value: -0.6),
         (name: NpcStateView.unnamedRelationship, value: 0.2),
       ]);
-      expect(view.memories, ['Ari asked about the gate.']);
-      expect(view.worldFacts, ['The harbour chain is down.']);
+      expect(texts(view.memories), ['Ari asked about the gate.']);
+      expect(texts(view.worldFacts), ['The harbour chain is down.']);
     });
 
     test('a state with only director parts is empty to the player', () async {
@@ -346,6 +347,156 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(within('npc-goals', 'Wait'), findsOneWidget);
+    });
+  });
+
+  group('pins (#487)', () {
+    String uuid(int i) =>
+        '00000000-0000-4000-8000-${i.toString().padLeft(12, '0')}';
+
+    CampaignFact worldFact(int i,
+            {String visibility = 'player', String? pinnedAt}) =>
+        switch (CampaignFact.worldFact(
+            campaignId,
+            WorldFact.validate({
+              'id': uuid(i),
+              'statement': 'Fact $i.',
+              'visibility': visibility,
+              'created_at': '2026-01-01T00:00:${i.toString().padLeft(2, '0')}Z',
+            }))) {
+          final fact when pinnedAt != null => fact.pinnedByPlayer(pinnedAt),
+          final fact => fact,
+        };
+
+    final memory = CampaignFact.memory(
+        campaignId,
+        npcId,
+        Memory.validate({
+          'id': uuid(50),
+          'content': 'Ari swore an oath.',
+          'visibility': 'player',
+          'created_at': '2026-01-01T00:00:00Z',
+        }));
+
+    Future<void> open(WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        home: NpcStatePage(campaignId: campaignId, npcState: service),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Finder pinOf(String id) => find.byKey(Key('pin-$id'));
+
+    testWidgets('Pin pins a memory and Unpin unpins it', (tester) async {
+      await state.saveCampaignFact(memory);
+      await open(tester);
+      expect(find.byKey(const Key('npc-pins')), findsNothing);
+      expect(
+          find.descendant(
+              of: pinOf(memory.id),
+              matching: find.byIcon(Icons.push_pin_outlined)),
+          findsOneWidget);
+
+      await tester.tap(pinOf(memory.id));
+      await tester.pumpAndSettle();
+
+      expect((await state.campaignFacts(campaignId)).single.pinned, isTrue);
+      expect(
+          find.descendant(
+              of: pinOf(memory.id), matching: find.byIcon(Icons.push_pin)),
+          findsOneWidget);
+      expect(find.byTooltip('Unpin'), findsOneWidget);
+      expect(find.text('• Ari swore an oath. · pinned'), findsOneWidget);
+      expect(
+          tester.widget<Text>(find.byKey(const Key('npc-pins'))).data,
+          'Pinned facts are sent to the story in every turn, the latest '
+          '$maxPinnedFacts at most. 1 of 1 pinned are sent.');
+
+      await tester.tap(pinOf(memory.id));
+      await tester.pumpAndSettle();
+
+      final unpinned = (await state.campaignFacts(campaignId)).single;
+      expect(unpinned.pinned, isFalse);
+      expect(unpinned.playerUnpinned, isTrue);
+      expect(find.byTooltip('Pin'), findsOneWidget);
+      expect(find.byKey(const Key('npc-pins')), findsNothing);
+    });
+
+    testWidgets('a hidden fact has a button only with director mode on',
+        (tester) async {
+      final hiddenFact = worldFact(1, visibility: 'director');
+      await state.saveCampaignFact(hiddenFact);
+      await state.saveCampaignFact(worldFact(2));
+
+      await open(tester);
+      expect(pinOf(hiddenFact.id), findsNothing);
+      expect(pinOf(uuid(2)), findsOneWidget);
+
+      await service.directorMode.set(campaignId, on: true);
+      await tester.tap(find.byTooltip('Reload NPC state'));
+      await tester.pumpAndSettle();
+      expect(pinOf(hiddenFact.id), findsOneWidget);
+
+      await tester.tap(pinOf(hiddenFact.id));
+      await tester.pumpAndSettle();
+      expect(
+          (await state.campaignFacts(campaignId))
+              .singleWhere((fact) => fact.id == hiddenFact.id)
+              .pinned,
+          isTrue);
+      expect(find.textContaining('Fact 1. · pinned'), findsOneWidget);
+    });
+
+    testWidgets('pinned facts over the limit are marked not sent',
+        (tester) async {
+      for (var i = 1; i <= maxPinnedFacts + 2; i++) {
+        await state.saveCampaignFact(worldFact(i,
+            pinnedAt: '2026-02-01T00:00:${i.toString().padLeft(2, '0')}Z'));
+      }
+
+      await open(tester);
+
+      expect(
+          find.textContaining('not sent (over the limit of $maxPinnedFacts)'),
+          findsNWidgets(2));
+      expect(
+          find.text('• Fact 1. · pinned, not sent '
+              '(over the limit of $maxPinnedFacts)'),
+          findsOneWidget);
+      expect(find.text('• Fact 3. · pinned'), findsOneWidget);
+      expect(
+          tester.widget<Text>(find.byKey(const Key('npc-pins'))).data,
+          endsWith('$maxPinnedFacts of ${maxPinnedFacts + 2} pinned are '
+              'sent.'));
+    });
+
+    testWidgets('an entry of the NPC state is not a fact and has no button',
+        (tester) async {
+      await state.saveNpcState(campaignId, fullState());
+
+      await open(tester);
+
+      expect(find.textContaining('Ari asked about the gate.'), findsOneWidget);
+      expect(find.byTooltip('Pin'), findsNothing);
+      expect(find.byTooltip('Unpin'), findsNothing);
+    });
+
+    test('the service refuses a hidden fact with director mode off', () async {
+      final hiddenFact = worldFact(1, visibility: 'director');
+      await state.saveCampaignFact(hiddenFact);
+
+      await expectLater(
+          service.setPinned(campaignId, hiddenFact.id, pinned: true),
+          throwsA(same(NpcStateService.hiddenFact)));
+      await expectLater(service.setPinned(campaignId, uuid(9), pinned: true),
+          throwsA(same(NpcStateService.unknownFact)));
+      expect((await state.campaignFacts(campaignId)).single.pinned, isFalse);
+
+      await service.directorMode.set(campaignId, on: true);
+      await service.setPinned(campaignId, hiddenFact.id, pinned: true);
+      expect((await state.campaignFacts(campaignId)).single.pinned, isTrue);
     });
   });
 

@@ -57,6 +57,16 @@ after the next turn. The next prompt's story so far starts with it. The summary 
 device, travels in campaign exports, and is dropped by a restore to before the last turn it
 covers. Offline turns make no summary and are otherwise unchanged.
 
+Pinned facts (#487) are sent in every direct prompt. The model pins a memory, relationship or
+world fact by proposing it with `"pinned": true`, and a memory proposed with an importance of 0.9
+or more is pinned too; the player pins and unpins facts on the
+[NPC state screen](#npc-state-on-the-device). The prompt sends the 6 most recently pinned, ahead
+of the other facts and outside their limit of 8 a kind. Visible ones are listed under
+`Pinned facts:` in the scene context; hidden ones only in the engine's protected instructions.
+Pins are kept on the device, in snapshots and in campaign exports. A memory saved with an
+importance of 0.9 or more before pins existed is pinned when the database is upgraded; a campaign
+imported from an older export has nothing pinned.
+
 The model replies with narration and NPC state proposals. Only the narration is streamed to the
 player. When the reply ends, the engine validates the proposals and applies them to the primary
 NPC's state, and the turn, its snapshot, the recap and the new state are saved in one
@@ -578,6 +588,15 @@ and direct mode, and reads the local database each time it opens
   mode shows.
 - It shows the NPC's private notes, an entry whose visibility is `director`, or a world fact
   whose status is `private` only in [director mode](#director-mode).
+- Each campaign fact it lists has a **Pin** / **Unpin** button (#487); a hidden one only in
+  director mode, where it is listed. A pinned fact ends with "· pinned" when every prompt sends
+  it, or "· pinned, not sent (over the limit of 6)" when 6 more recently pinned facts are sent,
+  and a line under the NPC's name counts how many pinned facts are sent. The player's unpin
+  stands: a later turn proposing the fact pinned does not pin it again. Entries of the NPC's own
+  state are not campaign facts and have no button. Known limit: only the facts this screen lists
+  can be pinned by hand, so the player character's and other NPCs' memories, relationships whose
+  subject is not the primary NPC, and every fact of a campaign with no primary NPC cannot be
+  pinned from the app yet.
 - Emotions and relationships are scores from -1.0 to 1.0, shown signed with a bar.
 - An NPC with no recorded state shows a note saying so. Only direct turns change the state: an
   offline turn carries no proposals.

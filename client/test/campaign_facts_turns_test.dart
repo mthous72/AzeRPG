@@ -11,6 +11,7 @@ import 'package:azerpg_client/services/npc_state/npc_state_service.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,7 @@ import 'package:http/testing.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/npc_entries.dart';
 import 'support/sse.dart';
 
 const campaignId = 'c';
@@ -444,6 +446,121 @@ void main() {
     });
   });
 
+  group('pinned facts (#487)', () {
+    const oath = {
+      'type': 'memory',
+      'updates': {
+        'character': 'Edrin',
+        'content': 'Ari swore to find the lost bell.',
+        'visibility': 'player',
+        'importance': 0.9,
+      },
+      'reason': 'An oath.',
+    };
+    const villain = {
+      'type': 'world_fact',
+      'updates': {
+        'statement': 'The harbour master is the smuggler.',
+        'status': 'unknown',
+        'visibility': 'director',
+        'pinned': true,
+      },
+      'reason': 'The story turns on it.',
+    };
+
+    test('are stored pinned and sent in every prompt', () async {
+      final provider = direct([
+        reply('Edrin takes the oath.', [oath, villain, tollMemory]),
+        reply('Edrin waves.'),
+      ]);
+      await play(provider, 'swear');
+      final stored = {
+        for (final fact in await facts())
+          (fact.record.json['content'] ?? fact.record.json['statement']): fact,
+      };
+      expect(stored['Ari swore to find the lost bell.']!.pinned, isTrue);
+      expect(stored['The harbour master is the smuggler.']!.pinned, isTrue);
+      expect(stored['Ari paid the toll in silver.']!.pinned, isFalse);
+
+      await play(provider, 'wave');
+
+      final messages = [
+        for (final item in requests.last['messages'] as List)
+          (item as Map)['content'] as String,
+      ];
+      final scene = promptLayers(messages[1])
+          .singleWhere((layer) => layer.name == PromptLayerName.scene)
+          .content;
+      expect(
+          scene,
+          contains('Pinned facts:\n'
+              '- Edrin remembers: Ari swore to find the lost bell.\n'
+              'Known memories:\n'
+              '- Edrin remembers: Ari paid the toll in silver.'));
+      expect(scene, isNot(contains('smuggler')));
+      final engine = promptLayers(messages[0])
+          .singleWhere((layer) => layer.name == PromptLayerName.engine)
+          .content;
+      expect(
+          engine,
+          contains('$hiddenPinnedFactsHeading\n'
+              '- The harbour master is the smuggler.'));
+      for (final message in messages.skip(1)) {
+        expect(message, isNot(contains('smuggler')));
+      }
+    });
+
+    test('an unpin stands when a turn proposes the fact pinned again',
+        () async {
+      const pinnedTrust = {
+        'type': 'relationship',
+        'updates': {
+          'from': 'Edrin',
+          'to': 'Ari',
+          'value': 0.5,
+          'visibility': 'player',
+          'pinned': true,
+        },
+        'reason': 'Ari helped.',
+      };
+      final provider = direct([
+        reply('Edrin smiles.', [pinnedTrust]),
+        reply('Edrin smiles again.', [pinnedTrust]),
+      ]);
+      await play(provider, 'help');
+      final pinned = (await facts()).single;
+      expect(pinned.pinned, isTrue);
+
+      final service = NpcStateService(database);
+      await service.setPinned(campaignId, pinned.id, pinned: false);
+      await play(provider, 'help again');
+
+      final after = (await facts()).single;
+      expect(after.id, pinned.id);
+      expect(after.pinned, isFalse);
+      expect(after.playerUnpinned, isTrue);
+      final view = await service.load(campaignId);
+      expect(view.relationships.single.pin?.pinned, isFalse);
+      expect(view.pinnedCount, 0);
+    });
+
+    test('change nothing in the prompt when none is pinned', () async {
+      final provider = direct([
+        reply('Edrin takes the coin.', [tollMemory, secretMemory, dusk]),
+        reply('Edrin waves.'),
+      ]);
+      await play(provider, 'pay the toll');
+      await play(provider, 'wave');
+
+      final all = [
+        for (final item in requests.last['messages'] as List)
+          (item as Map)['content'] as String,
+      ].join('\n');
+      expect(all, isNot(contains(pinnedFactsHeading)));
+      expect(all, isNot(contains(hiddenPinnedFactsHeading)));
+    });
+  });
+
   test('a restore puts the facts back as the kept turn left them', () async {
     final provider = direct([
       reply('One.', [trust]),
@@ -481,17 +598,18 @@ void main() {
       final service = NpcStateService(database);
 
       final view = await service.load(campaignId);
-      expect(view.memories, ['Ari paid the toll in silver.']);
-      expect(view.relationships, [(name: 'Ari: owes a favour', value: 0.5)]);
-      expect(view.worldFacts, ['The harbour closes at dusk.']);
+      expect(texts(view.memories), ['Ari paid the toll in silver.']);
+      expect(scores(view.relationships),
+          [(name: 'Ari: owes a favour', value: 0.5)]);
+      expect(texts(view.worldFacts), ['The harbour closes at dusk.']);
       expect(view.directorMemories, isEmpty);
       expect(view.directorWorldFacts, isEmpty);
 
       await service.directorMode.set(campaignId, on: true);
       final director = await service.load(campaignId);
-      expect(director.memories, ['Ari paid the toll in silver.']);
-      expect(director.directorMemories, ['The silver was false.']);
-      expect(director.directorWorldFacts, ['Edrin smuggles salt.']);
+      expect(texts(director.memories), ['Ari paid the toll in silver.']);
+      expect(texts(director.directorMemories), ['The silver was false.']);
+      expect(texts(director.directorWorldFacts), ['Edrin smuggles salt.']);
     });
 
     test('leaves out the facts of other characters', () async {
