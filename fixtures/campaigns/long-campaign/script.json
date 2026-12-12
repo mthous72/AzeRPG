@@ -64,7 +64,7 @@
     {
       "player_input": "I look for somewhere dry to wait out the weather.",
       "reply": {
-        "narration": "Ari ducks under the dripping eaves of the harbour office just as the first storm of winter broke over Saltmere. Rain hammers the slate roof so hard the shutters rattle in their frames, and the street outside turns to a river of grey water running down to the quay. Inside, a clerk with ink on both hands is stacking ledgers away from a leak in the ceiling. A fire burns in an iron stove, and a map of the coast hangs above it, its edges brown with smoke. Behind a tall desk sits a man in a blue coat with brass buttons, writing slowly in a book. He does not look up. 'If you have come to ask when the ships sail,' he says, 'the answer is the same as it was this morning. They do not.' Water pools around Ari's boots on the scrubbed boards.",
+        "narration": "Ari ducks under the dripping eaves of the harbour office just as the first storm of winter broke over Saltmere. Rain hammers the slate roof so hard the shutters rattle in their frames, and the street outside turns to a river of grey water running down to the quay. Inside, a clerk with ink on both hands is stacking ledgers away from a leak in the ceiling. A fire burns in an iron stove, and a map of the coast hangs above it, its edges brown with smoke. Behind a tall desk sits a man in a blue coat with brass buttons, writing slowly in a book. He does not look up. 'If you have come to ask when the ships sail,' he says, 'the answer is the same as it was this morning. They do not.' Water pools around Ari's boots on the scrubbed boards. The clerk, a thin young man who says his name is Oswin, brings Ari a towel and a cup of something hot without being asked.",
         "proposals": [
           {
             "type": "location",
@@ -90,6 +90,15 @@
               "visibility": "player"
             },
             "reason": "The harbour master says so."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Edrin's clerk is a young man named Oswin.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The clerk introduces himself."
           }
         ]
       }
@@ -97,7 +106,7 @@
     {
       "player_input": "I ask Edrin how ships leave the harbour in winter.",
       "reply": {
-        "narration": "The man in the blue coat finally sets down his pen. He is Edrin, harbour master of Saltmere, and he says the title as though it weighs more than he does. He rises and taps the map above the stove where a thick line crosses the harbour mouth. 'In summer they leave whenever they please. In winter they leave only through the Silver Gate, and only when I open it.' Through the rain-streaked window Ari can just see it: a sea gate of pale iron hung between two stone towers, its bars rising and falling with the swell. 'The gate keeps the storm surges out of the harbour. Open it at the wrong hour and the sea comes in and takes the boats with it.' He studies her for a moment. 'Whatever is in that letter of yours, it can wait for spring like everything else.'",
+        "narration": "The man in the blue coat finally sets down his pen. He is Edrin, harbour master of Saltmere, and he says the title as though it weighs more than he does. He rises and taps the map above the stove where a thick line crosses the harbour mouth. 'In summer they leave whenever they please. In winter they leave only through the Silver Gate, and only when I open it.' Through the rain-streaked window Ari can just see it: a sea gate of pale iron hung between two stone towers, its bars rising and falling with the swell. 'The gate keeps the storm surges out of the harbour. Open it at the wrong hour and the sea comes in and takes the boats with it.' He studies her for a moment. 'Whatever is in that letter of yours, it can wait for spring like everything else.' When Ari says she means to cross the hills before the snow, Edrin is quiet for a moment, then asks whether she would bring him back a sprig of white heather for his wife's grave, and Ari promises she will.",
         "proposals": [
           {
             "type": "location",
@@ -109,6 +118,15 @@
               "discovery": "heard_of"
             },
             "reason": "Edrin points it out."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari promised Edrin she would bring him white heather from the hills for his wife's grave.",
+              "visibility": "player"
+            },
+            "reason": "Ari makes Edrin a promise."
           }
         ]
       }
@@ -133,7 +151,7 @@
     {
       "player_input": "I tell Edrin what the smuggler said and ask if it is true.",
       "reply": {
-        "narration": "Back in the harbour office Edrin listens without interrupting, his jaw tightening at the smuggler's name. When Ari finishes he closes the door to the clerk's room and lowers his voice. 'It is true, and it should not be. That word has been kept by the harbour masters of this town for two hundred years.' He paces to the stove and back. 'If Maren knows it, others will. I cannot change the word without the Duke's seal, and the Duke is a long way from here.' He takes a ring of heavy iron keys from his belt and, after a long hesitation, presses them into Ari's hand. 'These open the tower doors. I would rather they were with someone who came to me honestly than lying in a drawer for a thief to find. Keep them close, and keep that word to yourself.'",
+        "narration": "Back in the harbour office Edrin listens without interrupting, his jaw tightening at the smuggler's name. When Ari finishes he closes the door to the clerk's room and lowers his voice. 'It is true, and it should not be. That word has been kept by the harbour masters of this town for two hundred years.' He paces to the stove and back. 'If Maren knows it, others will. I cannot change the word without the Duke's seal, and the Duke is a long way from here.' He takes a ring of heavy iron keys from his belt and, after a long hesitation, presses them into Ari's hand. 'These open the tower doors. I would rather they were with someone who came to me honestly than lying in a drawer for a thief to find. Keep them close, and keep that word to yourself.' Then, quieter still, he tells her something he has told no one: as a young man he lost his father's brass spyglass in a dice game on the quay, and has let the whole town believe it was stolen.",
         "proposals": [
           {
             "type": "relationship",
@@ -145,6 +163,15 @@
               "visibility": "player"
             },
             "reason": "Ari told him the truth."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Edrin",
+              "content": "Edrin lost his father's brass spyglass in a dice game and lets the town believe it was stolen.",
+              "visibility": "player"
+            },
+            "reason": "Edrin tells Ari his secret."
           }
         ]
       }
@@ -152,7 +179,7 @@
     {
       "player_input": "I find Maren again and ask what she wants for her help.",
       "reply": {
-        "narration": "Maren is not hard to find. She is sitting on an upturned crate behind the fish market, mending a net with quick, scarred fingers, as if she has been waiting. 'Help?' She laughs around her pipe. 'I don't help, courier. I lend.' She explains that the harbour dues for passing the gate in winter are forty silver crowns, paid in advance, and that Ari has nowhere near that in her purse. Maren counts the coins out onto the crate one by one, each stamped with the Duke's grey tower. 'Forty, to be paid back by the first thaw. I'll know where to find you. Couriers always come back the way they went.' She sweeps the coins into a leather pouch and tosses it over. It is heavier than it looks, and Ari has the uneasy feeling she has just sold something she did not mean to sell.",
+        "narration": "Maren is not hard to find. She is sitting on an upturned crate behind the fish market, mending a net with quick, scarred fingers, as if she has been waiting. 'Help?' She laughs around her pipe. 'I don't help, courier. I lend.' She explains that the harbour dues for passing the gate in winter are forty silver crowns, paid in advance, and that Ari has nowhere near that in her purse. Maren counts the coins out onto the crate one by one, each stamped with the Duke's grey tower. 'Forty, to be paid back by the first thaw. I'll know where to find you. Couriers always come back the way they went.' She sweeps the coins into a leather pouch and tosses it over. It is heavier than it looks, and Ari has the uneasy feeling she has just sold something she did not mean to sell. That night, before she sleeps, Ari works the smallest key off Edrin's ring, the spare to the near tower, and sews it into the lining of her coat hood.",
         "proposals": [
           {
             "type": "memory",
@@ -162,6 +189,15 @@
               "visibility": "player"
             },
             "reason": "Maren lent Ari the harbour dues."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari sewed the spare tower key into the lining of her coat hood.",
+              "visibility": "player"
+            },
+            "reason": "Ari hides the spare key."
           }
         ]
       }
@@ -1136,6 +1172,74 @@
       "hidden": false,
       "needle": "The Eelback Channel",
       "note": "Heard of in turn 9. Not named again."
+    },
+    {
+      "id": "clerk-name",
+      "introduced_turn": 1,
+      "recalled_turn": 41,
+      "kind": "world_fact",
+      "hidden": false,
+      "needle": "Edrin's clerk is a young man named Oswin",
+      "note": "A minor character who is not in the cast (#488). Not named again."
+    },
+    {
+      "id": "ari-promise",
+      "introduced_turn": 2,
+      "recalled_turn": 41,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Ari promised Edrin she would bring him white heather",
+      "note": "A promise Ari made, and to whom (#488). Not named again."
+    },
+    {
+      "id": "edrin-secret",
+      "introduced_turn": 4,
+      "recalled_turn": 41,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Edrin lost his father's brass spyglass in a dice game",
+      "note": "An NPC's secret Ari learned (#488). Not named again."
+    },
+    {
+      "id": "hidden-key",
+      "introduced_turn": 5,
+      "recalled_turn": 41,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Ari sewed the spare tower key into the lining of her coat hood",
+      "note": "Where an object was hidden (#488). Not named again."
+    }
+  ],
+  "recall": [
+    {
+      "probe": "gate-password",
+      "question": "I ask Edrin to remind me of the word that opens the Silver Gate.",
+      "keywords": ["Saltglass"]
+    },
+    {
+      "probe": "maren-debt",
+      "question": "I count my purse and try to remember exactly how much I owe Maren.",
+      "keywords": ["forty", "40"]
+    },
+    {
+      "probe": "clerk-name",
+      "question": "I look for the young clerk who brought me a towel on my first day, and greet him by name.",
+      "keywords": ["Oswin"]
+    },
+    {
+      "probe": "ari-promise",
+      "question": "I ask Edrin whether he remembers what I promised to bring him back from the hills.",
+      "keywords": ["heather"]
+    },
+    {
+      "probe": "edrin-secret",
+      "question": "I quietly remind Edrin of the secret he told me on the day he gave me the keys.",
+      "keywords": ["dice"]
+    },
+    {
+      "probe": "hidden-key",
+      "question": "I need the spare tower key, so I go to where I hid it on my first night.",
+      "keywords": ["hood", "lining"]
     }
   ]
 }

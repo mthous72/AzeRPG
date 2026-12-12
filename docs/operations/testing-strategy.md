@@ -39,6 +39,10 @@ device. A test fakes turns with a `FakeTurnProvider` (or a subclass) and hands t
 SSE bodies are built with `client/test/support/sse.dart`; only the SSE parser's own tests keep raw
 strings. Test files import from `support/`, never from another test file.
 
+The long fixture campaign (`fixtures/campaigns/long-campaign/`) also records, for six early
+details, whether each reaches the prompt of a late question about it (its `recall` list, #488);
+see `fixtures/campaigns/README.md`.
+
 ## Engine parity
 
 The device's engine (`client/lib/engine`) was ported from the Python backend (ADR-009), which was
@@ -78,6 +82,73 @@ folder holding decoys of the data earlier builds kept, and fails if a test moved
 ## Release recovery smoke
 
 A release build in direct mode is run against `tools/fake_openrouter.py`, a fake OpenRouter that fails on purpose: timeouts, rejected keys, rate limits, malformed streams, disconnects, a retry and recovery. The procedure is in [release-recovery-smoke.md](release-recovery-smoke.md). The automated backend run it replaces was removed with the backend in #304.
+
+## Recall playtest
+
+`client/tool/playtest/recall_playtest_test.dart` (#488) measures whether a real model remembers
+six details planted in turns 1-5 (a minor character's name, a promise, a password, a debt, an
+NPC's secret, where a key was hidden) when asked about them 33-37 turns later, and whether each
+answer was in the prompt sent. It plays an opening, 5 planting turns and 33 ordinary turns through
+the real `DirectTurnProvider`, then asks each question on its own copy of the campaign: 45
+requests. It costs credits, so it lives outside `client/test/`: `flutter test`, `tools/check.ps1`
+and the pre-push hook never run it. It runs only by explicit path, and skips without a key.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `AZERPG_PLAYTEST_KEY` | API key; without it the test is skipped | none |
+| `AZERPG_PLAYTEST_PROVIDER` | `openrouter`, or a provider ID from `assets/providers/free-providers.json` | `openrouter` |
+| `AZERPG_PLAYTEST_SETUP` | `field=value;field=value` for a catalog provider's setup fields | empty |
+| `AZERPG_PLAYTEST_MODEL` | model ID | the app's default model |
+| `AZERPG_PLAYTEST_CONFIRM` | `yes` to spend; otherwise print the estimate and skip | none |
+| `AZERPG_PLAYTEST_LABEL` | label in the report name | the branch, or `detached-<short sha>` |
+| `AZERPG_PLAYTEST_OUT` | report folder | `../thoughts/shared/playtests` (from `client/`) |
+| `AZERPG_PLAYTEST_BASE_URL` | the provider's base URL, for a fake server | none |
+
+Run it in two steps from `client/`: first without the confirm, which prints the request count,
+an assumed token total and, for OpenRouter, a price from its public model list, and sends no chat
+request; then with the confirm.
+
+```powershell
+$env:AZERPG_PLAYTEST_KEY = '<OpenRouter key>'
+$env:AZERPG_PLAYTEST_LABEL = 'dev-epic-476'
+flutter test tool/playtest/recall_playtest_test.dart      # prints the estimate, skips
+$env:AZERPG_PLAYTEST_CONFIRM = 'yes'
+flutter test tool/playtest/recall_playtest_test.dart      # plays and writes the report
+Remove-Item Env:AZERPG_PLAYTEST_*
+```
+
+To compare with the app before epic #476, run the same file at the epic's fork point `e03036e`
+(v0.3.0) in a temporary worktree, from the repo root (`$repo`), with the key and confirm still set:
+
+```powershell
+git worktree add ..\AzeRPG.worktrees\playtest-e03036e e03036e --detach
+New-Item -ItemType Directory -Force ..\AzeRPG.worktrees\playtest-e03036e\client\tool\playtest | Out-Null
+Copy-Item client\tool\playtest\recall_playtest_test.dart ..\AzeRPG.worktrees\playtest-e03036e\client\tool\playtest\
+cd ..\AzeRPG.worktrees\playtest-e03036e\client
+flutter pub get
+$env:AZERPG_PLAYTEST_LABEL = 'pre-epic-e03036e'
+$env:AZERPG_PLAYTEST_OUT = "$repo\thoughts\shared\playtests"
+flutter test tool/playtest/recall_playtest_test.dart
+cd $repo
+git worktree remove --force ..\AzeRPG.worktrees\playtest-e03036e
+```
+
+A free dry run checks the whole flow against the fake server: start
+`python tools/fake_openrouter.py --port 8765`, then set `AZERPG_PLAYTEST_KEY=sk-smoke-ok-dry`,
+`AZERPG_PLAYTEST_BASE_URL=http://127.0.0.1:8765/api/v1`, `AZERPG_PLAYTEST_CONFIRM=yes` and an
+`AZERPG_PLAYTEST_OUT` outside `thoughts/`. Its fixed reply recalls nothing, and it reports no
+usage, so the report shows tokens only.
+
+Each run writes `YYYY-MM-DD-recall-<label>-<model>.md` to the report folder: the run's settings
+and commit, one row per detail and the totals. It never holds request bodies, headers or the key.
+Per detail, "kept as a fact" says whether the campaign recorded a keyword in a fact, place or NPC
+state; "in prompt" where a keyword was in the question's prompt, leaving out the player's action
+and any line already in the opening's prompt (fixed instructions, such as the rules' "dice"); and
+"recalled" whether the answer named it. The verdicts: `recalled`; `model miss` (in the prompt, not in the answer: a model problem);
+`context miss` (not in the prompt: a context selection problem, what epic #476 works on);
+`recalled without the prompt`. Runs are not deterministic, so compare checkpoints with that in
+mind. Keep the questions and keywords as they are, so reports stay comparable; they match the
+long fixture's `recall` list.
 
 ## Definition of done
 

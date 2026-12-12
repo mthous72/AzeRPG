@@ -1,6 +1,8 @@
 // The long fixture campaign's next prompt against its baseline (#471, epic
 // #476). To record a change on purpose, rewrite the baseline and commit the
-// diff with the PR:
+// diff with the PR. The baseline also records, for each recall question
+// (#488), where its answer sits in that question's own turn-41 prompt.
+// To rewrite it:
 //
 //   UPDATE_LONG_CAMPAIGN=1 flutter test test/long_campaign_test.dart
 //   (PowerShell: $env:UPDATE_LONG_CAMPAIGN='1'; flutter test test/long_campaign_test.dart; Remove-Item Env:UPDATE_LONG_CAMPAIGN)
@@ -37,7 +39,9 @@ String _stored(MemoryDatabase database) => [
 
 /// The prompt's sizes and where each probe is in it, as the baseline
 /// records them.
-Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt) => {
+Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt,
+        {required Map<String, Object?> recall}) =>
+    {
       'next_action': campaign.nextAction,
       'total_tokens': prompt.tokens,
       'messages': [
@@ -54,6 +58,7 @@ Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt) => {
       'probes': {
         for (final probe in campaign.probes) probe.id: _where(prompt, probe),
       },
+      'recall': recall,
     };
 
 /// The first message and layer of [prompt] that holds [probe]'s needle.
@@ -72,15 +77,39 @@ Map<String, Object?> _where(LastPrompt prompt, Probe probe) {
   return {'in_prompt': false};
 }
 
+/// A fresh replay of [campaign].
+Future<MemoryDatabase> _played(LongCampaign campaign) async {
+  final database = MemoryDatabase();
+  await campaign.playInto(database);
+  return database;
+}
+
+/// Each recall question's own turn-41 prompt, built on a fresh replay so
+/// the questions cannot affect each other: where its probe's needle is.
+Future<Map<String, Object?>> _recall(LongCampaign campaign) async {
+  final probeById = {for (final probe in campaign.probes) probe.id: probe};
+  final recall = <String, Object?>{};
+  for (final question in campaign.recall) {
+    final prompt = LastPrompt.of(await campaign
+        .nextPrompt(await _played(campaign), action: question.question));
+    recall[question.probe] = {
+      'question': question.question,
+      ..._where(prompt, probeById[question.probe]!),
+      'total_tokens': prompt.tokens,
+    };
+  }
+  return recall;
+}
+
+/// Whether [word] is in [text] as a whole word, ignoring case.
+bool _hasWord(String text, String word) =>
+    RegExp('\\b${RegExp.escape(word)}\\b', caseSensitive: false).hasMatch(text);
+
 void main() {
   useIsolatedAppStorage();
   final campaign = LongCampaign.load();
 
-  Future<MemoryDatabase> played() async {
-    final database = MemoryDatabase();
-    await campaign.playInto(database);
-    return database;
-  }
+  Future<MemoryDatabase> played() => _played(campaign);
 
   test('the script replays with every proposal accepted', () async {
     expect(campaign.turns, hasLength(40));
@@ -93,6 +122,22 @@ void main() {
     for (final probe in campaign.probes) {
       expect(stored, contains(probe.needle),
           reason: '${probe.id} must name what the engine stored');
+    }
+  });
+
+  test('every recall question names a probe and not its answer', () {
+    expect(campaign.recall, hasLength(6));
+    final probeById = {for (final probe in campaign.probes) probe.id: probe};
+    for (final question in campaign.recall) {
+      final probe = probeById[question.probe];
+      expect(probe, isNotNull, reason: question.probe);
+      expect(question.question, isNot(contains(probe!.needle)),
+          reason: question.probe);
+      expect(question.keywords, isNotEmpty, reason: question.probe);
+      for (final keyword in question.keywords) {
+        expect(_hasWord(question.question, keyword), isFalse,
+            reason: '${question.probe}: "$keyword" is in its question');
+      }
     }
   });
 
@@ -123,7 +168,7 @@ void main() {
   test('the next prompt matches the baseline', () async {
     final database = await played();
     final prompt = LastPrompt.of(await campaign.nextPrompt(database));
-    final actual = _summary(campaign, prompt);
+    final actual = _summary(campaign, prompt, recall: await _recall(campaign));
 
     if (Platform.environment['UPDATE_LONG_CAMPAIGN']?.isNotEmpty ?? false) {
       await _file('baseline.json').writeAsString(

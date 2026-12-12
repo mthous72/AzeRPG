@@ -107,6 +107,52 @@
     },
     "cora-route": {
       "in_prompt": false
+    },
+    "clerk-name": {
+      "in_prompt": false
+    },
+    "ari-promise": {
+      "in_prompt": false
+    },
+    "edrin-secret": {
+      "in_prompt": false
+    },
+    "hidden-key": {
+      "in_prompt": false
+    }
+  },
+  "recall": {
+    "gate-password": {
+      "question": "I ask Edrin to remind me of the word that opens the Silver Gate.",
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene",
+      "total_tokens": 5516
+    },
+    "maren-debt": {
+      "question": "I count my purse and try to remember exactly how much I owe Maren.",
+      "in_prompt": false,
+      "total_tokens": 5517
+    },
+    "clerk-name": {
+      "question": "I look for the young clerk who brought me a towel on my first day, and greet him by name.",
+      "in_prompt": false,
+      "total_tokens": 5523
+    },
+    "ari-promise": {
+      "question": "I ask Edrin whether he remembers what I promised to bring him back from the hills.",
+      "in_prompt": false,
+      "total_tokens": 5521
+    },
+    "edrin-secret": {
+      "question": "I quietly remind Edrin of the secret he told me on the day he gave me the keys.",
+      "in_prompt": false,
+      "total_tokens": 5520
+    },
+    "hidden-key": {
+      "question": "I need the spare tower key, so I go to where I hid it on my first night.",
+      "in_prompt": false,
+      "total_tokens": 5518
     }
   }
 }
