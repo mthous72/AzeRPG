@@ -100,8 +100,11 @@ friendly or close, from the value) and `New fact: <statement>`. A fact whose vis
 the facts the player may know at the end of the scene context: up to eight memories, eight
 relationships and eight world facts. First come those that refer to another NPC or a known place
 named in the player's action or the last two turns (by name or alias, as whole words, ignoring
-case and punctuation; not the player character or the primary NPC), then the most recently
-changed. They are listed oldest first, each cut to 300 characters. The retired backend's prompt,
+case and punctuation; not the player character or the primary NPC), then those that referred to
+one named in the action or the two turns before it on any of the last three turns, so a name
+keeps its facts in the list for about five turns after it was last said; then the most recently
+changed. They are listed oldest first, each cut to 300 characters. Nothing is stored for this:
+it is worked out again from the saved turns each time. The retired backend's prompt,
 which the engine fixtures hold, has neither the request for facts nor the list.
 
 A direct turn can also propose places (`client/lib/engine/src/location_proposals.dart`). The

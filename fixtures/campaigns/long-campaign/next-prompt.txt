@@ -92,9 +92,9 @@ Known world facts:
 - Saltglass is the password of the Silver Gate.
 - The lighthouse fire on Gull Point has been dark for ten years.
 - Saltmere pays a tithe to the Duke of Fenwatch.
+- The Cinder Road is paved with black ash from the old fires.
 - The Tarred Rope Inn will not serve anyone from Saltmere.
-- Greywater Abbey keeps the oldest library on the coast.
-- The Copper Market trades in salvage from wrecked ships.
+- Bandits watch the Cinder Road after dark.
 - The Abbess sent a reply sealed with green wax.
 - A ship called the Heron waits beyond the harbour for the Abbess's reply.
 Current place: The Harbour Office

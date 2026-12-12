@@ -346,7 +346,98 @@ void main() {
       await play(provider, 'wait');
       expect(message(1), contains(tithe));
 
-      // ...and is not, three turns on.
+      // ...and three turns on it stays, as a sticky fact (#473).
+      await play(provider, 'wait');
+      expect(message(1), contains(tithe));
+    });
+
+    const tithe = 'Saltmere pays a tithe to the Duke.';
+
+    /// Plays three turns with a provider whose model sends [later] after
+    /// them: the first makes Saltmere a place the player knows, with
+    /// [tithe]; the next two record nine rumours, so [tithe] is not one of
+    /// the latest facts. Gives the provider and the facts by recency.
+    Future<({DirectTurnProvider provider, String byRecency})> saltmere(
+        List<String> later) async {
+      Map<String, dynamic> fact(String statement) => {
+            'type': 'world_fact',
+            'updates': {'statement': statement, 'visibility': 'player'},
+            'reason': 'It is so.',
+          };
+      final provider = direct([
+        reply('Ari steps off the boat.', [
+          {
+            'type': 'location',
+            'updates': {
+              'name': 'Saltmere',
+              'description': 'A harbour town.',
+              'visibility': 'player',
+              'discovery': 'visited',
+            },
+            'reason': 'Ari arrived.',
+          },
+          fact(tithe),
+        ]),
+        reply('Gulls cry over the rooftops.',
+            [for (var i = 1; i <= 5; i++) fact('Rumour $i.')]),
+        reply(
+            'Night falls.', [for (var i = 6; i <= 9; i++) fact('Rumour $i.')]),
+        ...later,
+      ]);
+      for (final input in ['arrive', 'look around', 'rest']) {
+        await play(provider, input);
+      }
+      final byRecency =
+          knownFactsText(await facts(), {'user-c': 'Ari', 'npc-c': 'Edrin'});
+      expect(byRecency, isNot(contains('Saltmere')));
+      return (provider: provider, byRecency: byRecency);
+    }
+
+    test(
+        'keeps a fact named of late for 3 more turns, after a restart too '
+        '(#473)', () async {
+      final (:provider, :byRecency) =
+          await saltmere(List.filled(4, reply('Time passes.')));
+
+      await play(provider, 'I walk to Saltmere');
+      expect(message(1), contains('- $tithe\n'));
+      // In the last two turns: in play.
+      for (var i = 0; i < 2; i++) {
+        await play(provider, 'wait');
+        expect(message(1), contains(tithe));
+      }
+      // Named in one of the last three turns' windows: sticky.
+      await play(provider, 'wait');
+      expect(message(1), contains(tithe));
+
+      // A restart: nothing but the stored turns carries over.
+      store = LocalTurnStore(database, recapLabel: 'Recap');
+      final restarted = direct(List.filled(3, reply('Time passes.')));
+      for (var i = 0; i < 2; i++) {
+        await play(restarted, 'wait');
+        expect(message(1), contains(tithe));
+      }
+      // Six turns on: gone.
+      await play(restarted, 'wait');
+      expect(message(1), isNot(contains(tithe)));
+      expect(message(1), contains(byRecency));
+    });
+
+    test('a new mention restarts the count (#473)', () async {
+      final (:provider, :byRecency) =
+          await saltmere(List.filled(10, reply('Time passes.')));
+
+      await play(provider, 'I walk to Saltmere');
+      await play(provider, 'wait');
+      await play(provider, 'wait');
+      await play(provider, 'I look back toward Saltmere');
+      expect(message(1), contains(tithe));
+      // The first mention alone would let it go on the third of these
+      // waits; the second keeps it for five more turns.
+      for (var i = 0; i < 5; i++) {
+        await play(provider, 'wait');
+        expect(message(1), contains(tithe));
+      }
       await play(provider, 'wait');
       expect(message(1), isNot(contains(tithe)));
       expect(message(1), contains(byRecency));

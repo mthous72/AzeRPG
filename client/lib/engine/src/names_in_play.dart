@@ -1,6 +1,8 @@
 /// The names in play on a turn: the other NPCs and the places the player
 /// knows that the player's action or the last turns name. Campaign facts
 /// that refer to one of them are listed first in the turn prompt (#472).
+/// The same scan over the windows of the last few turns keeps those facts
+/// in the prompt for a few more turns after a name was last said (#473).
 ///
 /// The backend has no counterpart to this (ADR-009: new engine features are
 /// built here), so this has no parity fixtures.
