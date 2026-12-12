@@ -110,6 +110,23 @@ and the pre-push hook never run it. It runs only by explicit path, and skips wit
 | `AZERPG_PLAYTEST_LABEL` | label in the report name | the branch, or `detached-<short sha>` |
 | `AZERPG_PLAYTEST_OUT` | report folder | `../thoughts/shared/playtests` (from `client/`) |
 | `AZERPG_PLAYTEST_BASE_URL` | the provider's base URL, for a fake server | none |
+| `AZERPG_PLAYTEST_BACKUP_PROVIDER` | a backup for story turns (#494): `openrouter` or a catalog provider ID | none (no backup) |
+| `AZERPG_PLAYTEST_BACKUP_MODEL` | the backup's model ID | the backup provider's first catalog model (OpenRouter: the app's default) |
+| `AZERPG_PLAYTEST_BACKUP_KEY` | the backup's key; needed unless the backup is the main provider, whose key, setup and base URL it then uses | none |
+| `AZERPG_PLAYTEST_BACKUP_SETUP` | `field=value;field=value` for the backup provider's setup fields | empty |
+| `AZERPG_PLAYTEST_BACKUP_BASE_URL` | the backup provider's base URL, for a fake server | none |
+
+The backup works as a campaign's backup does in the app (#448): when the main provider reports a
+free limit before any narration has arrived, the turn switches once to the backup and sends the
+request again there; a second limit, or a limit after narration began, fails the turn (the
+playtest then tries the turn once more, on the main provider again). The switch is the app's own
+code (`DirectTurnProvider` with `ModelRouter.backupOf`), with the keys from the environment in an
+in-memory key store, never the device's. Story summaries (#475) never use the backup, and are
+skipped after a turn that switched, as in the app. The report then names the backup, adds an
+"Answered by" column to the details, a **Turns** table (every attempt's provider, model, limit and
+what became of the backup), the number of switches, and each provider's requests, tokens and cost
+in **Totals**. The estimate prices the backup too, as if every turn switched; only OpenRouter has
+a price (its `:free` models price at $0), so other providers show tokens only.
 
 Run it in two steps from `client/`: first without the confirm, which prints the request count,
 an assumed token total and, for OpenRouter, a price from its public model list, and sends no chat
@@ -119,6 +136,22 @@ request; then with the confirm.
 $env:AZERPG_PLAYTEST_KEY = '<OpenRouter key>'
 $env:AZERPG_PLAYTEST_LABEL = 'dev-epic-476'
 flutter test tool/playtest/recall_playtest_test.dart      # prints the estimate, skips
+$env:AZERPG_PLAYTEST_CONFIRM = 'yes'
+flutter test tool/playtest/recall_playtest_test.dart      # plays and writes the report
+Remove-Item Env:AZERPG_PLAYTEST_*
+```
+
+A free model with a backup: Gemma 4 31B, free on OpenRouter, backed by the same model on Google AI
+Studio's free tier, with each key read from a file in the user folder:
+
+```powershell
+$env:AZERPG_PLAYTEST_KEY = (Get-Content "$env:USERPROFILE\.azerpg-playtest-key" -Raw).Trim()
+$env:AZERPG_PLAYTEST_MODEL = 'google/gemma-4-31b-it:free'
+$env:AZERPG_PLAYTEST_BACKUP_PROVIDER = 'google-ai-studio'
+$env:AZERPG_PLAYTEST_BACKUP_MODEL = 'gemma-4-31b-it'
+$env:AZERPG_PLAYTEST_BACKUP_KEY = (Get-Content "$env:USERPROFILE\.azerpg-playtest-backup-key" -Raw).Trim()
+$env:AZERPG_PLAYTEST_LABEL = 'dev-epic-476-free-backup'
+flutter test tool/playtest/recall_playtest_test.dart      # prints both estimates, skips
 $env:AZERPG_PLAYTEST_CONFIRM = 'yes'
 flutter test tool/playtest/recall_playtest_test.dart      # plays and writes the report
 Remove-Item Env:AZERPG_PLAYTEST_*
@@ -146,10 +179,17 @@ A free dry run checks the whole flow against the fake server: start
 `AZERPG_PLAYTEST_OUT` outside `thoughts/`. Its fixed reply recalls nothing, and it reports no
 usage, so the report shows tokens only. Its reply to a story summary request is the turn's JSON,
 which holds no summary, so nothing is saved and the summary is asked for again after every later
-turn: a dry run sends many more summary requests than a real one.
+turn: a dry run sends many more summary requests than a real one. To see the backup switch, give
+the main provider the key `sk-smoke-rate_limit-dry` (the fake server answers every request for it
+with a 429, which is always a free limit) and a backup on the same server, for example
+`AZERPG_PLAYTEST_BACKUP_PROVIDER=google-ai-studio`, `AZERPG_PLAYTEST_BACKUP_MODEL=gemma-4-31b-it`,
+`AZERPG_PLAYTEST_BACKUP_KEY=sk-smoke-ok-backup` and
+`AZERPG_PLAYTEST_BACKUP_BASE_URL=http://127.0.0.1:8765/api/v1`: every turn and question then
+switches, and no story summary is asked for.
 
 The file reads the provider's story summary members dynamically, so the same file still compiles
 and runs at the fork point `e03036e`, whose provider has none: there it makes no summary requests.
+The backup (#448) is older than the epic, so it works at the fork point too.
 
 Each run writes `YYYY-MM-DD-recall-<label>-<model>.md` to the report folder: the run's settings
 and commit, one row per detail and the totals. It never holds request bodies, headers or the key.
@@ -160,7 +200,12 @@ and any line already in the opening's prompt (fixed instructions, such as the ru
 `context miss` (not in the prompt: a context selection problem, what epic #476 works on);
 `recalled without the prompt`. Runs are not deterministic, so compare checkpoints with that in
 mind. Keep the questions and keywords as they are, so reports stay comparable; they match the
-long fixture's `recall` list.
+long fixture's `recall` list. Each question can be answered wherever the story has taken Ari and
+whoever is with her (#494): Ari goes over it in her head, writes it down or tells whoever is near,
+and asks no particular NPC, so a model that has moved the story away from Edrin is not scored a
+miss for saying he is not there. The gate password's question still names the Silver Gate, as
+the control. Reports made before #494 used the earlier wording (two questions were put to Edrin),
+so compare them with that in mind.
 
 ## Definition of done
 
