@@ -304,6 +304,71 @@ void main() {
     expect(summaryEvents().single['outcome'], 'unreadable');
   });
 
+  group('reasoning (#499)', () {
+    test('a summary request asks OpenRouter for minimal reasoning, as turns',
+        () async {
+      await seed(17);
+      final provider = direct();
+
+      await play(provider, 'Look around');
+      await provider.summariesSettled();
+
+      expect(requests, hasLength(2));
+      for (final body in requests) {
+        expect(body['reasoning'], {'effort': 'minimal'});
+      }
+      expect((await stored())?.summary, _summary);
+    });
+
+    test("with the campaign's reasoning switch on, a summary asks for none",
+        () async {
+      await saveCampaignRows(database, _campaignId, campaign: {
+        'prompt_settings': {
+          'model_settings': {'reasoning': true},
+        },
+      });
+      await seed(17);
+      final provider = direct();
+
+      await play(provider, 'Look around');
+      await provider.summariesSettled();
+
+      expect(summaryRequests(), hasLength(1));
+      for (final body in requests) {
+        expect(body.containsKey('reasoning'), isFalse);
+      }
+    });
+
+    test('a summary cut off at the output limit saves nothing', () async {
+      await seed(17);
+      // Part of a summary arrives, then the limit stops the reply.
+      summaryReply = () async => sseResponse([
+            openRouterDelta('Ari came ashore at the Ash',
+                finishReason: 'length'),
+            openRouterDone,
+          ]);
+      final provider = direct();
+
+      await play(provider, 'Look around');
+      await provider.summariesSettled();
+
+      expect(await stored(), isNull);
+      expect(
+          summaryEvents().single,
+          allOf(
+            containsPair('outcome', 'failed'),
+            containsPair('category', InferenceClient.truncatedCode),
+          ));
+
+      summaryReply = () async => _reply(_summary);
+      await play(provider, 'Walk on');
+      await provider.summariesSettled();
+
+      expect(summaryRequests(), hasLength(2));
+      expect((await stored())?.summary, _summary);
+    });
+  });
+
   test('one summary at a time for a campaign', () async {
     await seed(17);
     final held = Completer<http.StreamedResponse>();

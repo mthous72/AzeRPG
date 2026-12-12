@@ -36,6 +36,18 @@
 //   AZERPG_PLAYTEST_OUT       report folder (default:
 //                             ../thoughts/shared/playtests)
 //   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
+//   AZERPG_PLAYTEST_REASONING  light (default) or model: how much a model
+//                             that reasons first may reason (#481, #499),
+//                             as the campaign's reasoning switch sets it
+//
+// Reasoning: with light, the app's default, OpenRouter is asked for minimal
+// reasoning on story turns and story summaries; with model, the campaign's
+// reasoning switch is on (stored in its prompt settings, as the app stores
+// it) and no reasoning field is sent. Other providers are never asked. The
+// estimate and the report state the setting, and Totals counts the turn and
+// summary requests that asked for light reasoning, read from the request
+// bodies. At the fork point, which has no setting, it is reported as
+// unsupported and nothing is changed.
 //
 // An optional backup for story turns (#494), used as the app uses a
 // campaign's backup (#448): a turn whose provider reports a free limit
@@ -307,6 +319,10 @@ class _Recorder extends http.BaseClient {
   /// Each chat request's `messages`, in the order sent.
   final requests = <List<Object?>>[];
 
+  /// Each chat request's `reasoning` field (#481), null when it sent none,
+  /// in the same order as [requests].
+  final reasoning = <Object?>[];
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     if (request is http.Request &&
@@ -314,6 +330,7 @@ class _Recorder extends http.BaseClient {
       final body = jsonDecode(request.body);
       if (body is Map && body['messages'] is List) {
         requests.add(body['messages'] as List<Object?>);
+        reasoning.add(body['reasoning']);
       }
     }
     return _inner.send(request);
@@ -337,6 +354,8 @@ class _Settings {
         label = env['AZERPG_PLAYTEST_LABEL']?.trim() ?? '',
         out = _or(env['AZERPG_PLAYTEST_OUT'], '../thoughts/shared/playtests'),
         baseUrl = env['AZERPG_PLAYTEST_BASE_URL']?.trim() ?? '',
+        reasoning = _or(env['AZERPG_PLAYTEST_REASONING'], _lightReasoning)
+            .toLowerCase(),
         backupProviderId = env['AZERPG_PLAYTEST_BACKUP_PROVIDER']?.trim() ?? '',
         backupModel = env['AZERPG_PLAYTEST_BACKUP_MODEL']?.trim() ?? '',
         backupKey = env['AZERPG_PLAYTEST_BACKUP_KEY']?.trim() ?? '',
@@ -366,6 +385,9 @@ class _Settings {
   final String out;
   final String baseUrl;
 
+  /// [_lightReasoning] or [_modelReasoning] (#499).
+  final String reasoning;
+
   /// The backup for story turns (#494); empty for none.
   final String backupProviderId;
 
@@ -390,6 +412,10 @@ class _Settings {
 
   /// The settings' mistakes that would fail the run part-way, or null.
   String? get problem {
+    if (reasoning != _lightReasoning && reasoning != _modelReasoning) {
+      return 'Set AZERPG_PLAYTEST_REASONING to $_lightReasoning or '
+          '$_modelReasoning, not "$reasoning".';
+    }
     if (!hasBackup) return null;
     if (backupOnMain) {
       if (backupKey.isNotEmpty && backupKey != key) {
@@ -482,6 +508,36 @@ Future<void> _settled(Object turns) async {
   } on NoSuchMethodError {
     // Before #475: no story summary.
   }
+}
+
+/// AZERPG_PLAYTEST_REASONING's values (#499): the app's default, and the
+/// campaign's reasoning switch on.
+const _lightReasoning = 'light';
+const _modelReasoning = 'model';
+
+/// Whether this commit has the campaign's reasoning setting (#481). Read
+/// dynamically: the epic's fork point has none, and the file must still run
+/// there.
+bool _reasoningSupported() {
+  try {
+    return (const CampaignModelSettings() as dynamic).reasoning is bool;
+  } on NoSuchMethodError {
+    return false;
+  }
+}
+
+/// The reasoning setting (#499), for the estimate and the report.
+String _reasoningText(String reasoning) {
+  if (!_reasoningSupported()) {
+    return '$reasoning (unsupported at this commit, before #481: no '
+        'reasoning setting is sent, and the model reasons as it likes)';
+  }
+  return reasoning == _modelReasoning
+      ? "$reasoning (the model's own: the campaign's reasoning switch is on, "
+          'no reasoning field is sent)'
+      : '$reasoning (the app\'s default: OpenRouter is asked for minimal '
+          'reasoning on story turns and story summaries; other providers are '
+          'not asked)';
 }
 
 /// Listens to [turns]' story summary usage, or null before #475.
@@ -617,6 +673,7 @@ Future<void> _printEstimate(_Settings settings, InferenceProvider provider,
   print('  $_requestCount requests ($_summaryRequests of them story '
       'summaries), about $promptTokens prompt and $completionTokens '
       'completion tokens: $price');
+  print('  reasoning: ${_reasoningText(settings.reasoning)}');
   if (backup == null) {
     print('  no backup: a free limit fails the turn');
     return;
@@ -890,8 +947,15 @@ void main() {
       await database.put('characters', character['id'] as String,
           Map<String, dynamic>.of(character));
     }
-    await database.put(
-        'campaigns', _campaignId, Map<String, dynamic>.of(_campaign));
+    await database.put('campaigns', _campaignId, {
+      ..._campaign,
+      // The campaign's reasoning switch, as the app stores it (#481); only
+      // where the setting exists.
+      if (settings.reasoning == _modelReasoning && _reasoningSupported())
+        'prompt_settings': {
+          'model_settings': {'reasoning': true},
+        },
+    });
     final recorder = _Recorder(http.Client());
     // The keys from the environment only, in memory: never the device's
     // key store.
@@ -1112,6 +1176,7 @@ void main() {
               '${settings.backupOnMain || settings.backupBaseUrl.isEmpty ? '' : ', base URL overridden'}'} |')
       ..writeln('| Temperature | $defaultTemperature |')
       ..writeln('| Max output | ${settings.maxOutputTokens} |')
+      ..writeln('| Reasoning | ${_cell(_reasoningText(settings.reasoning))} |')
       ..writeln('| Turns played | opening and $turnsPlayed of '
           '$_turnsBeforeQuestions, $asked of ${_details.length} questions |')
       ..writeln('| Status | ${stopped == null ? 'complete' : 'incomplete'} |');
@@ -1148,6 +1213,19 @@ void main() {
           '| ${_cell(result.answeredBy)} |');
     }
     final requests = recorder.requests.length;
+    // Which requests asked for light reasoning, from their bodies (#499).
+    var turnRequests = 0, lightTurns = 0, summaryRequests = 0;
+    var lightSummaries = 0;
+    for (final (index, messages) in recorder.requests.indexed) {
+      final light = recorder.reasoning[index] != null;
+      if (_isSummaryRequest(messages)) {
+        summaryRequests++;
+        if (light) lightSummaries++;
+      } else {
+        turnRequests++;
+        if (light) lightTurns++;
+      }
+    }
     final switches = turnRows.where((row) => row.switched).length;
     final limited = turnRows.where((row) => row.limit != '-').length;
     final names = {
@@ -1169,12 +1247,15 @@ void main() {
           : '- Cost: tokens only: ${requests - usage.priced} of $requests '
               'requests reported no cost'
               '${usage.priced > 0 ? ' (the rest: \$${usage.cost.toStringAsFixed(4)})' : ''}')
-      ..writeln('- Story summary requests: '
-          '${recorder.requests.where(_isSummaryRequest).length}, '
+      ..writeln('- Story summary requests: $summaryRequests, '
           '${usage.summaryRequests} reporting usage (prompt '
           '${usage.summaryPromptTokens}, completion '
           '${usage.summaryCompletionTokens}, cost '
           '\$${usage.summaryCost.toStringAsFixed(4)}); in the totals above')
+      ..writeln('- Light reasoning asked (#499): $lightTurns of '
+          '$turnRequests other requests (turns, the opening and the '
+          'questions), $lightSummaries of $summaryRequests '
+          'story summary requests')
       ..writeln('- ${_pinnedFacts(database)}')
       ..writeln('- Switches to the backup: $switches of ${turnRows.length} '
           'turn and question attempts'
