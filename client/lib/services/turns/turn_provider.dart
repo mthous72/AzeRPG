@@ -90,6 +90,19 @@ final class TurnUsage extends TurnEvent {
       'TurnUsage($model, $promptTokens + $completionTokens tokens, \$$cost)';
 }
 
+/// What a story summary request (#475) of campaign [campaignId] used. It
+/// runs after a turn, apart from the turn's stream, so it is reported on
+/// its own stream (`DirectTurnProvider.storySummaryUsage`).
+final class StorySummaryUsage {
+  const StorySummaryUsage(this.campaignId, this.usage);
+
+  final String campaignId;
+  final TurnUsage usage;
+
+  @override
+  String toString() => 'StorySummaryUsage($campaignId, $usage)';
+}
+
 /// The prompt a story turn is about to send to the model (#471): once a
 /// turn, before its first request. Not shown in the story. It can name
 /// hidden places, so it is held in memory only (see `LastPrompt`).

@@ -7,6 +7,7 @@ import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/campaign_opening.dart';
 import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/story_summarizer.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 
 /// The long fixture campaign (#471): `fixtures/campaigns/long-campaign/`.
@@ -15,9 +16,11 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 /// same next prompt. No model is called.
 ///
 /// Later issues of epic #476 extend the script as data: a lorebook card in
-/// `characters` (#474), scripted summary replies (#475), recall questions
-/// (#488). The turn IDs are
-/// [turnId], and the clock and IDs come from [FixtureEnv].
+/// `characters` (#474), recall questions (#488) and scripted story summary
+/// replies (#475, [storySummaries]): after each saved turn the real
+/// `StorySummarizer` runs, and a request it sends is answered with the
+/// script's reply for its last turn. The turn IDs are [turnId], and the
+/// clock and IDs come from [FixtureEnv].
 class LongCampaign {
   LongCampaign._(this.script)
       : id = script['campaign_id'] as String,
@@ -29,7 +32,12 @@ class LongCampaign {
         recall = [
           for (final question in script['recall'] as List? ?? const [])
             RecallQuestion.fromJson(question as Map<String, dynamic>),
-        ];
+        ],
+        storySummaries = {
+          for (final entry in script['story_summaries'] as List? ?? const [])
+            (entry as Map<String, dynamic>)['through_turn'] as int:
+                entry['reply'] as String,
+        };
 
   /// The fixture's folder, from `client/` where the tests run.
   static final directory = Directory('../fixtures/campaigns/long-campaign');
@@ -55,6 +63,10 @@ class LongCampaign {
   /// Late questions about early details, each asked as its own next action.
   final List<RecallQuestion> recall;
 
+  /// The scripted reply to each story summary request (#475), by the
+  /// number of the last turn the request covers.
+  final Map<int, String> storySummaries;
+
   /// The scripted turns, played as turns 1 to [turns].length.
   List<Map<String, dynamic>> get turns =>
       (script['turns'] as List).cast<Map<String, dynamic>>();
@@ -64,6 +76,13 @@ class LongCampaign {
 
   /// Each database's replay: its engine, with the clock and IDs it used.
   final _replays = Expando<DeviceTurnEngine>();
+
+  /// Each database's story summary requests, in the order they were sent.
+  final _summaryRequests = Expando<List<SummaryRequest>>();
+
+  /// The story summary requests the replay into [database] sent.
+  List<SummaryRequest> summaryRequests(LocalDatabaseApi database) =>
+      _summaryRequests[database] ?? const [];
 
   /// Saves the characters and the campaign as written, then plays the
   /// opening and every scripted turn into [database].
@@ -80,14 +99,63 @@ class LongCampaign {
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final engine = DeviceTurnEngine(store, env: FixtureEnv());
     _replays[database] = engine;
+    final requests = _summaryRequests[database] = <SummaryRequest>[];
     final opening = (script['opening'] as Map<String, dynamic>)['reply']
         as Map<String, dynamic>;
     await _save(engine, store, 0,
         playerInput: '', reply: opening, opening: OpeningSource.generated);
+    await _summarize(engine, store, 0, requests);
     for (final (index, turn) in turns.indexed) {
       await _save(engine, store, index + 1,
           playerInput: turn['player_input'] as String,
           reply: turn['reply'] as Map<String, dynamic>);
+      await _summarize(engine, store, index + 1, requests);
+    }
+    final unused = storySummaries.keys.toSet()
+      ..removeAll([for (final request in requests) request.throughTurn]);
+    if (unused.isNotEmpty) {
+      throw StateError('The long campaign never asked for its scripted story '
+          'summaries through turns $unused');
+    }
+  }
+
+  /// After turn [number], brings the story summary up to date as a direct
+  /// turn does, answering its request with the scripted reply. The
+  /// summarizer has its own clock, so the replay's clock and IDs do not move.
+  Future<void> _summarize(DeviceTurnEngine engine, LocalTurnStore store,
+      int number, List<SummaryRequest> requests) async {
+    final campaign = await engine.loadCampaign(id, TurnTrace('fixture'));
+    final result = await StorySummarizer(store).update(campaign,
+        complete: (request) async {
+      final through = [
+        for (var n = 0; n <= number; n++)
+          if (turnId(n) == request.throughTurnId) n,
+      ].single;
+      final reply = storySummaries[through];
+      if (reply == null) {
+        throw StateError('Turn $number needs a scripted story summary '
+            'through turn $through');
+      }
+      requests.add(SummaryRequest(
+        afterTurn: number,
+        throughTurn: through,
+        turns: request.turns,
+        requestTokens: [
+          for (final message in request.messages)
+            estimateTokens(message.content),
+        ].fold(0, (sum, tokens) => sum + tokens),
+      ));
+      return reply;
+    });
+    switch (result.outcome) {
+      case StorySummaryOutcome.notDue:
+        return;
+      case StorySummaryOutcome.saved:
+        final saved = await store.engineState.storySummary(id);
+        requests.last.summaryTokens = estimateTokens(saved!.summary);
+      default:
+        throw StateError('The story summary after turn $number was not '
+            'saved: ${result.outcome.name} ${result.error ?? ''}');
     }
   }
 
@@ -153,6 +221,39 @@ class LongCampaign {
       trace: trace,
     );
   }
+}
+
+/// One story summary request of the replay (#475).
+class SummaryRequest {
+  SummaryRequest({
+    required this.afterTurn,
+    required this.throughTurn,
+    required this.turns,
+    required this.requestTokens,
+  });
+
+  /// The turn after which it was sent.
+  final int afterTurn;
+
+  /// The last turn it covers.
+  final int throughTurn;
+
+  /// How many turns it covers anew.
+  final int turns;
+
+  /// Its messages' size, estimated as the play screen does.
+  final int requestTokens;
+
+  /// The saved summary's size.
+  int summaryTokens = 0;
+
+  Map<String, Object?> toJson() => {
+        'after_turn': afterTurn,
+        'through_turn': throughTurn,
+        'turns': turns,
+        'request_tokens': requestTokens,
+        'summary_tokens': summaryTokens,
+      };
 }
 
 /// An early item of the long campaign whose place in the next prompt is

@@ -25,7 +25,7 @@ between devices with its engine state.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 6. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 7. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -40,6 +40,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `journal_entries` | journal entry, which names its turn | v4 |
 | `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}` | v5 |
 | `locations` | place: `{id, campaign_id, location}` (see [Locations](#locations)) | v6 |
+| `story_summaries` | campaign: its story summary (#475), `{id, campaign_id, summary, through_sequence, through_turn_id}`, whose `id` is `<campaign>:story-summary`; the summary covers the turns up to the one at `through_sequence`, whose ID is `through_turn_id` | v7 |
 
 The v4 tables hold the engine's own models (`OutlineDraft`, `NPCState`, `MechanicalState`,
 `JournalEntry`). `EngineStateStore` (`client/lib/services/engine_state_store.dart`) writes them and
@@ -99,6 +100,12 @@ so the places still fit together. A snapshot taken before v6 has no `locations`:
 removes the places from play and keeps the rest. Migrating from v5 adds the empty `locations`
 table. A hand edit (#351) takes the places it removes, or makes the player's, out of every
 snapshot of the campaign, so no restore undoes it.
+
+A snapshot does not keep the story summary. A restore keeps it when its `through_sequence` is at
+or before the restore point and deletes it otherwise; the next due turn writes a new one. The
+prompt also ignores a summary whose `through_turn_id` is not among the campaign's turns.
+Deleting or replacing a campaign clears it with the other engine tables. Migrating from v6 adds
+the empty `story_summaries` table and changes no existing row.
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
 

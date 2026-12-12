@@ -36,7 +36,16 @@ class ConversationController extends ChangeNotifier {
   })  : silenceTimeout = silenceTimeout ?? streamClient.timeouts.turnSilence,
         _client = streamClient,
         _cache = cache,
-        _newTurnId = newTurnId ?? _defaultTurnId;
+        _newTurnId = newTurnId ?? _defaultTurnId {
+    // The story summary (#475) is requested after a turn, apart from it.
+    _summaryUsage = streamClient.storySummaryUsage
+        .where((used) => used.campaignId == campaignId)
+        .listen((used) {
+      if (_disposed) return;
+      _sessionCost = _sessionCost.add(used.usage);
+      _notify();
+    });
+  }
 
   static String _defaultTurnId() => newUuid();
 
@@ -74,6 +83,7 @@ class ConversationController extends ChangeNotifier {
   int _runVersion = 0;
   bool _disposed = false;
   StreamSubscription<TurnEvent>? _subscription;
+  StreamSubscription<StorySummaryUsage>? _summaryUsage;
 
   List<ConversationMessage> get messages => List.unmodifiable(_messages);
 
@@ -84,7 +94,9 @@ class ConversationController extends ChangeNotifier {
   /// What the model requests made since this controller was created have
   /// cost. A request is counted when its provider reports it, even when the
   /// turn then fails: it was paid for. A request still running when the turn
-  /// is cancelled is not reported, so it is left out.
+  /// is cancelled is not reported, so it is left out. The story summary
+  /// requests (#475) made for this campaign while the screen is open are
+  /// counted too, as each reports its usage.
   SessionCost get sessionCost => _sessionCost;
 
   /// The prompt the latest story turn of this session sent, or null before
@@ -424,6 +436,7 @@ class ConversationController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_subscription?.cancel());
+    unawaited(_summaryUsage?.cancel());
     super.dispose();
   }
 }

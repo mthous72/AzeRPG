@@ -65,6 +65,9 @@ class MemoryDatabase implements LocalDatabaseApi {
           (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence);
     }
     tables['recaps']?.remove(campaignId);
+    // A summary that covers removed turns is dropped; an earlier one is kept.
+    tables[EngineTables.storySummaries]?.removeWhere((_, row) =>
+        inCampaign(row) && (row['through_sequence'] as int) > sequence);
     final turnIds = {
       for (final row in (tables['turns'] ?? const {}).values)
         if (inCampaign(row)) row['id'],

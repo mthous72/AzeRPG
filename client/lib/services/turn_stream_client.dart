@@ -22,6 +22,7 @@ export 'turns/turn_provider.dart'
         TurnPromptSent,
         TurnRecord,
         TurnStateOutcome,
+        StorySummaryUsage,
         TurnStreamException,
         TurnUsage;
 export 'network_timeouts.dart' show NetworkTimeouts;
@@ -60,6 +61,7 @@ class TurnStreamClient {
                           : LocalSettingsRepository(localDatabase),
                     ),
                 narrativeChecks: narrativeChecks,
+                logger: logger,
               ),
             ProviderMode.offline => OfflineTurnProvider(
                 store:
@@ -219,6 +221,13 @@ class TurnStreamClient {
       );
     }
   }
+
+  /// What each story summary request (#475) used, for the session cost.
+  /// Only direct mode makes them.
+  Stream<StorySummaryUsage> get storySummaryUsage => switch (_provider) {
+        final DirectTurnProvider direct => direct.storySummaryUsage,
+        _ => const Stream.empty(),
+      };
 
   Future<List<TurnRecord>> loadTurns(String campaignId) =>
       _provider.loadTurns(campaignId);

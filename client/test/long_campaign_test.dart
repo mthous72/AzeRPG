@@ -11,6 +11,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:azerpg_client/engine/engine.dart' show readStorySummary;
+import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -40,7 +42,8 @@ String _stored(MemoryDatabase database) => [
 /// The prompt's sizes and where each probe is in it, as the baseline
 /// records them.
 Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt,
-        {required Map<String, Object?> recall}) =>
+        {required Map<String, Object?> recall,
+        required List<SummaryRequest> storySummaries}) =>
     {
       'next_action': campaign.nextAction,
       'total_tokens': prompt.tokens,
@@ -59,6 +62,10 @@ Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt,
         for (final probe in campaign.probes) probe.id: _where(prompt, probe),
       },
       'recall': recall,
+      // The scripted story summary requests (#475) and their size.
+      'story_summaries': [
+        for (final request in storySummaries) request.toJson(),
+      ],
     };
 
 /// The first message and layer of [prompt] that holds [probe]'s needle.
@@ -92,14 +99,28 @@ Future<Map<String, Object?>> _recall(LongCampaign campaign) async {
   for (final question in campaign.recall) {
     final prompt = LastPrompt.of(await campaign
         .nextPrompt(await _played(campaign), action: question.question));
+    final storySoFar = _storySoFar(prompt);
     recall[question.probe] = {
       'question': question.question,
       ..._where(prompt, probeById[question.probe]!),
       'total_tokens': prompt.tokens,
+      // A paraphrase, such as a story summary's (#475), cannot match a
+      // needle; its keywords show what reached the prompt.
+      'story_so_far_keywords': [
+        for (final keyword in question.keywords)
+          if (_hasWord(storySoFar, keyword)) keyword,
+      ],
     };
   }
   return recall;
 }
+
+/// The text of [prompt]'s `Story so far` layer, or "" when it has none.
+String _storySoFar(LastPrompt prompt) => [
+      for (final message in prompt.messages)
+        for (final layer in message.layers)
+          if (layer.name == 'Story so far') layer.content,
+    ].join('\n');
 
 /// Whether [word] is in [text] as a whole word, ignoring case.
 bool _hasWord(String text, String word) =>
@@ -141,6 +162,22 @@ void main() {
     }
   });
 
+  test('the story summary through turn 29 opens the story so far', () async {
+    final database = await played();
+
+    expect([for (final r in campaign.summaryRequests(database)) r.throughTurn],
+        [9, 19, 29]);
+    final stored = await EngineStateStore(database).storySummary(campaign.id);
+    expect(stored?.throughSequence, 30);
+    expect(stored?.throughTurnId, campaign.turnId(29));
+    final prompt = LastPrompt.of(await campaign.nextPrompt(database));
+    final storySoFar = _storySoFar(prompt);
+    expect(storySoFar, startsWith(stored!.summary));
+    // The scripted reply in a code fence is read without it.
+    expect(
+        readStorySummary(campaign.storySummaries[19]!), isNot(contains('```')));
+  });
+
   test('the next prompt is deterministic', () async {
     final first = await campaign.nextPrompt(await played());
     final second = await campaign.nextPrompt(await played());
@@ -168,7 +205,9 @@ void main() {
   test('the next prompt matches the baseline', () async {
     final database = await played();
     final prompt = LastPrompt.of(await campaign.nextPrompt(database));
-    final actual = _summary(campaign, prompt, recall: await _recall(campaign));
+    final actual = _summary(campaign, prompt,
+        recall: await _recall(campaign),
+        storySummaries: campaign.summaryRequests(database));
 
     if (Platform.environment['UPDATE_LONG_CAMPAIGN']?.isNotEmpty ?? false) {
       await _file('baseline.json').writeAsString(

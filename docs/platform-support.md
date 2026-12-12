@@ -49,6 +49,14 @@ scene and beat are where the campaign is in its approved outline (see
 [Outlines on the device](#outlines-on-the-device)); a campaign with no approved outline has no
 scene layer.
 
+Older turns reach the prompt through a story summary (#475) in direct mode: after a turn is
+saved, once 10 or more turns older than the latest 8 are not covered by one, the story model is
+asked in the background for a summary of them, extending the one before. It never delays the
+turn, its cost is counted in the session cost, and a failure is not shown: it is asked for again
+after the next turn. The next prompt's story so far starts with it. The summary is kept on the
+device, travels in campaign exports, and is dropped by a restore to before the last turn it
+covers. Offline turns make no summary and are otherwise unchanged.
+
 The model replies with narration and NPC state proposals. Only the narration is streamed to the
 player. When the reply ends, the engine validates the proposals and applies them to the primary
 NPC's state, and the turn, its snapshot, the recap and the new state are saved in one

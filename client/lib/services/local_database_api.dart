@@ -71,7 +71,7 @@ class LocalChanges {
 }
 
 /// The tables that hold a campaign's engine state (schema v4, v5 for
-/// [campaignFacts] and v6 for [locations]). Each has the
+/// [campaignFacts], v6 for [locations] and v7 for [storySummaries]). Each has the
 /// `id`, `campaign_id`, `payload` and `updated_at` columns of `turns`.
 abstract final class EngineTables {
   /// One row per outline version: `{id, campaign_id, version, outline}`.
@@ -93,6 +93,12 @@ abstract final class EngineTables {
   /// One row per place: `{id, campaign_id, location}` (see [LocationRows]).
   static const locations = 'locations';
 
+  /// One row per campaign: `{id, campaign_id, summary, through_sequence,
+  /// through_turn_id}`; `id` is `<campaign>:story-summary` (#475). The
+  /// summary covers the turns up to the one at `through_sequence`, whose
+  /// ID is `through_turn_id`.
+  static const storySummaries = 'story_summaries';
+
   static const all = [
     outlines,
     npcStates,
@@ -100,6 +106,7 @@ abstract final class EngineTables {
     journalEntries,
     campaignFacts,
     locations,
+    storySummaries,
   ];
 }
 

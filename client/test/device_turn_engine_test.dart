@@ -304,6 +304,35 @@ void main() {
       expect(sent.last, 'Player action: open the gate');
     });
 
+    test('a stored story summary comes first in the story so far (#475)',
+        () async {
+      final provider =
+          direct(['The quay is empty.', 'The gate opens.', 'Rain.']);
+      await play(provider, 'look around');
+      final first = table('turns').values.single;
+      Future<void> summarize(String turnId) =>
+          database.applyChanges(LocalChanges(rows: [
+            EngineStateStore.storySummaryRow(
+                campaignId,
+                StoredStorySummary(
+                    summary: 'Ari reached the quay.',
+                    throughSequence: 1,
+                    throughTurnId: turnId)),
+          ]));
+
+      // A summary whose turn is gone is not used.
+      await summarize('gone');
+      await play(provider, 'open the gate');
+      expect(contents()[2], startsWith('[Recent turns]'));
+
+      await summarize(first['id'] as String);
+      await play(provider, 'walk in');
+      expect(
+          contents()[2],
+          startsWith(
+              '[Story so far]\nAri reached the quay.\n\n[Recent turns]'));
+    });
+
     OutlineDraft draft() =>
         const DeterministicOutlineProvider().build(OutlineRequest.validate({
           'mode': 'guided',

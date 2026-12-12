@@ -78,7 +78,8 @@ Future<void> seedCampaign(LocalDatabaseApi db, String id,
 /// outline versions, state for its NPC that names its first turn, hit
 /// points for its player character, a journal entry for each turn and two
 /// campaign facts that name the NPC, the player character and the first
-/// turn. The snapshot of the last turn keeps the state.
+/// turn, and a story summary through the last turn (#475). The snapshot of
+/// the last turn keeps the state.
 Future<void> seedEngineState(LocalDatabaseApi db, String id,
     {int turns = 2,
     String prefix = 't',
@@ -175,6 +176,14 @@ Future<void> seedEngineState(LocalDatabaseApi db, String id,
     }));
   }
   if (turns == 0) return;
+  await db.applyChanges(LocalChanges(rows: [
+    EngineStateStore.storySummaryRow(
+        id,
+        StoredStorySummary(
+            summary: 'Mara followed the lights for $turns turns.',
+            throughSequence: turns,
+            throughTurnId: '$id-$prefix$turns')),
+  ]));
   final snapshotId = 'snapshot-$id-$prefix$turns';
   await db.put('snapshots', snapshotId, {
     'id': snapshotId,
@@ -204,6 +213,14 @@ Future<Map<String, dynamic>> engineStateOf(LocalDatabaseApi db, String id,
     'mechanical': (await store.mechanicalState(id, pc))?.json,
     'journal': [for (final e in await store.journal(id)) e.json],
     'facts': [for (final f in await store.campaignFacts(id)) f.toJson()],
+    'summary': switch (await store.storySummary(id)) {
+      final summary? => {
+          'summary': summary.summary,
+          'through_sequence': summary.throughSequence,
+          'through_turn_id': summary.throughTurnId,
+        },
+      null => null,
+    },
   };
 }
 
@@ -293,8 +310,8 @@ void main() {
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
-      expect(document['format_version'], 5);
-      expect(document['database_schema'], 6);
+      expect(document['format_version'], 6);
+      expect(document['database_schema'], 7);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
           document['checksum'], CampaignBundle.checksumOf(document['content']));
@@ -636,8 +653,16 @@ void main() {
         'locations',
         'mechanical_states',
         'npc_states',
-        'outlines'
+        'outlines',
+        'story_summaries',
       ]);
+      expect((state['story_summaries'] as List).single, {
+        'id': 'c1:story-summary',
+        'campaign_id': 'c1',
+        'summary': 'Mara followed the lights for 2 turns.',
+        'through_sequence': 2,
+        'through_turn_id': 'c1-t2',
+      });
       expect([for (final row in state['locations']) row['location']['name']],
           ['The Causeway', 'Ferry Landing']);
       expect([for (final row in state['campaign_facts']) row['kind']],
@@ -663,6 +688,7 @@ void main() {
         'journal_entries': <Object>[],
         'campaign_facts': <Object>[],
         'locations': <Object>[],
+        'story_summaries': <Object>[],
       });
     });
 
@@ -739,6 +765,13 @@ void main() {
           ['The Causeway', 'Ferry Landing']);
       expect(places.first.sourceTurnId, turnIds[0]);
       expect(places.last.links.single.to, places.first.id);
+      expect(state['summary'], {
+        'summary': 'Mara followed the lights for 2 turns.',
+        'through_sequence': 2,
+        'through_turn_id': turnIds.last,
+      });
+      expect(desktop.tables[EngineTables.storySummaries],
+          contains(EngineStateStore.storySummaryId(id)));
 
       // The device's campaign and its rows are untouched.
       final original = jsonDecode(before) as Map<String, dynamic>;
@@ -786,6 +819,23 @@ void main() {
       expect(await desktop.listCampaignItems('turns', 'c1'), hasLength(2));
     });
 
+    test('merge keeps the device\'s summary when the file has none', () async {
+      await seedCampaign(desktop, 'c1', turns: 1);
+      await seedEngineState(desktop, 'c1', turns: 1);
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+      (campaign['engine_state'] as Map)['story_summaries'] = <Object>[];
+
+      await importTo(desktop, fileWith(content, version: 6),
+          choices: {'c1': ImportChoice.merge});
+
+      expect((await stateOf(desktop, 'c1'))['summary'], {
+        'summary': 'Mara followed the lights for 1 turns.',
+        'through_sequence': 1,
+        'through_turn_id': 'c1-t1',
+      });
+    });
+
     test('merge keeps the device\'s state when it adds no turns', () async {
       await seedCampaign(desktop, 'c1');
       await seedEngineState(desktop, 'c1', goal: 'Stay on the device');
@@ -816,6 +866,19 @@ void main() {
       await desktop.restoreCampaignTo('c1', 2);
       expect(await desktop.listCampaignItems(EngineTables.campaignFacts, 'c1'),
           isEmpty);
+    });
+
+    test('a format 5 export imports with no story summary', () async {
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+      (campaign['engine_state'] as Map).remove('story_summaries');
+
+      await importTo(desktop, fileWith(content, version: 5));
+
+      expect(desktop.tables[EngineTables.storySummaries], isNull);
+      expect((await stateOf(desktop, 'c1'))['npc'],
+          (await stateOf(phone, 'c1'))['npc']);
+      expect((await stateOf(desktop, 'c1'))['summary'], isNull);
     });
 
     test('a format 1 export imports with no engine state', () async {
@@ -942,6 +1005,35 @@ void main() {
               (state) => state['locations'][1]['location']['links'][0]['to'] =
                   _uuid(999),
               'places that do not fit together'));
+      test(
+          'a story summary of a later turn',
+          () => expectRefused(
+              (state) => state['story_summaries'][0]['through_sequence'] = 3,
+              'a story summary that does not match its turns'));
+      test(
+          'a story summary of another turn',
+          () => expectRefused(
+              (state) =>
+                  state['story_summaries'][0]['through_turn_id'] = 'c1-t1',
+              'a story summary that does not match its turns'));
+      test(
+          'an empty story summary',
+          () => expectRefused(
+              (state) => state['story_summaries'][0]['summary'] = ' ',
+              'a story summary that does not match its turns'));
+      test(
+          'a story summary under another ID',
+          () => expectRefused(
+              (state) => state['story_summaries'][0]['id'] = 'c1:summary',
+              'a story summary that does not match its turns'));
+      test(
+          'two story summaries',
+          () => expectRefused(
+              (state) => (state['story_summaries'] as List).add({
+                    ...state['story_summaries'][0] as Map,
+                    'id': 'c1:story-summary-2',
+                  }),
+              'more than one story summary'));
       test(
           'two places with one name',
           () => expectRefused(

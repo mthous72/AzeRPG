@@ -52,6 +52,7 @@ export 'src/srd_rules.dart';
 export 'src/stall.dart';
 export 'src/story_details.dart';
 export 'src/story_map.dart';
+export 'src/story_summary.dart';
 export 'src/timestamp.dart';
 export 'src/turn_history.dart';
 export 'src/turn_mechanics.dart';
