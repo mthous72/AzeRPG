@@ -6,10 +6,17 @@
 /// The backend keeps these only inside the primary NPC's state, and has no
 /// counterpart to this (ADR-009: new engine features are built here), so
 /// this has no parity fixtures.
+///
+/// The turn prompt lists up to [maxFactsInPrompt] facts of each kind: first
+/// those that refer to a name in play ([NamesInPlay], #472), then the most
+/// recently changed of the rest, printed oldest first.
 library;
+
+import 'dart:math';
 
 import 'errors.dart';
 import 'models.dart';
+import 'names_in_play.dart';
 import 'py_text.dart';
 import 'schema.dart';
 
@@ -32,7 +39,8 @@ const factProposalTypes = {
 /// The most fact proposals one turn may apply. The rest are left out.
 const maxFactsPerTurn = 5;
 
-/// The most facts of each kind the prompt lists: the latest ones.
+/// The most facts of each kind the prompt lists: those referring to a name
+/// in play first, then the latest ones.
 const maxFactsInPrompt = 8;
 
 /// The longest text an outcome summary quotes from a fact.
@@ -384,12 +392,19 @@ String? _describe(CampaignFact fact, Map<String, String> names, int length,
   return null;
 }
 
-/// The campaign facts the player may know, for the turn prompt: the latest
+/// The campaign facts the player may know, for the turn prompt: up to
 /// [maxFactsInPrompt] of each kind, oldest first, or '' when there are
-/// none. Characters are named from [names]; a fact naming a character that
-/// is gone is left out. Each fact's text is cut to [_promptLength]
-/// characters.
-String knownFactsText(List<CampaignFact> facts, Map<String, String> names) {
+/// none. Facts that refer to something [inPlay] (a character in play by ID,
+/// or a name in play in their text) are kept first, the most recently
+/// changed of them; the room left goes to the most recently changed of the
+/// rest. With nothing in play, these are simply the latest of each kind.
+/// Characters are named from [names]; a fact naming a character that is
+/// gone is left out. Each fact's text is cut to [_promptLength] characters.
+String knownFactsText(
+  List<CampaignFact> facts,
+  Map<String, String> names, {
+  NamesInPlay inPlay = NamesInPlay.none,
+}) {
   List<String> lines(String kind) {
     final visible = [
       for (final fact in facts)
@@ -401,10 +416,19 @@ String knownFactsText(List<CampaignFact> facts, Map<String, String> names) {
         final byTime = a.$1.changedAt.compareTo(b.$1.changedAt);
         return byTime != 0 ? byTime : a.$1.id.compareTo(b.$1.id);
       });
-    final latest = visible.length > maxFactsInPrompt
-        ? visible.sublist(visible.length - maxFactsInPrompt)
-        : visible;
-    return [for (final (_, line) in latest) '- $line'];
+    final matched = [
+      for (final (fact, _) in visible)
+        if (_inPlay(fact, inPlay)) fact.id,
+    ];
+    final keep = {...matched.skip(max(0, matched.length - maxFactsInPrompt))};
+    for (final (fact, _) in visible.reversed) {
+      if (keep.length >= maxFactsInPrompt) break;
+      keep.add(fact.id);
+    }
+    return [
+      for (final (fact, line) in visible)
+        if (keep.contains(fact.id)) '- $line',
+    ];
   }
 
   return [
@@ -416,6 +440,22 @@ String knownFactsText(List<CampaignFact> facts, Map<String, String> names) {
       if (lines(kind) case final items when items.isNotEmpty)
         [title, ...items].join('\n'),
   ].join('\n');
+}
+
+/// Whether [fact] refers to something [inPlay]: a character in play by ID,
+/// or a name in play in its full (uncut) text.
+bool _inPlay(CampaignFact fact, NamesInPlay inPlay) {
+  if (inPlay.isEmpty) return false;
+  return switch (fact.record) {
+    final Memory memory => inPlay.characterIds.contains(fact.ownerId) ||
+        inPlay.mentionedIn(memory.content),
+    final Relationship relationship =>
+      inPlay.characterIds.contains(relationship.subjectId) ||
+          inPlay.characterIds.contains(relationship.objectId) ||
+          inPlay.mentionedIn(relationship.label),
+    final WorldFact worldFact => inPlay.mentionedIn(worldFact.statement),
+    _ => false,
+  };
 }
 
 /// [text] trimmed and cut to [length] characters.

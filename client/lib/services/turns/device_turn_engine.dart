@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../../engine/engine.dart';
 import '../campaign_settings_randomizer.dart';
@@ -161,6 +162,7 @@ class DeviceTurnEngine {
         final npc = await _character(campaign.primaryNpcId);
         final cast = await _cast(campaign.id, [user, npc]);
         final places = await _placeMap(campaign.id);
+        final history = _history(campaign, existing);
         // The lists start at the current place; with none, at the place
         // changed last.
         final current = latestPlaceId(existing);
@@ -212,7 +214,9 @@ class DeviceTurnEngine {
             ]),
             knownFacts: knownFactsText(
                 await _store.engineState.campaignFacts(campaign.id, env: env),
-                _names([user, npc, for (final other in cast) other.character])),
+                _names([user, npc, for (final other in cast) other.character]),
+                inPlay: _namesInPlay(
+                    opening ? '' : playerInput, history, cast, places)),
             locations: true,
             currentPlace: currentPlaceText(places, current),
             knownPlaces: knownPlacesText(places, focusId: focus),
@@ -234,8 +238,7 @@ class DeviceTurnEngine {
         final prompt = context.turnPrompt(
           opening ? openingAction : playerInput,
           model: model,
-          history: TurnHistory.fromTurns(campaign, _history(campaign, existing),
-              env: env),
+          history: TurnHistory.fromTurns(campaign, history, env: env),
         );
         final messages = prompt.messages;
         final beat = position?.beat;
@@ -1052,6 +1055,35 @@ class DeviceTurnEngine {
       'description': _text(row['description']),
     }, env);
   }
+
+  /// The names in play for a turn's facts (#472): the other NPCs and the
+  /// places the player knows that [action] or the last 2 of [history] name.
+  /// The player character and the primary NPC are not counted: they are
+  /// named nearly every turn. Hidden places are not counted either.
+  static NamesInPlay _namesInPlay(
+          String action,
+          List<Turn> history,
+          List<({CastMember member, Character character})> cast,
+          LocationMap? places) =>
+      NamesInPlay.find(
+        [
+          action,
+          for (final turn in history.skip(max(0, history.length - 2))) ...[
+            turn.playerInput,
+            turn.narration,
+          ],
+        ].join('\n'),
+        [
+          for (final other in cast)
+            PlayName(other.member.name,
+                aliases: other.member.aliases,
+                characterId: other.member.characterId),
+          if (places != null)
+            for (final place in places.locations)
+              if (place.playerVisible)
+                PlayName(place.name, aliases: place.aliases),
+        ],
+      );
 
   /// The stored turns the engine can read, oldest first. The campaign's
   /// opening turn, which has no player input, is read as [openingAction];

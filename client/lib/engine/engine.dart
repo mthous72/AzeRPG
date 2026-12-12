@@ -30,6 +30,7 @@ export 'src/map_layout.dart';
 export 'src/mechanics.dart';
 export 'src/models.dart';
 export 'src/move_proposals.dart';
+export 'src/names_in_play.dart';
 export 'src/narration_style.dart';
 export 'src/npc_state.dart';
 export 'src/outline.dart';
