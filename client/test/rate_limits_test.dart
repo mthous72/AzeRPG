@@ -501,6 +501,15 @@ void main() {
       expect(sent[1].body['model'], 'openai/gpt-4o');
       expect(sent[1].body['messages'], sent[0].body['messages'],
           reason: 'the same prompt, sent again');
+      // Reported once (#471): the resend is the same prompt.
+      final prompts = events.whereType<TurnPromptSent>().toList();
+      expect(prompts, hasLength(1));
+      expect(
+          jsonDecode(jsonEncode([
+            for (final message in prompts.single.prompt.messages)
+              message.toJson(),
+          ])),
+          sent[1].body['messages']);
       final turns = await services.turnStream.loadTurns(_campaignId);
       expect(turns, hasLength(1));
       expect(turns.single.narration, 'The backup speaks.');

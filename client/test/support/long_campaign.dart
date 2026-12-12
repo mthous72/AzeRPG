@@ -1,0 +1,185 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/local_database_api.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/campaign_opening.dart';
+import 'package:azerpg_client/services/turns/device_turn_engine.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+
+/// The long fixture campaign (#471): `fixtures/campaigns/long-campaign/`.
+/// Replays its script through the engine's own save path with a fixed
+/// clock and IDs, so the same script always gives the same campaign and the
+/// same next prompt. No model is called.
+///
+/// Later issues of epic #476 extend the script as data: a lorebook card in
+/// `characters` (#474), scripted summary replies (#475). The turn IDs are
+/// [turnId], and the clock and IDs come from [FixtureEnv].
+class LongCampaign {
+  LongCampaign._(this.script)
+      : id = script['campaign_id'] as String,
+        nextAction = script['next_action'] as String,
+        probes = [
+          for (final probe in script['probes'] as List)
+            Probe.fromJson(probe as Map<String, dynamic>),
+        ];
+
+  /// The fixture's folder, from `client/` where the tests run.
+  static final directory = Directory('../fixtures/campaigns/long-campaign');
+
+  /// Reads `script.json`.
+  static LongCampaign load() => LongCampaign._(
+      jsonDecode(File('${directory.path}/script.json').readAsStringSync())
+          as Map<String, dynamic>);
+
+  /// The script as written.
+  final Map<String, dynamic> script;
+
+  /// The campaign's ID.
+  final String id;
+
+  /// The player's action on the turn after the last scripted one, which
+  /// the next prompt is built for.
+  final String nextAction;
+
+  /// The early items whose place in the next prompt is measured.
+  final List<Probe> probes;
+
+  /// The scripted turns, played as turns 1 to [turns].length.
+  List<Map<String, dynamic>> get turns =>
+      (script['turns'] as List).cast<Map<String, dynamic>>();
+
+  /// The ID of turn [number]; the opening is turn 0.
+  String turnId(int number) => '$id-t${number.toString().padLeft(2, '0')}';
+
+  /// Each database's replay: its engine, with the clock and IDs it used.
+  final _replays = Expando<DeviceTurnEngine>();
+
+  /// Saves the characters and the campaign as written, then plays the
+  /// opening and every scripted turn into [database].
+  ///
+  /// Fails with the turn number when the engine refused any part of a
+  /// reply, so a script change the engine silently drops cannot pass.
+  Future<void> playInto(LocalDatabaseApi database) async {
+    for (final character in script['characters'] as List) {
+      final row = character as Map<String, dynamic>;
+      await database.put('characters', row['id'] as String, row);
+    }
+    final campaignRow = script['campaign'] as Map<String, dynamic>;
+    await database.put('campaigns', id, campaignRow);
+    final store = LocalTurnStore(database, recapLabel: 'Recap');
+    final engine = DeviceTurnEngine(store, env: FixtureEnv());
+    _replays[database] = engine;
+    final opening = (script['opening'] as Map<String, dynamic>)['reply']
+        as Map<String, dynamic>;
+    await _save(engine, store, 0,
+        playerInput: '', reply: opening, opening: OpeningSource.generated);
+    for (final (index, turn) in turns.indexed) {
+      await _save(engine, store, index + 1,
+          playerInput: turn['player_input'] as String,
+          reply: turn['reply'] as Map<String, dynamic>);
+    }
+  }
+
+  Future<void> _save(
+    DeviceTurnEngine engine,
+    LocalTurnStore store,
+    int number, {
+    required String playerInput,
+    required Map<String, dynamic> reply,
+    String? opening,
+  }) async {
+    final trace = TurnTrace('fixture');
+    // Read again before each turn, as a direct turn does.
+    final campaign = await engine.loadCampaign(id, trace);
+    await engine.save(
+      campaign: campaign,
+      existing: await store.listTurns(id),
+      id: turnId(number),
+      playerInput: playerInput,
+      raw: jsonEncode(reply),
+      shown: reply['narration'] as String,
+      trace: trace,
+      opening: opening,
+    );
+    final refused = {
+      'fact proposals rejected': trace.factProposalsRejected,
+      'location proposals rejected': trace.locationProposalsRejected,
+      'location parts dropped': trace.locationPartsDropped,
+      'move proposals rejected': trace.moveProposalsRejected,
+      'beat proposals rejected': trace.beatProposalsRejected,
+    }..removeWhere((_, count) => count == 0);
+    if (refused.isNotEmpty || trace.replyProblem != null) {
+      throw StateError('Turn $number of the long campaign was not taken as '
+          'written: $refused, reply problem ${trace.replyProblem}, '
+          'location: ${trace.locationRejectionReasons ?? ''} '
+          '${trace.locationDropReasons ?? ''}, '
+          'move: ${trace.moveRejectionReasons ?? ''}');
+    }
+  }
+
+  /// The prompt the turn after the script would send, with [nextAction],
+  /// built as a direct turn builds it, from what [playInto] saved in
+  /// [database].
+  Future<DeviceTurnPrompt> nextPrompt(LocalDatabaseApi database) async {
+    final engine = _replays[database];
+    if (engine == null) {
+      throw StateError('Play the long campaign into this database first.');
+    }
+    final store = LocalTurnStore(database, recapLabel: 'Recap');
+    final trace = TurnTrace('fixture');
+    return engine.prompt(
+      campaign: await engine.loadCampaign(id, trace),
+      existing: await store.listTurns(id),
+      playerInput: nextAction,
+      sx5Instructions: Sx5Framework.builtIn.instructions,
+      defaults: const ModelOverrides(
+        model: defaultModel,
+        temperature: defaultTemperature,
+        maxOutputTokens: defaultMaxOutputTokens,
+      ),
+      trace: trace,
+    );
+  }
+}
+
+/// An early item of the long campaign whose place in the next prompt is
+/// measured: found wherever its [needle] is.
+class Probe {
+  Probe.fromJson(Map<String, dynamic> json)
+      : id = json['id'] as String,
+        kind = json['kind'] as String,
+        hidden = json['hidden'] as bool,
+        needle = json['needle'] as String;
+
+  final String id;
+
+  /// What it is: `world_fact`, `memory`, `relationship`, `known_place`,
+  /// `hidden_place` or `event` (narration).
+  final String kind;
+
+  /// Whether the player must never see it.
+  final bool hidden;
+
+  /// A short piece of its stored text, copied exactly.
+  final String needle;
+}
+
+/// A clock that moves on one minute each time it is read, from
+/// 2026-01-01T00:00:00Z, and IDs counted from 1, shaped as UUIDs.
+class FixtureEnv extends EngineEnv {
+  FixtureEnv();
+
+  static final _start = DateTime.utc(2026);
+  var _ids = 0;
+  var _reads = 0;
+
+  @override
+  String newId() =>
+      '00000000-0000-4000-8000-${(++_ids).toString().padLeft(12, '0')}';
+
+  @override
+  String now() => formatTimestamp(_start.add(Duration(minutes: _reads++)));
+}

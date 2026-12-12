@@ -19,6 +19,7 @@ export 'turns/turn_provider.dart'
     show
         TurnEvent,
         TurnNarration,
+        TurnPromptSent,
         TurnRecord,
         TurnStateOutcome,
         TurnStreamException,
@@ -103,7 +104,8 @@ class TurnStreamClient {
   /// Attempts per turn ID in this session, so a retry shows up as one.
   final Map<String, int> _attempts = {};
 
-  /// Streams one turn: its narration and the state outcomes it reports.
+  /// Streams one turn: its narration and the state outcomes it reports, and
+  /// in direct mode the prompt it sent ([TurnPromptSent], never logged).
   ///
   /// Logs one `turn_stream` diagnostic event when the turn ends, however it
   /// ends: completed, failed, timed out, or cancelled because the caller
