@@ -125,7 +125,7 @@ One each time the player changes a campaign's model settings from the play scree
 | `backup_provider` | The backup provider ID for story turns, or empty when none (#448). |
 | `temperature` | The temperature it now uses, with the default filled in. |
 | `max_output_tokens` | The maximum output tokens it now uses, with the default filled in. |
-| `reasoning` | Whether the campaign lets a reasoning model reason as it likes on story turns (#481). `false` by default: OpenRouter is asked for `reasoning: {"effort": "minimal"}`. |
+| `reasoning` | Whether the campaign lets a reasoning model reason as it likes on story turns (#481) and story summaries (#499). `false` by default: OpenRouter is asked for `reasoning: {"effort": "minimal"}`. |
 
 It has no request ID and no campaign ID.
 
@@ -163,6 +163,24 @@ One when the player keeps places from the review. It carries counts only.
 | `turns_unclear` | Turns two unrelated places claimed, left with no place. |
 
 Neither event is kept on the Turn events screen.
+
+## `story_summary`
+
+One for each story summary request (#475), however it ended. In direct mode, after a turn is saved and a summary is due, the provider sends one request apart from the turn; no event is logged when none is due. The event holds no text: neither the summary nor the turns.
+
+| Field | Meaning |
+|---|---|
+| `request_id` | The request's own ID, not the turn's |
+| `operation` | `story_summary` |
+| `model`, `provider` | The campaign's story model and its provider ID (never the backup) |
+| `outcome` | `saved`; `failed` (the request or the save failed); `unreadable` (the reply held no summary, such as a reply in the turn's JSON format); `stale` (the turns changed while it ran, by a restore or a delete, so nothing was saved) |
+| `category` | For `failed`: the provider error's code (as in `turn_stream`), `story_summary_timeout` (over the 2-minute limit), or `client_unexpected` |
+| `http_status` | The provider's HTTP status, when there was one |
+| `turns_summarized`, `through_sequence` | How many turns the request covered anew, and the stored sequence of the last |
+| `failures` | Failed attempts in a row after this one (#500): `0` for `saved`, the count so far for `stale`, and one more for `failed` or `unreadable` |
+| `duration_ms` | How long the request took |
+
+The level is `info` for `saved`, `warning` otherwise. A summary that was not saved is still due, and is sent again after 1, 2, 4, then at most 8 turns while it keeps failing (#500); a turn that waits logs no event. Events with a rising `failures` mean the model or provider keeps failing it. The player is never shown the failure.
 
 ## `outline_generated`
 
@@ -278,7 +296,7 @@ The app keeps a report of each uncaught error on the device (`client/lib/service
 
 ## Turn events on the device
 
-A release build has no service to receive `dart:developer`'s log, so the app also keeps the latest `turn_stream`, `campaign_model_changed` and `outline_generated` events on the device (#310, #334, #408, `client/lib/services/crash/turn_events.dart`).
+A release build has no service to receive `dart:developer`'s log, so the app also keeps the latest `turn_stream`, `campaign_model_changed`, `outline_generated` and `story_summary` events on the device (#310, #334, #408, #475, `client/lib/services/crash/turn_events.dart`).
 
 - Each is the record the logger writes, already redacted, with the time it was kept added. No other event or message is kept.
 - The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.

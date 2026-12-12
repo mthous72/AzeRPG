@@ -29,16 +29,17 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
           "mechanical_states": [ { "id": "<campaign>:<character>", "campaign_id": "...", "character_id": "...", "state": { } } ],
           "journal_entries": [ { "id": "...", "campaign_id": "...", "turn_id": "...", "title": "...", "summary": "..." } ],
           "campaign_facts": [ { "id": "<campaign>:<fact>", "campaign_id": "...", "kind": "memory", "owner_id": "...", "record": { } } ],
-          "locations": [ { "id": "<campaign>:<location>", "campaign_id": "...", "location": { } } ]
+          "locations": [ { "id": "<campaign>:<location>", "campaign_id": "...", "location": { } } ],
+          "story_summaries": [ { "id": "<campaign>:story-summary", "campaign_id": "...", "summary": "...", "through_sequence": 30, "through_turn_id": "..." } ]
         }
       }
     ],
     "settings": { "default_campaign_prompt_settings_v2": { }, "custom_inference_providers": { "providers": [ { "id": "custom-ollama", "name": "Ollama", "base_url": "http://localhost:11434/v1", "needs_key": false, "models": [ "llama3.2" ] } ] } }
   },
-  "database_schema": 6,
+  "database_schema": 7,
   "exported_at": "2026-12-09T12:00:00.000Z",
   "format": "azerpg-campaign-bundle",
-  "format_version": 5
+  "format_version": 6
 }
 ```
 
@@ -56,7 +57,9 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
 - **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,
   oldest first; each NPC's state and each character's mechanical state, sorted by ID; and the
   journal, oldest entry first; and (format 3) the campaign's memories, relationships and world
-  facts, sorted by ID. A campaign with no engine state has five empty lists. Each
+  facts, sorted by ID, with (format 7) each fact's pin state (#487) and (format 8) a lore fact's
+  `lore` (#474); (format 5) its places; and
+  (format 6) its story summary (#475), at most one row. A campaign with no engine state has empty lists. Each
   snapshot's `state` is the engine state it kept
   ([data-model.md](data-model.md#the-device-database)).
 - **`settings`** holds the default campaign settings and, when the device has any, the player's
@@ -91,7 +94,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 5. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 8. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
@@ -102,6 +105,18 @@ step in `CampaignBundle.upgrade` for each format change.
 | 3 | Adds `campaign_facts` to each campaign's `engine_state`. |
 | 4 | Adds each campaign's other NPCs: `additional_npc_ids` and their characters. |
 | 5 | Adds `locations` to each campaign's `engine_state`: every place, whatever its source. |
+| 6 | Adds `story_summaries` to each campaign's `engine_state`: its story summary, if any. |
+| 7 | Adds pin state to campaign fact rows: `pinned` and `pinned_at`, `player_unpinned` (#487). |
+| 8 | Adds `lore` to world fact rows copied from a lorebook entry: `source`, `entry`, `keys`, `character_id` (#474). |
+
+A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
+places copied from them into a campaign travel in its `engine_state.locations`, so no format
+change was needed. Its lore entries (#474) travel in the same review; the lore facts copied from
+them do need format 8, because a build that writes format 7 would import a fact row and drop its
+`lore`. A format 7 or older file has no lore: its world facts import as story facts and nothing is
+added. A fact row's `lore` must be readable (`CampaignFact.read`), or the file is refused with
+`has campaign facts that cannot be read.` A new copy gives `lore.character_id` the copied
+character's new ID with the other IDs.
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a
@@ -115,6 +130,15 @@ A format 4 file imports with no places, as it had none, and a build that writes 
 a format 5 file, so places are never dropped without a word. Each place must be one the engine
 reads, stored under its own ID, and a campaign's places must fit together (ADR-011): a parent or
 route to a place the file does not have is refused.
+A format 5 file imports with no story summary, as it had none; the next due turn writes one. A
+story summary row must belong to the campaign, have the ID `<campaign>:story-summary` and a
+summary that is not empty, and name a turn the file has: `through_sequence` from 1 to the number of
+turns, and `through_turn_id` that turn's ID. A file with more than one is refused. A new copy
+renames the row and its turn ID with the rest; a merge that adds turns takes the file's summary,
+and keeps the device's when the file has none. The failed summary attempts a device keeps (#500,
+`failures` and `last_attempt_sequence`) are not exported: the row carries the summary only, and a
+campaign with failed attempts but no summary exports none. An imported campaign starts with no
+failed attempts.
 A campaign's `play_style`, when present, must be `rules` or `narrative`; one with none is played
 with rules. It was added without a new format version: a build from before play styles imports a
 Narrative campaign and plays it with rules, and loses nothing it stores.

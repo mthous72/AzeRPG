@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../characters/character_card.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
+import 'lorebook_reader.dart';
 import 'png_card_reader.dart';
 
 /// Parses character cards on-device into the preview shape
@@ -152,6 +153,8 @@ class LocalCardParser {
         }
       }
     }
+    diagnostics
+        .addAll(lorebookDiagnostics(lorebookOf({'extensions': extensions})));
     return _card(
       character: {
         'name': name,
@@ -172,13 +175,15 @@ class LocalCardParser {
   }
 
   /// Reads a card written as `#` heading sections: name, role, description,
-  /// lists and stats. Sections it does not know are kept under
-  /// `extensions.markdown_sections`.
+  /// lists and stats. A `Locations` or `Places` section is kept as written
+  /// under `extensions.markdown_locations` (#356). Sections it does not know
+  /// are kept under `extensions.markdown_sections`.
   Map<String, dynamic> parseMarkdown(String content,
       {required String sourceName}) {
     final values = <String, String>{};
     final lists = <String, List<String>>{};
     final unknown = <String, String>{};
+    String? locations;
     final diagnostics = <Map<String, dynamic>>[];
 
     void assign(String key, String value, String heading) {
@@ -208,6 +213,9 @@ class LocalCardParser {
               'languages'
             }.contains(key):
           lists[key] = _items(body);
+        case 'locations' || 'places':
+          // Read as places by the lorebook reader (#356).
+          locations = locations == null ? body : '$locations\n\n$body';
         case 'stats' || 'abilities' || 'ability scores' || 'mechanics':
           for (final MapEntry(:key, :value) in _statFields(body).entries) {
             assign(key, value, heading);
@@ -226,6 +234,13 @@ class LocalCardParser {
     final name = _name(values['name'] ?? '', diagnostics);
     final role = _role(values['role'] ?? '', diagnostics);
     final mechanical = _markdownMechanical(values, diagnostics);
+    final extensions = <String, dynamic>{
+      if (unknown.isNotEmpty) 'markdown_sections': unknown,
+      if (locations != null && locations.isNotEmpty)
+        'markdown_locations': locations,
+    };
+    diagnostics
+        .addAll(lorebookDiagnostics(lorebookOf({'extensions': extensions})));
     return _card(
       character: {
         'name': name,
@@ -235,9 +250,7 @@ class LocalCardParser {
         'goals': lists['goals'] ?? <String>[],
         'personality': lists['personality'] ?? <String>[],
         if (mechanical != null) 'mechanical': mechanical,
-        'extensions': <String, dynamic>{
-          if (unknown.isNotEmpty) 'markdown_sections': unknown,
-        },
+        'extensions': extensions,
       },
       sourceName: sourceName,
       sourceFormat: 'markdown',

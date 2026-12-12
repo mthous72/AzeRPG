@@ -73,7 +73,7 @@ void main() {
   final parser = LocalCardParser();
 
   test('the fixtures are found', () {
-    expect(cards.length, greaterThanOrEqualTo(18));
+    expect(cards.length, greaterThanOrEqualTo(20));
   });
 
   for (final card in cards) {

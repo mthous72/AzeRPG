@@ -1,5 +1,10 @@
 import '../../engine/engine.dart'
-    show TurnReply, knownTurnProposalTypes, locationProposal, moveProposal;
+    show
+        TurnPrompt,
+        TurnReply,
+        knownTurnProposalTypes,
+        locationProposal,
+        moveProposal;
 import 'current_scene.dart';
 import 'turn_record.dart';
 
@@ -7,7 +12,8 @@ export 'current_scene.dart';
 export 'turn_record.dart';
 
 /// What a turn stream sends: narration text, a summary of the state
-/// changes the turn made, or what a request to the model used.
+/// changes the turn made, what a request to the model used, or the prompt a
+/// turn sent.
 sealed class TurnEvent {
   const TurnEvent();
 
@@ -82,6 +88,34 @@ final class TurnUsage extends TurnEvent {
   @override
   String toString() =>
       'TurnUsage($model, $promptTokens + $completionTokens tokens, \$$cost)';
+}
+
+/// What a story summary request (#475) of campaign [campaignId] used. It
+/// runs after a turn, apart from the turn's stream, so it is reported on
+/// its own stream (`DirectTurnProvider.storySummaryUsage`).
+final class StorySummaryUsage {
+  const StorySummaryUsage(this.campaignId, this.usage);
+
+  final String campaignId;
+  final TurnUsage usage;
+
+  @override
+  String toString() => 'StorySummaryUsage($campaignId, $usage)';
+}
+
+/// The prompt a story turn is about to send to the model (#471): once a
+/// turn, before its first request. Not shown in the story. It can name
+/// hidden places, so it is held in memory only (see `LastPrompt`).
+final class TurnPromptSent extends TurnEvent {
+  const TurnPromptSent(this.prompt);
+
+  final TurnPrompt prompt;
+
+  // Identity equality: prompts are not compared.
+
+  @override
+  String toString() =>
+      'TurnPromptSent(${prompt.messages.length} messages)'; // never the text
 }
 
 class TurnStreamException implements Exception {

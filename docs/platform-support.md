@@ -49,6 +49,28 @@ scene and beat are where the campaign is in its approved outline (see
 [Outlines on the device](#outlines-on-the-device)); a campaign with no approved outline has no
 scene layer.
 
+Older turns reach the prompt through a story summary (#475) in direct mode: after a turn is
+saved, once 10 or more turns older than the latest 8 are not covered by one, the story model is
+asked in the background for a summary of them, extending the one before. It never delays the
+turn, its cost is counted in the session cost, and a failure is not shown: it is asked for again
+after the next turn, then, while it keeps failing, after 2, 4 and at most 8 turns (#500); a saved
+summary resets the wait, which is kept with the summary across restarts and restores. It uses the campaign's reasoning setting as story turns do (#481, #499): on
+OpenRouter a model that reasons first is asked to reason as little as it can, unless the campaign
+lets it reason as it likes. A summary cut off at the output limit is not saved.
+The next prompt's story so far starts with it. The summary is kept on the
+device, travels in campaign exports, and is dropped by a restore to before the last turn it
+covers. Offline turns make no summary and are otherwise unchanged.
+
+Pinned facts (#487) are sent in every direct prompt. The model pins a memory, relationship or
+world fact by proposing it with `"pinned": true`, and a memory proposed with an importance of 0.9
+or more is pinned too; the player pins and unpins facts on the
+[NPC state screen](#npc-state-on-the-device). The prompt sends the 6 most recently pinned, ahead
+of the other facts and outside their limit of 8 a kind. Visible ones are listed under
+`Pinned facts:` in the scene context; hidden ones only in the engine's protected instructions.
+Pins are kept on the device, in snapshots and in campaign exports. A memory saved with an
+importance of 0.9 or more before pins existed is pinned when the database is upgraded; a campaign
+imported from an older export has nothing pinned.
+
 The model replies with narration and NPC state proposals. Only the narration is streamed to the
 player. When the reply ends, the engine validates the proposals and applies them to the primary
 NPC's state, and the turn, its snapshot, the recap and the new state are saved in one
@@ -97,8 +119,14 @@ The player sees each fact they may know, in plain words, with the turn's outcome
 `Edrin remembers: <memory>`, `Edrin toward Ari: friendly (<label>)` (hostile, wary, neutral,
 friendly or close, from the value) and `New fact: <statement>`. A fact whose visibility is
 `director`, and a world fact whose status is `private`, is never mentioned. Later prompts list
-the facts the player may know at the end of the scene context: the latest eight memories, eight
-relationships and eight world facts, each cut to 300 characters. The retired backend's prompt,
+the facts the player may know at the end of the scene context: up to eight memories, eight
+relationships and eight world facts. First come those that refer to another NPC or a known place
+named in the player's action or the last two turns (by name or alias, as whole words, ignoring
+case and punctuation; not the player character or the primary NPC), then those that referred to
+one named in the action or the two turns before it on any of the last three turns, so a name
+keeps its facts in the list for about five turns after it was last said; then the most recently
+changed. They are listed oldest first, each cut to 300 characters. Nothing is stored for this:
+it is worked out again from the saved turns each time. The retired backend's prompt,
 which the engine fixtures hold, has neither the request for facts nor the list.
 
 A direct turn can also propose places (`client/lib/engine/src/location_proposals.dart`). The
@@ -423,19 +451,43 @@ relationship records and world facts hidden from the player. Director mode shows
 - It is a setting of each campaign on this device, off by default
   (`client/lib/services/settings/director_mode_store.dart`). It is kept in the local database's
   settings under `director_mode:<campaign id>`, so it survives a restart.
-- The outline review screen, the NPC state screen and the journal screen each have a
-  **Director mode** switch, which says what it reveals and that these are spoilers. The switch
-  on any of them sets the same setting.
+- The outline review screen, the NPC state screen, the journal screen and the play screen's
+  [Last prompt](#last-prompt) view each have a **Director mode** switch, which says what it
+  reveals and that these are spoilers. The switch on any of them sets the same setting.
 - With it on, the outline screen also shows the director notes of each scene and beat and of
   their possible outcomes, and the NPC state screen also shows the private notes and the hidden
   relationships, memories and world facts, and the journal also shows the director notes of
-  each entry's scene and beat. Every such text is marked `Director only:`.
+  each entry's scene and beat. Every such text is marked `Director only:`. The Last prompt view
+  shows the prompt the latest story turn sent, under one `Director only:` note.
 - With it off, both screens show what they did before, and the NPC state view holds no
-  director-only text at all.
-- It changes only what these screens show. A turn's prompt is the same either way: what the
-  model is given as public never includes the director-only layer.
+  director-only text at all. The Last prompt view shows only the switch.
+- It changes only what these screens, the play screen's Last prompt view included, show. A
+  turn's prompt is the same either way: what the model is given as public never includes the
+  director-only layer.
 - It is not part of the campaign. An exported bundle does not carry it, so an imported
   campaign starts with director mode off.
+
+### Last prompt
+
+With Advanced features on, a campaign played in direct mode has a **Last prompt** action on the
+play screen (#471): an icon on a wide window, under More on a narrow one. It stays enabled while
+a turn plays. It opens a page with the prompt the latest story turn of this play session sent to
+the model.
+
+- With the campaign's [director mode](#director-mode) off, the page shows only the director mode
+  switch. The prompt can name hidden places and holds the engine's own layer, so it is a spoiler.
+- With it on, the page shows the total ("About N tokens in M messages") and each message, by
+  number and role, with its layers (`[engine]`, `[scene]`, `[Story so far]`, `[Recent turns]` and
+  so on). Each message and layer has an approximate token count: characters / 4.
+- **Copy prompt** puts the exact prompt text on the clipboard, as `<system>` and `<user>`
+  blocks.
+- The prompt is held only in the play screen's memory. It is never saved, cached, exported,
+  logged or put in a crash report, and it is gone when the play screen closes. A failed or
+  cancelled turn keeps the prompt it sent; only the next story prompt replaces it.
+- It is the narration prompt only: the request that asks whether an action needs a check is
+  not shown. An opening is a story prompt too: a generated one, and a card greeting the model
+  rewrites (#477). A turn replayed from storage and an offline turn send no prompt, so they leave
+  the view as it was. Offline mode has no Last prompt action.
 
 ### Story text size
 
@@ -511,6 +563,12 @@ import your cards and play. On, it is the full app.
   - `This card has no name, so it cannot be used.`
   - `This card has errors that stop it from being used.`
 
+  A card with a lorebook or a `# Locations` section is followed by a short lorebook screen: one
+  dense row per entry, its name and **Place** / **Lore** / **Skip**, places listed first, then
+  lore, then skipped entries, **Show places from the start**, **Skip** and **Keep** (#356, #474).
+  The review then says what was kept, such as `2 places and 4 lore entries from the lorebook.
+  Places are hidden until the story reveals them.`
+
   **Randomize**, **Generate with LLM**, **Suggest fixes**, the sheet builder, the card form and
   the diagnostics, provenance and preserved-data panels are hidden. **Use this character** saves
   the card exactly as the full app does, with its provenance and preserved data; the portrait is
@@ -524,6 +582,96 @@ import your cards and play. On, it is the full app.
   `Another character is already called <name>. Choose a different card.` The card stays in the
   device library. An NPC added to a campaign with no main NPC joins the others; it is never made
   the main NPC. Picking saved NPCs, **Edit** and **Remove** are hidden.
+
+### Places and lore from character cards (#356, #474)
+
+Character cards often describe places. A Chara Card v2 or v3 card, as JSON or embedded in a PNG,
+may carry a lorebook (`data.character_book`); the importer keeps it whole with the character, as
+before, and now also reads its entries. A Markdown card may have a `# Locations` (or `# Places`)
+section, kept as written:
+
+```
+# Locations
+- Ashford Market: A square of stalls under striped awnings. (also: the market, Ashford Square)
+- The Drowned Chapel: Half sunk in the marsh.
+  Bells are heard at low tide.
+- Saltgate Road
+```
+
+Each list item is a place: the text before the first `:` is its name, the rest its description,
+and a trailing `(also: a, b)` gives other names. A line that is not a list item continues the
+previous item's description.
+
+- **Limits.** At most 100 entries are read; later ones are skipped. An entry's name is its
+  `name`, else its `comment`, else its first keyword. At most 8 keywords are kept, as the place's
+  other names; a keyword written as a regular expression (`/…/`) or equal to the name is left
+  out. Names and keywords are cut to 200 characters and content to 2000. Lines starting with `@@`
+  (v3 decorators) are removed. Disabled entries and entries with no name are not reviewed.
+- **Diagnostics.** Skipped entries are one warning, such as
+  `2 lorebook entries were skipped: 1 disabled, 1 without a name.` (field
+  `character.lorebook`), shortened entries another (`3 lorebook entries were shortened to fit.`),
+  and a lorebook that is not an object with entries is `The card's lorebook could not be read.`
+  As with any diagnostic, the card is marked `needs_review`; none of them blocks saving.
+- **The review.** Right after a card with reviewable entries is picked, in the full editor and in
+  the simple-mode character step, the player sets each entry to **Place**, **Lore** or **Skip**
+  in `<name>'s lorebook`. A place goes on the map; lore is what the character knows, which the
+  story gets when its keywords come up, without showing it to the player (#474). **Skip** (the
+  dialog's button) keeps nothing; **Keep** keeps every entry as set. The full editor lists each
+  entry with its keywords, the start of its content and `Always known` for an entry the card marks
+  `constant`; simple mode lists names only, places first, then lore, then skipped entries.
+  Skipped and shortened counts are shown above the list.
+- **Starting choices.** In direct mode one request to the provider and model chosen for
+  character cards (the default campaign settings' choice; from the Campaign NPCs screen, the
+  campaign's) sorts the entries into place, lore or skip: a place is somewhere one could be or
+  travel to, lore anything else the story could use (people, factions, items, events, history,
+  customs), and skip an entry that is not about the story's world, such as instructions to the
+  writer. It sends the character's name and, for each entry, its name, its keywords and the first
+  300 characters of its content. An entry the reply leaves out, or gives an unknown choice, is
+  lore. If the request fails, the screen says `Could not sort the entries. Choose them yourself.`
+  and the offline choices are used. Offline no request is made: every entry starts as lore,
+  except a Markdown card's locations, which start as places.
+- **Show places from the start.** Off by default: each place is hidden from the player until the
+  story reveals it, as places from play are (#346). On, the places are on the player's list and
+  map from the first turn. It does not apply to lore: lore stays hidden either way, except
+  entries the card marks as always known.
+- **Kept with the character.** The chosen places and lore are saved in the character as
+  `extensions.lorebook_review` (`places` and `lore`); choosing them does not mark the card
+  repaired. A review saved before #474 has no `lore`; when it is opened again, its entries that
+  are not places start as lore.
+- **Copied into campaigns.** A new campaign gets the places of its player character, primary NPC
+  and other NPCs, in that order, in the same write as the campaign. An NPC added later from the
+  Campaign NPCs screen brings its places in the same write. Each new place has source `card`, kind
+  other, heard of, no parent or routes. `{{char}}` becomes the owning character's name and
+  `{{user}}` the player character's. A place whose name or other name matches a place the
+  campaign already has, hidden or not, adds only its new other names; the campaign's place keeps
+  its name, description, visibility and source. An other name another place has is left out.
+  Places are never removed from a campaign by a later review.
+- **Lore in campaigns (#474).** The lore entries are copied with the places, in the same write.
+  Each becomes a world fact whose text is `<entry name>: <content>` (macros filled as for places,
+  cut to 2000 characters), status known, with the entry's name, keywords and owning character
+  kept on the fact. It is director-only, so the player does not see it; an entry the card marks
+  `constant` is player-visible and pinned (#487), so it is in every prompt while it is among the
+  6 latest pins. Copying the same character's review again updates its lore facts by entry name
+  (text and keywords; their visibility and pin are kept, and a player's unpin stands). Another
+  character's entry of the same name, or a fact the campaign already states, is left as it is.
+  Setting an entry to Skip or Place later never removes its lore fact.
+- **Lore in the prompt.** A lore fact is in play on a turn when the action or the last two turns
+  name its entry or one of its keywords (whole words, any case), or name a character or place in
+  play that its text mentions (#472), and stays for a few turns after, as other facts do (#473).
+  A visible lore fact then goes in the usual known-facts tiers. A hidden one goes only into the
+  engine's protected instructions, after the hidden pinned facts, under `Lore the player does not
+  know yet, from the characters' cards, about what this turn names.`, one flattened line each, at
+  most 4 a prompt (in play before sticky, newest first); a hidden lore fact that is pinned is sent
+  with the pinned facts instead. Nothing else of a lorebook is used: secondary keys, regular
+  expression keys, order, position, depth, probability, recursion, scan depth and token budget
+  are ignored.
+- **Earlier imports.** The card details have a **Lorebook** section with a places line
+  (`No places chosen yet.` or the places kept, such as `2 places: Ashford Market, The Drowned
+  Chapel (hidden until found)`) and a lore line (`No lore chosen yet.` or such as `4 lore entries:
+  Captain Ilsa Brand, The Tidewardens, Saltgate Road, …`), with **Review lorebook**, which reopens
+  the review with the kept choices and makes no request. From the Campaign NPCs screen, **Edit**,
+  **Review lorebook** and **Save character** copy a changed review into that campaign. Existing
+  campaigns get nothing otherwise.
 
 ### NPC state on the device
 
@@ -541,6 +689,15 @@ and direct mode, and reads the local database each time it opens
   mode shows.
 - It shows the NPC's private notes, an entry whose visibility is `director`, or a world fact
   whose status is `private` only in [director mode](#director-mode).
+- Each campaign fact it lists has a **Pin** / **Unpin** button (#487); a hidden one only in
+  director mode, where it is listed. A pinned fact ends with "· pinned" when every prompt sends
+  it, or "· pinned, not sent (over the limit of 6)" when 6 more recently pinned facts are sent,
+  and a line under the NPC's name counts how many pinned facts are sent. The player's unpin
+  stands: a later turn proposing the fact pinned does not pin it again. Entries of the NPC's own
+  state are not campaign facts and have no button. Known limit: only the facts this screen lists
+  can be pinned by hand, so the player character's and other NPCs' memories, relationships whose
+  subject is not the primary NPC, and every fact of a campaign with no primary NPC cannot be
+  pinned from the app yet.
 - Emotions and relationships are scores from -1.0 to 1.0, shown signed with a bar.
 - An NPC with no recorded state shows a note saying so. Only direct turns change the state: an
   offline turn carries no proposals.

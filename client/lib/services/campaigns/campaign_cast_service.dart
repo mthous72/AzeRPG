@@ -3,10 +3,13 @@ import '../../engine/engine.dart'
 import '../character_generator.dart';
 import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
+import '../characters/lorebook_suggester.dart';
+import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database_api.dart';
+import '../places/card_places_copier.dart';
 import '../turns/device_turn_engine.dart' show DeviceTurnEngine;
 import 'campaign_store.dart';
 
@@ -96,12 +99,21 @@ class CampaignCastService {
       {required this.characters,
       this.generator,
       this.repairer,
+      this.lorebookSuggester,
       CharacterGenerator? Function(String campaignId)? campaignGenerator,
-      CardRepairer? Function(String campaignId)? campaignRepairer})
+      CardRepairer? Function(String campaignId)? campaignRepairer,
+      LorebookSuggester? Function(String campaignId)? campaignLorebookSuggester,
+      DiagnosticLogger logger = const DiagnosticLogger()})
       : _campaignGenerator = campaignGenerator,
-        _campaignRepairer = campaignRepairer;
+        _campaignRepairer = campaignRepairer,
+        _campaignLorebookSuggester = campaignLorebookSuggester,
+        _cardPlaces = CardPlacesCopier(_database, logger: logger);
 
   final LocalDatabaseApi _database;
+
+  /// Copies the places (#356) and lore (#474) kept with an NPC into the
+  /// campaign it joins.
+  final CardPlacesCopier _cardPlaces;
 
   /// Where a new or edited NPC is saved, as the campaign creation screen
   /// saves one.
@@ -114,8 +126,14 @@ class CampaignCastService {
   /// it.
   final CardRepairer? repairer;
 
+  /// Pre-ticks the places in an NPC card's lorebook (#356); null ticks
+  /// none.
+  final LorebookSuggester? lorebookSuggester;
+
   final CharacterGenerator? Function(String campaignId)? _campaignGenerator;
   final CardRepairer? Function(String campaignId)? _campaignRepairer;
+  final LorebookSuggester? Function(String campaignId)?
+      _campaignLorebookSuggester;
 
   /// [generator] for [campaignId]'s NPCs: with the campaign's choice for
   /// character cards (#446) when one is given.
@@ -125,6 +143,10 @@ class CampaignCastService {
   /// [repairer] for [campaignId]'s NPCs, as [generatorFor].
   CardRepairer? repairerFor(String campaignId) =>
       _campaignRepairer?.call(campaignId) ?? repairer;
+
+  /// [lorebookSuggester] for [campaignId]'s NPCs, as [generatorFor].
+  LorebookSuggester? lorebookSuggesterFor(String campaignId) =>
+      _campaignLorebookSuggester?.call(campaignId) ?? lorebookSuggester;
 
   /// The NPCs of [campaignId]. Throws a [CastException] when it is not on
   /// this device.
@@ -177,6 +199,9 @@ class CampaignCastService {
   /// [countMainNpc], as in simple mode (#436), at [maxCampaignNpcs] NPCs
   /// counting the primary NPC. An NPC added to a campaign with no primary
   /// NPC joins the others: it is never made the primary NPC.
+  ///
+  /// The places kept with the NPC (#356) are added to the campaign's in the
+  /// same write.
   Future<void> add(String campaignId, String characterId,
       {bool countMainNpc = false}) async {
     final campaign = await _campaign(campaignId);
@@ -217,10 +242,38 @@ class CampaignCastService {
             'Rename one so the story can tell them apart.');
       }
     }
-    await _database.put('campaigns', campaignId, {
-      ...campaign,
-      additionalNpcIdsKey: [...ids, characterId]
-    });
+    final places = await _cardPlaces.rowsFor(campaignId, [characterId],
+        userName: await _userName(campaign));
+    await _database.applyChanges(LocalChanges(rows: [
+      (
+        table: 'campaigns',
+        id: campaignId,
+        payload: {
+          ...campaign,
+          additionalNpcIdsKey: [...ids, characterId]
+        },
+      ),
+      ...places,
+    ]));
+  }
+
+  /// Adds the places (#356) and lore (#474) kept with [characterId] to
+  /// [campaignId]'s, as after a new review of its lorebook. Places already
+  /// there gain only new aliases; lore already there is updated by entry
+  /// name; none is taken away.
+  Future<void> copyCardLorebook(String campaignId, String characterId) async {
+    final campaign = await _campaign(campaignId);
+    final rows = await _cardPlaces.rowsFor(campaignId, [characterId],
+        userName: await _userName(campaign));
+    if (rows.isEmpty) return;
+    await _database.applyChanges(LocalChanges(rows: rows));
+  }
+
+  /// The name of [campaign]'s player character, or ''.
+  Future<String> _userName(Map<String, dynamic> campaign) async {
+    final id = campaign['user_character_id'];
+    if (id is! String) return '';
+    return jsonText((await _database.get('characters', id))?['name']);
   }
 
   /// Removes [characterId] from [campaignId]'s other NPCs. The character

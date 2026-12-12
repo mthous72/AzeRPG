@@ -14,6 +14,7 @@ import 'custom_providers.dart';
 import 'crash/turn_events.dart';
 import 'diagnostic_logger.dart';
 import 'characters/card_repair.dart';
+import 'characters/lorebook_suggester.dart';
 import 'journal/journal_service.dart';
 import 'local_cache.dart';
 import 'json_coerce.dart';
@@ -194,8 +195,10 @@ class AppServices {
       : OpenRouterModelCatalog(client: openRouterClient, cache: cache);
 
   /// The campaigns, characters and snapshots on this device.
-  late final CampaignStore campaignStore =
-      LocalCampaignStore.fromDatabase(database, settings: settingsRepository);
+  late final CampaignStore campaignStore = LocalCampaignStore.fromDatabase(
+      database,
+      settings: settingsRepository,
+      logger: DiagnosticLogger(sink: turnEvents.sink));
 
   /// Generates and edits campaign outlines.
   late final OutlineService outlineService = OutlineService(
@@ -235,7 +238,14 @@ class AppServices {
               campaignId: campaignId),
       campaignRepairer: (campaignId) => mode == ProviderMode.offline
           ? null
-          : OpenRouterCardRepairer.routed(modelRouter, campaignId: campaignId));
+          : OpenRouterCardRepairer.routed(modelRouter, campaignId: campaignId),
+      lorebookSuggester: lorebookSuggester,
+      campaignLorebookSuggester: (campaignId) => mode == ProviderMode.direct
+          ? ModelLorebookSuggester.routed(modelRouter,
+              campaignId: campaignId,
+              logger: DiagnosticLogger(sink: turnEvents.sink))
+          : null,
+      logger: DiagnosticLogger(sink: turnEvents.sink));
 
   /// Reads each campaign's journal.
   late final JournalService journalService = JournalService(database);
@@ -279,6 +289,13 @@ class AppServices {
   late final CardRepairer? cardRepairer = mode == ProviderMode.offline
       ? null
       : OpenRouterCardRepairer.routed(modelRouter);
+
+  /// Pre-ticks the places in an imported card's lorebook (#356) with the
+  /// model chosen for character cards: direct mode only.
+  late final LorebookSuggester? lorebookSuggester = mode == ProviderMode.direct
+      ? ModelLorebookSuggester.routed(modelRouter,
+          logger: DiagnosticLogger(sink: turnEvents.sink))
+      : null;
 
   /// Closes the HTTP client when these services created it, and releases
   /// [advancedFeatures] and [themeChoice], whose only listeners are the home

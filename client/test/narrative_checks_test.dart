@@ -362,9 +362,12 @@ void main() {
         TurnProvider provider, String input,
         {String turnId = 'turn-1'}) async {
       final trace = TurnTrace('r');
+      // The prompt each turn sends (#471) is checked in
+      // device_turn_engine_test; these lists are what the player sees.
       final events = await provider
           .stream(trace,
               campaignId: campaignId, playerInput: input, turnId: turnId)
+          .where((event) => event is! TurnPromptSent)
           .toList();
       return (events, trace);
     }

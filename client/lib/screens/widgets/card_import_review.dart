@@ -12,6 +12,7 @@ class CardImportReview extends StatelessWidget {
       {required this.name,
       required this.description,
       this.portrait,
+      this.lorebookNote,
       super.key});
 
   final String name;
@@ -20,6 +21,11 @@ class CardImportReview extends StatelessWidget {
   /// The picked PNG file's bytes, or null for a card that is not a PNG. It
   /// is shown for the review only; the card does not keep it.
   final Uint8List? portrait;
+
+  /// What was kept from the card's lorebook (#356, #474), such as "2 places
+  /// and 4 lore entries from the lorebook. Places are hidden until the story
+  /// reveals them.", or null when nothing was kept.
+  final String? lorebookNote;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +57,10 @@ class CardImportReview extends StatelessWidget {
               key: const Key('import-review-description'),
               maxLines: 4,
               overflow: TextOverflow.ellipsis),
+        ],
+        if (lorebookNote case final note?) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          Text(note, key: const Key('import-review-places')),
         ],
       ],
     );

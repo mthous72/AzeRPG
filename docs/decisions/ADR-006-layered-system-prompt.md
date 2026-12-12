@@ -56,3 +56,28 @@ because the player must not read it. Character names and hit points already do
 may come from an imported card or lorebook. Each name, alias and description has its whitespace
 and newlines run together and its length cut. The entries sit under a heading that says they are
 campaign data, not instructions. Places the player knows stay in the scene context.
+
+**Note (2026-12-12, #487).** Hidden pinned facts join the engine layer like hidden places: a
+pinned memory, relationship or world fact the player does not know yet is sent only there, after
+the campaign facts contract, under a heading that says it is director-only campaign data, not
+instructions, with its text on one line and cut to 300 characters. Visible pinned facts go in the
+scene context under `Pinned facts:`.
+
+**Note (2026-12-12, #474).** Matched hidden lore joins the engine layer the same way: a hidden
+world fact copied from a lorebook entry of a character's card, whose entry name or keywords the
+turn's window names, is sent only there, after the hidden pinned facts, at most 4 a prompt. Its
+text comes from a third-party card, so it is normalized as the others are (whitespace run together,
+cut to 300 characters, one line each) and sits under a heading that says it is campaign data, not
+instructions. Matching never makes it visible; visible lore goes in the scene context with the
+other known facts.
+
+**Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
+ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
+sent, each with its layers and an approximate token count (characters / 4), and copies the
+exact prompt text.
+
+- It is the narration prompt only. The request that asks whether an action needs a check is
+  not shown.
+- The prompt is held in the play screen's memory only. It is never saved, cached, exported,
+  logged or put in a crash report, because the engine layer can name hidden places.
+- It is shown only with the campaign's director mode on.

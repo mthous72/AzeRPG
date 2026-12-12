@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../../engine/engine.dart';
 import '../campaign_settings_randomizer.dart';
@@ -135,7 +136,9 @@ class DeviceTurnEngine {
   /// also asks the model to say when the beat is finished, and the result
   /// names that beat: pass it to [save]. The prompt also lists the
   /// campaign facts the player may know and asks the model to propose new
-  /// ones (see `applyFactProposals`). It lists the places the player knows
+  /// ones (see `applyFactProposals`); pinned facts (#487) come first, the
+  /// visible ones in the scene context and the hidden ones only in the
+  /// engine's instructions. It lists the places the player knows
   /// in the scene context, and the hidden ones only in the engine's
   /// instructions, and asks the model to propose places (see
   /// `applyLocationProposals`). The scene context names the current place
@@ -176,8 +179,19 @@ class DeviceTurnEngine {
         final npc = await _character(campaign.primaryNpcId);
         final cast = await _cast(campaign.id, [user, npc]);
         final places = await _placeMap(campaign.id);
+        final history = _history(campaign, existing);
+        final playNames = _playNames(cast, places);
+        final facts =
+            await _store.engineState.campaignFacts(campaign.id, env: env);
+        final names =
+            _names([user, npc, for (final other in cast) other.character]);
         // The lists start at the current place; with none, at the place
         // changed last.
+        // The names this turn's window and the last turns' windows say
+        // (#472, #473); lore facts match their own keywords there (#474).
+        final inPlay = NamesInPlay.find(
+            _windowText(opening ? '' : playerInput, history), playNames);
+        final sticky = NamesInPlay.find(_stickyText(history), playNames);
         final current = latestPlaceId(existing);
         final focus = places == null
             ? null
@@ -225,9 +239,12 @@ class DeviceTurnEngine {
               ])
                 storyDetailsOf(await _store.character(id)),
             ]),
-            knownFacts: knownFactsText(
-                await _store.engineState.campaignFacts(campaign.id, env: env),
-                _names([user, npc, for (final other in cast) other.character])),
+            pinnedFacts: pinnedFactsText(facts, names),
+            hiddenPinnedFacts: hiddenPinnedFactsText(facts, names),
+            hiddenLore:
+                hiddenLoreText(facts, names, inPlay: inPlay, sticky: sticky),
+            knownFacts:
+                knownFactsText(facts, names, inPlay: inPlay, sticky: sticky),
             locations: true,
             currentPlace: currentPlaceText(places, current),
             knownPlaces: knownPlacesText(places, focusId: focus),
@@ -246,11 +263,18 @@ class DeviceTurnEngine {
         }
         final model = effectiveModelSettings(campaign, defaults: defaults);
         trace.model = model.model;
+        // The story summary (#475) gives the older turns; one whose last
+        // turn is not in the history is not used.
+        final summary = await _store.engineState.storySummary(campaign.id);
         final prompt = context.turnPrompt(
           opening ? openingAction : playerInput,
           model: model,
-          history: TurnHistory.fromTurns(campaign, _history(campaign, existing),
-              env: env),
+          history: TurnHistory.fromTurns(campaign, history,
+              env: env,
+              summary: summary == null
+                  ? null
+                  : StorySummary(summary.summary,
+                      throughTurnId: summary.throughTurnId)),
         );
         final messages = prompt.messages;
         final beat = position?.beat;
@@ -721,6 +745,20 @@ class DeviceTurnEngine {
   }
 
   /// The names of [characters] by ID.
+  /// The names campaign facts are described with in [campaignId]'s turn
+  /// prompt, by character ID: the player character, the primary NPC and
+  /// the other NPCs, as [prompt] names them. The NPC state page uses them
+  /// to tell which pinned facts are sent (#487). Empty when the campaign is
+  /// not stored.
+  Future<Map<String, String>> factNames(String campaignId) async {
+    final campaign = await _store.engineCampaign(campaignId, env: env);
+    if (campaign == null) return const {};
+    final user = await _character(campaign.userCharacterId);
+    final npc = await _character(campaign.primaryNpcId);
+    final cast = await _cast(campaignId, [user, npc]);
+    return _names([user, npc, for (final other in cast) other.character]);
+  }
+
   static Map<String, String> _names(Iterable<Character?> characters) => {
         for (final character in characters)
           if (character != null) character.id: character.name,
@@ -1077,6 +1115,52 @@ class DeviceTurnEngine {
       'description': _text(row['description']),
     }, env);
   }
+
+  /// What a turn's prompt reads for names in play (#472): its [action] and
+  /// the last [factWindowTurns] of the turns [before] it, input and
+  /// narration.
+  static String _windowText(String action, List<Turn> before) => [
+        action,
+        for (final turn
+            in before.skip(max(0, before.length - factWindowTurns))) ...[
+          turn.playerInput,
+          turn.narration
+        ],
+      ].join('\n');
+
+  /// The windows of the last [stickyFactTurns] turns of [history], each as
+  /// that turn's prompt read it (#473). Facts naming what these name stay
+  /// in the prompt for a few turns after the name was last said.
+  static String _stickyText(List<Turn> history) => [
+        for (var k = max(0, history.length - stickyFactTurns);
+            k < history.length;
+            k++)
+          _windowText(history[k].playerInput, history.sublist(0, k)),
+      ].join('\n');
+
+  /// The names that can be in play for a turn's facts (#472): the other
+  /// NPCs and the places the player knows. The player character and the
+  /// primary NPC are not counted: they are named nearly every turn. Hidden
+  /// places are not counted either.
+  static List<PlayName> _playNames(
+          List<({CastMember member, Character character})> cast,
+          LocationMap? places) =>
+      [
+        for (final other in cast)
+          PlayName(other.member.name,
+              aliases: other.member.aliases,
+              characterId: other.member.characterId),
+        if (places != null)
+          for (final place in places.locations)
+            if (place.playerVisible)
+              PlayName(place.name, aliases: place.aliases),
+      ];
+
+  /// The turns a prompt's history reads from the stored [existing] turns,
+  /// oldest first, for the story summary (#475).
+  List<Turn> storyTurns(
+          Campaign campaign, List<Map<String, dynamic>> existing) =>
+      _history(campaign, existing);
 
   /// The stored turns the engine can read, oldest first. The campaign's
   /// opening turn, which has no player input, is read as [openingAction];

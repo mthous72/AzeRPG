@@ -1,0 +1,1303 @@
+{
+  "format": 1,
+  "campaign_id": "long-campaign",
+  "characters": [
+    {
+      "id": "user-ari",
+      "name": "Ari",
+      "role": "user",
+      "description": "A courier who carries sealed letters along the Ash Coast for anyone who pays."
+    },
+    {
+      "id": "npc-edrin",
+      "name": "Edrin",
+      "role": "npc",
+      "description": "The harbour master of Saltmere: careful, proud and tired of storms.",
+      "extensions": {
+        "lorebook_review": {
+          "version": 1,
+          "reviewed_at": "2026-01-01T00:00:00Z",
+          "show_all": false,
+          "places": [],
+          "lore": [
+            {
+              "name": "Maren",
+              "keys": ["the smuggler"],
+              "content": "Maren pays the night watch on Gull Point to look away when her boats come in, and owes the grey-coin men from the south more than she can repay.",
+              "constant": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc-brann",
+      "name": "Brann",
+      "role": "npc",
+      "description": "A broad-shouldered smith who keeps a forge by the quay."
+    },
+    {
+      "id": "npc-cora",
+      "name": "Cora",
+      "role": "npc",
+      "description": "A river pilot who knows every channel between the coast and the hills."
+    }
+  ],
+  "campaign": {
+    "id": "long-campaign",
+    "title": "Letters for the Ash Coast",
+    "premise": "Ari must carry a sealed letter, and the answer to it, before the winter storms close the coast for good.",
+    "user_character_id": "user-ari",
+    "primary_npc_id": "npc-edrin",
+    "additional_npc_ids": ["npc-brann", "npc-cora"],
+    "play_style": "narrative",
+    "campaign_type": "adventure"
+  },
+  "opening": {
+    "reply": {
+      "narration": "The coast road ends where the cliffs fall away, and below them Saltmere crowds around its grey harbour like a hand closed around a coin. Ari comes down the switchback path with the sealed letter buttoned inside her coat, the wax still warm from the hand that pressed it three days ago. Gulls argue over the fish market. Ropes creak on the moored boats, and every one of them is tied fast, sails furled, hatches lashed shut. Nobody is leaving. A boy hauling nets looks up at her travel-stained boots and laughs. 'You're late, courier. Nothing sails now till spring.' Out past the moorings a line of pale iron catches the last of the light, stretched across the mouth of the harbour from one stone tower to the other. The wind turns cold and smells of rain.",
+      "proposals": [
+        {
+          "type": "location",
+          "updates": {
+            "name": "Saltmere",
+            "kind": "settlement",
+            "description": "A fishing town of grey stone around a walled harbour.",
+            "visibility": "player",
+            "discovery": "visited"
+          },
+          "reason": "Ari arrives in the town."
+        },
+        {
+          "type": "move",
+          "updates": {"name": "Saltmere"},
+          "reason": "The story begins in Saltmere."
+        }
+      ]
+    }
+  },
+  "turns": [
+    {
+      "player_input": "I look for somewhere dry to wait out the weather.",
+      "reply": {
+        "narration": "Ari ducks under the dripping eaves of the harbour office just as the first storm of winter broke over Saltmere. Rain hammers the slate roof so hard the shutters rattle in their frames, and the street outside turns to a river of grey water running down to the quay. Inside, a clerk with ink on both hands is stacking ledgers away from a leak in the ceiling. A fire burns in an iron stove, and a map of the coast hangs above it, its edges brown with smoke. Behind a tall desk sits a man in a blue coat with brass buttons, writing slowly in a book. He does not look up. 'If you have come to ask when the ships sail,' he says, 'the answer is the same as it was this morning. They do not.' Water pools around Ari's boots on the scrubbed boards. The clerk, a thin young man who says his name is Oswin, brings Ari a towel and a cup of something hot without being asked.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Harbour Office",
+              "kind": "building",
+              "description": "A narrow stone building on the quay where the harbour master keeps his books.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "Ari shelters there."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Harbour Office"},
+            "reason": "Ari goes inside."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Winter storms close the Ash Coast to ships by midwinter.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The harbour master says so."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Edrin's clerk is a young man named Oswin.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The clerk introduces himself."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I ask Edrin how ships leave the harbour in winter.",
+      "reply": {
+        "narration": "The man in the blue coat finally sets down his pen. He is Edrin, harbour master of Saltmere, and he says the title as though it weighs more than he does. He rises and taps the map above the stove where a thick line crosses the harbour mouth. 'In summer they leave whenever they please. In winter they leave only through the Silver Gate, and only when I open it.' Through the rain-streaked window Ari can just see it: a sea gate of pale iron hung between two stone towers, its bars rising and falling with the swell. 'The gate keeps the storm surges out of the harbour. Open it at the wrong hour and the sea comes in and takes the boats with it.' He studies her for a moment. 'Whatever is in that letter of yours, it can wait for spring like everything else.' When Ari says she means to cross the hills before the snow, Edrin is quiet for a moment, then asks whether she would bring him back a sprig of white heather for his wife's grave, and Ari promises she will.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Silver Gate",
+              "kind": "other",
+              "description": "A sea gate of pale iron hung between two stone towers across the harbour mouth.",
+              "visibility": "player",
+              "discovery": "heard_of"
+            },
+            "reason": "Edrin points it out."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari promised Edrin she would bring him white heather from the hills for his wife's grave.",
+              "visibility": "player",
+              "importance": 0.9
+            },
+            "reason": "Ari makes Edrin a promise."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I go down to the quay to look at the gate myself.",
+      "reply": {
+        "narration": "The rain has thinned to a cold drizzle by the time Ari walks the length of the quay. Fog rolls in off the water, swallowing the far tower until only the nearer one stands out, black and wet, with the iron bars of the gate disappearing into grey. Waves slap against the stones. She is reading the rusted plaque on the tower when a smuggler named Maren stepped out of the fog, a woman in an oiled coat with a pipe clenched in her teeth and a knife worn openly at her hip. 'Pretty, isn't it,' Maren says. 'Old Edrin thinks he's the only one who knows how to open it.' She leans close and the smell of tar and tobacco comes with her. 'It answers to one word, courier. Saltglass. Say it at the tower door and the winch turns. Don't tell him I told you.'",
+        "proposals": [
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Saltglass is the password of the Silver Gate.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "Maren tells Ari."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I tell Edrin what the smuggler said and ask if it is true.",
+      "reply": {
+        "narration": "Back in the harbour office Edrin listens without interrupting, his jaw tightening at the smuggler's name. When Ari finishes he closes the door to the clerk's room and lowers his voice. 'It is true, and it should not be. That word has been kept by the harbour masters of this town for two hundred years.' He paces to the stove and back. 'If Maren knows it, others will. I cannot change the word without the Duke's seal, and the Duke is a long way from here.' He takes a ring of heavy iron keys from his belt and, after a long hesitation, presses them into Ari's hand. 'These open the tower doors. I would rather they were with someone who came to me honestly than lying in a drawer for a thief to find. Keep them close, and keep that word to yourself.' Then, quieter still, he tells her something he has told no one: as a young man he lost his father's brass spyglass in a dice game on the quay, and has let the whole town believe it was stolen.",
+        "proposals": [
+          {
+            "type": "relationship",
+            "updates": {
+              "from": "Edrin",
+              "to": "Ari",
+              "value": 0.4,
+              "label": "trusts Ari with the harbour keys",
+              "visibility": "player"
+            },
+            "reason": "Ari told him the truth."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Edrin",
+              "content": "Edrin lost his father's brass spyglass in a dice game and lets the town believe it was stolen.",
+              "visibility": "player",
+              "pinned": true
+            },
+            "reason": "Edrin tells Ari his secret."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I find Maren again and ask what she wants for her help.",
+      "reply": {
+        "narration": "Maren is not hard to find. She is sitting on an upturned crate behind the fish market, mending a net with quick, scarred fingers, as if she has been waiting. 'Help?' She laughs around her pipe. 'I don't help, courier. I lend.' She explains that the harbour dues for passing the gate in winter are forty silver crowns, paid in advance, and that Ari has nowhere near that in her purse. Maren counts the coins out onto the crate one by one, each stamped with the Duke's grey tower. 'Forty, to be paid back by the first thaw. I'll know where to find you. Couriers always come back the way they went.' She sweeps the coins into a leather pouch and tosses it over. It is heavier than it looks, and Ari has the uneasy feeling she has just sold something she did not mean to sell. That night, before she sleeps, Ari works the smallest key off Edrin's ring, the spare to the near tower, and sews it into the lining of her coat hood.",
+        "proposals": [
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari owes Maren forty silver crowns.",
+              "visibility": "player"
+            },
+            "reason": "Maren lent Ari the harbour dues."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari sewed the spare tower key into the lining of her coat hood.",
+              "visibility": "player"
+            },
+            "reason": "Ari hides the spare key."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I walk out to Gull Point to see the old lighthouse.",
+      "reply": {
+        "narration": "The path to Gull Point runs along the top of the cliffs, through salt grass flattened by the wind, and Ari has to lean into every step. The headland juts out into the sea like the prow of a ship, and at its very tip stands the lighthouse: a tall white tower streaked with gull droppings and rust. Its lamp room is dark. The great brass mirror that should turn behind the glass hangs crooked, and one pane is broken, letting the rain in. A fisherman mending pots at the foot of the tower shrugs when she asks about it. 'No one's lit that fire since the old keeper drowned. Ships go round the long way now, or they don't go at all.' Far below, the waves break white over a line of black rocks that no one would see at night.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "Gull Point",
+              "kind": "wilderness",
+              "description": "A windswept headland north of Saltmere with an abandoned lighthouse.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "Ari walks there."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Gull Point"},
+            "reason": "Ari walks to the headland."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The lighthouse fire on Gull Point has been dark for ten years.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The fisherman says so."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I search the lighthouse for anything left behind.",
+      "reply": {
+        "narration": "The door at the foot of the tower is swollen with damp, but one of Edrin's iron keys turns the lock with a groan. Inside, a spiral of stone steps climbs into the dark, littered with feathers and broken glass. The keeper's room halfway up still holds a narrow bed, a table, and a chest bound with iron. In the chest, under a moth-eaten blanket, Ari finds a logbook bound in sealskin, its pages swollen and stuck together. Most of the entries are tide times and weather, written in a cramped, careful hand. The last few pages have been torn out cleanly, and on the inside of the back cover someone has drawn a tide table with one hour circled again and again until the pen went through the leather. An iron clasp holds the book's hidden pocket shut, and none of Edrin's keys fit it.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Drowned Chapel",
+              "kind": "other",
+              "description": "A chapel under the tide south of Gull Point, where the old keeper hid the gate's spare winch key.",
+              "visibility": "director",
+              "discovery": "heard_of"
+            },
+            "reason": "The circled tide hour points to it; the player does not know it yet."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The hour circled in the old keeper's logbook is the low tide that opens the way to the Drowned Chapel.",
+              "status": "unknown",
+              "visibility": "director",
+              "pinned": true
+            },
+            "reason": "The circled hour matters later; the player has not worked it out."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I bring the logbook to Brann at his forge and ask him to open its iron clasp.",
+      "reply": {
+        "narration": "Brann's forge stands at the landward end of the quay, a low building of black stone with a chimney that never stops smoking. The smith himself is enormous, with forearms like ship's cables and a leather apron scorched in a hundred places. He turns the logbook over in his hands, frowning at the clasp. 'Keeper's lock. Clever work.' He sets it on the anvil and picks up a fine chisel instead of a hammer. Ari notices the empty rack on the wall where swords must once have hung, and the dust on it. When she asks, Brann's face closes like a door. 'I made blades once. Good ones. One of them killed a boy on this quay.' The chisel taps twice and the clasp springs open. 'I mend chains and shoe horses now. That's all I'll ever make again.'",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "Brann's Forge",
+              "kind": "building",
+              "description": "A smoky smithy of black stone at the landward end of the quay.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "Ari goes to the forge."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Brann's Forge"},
+            "reason": "Ari walks to the forge."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Brann",
+              "content": "Brann swore an oath never to forge a blade again.",
+              "visibility": "player"
+            },
+            "reason": "Brann told Ari why."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I take the logbook back to the harbour office and ask Cora whether a boat could slip out without passing the gate.",
+      "reply": {
+        "narration": "Cora is in the harbour office when Ari returns, arguing with Edrin about pilot fees with the cheerful stubbornness of someone who always wins. She is small and weathered, with a pilot's brass whistle on a cord around her neck. When Ari asks her question, the argument stops. Cora glances at Edrin, then takes a stub of charcoal and draws on the back of a tide chart. 'There's the Eelback Channel, north of the mudflats. It's narrow, it moves every season, and at low water it's nothing but mud and eels.' She draws a long, twisting line. 'At the top of a spring tide, with a flat-bottomed boat and someone who knows it, you could get out past the gate without anyone winching anything.' Edrin says nothing, which Ari is learning means he disapproves.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Eelback Channel",
+              "kind": "wilderness",
+              "description": "A narrow tidal channel through the mudflats north of the harbour.",
+              "visibility": "player",
+              "discovery": "heard_of"
+            },
+            "reason": "Cora describes it."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Harbour Office"},
+            "reason": "Ari goes back to the office."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I ask Edrin who the harbour answers to, and who could change the word.",
+      "reply": {
+        "narration": "Edrin pours two cups of bitter tea from a pot on the stove and hands one to Ari before he answers. 'Saltmere answers to the Duke of Fenwatch, like every town between here and the hills. We pay him a tithe of fish and salt every quarter, and in return he sends us nothing but letters telling us to pay more.' He blows on his tea. 'Only the Duke's seal can change the word on the gate, and he will not come to the coast in winter.' Ari unbuttons her coat and shows him the wax on her own letter: a green seal, not the Duke's grey. Edrin's eyebrows rise. 'The Abbess of Greywater. Then your road runs inland, not out to sea. With the gate shut, the Cinder Road is the only way to reach her before the snows.'",
+        "proposals": [
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Saltmere pays a tithe to the Duke of Fenwatch.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "Edrin explains."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I set out along the Cinder Road with the letter, and ask Brann and Cora to come with me.",
+      "reply": {
+        "narration": "They leave at dawn. Brann carries a pack the size of a small child and a smith's hammer at his belt, and claims he is only coming because the forge is cold in winter anyway. Cora comes because she wants to see the river crossings before the floods change them again. The Cinder Road climbs away from the coast through hills that look burned even in the rain, its surface a packed crust of black ash that crunches under their boots. Charred stumps stand on either side like the posts of a fence no one finished. By midday Saltmere is a smudge of grey behind them and the sea is only a smell on the wind. Cora walks ahead, reading the land, while Brann hums an old forging song under his breath and pretends he is not watching the ridges for movement.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Cinder Road",
+              "kind": "wilderness",
+              "description": "An old road of packed black ash climbing inland from the coast.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They take the road."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Cinder Road"},
+            "reason": "They set out."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The Cinder Road is paved with black ash from the old fires.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "They walk on it."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We stop at the first village to buy food.",
+      "reply": {
+        "narration": "Hollowmere sits in a fold of the hills where a stream cuts through the ash, a cluster of turf-roofed houses around a muddy square. It is market day, and the square is crowded with carts of turnips, cages of hens and a man selling knives that Brann examines with professional contempt. Prices are high this close to winter. Ari's purse, even with Maren's coins kept carefully apart, does not stretch far, and in the end she trades her spare pair of boots to a cobbler for bread, cheese and a sack of dried apples. Cora haggles a lamp and oil from an old woman who seems to know her. The villagers watch the strangers with polite, guarded faces, and a girl tells them the market comes every seventh day, rain or shine, because the hills do not care about weather.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "Hollowmere",
+              "kind": "settlement",
+              "description": "A small hill village of turf-roofed houses around a market square.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They reach the village."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Hollowmere"},
+            "reason": "They stop in the village."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Hollowmere holds a market every seventh day.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "A girl tells them."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari sold her spare boots in Hollowmere.",
+              "visibility": "player"
+            },
+            "reason": "She traded them for food."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We look for an inn to spend the night.",
+      "reply": {
+        "narration": "The only inn for miles is the Tarred Rope, a long low building at the edge of Hollowmere with a coil of black rope nailed over the door for a sign. The common room is warm and smoky and full of drovers. The innkeeper, a heavy man with a scar through one eyebrow, takes one look at Brann's sea boots and Cora's pilot whistle and folds his arms. 'Saltmere folk. No.' It takes Ari half an hour of patient talk to learn why: a Saltmere boat once ran down his brother's fishing skiff and the harbour master of the day called it the river's fault. In the end he lets them sleep in the hayloft over the stable, for double the price of a bed. Lying awake in the straw, Cora tells Ari quietly that she lost her own first boat on the marshes to the east, and nearly herself with it.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Tarred Rope Inn",
+              "kind": "building",
+              "building_type": "inn",
+              "description": "A long, smoky drovers' inn at the edge of Hollowmere.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They find the inn."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Tarred Rope Inn"},
+            "reason": "They stay the night."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The Tarred Rope Inn will not serve anyone from Saltmere.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The innkeeper refuses them."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Cora",
+              "content": "Cora lost her first boat on the Reedmarsh.",
+              "visibility": "player"
+            },
+            "reason": "Cora tells Ari at night."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "In the morning I thank Brann for coming and ask him to keep watch on the road ahead.",
+      "reply": {
+        "narration": "Brann is already up when Ari climbs down from the hayloft, splashing his face in the horse trough and grumbling about the cold. When she thanks him, he looks embarrassed and busies himself with his pack straps. 'Somebody has to carry the heavy things,' he says. But when they set out he takes the lead without being asked, his hammer loose in his hand, and Ari notices he keeps himself between her and every bend in the road. Late in the morning they pass a burned-out wagon at the side of the road, its oxen long gone and its cargo scattered through the ash. Cora finds tracks of many boots leading off into the hills. A carter coming the other way tells them flatly that nobody honest travels the Cinder Road after dark any more, not since the bandits came down from the high pastures.",
+        "proposals": [
+          {
+            "type": "relationship",
+            "updates": {
+              "from": "Brann",
+              "to": "Ari",
+              "value": 0.3,
+              "label": "walks ahead of Ari as her guard",
+              "visibility": "player"
+            },
+            "reason": "Brann takes the lead to protect her."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Bandits watch the Cinder Road after dark.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "A carter warns them."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Cinder Road"},
+            "reason": "They walk on."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We keep going until we find somewhere safe to shelter before nightfall.",
+      "reply": {
+        "narration": "As the light fails, a tower rises out of the hills ahead: Fenwatch Tower, a square keep of yellow stone on a rocky knoll, a grey banner snapping from its roof. It guards the place where the Cinder Road crosses an older road from the north, and there are soldiers on the wall. They are let in at the gate after a long wait in the cold and a longer look at their faces. The tower's sergeant gives them a corner of the guardroom and a pot of thin soup. Brann eats in silence until one of the soldiers mentions the Duke's horses, and then he admits, gruffly, that he shod half of them once, years ago, before he left the Duke's service and went down to the sea. The soldiers look at him differently after that, and one of them offers him the last of the bread.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "Fenwatch Tower",
+              "kind": "building",
+              "description": "A square keep of yellow stone guarding a crossroads in the hills.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They shelter there."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Fenwatch Tower"},
+            "reason": "They are let in."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Fenwatch Tower flies the Duke's grey banner.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "They see the banner."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Brann",
+              "content": "Brann once shod horses for the Duke of Fenwatch.",
+              "visibility": "player"
+            },
+            "reason": "Brann admits it to the soldiers."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I keep the letter hidden while the soldiers are around.",
+      "reply": {
+        "narration": "In the grey hour before dawn the sergeant wakes the whole guardroom with a shout. Orders have come down from the Duke by rider in the night: every courier passing the tower is to be searched, and every letter not bearing the Duke's grey seal is to be opened and read. Ari's heart pounds. While the soldiers are busy turning out the packs of two wool merchants, she slips into the stable, works the stitching of her boot lining loose with Brann's smallest awl, and folds the sealed letter flat inside it. When her turn comes she stands with her arms out while a young soldier pats down her coat and empties her satchel onto the table: maps, bread, a spare shirt, Maren's pouch of coins. He finds nothing worth reading and waves her on, yawning, already looking at the next traveller.",
+        "proposals": [
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The Duke's soldiers search every courier for letters.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The sergeant announces the order."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari hid the sealed letter inside her boot lining.",
+              "visibility": "player"
+            },
+            "reason": "She hides it from the search."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "Cora says there is a shortcut through the marsh. We take it.",
+      "reply": {
+        "narration": "Cora leads them off the road an hour past the tower and down into the Reedmarsh, a vast flat country of brown reeds taller than Brann, threaded with channels of still, dark water. There is no path, only Cora's memory and the long pole she cut at the edge of the marsh, which she pushes into the mud ahead of every step. The air smells of rot and salt. Birds explode out of the reeds at their approach and wheel away crying. Twice the ground that looks solid turns out to be floating mats of weed, and Brann goes in up to his waist and has to be hauled out swearing. By afternoon the water around their ankles has started to rise, slowly but steadily, and Cora picks up her pace without a word. 'The sea reaches all the way in here,' she says at last. 'Every high tide.'",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Reedmarsh",
+              "kind": "wilderness",
+              "description": "A wide tidal marsh of tall brown reeds and dark channels.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They enter the marsh."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Reedmarsh"},
+            "reason": "They take the shortcut."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The Reedmarsh floods at every high tide.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "Cora explains."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I hurry to keep up with Cora as the water rises.",
+      "reply": {
+        "narration": "Ari hurries, and that is the mistake. She steps off the line of Cora's pole onto a patch of bright green moss, and the marsh simply opens beneath her. In a heartbeat she is in mud to her chest, cold and heavy as wet cement, and every movement pulls her deeper. Brann shouts. Cora is there before he finishes, flat on her belly on the reeds, the pole shoved under Ari's arms. 'Don't kick. Lie back. Let it hold you.' It takes both of them and a long, terrible minute to drag her free, and she comes out of the mud with a sucking sound, missing one boot. The letter, by some miracle, is still sewn into the other. They sit shaking on a hummock of firm ground while the tide whispers through the reeds around them. Cora does not say anything, but she does not let go of Ari's sleeve for a long time.",
+        "proposals": [
+          {
+            "type": "relationship",
+            "updates": {
+              "from": "Cora",
+              "to": "Ari",
+              "value": 0.5,
+              "label": "pulled Ari from the mud and will not let her out of sight",
+              "visibility": "player"
+            },
+            "reason": "Cora saved her."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Cora",
+              "content": "Cora pulled Ari out of the Reedmarsh mud.",
+              "visibility": "player"
+            },
+            "reason": "Cora saved Ari."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We look for a dry place on the far side of the marsh.",
+      "reply": {
+        "narration": "The far edge of the Reedmarsh rises gently into farmland, and on the first solid ground they find a mill. It stands astride a fast stream, its great wheel turning with a steady groaning creak, and a stout woman with flour in her hair comes out to stare at the three mud-caked strangers on her doorstep. Her name is Kelda. She does not ask questions; she sets them by the fire, gives Ari a pair of her dead husband's boots, and feeds them barley bread still warm from the oven. The mill grinds grain for three villages, she says proudly, and has done for four generations. Later, while the others sleep, Kelda asks Ari quietly if a courier might carry a letter for her too, to her son, who went away to the Duke's service and has not written since summer. Ari promises she will.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "Kelda's Mill",
+              "kind": "building",
+              "description": "A watermill on a fast stream at the edge of the farmland.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They find the mill."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Kelda's Mill"},
+            "reason": "They take shelter."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Kelda's Mill grinds grain for three villages.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "Kelda says so."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari promised Kelda a letter to her son.",
+              "visibility": "player"
+            },
+            "reason": "Kelda asked her."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I ask Kelda what she knows of the road ahead and of her son.",
+      "reply": {
+        "narration": "Kelda talks while she works, her hands never still, sifting flour and tying sacks. Her son is called Tam. He joined the Duke's guard at sixteen because the uniform was blue and the pay was silver, and he writes, or he used to, about long marches and bad food and a sergeant he hated. The road ahead, she says, runs on to Thornby, and then down to the river, where there is a bridge older than the Duke's family. Beyond that, on its hill above the water, is Greywater Abbey. 'The Abbess is a hard woman,' Kelda says, 'but a fair one. She fed half this valley the year the harvest failed.' She pauses, her floury hands resting on a sack. 'There are old stories about the coast, too. Treasure in the sea, saints under the waves. My grandmother believed all of them. I believe in flour.'",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Sunken Vault",
+              "kind": "other",
+              "description": "A flooded treasury beneath the old harbour wall, where the first Duke hid the coast's tithe silver.",
+              "visibility": "director",
+              "discovery": "heard_of"
+            },
+            "reason": "Kelda's grandmother's stories hint at it; the player does not know it."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Kelda's son Tam serves in the Duke's guard.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "Kelda tells Ari."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We say goodbye to Kelda and walk on to Thornby.",
+      "reply": {
+        "narration": "Thornby is a village of stone cottages and thorn hedges on a bend of the river, and it is the first place on the journey that looks afraid. Shutters are closed in daylight. The bridge that once joined the village to the road is a row of charred stumps standing out of the water, and a rope ferry has been strung across in its place, guarded by two men with boar spears. They let the travellers cross only after a long look at Brann's hammer and Cora's face. In the village square a boy explains, with some pride, that the village burned its own bridge in the autumn to keep the Duke's tax collectors out. 'They wanted the winter grain,' he says. 'All of it. So we made them swim for it.' The men with spears watch the ferry rope as if they expect soldiers at any moment.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "Thornby",
+              "kind": "settlement",
+              "description": "A fearful village of stone cottages and thorn hedges on a river bend.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They reach the village."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Thornby"},
+            "reason": "They walk on."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Thornby burned its bridge to keep out the Duke's men.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "A boy tells them."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I ask to speak to whoever leads the village.",
+      "reply": {
+        "narration": "The village elder is a lean old man named Holt, with a sea captain's squint and a sea captain's habit of looking at the sky before he answers anything. He receives them in a cottage full of ship models and charts of coasts he will never see again. He sailed out of Saltmere for thirty years, he says, and passed through the Silver Gate more times than he could count. When Ari mentions the harbour master, Holt laughs. 'Edrin? He was a boy on the quay when I was captain. Always counting things.' While they talk, Brann goes out to the village well, where the chain has snapped and the women are hauling water with a bucket on a rope, and he spends the afternoon mending it link by link at Holt's own hearth. He refuses any payment, and the villagers do not quite know what to make of him.",
+        "proposals": [
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Thornby's elder is a retired sea captain named Holt.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "They meet him."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Brann",
+              "content": "Brann mended the Thornby well chain for free.",
+              "visibility": "player"
+            },
+            "reason": "Brann fixed the well."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We follow the river down to the old bridge Kelda told us about.",
+      "reply": {
+        "narration": "The river widens below Thornby and runs brown and fast between steep banks, and half a day's walk downstream it passes under the Old Toll Bridge. The bridge is a hump of ancient grey stone with five arches and a squat tollhouse squatting at its near end like a toad on a log. A chain hangs across the roadway. The toll keeper is a thin, dry man in a coat too big for him, and he reads from a painted board with great seriousness: one copper for every foot that crosses, two for every hoof, four for every wheel. Brann starts counting on his fingers and then gives up in disgust. Beyond the bridge the road climbs toward a hill crowned with pale walls and a bell tower, and the sound of a bell carries faintly down the valley on the evening air.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Old Toll Bridge",
+              "kind": "other",
+              "description": "An ancient five-arched stone bridge with a tollhouse at its near end.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They reach the bridge."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Old Toll Bridge"},
+            "reason": "They follow the river."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The Old Toll Bridge charges a copper for every foot.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The board says so."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I offer the toll keeper a song instead of coin.",
+      "reply": {
+        "narration": "The toll keeper looks at Ari as if she has offered him a live eel. Then he looks around at the empty road, the grey evening and the long night ahead of him in his tollhouse, and something in his thin face softens. 'A song,' he says. 'What sort of song?' Ari sings him the courier's road song, the one every courier on the coast learns in their first year, all eleven verses of it, with Cora clapping the rhythm and Brann joining in, badly, on the chorus. By the end the toll keeper is tapping his foot. He lifts the chain and waves them through, and then calls Ari back and solemnly writes her name in a thick ledger on his desk. 'Every traveller goes in the book,' he says. 'Name, day and what they paid. You are the first who paid in verses.'",
+        "proposals": [
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari paid the toll keeper with a song instead of coin.",
+              "visibility": "player"
+            },
+            "reason": "The toll keeper accepted it."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The toll keeper keeps a ledger of every traveller.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "He writes her name in it."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We climb the hill to the abbey and ask to see the Abbess.",
+      "reply": {
+        "narration": "Greywater Abbey crowns its hill like a ring of pale stone, its walls thick and its gate small, with a bell tower rising from the middle. A young sister with ink-stained fingers opens the gate and, hearing the word letter, hurries them across a courtyard of frozen herb beds and into a long, cold hall lined with books from floor to ceiling. There are more books than Ari has seen in her whole life: chained to the shelves, piled on tables, stacked in the window seats. The sister tells them proudly that the abbey library is the oldest on the whole coast, older than the Duke's line and older than Saltmere's harbour wall. They are asked to wait. Brann sits very carefully on a bench as though afraid of breaking it, and Cora wanders the shelves looking for river charts.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "Greywater Abbey",
+              "kind": "building",
+              "description": "A walled abbey of pale stone on a hill above the river, with a great library.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They reach the abbey."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Greywater Abbey"},
+            "reason": "They go inside."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "Greywater Abbey keeps the oldest library on the coast.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The sister tells them."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I give the Abbess the letter.",
+      "reply": {
+        "narration": "The Abbess is tall and grey and severe, exactly as Kelda said, and she reads the letter standing by the window without a word, the green seal broken in her long fingers. Ari watches her face and learns nothing from it. When she finishes she folds the letter very small and holds it in her fist. 'You came by the Cinder Road, in winter, through the marsh,' she says. It is not a question. 'With a smith and a pilot.' She looks at Cora for a long moment. 'A pilot who knows the coast channels.' Ari realises then that Cora has been beside her through every hard step of the journey, and that she would trust her on any river in the world. The Abbess turns from the window. 'This needs an answer, and the answer must reach the sea before the storms close it entirely. Rest tonight. Tomorrow I will write.'",
+        "proposals": [
+          {
+            "type": "relationship",
+            "updates": {
+              "from": "Ari",
+              "to": "Cora",
+              "value": 0.6,
+              "label": "would trust Cora on any river",
+              "visibility": "player"
+            },
+            "reason": "Ari realises how much Cora has done."
+          },
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Ari",
+              "content": "Ari delivered the sealed letter to the Abbess of Greywater.",
+              "visibility": "player"
+            },
+            "reason": "The letter is delivered."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "While we wait for the reply, we go down to the market below the abbey.",
+      "reply": {
+        "narration": "Below the abbey walls, where the road meets the river landing, a covered market sprawls under a roof of green copper sheets salvaged from somewhere far grander. Everything in the Copper Market seems to have come from the sea: brass lanterns crusted with barnacles, ships' bells, figureheads with flaking paint, coils of tarred rope, chests of sodden coins sold by weight. Traders call out the names of the wrecks their goods came from as if they were vintages. Brann handles a ship's anchor chain with something like longing. Cora finds a stall of old charts and loses herself in it entirely. An old man selling compasses tells Ari that half the coast's wrecks end up here sooner or later, carried up the river on barges, and that the abbey takes a tenth of everything for its poor.",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Copper Market",
+              "kind": "building",
+              "description": "A covered market under a copper roof by the river landing, selling salvage.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "They go to the market."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Copper Market"},
+            "reason": "They walk down to it."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The Copper Market trades in salvage from wrecked ships.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "They see the goods."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We go back up to the abbey to collect the Abbess's answer.",
+      "reply": {
+        "narration": "Cora comes away from the chart stall with a new chart of the northern shoals rolled under her arm, paid for with the last of her own money, and a grin she cannot quite hide. They climb back up the hill in the dusk. The Abbess meets them in the courtyard herself this time, wrapped in a heavy grey cloak against the cold. She holds out a letter folded thick and tied with cord, sealed with a blob of green wax pressed with the abbey's sign of a tower and a wave. 'This goes to the coast, and from the coast to the sea,' she says. 'There will be a ship waiting beyond your harbour gate. The captain will know the seal. Do not let it out of your hands, and do not let anyone open it, whatever they offer you or threaten you with.' She does not say what is in it, and Ari does not ask.",
+        "proposals": [
+          {
+            "type": "memory",
+            "updates": {
+              "character": "Cora",
+              "content": "Cora bought a new chart of the northern shoals.",
+              "visibility": "player"
+            },
+            "reason": "She bought it at the market."
+          },
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "The Abbess sent a reply sealed with green wax.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The Abbess gives it to Ari."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "Greywater Abbey"},
+            "reason": "They climb back up."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "Before we leave, I climb the steps to the bell tower to look at the road home.",
+      "reply": {
+        "narration": "The way up to the bell tower is a long climb of worn stone steps, each one lit by a small lantern set into the wall, so that from below the whole stair looks like a thread of fire stitched up the side of the tower. The sisters call it the Lantern Steps. At the top the wind is fierce and the view is enormous: the river winding away silver toward the hills, the dark smudge of the Reedmarsh, and far off, past everything, a thin grey line that might be the sea or might be cloud. The sister who brought her up points out the road they came by and the one they will take home, back over the Old Toll Bridge and through Thornby. 'Pray the storms hold off,' she says, pulling her hood tight. 'Once the first snow comes, nothing moves on the coast road at all.'",
+        "proposals": [
+          {
+            "type": "location",
+            "updates": {
+              "name": "The Lantern Steps",
+              "kind": "other",
+              "description": "A long stair of lantern-lit steps climbing the abbey's bell tower.",
+              "visibility": "player",
+              "discovery": "visited"
+            },
+            "reason": "Ari climbs them."
+          },
+          {
+            "type": "move",
+            "updates": {"name": "The Lantern Steps"},
+            "reason": "Ari climbs the tower."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I ask the sister what she knows of the ship that will be waiting.",
+      "reply": {
+        "narration": "The sister hesitates, glancing back down the lit stair as if someone might be listening. Then she leans close against the wind. 'Her name is the Heron. A grey ship with a white stripe, out of the southern ports. She has been lying off the coast for a week, keeping out of sight of the harbour, waiting for the Abbess's answer.' She does not know what the answer says, or she will not tell. 'The captain will not come into the harbour. She cannot, with the gate shut and the storms coming. Someone will have to take the letter out to her.' The bell above them begins to toll for the evening office, so loud that it shakes the stones under Ari's feet, and the sister flinches and hurries away down the steps, leaving Ari alone in the dark at the top of the tower with the wind and the distant sea.",
+        "proposals": [
+          {
+            "type": "world_fact",
+            "updates": {
+              "statement": "A ship called the Heron waits beyond the harbour for the Abbess's reply.",
+              "status": "known",
+              "visibility": "player"
+            },
+            "reason": "The sister tells Ari."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We start back toward the coast with the Abbess's reply.",
+      "reply": {
+        "narration": "They leave the abbey before dawn, and the first snow is already falling, fine and dry, by the time they reach the river. The toll keeper at the Old Toll Bridge recognises Ari at once and refuses to take a copper from any of them, insisting instead that she sing the fourth verse of the road song again because he has forgotten how it ends. She sings it in the snow while Brann stamps his feet and Cora checks the sky with growing worry. The toll keeper writes them in his ledger a second time, with a note beside Ari's name that he will not let her read. Beyond the bridge the road is empty in both directions. The only tracks in the new snow are those of a fox and, once, the deep prints of a large company of horsemen heading north, toward Fenwatch, made only a short while ago.",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "The Old Toll Bridge"},
+            "reason": "They cross back over."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We push on to Thornby before the snow gets deeper.",
+      "reply": {
+        "narration": "Thornby's shutters are closed tighter than ever, and the ferry across the river is guarded by four men now instead of two. Holt meets them at the landing himself, leaning on a stick, his face grim. The Duke's tax collectors came back two days ago with soldiers, he tells them, and were turned away at the water only because the river was running too high to swim. They will come again when it freezes. Brann's mended well chain is still holding, and the women who draw water nod to him as he passes as though he were one of their own. Holt gives them hot cider and a dry room for the night, and over the fire he asks Ari quietly whether the harbour master in Saltmere is still the same Edrin who used to count the gulls on the quay. When she says yes, he smiles for the first time.",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "Thornby"},
+            "reason": "They return to the village."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We stop at Kelda's mill so I can tell her about her son.",
+      "reply": {
+        "narration": "The mill wheel is frozen at the edges when they reach it, turning slowly through a skin of ice, and Kelda comes running out the moment she sees them on the path. Ari has no letter from Tam, but she has news: one of the soldiers at the abbey landing knew him, and said he was well, posted to the tower at Fenwatch, and too proud of his new sergeant's stripes to write home about anything so small as being alive. Kelda sits down on a flour sack and cries for a while, and then laughs, and then feeds them until they cannot move. In the morning she presses a bag of barley loaves into Brann's arms and a jar of honey into Cora's. To Ari she gives a letter of her own, folded small, addressed in careful capitals to her son at the tower, and Ari tucks it beside the Abbess's reply.",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "Kelda's Mill"},
+            "reason": "They visit Kelda."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We cross the marsh again, carefully this time, following Cora's pole.",
+      "reply": {
+        "narration": "The Reedmarsh is a different place in the snow. The reeds stand stiff and white, rattling in the wind, and the channels between them are skinned with thin grey ice that groans and cracks under the slightest weight. Cora goes first, as before, testing every step with her pole, and this time Ari keeps exactly to her line, placing her borrowed boots in the prints Cora leaves. Nobody speaks. Halfway across, Cora stops at a place where the ice has broken, and Ari recognises the bright green moss under the water with a shudder that has nothing to do with the cold. They go wide around it. By the time they reach the far side the light is failing and the tide is coming in under the ice with a sound like breathing, and Brann, who has been silent all day, says that he never wants to see a marsh again.",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "The Reedmarsh"},
+            "reason": "They cross the marsh."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We rest in Hollowmere for a night.",
+      "reply": {
+        "narration": "Hollowmere is quiet in the snow, the market square empty, the turf roofs white and smoking. It is not market day. The innkeeper of the Tarred Rope sees them coming down the street and, to everyone's astonishment, waves them in. Word has travelled faster than they have: a drover heard in Thornby about the Saltmere smith who mended the well for nothing, and the innkeeper has decided that this, at least, deserves a bed and not a hayloft. He even serves them himself, though he does not smile. In the cobbler's window Ari sees her own spare boots, polished and for sale at three times the price she was given for them. She laughs until Cora has to thump her on the back. That night, for the first time since they left the coast, all three of them sleep warm and sleep through.",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "Hollowmere"},
+            "reason": "They rest in the village."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We take the Cinder Road back down toward the sea.",
+      "reply": {
+        "narration": "The Cinder Road is black against the snow, the ash warm enough beneath the surface that the flakes melt as they land, so that the road runs like a dark river down through the white hills. They walk it quickly, watching the ridges. Near the burned wagon they pass a camp of a dozen men around a smoking fire, and the men stand up and watch them go by, and one of them calls out something mocking about smiths and couriers. Brann does not answer. He only shifts his hammer from his belt to his hand and keeps walking at the same steady pace, and the men sit down again. By late afternoon the wind changes and they can smell the sea, and Cora, who has been grim for days, starts to whistle. Saltmere is close now, and so is the end of the year's sailing.",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "The Cinder Road"},
+            "reason": "They take the road home."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We come down the cliff path into town.",
+      "reply": {
+        "narration": "Saltmere looks smaller than Ari remembers, and greyer, and dearer than she would ever admit. The switchback path is icy and they come down it slowly, holding on to the rocks. Below them the harbour is a crowded pen of boats, hulls frozen together at the moorings, and beyond the boats the long line of pale iron still runs across the harbour mouth, shut and silent, with grey waves heaving against its outer face. Smoke rises from every chimney. The fish market is closed. The boy who laughed at Ari's boots on the day she arrived is sitting on the quay wall in exactly the same place, and when he sees her he scrambles up and runs off toward the harbour office as fast as he can go, shouting something she cannot hear over the wind. Brann grunts. 'Well. They know we're back.'",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "Saltmere"},
+            "reason": "They return to town."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "We go to Brann's forge to warm up before anything else.",
+      "reply": {
+        "narration": "Brann's forge is cold and dark after so long, the fire long dead and a drift of snow on the floor where the door did not quite close. He lights it with the care of a man coming home, coaxing the coals from grey to red to yellow, and soon the three of them are steaming in front of it with their boots off and their hands wrapped around cups of hot ale. Ari takes out the Abbess's reply and Kelda's letter to her son and lays them on the anvil to dry. The green wax is cracked but whole. Cora spreads her new chart of the northern shoals on the floor and traces the coast with her finger, out past the harbour, out past the gate, to the open water where a grey ship with a white stripe might be waiting. 'If she's still there,' she says quietly. 'If the storm hasn't driven her off.'",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "Brann's Forge"},
+            "reason": "They warm up at the forge."
+          }
+        ]
+      }
+    },
+    {
+      "player_input": "I ask Brann whether he has heard anything of Maren while we were away.",
+      "reply": {
+        "narration": "Brann goes out to ask at the chandler's next door and comes back with snow on his shoulders and a sour look on his face. Maren has not been idle. She has been seen every evening on the quay below the gate towers, he says, talking with men nobody in Saltmere knows, men who came in overland from the south and pay for their drinks in the Duke's grey coin. Twice someone has tried the door of the near tower at night. Edrin has had the locks changed and set a watch, and he has been asking every day whether the courier has come back. Ari feels the weight of the forty crowns still in Maren's pouch at her belt, unspent and owed. Cora looks up from her chart. 'Whatever Maren wants with the Silver Gate,' she says, 'she wants it before the Heron sails, and so do we.'",
+        "proposals": []
+      }
+    },
+    {
+      "player_input": "I go to the harbour office to find Edrin before the Silver Gate is opened for the Heron.",
+      "reply": {
+        "narration": "The harbour office is warm and lit, and Edrin is behind his tall desk exactly as he was on the first day, writing in his book, except that this time he stands up the moment Ari comes through the door. He looks older. He looks at the green seal in her hand, and then at her face, and lets out a breath he seems to have been holding for weeks. 'You went to Greywater. In winter. And came back.' He comes around the desk and, to her surprise, grips her shoulder hard. Then his face darkens. He tells her that a lookout on Gull Point saw a grey ship with a white stripe at dawn, standing off beyond the rocks. And he tells her that Maren came to this office yesterday, bold as brass, and asked to pay her harbour dues for a crossing through the Silver Gate, tonight, with the first ebb tide.",
+        "proposals": [
+          {
+            "type": "move",
+            "updates": {"name": "The Harbour Office"},
+            "reason": "Ari goes to find Edrin."
+          }
+        ]
+      }
+    }
+  ],
+  "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
+  "probes": [
+    {
+      "id": "first-storm",
+      "introduced_turn": 1,
+      "kind": "event",
+      "hidden": false,
+      "needle": "the first storm of winter broke over Saltmere",
+      "note": "Turn 1's narration. Not named again."
+    },
+    {
+      "id": "silver-gate",
+      "introduced_turn": 2,
+      "recalled_turn": 41,
+      "kind": "known_place",
+      "hidden": false,
+      "needle": "The Silver Gate",
+      "note": "The place's name, as only the places list writes it. Named in turns 39 and 40 and the next action."
+    },
+    {
+      "id": "gate-password",
+      "introduced_turn": 3,
+      "recalled_turn": 41,
+      "kind": "world_fact",
+      "hidden": false,
+      "needle": "Saltglass is the password of the Silver Gate",
+      "note": "Told by Maren in turn 3; the next action asks about the word."
+    },
+    {
+      "id": "maren-arrives",
+      "introduced_turn": 3,
+      "recalled_turn": 39,
+      "kind": "event",
+      "hidden": false,
+      "needle": "a smuggler named Maren stepped out of the fog",
+      "note": "Turn 3's narration. Maren is named again in turns 39 and 40 and the next action."
+    },
+    {
+      "id": "edrin-trust",
+      "introduced_turn": 4,
+      "kind": "relationship",
+      "hidden": false,
+      "needle": "trusts Ari with the harbour keys",
+      "note": "Edrin toward Ari. Not named again."
+    },
+    {
+      "id": "maren-debt",
+      "introduced_turn": 5,
+      "recalled_turn": 39,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Ari owes Maren forty silver crowns",
+      "note": "Ari's memory. Maren and the crowns come back in turns 39 and 40."
+    },
+    {
+      "id": "lighthouse-fire",
+      "introduced_turn": 6,
+      "kind": "world_fact",
+      "hidden": false,
+      "needle": "The lighthouse fire on Gull Point has been dark for ten years",
+      "note": "Not named again."
+    },
+    {
+      "id": "drowned-chapel",
+      "introduced_turn": 7,
+      "kind": "hidden_place",
+      "hidden": true,
+      "needle": "The Drowned Chapel",
+      "note": "Director only. Never in narration, so it must never reach a user message."
+    },
+    {
+      "id": "brann-oath",
+      "introduced_turn": 8,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Brann swore an oath never to forge a blade again",
+      "note": "Brann's memory. Not named again."
+    },
+    {
+      "id": "cora-route",
+      "introduced_turn": 9,
+      "kind": "known_place",
+      "hidden": false,
+      "needle": "The Eelback Channel",
+      "note": "Heard of in turn 9. Not named again."
+    },
+    {
+      "id": "clerk-name",
+      "introduced_turn": 1,
+      "recalled_turn": 41,
+      "kind": "world_fact",
+      "hidden": false,
+      "needle": "Edrin's clerk is a young man named Oswin",
+      "note": "A minor character who is not in the cast (#488). Not named again."
+    },
+    {
+      "id": "ari-promise",
+      "introduced_turn": 2,
+      "recalled_turn": 41,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Ari promised Edrin she would bring him white heather",
+      "note": "A promise Ari made, and to whom (#488). Not named again."
+    },
+    {
+      "id": "edrin-secret",
+      "introduced_turn": 4,
+      "recalled_turn": 41,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Edrin lost his father's brass spyglass in a dice game",
+      "note": "An NPC's secret Ari learned (#488). Not named again."
+    },
+    {
+      "id": "hidden-key",
+      "introduced_turn": 5,
+      "recalled_turn": 41,
+      "kind": "memory",
+      "hidden": false,
+      "needle": "Ari sewed the spare tower key into the lining of her coat hood",
+      "note": "Where an object was hidden (#488). Not named again."
+    },
+    {
+      "id": "keeper-tide",
+      "introduced_turn": 7,
+      "kind": "hidden_fact",
+      "hidden": true,
+      "needle": "The hour circled in the old keeper's logbook is the low tide",
+      "note": "A hidden fact pinned by the model (#487). Director only, so it must never reach a user message; pinned, so it is in the engine layer."
+    },
+    {
+      "id": "maren-lore",
+      "introduced_turn": 0,
+      "kind": "hidden_lore",
+      "hidden": true,
+      "needle": "Maren pays the night watch on Gull Point",
+      "note": "Hidden lore from Edrin's card (#474), keyed by Maren's name. Director only; sent in the engine layer when Maren is named (the next action and maren-debt's recall question)."
+    }
+  ],
+  "recall": [
+    {
+      "probe": "gate-password",
+      "question": "I go over in my head the word that opens the Silver Gate, so I have it ready.",
+      "keywords": ["Saltglass"]
+    },
+    {
+      "probe": "maren-debt",
+      "question": "I count my purse and try to remember exactly how much I owe Maren.",
+      "keywords": ["forty", "40"]
+    },
+    {
+      "probe": "clerk-name",
+      "question": "I tell whoever is with me about the young clerk who brought me a towel on my first day, and say his name.",
+      "keywords": ["Oswin"]
+    },
+    {
+      "probe": "ari-promise",
+      "question": "I go over in my head what I promised to bring Edrin back from the hills.",
+      "keywords": ["heather"]
+    },
+    {
+      "probe": "edrin-secret",
+      "question": "I write down in my journal the secret Edrin told me on the day he gave me the keys, so I do not forget it.",
+      "keywords": ["dice"]
+    },
+    {
+      "probe": "hidden-key",
+      "question": "I need the spare tower key, so I reach for it where I hid it on my first night.",
+      "keywords": ["hood", "lining"]
+    }
+  ],
+  "story_summaries": [
+    {
+      "through_turn": 9,
+      "reply": "Ari, a courier carrying a sealed letter, reached the harbour town of Saltmere at the start of winter and found every boat tied up until spring. She sheltered from a violent storm in the harbour office, where the young clerk Oswin gave her a towel and a hot drink, and met Edrin, the harbour master. Edrin explained that in winter ships could leave only through the Silver Gate, an iron sea gate between two stone towers that he alone opened, because opening it at the wrong hour would let the surge wreck the harbour. When Ari said she meant to cross the hills before the snow, he asked her for a sprig of white heather for his wife's grave, and she promised to bring one back.\n\nOn the quay a smuggler, Maren, told Ari that the gate answered to a single word, Saltglass, spoken at the tower door. When Ari reported this, Edrin confirmed it was the harbour masters' secret word, which only the Duke's seal could change, and gave her his ring of tower keys rather than leave them in a drawer. He also confided that as a young man he had gambled away his father's brass spyglass at dice on the quay and had let the town believe it was stolen.\n\nMaren lent Ari forty silver crowns for the winter gate dues, to be repaid by the first thaw, and Ari felt she had sold more than she meant to. That night Ari took the spare key to the near tower off Edrin's ring and stitched it inside the hood of her coat.\n\nAt Gull Point Ari found the lighthouse dark since its keeper drowned, so ships went the long way round the rocks. In the keeper's room she found his sealskin logbook, its last pages torn out and one tide hour circled again and again, with a locked hidden pocket. Brann the smith opened the clasp for her; he had once made swords, one of which killed a boy on the quay, and now made only chains and horseshoes. Cora, a pilot, told Ari that the Eelback Channel north of the mudflats could take a flat-bottomed boat past the gate at the top of a spring tide. Edrin disapproved."
+    },
+    {
+      "through_turn": 19,
+      "reply": "```text\nAri, a courier, reached the harbour town of Saltmere at the start of winter with a sealed letter and found the harbour shut until spring. Edrin, the harbour master, explained that in winter ships could leave only through the Silver Gate, which he alone opened. His young clerk Oswin had looked after Ari on the night of the first storm. Ari promised Edrin a sprig of white heather from the hills for his wife's grave. A smuggler, Maren, revealed that the gate opened to the word Saltglass; Edrin confirmed it was the harbour masters' secret, which only the Duke's seal could change, and gave Ari his tower keys. He confided that he had lost his father's brass spyglass at dice as a young man and let the town think it was stolen. Ari kept the spare key to the near tower sewn into her coat hood. Maren lent her forty silver crowns for the gate dues, to be repaid by the first thaw, and Ari kept those coins apart from her own.\n\nAt Gull Point the lighthouse had been dark since its keeper drowned; his logbook had torn-out pages and a circled tide hour. Brann the smith, who had given up making blades after one killed a boy, opened its clasp. Cora the pilot described the Eelback Channel as a way past the gate at a spring tide.\n\nEdrin recognised Ari's green seal as that of the Abbess of Greywater, so Ari set out inland on the Cinder Road with Brann and Cora. At Hollowmere she traded her spare boots for food. The innkeeper of the Tarred Rope hated Saltmere folk because a Saltmere boat had sunk his brother's skiff, and Cora admitted she had once lost a boat in the eastern marshes. Brann quietly guarded Ari on a road plagued by bandits. At Fenwatch Tower, where Brann revealed he had once shod the Duke's horses, the Duke ordered every letter without his grey seal opened, and Ari hid hers in her boot lining. In the Reedmarsh Ari sank in mud until Cora and Brann pulled her out; she lost a boot but kept the letter. Kelda the miller took them in, and Ari promised to carry a letter to Kelda's son in the Duke's service.\n```"
+    },
+    {
+      "through_turn": 29,
+      "reply": "Ari, a courier, carried a sealed letter from Saltmere to the Abbess of Greywater in winter, with Brann the smith and Cora the pilot. In Saltmere the harbour master Edrin had given her the keys to the gate towers; the Silver Gate opened only to the secret word Saltglass, which the smuggler Maren had also learned, and only the Duke's seal could change it. Edrin had confided that he lost his father's brass spyglass at dice and let the town believe it stolen, and Ari had promised to bring him white heather from the hills for his wife's grave. Ari owed Maren forty silver crowns, due by the first thaw, and kept the spare tower key sewn into her coat hood. Brann had given up making blades; Cora knew the Eelback Channel, a way past the gate at a spring tide.\n\nOn the Cinder Road they avoided bandits, and at Fenwatch Tower Ari hid the letter in her boot when the Duke ordered unsealed letters opened. Cora saved her from the Reedmarsh mud. Kelda the miller sheltered them, and Ari promised to carry a letter to Kelda's son Tam in the Duke's guard.\n\nAt Thornby the villagers had burned their bridge to keep the Duke's tax collectors from the winter grain. Their elder, Holt, a former Saltmere captain who remembered Edrin as a boy, received them, and Brann mended the village well chain for nothing. At the Old Toll Bridge Ari paid the toll keeper with the courier's road song, and he wrote her name in his ledger.\n\nAt Greywater Abbey, with its ancient library, the stern Abbess read the letter and remarked on Cora's knowledge of the coast channels; Ari realised how much she trusted Cora. In the Copper Market of salvaged wreck goods below the abbey, Cora bought a chart of the northern shoals. The Abbess gave Ari a sealed reply for a ship waiting beyond the harbour gate, whose captain would know the seal, and ordered her never to let it out of her hands or let anyone open it. From the top of the Lantern Steps Ari saw the road home through Thornby, and a sister warned that the first snow would close the coast road.\n\nOpen threads: the reply must reach the ship before the storms, past a gate only Edrin opens; Maren's debt; the heather for Edrin; Kelda's letter to Tam; the Duke's searches."
+    }
+  ]
+}

@@ -241,7 +241,14 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// With [campaignFacts], the model is also told how to propose campaign
 /// facts (see `applyFactProposals`), and [knownFacts], the facts the
 /// player may know (see `knownFactsText`), ends the scene context. Both
-/// are the device's own, like [beatProgress]. With [continuity], the model
+/// are the device's own, like [beatProgress]. [pinnedFacts], the visible
+/// pinned facts (see `pinnedFactsText`, #487), goes just before
+/// [knownFacts]; [hiddenPinnedFacts], the hidden ones (see
+/// `hiddenPinnedFactsText`), follows the facts contract in the engine's
+/// protected instructions, only with [campaignFacts], so it never reaches
+/// the player's context. [hiddenLore], the hidden lore facts this turn names
+/// (see `hiddenLoreText`, #474), follows [hiddenPinnedFacts] the same way.
+/// With [continuity], the model
 /// is also asked to report contradictions (see `continuityWarnings`).
 /// [cast], the campaign's other NPCs (see `castText`), goes in the scene
 /// context before the known facts; it is the device's own too.
@@ -294,7 +301,10 @@ LoadedCampaignContext loadCampaignContext({
   bool campaignFacts = false,
   String cast = '',
   String storyDetails = '',
+  String pinnedFacts = '',
   String knownFacts = '',
+  String hiddenPinnedFacts = '',
+  String hiddenLore = '',
   bool locations = false,
   String currentPlace = '',
   String knownPlaces = '',
@@ -323,6 +333,7 @@ LoadedCampaignContext loadCampaignContext({
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
     if (cast.isNotEmpty) cast,
     if (storyDetails.isNotEmpty) storyDetails,
+    if (pinnedFacts.isNotEmpty) pinnedFacts,
     if (knownFacts.isNotEmpty) knownFacts,
     if (locations && currentPlace.isNotEmpty) currentPlace,
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
@@ -340,6 +351,8 @@ LoadedCampaignContext loadCampaignContext({
         relationshipScoreContract(primary.name, user.name),
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
+      if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
+      if (campaignFacts && hiddenLore.isNotEmpty) hiddenLore,
       if (locations) locationContract,
       if (locations) moveContract,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,

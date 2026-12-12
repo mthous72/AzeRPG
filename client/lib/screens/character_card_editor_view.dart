@@ -6,6 +6,7 @@ import '../engine/engine.dart' show characterSheetKey, characterSheetOf;
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
+import '../services/characters/lorebook_review.dart';
 import '../theme/storybook_theme.dart';
 
 /// One part of the form for a [CharacterCardEditor]: the form itself, or
@@ -21,10 +22,12 @@ class CharacterCardEditorView extends StatelessWidget {
       this.roleLabel,
       this.onBuildSheet,
       super.key})
-      : _details = false;
+      : onReviewLorebook = null,
+        _details = false;
 
-  /// The card's diagnostics, source and preserved data.
-  const CharacterCardEditorView.details({required this.editor, super.key})
+  /// The card's diagnostics, its lorebook, source and preserved data.
+  const CharacterCardEditorView.details(
+      {required this.editor, this.onReviewLorebook, super.key})
       : enabled = true,
         roleLabel = null,
         onBuildSheet = null,
@@ -43,6 +46,10 @@ class CharacterCardEditorView extends StatelessWidget {
   /// sheet section: no SRD rules, or a narrative editor.
   final VoidCallback? onBuildSheet;
 
+  /// Opens the review of the card's lorebook (#356, #474). Null hides the
+  /// Lorebook section: the card has no lorebook entries to review.
+  final VoidCallback? onReviewLorebook;
+
   final bool _details;
 
   @override
@@ -52,7 +59,9 @@ class CharacterCardEditorView extends StatelessWidget {
             ? _CardDetails(
                 card: editor.card,
                 diagnostics: editor.diagnostics,
-                narrative: editor.narrative)
+                narrative: editor.narrative,
+                review: editor.lorebookReview,
+                onReviewLorebook: onReviewLorebook)
             : _EditorForm(
                 editor: editor,
                 enabled: enabled,
@@ -410,8 +419,22 @@ class _SuggestionTile extends StatelessWidget {
 /// and data kept that the form does not edit.
 class _CardDetails extends StatelessWidget {
   const _CardDetails(
-      {required this.card, required this.diagnostics, required this.narrative});
+      {required this.card,
+      required this.diagnostics,
+      required this.narrative,
+      this.review,
+      this.onReviewLorebook});
   final CharacterCard card;
+
+  /// The places and lore chosen from the card's lorebook, as the draft
+  /// holds them.
+  final StoredLorebookReview? review;
+
+  /// Opens the lorebook review; null hides the Lorebook section.
+  final VoidCallback? onReviewLorebook;
+
+  /// Shown under Lorebook, not as preserved data.
+  static const _placeKeys = {lorebookReviewKey, 'markdown_locations'};
 
   /// The diagnostics the player is shown (see
   /// [CharacterCardEditor.diagnostics]).
@@ -488,7 +511,8 @@ class _CardDetails extends StatelessWidget {
       if (extensions is Map)
         for (final entry in extensions.entries)
           if ((narrative && entry.key == 'story') ||
-              (entry.key == characterSheetKey && (narrative || hasSheet)))
+              (entry.key == characterSheetKey && (narrative || hasSheet)) ||
+              _placeKeys.contains(entry.key))
             ...const <(String, Object?)>[]
           else if (entry.value is Map && (entry.value as Map).isNotEmpty)
             for (final inner in (entry.value as Map).entries)
@@ -502,6 +526,37 @@ class _CardDetails extends StatelessWidget {
               !_isEmpty(entry.value))
             ('mechanical.${entry.key}', entry.value),
     ];
+  }
+
+  /// The places chosen, such as "2 places: Ashford Market, The Drowned
+  /// Chapel (hidden until found)".
+  String get _placesText {
+    final places = review?.places ?? const <CardPlace>[];
+    if (places.isEmpty) return 'No places chosen yet.';
+    const shownNames = 3;
+    final names = [
+      for (final place in places.take(shownNames)) place.name,
+      if (places.length > shownNames) '…',
+    ].join(', ');
+    final count = places.length == 1 ? '1 place' : '${places.length} places';
+    final when =
+        review!.showAll ? 'shown from the start' : 'hidden until found';
+    return '$count: $names ($when)';
+  }
+
+  /// The lore chosen, such as "4 lore entries: Captain Ilsa Brand, The
+  /// Tidewardens, Saltgate Road, …" (#474).
+  String get _loreText {
+    final lore = review?.lore ?? const <CardLore>[];
+    if (lore.isEmpty) return 'No lore chosen yet.';
+    const shownNames = 3;
+    final names = [
+      for (final entry in lore.take(shownNames)) entry.name,
+      if (lore.length > shownNames) '…',
+    ].join(', ');
+    final count =
+        lore.length == 1 ? '1 lore entry' : '${lore.length} lore entries';
+    return '$count: $names';
   }
 
   @override
@@ -533,6 +588,19 @@ class _CardDetails extends StatelessWidget {
                 ? null
                 : Text(diagnostic.fieldPath!),
           ),
+        if (onReviewLorebook case final reviewLorebook?) ...[
+          const _Heading('Lorebook'),
+          Text(_placesText, key: const Key('card-places')),
+          Text(_loreText, key: const Key('card-lore')),
+          const SizedBox(height: StorybookSpacing.small),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+                key: const Key('review-places'),
+                onPressed: reviewLorebook,
+                child: const Text('Review lorebook')),
+          ),
+        ],
         const _Heading('Source'),
         if (provenance == null)
           const Text('Created in AzeRPG.')

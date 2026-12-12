@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../ids.dart';
 import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
+import '../turns/last_prompt.dart';
 import '../user_messages.dart';
 import 'conversation_cache.dart';
 import 'session_cost.dart';
@@ -35,7 +36,16 @@ class ConversationController extends ChangeNotifier {
   })  : silenceTimeout = silenceTimeout ?? streamClient.timeouts.turnSilence,
         _client = streamClient,
         _cache = cache,
-        _newTurnId = newTurnId ?? _defaultTurnId;
+        _newTurnId = newTurnId ?? _defaultTurnId {
+    // The story summary (#475) is requested after a turn, apart from it.
+    _summaryUsage = streamClient.storySummaryUsage
+        .where((used) => used.campaignId == campaignId)
+        .listen((used) {
+      if (_disposed) return;
+      _sessionCost = _sessionCost.add(used.usage);
+      _notify();
+    });
+  }
 
   static String _defaultTurnId() => newUuid();
 
@@ -52,6 +62,7 @@ class ConversationController extends ChangeNotifier {
   final _messages = <ConversationMessage>[];
   final _stateOutcomes = <String>[];
   SessionCost _sessionCost = const SessionCost();
+  LastPrompt? _lastPrompt;
   TurnStatus _status = TurnStatus.connecting;
   String? _errorMessage;
   String? _lastInput;
@@ -72,6 +83,7 @@ class ConversationController extends ChangeNotifier {
   int _runVersion = 0;
   bool _disposed = false;
   StreamSubscription<TurnEvent>? _subscription;
+  StreamSubscription<StorySummaryUsage>? _summaryUsage;
 
   List<ConversationMessage> get messages => List.unmodifiable(_messages);
 
@@ -82,8 +94,15 @@ class ConversationController extends ChangeNotifier {
   /// What the model requests made since this controller was created have
   /// cost. A request is counted when its provider reports it, even when the
   /// turn then fails: it was paid for. A request still running when the turn
-  /// is cancelled is not reported, so it is left out.
+  /// is cancelled is not reported, so it is left out. The story summary
+  /// requests (#475) made for this campaign while the screen is open are
+  /// counted too, as each reports its usage.
   SessionCost get sessionCost => _sessionCost;
+
+  /// The prompt the latest story turn of this session sent, or null before
+  /// one has. Kept when that turn fails or is cancelled. Held only here: it
+  /// is never cached or saved, because it can name hidden places.
+  LastPrompt? get lastPrompt => _lastPrompt;
   String? get errorMessage => _errorMessage;
   String get recap => _recap;
 
@@ -349,6 +368,14 @@ class ConversationController extends ChangeNotifier {
         _notify();
         return;
       }
+      if (event is TurnPromptSent) {
+        // Not story progress: the status stays as it is.
+        if (run == _runVersion) {
+          _lastPrompt = LastPrompt.of(event.prompt);
+          _notify();
+        }
+        return;
+      }
       if (run != _runVersion) return;
       switch (event) {
         case TurnNarration(:final text):
@@ -356,6 +383,7 @@ class ConversationController extends ChangeNotifier {
         case TurnStateOutcome(:final summary):
           _stateOutcomes.add(summary);
         case TurnUsage():
+        case TurnPromptSent():
           break;
       }
       _status = TurnStatus.streaming;
@@ -408,6 +436,7 @@ class ConversationController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_subscription?.cancel());
+    unawaited(_summaryUsage?.cancel());
     super.dispose();
   }
 }

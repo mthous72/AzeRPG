@@ -4,6 +4,7 @@ import '../campaign_prompt_settings.dart';
 import '../custom_providers.dart';
 import '../engine_campaign.dart';
 import '../ids.dart';
+import '../engine_state_store.dart';
 import '../local_database_api.dart';
 import 'campaign_bundle.dart';
 
@@ -113,7 +114,7 @@ class CampaignPorter {
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 6;
+  static const databaseSchema = 9;
 
   /// A bundle of the campaigns with [campaignIds], in that order, with their
   /// characters, turns, snapshots, recaps and engine state and the default
@@ -215,6 +216,12 @@ class CampaignPorter {
           EngineTables.journalEntries, (a, b) => byKey('created_at', a, b)),
       campaignFacts: await rows(EngineTables.campaignFacts, _compareIds),
       locations: await rows(EngineTables.locations, _compareIds),
+      // The summary only: failed attempts (#500) stay on this device.
+      storySummaries: [
+        for (final row in await rows(EngineTables.storySummaries, _compareIds))
+          if (EngineStateStore.bundledStorySummary(row) case final summary?)
+            summary,
+      ],
     );
   }
 
@@ -370,6 +377,9 @@ class CampaignPorter {
         (EngineTables.journalEntries, engineState.journalEntries),
         (EngineTables.campaignFacts, engineState.campaignFacts),
         (EngineTables.locations, engineState.locations),
+        // A merge whose file has no story summary keeps the device's, which
+        // still covers turns both have.
+        (EngineTables.storySummaries, engineState.storySummaries),
       ]) {
         for (final row in engineRows) {
           final payload = renamed(row);

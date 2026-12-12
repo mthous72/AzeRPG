@@ -20,10 +20,12 @@ import '../services/outlines/outline_service.dart';
 import '../services/places/places_service.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
+import '../services/settings/director_mode_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import 'campaign_cast_page.dart';
 import 'journal_page.dart';
+import 'last_prompt_page.dart';
 import 'map_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
@@ -57,6 +59,7 @@ class ConversationPage extends StatefulWidget {
       this.providers,
       this.keyStore,
       this.textSize,
+      this.directorMode,
       this.playOpening = false,
       this.advancedFeatures = true,
       super.key});
@@ -109,6 +112,10 @@ class ConversationPage extends StatefulWidget {
   /// Where the story text size is saved (#418). Null hides the Text size
   /// button and the shortcuts, and the story text stays at the system size.
   final StoryTextSizeStore? textSize;
+
+  /// Each campaign's director mode. The Last prompt view (#471) shows the
+  /// prompt only with it on. Null hides Last prompt.
+  final DirectorModeStore? directorMode;
 
   /// Whether the screen plays the campaign's opening turn when the campaign
   /// has no turns yet (#325).
@@ -477,6 +484,15 @@ class _ConversationPageState extends State<ConversationPage> {
             MapPage(campaignId: widget.campaignId, places: places)));
   }
 
+  void _openLastPrompt(
+      ConversationController controller, DirectorModeStore directorMode) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => LastPromptPage(
+            campaignId: widget.campaignId,
+            controller: controller,
+            directorMode: directorMode)));
+  }
+
   void _send() {
     if (_connected == false) return;
     if (_controller.send(_input.text)) _input.clear();
@@ -486,7 +502,8 @@ class _ConversationPageState extends State<ConversationPage> {
   /// a narrow one, Recap, Journal and Map as icons and the rest under More
   /// (#424). In simple mode (#431), Recap, with Campaign NPCs and Reload
   /// campaign under More, at every width. Hidden services are left out
-  /// either way, and every action but Recap is disabled while a turn plays.
+  /// either way, and every action but Recap and Last prompt is disabled
+  /// while a turn plays. Last prompt (#471) is shown in direct mode only.
   List<Widget> _appBarActions(ConversationController controller,
       {required bool compact}) {
     VoidCallback? unlessBusy(VoidCallback action) =>
@@ -540,6 +557,13 @@ class _ConversationPageState extends State<ConversationPage> {
             'Map', Icons.map_outlined, unlessBusy(() => _openMap(places)));
     final reload = _PlayAction(
         'Reload campaign', Icons.refresh, unlessBusy(controller.reload));
+    final directorMode = widget.directorMode;
+    // It only reads what the controller holds, so a turn playing is fine.
+    final lastPrompt = !_direct || directorMode == null
+        ? null
+        : _PlayAction('Last prompt', Icons.receipt_long_outlined,
+            () => _openLastPrompt(controller, directorMode),
+            key: const Key('last-prompt'));
     final recap = RecapButton(controller: controller);
     if (!widget.advancedFeatures) {
       // Simple mode (#431): Recap, and the rest under More at every width.
@@ -553,7 +577,7 @@ class _ConversationPageState extends State<ConversationPage> {
     if (!compact) {
       return [
         for (final action
-            in [outline, npc, npcs, style, limits, model].nonNulls)
+            in [outline, npc, npcs, style, limits, model, lastPrompt].nonNulls)
           action.asIcon(),
         recap,
         for (final action
@@ -568,7 +592,7 @@ class _ConversationPageState extends State<ConversationPage> {
       _MoreActions(groups: [
         [placesAction, reload].nonNulls.toList(),
         [outline, npc, npcs].nonNulls.toList(),
-        [style, limits, model].nonNulls.toList(),
+        [style, limits, model, lastPrompt].nonNulls.toList(),
       ]),
     ];
   }

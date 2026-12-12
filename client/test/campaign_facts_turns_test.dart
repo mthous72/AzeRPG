@@ -11,6 +11,7 @@ import 'package:azerpg_client/services/npc_state/npc_state_service.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,7 @@ import 'package:http/testing.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/npc_entries.dart';
 import 'support/sse.dart';
 
 const campaignId = 'c';
@@ -273,6 +275,342 @@ void main() {
         expect((item as Map)['content'], isNot(contains('smuggles')));
       }
     });
+
+    test('lists first the facts naming a known place named of late (#472)',
+        () async {
+      Map<String, dynamic> fact(String statement) => {
+            'type': 'world_fact',
+            'updates': {'statement': statement, 'visibility': 'player'},
+            'reason': 'It is so.',
+          };
+      const tithe = 'Saltmere pays a tithe to the Duke.';
+      const keys = 'Edrin keeps the harbour keys.';
+      const bell = 'The Drowned Chapel bell rings at night.';
+      final provider = direct([
+        reply('Ari steps off the boat.', [
+          {
+            'type': 'location',
+            'updates': {
+              'name': 'Saltmere',
+              'description': 'A harbour town.',
+              'visibility': 'player',
+              'discovery': 'visited',
+            },
+            'reason': 'Ari arrived.',
+          },
+          {
+            'type': 'location',
+            'updates': {
+              'name': 'The Drowned Chapel',
+              'description': 'A chapel under the tide.',
+              'visibility': 'director',
+            },
+            'reason': 'It is there, unseen.',
+          },
+          fact(tithe),
+          fact(keys),
+          fact(bell),
+        ]),
+        // Nine facts naming nothing: the first turn's fall out by recency.
+        reply('Gulls cry over the rooftops.',
+            [for (var i = 1; i <= 5; i++) fact('Rumour $i.')]),
+        reply(
+            'Night falls.', [for (var i = 6; i <= 9; i++) fact('Rumour $i.')]),
+        reply('Edrin shrugs.'),
+        reply('The road is wet.'),
+        reply('Time passes.'),
+        reply('Time passes.'),
+        reply('Time passes.'),
+      ]);
+      for (final input in ['arrive', 'look around', 'rest']) {
+        await play(provider, input);
+      }
+      final stored = await facts();
+      expect(stored, hasLength(12));
+      final names = {'user-c': 'Ari', 'npc-c': 'Edrin'};
+      final byRecency = knownFactsText(stored, names);
+      expect(byRecency, isNot(contains('Saltmere')));
+
+      // The primary NPC and a hidden place are not names in play.
+      await play(provider, 'I talk to Edrin about the Drowned Chapel');
+      expect(message(1), contains(byRecency));
+      for (final text in [tithe, keys, bell]) {
+        expect(message(1), isNot(contains(text)));
+      }
+
+      await play(provider, 'I walk back to Saltmere');
+      expect(message(1), contains('- $tithe\n'));
+      expect(message(1), isNot(contains(keys)));
+      expect(message(1), isNot(contains(bell)));
+
+      // The last two turns count: the walk is still one of them...
+      await play(provider, 'wait');
+      await play(provider, 'wait');
+      expect(message(1), contains(tithe));
+
+      // ...and three turns on it stays, as a sticky fact (#473).
+      await play(provider, 'wait');
+      expect(message(1), contains(tithe));
+    });
+
+    const tithe = 'Saltmere pays a tithe to the Duke.';
+
+    /// Plays three turns with a provider whose model sends [later] after
+    /// them: the first makes Saltmere a place the player knows, with
+    /// [tithe]; the next two record nine rumours, so [tithe] is not one of
+    /// the latest facts. Gives the provider and the facts by recency.
+    Future<({DirectTurnProvider provider, String byRecency})> saltmere(
+        List<String> later) async {
+      Map<String, dynamic> fact(String statement) => {
+            'type': 'world_fact',
+            'updates': {'statement': statement, 'visibility': 'player'},
+            'reason': 'It is so.',
+          };
+      final provider = direct([
+        reply('Ari steps off the boat.', [
+          {
+            'type': 'location',
+            'updates': {
+              'name': 'Saltmere',
+              'description': 'A harbour town.',
+              'visibility': 'player',
+              'discovery': 'visited',
+            },
+            'reason': 'Ari arrived.',
+          },
+          fact(tithe),
+        ]),
+        reply('Gulls cry over the rooftops.',
+            [for (var i = 1; i <= 5; i++) fact('Rumour $i.')]),
+        reply(
+            'Night falls.', [for (var i = 6; i <= 9; i++) fact('Rumour $i.')]),
+        ...later,
+      ]);
+      for (final input in ['arrive', 'look around', 'rest']) {
+        await play(provider, input);
+      }
+      final byRecency =
+          knownFactsText(await facts(), {'user-c': 'Ari', 'npc-c': 'Edrin'});
+      expect(byRecency, isNot(contains('Saltmere')));
+      return (provider: provider, byRecency: byRecency);
+    }
+
+    test(
+        'keeps a fact named of late for 3 more turns, after a restart too '
+        '(#473)', () async {
+      final (:provider, :byRecency) =
+          await saltmere(List.filled(4, reply('Time passes.')));
+
+      await play(provider, 'I walk to Saltmere');
+      expect(message(1), contains('- $tithe\n'));
+      // In the last two turns: in play.
+      for (var i = 0; i < 2; i++) {
+        await play(provider, 'wait');
+        expect(message(1), contains(tithe));
+      }
+      // Named in one of the last three turns' windows: sticky.
+      await play(provider, 'wait');
+      expect(message(1), contains(tithe));
+
+      // A restart: nothing but the stored turns carries over.
+      store = LocalTurnStore(database, recapLabel: 'Recap');
+      final restarted = direct(List.filled(3, reply('Time passes.')));
+      for (var i = 0; i < 2; i++) {
+        await play(restarted, 'wait');
+        expect(message(1), contains(tithe));
+      }
+      // Six turns on: gone.
+      await play(restarted, 'wait');
+      expect(message(1), isNot(contains(tithe)));
+      expect(message(1), contains(byRecency));
+    });
+
+    test('a new mention restarts the count (#473)', () async {
+      final (:provider, :byRecency) =
+          await saltmere(List.filled(10, reply('Time passes.')));
+
+      await play(provider, 'I walk to Saltmere');
+      await play(provider, 'wait');
+      await play(provider, 'wait');
+      await play(provider, 'I look back toward Saltmere');
+      expect(message(1), contains(tithe));
+      // The first mention alone would let it go on the third of these
+      // waits; the second keeps it for five more turns.
+      for (var i = 0; i < 5; i++) {
+        await play(provider, 'wait');
+        expect(message(1), contains(tithe));
+      }
+      await play(provider, 'wait');
+      expect(message(1), isNot(contains(tithe)));
+      expect(message(1), contains(byRecency));
+    });
+  });
+
+  group('pinned facts (#487)', () {
+    const oath = {
+      'type': 'memory',
+      'updates': {
+        'character': 'Edrin',
+        'content': 'Ari swore to find the lost bell.',
+        'visibility': 'player',
+        'importance': 0.9,
+      },
+      'reason': 'An oath.',
+    };
+    const villain = {
+      'type': 'world_fact',
+      'updates': {
+        'statement': 'The harbour master is the smuggler.',
+        'status': 'unknown',
+        'visibility': 'director',
+        'pinned': true,
+      },
+      'reason': 'The story turns on it.',
+    };
+
+    test('are stored pinned and sent in every prompt', () async {
+      final provider = direct([
+        reply('Edrin takes the oath.', [oath, villain, tollMemory]),
+        reply('Edrin waves.'),
+      ]);
+      await play(provider, 'swear');
+      final stored = {
+        for (final fact in await facts())
+          (fact.record.json['content'] ?? fact.record.json['statement']): fact,
+      };
+      expect(stored['Ari swore to find the lost bell.']!.pinned, isTrue);
+      expect(stored['The harbour master is the smuggler.']!.pinned, isTrue);
+      expect(stored['Ari paid the toll in silver.']!.pinned, isFalse);
+
+      await play(provider, 'wave');
+
+      final messages = [
+        for (final item in requests.last['messages'] as List)
+          (item as Map)['content'] as String,
+      ];
+      final scene = promptLayers(messages[1])
+          .singleWhere((layer) => layer.name == PromptLayerName.scene)
+          .content;
+      expect(
+          scene,
+          contains('Pinned facts:\n'
+              '- Edrin remembers: Ari swore to find the lost bell.\n'
+              'Known memories:\n'
+              '- Edrin remembers: Ari paid the toll in silver.'));
+      expect(scene, isNot(contains('smuggler')));
+      final engine = promptLayers(messages[0])
+          .singleWhere((layer) => layer.name == PromptLayerName.engine)
+          .content;
+      expect(
+          engine,
+          contains('$hiddenPinnedFactsHeading\n'
+              '- The harbour master is the smuggler.'));
+      for (final message in messages.skip(1)) {
+        expect(message, isNot(contains('smuggler')));
+      }
+    });
+
+    test('an unpin stands when a turn proposes the fact pinned again',
+        () async {
+      const pinnedTrust = {
+        'type': 'relationship',
+        'updates': {
+          'from': 'Edrin',
+          'to': 'Ari',
+          'value': 0.5,
+          'visibility': 'player',
+          'pinned': true,
+        },
+        'reason': 'Ari helped.',
+      };
+      final provider = direct([
+        reply('Edrin smiles.', [pinnedTrust]),
+        reply('Edrin smiles again.', [pinnedTrust]),
+      ]);
+      await play(provider, 'help');
+      final pinned = (await facts()).single;
+      expect(pinned.pinned, isTrue);
+
+      final service = NpcStateService(database);
+      await service.setPinned(campaignId, pinned.id, pinned: false);
+      await play(provider, 'help again');
+
+      final after = (await facts()).single;
+      expect(after.id, pinned.id);
+      expect(after.pinned, isFalse);
+      expect(after.playerUnpinned, isTrue);
+      final view = await service.load(campaignId);
+      expect(view.relationships.single.pin?.pinned, isFalse);
+      expect(view.pinnedCount, 0);
+    });
+
+    test('change nothing in the prompt when none is pinned', () async {
+      final provider = direct([
+        reply('Edrin takes the coin.', [tollMemory, secretMemory, dusk]),
+        reply('Edrin waves.'),
+      ]);
+      await play(provider, 'pay the toll');
+      await play(provider, 'wave');
+
+      final all = [
+        for (final item in requests.last['messages'] as List)
+          (item as Map)['content'] as String,
+      ].join('\n');
+      expect(all, isNot(contains(pinnedFactsHeading)));
+      expect(all, isNot(contains(hiddenPinnedFactsHeading)));
+    });
+  });
+
+  group('hidden lore (#474)', () {
+    const line = '- The Tidewardens: They guard the channel.';
+
+    setUp(() => state.saveCampaignFact(CampaignFact.worldFact(
+        campaignId,
+        WorldFact.validate({
+          'statement': 'The Tidewardens: They guard the channel.',
+          'visibility': 'director',
+        }),
+        lore: const FactLore(
+          source: LoreSource.card,
+          entry: 'The Tidewardens',
+          keys: ['wardens'],
+          characterId: 'npc-c',
+        ))));
+
+    List<String> messages() => [
+          for (final item in requests.last['messages'] as List)
+            (item as Map)['content'] as String,
+        ];
+
+    test('is sent to the engine only when a turn names it', () async {
+      final provider = direct(List.filled(2, reply('Time passes.')));
+
+      await play(provider, 'I wait by the harbour');
+      expect(messages().join('\n'), isNot(contains('Tidewardens')));
+
+      await play(provider, 'I ask the wardens about the channel');
+      final sent = messages();
+      final engine = promptLayers(sent[0])
+          .singleWhere((layer) => layer.name == PromptLayerName.engine)
+          .content;
+      expect(engine, contains('$hiddenLoreHeading\n$line'));
+      for (final message in sent.skip(1)) {
+        expect(message, isNot(contains('guard the channel')));
+      }
+    });
+
+    test('stays for as long as a fact named of late does (#473)', () async {
+      final provider = direct(List.filled(7, reply('Time passes.')));
+
+      await play(provider, 'I ask the wardens about the channel');
+      expect(message(0), contains(line));
+      for (var i = 0; i < 5; i++) {
+        await play(provider, 'wait');
+        expect(message(0), contains(line), reason: 'wait ${i + 1}');
+      }
+      await play(provider, 'wait');
+      expect(message(0), isNot(contains(line)));
+    });
   });
 
   test('a restore puts the facts back as the kept turn left them', () async {
@@ -312,17 +650,18 @@ void main() {
       final service = NpcStateService(database);
 
       final view = await service.load(campaignId);
-      expect(view.memories, ['Ari paid the toll in silver.']);
-      expect(view.relationships, [(name: 'Ari: owes a favour', value: 0.5)]);
-      expect(view.worldFacts, ['The harbour closes at dusk.']);
+      expect(texts(view.memories), ['Ari paid the toll in silver.']);
+      expect(scores(view.relationships),
+          [(name: 'Ari: owes a favour', value: 0.5)]);
+      expect(texts(view.worldFacts), ['The harbour closes at dusk.']);
       expect(view.directorMemories, isEmpty);
       expect(view.directorWorldFacts, isEmpty);
 
       await service.directorMode.set(campaignId, on: true);
       final director = await service.load(campaignId);
-      expect(director.memories, ['Ari paid the toll in silver.']);
-      expect(director.directorMemories, ['The silver was false.']);
-      expect(director.directorWorldFacts, ['Edrin smuggles salt.']);
+      expect(texts(director.memories), ['Ari paid the toll in silver.']);
+      expect(texts(director.directorMemories), ['The silver was false.']);
+      expect(texts(director.directorWorldFacts), ['Edrin smuggles salt.']);
     });
 
     test('leaves out the facts of other characters', () async {

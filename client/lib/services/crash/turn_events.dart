@@ -16,17 +16,23 @@ const campaignModelChangedEvent = 'campaign_model_changed';
 /// The event logged for each outline generation, however it ended (#408).
 const outlineGeneratedEvent = 'outline_generated';
 
+/// The event logged for each story summary request, however it ended
+/// (#475).
+const storySummaryEvent = 'story_summary';
+
 /// The diagnostic events kept: one per turn, however it ended, each
-/// change of a campaign's model, and each outline generation.
+/// change of a campaign's model, each outline generation and each story
+/// summary request.
 const keptTurnEvents = {
   keptTurnEvent,
   campaignModelChangedEvent,
   outlineGeneratedEvent,
+  storySummaryEvent,
 };
 
-/// The latest `turn_stream`, `campaign_model_changed` and
-/// `outline_generated` events, kept on the device so a release build can
-/// share them with a problem report (#310, #408).
+/// The latest `turn_stream`, `campaign_model_changed`, `outline_generated`
+/// and `story_summary` events, kept on the device so a release build can
+/// share them with a problem report (#310, #408, #475).
 ///
 /// Each is the record the [DiagnosticLogger] writes, already redacted and
 /// holding no content: request ID, outcome, failure category, model,

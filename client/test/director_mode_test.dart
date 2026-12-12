@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/campaign_rows.dart';
 import 'support/memory_database.dart';
+import 'support/npc_entries.dart';
 
 const campaignId = 'c';
 const npcId = 'npc-c';
@@ -173,15 +174,16 @@ void main() {
 
       expect(view.director, isTrue);
       expect(view.privateNotes, ['Plans to sell the key']);
-      expect(view.directorRelationships,
+      expect(scores(view.directorRelationships),
           [(name: 'Secretly Ari\'s uncle', value: 0.9)]);
-      expect(view.directorMemories, ['Took a bribe last winter.']);
-      expect(view.directorWorldFacts,
+      expect(texts(view.directorMemories), ['Took a bribe last winter.']);
+      expect(texts(view.directorWorldFacts),
           ['The lighthouse is a trap.', 'The ledger is forged.']);
       // The public parts are what they are with it off.
-      expect(view.relationships, [(name: 'Rival of the pilot', value: -0.6)]);
-      expect(view.memories, ['Ari asked about the gate.']);
-      expect(view.worldFacts, ['The harbour chain is down.']);
+      expect(scores(view.relationships),
+          [(name: 'Rival of the pilot', value: -0.6)]);
+      expect(texts(view.memories), ['Ari asked about the gate.']);
+      expect(texts(view.worldFacts), ['The harbour chain is down.']);
     });
 
     test('on: a state with only director parts is not empty', () async {

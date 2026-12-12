@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import '../../engine/engine.dart';
+import '../crash/turn_events.dart' show storySummaryEvent;
+import '../diagnostic_logger.dart';
 import '../campaign_prompt_settings.dart' as device show CampaignPromptSettings;
 import '../ids.dart';
 import '../json_coerce.dart';
@@ -11,7 +15,12 @@ import '../sx5/sx5_loader.dart';
 import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
 import 'local_turn_store.dart';
+import 'story_summarizer.dart';
 import 'turn_provider.dart';
+
+/// The longest a story summary request may take, start to end. The
+/// client's idle timeout also applies between chunks.
+const storySummaryTimeLimit = Duration(minutes: 2);
 
 /// Turns streamed straight from the campaign's provider with that
 /// provider's key (#446; OpenRouter for campaigns saved before), run through
@@ -28,14 +37,19 @@ import 'turn_provider.dart';
 /// the action needs a check. The engine rolls it, the player is shown the
 /// roll before the narration, and the narration is told to follow it.
 ///
-/// A campaign's opening turn is the primary NPC card's greeting, with no
-/// model call, or else written by the model from the campaign's prompt with
-/// the instruction to open the campaign in place of a player action. An
-/// opening asks for no check.
+/// A campaign's opening turn is a card's greeting rewritten by the model in
+/// the story's voice (#477), or else written by the model from the
+/// campaign's prompt with the instruction to open the campaign in place of
+/// a player action. Either way it is a story prompt. An opening asks for no
+/// check.
 ///
 /// Each request reports what OpenRouter says it used as a [TurnUsage],
 /// as soon as the request ends, even when the turn then fails: it was paid
 /// for either way.
+///
+/// Each story turn reports its prompt once as a [TurnPromptSent], before
+/// sending it, for the play screen's Last prompt view (#471). The check
+/// request is not reported.
 ///
 /// When the campaign's provider reports a free limit (#448) before any
 /// narration has arrived, the turn switches once to the campaign's backup,
@@ -43,6 +57,17 @@ import 'turn_provider.dart';
 /// there. A limit after narration began, a second limit, or a backup that
 /// cannot play fails the turn with the limit's message. The turn's
 /// [TurnTrace] records the limit and the switch.
+///
+/// With [storySummaries], after a turn is saved the campaign's story
+/// summary (#475) is brought up to date when one is due (see
+/// `StorySummarizer`): one request to the campaign's own provider and model
+/// (never the backup, and not after a turn that switched to it), made apart
+/// from the turn, so it never delays the narration or the turn's end and is
+/// not under the turn's silence timeout. At most one runs per campaign. A
+/// failed or unreadable reply saves nothing and is never shown; the summary
+/// stays due, and is asked for again after 1, 2, 4, then 8 turns (#500): a
+/// saved one resets the wait. What each request used is reported on [storySummaryUsage], and each is logged as a
+/// `story_summary` event.
 class DirectTurnProvider implements TurnProvider {
   /// [models] picks each campaign's provider and model (#446). Without it,
   /// every campaign plays through [openRouter], as before #446.
@@ -52,17 +77,37 @@ class DirectTurnProvider implements TurnProvider {
     TaskModels? models,
     Sx5Loader? sx5,
     this.narrativeChecks = false,
+    this.storySummaries = true,
+    DiagnosticLogger? logger,
   })  : _store = store,
         _models = models ??
             (openRouter == null ? null : SingleClientModels(openRouter)),
-        _sx5 = sx5 ?? Sx5Loader();
+        _sx5 = sx5 ?? Sx5Loader(),
+        _logger = logger ?? const DiagnosticLogger();
 
   final LocalTurnStore? _store;
   final TaskModels? _models;
   final Sx5Loader _sx5;
+  final DiagnosticLogger _logger;
 
   /// Whether each turn asks the model if the action needs a check.
   final bool narrativeChecks;
+
+  /// Whether a saved turn brings the campaign's story summary up to date
+  /// (#475).
+  final bool storySummaries;
+
+  /// The story summary requests running, by campaign ID.
+  final _summarizing = <String, Future<void>>{};
+
+  final _summaryUsage = StreamController<StorySummaryUsage>.broadcast();
+
+  /// What each story summary request used, as soon as it reports it.
+  Stream<StorySummaryUsage> get storySummaryUsage => _summaryUsage.stream;
+
+  /// Completes when the story summary requests running now have ended.
+  /// The app never waits for them; tests and the playtest do.
+  Future<void> summariesSettled() => Future.wait(_summarizing.values.toList());
 
   @override
   Stream<TurnEvent> stream(
@@ -202,6 +247,9 @@ class DirectTurnProvider implements TurnProvider {
       opening: opening,
       openingGreeting: openingParts,
     );
+    // What the turn sends, for the play screen's Last prompt view (#471).
+    // Once: a resend to the backup sends the same messages.
+    yield TurnPromptSent(prompt);
     trace.model = route.model ?? trace.model;
     final raw = StringBuffer();
     // Hides a short lead-in before the reply's JSON (#407).
@@ -282,10 +330,134 @@ class DirectTurnProvider implements TurnProvider {
               : OpeningSource.generated,
     );
     trace.savedTurnId = id;
+    // After the save, apart from the turn (#475): never delays the narration
+    // or the turn's end, and is not under the turn's silence timeout.
+    if (storySummaries && route.switchedFrom == null) {
+      _startSummary(store, campaign,
+          task: task,
+          model: prompt.model?.model ?? task.defaultModel,
+          maxOutputTokens:
+              prompt.model?.maxOutputTokens ?? client.maxOutputTokens,
+          lightReasoning: lightReasoning);
+    }
     if (trace.cutOff) yield const TurnEvent.stateOutcome(cutOffNotice);
     for (final summary in saved.summaries) {
       yield TurnEvent.stateOutcome(summary);
     }
+  }
+
+  /// Starts bringing [campaign]'s story summary up to date, unless a request
+  /// for it is running already.
+  void _startSummary(LocalTurnStore store, Campaign campaign,
+      {required TaskModel task,
+      required String model,
+      required int maxOutputTokens,
+      required bool lightReasoning}) {
+    final id = campaign.id;
+    if (_summarizing.containsKey(id)) return;
+    _summarizing[id] = _summarize(store, campaign,
+            task: task,
+            model: model,
+            maxOutputTokens: maxOutputTokens,
+            lightReasoning: lightReasoning)
+        .whenComplete(() {
+      // A block: returning the removed future would wait on itself.
+      _summarizing.remove(id);
+    });
+  }
+
+  /// Brings [campaign]'s story summary up to date with [model] on [task]'s
+  /// provider, and logs the request. Never throws.
+  ///
+  /// [lightReasoning] is the campaign's reasoning setting, as its story
+  /// turns use it (#481, #499). A reply cut off at the output limit still
+  /// saves nothing: [_collect] ends with the error.
+  Future<void> _summarize(LocalTurnStore store, Campaign campaign,
+      {required TaskModel task,
+      required String model,
+      required int maxOutputTokens,
+      required bool lightReasoning}) async {
+    try {
+      final stopwatch = Stopwatch()..start();
+      final result = await StorySummarizer(store).update(campaign,
+          complete: (request) => _collect(
+              task.client.streamChat(
+                messages: [
+                  for (final message in request.messages) message.toJson()
+                ],
+                model: model,
+                temperature: storySummaryTemperature,
+                maxOutputTokens: max(maxOutputTokens, storySummaryOutputTokens),
+                onUsage: (used) => _summaryUsage.add(StorySummaryUsage(
+                    campaign.id,
+                    TurnUsage(
+                      model: model,
+                      promptTokens: used.promptTokens,
+                      completionTokens: used.completionTokens,
+                      cost: used.cost,
+                    ))),
+                lightReasoning: lightReasoning,
+              ),
+              storySummaryTimeLimit));
+      if (result.outcome
+          case StorySummaryOutcome.notDue || StorySummaryOutcome.waiting) {
+        return;
+      }
+      final error = result.error;
+      // Counts and fixed words only: never the summary or the turns.
+      _logger.event(
+        storySummaryEvent,
+        {
+          'request_id': newRequestId(),
+          'operation': 'story_summary',
+          'model': model,
+          'provider': task.client.provider.id,
+          'outcome': result.outcome.name,
+          'category': switch (error) {
+            null => null,
+            InferenceException(:final code) => code,
+            TimeoutException() => 'story_summary_timeout',
+            _ => 'client_unexpected',
+          },
+          'http_status': error is InferenceException ? error.httpStatus : null,
+          'turns_summarized': result.request?.turns,
+          'through_sequence': result.request?.throughSequence,
+          // Failed attempts in a row after this one (#500).
+          'failures': result.failures,
+          'duration_ms': stopwatch.elapsedMilliseconds,
+        },
+        level: result.outcome == StorySummaryOutcome.saved ? 'info' : 'warning',
+      );
+    } catch (_) {
+      // Nothing escapes: the summary is asked for again when it is due.
+    }
+  }
+
+  /// The whole text of [chunks], or a [TimeoutException] when it takes
+  /// longer than [limit]; the request is then cancelled.
+  static Future<String> _collect(Stream<String> chunks, Duration limit) {
+    final text = StringBuffer();
+    final done = Completer<String>();
+    late final StreamSubscription<String> subscription;
+    final timer = Timer(limit, () {
+      unawaited(subscription.cancel());
+      if (!done.isCompleted) {
+        done.completeError(TimeoutException('Story summary', limit));
+      }
+    });
+    subscription = chunks.listen(
+      text.write,
+      onError: (Object error, StackTrace stack) {
+        timer.cancel();
+        if (!done.isCompleted) done.completeError(error, stack);
+      },
+      onDone: () {
+        timer.cancel();
+        if (!done.isCompleted) done.complete(text.toString());
+      },
+      cancelOnError: true,
+    );
+    return done.future;
   }
 
   /// What the player is told when a reply was cut off at the output token

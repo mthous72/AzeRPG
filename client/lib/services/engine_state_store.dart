@@ -1,10 +1,42 @@
 import '../engine/engine.dart';
 import 'local_database.dart';
 
+/// A campaign's saved story summary (#475): the summary of its turns up to
+/// the one at [throughSequence], whose ID is [throughTurnId].
+class StoredStorySummary {
+  const StoredStorySummary({
+    required this.summary,
+    required this.throughSequence,
+    required this.throughTurnId,
+  });
+
+  final String summary;
+  final int throughSequence;
+  final String throughTurnId;
+}
+
+/// A campaign's failed story summary attempts (#500): [failures] in a row,
+/// the last made when the latest turn's stored sequence was
+/// [lastAttemptSequence]. Kept in the story summary's row, so a restart
+/// keeps them and a restore keeps or drops them with the row.
+class StorySummaryAttempts {
+  const StorySummaryAttempts({
+    required this.failures,
+    required this.lastAttemptSequence,
+  });
+
+  /// No failed attempt since the last saved summary.
+  static const none = StorySummaryAttempts(failures: 0, lastAttemptSequence: 0);
+
+  final int failures;
+  final int lastAttemptSequence;
+}
+
 /// A campaign's engine state in the local database: its outlines, each
 /// NPC's state, each character's mechanical state, the journal (schema v4),
-/// its memories, relationships and world facts (schema v5) and its places
-/// (schema v6), in [EngineTables].
+/// its memories, relationships and world facts (schema v5), its places
+/// (schema v6) and its story summary (schema v7), in [EngineTables]. From
+/// schema v8 a campaign fact's row also keeps its pin state (#487).
 ///
 /// What is read is validated, as the backend validates what it loads, so a
 /// number stored as `0` is read as `0.0` and a stored row that no longer
@@ -58,6 +90,44 @@ class EngineStateStore {
   /// The row of a place in a campaign (see [LocationRows]).
   static LocalRow locationRow(String campaignId, Location location) =>
       LocationRows.of(campaignId, location);
+
+  /// The row ID of a campaign's story summary: one per campaign.
+  static String storySummaryId(String campaignId) =>
+      '$campaignId:story-summary';
+
+  /// The row of a campaign's story summary. It is not part of a
+  /// [SnapshotState]: a restore drops it by its sequence instead.
+  static LocalRow storySummaryRow(
+      String campaignId, StoredStorySummary summary) {
+    final id = storySummaryId(campaignId);
+    return (
+      table: EngineTables.storySummaries,
+      id: id,
+      payload: {
+        'id': id,
+        'campaign_id': campaignId,
+        'summary': summary.summary,
+        'through_sequence': summary.throughSequence,
+        'through_turn_id': summary.throughTurnId,
+      },
+    );
+  }
+
+  /// The keys of a story summary row that keep its failed attempts (#500).
+  static const storySummaryAttemptKeys = ['failures', 'last_attempt_sequence'];
+
+  /// The story summary row a bundle carries for the stored [row]: the
+  /// summary without its failed attempts, or null when the row keeps only
+  /// failed attempts (#500).
+  static Map<String, dynamic>? bundledStorySummary(Map<String, dynamic> row) {
+    final summary = row['summary'];
+    if (summary is! String || summary.trim().isEmpty) return null;
+    return {
+      for (final entry in row.entries)
+        if (!storySummaryAttemptKeys.contains(entry.key))
+          entry.key: entry.value,
+    };
+  }
 
   static LocalRow _stateRow(String table, String campaignId, String characterId,
       Map<String, dynamic> state) {
@@ -190,6 +260,68 @@ class EngineStateStore {
         final byTime = a.createdAt.compareTo(b.createdAt);
         return byTime != 0 ? byTime : a.id.compareTo(b.id);
       });
+  }
+
+  /// Saves [summary] as the campaign's story summary, in place of the one
+  /// before.
+  Future<void> saveStorySummary(
+          String campaignId, StoredStorySummary summary) =>
+      _put(storySummaryRow(campaignId, summary));
+
+  /// A campaign's saved story summary, or null when there is none or it
+  /// cannot be read.
+  Future<StoredStorySummary?> storySummary(String campaignId) async {
+    final row = await _database.get(
+        EngineTables.storySummaries, storySummaryId(campaignId));
+    if (row
+        case {
+          'campaign_id': final String rowCampaign,
+          'summary': final String summary,
+          'through_sequence': final int sequence,
+          'through_turn_id': final String turnId,
+        } when rowCampaign == campaignId && summary.isNotEmpty) {
+      return StoredStorySummary(
+          summary: summary, throughSequence: sequence, throughTurnId: turnId);
+    }
+    return null;
+  }
+
+  /// A campaign's failed story summary attempts since its last saved
+  /// summary (#500), with or without a summary;
+  /// [StorySummaryAttempts.none] when there are none or they cannot be
+  /// read.
+  Future<StorySummaryAttempts> storySummaryAttempts(String campaignId) async {
+    final row = await _database.get(
+        EngineTables.storySummaries, storySummaryId(campaignId));
+    if (row
+        case {
+          'campaign_id': final String rowCampaign,
+          'failures': final int failures,
+          'last_attempt_sequence': final int sequence,
+        } when rowCampaign == campaignId && failures > 0) {
+      return StorySummaryAttempts(
+          failures: failures, lastAttemptSequence: sequence);
+    }
+    return StorySummaryAttempts.none;
+  }
+
+  /// Keeps [attempts] in the campaign's story summary row (#500): with the
+  /// saved summary, or, when there is none, in a row with an empty summary
+  /// (`through_sequence` 0), which the summary's readers ignore. Saving a
+  /// summary ([saveStorySummary]) clears them.
+  Future<void> saveStorySummaryAttempts(
+      String campaignId, StorySummaryAttempts attempts) async {
+    final summary = await storySummary(campaignId);
+    final row = storySummaryRow(
+        campaignId,
+        summary ??
+            const StoredStorySummary(
+                summary: '', throughSequence: 0, throughTurnId: ''));
+    await _database.put(row.table, row.id, {
+      ...row.payload,
+      'failures': attempts.failures,
+      'last_attempt_sequence': attempts.lastAttemptSequence,
+    });
   }
 
   /// The engine state to keep in a snapshot taken now. [pending] are rows

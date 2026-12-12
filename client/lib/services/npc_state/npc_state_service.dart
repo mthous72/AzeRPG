@@ -3,6 +3,8 @@ import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
 import '../settings/director_mode_store.dart';
+import '../turns/device_turn_engine.dart';
+import '../turns/local_turn_store.dart';
 
 /// A campaign's NPC state could not be shown. [message] is safe to show
 /// the player; [code] is the category for diagnostics.
@@ -26,6 +28,28 @@ class NpcStateException implements Exception {
 /// A named score from -1.0 to 1.0, such as an emotion.
 typedef NpcScore = ({String name, double value});
 
+/// A listed campaign fact's pin (#487).
+class FactPin {
+  const FactPin(
+      {required this.factId, required this.pinned, required this.sent});
+
+  /// The record's ID ([CampaignFact.id]).
+  final String factId;
+
+  final bool pinned;
+
+  /// Pinned and among the facts every prompt sends (see `sentPinnedFacts`).
+  final bool sent;
+}
+
+/// A memory or world fact as the page lists it. [pin] is null for an entry
+/// of the NPC's own state, which is not a campaign fact and cannot be
+/// pinned.
+typedef NpcEntry = ({String text, FactPin? pin});
+
+/// A relationship as the page lists it, with its [pin] as [NpcEntry] has.
+typedef NpcScoreEntry = ({String name, double value, FactPin? pin});
+
 /// What the player may know of a campaign's primary NPC: the same parts of
 /// the state a turn's prompt gives the model as public.
 ///
@@ -48,14 +72,22 @@ class NpcStateView {
     this.directorRelationships = const [],
     this.directorMemories = const [],
     this.directorWorldFacts = const [],
+    this.pinnedCount = 0,
+    this.sentPinnedCount = 0,
   });
 
   /// What the player may know of [state], the state of the NPC [name],
   /// and with [director] the director-only parts as well. A null [state]
   /// is that of an NPC nothing has happened to yet.
+  ///
+  /// An item whose record ID is in [pins] is a campaign fact and gets that
+  /// pin (#487); the counts of pinned facts are of the items listed.
   factory NpcStateView.of(String name, NpcState? state,
-      {bool director = false}) {
+      {bool director = false, Map<String, FactPin> pins = const {}}) {
     if (state == null) return NpcStateView(name: name, director: director);
+    FactPin? pinOf(EngineModel item) => pins[item.json['id']];
+    NpcEntry entry(EngineModel item, String text) =>
+        (text: text, pin: pinOf(item));
     List<NpcScore> scores(Map<String, double> values) => [
           for (final key in values.keys.toList()..sort())
             (name: key, value: values[key]!),
@@ -63,46 +95,68 @@ class NpcStateView {
     bool publicFact(WorldFact fact) =>
         fact.visibility == Visibility.player &&
         fact.status != FactStatus.private;
-    NpcScore record(Relationship record) => (
+    NpcScoreEntry record(Relationship record) => (
           name:
               record.label.trim().isEmpty ? unnamedRelationship : record.label,
           value: record.value,
+          pin: pinOf(record),
         );
+    final directorRelationships = [
+      if (director)
+        for (final item in state.relationshipRecords)
+          if (item.visibility != Visibility.player) record(item),
+    ];
+    final directorMemories = [
+      if (director)
+        for (final memory in state.memories)
+          if (memory.visibility != Visibility.player)
+            entry(memory, memory.content),
+    ];
+    final directorWorldFacts = [
+      if (director)
+        for (final fact in state.worldFacts)
+          if (!publicFact(fact)) entry(fact, fact.statement),
+    ];
+    final relationships = <NpcScoreEntry>[
+      for (final (:name, :value) in scores(state.relationships))
+        (name: name, value: value, pin: null),
+      for (final item in state.relationshipRecords)
+        if (item.visibility == Visibility.player) record(item),
+    ];
+    final memories = [
+      for (final memory in state.memories)
+        if (memory.visibility == Visibility.player)
+          entry(memory, memory.content),
+    ];
+    final worldFacts = [
+      for (final fact in state.worldFacts)
+        if (publicFact(fact)) entry(fact, fact.statement),
+    ];
+    final listed = [
+      for (final item in [...relationships, ...directorRelationships]) item.pin,
+      for (final item in [
+        ...memories,
+        ...worldFacts,
+        ...directorMemories,
+        ...directorWorldFacts,
+      ])
+        item.pin,
+    ];
     return NpcStateView(
       name: name,
       director: director,
       privateNotes: director ? state.privateNotes : const [],
-      directorRelationships: [
-        if (director)
-          for (final item in state.relationshipRecords)
-            if (item.visibility != Visibility.player) record(item),
-      ],
-      directorMemories: [
-        if (director)
-          for (final memory in state.memories)
-            if (memory.visibility != Visibility.player) memory.content,
-      ],
-      directorWorldFacts: [
-        if (director)
-          for (final fact in state.worldFacts)
-            if (!publicFact(fact)) fact.statement,
-      ],
+      directorRelationships: directorRelationships,
+      directorMemories: directorMemories,
+      directorWorldFacts: directorWorldFacts,
       goals: state.goals,
       knowledge: state.knowledge,
       emotions: scores(state.emotions),
-      relationships: [
-        ...scores(state.relationships),
-        for (final item in state.relationshipRecords)
-          if (item.visibility == Visibility.player) record(item),
-      ],
-      memories: [
-        for (final memory in state.memories)
-          if (memory.visibility == Visibility.player) memory.content,
-      ],
-      worldFacts: [
-        for (final fact in state.worldFacts)
-          if (publicFact(fact)) fact.statement,
-      ],
+      relationships: relationships,
+      memories: memories,
+      worldFacts: worldFacts,
+      pinnedCount: listed.where((pin) => pin?.pinned ?? false).length,
+      sentPinnedCount: listed.where((pin) => pin?.sent ?? false).length,
     );
   }
 
@@ -120,10 +174,10 @@ class NpcStateView {
 
   /// The NPC's feelings about others, in name order, then the recorded
   /// relationships the player may see.
-  final List<NpcScore> relationships;
+  final List<NpcScoreEntry> relationships;
 
-  final List<String> memories;
-  final List<String> worldFacts;
+  final List<NpcEntry> memories;
+  final List<NpcEntry> worldFacts;
 
   /// Whether director mode is on for the campaign. The fields below are
   /// empty when it is off.
@@ -133,13 +187,22 @@ class NpcStateView {
   final List<String> privateNotes;
 
   /// The recorded relationships hidden from the player.
-  final List<NpcScore> directorRelationships;
+  final List<NpcScoreEntry> directorRelationships;
 
   /// The memories hidden from the player.
-  final List<String> directorMemories;
+  final List<NpcEntry> directorMemories;
 
   /// The world facts hidden from the player.
-  final List<String> directorWorldFacts;
+  final List<NpcEntry> directorWorldFacts;
+
+  /// How many of the listed campaign facts are pinned (#487): the visible
+  /// ones, and the hidden ones only with director mode on, so the count
+  /// does not tell of hidden facts.
+  final int pinnedCount;
+
+  /// How many of those [pinnedCount] every prompt sends; the rest are over
+  /// `maxPinnedFacts`.
+  final int sentPinnedCount;
 
   /// Whether there is nothing to show.
   bool get isEmpty =>
@@ -185,7 +248,9 @@ class NpcStateService {
   /// with the director-only parts when the campaign's director mode is on.
   /// The campaign facts that belong to the NPC are shown with its state:
   /// its memories, its relationships and the world's facts (see
-  /// [withCampaignFacts]).
+  /// [withCampaignFacts]). Each campaign fact listed has its pin, and
+  /// whether the prompt sends it (#487), as the turn prompt picks them with
+  /// the same character names (`DeviceTurnEngine.factNames`).
   ///
   /// Throws an [NpcStateException]: `campaign_not_found` when the campaign
   /// is not on this device, `campaign_invalid` when it has no main NPC
@@ -203,20 +268,85 @@ class NpcStateService {
     final character = await _database.get('characters', npcId);
     final name = jsonText(character?['name']);
     final NpcState? state;
+    final Map<String, FactPin> pins;
     try {
+      final facts = await _state.campaignFacts(campaignId, env: env);
       state = withCampaignFacts(
         npcId,
         await _state.npcState(campaignId, npcId),
-        await _state.campaignFacts(campaignId, env: env),
+        facts,
         names: await _names(campaignId),
       );
+      final sent = {
+        if (facts.any((fact) => fact.pinned))
+          for (final fact
+              in sentPinnedFacts(facts, await _promptNames(campaignId)))
+            fact.id,
+      };
+      pins = {
+        for (final fact in facts)
+          fact.id: FactPin(
+              factId: fact.id,
+              pinned: fact.pinned,
+              sent: sent.contains(fact.id)),
+      };
     } on EngineValueError {
       throw _invalid;
     } on TypeError {
       throw _invalid;
     }
     return NpcStateView.of(name.isEmpty ? unnamedNpc : name, state,
-        director: await directorMode.isOn(campaignId));
+        director: await directorMode.isOn(campaignId), pins: pins);
+  }
+
+  /// Thrown by [setPinned] for a hidden fact while director mode is off.
+  static const hiddenFact = NpcStateException(
+      'Turn on director mode to pin or unpin a hidden fact.',
+      code: NpcStateException.campaignInvalid);
+
+  /// Thrown by [setPinned] for a fact that is not recorded.
+  static const unknownFact = NpcStateException(
+      'That fact is no longer recorded.',
+      code: NpcStateException.campaignInvalid);
+
+  /// Pins or unpins the campaign fact [factId] of [campaignId] as the
+  /// player chose (#487). A pin is as of now; an unpin stands, so no later
+  /// proposal pins the fact again. A fact hidden from the player is
+  /// refused ([hiddenFact]) unless director mode is on, and an unknown one
+  /// too ([unknownFact]).
+  Future<void> setPinned(String campaignId, String factId,
+      {required bool pinned}) async {
+    final List<CampaignFact> facts;
+    try {
+      facts = await _state.campaignFacts(campaignId, env: env);
+    } on EngineValueError {
+      throw _invalid;
+    } on TypeError {
+      throw _invalid;
+    }
+    final fact = facts.where((fact) => fact.id == factId).firstOrNull;
+    if (fact == null) throw unknownFact;
+    if (!fact.playerVisible && !await directorMode.isOn(campaignId)) {
+      throw hiddenFact;
+    }
+    await _state.saveCampaignFact(
+        pinned ? fact.pinnedByPlayer(env.now()) : fact.unpinnedByPlayer());
+  }
+
+  /// The names the turn prompt describes [campaignId]'s facts with (see
+  /// `DeviceTurnEngine.factNames`), so the page tells which pinned facts
+  /// the prompt sends. When a character cannot be read, the prompt cannot
+  /// be built either; the page's own [_names] are used then.
+  Future<Map<String, String>> _promptNames(String campaignId) async {
+    try {
+      return await DeviceTurnEngine(LocalTurnStore(_database, recapLabel: ''),
+              env: env)
+          .factNames(campaignId);
+    } on EngineValueError {
+      return _names(campaignId);
+    } on TypeError {
+      return _names(campaignId);
+    }
   }
 
   /// The names of the characters of [campaignId] by ID.

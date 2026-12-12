@@ -147,6 +147,7 @@ void main() {
         case TurnStateOutcome(:final summary):
           played.outcomes.add(summary);
         case TurnUsage():
+        case TurnPromptSent():
           break;
       }
     }

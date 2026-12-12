@@ -3,13 +3,16 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show MechanicalState, SrdRules;
+import '../engine/engine.dart' show MechanicalState, SrdRules, formatTimestamp;
 import '../services/campaigns/campaign_store.dart';
+import '../services/card_import/lorebook_reader.dart';
 import '../services/character_generator.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
+import '../services/characters/lorebook_review.dart';
+import '../services/characters/lorebook_suggester.dart';
 import '../services/local_randomizer.dart';
 import '../services/srd_rules_loader.dart';
 import '../services/user_messages.dart';
@@ -18,6 +21,7 @@ import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
 import 'character_sheet_builder_page.dart';
 import 'widgets/card_import_review.dart';
+import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
 
 /// Creates, imports or generates the character for one campaign slot, lets
@@ -30,6 +34,11 @@ import 'widgets/messages.dart';
 /// "Use this character" and "Choose another", and a card that cannot be used
 /// is explained in one sentence. It still returns the saved character, or
 /// null when the first pick is cancelled.
+///
+/// A picked card with a lorebook, or a Markdown `# Locations` section, is
+/// followed by the review of its lorebook in both modes: each entry is a
+/// place (#356), lore (#474) or skipped. The card details' Lorebook section
+/// opens it again.
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage(
       {required this.campaignStore,
@@ -44,6 +53,7 @@ class CharacterSetupPage extends StatefulWidget {
       this.roleLabel,
       this.rulesLoader,
       this.advancedFeatures = true,
+      this.lorebookSuggester,
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
@@ -82,6 +92,13 @@ class CharacterSetupPage extends StatefulWidget {
   /// generators, form or details, only a review of the picked card. Editing
   /// a saved character ([initial]) keeps the full editor either way.
   final bool advancedFeatures;
+
+  /// Sorts an imported card's lorebook into places, lore and entries to
+  /// skip with a language model (#356, #474). Null, as in offline mode,
+  /// starts every entry as lore but a Markdown card's locations, which are
+  /// places.
+  final LorebookSuggester? lorebookSuggester;
+
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }
@@ -95,6 +112,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     null => CharacterCardEditor.blank(widget.role, narrative: widget.narrative),
   };
   bool _busy = false;
+
+  /// What the page is busy with, read by screen readers; the default when
+  /// null.
+  String? _busyLabel;
   String? _error;
   final _randomizer = LocalCharacterRandomizer();
 
@@ -306,13 +327,116 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       if (mounted) setState(() => _error = failure);
       return;
     }
+    var imported = false;
     await _busyWhile(() async {
       final card = await widget.campaignStore.previewCharacter(
           format: upload.format,
           content: upload.content,
           sourceName: sourceName);
-      if (mounted) _editor.replace(card);
+      if (mounted) {
+        _editor.replace(card);
+        imported = true;
+      }
     }, 'Could not import this file', hint: 'Check the file and try again.');
+    if (imported && mounted) {
+      await _reviewLorebook(compact: false, suggest: true);
+    }
+  }
+
+  /// The reviewable entries of the card's lorebook, or null when it has
+  /// none.
+  LorebookRead? get _lorebook {
+    final read = lorebookOf(_editor.card.character);
+    return read == null || read.isEmpty ? null : read;
+  }
+
+  /// Shows the review of the card's lorebook (#356, #474) and keeps its
+  /// result in the editor's draft; Skip keeps nothing. The entries start as
+  /// a stored review has them, else, with [suggest] and a suggester, as one
+  /// model request sorts them; otherwise, and when that request fails, as
+  /// `StoredLorebookReview.defaultChoices` sets them: a Markdown card's
+  /// locations are places, every other entry lore.
+  Future<void> _reviewLorebook(
+      {required bool compact, bool suggest = false}) async {
+    final read = _lorebook;
+    if (read == null) return;
+    final entries = read.reviewable;
+    final stored = _editor.lorebookReview;
+    final notes = <String>[
+      if (lorebookSkippedMessage(read) case final skipped?) skipped,
+      if (read.shortened > 0)
+        '${read.shortened} lorebook '
+            '${read.shortened == 1 ? 'entry was' : 'entries were'} '
+            'shortened to fit.',
+    ];
+    Map<int, LorebookChoice> initial;
+    if (stored != null) {
+      initial = stored.choicesFor(read);
+    } else if (read.shape != LorebookShape.markdown &&
+        widget.lorebookSuggester != null &&
+        suggest) {
+      setState(() {
+        _busy = true;
+        _busyLabel = 'Sorting the lorebook';
+        _error = null;
+      });
+      try {
+        initial = await widget.lorebookSuggester!
+            .suggest(entries, characterName: _editor.card.name);
+      } catch (_) {
+        initial = StoredLorebookReview.defaultChoices(read);
+        notes.add('Could not sort the entries. Choose them yourself.');
+      } finally {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _busyLabel = null;
+          });
+        }
+      }
+    } else {
+      initial = StoredLorebookReview.defaultChoices(read);
+    }
+    if (!mounted) return;
+    final result = await showDialog<LorebookReview>(
+      context: context,
+      builder: (_) => LorebookReviewDialog(
+        characterName: _editor.text(CardField.name).trim().isEmpty
+            ? _editor.card.name
+            : _editor.text(CardField.name).trim(),
+        entries: entries,
+        initial: initial,
+        showAll: stored?.showAll ?? false,
+        compact: compact,
+        note: notes.isEmpty ? null : notes.join(' '),
+      ),
+    );
+    if (result == null || !mounted) return;
+    _editor.applyLorebookReview(StoredLorebookReview.from(read, result,
+        now: formatTimestamp(DateTime.now().toUtc())));
+    // The import-only review shows the lorebook line.
+    if (_importOnly) setState(() {});
+  }
+
+  /// The import-only review's line about the places and lore kept, or null
+  /// when the review keeps nothing.
+  String? get _lorebookNote {
+    final review = _editor.lorebookReview;
+    if (review == null || review.isEmpty) return null;
+    final placeCount = review.places.length;
+    final loreCount = review.lore?.length ?? 0;
+    final places = placeCount == 1 ? '1 place' : '$placeCount places';
+    final lore = loreCount == 1 ? '1 lore entry' : '$loreCount lore entries';
+    final kept = switch ((placeCount, loreCount)) {
+      (_, 0) => places,
+      (0, _) => lore,
+      _ => '$places and $lore',
+    };
+    if (placeCount == 0) return '$kept from the lorebook.';
+    return review.showAll
+        ? '$kept from the lorebook. Places are shown from the start.'
+        : '$kept from the lorebook. Places are hidden until the story '
+            'reveals them.';
   }
 
   /// Picks a card and shows its review, or the one sentence that says why
@@ -373,6 +497,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       _reviewing = problem == null;
       _portrait = problem == null && png ? bytes : null;
     });
+    if (problem == null) await _reviewLorebook(compact: true, suggest: true);
   }
 
   /// Shows why the picked file cannot be used, in place of any review.
@@ -445,7 +570,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           CardImportReview(
               name: _editor.card.name,
               description: _editor.card.description,
-              portrait: _portrait)
+              portrait: _portrait,
+              lorebookNote: _lorebookNote)
         else if (problem != null)
           ErrorText(problem.message, key: const Key('import-problem'))
         else
@@ -456,10 +582,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_busy)
-            const Padding(
-              padding: EdgeInsets.only(bottom: StorybookSpacing.small),
+            Padding(
+              padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
               child: LinearProgressIndicator(
-                  semanticsLabel: 'Reading the character card'),
+                  semanticsLabel: _busyLabel ?? 'Reading the character card'),
             ),
           if (error != null)
             Padding(
@@ -537,17 +663,24 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             // page.
             const SizedBox(height: StorybookSpacing.large),
           ],
-          right: [CharacterCardEditorView.details(editor: _editor)],
+          right: [
+            CharacterCardEditorView.details(
+                editor: _editor,
+                onReviewLorebook: _lorebook == null || _busy
+                    ? null
+                    : () => _reviewLorebook(compact: false))
+          ],
           // The error and the actions stay in view while the form scrolls.
           footer: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_busy)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: StorybookSpacing.small),
+                Padding(
+                  padding:
+                      const EdgeInsets.only(bottom: StorybookSpacing.small),
                   child: LinearProgressIndicator(
-                      semanticsLabel: 'Working on the character'),
+                      semanticsLabel: _busyLabel ?? 'Working on the character'),
                 ),
               if (error != null)
                 Padding(

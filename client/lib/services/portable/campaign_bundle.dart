@@ -33,8 +33,10 @@ class CampaignBundle {
   /// The bundle format this app writes. Older versions are upgraded when
   /// read; newer ones are refused. Version 2 added each campaign's engine
   /// state; version 3 its memories, relationships and world facts;
-  /// version 4 its other NPCs; version 5 its places.
-  static const formatVersion = 5;
+  /// version 4 its other NPCs; version 5 its places; version 6 its story
+  /// summary (#475); version 7 the pin state of its campaign facts (#487);
+  /// version 8 the lore of its campaign facts (#474).
+  static const formatVersion = 8;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -141,7 +143,12 @@ class CampaignBundle {
   /// is added for it either: a campaign with no `campaign_facts` has none.
   /// Version 3 has no other NPCs: a campaign with no `additional_npc_ids`
   /// has none. Version 4 has no places: a campaign with no `locations` in
-  /// its engine state has none.
+  /// its engine state has none. Version 5 has no story summary: a campaign
+  /// with no `story_summaries` in its engine state has none. Version 6 has
+  /// no pin state: a fact row with none is not pinned, so nothing is pinned
+  /// (not even a memory of high importance, as the database upgrade pins).
+  /// Version 7 has no lore: its world facts import as story facts, and
+  /// nothing is added.
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -209,8 +216,8 @@ class CampaignBundle {
   }
 }
 
-/// A campaign's engine state in a bundle (format 2, 3 for [campaignFacts]
-/// and 5 for [locations]): the rows of the engine's tables, as the local
+/// A campaign's engine state in a bundle (format 2, 3 for [campaignFacts],
+/// 5 for [locations] and 6 for [storySummaries]): the rows of the engine's tables, as the local
 /// database stores them.
 class BundledEngineState {
   const BundledEngineState({
@@ -220,6 +227,7 @@ class BundledEngineState {
     this.journalEntries = const [],
     this.campaignFacts = const [],
     this.locations = const [],
+    this.storySummaries = const [],
   });
 
   /// Every outline version, oldest first: `{id, campaign_id, version,
@@ -243,6 +251,10 @@ class BundledEngineState {
   /// whatever its source.
   final List<Map<String, dynamic>> locations;
 
+  /// The story summary (#475), when the campaign has one: `{id,
+  /// campaign_id, summary, through_sequence, through_turn_id}`.
+  final List<Map<String, dynamic>> storySummaries;
+
   /// Every row, whatever its table.
   List<Map<String, dynamic>> get rows => [
         ...outlines,
@@ -251,6 +263,7 @@ class BundledEngineState {
         ...journalEntries,
         ...campaignFacts,
         ...locations,
+        ...storySummaries,
       ];
 
   bool get isEmpty => rows.isEmpty;
@@ -262,14 +275,16 @@ class BundledEngineState {
         'journal_entries': journalEntries,
         'campaign_facts': campaignFacts,
         'locations': locations,
+        'story_summaries': storySummaries,
       };
 
   /// Reads and checks a campaign's `engine_state`. Every row must belong
   /// to campaign [id] and hold a model the engine can read, so that a file
   /// which imports is a file which plays.
-  static BundledEngineState _read(Object? raw, String id, Set<Object?> turnIds,
-      void Function(String) problem) {
+  static BundledEngineState _read(Object? raw, String id,
+      List<Map<String, dynamic>> turns, void Function(String) problem) {
     if (raw == null) return const BundledEngineState();
+    final turnIds = {for (final turn in turns) turn['id']};
     if (raw is! Map<String, dynamic>) {
       problem('its engine state is not readable.');
       return const BundledEngineState();
@@ -366,6 +381,25 @@ class BundledEngineState {
     } else if (engine.locationProblems(places).isNotEmpty) {
       problem('has places that do not fit together.');
     }
+    // The story summary covers the turns up to one the file has.
+    final storySummaries = rows('story_summaries', 'story summaries');
+    if (storySummaries.length > 1) {
+      problem('has more than one story summary.');
+    }
+    for (final row in storySummaries) {
+      final through = row['through_sequence'];
+      final summary = row['summary'];
+      if (row['id'] != '$id:story-summary' ||
+          summary is! String ||
+          summary.trim().isEmpty ||
+          through is! int ||
+          through < 1 ||
+          through > turns.length ||
+          row['through_turn_id'] != turns[through - 1]['id']) {
+        problem('has a story summary that does not match its turns.');
+        break;
+      }
+    }
     return BundledEngineState(
       outlines: outlines,
       npcStates: npcStates,
@@ -373,11 +407,12 @@ class BundledEngineState {
       journalEntries: journalEntries,
       campaignFacts: campaignFacts,
       locations: locations,
+      storySummaries: storySummaries,
     );
   }
 
   /// Whether [row] is a campaign fact the engine reads, stored under its
-  /// own ID.
+  /// own ID. Its pin state (#487) and its lore (#474) must be readable too.
   static bool _readsFact(Map<String, dynamic> row) {
     try {
       return engine.CampaignFact.read(row).rowId == row['id'];
@@ -556,8 +591,8 @@ class BundledCampaign {
         problem('has a recap that does not match its turns.');
       }
     }
-    final engineState = BundledEngineState._read(raw['engine_state'], id,
-        {for (final turn in turns) turn['id']}, problem);
+    final engineState =
+        BundledEngineState._read(raw['engine_state'], id, turns, problem);
     if (problems.length > before) return null;
     return BundledCampaign(
       campaign: campaign,
