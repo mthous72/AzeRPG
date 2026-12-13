@@ -277,16 +277,9 @@ class DeviceTurnEngine {
                   ? null
                   : StorySummary(summary.summary,
                       throughTurnId: summary.throughTurnId)),
-        );
-        final messages = prompt.messages;
-        final beat = position?.beat;
-        return DeviceTurnPrompt([
-          if (opening) ...[
-            ...messages.take(messages.length - 1),
-            // In place of "Player action: …": the player has not acted.
-            ChatMessage(
-                'user',
-                switch (openingGreeting) {
+          // In place of "Player action: …": the player has not acted.
+          action: opening
+              ? switch (openingGreeting) {
                   OpeningContext(
                     :final cardGreeting?,
                     :final greetingFromUser
@@ -298,14 +291,14 @@ class DeviceTurnEngine {
                         fromUser: greetingFromUser),
                   _ => openingInstruction(
                       userName: user!.name, npcName: npc?.name),
-                }),
-          ] else
-            ...messages,
-          // The engine's own words, so as a system message: the result of
-          // the check is not the player's to state.
-          if (check != null)
-            ChatMessage('system', checkResultInstruction(check)),
-        ], prompt.model,
+                }
+              : null,
+          // The engine's own words, so in the system message: the result of
+          // the check is not the player's to state (#527).
+          checkResult: check == null ? null : checkResultInstruction(check),
+        );
+        final beat = position?.beat;
+        return DeviceTurnPrompt(prompt.messages, prompt.model,
             beatId: beat?.status == BeatStatus.active ? beat?.id : null);
       });
 

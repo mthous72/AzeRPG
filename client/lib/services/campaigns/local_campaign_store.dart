@@ -11,6 +11,7 @@ import '../json_coerce.dart';
 import '../local_database.dart';
 import '../places/card_places_copier.dart';
 import '../settings/default_prompt_settings_store.dart';
+import 'campaign_cards.dart' show campaignCardCopy;
 import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept in the local database, for the
@@ -64,10 +65,77 @@ class LocalCampaignStore implements CampaignStore {
   SnapshotRepository get _snapshotStore =>
       _snapshots ?? (throw StateError('No snapshot repository was given'));
 
+  /// With a database, each campaign has its last-played time, turn count
+  /// and cast, and the list is sorted by last played, newest first (#547).
+  /// It reads each table once, whatever the number of campaigns.
   @override
   Future<List<CampaignSummary>> listCampaigns() async {
     final rows = await _campaigns.list();
-    return rows.map(CampaignSummary.fromJson).toList();
+    final database = _database;
+    if (database == null) return rows.map(CampaignSummary.fromJson).toList();
+    final activity = await database.campaignActivity();
+    final names = {
+      for (final character in await database.list('characters'))
+        if (character['id'] case final String id) id: character['name'],
+    };
+    final summaries = [
+      for (final row in rows)
+        _summary(row, activity[row['id']], (id) {
+          // The campaign's own copy of a character carries its name (#515).
+          final name = campaignCardCopy(row, id)?['name'] ?? names[id];
+          return name is String && !isUnnamedCharacter(name)
+              ? name.trim()
+              : null;
+        }),
+    ];
+    // Newest first; a campaign with no time last, and ties keep the stored
+    // order.
+    final order = {for (final (i, c) in summaries.indexed) c: i};
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    summaries.sort((a, b) {
+      final byTime = (b.lastPlayed ?? epoch).compareTo(a.lastPlayed ?? epoch);
+      return byTime != 0 ? byTime : order[a]!.compareTo(order[b]!);
+    });
+    return summaries;
+  }
+
+  static CampaignSummary _summary(Map<String, dynamic> row,
+      CampaignActivity? activity, String? Function(String id) nameOf) {
+    final summary = CampaignSummary.fromJson(row);
+    final npcId = row['primary_npc_id'];
+    final cast = [
+      for (final id in [
+        row['user_character_id'],
+        if (npcId is String && npcId.isNotEmpty) npcId,
+        ...additionalNpcIds(row),
+      ])
+        if (id is String)
+          if (nameOf(id) case final name?) name,
+    ];
+    return CampaignSummary(
+        id: summary.id,
+        title: summary.title,
+        lastPlayed: activity?.lastPlayed,
+        turnCount: activity?.turnCount,
+        cast: cast);
+  }
+
+  @override
+  Future<void> renameCampaign(String campaignId, String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) {
+      throw const CampaignApiException('A campaign needs a title.');
+    }
+    final row = switch (_database) {
+      final database? => await database.get('campaigns', campaignId),
+      null => (await _campaigns.list())
+          .where((row) => row['id'] == campaignId)
+          .lastOrNull,
+    };
+    if (row == null) {
+      throw const CampaignApiException('This campaign is not on this device.');
+    }
+    await _campaigns.save({...row, 'title': trimmed});
   }
 
   @override

@@ -88,6 +88,39 @@ void main() {
       expect(form.settings.toJson(), const CampaignPromptSettings().toJson());
     });
 
+    test('isDirty compares with what was loaded or saved (#537)', () {
+      expect(form.isDirty, isFalse);
+      form.fill(const CampaignPromptSettings(storyTone: 'Grim'));
+      expect(form.isDirty, isTrue, reason: 'filled but not yet loaded');
+      form.markSaved();
+      expect(form.isDirty, isFalse);
+
+      form.reasoning.value = true;
+      expect(form.isDirty, isTrue);
+      form.reasoning.value = false;
+      expect(form.isDirty, isFalse);
+
+      // Randomized values are unsaved; Undo returns to the saved text.
+      form.applyRandomized(const RandomizedSettings(
+        seed: 1,
+        sections: {},
+        storyTone: 'Random tone',
+        worldRules: 'Random rules',
+      ));
+      expect(form.isDirty, isTrue);
+      form.undoRandomize();
+      expect(form.isDirty, isFalse);
+      expect(form.storyTone.text, 'Grim');
+    });
+
+    test('edits notifies on a change to any field (#537)', () {
+      var notified = 0;
+      form.edits.addListener(() => notified++);
+      form.customInstructions.text = 'Be terse';
+      form.backupProvider.value = 'other';
+      expect(notified, 2);
+    });
+
     test('the preview shows the campaign layer and its size', () {
       form.storyTone.text = 'Grim';
       expect(form.preview, contains('Story: Grim'));

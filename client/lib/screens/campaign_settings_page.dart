@@ -10,6 +10,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'randomize_settings_dialog.dart';
 import 'widgets/campaign_model_fields.dart';
+import 'widgets/discard_changes_dialog.dart';
 import 'widgets/messages.dart';
 
 export '../services/campaign_prompt_settings.dart';
@@ -66,7 +67,11 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   Future<void> _load(DefaultPromptSettingsStore defaults) async {
     try {
       final stored = await defaults.load();
-      if (stored != null && mounted) _form.fill(stored);
+      if (stored != null && mounted) {
+        _form
+          ..fill(stored)
+          ..markSaved();
+      }
     } catch (_) {
       _showMessage('Could not load saved campaign settings');
     } finally {
@@ -113,8 +118,17 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       _showMessage('Could not save campaign settings');
       return;
     }
+    _form.markSaved();
     widget.onSave?.call(settings);
     _showMessage('Campaign settings saved. New campaigns will use them.');
+  }
+
+  /// Asks before leaving settings not yet saved (#537); Discard leaves.
+  Future<void> _confirmLeave() async {
+    if (await confirmDiscardChanges(context, 'the campaign settings') &&
+        mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   void _showMessage(String message) {
@@ -165,6 +179,20 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         left: [Center(child: CircularProgressIndicator())],
       );
     }
+    return ListenableBuilder(
+      listenable: _form.edits,
+      builder: (context, child) => PopScope(
+        canPop: !_form.isDirty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeave();
+        },
+        child: child!,
+      ),
+      child: _book(context, title),
+    );
+  }
+
+  Widget _book(BuildContext context, String title) {
     return OpenBook.pages(
       title: title,
       left: [

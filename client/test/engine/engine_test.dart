@@ -225,12 +225,57 @@ void main() {
           PromptLayerName.values);
       final prompt = context.turnPrompt('Open the gate',
           history: const TurnHistory(recap: 'Earlier.'));
+      // One system message, then one user message (#527).
       expect([for (final message in prompt.messages) message.role],
-          ['system', 'user', 'user', 'user']);
-      expect(prompt.messages.first.content, startsWith('[engine]\n'));
-      expect(prompt.messages.first.content, contains('[sx5]\nSX-5 text'));
-      expect(prompt.messages[2].content, '[Story so far]\nEarlier.');
-      expect(prompt.messages.last.content, 'Player action: Open the gate');
+          ['system', 'user']);
+      final [system, user] = prompt.messages;
+      expect(system.content, context.assembly.protectedText);
+      expect(system.content, startsWith('[engine]\n'));
+      expect(system.content, contains('[sx5]\nSX-5 text'));
+      expect(
+          user.content,
+          '${context.assembly.contextText}\n\n'
+          '[Story so far]\nEarlier.\n\n'
+          'Player action: Open the gate');
+      expect(user.parts, [
+        context.assembly.contextText,
+        '[Story so far]\nEarlier.',
+        'Player action: Open the gate',
+      ]);
+    });
+
+    test('puts a check result last in the system message (#527)', () {
+      final context = loadCampaignContext(
+        campaign: campaign(),
+        user: character(userId, 'Mara', CharacterRole.user),
+        npc: character(npcId, 'Edrin', CharacterRole.npc),
+        sx5Instructions: 'SX-5 text',
+      );
+      final plain = context.turnPrompt('Open the gate');
+      final checked = context.turnPrompt('Open the gate',
+          checkResult: '[rules result]\nA success.');
+      expect([for (final message in checked.messages) message.role],
+          ['system', 'user']);
+      expect(checked.messages.first.content,
+          '${context.assembly.protectedText}\n\n[rules result]\nA success.');
+      expect(checked.messages.first.parts,
+          [context.assembly.protectedText, '[rules result]\nA success.']);
+      // Nothing else changes.
+      expect(checked.messages.last.content, plain.messages.last.content);
+      expect(plain.messages.first.content, context.assembly.protectedText);
+    });
+
+    test('sends an action in place of the player\'s (#527)', () {
+      final context = loadCampaignContext(
+        campaign: campaign(),
+        user: character(userId, 'Mara', CharacterRole.user),
+        npc: character(npcId, 'Edrin', CharacterRole.npc),
+        sx5Instructions: 'SX-5 text',
+      );
+      final prompt =
+          context.turnPrompt('The story begins.', action: 'Begin the story.');
+      expect(prompt.messages.last.content,
+          '${context.assembly.contextText}\n\nBegin the story.');
     });
 
     test('the scene\'s planned place is protected engine text (#352)', () {

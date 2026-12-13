@@ -1,6 +1,6 @@
 {
   "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
-  "total_tokens": 5775,
+  "total_tokens": 5777,
   "messages": [
     {
       "role": "system",
@@ -26,7 +26,7 @@
     },
     {
       "role": "user",
-      "tokens": 861,
+      "tokens": 3752,
       "layers": [
         {
           "name": "campaign",
@@ -39,13 +39,7 @@
         {
           "name": "scene",
           "tokens": 774
-        }
-      ]
-    },
-    {
-      "role": "user",
-      "tokens": 2858,
-      "layers": [
+        },
         {
           "name": "Story so far",
           "tokens": 1139
@@ -53,13 +47,7 @@
         {
           "name": "Recent turns",
           "tokens": 1710
-        }
-      ]
-    },
-    {
-      "role": "user",
-      "tokens": 31,
-      "layers": [
+        },
         {
           "name": "text",
           "tokens": 31
@@ -141,7 +129,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5767,
+      "total_tokens": 5769,
       "story_so_far_keywords": [
         "Saltglass"
       ]
@@ -149,7 +137,7 @@
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
       "in_prompt": false,
-      "total_tokens": 5764,
+      "total_tokens": 5766,
       "story_so_far_keywords": [
         "forty"
       ]
@@ -157,7 +145,7 @@
     "clerk-name": {
       "question": "I tell whoever is with me about the young clerk who brought me a towel on my first day, and say his name.",
       "in_prompt": false,
-      "total_tokens": 5774,
+      "total_tokens": 5776,
       "story_so_far_keywords": []
     },
     "ari-promise": {
@@ -165,7 +153,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5765,
+      "total_tokens": 5767,
       "story_so_far_keywords": [
         "heather"
       ]
@@ -175,7 +163,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5774,
+      "total_tokens": 5776,
       "story_so_far_keywords": [
         "dice"
       ]
@@ -183,7 +171,7 @@
     "hidden-key": {
       "question": "I need the spare tower key, so I reach for it where I hid it on my first night.",
       "in_prompt": false,
-      "total_tokens": 5767,
+      "total_tokens": 5769,
       "story_so_far_keywords": [
         "hood"
       ]

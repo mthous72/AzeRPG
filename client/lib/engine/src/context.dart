@@ -37,11 +37,28 @@ const rulesInstructions =
     'Use authoritative rules results; do not invent mechanical state changes.';
 
 class ChatMessage {
-  const ChatMessage(this.role, this.content);
+  const ChatMessage(this.role, this.content) : _parts = null;
+
+  /// One message holding [parts] in order, each one separated from the next
+  /// by a blank line; empty parts are left out (#527).
+  factory ChatMessage.joined(String role, Iterable<String> parts) {
+    final kept =
+        List<String>.unmodifiable(parts.where((part) => part.isNotEmpty));
+    return ChatMessage._(role, kept.join('\n\n'), kept);
+  }
+
+  const ChatMessage._(this.role, this.content, this._parts);
 
   /// `system` or `user`.
   final String role;
   final String content;
+  final List<String>? _parts;
+
+  /// The pieces [content] was joined from (see [ChatMessage.joined]), or
+  /// [content] alone (#527). The Last prompt view splits each one into its
+  /// layers on its own, so text with no heading, such as the player's
+  /// action, is not read as part of the layer before it.
+  List<String> get parts => _parts ?? [content];
 
   Map<String, String> toJson() => {'role': role, 'content': content};
 }
@@ -62,8 +79,8 @@ class ModelOverrides {
 /// A role-separated prompt (ADR-006).
 ///
 /// Protected layers travel as `system` messages; campaign context and the
-/// player's input are separate `user` messages, so they cannot pose as
-/// instructions.
+/// player's input are `user` messages, so they cannot pose as
+/// instructions. A story turn's prompt is one of each (#527).
 class TurnPrompt {
   const TurnPrompt(this.messages, [this.model]);
 
@@ -200,19 +217,35 @@ class LoadedCampaignContext {
 
   final ContextAssembly assembly;
 
-  /// The exact prompt sent for a turn.
+  /// The exact prompt sent for a turn: one system message, then one user
+  /// message (#527), so a server whose chat template wants a single leading
+  /// system message and alternating roles takes it.
   ///
-  /// [history] holds the earlier turns, as player content: a separate user
-  /// message between the campaign context and the player's action.
+  /// The user message is the campaign context, then [history] (the earlier
+  /// turns, as player content), then the player's action, each separated
+  /// by a blank line. [action] is sent in place of "Player action: …", as
+  /// the opening turn does.
+  ///
+  /// [checkResult], the engine's result of a check rolled for this turn
+  /// (see `checkResultInstruction`), is engine authority, so it goes in the
+  /// system message: last, after the protected layers, as its own part
+  /// (#527). It changes only on turns with a check, so a cache marker on
+  /// the system text (#532) goes before it.
   TurnPrompt turnPrompt(String playerInput,
-      {ModelOverrides? model, TurnHistory? history}) {
-    final context = assembly.contextText;
-    final earlier = history?.text ?? '';
+      {ModelOverrides? model,
+      TurnHistory? history,
+      String? action,
+      String? checkResult}) {
     return TurnPrompt([
-      ChatMessage('system', assembly.protectedText),
-      if (context.isNotEmpty) ChatMessage('user', context),
-      if (earlier.isNotEmpty) ChatMessage('user', earlier),
-      ChatMessage('user', 'Player action: $playerInput'),
+      ChatMessage.joined('system', [
+        assembly.protectedText,
+        if (checkResult != null) checkResult,
+      ]),
+      ChatMessage.joined('user', [
+        assembly.contextText,
+        history?.text ?? '',
+        action ?? 'Player action: $playerInput',
+      ]),
     ], model);
   }
 }
