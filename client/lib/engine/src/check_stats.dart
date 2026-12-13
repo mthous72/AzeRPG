@@ -16,6 +16,7 @@ library;
 
 import 'ability_generation.dart';
 import 'character_sheet.dart';
+import 'check_advantage.dart';
 import 'models.dart';
 
 /// The ability score used for a character with no scores recorded.
@@ -74,6 +75,8 @@ class CheckStats {
     required this.savingThrows,
     required this.skillProficiencies,
     required this.savingThrowProficiencies,
+    required this.conditions,
+    required this.stealthArmor,
   });
 
   /// No numbers: every score is [defaultAbilityScore] and nothing adds.
@@ -84,12 +87,15 @@ class CheckStats {
     savingThrows: {},
     skillProficiencies: {},
     savingThrowProficiencies: {},
+    conditions: [],
+    stealthArmor: null,
   );
 
   /// The numbers of [state], a character's current mechanical state, with
   /// the proficiencies [sheet] marks, when the character has a fifth edition
   /// sheet. Skill and saving throw names are matched as [skillKey] and
-  /// [abilityKey] make them.
+  /// [abilityKey] make them. Its conditions and the sheet's worn armor
+  /// give a check advantage or disadvantage (see `checkAdvantage`, #571).
   factory CheckStats.of(MechanicalState state, {CharacterSheet? sheet}) =>
       CheckStats._(
         abilityScores: state.abilityScores,
@@ -111,6 +117,8 @@ class CheckStats {
               in sheet?.savingThrowProficiencies ?? const <String>[])
             abilityKey(ability),
         },
+        conditions: state.conditions,
+        stealthArmor: _stealthArmor(sheet),
       );
 
   /// The character's scores, or null when none are recorded.
@@ -143,4 +151,23 @@ class CheckStats {
 
   /// The total of [ability]'s saving throw, or null when the state has none.
   int? save(String ability) => savingThrows[abilityKey(ability)];
+
+  /// The character's conditions, as the story left them.
+  final List<String> conditions;
+
+  /// The name of the worn armor that gives disadvantage on Dexterity
+  /// (Stealth) checks (see [stealthDisadvantageArmor]), or null when the
+  /// character wears none or has no sheet.
+  final String? stealthArmor;
+}
+
+/// The name of the first equipped item of [sheet] that is armor in
+/// [stealthDisadvantageArmor], or null.
+String? _stealthArmor(CharacterSheet? sheet) {
+  for (final item in sheet?.equipment ?? const <SheetItem>[]) {
+    if (item.equipped && stealthDisadvantageArmor.contains(item.item)) {
+      return item.name;
+    }
+  }
+  return null;
 }

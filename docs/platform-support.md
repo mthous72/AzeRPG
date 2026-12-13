@@ -324,8 +324,16 @@ named) and adds the skill's total; a saving throw adds its save's total; an abil
 named ability's modifier. When the player character has a fifth edition character sheet
 (#406, [ADR-012](decisions/ADR-012-srd-character-sheets.md)), a skill or saving throw the sheet
 marks proficient shows the proficiency bonus (`proficiency +3`), and the rest of a total above
-the modifier and proficiency, such as Expertise, shows as `other`. Checks do not use advantage
-or conditions.
+the modifier and proficiency, such as Expertise, shows as `other`. A check is rolled with
+advantage or disadvantage (#571, `client/lib/engine/src/check_advantage.dart`) from the player
+character's conditions and worn armor, as the SRD says: poisoned or frightened gives disadvantage
+on ability checks (frightened applies while the condition is recorded, since the engine cannot
+know whether the source is in sight), exhaustion on ability checks and from level 3 on saving
+throws, and armor whose rules give stealth disadvantage on Stealth checks; prone hinders only
+attack rolls, which the engine does not roll. The check decision may also add `"advantage":
+"advantage"` or `"disadvantage"` for the situation; any other value is ignored. Any advantage and
+any disadvantage cancel. The roll shown to the player says why (`Dexterity (Stealth) check with
+disadvantage (Chain Mail): ...`), and the turn's `rule_check` outcome keeps the sources.
 
 Each direct turn also keeps the two characters' hit points and conditions
 (`client/lib/engine/src/turn_mechanics.dart`). The engine instructions give both characters' current

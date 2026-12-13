@@ -474,6 +474,202 @@ void main() {
     });
   });
 
+  group('advantage and disadvantage (#571)', () {
+    CheckDecision decide(String reply) => parseCheckDecision(reply).decision!;
+    CheckStats withConditions(List<String> conditions) =>
+        CheckStats.of(MechanicalState.validate({'conditions': conditions}));
+    const poisoned = CheckAdvantage([
+      AdvantageSource(AdvantageState.disadvantage, 'poisoned'),
+    ]);
+
+    test('a poisoned character rolls ability checks with disadvantage', () {
+      final stats = withConditions(['poisoned']);
+      for (final reply in [
+        asks(kind: 'ability', ability: 'strength', skill: null),
+        asks(ability: 'wisdom', skill: 'Perception'),
+      ]) {
+        final request = checkRequest(decide(reply), seed: 4, stats: stats);
+        expect(request.advantage, AdvantageState.disadvantage, reason: reply);
+        final result = const NarrativeCheckEngine().resolve(request);
+        expect(result.breakdown.rolls, hasLength(2));
+        expect(result.breakdown.selectedRoll,
+            result.breakdown.rolls.reduce((a, b) => a < b ? a : b));
+        expect(
+            describeCheck(result,
+                advantage: checkAdvantageOf(decide(reply), stats: stats)),
+            contains('check with disadvantage (poisoned): d20 '));
+      }
+      // Poison does not hinder saving throws.
+      expect(
+          checkRequest(decide(asks(kind: 'saving_throw', skill: null)),
+                  stats: stats)
+              .advantage,
+          AdvantageState.normal);
+      // Matched by its first word, in any case.
+      expect(
+          checkAdvantageOf(decide(asks()),
+              stats: withConditions(['  Poisoned by the dart '])).disadvantages,
+          ['Poisoned by the dart']);
+    });
+
+    test('frightened and exhaustion follow the SRD', () {
+      String state(List<String> conditions, {String kind = 'skill'}) =>
+          checkRequest(
+                  decide(asks(
+                      kind: kind, skill: kind == 'skill' ? 'stealth' : null)),
+                  stats: withConditions(conditions))
+              .advantage;
+      expect(state(['frightened']), AdvantageState.disadvantage);
+      expect(
+          state(['frightened'], kind: 'saving_throw'), AdvantageState.normal);
+      expect(state(['exhaustion']), AdvantageState.disadvantage);
+      expect(state(['Exhaustion 1'], kind: 'ability'),
+          AdvantageState.disadvantage);
+      expect(
+          state(['exhaustion 2'], kind: 'saving_throw'), AdvantageState.normal);
+      expect(state(['exhausted (level 3)'], kind: 'saving_throw'),
+          AdvantageState.disadvantage);
+      expect(state(['exhaustion 0']), AdvantageState.normal);
+      // Prone hinders only attack rolls, which the engine does not roll.
+      expect(state(['prone']), AdvantageState.normal);
+      expect(state(['unconscious', 'grappled']), AdvantageState.normal);
+      expect(state(['unpoisoned']), AdvantageState.normal);
+      // Several sources are still one disadvantage, each named once.
+      final both = checkAdvantageOf(decide(asks()),
+          stats: withConditions(['poisoned', 'frightened', 'poisoned']));
+      expect(both.state, AdvantageState.disadvantage);
+      expect(both.description, 'with disadvantage (poisoned, frightened)');
+    });
+
+    test('Stealth in armor with stealth disadvantage has disadvantage', () {
+      final rules = srd.loadSrdRules();
+      CheckStats wearing(String armor, {bool equipped = true}) {
+        final sheet = srd.sheet();
+        return CheckStats.of(MechanicalState.validate(const {}),
+            sheet: CharacterSheet.validate({
+              ...sheet.json,
+              'equipment': [
+                {
+                  'item': armor,
+                  'name': rules.item(armor)!.name,
+                  'equipped': equipped,
+                },
+              ],
+            }));
+      }
+
+      final plate = wearing('plate-armor');
+      expect(plate.stealthArmor, 'Plate Armor');
+      final stealth = decide(asks(skill: 'Stealth'));
+      final request = checkRequest(stealth, seed: 4, stats: plate);
+      expect(request.advantage, AdvantageState.disadvantage);
+      expect(
+          describeCheck(const NarrativeCheckEngine().resolve(request),
+              advantage: checkAdvantageOf(stealth, stats: plate)),
+          startsWith(
+              'Dexterity (Stealth) check with disadvantage (Plate Armor): '));
+      // Only Stealth, and only worn armor that the rules say hinders it.
+      expect(
+          checkRequest(decide(asks(skill: 'Acrobatics')), stats: plate)
+              .advantage,
+          AdvantageState.normal);
+      expect(
+          checkRequest(decide(asks(kind: 'ability', skill: null)), stats: plate)
+              .advantage,
+          AdvantageState.normal);
+      expect(
+          checkRequest(stealth, stats: wearing('plate-armor', equipped: false))
+              .advantage,
+          AdvantageState.normal);
+      expect(checkRequest(stealth, stats: wearing('leather-armor')).advantage,
+          AdvantageState.normal);
+    });
+
+    test('the stealth disadvantage armor is the bundled rules\'', () {
+      expect(stealthDisadvantageArmor, {
+        for (final item in srd.loadSrdRules().items)
+          if (item.armor?.stealthDisadvantage ?? false) item.key,
+      });
+    });
+
+    test('the model may ask for advantage or disadvantage', () {
+      final helped = decide(asks(extra: {'advantage': 'advantage'}));
+      expect(helped.advantage, AdvantageState.advantage);
+      expect(checkRequest(helped).advantage, AdvantageState.advantage);
+      expect(checkAdvantageOf(helped).description,
+          'with advantage (the situation)');
+      final hindered = decide(asks(extra: {'advantage': ' Disadvantage '}));
+      expect(checkRequest(hindered).advantage, AdvantageState.disadvantage);
+      expect(checkDecisionInstructions, contains('"advantage"'));
+    });
+
+    test('a bad advantage is ignored, and the check still rolled', () {
+      for (final bad in <Object?>[
+        null,
+        'normal',
+        'none',
+        'double advantage',
+        '',
+        true,
+        2,
+        ['advantage'],
+        {'advantage': true},
+      ]) {
+        final reply = parseCheckDecision(asks(extra: {'advantage': bad}));
+        expect(reply.readable, isTrue, reason: '$bad');
+        expect(reply.decision!.advantage, AdvantageState.normal,
+            reason: '$bad');
+        expect(checkRequest(reply.decision!).advantage, AdvantageState.normal,
+            reason: '$bad');
+      }
+      expect(decide(asks()).advantage, AdvantageState.normal);
+    });
+
+    test('advantage and disadvantage cancel to a normal roll', () {
+      final decision = decide(asks(extra: {'advantage': 'advantage'}));
+      final stats = withConditions(['poisoned', 'frightened']);
+      final advantage = checkAdvantageOf(decision, stats: stats);
+      expect(advantage.state, AdvantageState.normal);
+      final request = checkRequest(decision, seed: 4, stats: stats);
+      expect(request.advantage, AdvantageState.normal);
+      final result = const NarrativeCheckEngine().resolve(request);
+      expect(result.breakdown.rolls, hasLength(1));
+      expect(
+          describeCheck(result, advantage: advantage),
+          startsWith('Dexterity (stealth) check with advantage (the situation) '
+              'and disadvantage (poisoned, frightened), which cancel: d20 '));
+    });
+
+    test('the sources are kept as an outcome stores them', () {
+      final advantage = checkAdvantageOf(
+          decide(asks(extra: {'advantage': 'advantage'})),
+          stats: withConditions(['poisoned']));
+      final read =
+          CheckAdvantage.fromJson(jsonDecode(jsonEncode(advantage.json)));
+      expect(read.json, advantage.json);
+      expect(read.description, advantage.description);
+      for (final bad in <Object?>[
+        null,
+        'x',
+        {'advantage_sources': 'x'},
+        {
+          'advantage_sources': [
+            'x',
+            {'state': 'sideways', 'reason': 'x'},
+            {'state': 'advantage', 'reason': ' '},
+            {'state': 'advantage'},
+          ],
+        },
+      ]) {
+        expect(CheckAdvantage.fromJson(bad).sources, isEmpty, reason: '$bad');
+      }
+      expect(describeCheck(rolled(), advantage: CheckAdvantage.none),
+          describeCheck(rolled()));
+      expect(checkResultInstruction(rolled(), advantage: poisoned),
+          contains('check with disadvantage (poisoned): '));
+    });
+  });
+
   group('a direct turn', () {
     late MemoryDatabase database;
     late LocalTurnStore store;
@@ -650,10 +846,19 @@ void main() {
 
       final (events, _) = await play(provider, 'slip past the guard');
 
-      // DEX 16 (+3) and the level 5 bonus, +3.
-      final result =
-          rolled(seed: checkSeed('turn-1'), score: 16, proficiency: 3);
-      expect(events.first, TurnEvent.stateOutcome(describeCheck(result)));
+      // DEX 16 (+3) and the level 5 bonus, +3; poisoned, so with
+      // disadvantage (#571).
+      final result = rolled(
+          seed: checkSeed('turn-1'),
+          score: 16,
+          proficiency: 3,
+          advantage: AdvantageState.disadvantage);
+      expect(
+          events.first,
+          TurnEvent.stateOutcome(describeCheck(result,
+              advantage: const CheckAdvantage([
+                AdvantageSource(AdvantageState.disadvantage, 'poisoned'),
+              ]))));
       final story = (await EngineStateStore(database)
           .mechanicalState(campaignId, userId))!;
       expect(story.hitPointsCurrent, 5);
@@ -709,6 +914,39 @@ void main() {
       final loaded = (await provider.loadTurns(campaignId)).single;
       expect(loaded.checks, [describeCheck(result)]);
       expect(loaded.narration, 'You slip by.');
+    });
+
+    test(
+        'a poisoned character\'s check has disadvantage, shown in play, '
+        'in the prompt and when loaded (#571)', () async {
+      await EngineStateStore(database).saveMechanicalState(
+          campaignId,
+          userId,
+          MechanicalState.validate({
+            'conditions': ['poisoned']
+          }));
+      final provider = direct([asks(), narrates('You stumble.')]);
+
+      final (events, _) = await play(provider, 'slip past the guard');
+
+      final result = rolled(
+          seed: checkSeed('turn-1'), advantage: AdvantageState.disadvantage);
+      const advantage = CheckAdvantage([
+        AdvantageSource(AdvantageState.disadvantage, 'poisoned'),
+      ]);
+      final shown = describeCheck(result, advantage: advantage);
+      expect(shown, contains('with disadvantage (poisoned)'));
+      expect(events.first, TurnEvent.stateOutcome(shown));
+      expect(messageText(messages(1).first),
+          endsWith(checkResultInstruction(result, advantage: advantage)));
+      final turn = database.tables['turns']!.values.single;
+      expect(turn['rules_results'], [result.json]);
+      final payload = ((turn['outcomes'] as List).single as Map)['payload'];
+      expect(payload['advantage'], AdvantageState.disadvantage);
+      expect(payload['advantage_sources'], [
+        {'state': 'disadvantage', 'reason': 'poisoned'},
+      ]);
+      expect((await provider.loadTurns(campaignId)).single.checks, [shown]);
     });
 
     test('plays on with no check when the model asks for none', () async {
