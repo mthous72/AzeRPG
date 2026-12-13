@@ -5,7 +5,14 @@ import '../characters/character_card.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../../engine/engine.dart'
-    show CampaignType, ContentLimits, PlayStyle, maxCampaignNpcs;
+    show
+        CampaignType,
+        ContentLimits,
+        PlayStyle,
+        RelationshipBand,
+        maxCampaignNpcs,
+        seedRelationshipStart;
+import '../engine_state_store.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
@@ -150,6 +157,7 @@ class LocalCampaignStore implements CampaignStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     int? openingUserGreeting,
+    String relationshipStart = RelationshipBand.uncertain,
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
@@ -161,6 +169,17 @@ class LocalCampaignStore implements CampaignStore {
     }
     final promptSettings = await _defaults?.forNewCampaign();
     final id = newLocalId();
+    final type = CampaignType.values.contains(campaignType)
+        ? campaignType
+        : CampaignType.adventure;
+    // Where the relationship starts (#648): only a relationship with a
+    // primary NPC has one, and Strangers stores nothing.
+    final start = type == CampaignType.relationship && primaryNpcId != null
+        ? RelationshipBand.start(relationshipStart)
+        : RelationshipBand.uncertain;
+    final seeded = primaryNpcId == null
+        ? null
+        : seedRelationshipStart(null, primaryNpcId, start);
     final payload = {
       'id': id,
       'title': title,
@@ -172,9 +191,8 @@ class LocalCampaignStore implements CampaignStore {
       if (promptSettings != null) 'prompt_settings': promptSettings,
       playStyleKey:
           PlayStyle.values.contains(playStyle) ? playStyle : PlayStyle.rules,
-      campaignTypeKey: CampaignType.values.contains(campaignType)
-          ? campaignType
-          : CampaignType.adventure,
+      campaignTypeKey: type,
+      if (start != RelationshipBand.uncertain) relationshipStartKey: start,
       if (contentLimits != null)
         contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
       // One card's greeting opens the campaign: the player's card wins.
@@ -185,8 +203,14 @@ class LocalCampaignStore implements CampaignStore {
     };
     final cardPlaces = _cardPlaces;
     final database = _database;
+    // The seeded score is the primary NPC's state, kept in the database.
+    final seedRow =
+        seeded == null ? null : EngineStateStore.npcStateRow(id, seeded);
     if (cardPlaces == null || database == null) {
       await _campaigns.save(payload);
+      if (seedRow != null && database != null) {
+        await database.put(seedRow.table, seedRow.id, seedRow.payload);
+      }
       return CampaignSummary.fromJson(payload);
     }
     // The places (#356) and lore (#474) kept with the characters are
@@ -203,6 +227,7 @@ class LocalCampaignStore implements CampaignStore {
         newCampaign: true);
     await database.applyChanges(LocalChanges(rows: [
       (table: 'campaigns', id: id, payload: payload),
+      if (seedRow != null) seedRow,
       ...places,
     ]));
     return CampaignSummary.fromJson(payload);

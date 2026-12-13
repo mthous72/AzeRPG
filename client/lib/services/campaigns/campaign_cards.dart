@@ -287,7 +287,8 @@ class CampaignCopyStore implements CampaignStore {
           Map<String, dynamic>? contentLimits,
           String campaignType = 'adventure',
           int? openingGreeting,
-          int? openingUserGreeting}) =>
+          int? openingUserGreeting,
+          String relationshipStart = 'uncertain'}) =>
       inner.createCampaign(
           title: title,
           premise: premise,
@@ -298,7 +299,8 @@ class CampaignCopyStore implements CampaignStore {
           contentLimits: contentLimits,
           campaignType: campaignType,
           openingGreeting: openingGreeting,
-          openingUserGreeting: openingUserGreeting);
+          openingUserGreeting: openingUserGreeting,
+          relationshipStart: relationshipStart);
 
   @override
   Future<CharacterCard> previewCharacter(
