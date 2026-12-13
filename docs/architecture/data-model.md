@@ -31,12 +31,12 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 
 | Table | One row per | Since |
 |---|---|---|
-| `characters`, `campaigns`, `turns`, `settings` | character, campaign, turn, setting. A campaign row's `primary_npc_id` may be absent: a campaign made from cards with no NPC has no primary NPC (#432), and the engine's `Campaign.primary_npc_id` is then null. A campaign row may list its other NPCs, by character ID, in `additional_npc_ids`, holds its play style, `rules` or `narrative`, in `play_style`, and its type, `adventure` or `relationship`, in `campaign_type` (all device only; the engine's `Campaign` has only its two characters and neither a play style nor a type; a row with no `play_style` is played with rules, and one with no `campaign_type` is an adventure). It may also hold its structured content limits in `content_limits` (device only; a row with none has only the adults-only rule) | v1 |
+| `characters`, `campaigns`, `turns`, `settings` | character, campaign, turn, setting. A campaign row's `primary_npc_id` may be absent: a campaign made from cards with no NPC has no primary NPC (#432), and the engine's `Campaign.primary_npc_id` is then null. A campaign row may list its other NPCs, by character ID, in `additional_npc_ids`, holds its play style, `rules` or `narrative`, in `play_style`, and its type, `adventure` or `relationship`, in `campaign_type` (all device only; the engine's `Campaign` has only its two characters and neither a play style nor a type; a row with no `play_style` is played with rules, and one with no `campaign_type` is an adventure). It may also hold its structured content limits in `content_limits` (device only; a row with none has only the adults-only rule), and its own copies of its characters in `character_copies` (#515, device only, ADR-016): `{<character id>: <card>}`, made when a character is edited in that campaign; every campaign-scoped card read returns the copy when there is one, else the `characters` row, which an edit never writes | v1 |
 | `snapshots` | restore point, one per turn | v2 |
 | `recaps` | campaign: its latest recap | v3 |
 | `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
-| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state | v4 |
+| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state. From #515 a turn reads the campaign card's sheet values with the row's current hit points, conditions, audit history, inventory and resources (`campaignMechanicalState`, ADR-016) | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
 | `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}`, and from v8 its pin state when it has one: `pinned` and `pinned_at` when pinned, `player_unpinned` when the player unpinned it (#487); from v9 a world fact copied from a lorebook entry has `lore` (#474) | v5 |
 | `locations` | place: `{id, campaign_id, location}` (see [Locations](#locations)) | v6 |
@@ -55,7 +55,8 @@ Deleting a campaign (#413, `CampaignDeleter` in
 every table with a `campaign_id` (`turns`, `snapshots`, `recaps` and the engine tables) and its
 per-campaign settings (`campaign_history_<id>`, `campaign_pending_<id>` and
 `director_mode:<id>`) in one `applyChanges` transaction: all of it, or, if that fails, none.
-Its characters are kept, because other campaigns may use them.
+Its characters are kept, because other campaigns may use them; its own copies of them
+(`character_copies`, #515) go with its campaign row.
 
 A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `WorldFact` models in
 `record`, with its `kind` (`memory`, `relationship` or `world_fact`) and the character it belongs

@@ -867,8 +867,20 @@ void main() {
       final database = (await tester
           .runAsync(() => seeded(others: [bramWithBook()], narrative: true)))!;
 
+      final library =
+          (await tester.runAsync(() => database.get('characters', 'bram')))!;
+
       await editBram(tester, database, review: true);
 
+      // Only this campaign's copy changed (#515), with the new review.
+      expect((await tester.runAsync(() => database.get('characters', 'bram')))!,
+          library);
+      final row =
+          (await tester.runAsync(() => database.get('campaigns', campaignId)))!;
+      final copy = (row['character_copies'] as Map)['bram'] as Map;
+      expect(copy['id'], 'bram');
+      expect(StoredLorebookReview.of(copy.cast<String, dynamic>())?.places,
+          isNotEmpty);
       final places = (await tester
           .runAsync(() => EngineStateStore(database).locations(campaignId)))!;
       expect([for (final place in places) place.name], ['Net Shed']);
@@ -888,12 +900,21 @@ void main() {
       final database = (await tester
           .runAsync(() => seeded(others: [bramWithBook()], narrative: true)))!;
 
+      final library =
+          (await tester.runAsync(() => database.get('characters', 'bram')))!;
+
       await editBram(tester, database, review: false);
 
       expect(
           (await tester.runAsync(
               () => EngineStateStore(database).locations(campaignId)))!,
           isEmpty);
+      // The save wrote this campaign's copy, not the saved character (#515).
+      expect((await tester.runAsync(() => database.get('characters', 'bram')))!,
+          library);
+      final row =
+          (await tester.runAsync(() => database.get('campaigns', campaignId)))!;
+      expect((row['character_copies'] as Map).keys, ['bram']);
     });
 
     testWidgets('a full campaign cannot add another', (tester) async {
@@ -1055,7 +1076,8 @@ void main() {
       expect(await names(database), ['Cora']);
       expect(find.byKey(Key('cast-member-${(await ids(database)).single}')),
           findsOneWidget);
-      expect(find.byTooltip('Edit Cora'), findsNothing);
+      // Edit shows in simple mode too (#515); Remove stays advanced-only.
+      expect(find.byTooltip('Edit Cora'), findsOneWidget);
       expect(find.byTooltip('Remove Cora'), findsNothing);
     });
 

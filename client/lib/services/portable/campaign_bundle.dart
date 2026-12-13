@@ -10,6 +10,7 @@ import '../../engine/engine.dart'
     show CampaignType, PlayStyle, isContentLimitsJson;
 import '../engine_campaign.dart'
     show additionalNpcIdsKey, campaignTypeKey, contentLimitsKey, playStyleKey;
+import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
 
 /// A portable campaign bundle: one or more campaigns with everything needed
@@ -35,8 +36,9 @@ class CampaignBundle {
   /// state; version 3 its memories, relationships and world facts;
   /// version 4 its other NPCs; version 5 its places; version 6 its story
   /// summary (#475); version 7 the pin state of its campaign facts (#487);
-  /// version 8 the lore of its campaign facts (#474).
-  static const formatVersion = 8;
+  /// version 8 the lore of its campaign facts (#474); version 9 its own
+  /// copies of its characters (#515).
+  static const formatVersion = 9;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -148,7 +150,9 @@ class CampaignBundle {
   /// no pin state: a fact row with none is not pinned, so nothing is pinned
   /// (not even a memory of high importance, as the database upgrade pins).
   /// Version 7 has no lore: its world facts import as story facts, and
-  /// nothing is added.
+  /// nothing is added. Version 8 has no character copies (#515): a campaign
+  /// with no `character_copies` plays the saved characters, and nothing is
+  /// added.
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -549,6 +553,27 @@ class BundledCampaign {
           }
         }
       }
+    }
+
+    // The campaign's own copies of its characters (#515): each is one of
+    // its characters, with that character's ID and role.
+    final copies = campaign[characterCopiesKey];
+    if (copies != null) {
+      final roles = <Object?, String>{
+        if (campaign['user_character_id'] case final String id) id: 'user',
+        if (campaign['primary_npc_id'] case final String id) id: 'npc',
+        if (others is List)
+          for (final id in others)
+            if (id is String) id: 'npc'
+      };
+      final readable = copies is Map<String, dynamic> &&
+          copies.entries.every((entry) =>
+              byId.containsKey(entry.key) &&
+              roles[entry.key] != null &&
+              entry.value is Map<String, dynamic> &&
+              (entry.value as Map)['id'] == entry.key &&
+              (entry.value as Map)['role'] == roles[entry.key]);
+      if (!readable) problem('has character copies that cannot be read.');
     }
 
     final turns = _maps(raw['turns'], 'turns', problem);

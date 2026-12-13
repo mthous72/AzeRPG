@@ -1,4 +1,5 @@
 import '../../engine/engine.dart';
+import '../campaigns/campaign_cards.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
@@ -265,7 +266,7 @@ class NpcStateService {
     // A simple-mode campaign may have no primary NPC (#432).
     if (npcId == null || npcId == '') throw noMainNpc;
     if (npcId is! String) throw _invalid;
-    final character = await _database.get('characters', npcId);
+    final character = await CampaignCards(_database).cardIn(campaign, npcId);
     final name = jsonText(character?['name']);
     final NpcState? state;
     final Map<String, FactPin> pins;
@@ -352,10 +353,11 @@ class NpcStateService {
   /// The names of the characters of [campaignId] by ID.
   Future<Map<String, String>> _names(String campaignId) async {
     final campaign = await _database.get('campaigns', campaignId);
+    final cards = CampaignCards(_database);
     return {
       for (final key in ['user_character_id', 'primary_npc_id'])
         if (campaign?[key] case final String id)
-          if (jsonText((await _database.get('characters', id))?['name'])
+          if (jsonText((await cards.cardIn(campaign, id))?['name'])
               case final name when name.isNotEmpty)
             id: name,
     };

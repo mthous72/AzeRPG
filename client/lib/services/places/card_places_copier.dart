@@ -10,6 +10,7 @@ import '../../engine/engine.dart'
         applyImportedPlaces;
 import '../card_import/lorebook_reader.dart'
     show maxLorebookContentLength, maxLorebookNameLength;
+import '../campaigns/campaign_cards.dart' show campaignCardCopy;
 import '../characters/card_greetings.dart' show fillCardMacros;
 import '../characters/lorebook_review.dart';
 import '../diagnostic_logger.dart';
@@ -37,7 +38,8 @@ class CardPlacesCopier {
   final EngineEnv _env;
 
   /// The rows that add the places and lore of [characterIds] (in that
-  /// order) to campaign [campaignId]: location rows, then campaign fact rows
+  /// order), as the campaign plays them (its own copy, #515, or the saved
+  /// character), to campaign [campaignId]: location rows, then campaign fact rows
   /// for the lore ([applyImportedLore]). The campaign's places and facts are
   /// read from the database (none for a [newCampaign]); when they cannot be
   /// read, nothing is added to them. `{{char}}` is the owning character's
@@ -51,8 +53,13 @@ class CardPlacesCopier {
     final lore = <ImportedLore>[];
     var characters = 0;
     var loreCharacters = 0;
+    // A campaign's own copy of a character (#515) is its card; a new
+    // campaign's row is not written yet.
+    final campaign =
+        newCampaign ? null : await _database.get('campaigns', campaignId);
     for (final id in characterIds) {
-      final row = await _database.get('characters', id);
+      final row = campaignCardCopy(campaign, id) ??
+          await _database.get('characters', id);
       if (row == null) continue;
       final review = StoredLorebookReview.of(row);
       if (review == null || review.isEmpty) continue;

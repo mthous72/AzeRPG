@@ -26,6 +26,7 @@ import '../services/settings/director_mode_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import 'campaign_cast_page.dart';
+import 'campaign_character_editing.dart';
 import 'journal_page.dart';
 import 'last_prompt_page.dart';
 import 'map_page.dart';
@@ -72,7 +73,8 @@ class ConversationPage extends StatefulWidget {
   final TurnStreamClient streamClient;
 
   /// Opens the campaign's other NPCs. Null when campaigns are not kept on
-  /// this device, which hides it.
+  /// this device, which hides it. With [characters], it also gives each
+  /// character in Characters an Edit button (#515).
   final CampaignCastService? cast;
 
   /// Opens the campaign's characters' sheets, read-only (#514). Null hides
@@ -137,9 +139,9 @@ class ConversationPage extends StatefulWidget {
 
   /// Whether the advanced features are shown (#430, ADR-013). The full
   /// app by default. Off, the screen is simple (#431): the story, the input
-  /// row, Recap, Characters (#514), Cancel, the pacing prompt, check
-  /// notices and the banners, with Campaign NPCs and Reload campaign under
-  /// More at every width.
+  /// row, Recap, Characters (#514) with Edit on each character (#515),
+  /// Cancel, the pacing prompt, check notices and the banners, with
+  /// Campaign NPCs and Reload campaign under More at every width.
   /// Everything hidden is still computed and saved. Passed to
   /// [CampaignCastPage].
   final bool advancedFeatures;
@@ -464,13 +466,50 @@ class _ConversationPageState extends State<ConversationPage> {
     final characters = _characters;
     if (characters == null) return;
     if (!dock) {
-      unawaited(showCharacters(context, characters));
+      unawaited(showCharacters(context, characters, actionFor: _editAction));
       return;
     }
     setState(() => _charactersDocked = !_charactersDocked);
     if (_charactersDocked && !characters.hasLoaded) {
       unawaited(characters.refresh());
     }
+  }
+
+  /// The Edit button in a character's header in Characters (#515), or null
+  /// when the campaign's characters cannot be edited here.
+  Widget? _editAction(PlayCharacter character) {
+    if (widget.cast == null) return null;
+    final name = character.name.isEmpty ? 'Unnamed' : character.name;
+    return ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) => IconButton(
+            key: Key('edit-character-${character.id}'),
+            tooltip: 'Edit $name',
+            icon: const Icon(Icons.edit_outlined),
+            // It changes what the next turn sends, so not while one plays.
+            onPressed:
+                _controller.busy ? null : () => _editCharacter(character)));
+  }
+
+  /// Opens the editor for [character] over the Characters view, which stays
+  /// open (#515). Only this campaign's copy changes. On return the view
+  /// reloads, and after a save the conversation too (the status lines). The
+  /// typed text is kept: it is this page's.
+  Future<void> _editCharacter(PlayCharacter character) async {
+    final cast = widget.cast;
+    if (cast == null) return;
+    final (role, label) = editorRoleOf(character.role);
+    final saved = await editCampaignCharacter(context,
+        campaignId: widget.campaignId,
+        characterId: character.id,
+        role: role,
+        roleLabel: label,
+        narrative: _characters?.characters?.narrative ?? false,
+        cast: cast,
+        advancedFeatures: widget.advancedFeatures);
+    if (!mounted) return;
+    if (_characters case final characters?) unawaited(characters.refresh());
+    if (saved && !_controller.busy) await _controller.reload();
   }
 
   @override
@@ -662,7 +701,9 @@ class _ConversationPageState extends State<ConversationPage> {
   /// services are left out either way, and every action but Recap,
   /// Characters and Last prompt is disabled while a turn plays. Last prompt
   /// (#471) is shown in direct mode only. From [_dockWidth] ([wide]),
-  /// Characters docks a panel instead of opening a bottom sheet.
+  /// Characters docks a panel instead of opening a bottom sheet. With
+  /// [ConversationPage.cast], each character in Characters has an Edit
+  /// button (#515), disabled while a turn plays.
   List<Widget> _appBarActions(ConversationController controller,
       {required bool compact, required bool wide}) {
     VoidCallback? unlessBusy(VoidCallback action) =>
@@ -931,7 +972,8 @@ class _ConversationPageState extends State<ConversationPage> {
                       CharactersPanel(
                           controller: characters,
                           onClose: () =>
-                              setState(() => _charactersDocked = false)),
+                              setState(() => _charactersDocked = false),
+                          actionFor: _editAction),
                   ]),
             );
           });

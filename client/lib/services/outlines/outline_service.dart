@@ -1,5 +1,6 @@
 import '../../engine/engine.dart';
 import '../crash/turn_events.dart';
+import '../campaigns/campaign_cards.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
@@ -625,11 +626,12 @@ class OutlineService {
   /// left out: extra data never fails the outline.
   Future<List<OutlineCastCard>> _readCast(
       Map<String, dynamic>? campaign) async {
+    final cards = CampaignCards(_database);
     Future<Map<String, dynamic>?> card(Object? id,
         {bool npcOnly = false}) async {
       if (id is! String || id.isEmpty) return null;
       try {
-        final row = await _database.get('characters', id);
+        final row = await cards.cardIn(campaign, id);
         if (row == null) return null;
         if (npcOnly && row['role'] != CharacterRole.npc) return null;
         return outlineCardJson(row);

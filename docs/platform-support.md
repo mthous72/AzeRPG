@@ -287,10 +287,18 @@ records it in the character's audit history with its source and reason. Hit poin
 and the maximum, and a character at 0 is told to the model as unconscious. Conditions are free text,
 matched without regard to case. At most 8 changes apply in a turn.
 
-- A character's state starts as the `mechanical` section of their card, read when it is first
-  needed. The campaign keeps its own copy in `mechanical_states` from the first change on, saved in
-  the turn's own transaction, so the card is never changed and the same character can start fresh
-  in another campaign. A later edit of the card does not reach a campaign that already has a copy.
+- A character's state starts as the `mechanical` section of the card the campaign plays them
+  with (its own copy, or the saved character, #515), read when it is first needed. The campaign
+  keeps a row in `mechanical_states` from the first change on, saved in the turn's own
+  transaction, so the card is never changed and the same character can start fresh in another
+  campaign.
+- **Campaign state (#515, ADR-016).** Each turn reads a character's state as the campaign card's
+  sheet values (maximum hit points, armor class, ability scores, level, proficiency and the rest)
+  with the values the story keeps from that row: current hit points, conditions, the audit
+  history, inventory and resources (`campaignMechanicalState` in
+  `client/lib/engine/src/mechanics.dart`). So an edit of the campaign's card reaches the next
+  turn, and what the story did to the character is kept. Current hit points above a lowered
+  maximum are lowered to it.
 - Narrative checks use the ability scores of that state, so a card's scores count from the first
   turn.
 - A proposal the engine refuses is left out and the turn is saved, as for beat proposals: an
@@ -623,12 +631,13 @@ import your cards and play. On, it is the full app.
   **New campaign**, **Resume campaign**, **Campaign settings** and **Providers**, with
   **Providers**, **Crash reports**, **Turn events** and **Credits and licenses** under **Tools**
   (#435, #449).
-- **Continue.** Off, the campaign list is titled **Continue**: tap a campaign to play it, or
-  **Delete** it (it asks first, without suggesting export). **Refresh campaigns** stays. Import,
+- **Continue.** Off, the campaign list is titled **Continue**: tap a campaign to play it, open
+  its **Edit characters** (#515), or **Delete** it (it asks first, without suggesting export). **Refresh campaigns** stays. Import,
   **Export all campaigns**, and each campaign's Export, Outline, Journal and **Restore snapshot**
   are hidden (#435).
 - **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
-  **Recap** and **Characters** (icons at every window width, #514), **Cancel**, the pacing
+  **Recap** and **Characters** (icons at every window width, #514, with **Edit** on each
+  character, #515), **Cancel**, the pacing
   suggestion, check results in the story, and the banners that
   say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Dismiss** on a
   failed turn checks whether it was saved; if not, it drops it and puts the action back in the
@@ -657,8 +666,9 @@ import your cards and play. On, it is the full app.
   the diagnostics, provenance and preserved-data panels are hidden. **Use this character** saves
   the card exactly as the full app does, with its provenance and preserved data; the portrait is
   shown for the review only and is not saved. Editing a saved character keeps the full editor.
-- **Campaign NPCs.** Off, the screen lists the campaign's other NPCs, each with its name and
-  status line and no buttons, and one **Add NPC card** button (#436). It opens the import-only
+- **Campaign NPCs.** Off, the screen lists the campaign's other NPCs, each with its name, status
+  line and **Edit** (#515; **Remove** stays an Advanced feature), and one **Add NPC card** button
+  (#436). It opens the import-only
   character step at once; **Use this character** adds the NPC to the campaign, and the next turn's
   prompt includes it. A campaign has at most 6 NPCs here, counting the main NPC: at 6 the button
   is disabled with `A campaign can have at most 6 NPCs.` A card whose name the player character,
@@ -796,10 +806,11 @@ offline and direct mode.
 
 - With [Advanced features](#advanced-features) on, the player adds a saved NPC from the device's
   characters, or creates a new one with the character editor, and edits or removes one there.
-  Off, the screen only lists them and adds NPC cards, up to 6 NPCs counting the main NPC
-  (#436). An NPC is a character of the device's
-  library, so an edit changes it in every campaign that has it. Removing one keeps the
-  character, and what the campaign recorded about them, in case they join again.
+  Off, the screen lists them, edits one, and adds NPC cards, up to 6 NPCs counting the main NPC
+  (#436). An edit changes only this campaign's copy of the NPC (#515, see
+  [Editing a campaign's characters](#editing-a-campaigns-characters)): the saved character and
+  every other campaign that has the NPC are left as they were. Removing one keeps the
+  character, its copy, and what the campaign recorded about them, in case they join again.
 - An NPC cannot join when another of the campaign's characters has the same name, without
   regard to case, so a proposal that names one names only one.
 - The campaign row lists them in `additional_npc_ids`
@@ -851,10 +862,49 @@ read-only (`client/lib/screens/widgets/characters_view.dart`,
 - **Offline.** It reads only rows on the device and the bundled SRD rules, so it works in
   offline and direct mode, with no network.
 - **Refresh.** When a turn ends, a view that has been opened reloads, so new hit points and
-  conditions show without reopening it. It also reloads after **Campaign NPCs** closes.
+  conditions show without reopening it. It also reloads after **Campaign NPCs** closes and after
+  an edit.
 - **Narrative campaigns** show the sheet's numbers but not the story's hit points or conditions,
   with a note that the campaign is played without game mechanics.
-- It is read-only. Editing a character from the play screen is #515.
+- The sheets are read-only. Each character's **Edit** button opens the editor (#515, below).
+
+### Editing a campaign's characters
+
+The player edits a campaign's characters (the player character, the main NPC and each other NPC)
+with the same editor as character creation: the card text and the fifth edition sheet, with the
+same checks (`client/lib/screens/campaign_character_editing.dart`,
+`client/lib/services/campaigns/campaign_cards.dart`).
+
+- **Where.** The **Edit** button in each character's header in **Characters** on the play screen;
+  **Edit characters** on each campaign in **Resume campaign**, which lists the campaign's
+  characters with their sheets and an Edit button each, without starting play; and **Edit** in
+  **Campaign NPCs**.
+- **This campaign only.** Saving keeps the edit as this campaign's own copy of the character,
+  under `character_copies` on its campaign row. The device's saved character, and every other
+  campaign that has the character, are never changed. A campaign's turns, its Characters view,
+  its outline, NPC state and places all read the copy when there is one (ADR-016).
+- **Next turn.** The next turn sends the new card and sheet values: a new name, description,
+  level, maximum hit points, armor class or ability score counts at once.
+- **Story values are kept.** Current hit points, conditions, the audit history, inventory and
+  resources stay as the story left them. A sheet change that lowers the maximum below the
+  current hit points lowers them to it; the editor's Current hit points field shows that before
+  Save.
+- **Current hit points.** In a rules campaign the editor's **Current hit points** field starts at
+  the hit points the story has. Changing it on purpose saves the new value to the story, keeping
+  the conditions and audit; leaving it saves nothing there.
+- **Names.** A name another of the campaign's characters has, without regard to case, is refused
+  with the cast's wording, so the story can tell them apart. Keeping the character's own name is
+  fine.
+- **While a turn plays** Edit is disabled, and it enables again when the turn ends: an edit
+  changes what the next turn sends. The editor opens over the open Characters view, which stays
+  open; Save or Cancel returns to it. The typed action and its focus are kept. Cancel with
+  unsaved changes asks **Discard unsaved changes?** first, and changes nothing.
+- **Simple mode.** With [Advanced features](#advanced-features) off, Edit is on the play screen,
+  in Resume campaign and in Campaign NPCs, and opens the same full editor.
+- **Export and import.** The copies travel in the campaign's bundle (format 9, see
+  `docs/architecture/portable-bundle.md`).
+- **Snapshots.** A snapshot keeps the story's state, not the cards, so a restore puts hit points
+  and conditions back and keeps the edit.
 
 ### Journal on the device
 
@@ -983,8 +1033,8 @@ tick **Tools › Advanced features**: the numbered steps use the full app.
 8. On **Resume campaign**, export a campaign, then import the file. Choose **Keep both** and
    confirm the copy opens with the same turns.
 9. Untick **Tools › Advanced features**: the home shows only **New campaign** and **Continue**,
-   **Continue** shows each campaign with **Delete** only, and **Tools** still has **Credits and
-   licenses**.
+   **Continue** shows each campaign with **Edit characters** and **Delete** only, and **Tools**
+   still has **Credits and licenses**.
 
 Campaigns move between devices as a portable bundle, exported and imported from **Resume
 campaign** in `offline` and `direct` modes. See

@@ -40,7 +40,9 @@
 
 1. Choose **Continue** on the home screen. It lists the campaigns on this device.
 2. Tap a campaign to play it from where you left off.
-3. To remove one, choose its **Delete**. It asks first, and once confirmed the deletion is
+3. To change a character's card or sheet without playing, choose the campaign's **Edit
+   characters**, then **Edit** on the character (#515). Only this campaign changes.
+4. To remove one, choose its **Delete**. It asks first, and once confirmed the deletion is
    permanent (see below).
 
 ## Recover a campaign (Advanced features on)
@@ -56,8 +58,19 @@ It uses the journal and **Restore snapshot**, which show with Advanced features 
    the snapshot list beside it restores to a turn.
 5. Continue play.
 
+## Edit a campaign's characters (both modes)
+
+1. On the play screen, open **Characters** and choose **Edit** on a character; or choose a
+   campaign's **Edit characters** in the campaign list; or **Edit** an NPC in **Campaign NPCs**.
+2. Change the card text or the fifth edition sheet in the same editor as character creation, and
+   choose **Save character**. **Cancel** asks before discarding changes.
+3. The edit changes only this campaign's copy of the character: the saved character and other
+   campaigns stay as they were. The next turn uses it. Current hit points, conditions and what
+   the story recorded are kept, unless you change **Current hit points** on purpose.
+4. Edit is disabled while a turn plays, and the typed action is kept.
+
 In both modes, a campaign's row in the campaign list (**Continue**, or **Resume campaign** with
-Advanced features on) has **Delete**. It asks first, and once confirmed the deletion is
+Advanced features on) has **Edit characters** (#515) and **Delete**. It asks first, and once confirmed the deletion is
 permanent: the campaign, its turns, snapshots, journal, outline and places leave the device, and
 its characters stay. With Advanced features on, where export is available, the confirmation
 suggests exporting the campaign first to keep a copy.

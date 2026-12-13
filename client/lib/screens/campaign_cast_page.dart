@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
@@ -7,10 +5,10 @@ import '../engine/engine.dart' show maxCampaignNpcs;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
-import '../services/characters/lorebook_review.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'campaign_character_editing.dart';
 import 'character_setup_page.dart';
 import 'widgets/messages.dart';
 
@@ -18,9 +16,10 @@ import 'widgets/messages.dart';
 ///
 /// With Advanced features on, the player adds a saved NPC or a new one,
 /// edits one, or removes one from the campaign. With them off (#436), the
-/// page lists the other NPCs and imports one more with **Add NPC card**,
-/// the import-only character step (#433), up to [maxCampaignNpcs] NPCs
-/// counting the primary NPC.
+/// page lists the other NPCs, edits one, and imports one more with **Add
+/// NPC card**, the import-only character step (#433), up to
+/// [maxCampaignNpcs] NPCs counting the primary NPC. Editing an NPC changes
+/// only this campaign's copy (#515).
 class CampaignCastPage extends StatefulWidget {
   const CampaignCastPage(
       {required this.campaignId,
@@ -33,8 +32,9 @@ class CampaignCastPage extends StatefulWidget {
   final CampaignCastService cast;
 
   /// Whether the advanced features are shown (#430, ADR-013). The full app
-  /// by default. Simple mode passes false: the page only lists the NPCs and
-  /// adds NPC cards (#436). Passed to each [CharacterSetupPage].
+  /// by default. Simple mode passes false: the page lists the NPCs, edits
+  /// them (#515) and adds NPC cards (#436). Passed to each
+  /// [CharacterSetupPage].
   final bool advancedFeatures;
 
   /// Picks a card file for **Add NPC card** with Advanced features off;
@@ -158,33 +158,19 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
         countMainNpc: true));
   }
 
-  /// Edits [member]. A changed review of its lorebook's places (#356)
-  /// copies them into this campaign.
+  /// Edits [member]: only this campaign's copy changes (#515), never the
+  /// saved character or another campaign. A changed review of its
+  /// lorebook's places (#356) copies them into this campaign.
   Future<void> _edit(CastNpc member) async {
-    final before = StoredLorebookReview.of(member.character.json)?.toJson();
-    final saved = await Navigator.of(context).push<SavedCharacter>(
-        MaterialPageRoute(
-            builder: (_) => CharacterSetupPage(
-                campaignStore: widget.cast.characters,
-                role: CharacterRole.npc,
-                roleLabel: 'NPC',
-                generator: widget.cast.generatorFor(widget.campaignId),
-                repairer: widget.cast.repairerFor(widget.campaignId),
-                lorebookSuggester:
-                    widget.cast.lorebookSuggesterFor(widget.campaignId),
-                initial: member.character.json,
-                narrative: _view?.narrative ?? false,
-                title: 'Edit ${member.name}',
-                attachLabel: 'Save character',
-                advancedFeatures: widget.advancedFeatures)));
-    if (saved == null || !mounted) return;
-    final after = StoredLorebookReview.of(saved.json)?.toJson();
-    if (after != null && jsonEncode(after) != jsonEncode(before)) {
-      await _change(
-          () => widget.cast.copyCardLorebook(widget.campaignId, member.id));
-    } else {
-      await _load();
-    }
+    final saved = await editCampaignCharacter(context,
+        campaignId: widget.campaignId,
+        characterId: member.id,
+        role: CharacterRole.npc,
+        roleLabel: 'NPC',
+        narrative: _view?.narrative ?? false,
+        cast: widget.cast,
+        advancedFeatures: widget.advancedFeatures);
+    if (saved && mounted) await _load();
   }
 
   Future<void> _remove(CastNpc member) async {
@@ -275,19 +261,19 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
             contentPadding: EdgeInsets.zero,
             title: Text(member.name),
             subtitle: member.status == null ? null : Text(member.status!),
-            // Edit and Remove are Advanced features (#436).
-            trailing: !advanced
-                ? null
-                : Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(
-                        tooltip: 'Edit ${member.name}',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => _edit(member)),
-                    IconButton(
-                        tooltip: 'Remove ${member.name}',
-                        icon: const Icon(Icons.person_remove_outlined),
-                        onPressed: () => _remove(member)),
-                  ]),
+            // Edit shows in both modes (#515); Remove is an Advanced
+            // feature (#436).
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                  tooltip: 'Edit ${member.name}',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _edit(member)),
+              if (advanced)
+                IconButton(
+                    tooltip: 'Remove ${member.name}',
+                    icon: const Icon(Icons.person_remove_outlined),
+                    onPressed: () => _remove(member)),
+            ]),
           ),
         const SizedBox(height: StorybookSpacing.medium),
         Align(

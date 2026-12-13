@@ -1,5 +1,10 @@
 import '../../engine/engine.dart'
-    show EngineValueError, MechanicalState, PlayStyle, maxCampaignNpcs;
+    show
+        EngineValueError,
+        MechanicalState,
+        PlayStyle,
+        campaignMechanicalState,
+        maxCampaignNpcs;
 import '../character_generator.dart';
 import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
@@ -11,6 +16,7 @@ import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../places/card_places_copier.dart';
 import '../turns/device_turn_engine.dart' show DeviceTurnEngine;
+import 'campaign_cards.dart';
 import 'campaign_store.dart';
 
 export '../engine_campaign.dart' show additionalNpcIds, additionalNpcIdsKey;
@@ -91,9 +97,11 @@ class CampaignCast {
   bool get isFullCountingMainNpc => npcCount >= maxCampaignNpcs;
 }
 
-/// Reads and changes the other NPCs of campaigns kept on this device. The
-/// NPCs themselves are characters of the device's library, so editing one
-/// changes it in every campaign that has it.
+/// Reads and changes the other NPCs of campaigns kept on this device. An NPC
+/// joins from the device's saved characters (or with this campaign's own
+/// copy, if it had one before it was removed). Editing one changes only
+/// this campaign's copy (#515, see [CampaignCards]): the saved character and
+/// every other campaign are left as they were.
 class CampaignCastService {
   CampaignCastService(this._database,
       {required this.characters,
@@ -107,7 +115,8 @@ class CampaignCastService {
       : _campaignGenerator = campaignGenerator,
         _campaignRepairer = campaignRepairer,
         _campaignLorebookSuggester = campaignLorebookSuggester,
-        _cardPlaces = CardPlacesCopier(_database, logger: logger);
+        _cardPlaces = CardPlacesCopier(_database, logger: logger),
+        cards = CampaignCards(_database, logger: logger);
 
   final LocalDatabaseApi _database;
 
@@ -115,8 +124,13 @@ class CampaignCastService {
   /// campaign it joins.
   final CardPlacesCopier _cardPlaces;
 
-  /// Where a new or edited NPC is saved, as the campaign creation screen
-  /// saves one.
+  /// The cards the campaigns play their characters with, and where an edit
+  /// of one is saved (#515).
+  final CampaignCards cards;
+
+  /// Where a new NPC is saved, as the campaign creation screen saves one.
+  /// An edit wraps it in a `CampaignCopyStore`, so it saves this campaign's
+  /// copy instead.
   final CampaignStore characters;
 
   /// Writes a new NPC with a language model; null hides it.
@@ -156,11 +170,11 @@ class CampaignCastService {
       for (final row in await _database.list('characters'))
         if (row['id'] case final String id) id: row,
     };
-    final primary = byId[campaign['primary_npc_id']];
+    final primary = await cards.cardIn(campaign, campaign['primary_npc_id']);
     final narrative = campaignPlayStyle(campaign) == PlayStyle.narrative;
     final members = <CastNpc>[];
     for (final id in additionalNpcIds(campaign)) {
-      final row = byId[id];
+      final row = await cards.cardIn(campaign, id);
       if (row == null || row['role'] != CharacterRole.npc.wire) continue;
       members.add(CastNpc(SavedCharacter(row),
           status: narrative ? null : await _status(campaignId, id, row)));
@@ -207,7 +221,7 @@ class CampaignCastService {
     final campaign = await _campaign(campaignId);
     final ids = additionalNpcIds(campaign);
     if (ids.contains(characterId)) return;
-    final character = await _database.get('characters', characterId);
+    final character = await cards.cardIn(campaign, characterId);
     if (character == null || character['role'] != CharacterRole.npc.wire) {
       throw const CastException('Only a saved NPC can join a campaign.');
     }
@@ -233,7 +247,7 @@ class CampaignCastService {
     ]) {
       // A simple-mode campaign may have no primary NPC (#432).
       if (id is! String) continue;
-      final other = await _database.get('characters', id);
+      final other = await cards.cardIn(campaign, id);
       if (jsonText(other?['name']).trim().toLowerCase() == name) {
         final shown = jsonText(character['name']).trim();
         throw CastNameClash(
@@ -261,20 +275,15 @@ class CampaignCastService {
   /// [campaignId]'s, as after a new review of its lorebook. Places already
   /// there gain only new aliases; lore already there is updated by entry
   /// name; none is taken away.
-  Future<void> copyCardLorebook(String campaignId, String characterId) async {
-    final campaign = await _campaign(campaignId);
-    final rows = await _cardPlaces.rowsFor(campaignId, [characterId],
-        userName: await _userName(campaign));
-    if (rows.isEmpty) return;
-    await _database.applyChanges(LocalChanges(rows: rows));
-  }
+  /// This campaign's copy of [characterId] when it has one (see
+  /// [CampaignCards.copyLorebook]).
+  Future<void> copyCardLorebook(String campaignId, String characterId) =>
+      cards.copyLorebook(campaignId, characterId);
 
-  /// The name of [campaign]'s player character, or ''.
-  Future<String> _userName(Map<String, dynamic> campaign) async {
-    final id = campaign['user_character_id'];
-    if (id is! String) return '';
-    return jsonText((await _database.get('characters', id))?['name']);
-  }
+  /// The name of [campaign]'s player character, as the campaign plays
+  /// them, or ''.
+  Future<String> _userName(Map<String, dynamic> campaign) async => jsonText(
+      (await cards.cardIn(campaign, campaign['user_character_id']))?['name']);
 
   /// Removes [characterId] from [campaignId]'s other NPCs. The character
   /// stays on the device, and what the campaign recorded about them, such
@@ -296,17 +305,19 @@ class CampaignCastService {
       await _database.get('campaigns', campaignId) ??
       (throw const CastException('This campaign is not on this device.'));
 
-  /// [characterId]'s status line in [campaignId], from the state its turns
-  /// left or else the card, or null when there is nothing to show or the
-  /// state cannot be read.
+  /// [characterId]'s status line in [campaignId], from its campaign state
+  /// (the card's sheet values with the hit points and conditions its turns
+  /// left, see `campaignMechanicalState`), or null when there is nothing to
+  /// show or the state cannot be read.
   Future<String?> _status(String campaignId, String characterId,
       Map<String, dynamic> character) async {
     try {
       final card = character['mechanical'];
-      final state = await EngineStateStore(_database)
-              .mechanicalState(campaignId, characterId) ??
-          (card is Map ? MechanicalState.validate(card) : null);
-      if (state == null) return null;
+      final story = await EngineStateStore(_database)
+          .mechanicalState(campaignId, characterId);
+      final cardState = card is Map ? MechanicalState.validate(card) : null;
+      if (story == null && cardState == null) return null;
+      final state = campaignMechanicalState(card: cardState, story: story);
       final current = state.hitPointsCurrent;
       final maximum = state.hitPointsMaximum;
       final hurt = current != null && (maximum == null || current < maximum);

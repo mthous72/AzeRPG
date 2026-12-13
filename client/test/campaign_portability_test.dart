@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:azerpg_client/engine/engine.dart' as engine;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
@@ -345,7 +346,7 @@ void main() {
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
-      expect(document['format_version'], 8);
+      expect(document['format_version'], 9);
       expect(document['database_schema'], 9);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
@@ -1276,6 +1277,165 @@ void main() {
           () => expectRefused(
               (state) => state['locations'][1]['location']['name'] = 'causeway',
               'places that do not fit together'));
+    });
+  });
+
+  group('character copies (#515)', () {
+    /// Gives campaign c1 on [db] its own copy of [characterId], named [name].
+    Future<void> giveCopy(LocalDatabaseApi db, String characterId, String role,
+        String name) async {
+      final row = (await db.get('campaigns', 'c1'))!;
+      final copies = Map<String, dynamic>.from(
+          (row[characterCopiesKey] as Map?) ?? const <String, dynamic>{});
+      await db.put('campaigns', 'c1', {
+        ...row,
+        characterCopiesKey: {
+          ...copies,
+          characterId: {...character(characterId, role, name)},
+        },
+      });
+    }
+
+    Map<String, dynamic> campaignIn(Map<String, dynamic> content) =>
+        ((content['campaigns'] as List).single as Map)['campaign']
+            as Map<String, dynamic>;
+
+    test('travel with the campaign, and the next card read returns them',
+        () async {
+      await giveCopy(phone, 'c1-npc', 'npc', 'Oren the Elder');
+
+      await importTo(desktop, await exportPhone());
+
+      expect((await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'],
+          'Oren the Elder');
+      expect(desktop.tables['characters']!['c1-npc']!['name'], 'Oren');
+    });
+
+    test('import as a new copy renames each copy with its character', () async {
+      await giveCopy(phone, 'c1-npc', 'npc', 'Oren the Elder');
+      await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
+
+      await importTo(desktop, await exportPhone(),
+          choices: {'c1': ImportChoice.newCopy});
+
+      final copy = desktop.tables['campaigns']!.values
+          .singleWhere((c) => c['id'] != 'c1');
+      final npcId = copy['primary_npc_id'] as String;
+      expect(npcId, isNot('c1-npc'));
+      expect((copy[characterCopiesKey] as Map).keys, [npcId]);
+      expect(copy[characterCopiesKey][npcId]['id'], npcId);
+      expect((await CampaignCards(desktop).card(copy['id'], npcId))?['name'],
+          'Oren the Elder');
+      // The device's own campaign has no copies.
+      expect(desktop.tables['campaigns']!['c1']!,
+          isNot(contains(characterCopiesKey)));
+    });
+
+    test('a character imported under a new ID has its copy renamed', () async {
+      await giveCopy(phone, 'c1-pc', 'user', 'Mara the Bold');
+      await desktop.put(
+          'characters', 'c1-pc', character('c1-pc', 'user', 'Local Mara'));
+
+      await importTo(desktop, await exportPhone());
+
+      final campaign = desktop.tables['campaigns']!['c1']!;
+      final pcId = campaign['user_character_id'] as String;
+      expect(pcId, isNot('c1-pc'));
+      expect((campaign[characterCopiesKey] as Map).keys, [pcId]);
+      expect((await CampaignCards(desktop).card('c1', pcId))?['name'],
+          'Mara the Bold');
+      expect(desktop.tables['characters']!['c1-pc']!['name'], 'Local Mara');
+    });
+
+    test("a merge keeps the device's copies", () async {
+      await seedCampaign(desktop, 'c1', turns: 1);
+      await giveCopy(desktop, 'c1-npc', 'npc', 'Desk Oren');
+      await seedCampaign(phone, 'c1', turns: 3);
+      await giveCopy(phone, 'c1-npc', 'npc', 'Phone Oren');
+
+      await importTo(desktop, await exportPhone(),
+          choices: {'c1': ImportChoice.merge});
+
+      expect((await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'],
+          'Desk Oren');
+    });
+
+    test("a removed other NPC's copy is not exported", () async {
+      final row = (await phone.get('campaigns', 'c1'))!;
+      await phone.put('campaigns', 'c1', {
+        ...row,
+        'additional_npc_ids': ['other'],
+      });
+      await giveCopy(phone, 'other', 'npc', 'Zed Again');
+      await giveCopy(phone, 'gone', 'npc', 'Gone');
+      final removed = (await phone.get('campaigns', 'c1'))!;
+      await phone.put('campaigns', 'c1', {
+        ...removed,
+        'additional_npc_ids': <String>[],
+      });
+
+      final campaign = campaignIn(contentOf(await exportPhone()));
+
+      expect(campaign, isNot(contains(characterCopiesKey)));
+      // Still kept on this device.
+      expect(
+          (phone.tables['campaigns']!['c1']![characterCopiesKey] as Map).keys,
+          containsAll(['other', 'gone']));
+    });
+
+    test('an export with no copies has no character_copies key', () async {
+      final campaign = campaignIn(contentOf(await exportPhone()));
+      expect(campaign, isNot(contains(characterCopiesKey)));
+    });
+
+    test('the written format_version is 9', () async {
+      await giveCopy(phone, 'c1-npc', 'npc', 'Oren the Elder');
+      final document = jsonDecode(utf8.decode(await exportPhone())) as Map;
+      expect(document['format_version'], 9);
+      expect(CampaignBundle.formatVersion, 9);
+    });
+
+    test('a format 8 export imports with no copies', () async {
+      final content = contentOf(await exportPhone());
+
+      await importTo(desktop, fileWith(content, version: 8));
+
+      expect(desktop.tables['campaigns']!['c1']!,
+          isNot(contains(characterCopiesKey)));
+      expect(
+          (await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'], 'Oren');
+    });
+
+    group('that cannot be read are refused:', () {
+      Future<void> expectRefused(Map<String, dynamic> copies) async {
+        final content = contentOf(await exportPhone());
+        campaignIn(content)[characterCopiesKey] = copies;
+        expect(
+            () => CampaignBundle.decode(
+                fileWith(content, version: CampaignBundle.formatVersion)),
+            throwsA(isA<BundleException>().having(
+                (e) => e.toString(),
+                'message',
+                contains('has character copies that cannot be read'))));
+        expect(desktop.tables, isEmpty);
+      }
+
+      test(
+          'an unknown ID',
+          () => expectRefused({
+                'stranger': character('stranger', 'npc', 'Stranger'),
+              }));
+      test(
+          'a wrong role',
+          () => expectRefused({
+                'c1-npc': character('c1-npc', 'user', 'Oren'),
+              }));
+      test(
+          'a mismatched id',
+          () => expectRefused({
+                'c1-npc': character('c1-pc', 'npc', 'Oren'),
+              }));
+      test('not an object', () => expectRefused({'c1-npc': 'Oren'}));
     });
   });
 

@@ -94,7 +94,8 @@ class CharacterSheetCard extends StatelessWidget {
   final PlayCharacter character;
   final PlaySheet sheet;
 
-  /// Shown at the end of the header: #515 puts Edit here. Null for none.
+  /// Shown at the end of the header, such as the Edit button (#515). Null
+  /// for none.
   final Widget? action;
 
   @override
@@ -161,20 +162,25 @@ class CharacterSheetCard extends StatelessWidget {
   }
 }
 
-/// The campaign's characters' sheets under a "Characters" heading with a
-/// close button (#514), as a bottom sheet or a docked panel. Read-only.
+/// The campaign's characters' sheets under a [title] heading with a close
+/// button (#514), as a bottom sheet, a docked panel or a page. The sheets
+/// are read-only; [actionFor] may add an Edit button to each (#515).
 class CharactersView extends StatelessWidget {
   const CharactersView(
       {required this.controller,
       required this.onClose,
       this.actionFor,
+      this.title = 'Characters',
       super.key});
 
   final CharactersController controller;
   final VoidCallback onClose;
 
-  /// The action for a character's header, or null for none. Unused in #514
-  /// (null); #515 returns Edit here.
+  /// The heading, "Characters" by default.
+  final String title;
+
+  /// The action for a character's header, such as Edit (#515), or null for
+  /// none.
   final Widget? Function(PlayCharacter character)? actionFor;
 
   @override
@@ -193,8 +199,7 @@ class CharactersView extends StatelessWidget {
                 Expanded(
                     child: Semantics(
                         header: true,
-                        child:
-                            Text('Characters', style: textTheme.titleLarge))),
+                        child: Text(title, style: textTheme.titleLarge))),
                 IconButton(
                     key: const Key('close-characters'),
                     tooltip: 'Close',
@@ -260,9 +265,11 @@ class CharactersView extends StatelessWidget {
 }
 
 /// Shows the Characters view in a bottom sheet up to 90% of the height
-/// (#514), loading it first when it has not loaded yet.
+/// (#514), loading it first when it has not loaded yet. [actionFor] gives
+/// each character's header action, such as Edit (#515).
 Future<void> showCharacters(
-    BuildContext context, CharactersController controller) {
+    BuildContext context, CharactersController controller,
+    {Widget? Function(PlayCharacter character)? actionFor}) {
   if (!controller.hasLoaded) unawaited(controller.refresh());
   return showModalBottomSheet<void>(
       context: context,
@@ -273,20 +280,27 @@ Future<void> showCharacters(
             heightFactor: 0.9,
             child: CharactersView(
                 controller: controller,
-                onClose: () => Navigator.of(context).pop()),
+                onClose: () => Navigator.of(context).pop(),
+                actionFor: actionFor),
           ));
 }
 
 /// The Characters view docked beside the story on a wide window (#514).
 class CharactersPanel extends StatelessWidget {
   const CharactersPanel(
-      {required this.controller, required this.onClose, super.key});
+      {required this.controller,
+      required this.onClose,
+      this.actionFor,
+      super.key});
 
   /// The panel's width.
   static const double width = 360;
 
   final CharactersController controller;
   final VoidCallback onClose;
+
+  /// Each character's header action, such as Edit (#515), or null for none.
+  final Widget? Function(PlayCharacter character)? actionFor;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -295,7 +309,10 @@ class CharactersPanel extends StatelessWidget {
         child: Row(children: [
           const VerticalDivider(width: 1),
           Expanded(
-              child: CharactersView(controller: controller, onClose: onClose)),
+              child: CharactersView(
+                  controller: controller,
+                  onClose: onClose,
+                  actionFor: actionFor)),
         ]),
       );
 }

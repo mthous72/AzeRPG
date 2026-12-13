@@ -7,6 +7,7 @@ import '../../engine/engine.dart'
         PlayStyle,
         SheetStats,
         SrdRules,
+        campaignMechanicalState,
         characterSheetOf,
         deriveSheet;
 import '../characters/character_card.dart' show CharacterRole;
@@ -15,6 +16,7 @@ import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../srd_rules_loader.dart';
+import 'campaign_cards.dart';
 import 'campaign_cast_service.dart' show CastException;
 
 /// Where a character stands in the campaign (#514).
@@ -50,8 +52,10 @@ class PlayCharacter {
   /// Why [stats] is null although [sheet] is not, shown to the player.
   final String? sheetNote;
 
-  /// What the campaign's turns left (`mechanical_states`), or null when the
-  /// story has not changed this character yet.
+  /// The character's campaign state (#515): the card's `mechanical` with
+  /// what the campaign's turns left (`mechanical_states`, see
+  /// `campaignMechanicalState`), or null when the story has not changed
+  /// this character yet.
   final MechanicalState? story;
 
   /// The card's own `mechanical`, or null when absent or unreadable.
@@ -146,6 +150,8 @@ class CampaignCharactersService {
           }
         }
       }
+      final cardState = _cardState(card);
+      final story = await _story(campaignId, id);
       characters.add(PlayCharacter(
         id: id,
         role: role,
@@ -153,8 +159,8 @@ class CampaignCharactersService {
         sheet: sheet,
         stats: stats,
         sheetNote: note,
-        story: await _story(campaignId, id),
-        cardState: _cardState(card),
+        story: story == null ? null : _campaignState(cardState, story),
+        cardState: cardState,
       ));
     }
     return CampaignCharacters(
@@ -164,11 +170,22 @@ class CampaignCharactersService {
     );
   }
 
-  /// The card [campaignId] plays [characterId] with. Today this is the
-  /// device's saved character. #515 may make it the campaign's own copy;
-  /// every read in this service goes through here.
+  /// The card [campaignId] plays [characterId] with: the campaign's own
+  /// copy when it has one (#515), else the device's saved character (see
+  /// [CampaignCards]). Every read in this service goes through here.
   Future<Map<String, dynamic>?> cardOf(String campaignId, String characterId) =>
-      _database.get('characters', characterId);
+      CampaignCards(_database).card(campaignId, characterId);
+
+  /// [story] with the sheet values of [card] (see `campaignMechanicalState`);
+  /// [story] itself when they cannot be combined.
+  static MechanicalState _campaignState(
+      MechanicalState? card, MechanicalState story) {
+    try {
+      return campaignMechanicalState(card: card, story: story);
+    } on EngineValueError {
+      return story;
+    }
+  }
 
   Future<MechanicalState?> _story(String campaignId, String id) async {
     try {

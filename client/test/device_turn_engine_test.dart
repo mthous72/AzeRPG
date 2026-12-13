@@ -346,6 +346,30 @@ void main() {
       expect(requests.single['max_tokens'], 900);
     });
 
+    test("a campaign's own copy of a character is what the prompt uses (#515)",
+        () async {
+      final library = jsonEncode(await database.get('characters', userId));
+      final row = (await database.get('campaigns', campaignId))!;
+      await database.put('campaigns', campaignId, {
+        ...row,
+        'character_copies': {
+          userId: {
+            'id': userId,
+            'name': 'Ari the Bold',
+            'role': 'user',
+            'description': 'A sailor now.',
+          },
+        },
+      });
+
+      await play(direct(['The gate opens.']), 'open the gate');
+
+      final context = contents()[1];
+      expect(context, contains('User character: Ari the Bold\nA sailor now.'));
+      expect(context, isNot(contains('A courier.')));
+      expect(jsonEncode(await database.get('characters', userId)), library);
+    });
+
     test('unset model settings use the OpenRouter client defaults', () async {
       await play(direct(['The gate opens.']), 'open the gate');
 

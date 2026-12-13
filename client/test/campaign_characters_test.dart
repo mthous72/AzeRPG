@@ -180,6 +180,36 @@ void main() {
       expect((await service(db).load(_id)).characters[0].story, isNull);
     });
 
+    test("an edited copy's maximum with the story's current HP (#515)",
+        () async {
+      await saveStory(db, 'npc-$_id', {
+        'hit_points_current': 3,
+        'hit_points_maximum': 10,
+        'conditions': ['prone'],
+      });
+      final edrin = (await db.get('characters', 'npc-$_id'))!;
+      final row = (await db.get('campaigns', _id))!;
+      await db.put('campaigns', _id, {
+        ...row,
+        'character_copies': {
+          'npc-$_id': {
+            ...edrin,
+            'description': 'The new harbor master.',
+            'mechanical': {'hit_points_current': 16, 'hit_points_maximum': 16},
+          },
+        },
+      });
+
+      final loaded = (await service(db).load(_id)).characters[1];
+
+      expect(loaded.card['description'], 'The new harbor master.');
+      expect(loaded.story!.hitPointsCurrent, 3);
+      expect(loaded.story!.hitPointsMaximum, 16);
+      expect(loaded.story!.conditions, ['prone']);
+      expect((await db.get('characters', 'npc-$_id'))!['description'],
+          'The harbor master.');
+    });
+
     test('sets the narrative flag', () async {
       final row = (await db.get('campaigns', _id))!;
       await db.put('campaigns', _id, {...row, 'play_style': 'narrative'});
