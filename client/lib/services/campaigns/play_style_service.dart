@@ -25,7 +25,7 @@ class PlayStyleService {
 
   final LocalDatabaseApi _database;
 
-  /// [campaignId]'s play style; Rules for a campaign that has none stored.
+  /// [campaignId]'s play style; D&D 5e (`rules`) for a campaign that has none stored.
   Future<String> load(String campaignId) async =>
       campaignPlayStyle(await _database.get('campaigns', campaignId));
 
