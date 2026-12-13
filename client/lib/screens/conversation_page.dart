@@ -454,11 +454,11 @@ class _ConversationPageState extends State<ConversationPage> {
   }
 
   /// A turn that ends may have changed hit points or conditions: reloads
-  /// the Characters view once it has loaded (#514). Not awaited, so it
-  /// never delays play.
+  /// the Characters view once a load was asked for (#514), even one still
+  /// running or one that failed (#543). Not awaited, so it never delays play.
   void _refreshAfterTurn() {
     final busy = _controller.busy;
-    if (_wasBusy && !busy && (_characters?.hasLoaded ?? false)) {
+    if (_wasBusy && !busy && (_characters?.started ?? false)) {
       unawaited(_characters!.refresh());
     }
     _wasBusy = busy;
