@@ -78,6 +78,9 @@ They produce no files to keep. `tools/check.ps1` runs them as part of `flutter t
 before merging. It runs `flutter test` with `APPDATA` and `XDG_DATA_HOME` pointed at a stand-in
 folder holding decoys of the data earlier builds kept, and fails if a test moved or changed one
 (#391).
+Only one `tools/check.ps1` gate runs at a time on a computer (#645): with several at once, the
+tests that use a real SQLite database time out. A second gate waits for the first, saying every
+minute which folder that one runs in; `-NoWait` makes it fail at once instead.
 
 ## Release recovery smoke
 
