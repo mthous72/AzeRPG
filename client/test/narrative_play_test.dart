@@ -304,9 +304,13 @@ void main() {
 
       expect(find.byKey(const Key('play-style-choice')), findsOneWidget);
       expect(find.textContaining('Dice checks'), findsOneWidget);
-      await tester.tap(find.text('Narrative'));
+      expect(find.textContaining('using the 5e SRD'), findsOneWidget);
+      // Story (no dice) first, then D&D 5e, the default (#668).
+      expect(tester.getTopLeft(find.text('Story (no dice)')).dx,
+          lessThan(tester.getTopLeft(find.text('D&D 5e')).dx));
+      await tester.tap(find.text('Story (no dice)'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Story alone'), findsOneWidget);
+      expect(find.textContaining('The story alone decides'), findsOneWidget);
 
       await tester.pumpWidget(MaterialApp(
           home: CampaignCreationPage(
@@ -330,9 +334,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('play-style')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('hidden while the campaign is Narrative'),
+      expect(
+          find.textContaining('hidden while the campaign is Story (no dice)'),
           findsOneWidget);
-      await tester.tap(find.text('Narrative'));
+      await tester.tap(find.text('Story (no dice)'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('play-style-save')));
       await tester.pumpAndSettle();

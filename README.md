@@ -69,8 +69,8 @@ What doesn't carry over:
 
 **Play styles and campaign types**
 
-- **Narrative** (the simple-mode default): no dice, hit points or conditions. Cards need no statistics.
-- **Rules** (Advanced): D&D-style checks, hit points and conditions. Fifth-edition sheets are built from the SRD 5.2.1 rules: class, species, background, equipment and spells ([ADR-012](docs/decisions/ADR-012-srd-character-sheets.md)). Checks use the sheet's skill and save bonuses (#565), the prompt carries a short sheet summary (#566), and a character at 0 hit points falls unconscious until healed (#567).
+- **Story (no dice)** (the simple-mode default): no dice, hit points or conditions. Cards need no statistics.
+- **D&D 5e** (Advanced, the default there): D&D-style checks, hit points and conditions. Fifth-edition sheets are built from the SRD 5.2.1 rules: class, species, background, equipment and spells ([ADR-012](docs/decisions/ADR-012-srd-character-sheets.md)). Checks use the sheet's skill and save bonuses (#565), the prompt carries a short sheet summary (#566), and a character at 0 hit points falls unconscious until healed (#567).
 - **Relationship** campaigns (Advanced): the story follows a relationship arc, and the play screen says how the main NPC feels about you and how the last turn moved it.
 
 **Content limits**

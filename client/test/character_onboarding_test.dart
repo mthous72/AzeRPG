@@ -203,6 +203,10 @@ void main() {
       final limits = find.byKey(const Key('content-limits-section'));
       await tester.scrollUntilVisible(limits, 200,
           maxScrolls: 200, scrollable: scrollable);
+      // The section's top can show with its title still at the screen's
+      // edge, as with the longer play style help line (#668).
+      await tester.ensureVisible(find.text('Content limits'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Content limits'));
       await tester.pumpAndSettle();
       expect(

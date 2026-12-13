@@ -284,6 +284,22 @@ void main() {
       expect(campaignDetails(const CampaignSummary(id: 'c1', title: 'T'), now),
           isNull);
     });
+
+    test('names the play style only when asked (#668)', () {
+      const rules = CampaignSummary(
+          id: 'c1',
+          title: 'T',
+          turnCount: 2,
+          cast: ['Mara'],
+          playStyle: 'rules');
+      const story =
+          CampaignSummary(id: 'c1', title: 'T', playStyle: 'narrative');
+      expect(campaignDetails(rules, now, playStyle: true),
+          '2 turns · D&D 5e · Mara');
+      expect(campaignDetails(story, now, playStyle: true), 'Story (no dice)');
+      expect(campaignDetails(rules, now), '2 turns · Mara');
+      expect(campaignDetails(story, now), isNull);
+    });
   });
 
   group('Resume campaign page', () {
@@ -326,6 +342,22 @@ void main() {
       expect(details, contains('Last played '));
       expect(details, contains('2 turns'));
       expect(details, contains('Mara, Oren'));
+      expect(details, contains('D&D 5e'),
+          reason: 'a row with no play style plays D&D 5e (#668)');
+    });
+
+    testWidgets('shows the play style only with Advanced features (#668)',
+        (tester) async {
+      await db.put('campaigns', 'b',
+          {...(await db.get('campaigns', 'b'))!, 'play_style': 'narrative'});
+      await open(tester);
+      String details(String id) =>
+          tester.widget<Text>(find.byKey(Key('campaign-details-$id'))).data!;
+      expect(details('b'), contains('Story (no dice)'));
+
+      await open(tester, advanced: false);
+      expect(details('a'), isNot(contains('D&D 5e')));
+      expect(details('b'), isNot(contains('Story (no dice)')));
     });
 
     for (final advanced in [false, true]) {

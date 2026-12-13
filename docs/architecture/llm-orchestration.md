@@ -4,7 +4,7 @@ The engine runs on the device ([ADR-009](../decisions/ADR-009-engine-on-device.m
 [ADR-010](../decisions/ADR-010-standalone-distributions.md)). Direct mode runs the whole turn flow;
 offline mode runs every step that needs no model, with templated narration.
 
-Default quality-oriented turn flow (for a campaign played with rules; a Narrative campaign skips steps 4 and 5 and every hit point and condition, see [Play styles](../platform-support.md#play-styles)):
+Default quality-oriented turn flow (for a campaign played with rules; a Story (no dice) campaign skips steps 4 and 5 and every hit point and condition, see [Play styles](../platform-support.md#play-styles)):
 
 1. Retrieve active scene, relevant NPCs, memories, world facts, and current beat.
 2. Assemble protected engine, SX-5, campaign, character, scene, rules, and safety context layers within the token budget.
