@@ -8,6 +8,7 @@ import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 class _ListedCampaigns extends FakeCampaignStore {
   _ListedCampaigns();
@@ -73,9 +74,15 @@ void main() {
     });
   });
 
+  // The page writes through a DatabaseCacheStore; that store's writes to the
+  // real database are covered by the first test. Kept in memory (#617): the
+  // page waited for sqflite's own isolate, which runs in real time, so the
+  // test let 200 ms of real time pass and hoped the write had finished. On a
+  // loaded machine it had not, the page's spinner kept running, and
+  // pumpAndSettle timed out.
   testWidgets('the resume page caches the list in the database',
       (tester) async {
-    final database = (await tester.runAsync(LocalDatabase.open))!;
+    final database = MemoryDatabase();
     final storage = MemoryStorage();
 
     await tester.pumpWidget(MaterialApp(
@@ -84,14 +91,11 @@ void main() {
       streamClient: RecoveryProvider().client,
       cache: DatabaseCacheStore(database),
     )));
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
 
     expect(find.text('Ash Coast'), findsOneWidget);
-    final cached = await tester
-        .runAsync(() => database.getSetting<String>(CampaignListCache.key));
-    expect(cached, contains('Ash Coast'));
+    expect(await database.getSetting<String>(CampaignListCache.key),
+        contains('Ash Coast'));
     expect(storage.values, isEmpty);
   });
 }

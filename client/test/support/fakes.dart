@@ -343,7 +343,7 @@ var _seeded = 0;
 
 /// Saves a player character, Ari, and a primary NPC, Edrin, in [database],
 /// then the campaign "Ash Coast" with them. Returns the campaign's ID.
-Future<String> seedLocalCampaign(LocalDatabase database) async {
+Future<String> seedLocalCampaign(LocalDatabaseApi database) async {
   final store = LocalCampaignStore.fromDatabase(database);
   final stamp = '${DateTime.now().microsecondsSinceEpoch}-${_seeded++}';
   final user = await store.saveCharacter(
