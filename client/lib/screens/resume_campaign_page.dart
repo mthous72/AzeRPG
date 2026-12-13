@@ -20,6 +20,7 @@ import '../services/outlines/outline_service.dart';
 import '../services/places/places_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
+import '../services/portable/story_exporter.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/story_text_size_store.dart';
@@ -32,10 +33,9 @@ import 'journal_page.dart';
 import 'outline_review_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/messages.dart';
+import 'widgets/save_file.dart';
 
-/// Saves [bytes] as a file the player chooses, suggesting [fileName].
-/// Returns false when the player cancels.
-typedef SaveBundle = Future<bool> Function(String fileName, Uint8List bytes);
+export 'widgets/save_file.dart' show SaveBundle, fileNameFor;
 
 class ResumeCampaignPage extends StatefulWidget {
   const ResumeCampaignPage(
@@ -59,6 +59,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.textSize,
       this.directorMode,
       this.defaultModels,
+      this.story,
       this.pickBundle,
       this.saveBundle,
       this.advancedFeatures = true,
@@ -126,17 +127,22 @@ class ResumeCampaignPage extends StatefulWidget {
   /// differ from the default models (#510).
   final DefaultModelsService? defaultModels;
 
+  /// Exports each campaign's story as Markdown (#548), here and from the
+  /// play screen, in both modes. Null hides Export story.
+  final StoryExporter? story;
+
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
 
-  /// Saves an export; the platform save dialog by default.
+  /// Saves an export, and a story export here and from the play screen
+  /// (#548); the platform save dialog by default.
   final SaveBundle? saveBundle;
 
   /// Whether the advanced features are shown (#430, ADR-013). The full app
   /// by default. Simple mode passes false, which titles the page Continue
   /// and hides Import, Export all, and each campaign's Export, Outline,
   /// Journal and Restore snapshot, keeping tap to play, Edit characters
-  /// (#515) and Delete (#435).
+  /// (#515), Export story (#548) and Delete (#435).
   /// Passed to the play screen.
   final bool advancedFeatures;
 
@@ -198,26 +204,18 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     }
   }
 
-  /// A file name from [title]: letters, digits and dashes.
-  static String fileNameFor(String title) {
-    final slug = title
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    return '${slug.isEmpty ? 'campaign' : slug}${CampaignBundle.fileExtension}';
-  }
+  Future<bool> _save(String fileName, Uint8List bytes) =>
+      saveFile(fileName, bytes,
+          dialogTitle: 'Export campaign', save: widget.saveBundle);
 
-  Future<bool> _save(String fileName, Uint8List bytes) async {
-    if (widget.saveBundle case final save?) return save(fileName, bytes);
-    // Desktop writes the bytes to the chosen path; Android and iOS write
-    // them through the system's document picker.
-    final path = await FilePicker.platform.saveFile(
-      dialogTitle: 'Export campaign',
-      fileName: fileName,
-      bytes: bytes,
-    );
-    return path != null;
-  }
+  /// Exports [campaign]'s story as Markdown (#548). A cancelled save shows
+  /// no message.
+  Future<void> _exportStory(StoryExporter story, CampaignSummary campaign) =>
+      _whileWorking(() async {
+        final message =
+            await exportStory(story, campaign.id, save: widget.saveBundle);
+        if (message != null && mounted) _show(message);
+      });
 
   Future<PlatformFile?> _pick() async {
     if (widget.pickBundle case final pick?) return pick();
@@ -432,6 +430,14 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   tooltip: 'Rename ${campaign.title}',
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: idle ? () => _rename(campaign) : null),
+              // In both modes (#548).
+              if (widget.story case final story?)
+                IconButton(
+                    key: Key('export-story-${campaign.id}'),
+                    tooltip: 'Export story of ${campaign.title}',
+                    icon: const Icon(Icons.article_outlined),
+                    onPressed:
+                        idle ? () => _exportStory(story, campaign) : null),
               if (portable)
                 IconButton(
                     tooltip: 'Export ${campaign.title}',
@@ -522,6 +528,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               textSize: widget.textSize,
               directorMode: widget.directorMode,
               defaultModels: widget.defaultModels,
+              story: widget.story,
+              saveStory: widget.saveBundle,
               playOpening: true,
               advancedFeatures: widget.advancedFeatures)));
 }
