@@ -919,10 +919,16 @@ void main() {
         final assembly =
             load(locations: true, known: known, hidden: hidden).assembly;
 
+        // The contracts are fixed text; the hidden places change from
+        // turn to turn, so they follow the fixed text (#532).
         expect(
-            assembly.protectedText,
+            assembly.fixedText,
             contains('$campaignFactsContract\n\n$locationContract\n\n'
-                '$moveContract\n\n$hidden'));
+                '$moveContract'));
+        expect(assembly.fixedText, isNot(contains(hidden)));
+        expect(assembly.turnText, hidden);
+        expect(assembly.protectedText,
+            endsWith('[${ContextAssembly.turnHeading}]\n$hidden'));
         final scene = assembly.layers
             .singleWhere((layer) => layer.name == PromptLayerName.scene);
         expect(scene.content, 'Known world facts:\n- Rain.\n$known');

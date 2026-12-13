@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart'
     show
+        ContextAssembly,
         estimateTokens,
         hiddenLoreHeading,
         hiddenPinnedFactsHeading,
@@ -265,7 +266,8 @@ void main() {
       expect(visible, contains(probeById[id]!.needle), reason: id);
     }
     final hidden = _pinnedSection(prompt, hiddenPinnedFactsHeading);
-    expect(layer('engine'), contains(hidden));
+    // Per-turn engine text, after the fixed text (#532).
+    expect(layer(ContextAssembly.turnHeading), contains(hidden));
     expect(hidden, contains(probeById['keeper-tide']!.needle));
     expect(visible, isNot(contains(probeById['keeper-tide']!.needle)));
   });
@@ -280,8 +282,13 @@ void main() {
       expect(action, contains('Maren'));
       final prompt = LastPrompt.of(
           await campaign.nextPrompt(await played(), action: action));
-      expect(_where(prompt, probe),
-          {'in_prompt': true, 'message': 0, 'layer': 'engine'},
+      expect(
+          _where(prompt, probe),
+          {
+            'in_prompt': true,
+            'message': 0,
+            'layer': ContextAssembly.turnHeading,
+          },
           reason: action);
       expect(_pinnedSection(prompt, hiddenLoreHeading), contains(probe.needle),
           reason: action);

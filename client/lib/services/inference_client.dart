@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../engine/engine.dart' show ChatMessage;
 import 'campaign_prompt_settings.dart'
     show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'inference_provider.dart';
@@ -220,29 +221,53 @@ class InferenceUsage {
     required this.promptTokens,
     required this.completionTokens,
     this.cost,
+    this.cachedTokens = 0,
+    this.cacheWriteTokens = 0,
   });
 
+  /// Every prompt token, including those read from or written to the cache.
   final int promptTokens;
   final int completionTokens;
 
   /// Null when the provider did not report a cost.
   final double? cost;
 
+  /// How many of [promptTokens] were read from the provider's cache, at a
+  /// lower price (#532).
+  final int cachedTokens;
+
+  /// How many of [promptTokens] were written to the provider's cache (#532).
+  final int cacheWriteTokens;
+
   /// The usage in a stream chunk's `usage` object, or null when it holds
   /// none that can be read. [readCost] false ignores any `cost`, for a
   /// provider that does not report one in US dollars.
+  ///
+  /// Cached tokens are read from `prompt_tokens_details`: `cached_tokens`
+  /// and, from OpenRouter, `cache_write_tokens` (#532).
   static InferenceUsage? fromJson(Object? json, {bool readCost = true}) {
     if (json is! Map<String, dynamic>) return null;
     final prompt = json['prompt_tokens'];
     final completion = json['completion_tokens'];
     final cost = readCost ? json['cost'] : null;
     if (prompt is! int && completion is! int && cost is! num) return null;
+    final details = json['prompt_tokens_details'];
+    int detail(String key) => switch (details is Map ? details[key] : null) {
+          final int tokens when tokens > 0 => tokens,
+          _ => 0,
+        };
     return InferenceUsage(
       promptTokens: prompt is int ? prompt : 0,
       completionTokens: completion is int ? completion : 0,
       cost: cost is num ? cost.toDouble() : null,
+      cachedTokens: detail('cached_tokens'),
+      cacheWriteTokens: detail('cache_write_tokens'),
     );
   }
+
+  @override
+  String toString() => 'InferenceUsage($promptTokens in, $cachedTokens cached, '
+      '$cacheWriteTokens written, $completionTokens out, \$$cost)';
 }
 
 /// Reads the key for one provider at request time; null or empty when none
@@ -736,7 +761,8 @@ class InferenceClient {
 
   /// The chat body's model, messages, temperature (when [provider] is sent
   /// one) and output limit (in [provider]'s field), as [generate] and
-  /// [streamChat] send them.
+  /// [streamChat] send them. [messages] are sent as [wireMessages] gives
+  /// them for [model].
   Map<String, Object?> _chatBody({
     required String model,
     required List<Map<String, String>> messages,
@@ -745,13 +771,57 @@ class InferenceClient {
   }) =>
       {
         'model': model,
-        'messages': messages,
+        'messages': wireMessages(provider, model, messages),
         if (provider.sendsTemperature) 'temperature': temperature,
         switch (provider.outputTokenField) {
           OutputTokenField.maxTokens => 'max_tokens',
           OutputTokenField.maxCompletionTokens => 'max_completion_tokens',
         }: maxOutputTokens,
       };
+
+  /// [messages] as [provider] is sent them for [model] (#532): each its
+  /// `role` and `content`, with the app's own cache key
+  /// ([ChatMessage.cachedPrefixKey]) never sent.
+  ///
+  /// With [PromptCaching.anthropicModelParts] and an `anthropic/` model, a
+  /// system message with a cached prefix is sent as text parts: the prefix
+  /// with `cache_control: {type: ephemeral}`, then the rest, if any, with
+  /// no marker. Every other message, model and provider gets plain text.
+  static List<Map<String, Object>> wireMessages(InferenceProvider provider,
+      String model, List<Map<String, String>> messages) {
+    final marks = provider.promptCaching == PromptCaching.anthropicModelParts &&
+        model.startsWith('anthropic/');
+    return [
+      for (final message in messages)
+        {
+          'role': message['role'] ?? 'user',
+          'content': switch (cachedSplit(message)) {
+            (final cached, final rest)
+                when marks && message['role'] == 'system' =>
+              [
+                {
+                  'type': 'text',
+                  'text': cached,
+                  'cache_control': {'type': 'ephemeral'},
+                },
+                if (rest.isNotEmpty) {'type': 'text', 'text': rest},
+              ],
+            _ => message['content'] ?? '',
+          },
+        },
+    ];
+  }
+
+  /// [message]'s content split after its cached prefix (see
+  /// [ChatMessage.cachedPrefixKey]): the prefix, then the rest, which keeps
+  /// the blank line that joins them, so the two together are the content
+  /// as it is. Null when the message has no usable prefix.
+  static (String, String)? cachedSplit(Map<String, String> message) {
+    final content = message['content'] ?? '';
+    final length = int.tryParse(message[ChatMessage.cachedPrefixKey] ?? '');
+    if (length == null || length <= 0 || length > content.length) return null;
+    return (content.substring(0, length), content.substring(length));
+  }
 
   /// Releases the HTTP client this object created. A client passed in by
   /// the caller is left open for the caller to close.

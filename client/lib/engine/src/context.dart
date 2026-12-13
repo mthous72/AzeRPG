@@ -37,22 +37,37 @@ const rulesInstructions =
     'Use authoritative rules results; do not invent mechanical state changes.';
 
 class ChatMessage {
-  const ChatMessage(this.role, this.content) : _parts = null;
+  const ChatMessage(this.role, this.content)
+      : _parts = null,
+        cachedPrefixLength = 0;
 
   /// One message holding [parts] in order, each one separated from the next
   /// by a blank line; empty parts are left out (#527).
-  factory ChatMessage.joined(String role, Iterable<String> parts) {
+  ///
+  /// The first [cachedParts] of [parts] are the message's fixed text, the
+  /// same on every turn, which a provider that supports it is asked to
+  /// cache (#532): see [cachedPrefix].
+  factory ChatMessage.joined(String role, Iterable<String> parts,
+      {int cachedParts = 0}) {
+    final given = parts.toList();
     final kept =
-        List<String>.unmodifiable(parts.where((part) => part.isNotEmpty));
-    return ChatMessage._(role, kept.join('\n\n'), kept);
+        List<String>.unmodifiable(given.where((part) => part.isNotEmpty));
+    final cached =
+        given.take(cachedParts).where((part) => part.isNotEmpty).join('\n\n');
+    return ChatMessage._(role, kept.join('\n\n'), kept, cached.length);
   }
 
-  const ChatMessage._(this.role, this.content, this._parts);
+  const ChatMessage._(
+      this.role, this.content, this._parts, this.cachedPrefixLength);
 
   /// `system` or `user`.
   final String role;
   final String content;
   final List<String>? _parts;
+
+  /// How many characters at the start of [content] are its fixed text, to
+  /// be cached (#532); 0 for none.
+  final int cachedPrefixLength;
 
   /// The pieces [content] was joined from (see [ChatMessage.joined]), or
   /// [content] alone (#527). The Last prompt view splits each one into its
@@ -60,7 +75,27 @@ class ChatMessage {
   /// action, is not read as part of the layer before it.
   List<String> get parts => _parts ?? [content];
 
+  /// The fixed text at the start of [content], the same on every turn of a
+  /// campaign, or null when the message has none (#532). A client whose
+  /// provider supports it marks it for caching; [content] after it is the
+  /// per-turn text, never marked.
+  String? get cachedPrefix =>
+      cachedPrefixLength == 0 ? null : content.substring(0, cachedPrefixLength);
+
+  /// The key, in [toRequest], that holds [cachedPrefixLength] (#532). Only
+  /// the app's own clients read it; they never send it.
+  static const cachedPrefixKey = 'azerpg_cached_prefix_length';
+
+  /// The message as stored in fixtures and compared in tests: its role and
+  /// its content.
   Map<String, String> toJson() => {'role': role, 'content': content};
+
+  /// The message as given to a chat client: [toJson], and the length of
+  /// its [cachedPrefix] when it has one, under [cachedPrefixKey] (#532).
+  Map<String, String> toRequest() => {
+        ...toJson(),
+        if (cachedPrefixLength > 0) cachedPrefixKey: '$cachedPrefixLength',
+      };
 }
 
 /// Model settings for one request.
@@ -93,18 +128,38 @@ class TurnPrompt {
 }
 
 class ContextAssembly {
-  const ContextAssembly(this.layers);
+  const ContextAssembly(this.layers, {this.turnText = ''});
 
   final List<PromptLayer> layers;
 
-  String get text => _join(layers);
+  /// The engine's per-turn instructions (see [ProtectedInstructions.turn],
+  /// #532): protected, sent last in the system message, under the heading
+  /// [turnHeading]. Empty when there are none.
+  final String turnText;
 
-  /// Engine, SX-5, rules and safety layers: sent as the system message.
-  String get protectedText => _join(layers.where((layer) => layer.protected));
+  /// The heading of [turnText] (#532).
+  static const turnHeading = 'this turn';
+
+  String get text => [_join(layers), _turnSection]
+      .where((part) => part.isNotEmpty)
+      .join('\n\n');
+
+  /// Engine, SX-5, rules and safety layers, then [turnText]: sent as the
+  /// system message.
+  String get protectedText =>
+      [fixedText, _turnSection].where((part) => part.isNotEmpty).join('\n\n');
+
+  /// The engine, SX-5, rules and safety layers alone: the protected text
+  /// that is the same on every turn of a campaign, which a provider can
+  /// cache (#532). [turnText] follows it.
+  String get fixedText => _join(layers.where((layer) => layer.protected));
 
   /// Campaign, character and scene layers: written by the player, sent as
   /// user content.
   String get contextText => _join(layers.where((layer) => !layer.protected));
+
+  String get _turnSection =>
+      turnText.isEmpty ? '' : '[$turnHeading]\n$turnText';
 
   static String _join(Iterable<PromptLayer> layers) => [
         for (final layer in layers)
@@ -120,12 +175,21 @@ class ProtectedInstructions {
     required this.sx5,
     required this.rules,
     required this.safety,
+    this.turn = '',
   });
 
+  /// The engine's instructions that are the same on every turn of a
+  /// campaign.
   final String engine;
   final String sx5;
   final String rules;
   final String safety;
+
+  /// The engine's instructions that change from turn to turn, such as the
+  /// hidden facts and places this turn names and the active beat's
+  /// contract (#532). They go after every other protected layer, so the
+  /// text before them stays the same and can be cached.
+  final String turn;
 }
 
 class ContextAssembler {
@@ -157,7 +221,7 @@ class ContextAssembler {
       settings.worldRules,
       settings.customInstructions,
     ].where((part) => part.isNotEmpty).join('\n');
-    return ContextAssembly([
+    return ContextAssembly(turnText: instructions.turn, [
       layer(PromptLayerName.engine, instructions.engine, protected: true),
       layer(PromptLayerName.sx5, instructions.sx5, protected: true),
       layer(PromptLayerName.campaign, campaignText),
@@ -229,18 +293,27 @@ class LoadedCampaignContext {
   /// [checkResult], the engine's result of a check rolled for this turn
   /// (see `checkResultInstruction`), is engine authority, so it goes in the
   /// system message: last, after the protected layers, as its own part
-  /// (#527). It changes only on turns with a check, so a cache marker on
-  /// the system text (#532) goes before it.
+  /// (#527).
+  ///
+  /// The system message starts with the fixed protected text
+  /// ([ContextAssembly.fixedText]), the same on every turn of the campaign,
+  /// marked as its cached prefix (#532); the per-turn instructions and the
+  /// check result follow it.
   TurnPrompt turnPrompt(String playerInput,
       {ModelOverrides? model,
       TurnHistory? history,
       String? action,
       String? checkResult}) {
     return TurnPrompt([
-      ChatMessage.joined('system', [
-        assembly.protectedText,
-        if (checkResult != null) checkResult,
-      ]),
+      ChatMessage.joined(
+          'system',
+          [
+            assembly.fixedText,
+            if (assembly.turnText.isNotEmpty)
+              '[${ContextAssembly.turnHeading}]\n${assembly.turnText}',
+            if (checkResult != null) checkResult,
+          ],
+          cachedParts: 1),
       ChatMessage.joined('user', [
         assembly.contextText,
         history?.text ?? '',
@@ -387,27 +460,32 @@ LoadedCampaignContext loadCampaignContext({
     if (locations && currentPlace.isNotEmpty) currentPlace,
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
   ].join('\n');
+  final activeBeat = beatProgress && beat?.status == BeatStatus.active;
   final instructions = ProtectedInstructions(
+    // The same on every turn of the campaign (#532).
     engine: [
       engineInstructions,
       if (narrationStyle) narrationStyleContract(user.name),
-      if (beatProgress && beat?.status == BeatStatus.active)
-        beatProgressContract,
-      if (relationship && beatProgress && beat?.status == BeatStatus.active)
-        relationshipBeatContract,
       if (relationship) relationshipInstructions,
       if (relationship && primary != null)
         relationshipScoreContract(primary.name, user.name),
-      if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts) campaignFactsContract,
-      if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
-      if (campaignFacts && hiddenLore.isNotEmpty) hiddenLore,
       if (locations) locationContract,
       if (locations) moveContract,
-      if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
-      if (locations && scenePlace.isNotEmpty) scenePlace,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,
+    ].join('\n\n'),
+    // What changes from turn to turn, after every other protected layer,
+    // so the text before it can be cached (#532). The mechanics hold the
+    // characters' current hit points and the cast in the scene.
+    turn: [
+      if (activeBeat) beatProgressContract,
+      if (relationship && activeBeat) relationshipBeatContract,
+      if (mechanics.isNotEmpty) mechanics,
+      if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
+      if (campaignFacts && hiddenLore.isNotEmpty) hiddenLore,
+      if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
+      if (locations && scenePlace.isNotEmpty) scenePlace,
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: narrative ? narrativeInstructions : rulesInstructions,

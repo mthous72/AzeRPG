@@ -235,6 +235,8 @@ class DirectTurnProvider implements TurnProvider {
               promptTokens: reported.promptTokens,
               completionTokens: reported.completionTokens,
               cost: reported.cost,
+              cachedTokens: reported.cachedTokens,
+              cacheWriteTokens: reported.cacheWriteTokens,
             ));
     List<TurnUsage> takeUsage() {
       final taken = List.of(usage);
@@ -365,7 +367,10 @@ class DirectTurnProvider implements TurnProvider {
       try {
         asked = route.model ?? prompt.model?.model ?? task.defaultModel;
         await for (final chunk in route.client.streamChat(
-          messages: [for (final message in prompt.messages) message.toJson()],
+          // With the system message's cached prefix marked (#532).
+          messages: [
+            for (final message in prompt.messages) message.toRequest()
+          ],
           model: route.model ?? prompt.model?.model,
           temperature: prompt.model?.temperature,
           maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
@@ -526,6 +531,8 @@ class DirectTurnProvider implements TurnProvider {
                       promptTokens: used.promptTokens,
                       completionTokens: used.completionTokens,
                       cost: used.cost,
+                      cachedTokens: used.cachedTokens,
+                      cacheWriteTokens: used.cacheWriteTokens,
                     ))),
                 lightReasoning: lightReasoning,
               ),

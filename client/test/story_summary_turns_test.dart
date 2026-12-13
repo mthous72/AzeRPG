@@ -29,13 +29,14 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const _campaignId = 'c';
 const _summary = 'Ari came ashore at the Ash Coast and met Edrin.';
 
 /// Whether [body] is a story summary request.
 bool _isSummary(Map<String, dynamic> body) =>
-    (((body['messages'] as List).first as Map)['content'] as String)
+    (messageText((body['messages'] as List).first))
         .startsWith('You keep the story summary');
 
 http.StreamedResponse _reply(String text,
@@ -146,7 +147,7 @@ void main() {
 
   /// The turns a summary request sends.
   List<dynamic> sentTurns(Map<String, dynamic> body) {
-    final text = ((body['messages'] as List).last as Map)['content'] as String;
+    final text = messageText((body['messages'] as List).last);
     return jsonDecode(text.substring(text.indexOf('\n[') + 1)) as List;
   }
 
@@ -154,7 +155,7 @@ void main() {
   /// first history heading on (#527).
   String history() {
     final turn = requests.lastWhere((body) => !_isSummary(body));
-    final user = ((turn['messages'] as List).last as Map)['content'] as String;
+    final user = messageText((turn['messages'] as List).last);
     final at = [
       user.indexOf('\n\n[Story so far]\n'),
       user.indexOf('\n\n[Recent turns]\n'),
@@ -179,7 +180,7 @@ void main() {
     expect([for (final turn in sentTurns(body)) turn['turn']],
         [for (var n = 0; n <= 9; n++) n]);
     expect(body['temperature'], 0.3);
-    expect(((body['messages'] as List).first as Map)['content'],
+    expect(messageText((body['messages'] as List).first),
         contains('character is Ari'));
     final saved = await stored();
     expect(saved?.summary, _summary);

@@ -30,6 +30,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -210,8 +211,9 @@ void main() {
           .stream(TurnTrace('r'),
               campaignId: campaignId, playerInput: 'look', turnId: turnId)
           .drain<void>();
-      return ((requests.last['messages'] as List).first as Map)['content']
-          as String;
+      // The fixed text, marked for caching, ends with the safety layer
+      // (#532).
+      return cachedText((requests.last['messages'] as List).first);
     }
 
     test('sends the stored limits, or the adults-only rule alone', () async {
@@ -248,8 +250,7 @@ void main() {
           }),
           throwsA(isA<OutlineException>()));
 
-      final system = ((requests.single['messages'] as List).first
-          as Map)['content'] as String;
+      final system = messageText((requests.single['messages'] as List).first);
       expect(system, endsWith(contentLimitsText(strict)));
     });
   });

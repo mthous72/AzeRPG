@@ -71,6 +71,18 @@ cut to 300 characters, one line each) and sits under a heading that says it is c
 instructions. Matching never makes it visible; visible lore goes in the scene context with the
 other known facts.
 
+**Note (2026-12-13, #532).** The `system` message now starts with the text that is the same on
+every turn of a campaign, so a provider can cache it: the engine instructions and the always-on
+contracts, SX-5, rules and safety. The engine text that changes from turn to turn follows them
+under a `[this turn]` heading: the active beat's contracts, the mechanics (hit points and the cast
+in the scene), hidden pinned facts, hidden lore, hidden places and the scene's planned place. A
+rolled check's result comes last (#527). The protected/context split is unchanged; only the order
+inside the protected text moved. The fixed part is marked for caching with
+`cache_control: {type: ephemeral}` on Anthropic's own API (`system` as text blocks) and, through
+OpenRouter, for `anthropic/` models only (the system content as text parts). Every other provider
+and model gets the same plain-text system message as before, in the new order; providers that
+cache a matching prefix on their own need no marker.
+
 **Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
 ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
 sent, each with its layers and an approximate token count (characters / 4), and copies the

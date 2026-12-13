@@ -77,6 +77,21 @@ enum ReasoningControl {
   anthropicThinking,
 }
 
+/// How a chat request marks the fixed start of its system message for
+/// caching (#532). A provider that caches a matching prefix on its own,
+/// such as OpenAI, xAI, DeepSeek or Gemini, needs no marker: the fixed text
+/// coming first is enough.
+enum PromptCaching {
+  /// No marker: the system message is sent as plain text.
+  none,
+
+  /// OpenRouter: for an `anthropic/` model only, the system message is
+  /// sent as text parts, the fixed one with
+  /// `cache_control: {type: ephemeral}`. Every other model is sent plain
+  /// text.
+  anthropicModelParts,
+}
+
 class InferenceProvider {
   const InferenceProvider({
     required this.id,
@@ -95,6 +110,7 @@ class InferenceProvider {
     this.reportsRefusals = false,
     this.cumulativeUsage = false,
     this.paidAccount = false,
+    this.promptCaching = PromptCaching.none,
   });
 
   /// A stable ID, such as `openrouter`, for saved settings and keys. It
@@ -158,6 +174,10 @@ class InferenceProvider {
   /// worded as the account's, not a free limit.
   final bool paidAccount;
 
+  /// How the fixed start of a system message is marked for caching
+  /// (#532). Anthropic's own API always marks it (`AnthropicClient`).
+  final PromptCaching promptCaching;
+
   /// OpenRouter's API root.
   static const openRouterBaseUrl = 'https://openrouter.ai/api/v1';
 
@@ -172,6 +192,7 @@ class InferenceProvider {
     // Names the app on OpenRouter's activity page.
     extraHeaders: {'X-Title': 'AzeRPG'},
     reasoning: ReasoningControl.openRouter,
+    promptCaching: PromptCaching.anthropicModelParts,
   );
 
   /// Anthropic's own Messages API, with the player's paid key (#508,
@@ -233,6 +254,7 @@ class InferenceProvider {
         reportsRefusals: reportsRefusals,
         cumulativeUsage: cumulativeUsage,
         paidAccount: paidAccount,
+        promptCaching: promptCaching,
       );
 
   @override

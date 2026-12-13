@@ -63,15 +63,25 @@ final class TurnUsage extends TurnEvent {
     required this.promptTokens,
     required this.completionTokens,
     this.cost,
+    this.cachedTokens = 0,
+    this.cacheWriteTokens = 0,
   });
 
   /// The model the request asked for.
   final String model;
+
+  /// Every prompt token, including those read from or written to the cache.
   final int promptTokens;
   final int completionTokens;
 
   /// What the request cost in US dollars, or null when it was not reported.
   final double? cost;
+
+  /// How many of [promptTokens] were read from the provider's cache (#532).
+  final int cachedTokens;
+
+  /// How many of [promptTokens] were written to the provider's cache (#532).
+  final int cacheWriteTokens;
 
   @override
   bool operator ==(Object other) =>
@@ -79,15 +89,17 @@ final class TurnUsage extends TurnEvent {
       other.model == model &&
       other.promptTokens == promptTokens &&
       other.completionTokens == completionTokens &&
-      other.cost == cost;
+      other.cost == cost &&
+      other.cachedTokens == cachedTokens &&
+      other.cacheWriteTokens == cacheWriteTokens;
 
   @override
-  int get hashCode =>
-      Object.hash(TurnUsage, model, promptTokens, completionTokens, cost);
+  int get hashCode => Object.hash(TurnUsage, model, promptTokens,
+      completionTokens, cost, cachedTokens, cacheWriteTokens);
 
   @override
-  String toString() =>
-      'TurnUsage($model, $promptTokens + $completionTokens tokens, \$$cost)';
+  String toString() => 'TurnUsage($model, $promptTokens + $completionTokens '
+      'tokens, $cachedTokens cached, $cacheWriteTokens written, \$$cost)';
 }
 
 /// What a story summary request (#475) of campaign [campaignId] used. It
