@@ -6,6 +6,7 @@ import '../../engine/engine.dart'
     show
         AbilityMethod,
         CharacterSheet,
+        cutText,
         MechanicalState,
         PyRandom,
         SheetItem,
@@ -88,9 +89,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
             if (name.trim().isNotEmpty)
               {
                 'item': null,
-                'name': name.trim().length > 200
-                    ? name.trim().substring(0, 200)
-                    : name.trim(),
+                'name': cutText(name.trim(), 200),
                 'quantity': 1,
                 'equipped': false,
               },
@@ -276,7 +275,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
   }
 
   void setSpeciesDetail(String text) {
-    final value = text.length > 100 ? text.substring(0, 100) : text;
+    final value = cutText(text, 100);
     if (value == _json['species_detail']) return;
     _json['species_detail'] = value;
     notifyListeners();
@@ -616,7 +615,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
       ..._items,
       {
         'item': match?.key,
-        'name': name.length > 200 ? name.substring(0, 200) : name,
+        'name': cutText(name, 200),
         'quantity': quantity,
         'equipped': false,
       },

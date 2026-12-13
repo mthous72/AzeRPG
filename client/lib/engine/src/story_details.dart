@@ -7,6 +7,8 @@
 /// has no parity fixtures.
 library;
 
+import 'py_text.dart';
+
 /// The longest detail given to the model, in characters.
 const maxStoryDetailLength = 500;
 
@@ -33,7 +35,7 @@ StoryDetails? storyDetailsOf(Map<String, dynamic>? character) {
 String storyDetailsText(Iterable<StoryDetails?> characters) {
   String cut(String text) => text.length <= maxStoryDetailLength
       ? text
-      : '${text.substring(0, maxStoryDetailLength)}...';
+      : '${cutText(text, maxStoryDetailLength)}...';
   final lines = [
     for (final character in characters)
       if (character != null)

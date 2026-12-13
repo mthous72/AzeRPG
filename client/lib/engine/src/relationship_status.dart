@@ -240,5 +240,5 @@ String _cut(String text) {
   final trimmed = pyStrip(text);
   return trimmed.length <= relationshipMemoryLength
       ? trimmed
-      : '${trimmed.substring(0, relationshipMemoryLength)}…';
+      : '${cutText(trimmed, relationshipMemoryLength)}…';
 }

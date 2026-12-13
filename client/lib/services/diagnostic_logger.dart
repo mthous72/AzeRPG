@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
 
+import '../engine/engine.dart' show cutText;
+
 /// One diagnostic line, before it is written.
 class DiagnosticRecord {
   const DiagnosticRecord(this.level, this.fields);
@@ -87,7 +89,7 @@ class DiagnosticLogger {
   static Object? _safe(Object? value) {
     if (value == null || value is bool || value is num) return value;
     final text = redact(value.toString());
-    return text.length <= _maxText ? text : '${text.substring(0, _maxText)}...';
+    return text.length <= _maxText ? text : '${cutText(text, _maxText)}...';
   }
 
   static final _patterns = <RegExp>[

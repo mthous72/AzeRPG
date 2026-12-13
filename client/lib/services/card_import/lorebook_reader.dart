@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../engine/engine.dart' show locationKey;
+import '../../engine/engine.dart' show cutText, locationKey;
 import '../characters/character_card.dart';
 
 /// The most lorebook entries read from one card; later ones are skipped.
@@ -104,7 +104,7 @@ String _flatten(String value) => value.trim().replaceAll(_spaces, ' ');
 /// [value] cut to [max] characters, and whether it was cut.
 (String, bool) _cut(String value, int max) {
   if (value.length <= max) return (value, false);
-  return (value.substring(0, max).trimRight(), true);
+  return (cutText(value, max).trimRight(), true);
 }
 
 Map<String, dynamic> _object(Object? value) =>

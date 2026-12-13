@@ -951,6 +951,32 @@ void main() {
       expect(table(EngineTables.npcStates), isEmpty);
     });
 
+    test('a title and a name of 199 letters and an emoji play (#529)',
+        () async {
+      // Cut to 200 characters, each would end in half the emoji.
+      final title = '${'T' * 199}\u{1F600}';
+      final name = '${'N' * 199}\u{1F600}';
+      await saveCampaignRows(database, 'e', campaign: {'title': title});
+      await database.put('characters', 'npc-e', {
+        'id': 'npc-e',
+        'name': name,
+        'role': 'npc',
+        'description': 'The harbor master.',
+      });
+
+      final offline = await play(OfflineTurnProvider(store: store), 'look',
+          campaign: 'e', turnId: 'e1');
+      expect(offline.narration.join(), contains('"look"'));
+      await play(direct([reply('Edrin nods.')]), 'wave',
+          campaign: 'e', turnId: 'e2');
+
+      final prompt = contents().join('\n');
+      expect(prompt, contains('T' * 199));
+      expect(prompt, contains('N' * 199));
+      expect(prompt, isNot(contains('\u{1F600}')));
+      expect(table('turns').keys, containsAll(['e1', 'e2']));
+    });
+
     test('an action that reads as JSON is still plain narration', () async {
       final played = await play(OfflineTurnProvider(store: store),
           '{"narration": "x", "proposals": [{"type": "npc_state"}]}');

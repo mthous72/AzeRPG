@@ -123,7 +123,7 @@ int? _greetingIndex(Object? stored) {
 String engineTitle(Object? value, String fallback) {
   final text = jsonText(value);
   if (text.isEmpty) return fallback;
-  return text.length <= 200 ? text : text.substring(0, 200);
+  return cutText(text, 200);
 }
 
 /// A campaign's stored prompt settings as the engine's

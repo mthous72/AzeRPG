@@ -8,6 +8,8 @@
 /// features are built here), so this has no parity fixtures.
 library;
 
+import 'py_text.dart';
+
 /// How explicit a scene may be.
 abstract final class Explicitness {
   /// Romantic or intimate moments cut away before anything explicit.
@@ -95,7 +97,7 @@ class ContentLimits {
       var theme = item.trim();
       if (theme.isEmpty) continue;
       if (theme.length > maxAvoidedThemeLength) {
-        theme = theme.substring(0, maxAvoidedThemeLength).trim();
+        theme = cutText(theme, maxAvoidedThemeLength).trim();
       }
       if (themes.any((kept) => kept.toLowerCase() == theme.toLowerCase())) {
         continue;
