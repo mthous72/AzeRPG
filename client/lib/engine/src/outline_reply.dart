@@ -13,6 +13,7 @@ import 'errors.dart';
 import 'models.dart';
 import 'outline.dart';
 import 'py_text.dart';
+import 'relationship_status.dart';
 import 'reply_json.dart';
 import 'schema.dart';
 
@@ -72,17 +73,23 @@ class OutlineReplyError extends EngineError {
 /// The system message for an outline of [campaign]: [outlineInstructions]
 /// and the campaign's content boundaries, followed by [contentLimits] (see
 /// `contentLimitsText`) when given. With [relationship], the outline
-/// follows the arc of a relationship ([relationshipOutlineInstructions]).
+/// follows the arc of a relationship ([relationshipOutlineInstructions]),
+/// planned from [relationshipStart], the band it starts in
+/// ([relationshipOutlineStart], #648).
 /// [places] (see `outlinePlacesText`), when not empty, follows the
 /// instructions, and [cast] (see `outlineCastText`), when not empty,
 /// follows the places, before the safety part.
 String outlineSystemPrompt(Campaign campaign,
     {bool relationship = false,
+    String relationshipStart = RelationshipBand.uncertain,
     String contentLimits = '',
     String places = '',
     String cast = ''}) {
+  final start = relationship ? relationshipOutlineStart(relationshipStart) : '';
   final planned = relationship
-      ? '$outlineInstructions\n\n$relationshipOutlineInstructions'
+      ? start.isEmpty
+          ? '$outlineInstructions\n\n$relationshipOutlineInstructions'
+          : '$outlineInstructions\n\n$relationshipOutlineInstructions\n\n$start'
       : outlineInstructions;
   final placed = places.isEmpty ? planned : '$planned\n\n$places';
   final instructions = cast.isEmpty ? placed : '$placed\n\n$cast';

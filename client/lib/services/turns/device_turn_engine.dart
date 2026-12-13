@@ -283,6 +283,8 @@ class DeviceTurnEngine {
             continuity: true,
             narrative: narrative,
             relationship: relationship,
+            relationshipStart:
+                campaignRelationshipStart(await _store.campaign(campaign.id)),
             inPlay: inPlay,
             sticky: sticky,
             contentLimits: contentLimitsText(campaignContentLimits(

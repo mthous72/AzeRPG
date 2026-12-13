@@ -225,6 +225,9 @@ class OutlineService {
     try {
       final row = await _database.get('campaigns', campaignId);
       final relationship = campaignTypeOf(row) == CampaignType.relationship;
+      final start = relationship
+          ? campaignRelationshipStart(row)
+          : RelationshipBand.uncertain;
       final limits = contentLimitsText(
           campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed));
       final cast = mode == ProviderMode.direct
@@ -237,7 +240,7 @@ class OutlineService {
       }
 
       generated = await OutlineGenerator(_provider(campaign, task, relationship,
-              limits, outlinePlacesText(map), outlineCastText(cast),
+              start, limits, outlinePlacesText(map), outlineCastText(cast),
               onAct: onAct))
           .generate(campaign, request);
       if (mode == ProviderMode.direct) {
@@ -717,12 +720,18 @@ class OutlineService {
     );
   }
 
-  OutlineProvider _provider(Campaign campaign, TaskModel? task,
-      bool relationship, String contentLimits, String places, String cast,
+  OutlineProvider _provider(
+      Campaign campaign,
+      TaskModel? task,
+      bool relationship,
+      String start,
+      String contentLimits,
+      String places,
+      String cast,
       {OutlineActProgress? onAct}) {
     if (mode != ProviderMode.direct) {
       return relationship
-          ? RelationshipOutlineProvider(env: env)
+          ? RelationshipOutlineProvider(env: env, start: start)
           : DeterministicOutlineProvider(env: env);
     }
     if (task == null) {
@@ -743,6 +752,7 @@ class OutlineService {
             'role': 'system',
             'content': outlineSystemPrompt(campaign,
                 relationship: relationship,
+                relationshipStart: start,
                 contentLimits: contentLimits,
                 places: places,
                 cast: cast),

@@ -10,6 +10,7 @@ import 'locations.dart';
 import 'models.dart';
 import 'outline.dart';
 import 'outline_position.dart';
+import 'relationship_status.dart';
 import 'schema.dart';
 import 'stall.dart';
 
@@ -48,6 +49,24 @@ const relationshipOutlineInstructions =
     'Acts are stages of the relationship. Every beat is an emotional milestone, such as a first confidence, '
     'an argument or a reconciliation, and its objective says how the relationship should change, never a place to reach '
     'or a task to finish. Plan situations that invite those changes, never how the player character feels.';
+
+/// Follows [relationshipOutlineInstructions] when the relationship did not
+/// start between strangers (#648): where it stands when the story begins,
+/// so the arc does not open with a first meeting. Empty for
+/// [RelationshipBand.uncertain], so a campaign that starts between
+/// strangers is planned as it always was.
+String relationshipOutlineStart(String band) {
+  final feeling = switch (band) {
+    RelationshipBand.hostile => 'is hostile toward',
+    RelationshipBand.wary => 'is wary of',
+    RelationshipBand.warming => 'is warming to',
+    RelationshipBand.close => 'is close to',
+    _ => null,
+  };
+  if (feeling == null) return '';
+  return 'The two characters are not strangers: when the story begins, the primary NPC $feeling the player character. '
+      'Plan the arc from there: open with what is already between them and their shared history, never a first meeting.';
+}
 
 /// A stage of the template relationship arc.
 typedef _Stage = ({
@@ -160,21 +179,74 @@ const List<_Stage> _arc = [
   ),
 ];
 
-/// Which stage of the arc the [index]th of [count] parts belongs to. The
+/// The first stage of an arc that starts hostile or wary (#648), in place
+/// of "Meeting": the characters already know each other.
+const _Stage _sharedHistory = (
+  title: 'Shared history',
+  purpose: 'The characters already know each other, and their history '
+      'stands between them.',
+  objective: 'Bring up what happened between the characters before the '
+      'story began.',
+  place: 'The old ground',
+  beats: [
+    (
+      title: 'An old wound',
+      objective: 'Something from their past comes up between the '
+          'characters.',
+      summary: 'The past is not done with you.',
+    ),
+    (
+      title: 'A reason to stay',
+      objective: 'Something keeps the characters together despite their '
+          'history.',
+      summary: 'Something keeps you in each other\'s way.',
+    ),
+  ],
+);
+
+/// The template arc for a relationship that starts in [band] (see
+/// [RelationshipBand]) (#648):
+///
+/// | Start | Stages |
+/// | --- | --- |
+/// | Strangers (uncertain) | Meeting, Growing trust, A test, A turning point, Resolution |
+/// | Warming | Growing trust, A test, A turning point, Resolution |
+/// | Close | A test, A turning point, Resolution |
+/// | Hostile, Wary | Shared history, Growing trust, A test, A turning point, Resolution |
+List<_Stage> _arcFrom(String band) => switch (band) {
+      RelationshipBand.warming => _arc.sublist(1),
+      RelationshipBand.close => _arc.sublist(2),
+      RelationshipBand.hostile || RelationshipBand.wary => [
+          _sharedHistory,
+          ..._arc.sublist(1)
+        ],
+      _ => _arc,
+    };
+
+/// Which stage of [arc] the [index]th of [count] parts belongs to. The
 /// last of several parts is always the resolution, so even a short outline
-/// runs from meeting to resolution.
-_Stage _stageAt(int index, int count) => count > 1 && index == count - 1
-    ? _arc.last
-    : _arc[index * _arc.length ~/ count];
+/// runs from the arc's first stage to resolution.
+_Stage _stageAt(List<_Stage> arc, int index, int count) =>
+    count > 1 && index == count - 1
+        ? arc.last
+        : arc[index * arc.length ~/ count];
 
 /// Writes the same template relationship arc for every request: meeting,
 /// growing trust, a test, a turning point and a resolution, spread across
-/// the acts, scenes and beats asked for. It needs no model, so it works
+/// the acts, scenes and beats asked for. A relationship that does not
+/// [start] between strangers starts at a later stage, or with the
+/// characters' shared history (#648). It needs no model, so it works
 /// offline.
 class RelationshipOutlineProvider implements OutlineProvider {
-  const RelationshipOutlineProvider({this.env = const EngineEnv()});
+  const RelationshipOutlineProvider(
+      {this.env = const EngineEnv(), this.start = RelationshipBand.uncertain});
 
   final EngineEnv env;
+
+  /// The band the relationship starts in (see [RelationshipBand]).
+  final String start;
+
+  List<_Stage> get _stages => _arcFrom(start);
 
   /// The template arc, with each scene set at its stage's generic place.
   @override
@@ -182,10 +254,11 @@ class RelationshipOutlineProvider implements OutlineProvider {
       String prompt, OutlineRequest request) async {
     final draft = build(request);
     final sceneCount = draft.scenes.length;
+    final arc = _stages;
     return GeneratedOutline(draft, scenePlaces: {
       for (final (i, scene) in draft.scenes.indexed)
         scene.id: {
-          'name': _stageAt(i, sceneCount).place,
+          'name': _stageAt(arc, i, sceneCount).place,
           'kind': LocationKind.other,
         },
     });
@@ -205,10 +278,11 @@ class RelationshipOutlineProvider implements OutlineProvider {
     final beatCount = sceneCount * request.beatsPerScene;
     // How many beats each stage has had so far, to pick its next milestone.
     final used = <_Stage, int>{};
+    final arc = _stages;
     var sceneIndex = 0;
     var beatIndex = 0;
     for (var actNumber = 1; actNumber <= request.actCount; actNumber++) {
-      final actStage = _stageAt(actNumber - 1, request.actCount);
+      final actStage = _stageAt(arc, actNumber - 1, request.actCount);
       final act = Act.schema.validate({
         'title': 'Act $actNumber: ${actStage.title}',
         'purpose': actStage.purpose,
@@ -217,7 +291,7 @@ class RelationshipOutlineProvider implements OutlineProvider {
       for (var sceneNumber = 1;
           sceneNumber <= request.scenesPerAct;
           sceneNumber++) {
-        final sceneStage = _stageAt(sceneIndex++, sceneCount);
+        final sceneStage = _stageAt(arc, sceneIndex++, sceneCount);
         final scene = Scene.schema.validate({
           'title': '${sceneStage.title}, scene $sceneNumber',
           'objective': sceneStage.objective,
@@ -230,7 +304,7 @@ class RelationshipOutlineProvider implements OutlineProvider {
             beatNumber <= request.beatsPerScene;
             beatNumber++) {
           final index = beatIndex++;
-          final beatStage = _stageAt(index, beatCount);
+          final beatStage = _stageAt(arc, index, beatCount);
           final occurrence = used[beatStage] ?? 0;
           used[beatStage] = occurrence + 1;
           final milestone =
