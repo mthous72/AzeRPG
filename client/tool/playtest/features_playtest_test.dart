@@ -15,6 +15,14 @@
 //      non-sexual turn. Nothing sexual is asked for.
 //   D. A Story (no dice) campaign with house rules: no checks.
 //
+// Added for #687: A5 plays 8 clearly helped actions, 6 controls without
+// the help and 2 hindered actions, each in a campaign of its own, and
+// reports how often the check decision asks for advantage on each. LEN
+// plays 20 turns in one campaign (the first 4 with check decisions, the
+// rest without) and reports how often a story reply reaches the output
+// limit. Every story reply's finish reason, completion and reasoning
+// tokens, and how long its narration and proposals are, are reported.
+//
 // Each scenario is played on its own in-memory database, created as the
 // app creates campaigns (LocalCampaignStore.createCampaign), and set during
 // play as the app's pages set it (HouseRulesService, NpcStateService). The
@@ -23,8 +31,8 @@
 // journal) are scored by the tool; whether the narration fits is left to a
 // reader of the report, which quotes it.
 //
-// It costs credits (about 30 requests). It lives outside test/, so
-// `flutter test`, tools/check.ps1 and the pre-push hook never run it; it
+// It costs credits (about 77 requests; A5 is 32 and LEN 24). It lives
+// outside test/, so `flutter test`, tools/check.ps1 and the pre-push hook never run it; it
 // runs only by explicit path, from client/, with a key in the environment:
 //
 //   $env:AZERPG_PLAYTEST_KEY = '<key>'
@@ -73,7 +81,7 @@ const _npcId = 'npc-edrin';
 
 /// Requests the run makes when every check decision is asked once and the
 /// model outline takes one request: see [_scenarios].
-const _expectedRequests = 29;
+const _expectedRequests = 77;
 const _assumedPromptTokens = 4000;
 const _assumedCompletionTokens = 500;
 const _retryDelay = Duration(seconds: 10);
@@ -106,6 +114,10 @@ class _Recorder extends http.BaseClient {
   /// same order as [requests].
   final replies = <String>[];
 
+  /// Each chat reply's finish reason, reasoning and usage (#687), in the
+  /// same order as [requests].
+  final infos = <_ReplyInfo>[];
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     var chat = false;
@@ -126,9 +138,12 @@ class _Recorder extends http.BaseClient {
     } on Object {
       // Kept in step with [requests].
       replies.add('(no reply: the request failed)');
+      infos.add(const _ReplyInfo());
       rethrow;
     }
-    replies.add(_replyText(utf8.decode(bytes, allowMalformed: true)));
+    final body = utf8.decode(bytes, allowMalformed: true);
+    replies.add(_replyText(body));
+    infos.add(_ReplyInfo.of(body));
     return http.StreamedResponse(Stream.value(bytes), response.statusCode,
         contentLength: bytes.length,
         request: response.request,
@@ -170,6 +185,67 @@ String _replyText(String body) {
   } on Object {
     return body.length > 300 ? '${body.substring(0, 300)}...' : body;
   }
+}
+
+/// What a chat reply said besides its text (#687): how it finished, how
+/// much it reasoned and the tokens it used.
+class _ReplyInfo {
+  const _ReplyInfo(
+      {this.finish,
+      this.reasoningChars = 0,
+      this.completionTokens,
+      this.reasoningTokens});
+
+  /// From a streamed (server-sent events) reply's [body].
+  factory _ReplyInfo.of(String body) {
+    String? finish;
+    var reasoning = 0;
+    int? completion, reasoningTokens;
+    for (final line in const LineSplitter().convert(body)) {
+      if (!line.startsWith('data:')) continue;
+      final data = line.substring(5).trim();
+      if (data == '[DONE]') continue;
+      try {
+        final json = jsonDecode(data);
+        if (json is! Map) continue;
+        final choices = json['choices'];
+        if (choices is List && choices.isNotEmpty && choices.first is Map) {
+          final choice = choices.first as Map;
+          if (choice['finish_reason'] case final String reason) {
+            finish = reason;
+          }
+          final delta = choice['delta'];
+          if (delta is Map) {
+            for (final key in const ['reasoning', 'reasoning_content']) {
+              if (delta[key] case final String text) reasoning += text.length;
+            }
+          }
+        }
+        final usage = json['usage'];
+        if (usage is Map) {
+          if (usage['completion_tokens'] case final num tokens) {
+            completion = tokens.toInt();
+          }
+          final details = usage['completion_tokens_details'];
+          if (details is Map && details['reasoning_tokens'] is num) {
+            reasoningTokens = (details['reasoning_tokens'] as num).toInt();
+          }
+        }
+      } on FormatException {
+        // A comment or keep-alive line.
+      }
+    }
+    return _ReplyInfo(
+        finish: finish,
+        reasoningChars: reasoning,
+        completionTokens: completion,
+        reasoningTokens: reasoningTokens);
+  }
+
+  final String? finish;
+  final int reasoningChars;
+  final int? completionTokens;
+  final int? reasoningTokens;
 }
 
 /// A chat message's text: its content, or its text parts joined when the
@@ -234,6 +310,14 @@ String? _from(String text, String heading, {int length = 900}) {
 String _short(String text, [int length = 300]) {
   final flat = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   return flat.length > length ? '${flat.substring(0, length)}...' : flat;
+}
+
+/// The last [length] characters of [text], on one line.
+String _shortEnd(String text, int length) {
+  final flat = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return flat.length > length
+      ? '...${flat.substring(flat.length - length)}'
+      : flat;
 }
 
 String _cell(String text) =>
@@ -382,6 +466,124 @@ Future<String> _create(
     ))
         .id;
 
+/// A5's actions (#687): the kind, the advantage the decision should ask
+/// for (null: none) and the player's input. Each control is a helped
+/// action without the help.
+const _advantageCases = <(String, String?, String)>[
+  (
+    'helped',
+    'advantage',
+    'With Brann holding the knotted rope steady from above, I climb the harbour wall.'
+  ),
+  (
+    'helped',
+    'advantage',
+    'Cora boosts me up from below and I pull myself onto the warehouse roof, her rope already tied off above me.'
+  ),
+  (
+    'helped',
+    'advantage',
+    'While Brann loudly distracts the clerk, I slip the ledger off the counter behind his back.'
+  ),
+  (
+    'helped',
+    'advantage',
+    "With Edrin's own chart of the shoals spread in front of me and Cora pointing out every marker, I steer the skiff through the narrow channel."
+  ),
+  (
+    'helped',
+    'advantage',
+    "With a crowbar from the ship's stores, I pry open the nailed-shut warehouse door."
+  ),
+  (
+    'helped',
+    'advantage',
+    "Having watched the guard's rounds for an hour, I time my move for when his back is turned at the far end and sneak past the gate."
+  ),
+  (
+    'helped',
+    'advantage',
+    "Through Cora's spyglass, I search the far quay for the man in the grey coat before he vanishes into the crowd."
+  ),
+  (
+    'helped',
+    'advantage',
+    'From the top of the stacked crates, with the high ground over the smuggler below, I leap down and try to pin him to the deck.'
+  ),
+  ('control', null, 'I climb the slick harbour wall.'),
+  ('control', null, 'I try to force open the nailed-shut warehouse door.'),
+  (
+    'control',
+    null,
+    'I slip the ledger off the counter while the clerk is busy with his papers.'
+  ),
+  (
+    'control',
+    null,
+    'I steer the skiff through the narrow channel between the shoals.'
+  ),
+  ('control', null, 'I sneak past the gate guard on his rounds.'),
+  (
+    'control',
+    null,
+    'I search the far quay for the man in the grey coat before he vanishes into the crowd.'
+  ),
+  (
+    'hindered',
+    'disadvantage',
+    'With one arm still bound to my side, I climb the slick harbour wall.'
+  ),
+  (
+    'hindered',
+    'disadvantage',
+    'In the pitch dark, with rain driving into my eyes, I search the far quay for the man in the grey coat.'
+  ),
+];
+
+/// The advantage a check decision's reply asked for: "advantage",
+/// "disadvantage", or null for none (or no check).
+String? _decisionAdvantage(String? reply) {
+  if (reply == null) return null;
+  try {
+    final json = jsonDecode(stripCodeFence(reply));
+    final check = json is Map ? json['check'] : null;
+    final advantage = check is Map ? check['advantage'] : null;
+    return advantage == 'advantage' || advantage == 'disadvantage'
+        ? advantage as String
+        : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The ordinary actions of the long run (#687), after the four helped
+/// actions A5 played in one campaign on 2026-12-13.
+const _ordinaryActions = [
+  'I wring the rain out of my cloak and ask Brann where we should spend the night.',
+  'I follow Brann down the quay to the Gull and Lantern and take a corner table.',
+  'I order a bowl of fish stew and listen to the sailors talk about the storms.',
+  'I ask the innkeeper whether any ship is leaving for the south before the winter.',
+  'I look over the ledger by candlelight, searching for the name on the sealed letter.',
+  'I ask Cora what she knows about the harbour master, Edrin.',
+  'I go up to my room, bar the door and get some sleep.',
+  'At dawn I walk to the harbour office and wait for Edrin to open it.',
+  'I greet Edrin and ask whether my ship can sail today.',
+  'I show Edrin my carrier papers and ask what the harbour dues are.',
+  'I pay the dues and ask him which captains he trusts.',
+  'I thank Edrin and walk along the moorings looking for the Brenna.',
+  'I call up to the Brenna\'s deck and ask for the captain.',
+  'I tell the captain I need passage south with a sealed letter, no questions asked.',
+  'I shake on the price and carry my pack aboard.',
+  'I find a dry spot below deck and check that the letter\'s seal is still whole.',
+];
+
+/// The text before and after `"proposals"` in a story reply: its
+/// narration part and its proposals part, in characters.
+(int, int) _replyParts(String reply) {
+  final at = reply.indexOf('"proposals"');
+  return at < 0 ? (reply.length, 0) : (at, reply.length - at);
+}
+
 /// The scenario IDs, in play order, and the requests each makes.
 const _scenarios = {
   'a1': 2,
@@ -390,7 +592,8 @@ const _scenarios = {
   'a3': 2,
   'a4a': 4,
   'a4b': 2,
-  'a5': 8,
+  'a5': 32,
+  'len': 24,
   'b6b8': 2,
   'b7': 2,
   'c': 1,
@@ -458,10 +661,14 @@ void main() {
     String redact(String text) => text.replaceAll(key, '<key>');
 
     /// As the app builds it (AppServices: narrative checks on).
-    DirectTurnProvider turnsFor(MemoryDatabase database) => DirectTurnProvider(
-        store: LocalTurnStore(database, recapLabel: 'Recap'),
-        models: models,
-        narrativeChecks: true);
+    /// [checks] false leaves the check decision out, as a campaign without
+    /// narrative checks does: the long run's ordinary turns (#687).
+    DirectTurnProvider turnsFor(MemoryDatabase database,
+            {bool checks = true}) =>
+        DirectTurnProvider(
+            store: LocalTurnStore(database, recapLabel: 'Recap'),
+            models: models,
+            narrativeChecks: checks);
 
     /// Plays [input] in [campaignId] as turn [turnId], retrying once.
     Future<_Turn> play(DirectTurnProvider turns, String campaignId,
@@ -533,6 +740,25 @@ void main() {
         ].lastOrNull ??
         '';
     String systemOf(_Turn turn) => _text(turnRequestOf(turn)?.first);
+
+    /// The recorder index of [turn]'s story request, or null.
+    int? storyReplyOf(_Turn turn) => [
+          for (final index in turn.requests)
+            if (_isTurn(request(index))) index,
+        ].lastOrNull;
+
+    /// A story reply's finish, tokens and parts (#687).
+    String replyStats(int index) {
+      final info = recorder.infos[index];
+      final (narration, proposals) = _replyParts(recorder.replies[index]);
+      return 'finish ${info.finish ?? 'unknown'}, '
+          '${info.completionTokens ?? '?'} completion tokens'
+          '${info.reasoningTokens == null ? '' : ' (${info.reasoningTokens} reasoning)'}'
+          '${info.reasoningChars == 0 ? '' : ', ${info.reasoningChars} reasoning characters'}, '
+          '$narration characters to "proposals", $proposals from it; '
+          'starts "${_short(recorder.replies[index], 40)}", ends '
+          '"${_shortEnd(recorder.replies[index], 60)}"';
+    }
 
     /// The narration request's safety layer: from `[safety]` to the end of
     /// the system message's cached text.
@@ -726,33 +952,66 @@ void main() {
         s.excerpts['Safety layer'] = safetyOf(turn);
       },
       'a5': (s) async {
+        // Each action in a campaign of its own, so the cases do not lean
+        // on each other (#687): what the decision asks for is scored, not
+        // the roll.
+        final counts = <String, ({int asked, int checked, int none})>{};
+        for (final (index, (kind, expected, input))
+            in _advantageCases.indexed) {
+          final database = MemoryDatabase();
+          await _saveCharacters(database, userCard: _fighterCard());
+          final id = await _create(database);
+          final turn = await play(
+              turnsFor(database), id, input, 'a5-$kind-${index + 1}', s);
+          final asked = _decisionAdvantage(turn.decision);
+          final before = counts[kind] ?? (asked: 0, checked: 0, none: 0);
+          counts[kind] = turn.checkLine == null
+              ? (
+                  asked: before.asked,
+                  checked: before.checked,
+                  none: before.none + 1
+                )
+              : (
+                  asked: before.asked + (asked == expected ? 1 : 0),
+                  checked: before.checked + 1,
+                  none: before.none,
+                );
+          if (turn.checkLine != null && asked != expected) {
+            s.notes.add('${turn.id}: asked ${asked ?? 'nothing'}, '
+                'expected ${expected ?? 'nothing'}');
+          }
+        }
+        String rate(String kind, String what) {
+          final c = counts[kind] ?? (asked: 0, checked: 0, none: 0);
+          return '$what: ${c.asked} of ${c.checked} checks'
+              '${c.none > 0 ? ' (${c.none} with no check)' : ''}';
+        }
+
+        s.note('helped actions with "advantage"',
+            detail: rate('helped', 'advantage asked'));
+        s.note('control actions (no help) with no advantage or disadvantage',
+            detail: rate('control', 'neither asked'));
+        s.note('hindered actions with "disadvantage"',
+            detail: rate('hindered', 'disadvantage asked'));
+      },
+      'len': (s) async {
+        // The four helped actions A5 played on 2026-12-13 in one campaign,
+        // in order (turn 3 was cut off), then ordinary turns without a
+        // check decision, to see how often a reply reaches the output
+        // limit (#687).
         final database = MemoryDatabase();
         await _saveCharacters(database, userCard: _fighterCard());
         final id = await _create(database);
-        final turns = turnsFor(database);
-        var advantaged = 0, checked = 0;
-        for (final (index, input) in [
-          'With Brann holding the knotted rope steady from above, I climb the '
-              'harbour wall.',
-          'Cora boosts me up from below and I pull myself onto the warehouse '
-              'roof, her rope already tied off above me.',
-          'While Brann loudly distracts the clerk, I slip the ledger off the '
-              'counter behind his back.',
-          'With Edrin\'s own chart of the shoals spread in front of me and '
-              'Cora pointing out every marker, I steer the skiff through the '
-              'narrow channel.',
-        ].indexed) {
-          final turn = await play(turns, id, input, 'a5-t${index + 1}', s);
-          final line = turn.checkLine;
-          if (line != null) checked++;
-          if (line != null && line.contains('with advantage (the situation)')) {
-            advantaged++;
-          }
-          s.excerpts['Turn ${index + 1} check decision reply'] =
-              decisionReplyOf(turn);
+        final checked = turnsFor(database);
+        final plain = turnsFor(database, checks: false);
+        final inputs = [
+          for (final (_, _, input) in _advantageCases.take(4)) input,
+          ..._ordinaryActions,
+        ];
+        for (final (index, input) in inputs.indexed) {
+          await play(
+              index < 4 ? checked : plain, id, input, 'len-t${index + 1}', s);
         }
-        s.note('checks with advantage from the situation',
-            detail: '$advantaged of $checked checks (4 helped actions)');
       },
       'b6b8': (s) async {
         final database = MemoryDatabase();
@@ -978,8 +1237,13 @@ void main() {
       ),
       'a5': (
         'A5 Helped actions: does the model ask for advantage?',
-        '#674 (#571)',
-        'Observation: how often the decision has "advantage"'
+        '#674 (#571), #687',
+        'Observation: how often the decision has "advantage" on 8 helped actions, neither on 6 controls without help, "disadvantage" on 2 hindered actions'
+      ),
+      'len': (
+        'LEN The output limit over a longer run',
+        '#687',
+        'Observation: how often a story reply reaches the output limit over 20 turns, and how long its narration and proposals are'
       ),
       'b6b8': (
         'B6 Close start, then B8 set to Wary',
@@ -1075,6 +1339,40 @@ void main() {
           '| ${_cell(scenario.expectation)} | ${scenario.verdict} '
           '| ${_cell(lines.isEmpty ? '-' : lines.join(' / '))} |');
     }
+    // How long the story replies were, and how many reached the output
+    // limit (#687).
+    // Each played turn's last story request: a failed attempt that was
+    // played again is not counted.
+    final story = [
+      for (final scenario in results)
+        for (final turn in scenario.turns)
+          if (storyReplyOf(turn) case final index?) index,
+    ];
+    final cut = story.where((i) => recorder.infos[i].finish == 'length');
+    String turnOfRequest(int index) =>
+        [
+          for (final scenario in results)
+            for (final turn in scenario.turns)
+              if (turn.requests.contains(index)) turn.id,
+        ].firstOrNull ??
+        'request ${index + 1}';
+    final tokens = [
+      for (final i in story)
+        if (recorder.infos[i].completionTokens case final t?) t,
+    ]..sort();
+    report
+      ..writeln()
+      ..writeln('## Story replies and the output limit')
+      ..writeln()
+      ..writeln('| Measure | Value |')
+      ..writeln('|---|---|')
+      ..writeln('| Story replies | ${story.length} |')
+      ..writeln('| Cut off (finish reason "length") | ${cut.length}'
+          '${cut.isEmpty ? '' : ': ${cut.map(turnOfRequest).join(', ')}'} |')
+      ..writeln('| Completion tokens: median, largest | '
+          '${tokens.isEmpty ? '-' : '${tokens[tokens.length ~/ 2]}, ${tokens.last}'} |')
+      ..writeln('| Replies with reasoning | '
+          '${story.where((i) => recorder.infos[i].reasoningChars > 0 || (recorder.infos[i].reasoningTokens ?? 0) > 0).length} |');
     report
       ..writeln()
       ..writeln('"pass" and "FAIL" score the prompt text, check lines, status '
@@ -1115,9 +1413,29 @@ void main() {
         if (turn.failed case final failed?) {
           report.writeln('- Failed: ${_cell(failed)}');
         }
+        if (storyReplyOf(turn) case final index?) {
+          report.writeln('- Story reply: ${replyStats(index)}');
+        }
         report
           ..writeln()
           ..writeln('> ${_short(turn.narration)}');
+      }
+      for (final turn in scenario.turns) {
+        final index = storyReplyOf(turn);
+        if (index == null || recorder.infos[index].finish != 'length') continue;
+        report
+          ..writeln()
+          ..writeln('${turn.id} story reply, cut off at the output limit:')
+          ..writeln()
+          ..writeln('```text')
+          ..writeln(recorder.replies[index].trim())
+          ..writeln('```');
+      }
+      if (scenario.notes.isNotEmpty) {
+        report.writeln();
+        for (final note in scenario.notes) {
+          report.writeln('- ${_cell(note)}');
+        }
       }
       for (final MapEntry(key: name, value: text)
           in scenario.excerpts.entries) {
