@@ -9,6 +9,7 @@ import '../inference_client.dart';
 import '../model_router.dart';
 import '../provider_mode.dart';
 import '../settings/director_mode_store.dart';
+import '../settings/explicit_mode_store.dart';
 
 /// An outline could not be generated. [message] is safe to show the
 /// player; [code] is the category for diagnostics.
@@ -81,6 +82,7 @@ class OutlineService {
     TaskModels? models,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
+    this.explicitModeAllowed = explicitModeBuild,
   })  : _database = database,
         _models = models ??
             (openRouter == null ? null : SingleClientModels(openRouter)),
@@ -91,6 +93,10 @@ class OutlineService {
   /// Each campaign's director mode: whether the review screen also shows
   /// the outline's director notes.
   final DirectorModeStore directorMode;
+
+  /// Whether this build offers Explicit mode (#676); without it, a
+  /// campaign with it on is outlined with the default limits.
+  final bool explicitModeAllowed;
 
   /// Recorded as the reason a generated outline exists.
   static const generatedReason = 'Generated from campaign setup.';
@@ -219,7 +225,8 @@ class OutlineService {
     try {
       final row = await _database.get('campaigns', campaignId);
       final relationship = campaignTypeOf(row) == CampaignType.relationship;
-      final limits = contentLimitsText(campaignContentLimits(row));
+      final limits = contentLimitsText(
+          campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed));
       final cast = mode == ProviderMode.direct
           ? await _readCast(row)
           : const <OutlineCastCard>[];

@@ -8,6 +8,7 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import '../settings/explicit_mode_store.dart';
 import 'campaign_opening.dart';
 import 'current_place.dart';
 import 'local_turn_store.dart';
@@ -36,7 +37,9 @@ class DeviceTurnEngine {
     return '$what: ${finished.title}. $then';
   }
 
-  DeviceTurnEngine(this._store, {this.env = const EngineEnv()});
+  DeviceTurnEngine(this._store,
+      {this.env = const EngineEnv(),
+      this.explicitModeAllowed = explicitModeBuild});
 
   /// The campaign is not in the local database.
   static const campaignNotFound = 'campaign_not_found';
@@ -54,6 +57,10 @@ class DeviceTurnEngine {
 
   final LocalTurnStore _store;
   final EngineEnv env;
+
+  /// Whether this build offers Explicit mode (#676); without it, a
+  /// campaign with it on plays with the default limits.
+  final bool explicitModeAllowed;
 
   /// The campaign as the engine reads it, with its primary NPC's state.
   ///
@@ -278,8 +285,9 @@ class DeviceTurnEngine {
             relationship: relationship,
             inPlay: inPlay,
             sticky: sticky,
-            contentLimits: contentLimitsText(
-                campaignContentLimits(await _store.campaign(campaign.id))),
+            contentLimits: contentLimitsText(campaignContentLimits(
+                await _store.campaign(campaign.id),
+                explicitModeAllowed: explicitModeAllowed)),
             env: env,
           );
         } on TurnContextError catch (error) {

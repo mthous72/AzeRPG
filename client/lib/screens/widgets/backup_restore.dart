@@ -42,6 +42,7 @@ String restoredMessage(ImportResult result) => [
           '${result.charactersAdded > 0 ? ' and ${_count(result.charactersAdded, 'library character')}' : ''}.',
       if (result.customProvidersAdded.isNotEmpty)
         'Custom providers added: ${result.customProvidersAdded.join(', ')}.',
+      if (result.explicitModeMessage case final message?) message,
       addKeysMessage,
     ].join(' ');
 
