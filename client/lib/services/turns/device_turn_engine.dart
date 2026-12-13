@@ -545,11 +545,11 @@ class DeviceTurnEngine {
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
         for (final outcome in turn.outcomes)
-          // What gave the check advantage or disadvantage (#571), so the
+          // What gave the check advantage, disadvantage or a penalty (#571), so the
           // saved turn shows it as it was shown in play.
           if (outcome.kind == ruleCheckOutcomeKind &&
               check != null &&
-              check.advantage.sources.isNotEmpty)
+              !check.advantage.isEmpty)
             {
               ...outcome.json,
               'payload': {...outcome.payload, ...check.advantage.json},
@@ -1332,7 +1332,7 @@ class TurnCheck {
   final NarrativeCheckRequest request;
   final RuleCheckResult result;
 
-  /// What gave the check advantage or disadvantage (#571).
+  /// What gave the check advantage, disadvantage or a penalty (#571).
   final CheckAdvantage advantage;
 
   /// The result as the player is shown it.

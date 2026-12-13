@@ -512,7 +512,7 @@ void main() {
           ['Poisoned by the dart']);
     });
 
-    test('frightened and exhaustion follow the SRD', () {
+    test('frightened follows the SRD, and other conditions give nothing', () {
       String state(List<String> conditions, {String kind = 'skill'}) =>
           checkRequest(
                   decide(asks(
@@ -522,14 +522,8 @@ void main() {
       expect(state(['frightened']), AdvantageState.disadvantage);
       expect(
           state(['frightened'], kind: 'saving_throw'), AdvantageState.normal);
-      expect(state(['exhaustion']), AdvantageState.disadvantage);
-      expect(state(['Exhaustion 1'], kind: 'ability'),
-          AdvantageState.disadvantage);
-      expect(
-          state(['exhaustion 2'], kind: 'saving_throw'), AdvantageState.normal);
-      expect(state(['exhausted (level 3)'], kind: 'saving_throw'),
-          AdvantageState.disadvantage);
-      expect(state(['exhaustion 0']), AdvantageState.normal);
+      // Exhaustion is a penalty, not disadvantage (SRD 5.2.1).
+      expect(state(['exhaustion 3']), AdvantageState.normal);
       // Prone hinders only attack rolls, which the engine does not roll.
       expect(state(['prone']), AdvantageState.normal);
       expect(state(['unconscious', 'grappled']), AdvantageState.normal);
@@ -539,6 +533,60 @@ void main() {
           stats: withConditions(['poisoned', 'frightened', 'poisoned']));
       expect(both.state, AdvantageState.disadvantage);
       expect(both.description, 'with disadvantage (poisoned, frightened)');
+    });
+
+    test('exhaustion takes 2 per level from every d20 test (SRD 5.2.1)', () {
+      int penalty(List<String> conditions,
+              {String kind = 'skill'}) =>
+          checkRequest(
+                  decide(asks(
+                      kind: kind, skill: kind == 'skill' ? 'stealth' : null)),
+                  stats: withConditions(conditions))
+              .otherModifier;
+      for (final kind in CheckKind.values) {
+        expect(penalty(['exhaustion'], kind: kind), -2, reason: kind);
+        expect(penalty(['Exhaustion 2'], kind: kind), -4, reason: kind);
+        expect(penalty(['exhausted (level 3)'], kind: kind), -6, reason: kind);
+      }
+      // At most level 6; the highest of several counts, once.
+      expect(penalty(['exhaustion 9']), -12);
+      expect(penalty(['exhaustion 99999999999999999999']), -12);
+      expect(penalty(['exhaustion 1', 'exhaustion 4']), -8);
+      expect(penalty(['exhaustion 0']), 0);
+      expect(penalty(['exhaustless']), 0);
+
+      // It adds to the sheet's own other modifier, and is shown on its own.
+      final stats = CheckStats.of(MechanicalState.validate({
+        'ability_scores': srd.scores([10, 14, 10, 10, 10, 10]),
+        'skills': {'stealth': 5},
+        'conditions': ['exhaustion 2'],
+      }));
+      final decision = decide(asks(skill: 'Stealth'));
+      final request = checkRequest(decision, seed: 4, stats: stats);
+      expect(request.advantage, AdvantageState.normal);
+      expect(request.otherModifier, 3 - 4);
+      final result = const NarrativeCheckEngine().resolve(request);
+      final roll = result.breakdown;
+      expect(roll.total, roll.selectedRoll + 2 + 3 - 4);
+      final effects = checkAdvantageOf(decision, stats: stats);
+      expect(effects.description, isNull);
+      expect(
+          describeCheck(result, advantage: effects),
+          'Dexterity (Stealth) check: d20 ${roll.selectedRoll}, ability +2, '
+          'other +3, exhaustion 2: -4 = ${roll.total} against 15. '
+          '${roll.success ? 'Success' : 'Failure'}.');
+      // With disadvantage too, both are shown.
+      final poisoned = CheckStats.of(MechanicalState.validate({
+        'conditions': ['Exhaustion 1', 'poisoned'],
+      }));
+      final both = checkRequest(decision, seed: 4, stats: poisoned);
+      final bothRoll = const NarrativeCheckEngine().resolve(both);
+      expect(
+          describeCheck(bothRoll,
+              advantage: checkAdvantageOf(decision, stats: poisoned)),
+          startsWith('Dexterity (Stealth) check with disadvantage (poisoned): '
+              'd20 ${bothRoll.breakdown.selectedRoll} (rolled '
+              '${bothRoll.breakdown.rolls.join(' and ')}), exhaustion 1: -2 = '));
     });
 
     test('Stealth in armor with stealth disadvantage has disadvantage', () {
@@ -643,7 +691,10 @@ void main() {
     test('the sources are kept as an outcome stores them', () {
       final advantage = checkAdvantageOf(
           decide(asks(extra: {'advantage': 'advantage'})),
-          stats: withConditions(['poisoned']));
+          stats: withConditions(['poisoned', 'exhaustion 2']));
+      expect(advantage.json['penalties'], [
+        {'reason': 'exhaustion 2', 'amount': -4},
+      ]);
       final read =
           CheckAdvantage.fromJson(jsonDecode(jsonEncode(advantage.json)));
       expect(read.json, advantage.json);
@@ -659,9 +710,16 @@ void main() {
             {'state': 'advantage', 'reason': ' '},
             {'state': 'advantage'},
           ],
+          'penalties': [
+            'x',
+            {'reason': 'x', 'amount': 'x'},
+            {'reason': 'x', 'amount': 0},
+            {'reason': 'x', 'amount': -1000},
+            {'reason': ' ', 'amount': -2},
+          ],
         },
       ]) {
-        expect(CheckAdvantage.fromJson(bad).sources, isEmpty, reason: '$bad');
+        expect(CheckAdvantage.fromJson(bad).isEmpty, isTrue, reason: '$bad');
       }
       expect(describeCheck(rolled(), advantage: CheckAdvantage.none),
           describeCheck(rolled()));

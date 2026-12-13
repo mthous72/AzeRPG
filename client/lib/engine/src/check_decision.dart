@@ -213,7 +213,9 @@ CheckDecisionReply parseCheckDecision(String raw) {
 /// - An ability check adds the named ability's modifier alone.
 ///
 /// It is rolled with advantage or disadvantage as [checkAdvantageOf] gives
-/// for the character's conditions and armor and the model's call (#571).
+/// for the character's conditions and armor and the model's call, and the
+/// penalties it gives, such as exhaustion's, are added to the other
+/// modifier (#571).
 ///
 /// With [seed] the roll is always the same, so a turn that is tried again
 /// does not roll again.
@@ -239,15 +241,17 @@ NarrativeCheckRequest checkRequest(
       proficient = stats.savingThrowProficiencies.contains(ability);
       total = stats.save(ability);
   }
+  final effects = checkAdvantageOf(decision, stats: stats);
   final proficiencyBonus = stats.proficiencyBonus;
   final addsProficiency = proficient && proficiencyBonus != null;
   final score = stats.score(ability);
-  final other = total == null
-      ? 0
-      : (total -
-              abilityModifier(score) -
-              (addsProficiency ? proficiencyBonus : 0))
-          .clamp(-100, 100);
+  final other = ((total == null
+              ? 0
+              : total -
+                  abilityModifier(score) -
+                  (addsProficiency ? proficiencyBonus : 0)) +
+          effects.penaltyTotal)
+      .clamp(-100, 100);
   return NarrativeCheckRequest.validate({
     'check_kind': decision.kind,
     'ability': ability,
@@ -260,7 +264,7 @@ NarrativeCheckRequest checkRequest(
       'proficiency_bonus': proficiencyBonus,
     },
     if (other != 0) 'other_modifier': other,
-    'advantage': checkAdvantageOf(decision, stats: stats).state,
+    'advantage': effects.state,
   }, env);
 }
 
@@ -296,7 +300,9 @@ String _capital(String text) =>
 
 /// [result] as the player is shown it: what was checked, with what gave it
 /// advantage or disadvantage ([advantage], #571), the dice, each modifier
-/// that counted, the total against the target, and the outcome.
+/// that counted, the total against the target, and the outcome. Each of
+/// [advantage]'s penalties is shown on its own, with its reason, and the
+/// rest of the other modifier as `other`.
 String describeCheck(RuleCheckResult result,
     {CheckAdvantage advantage = CheckAdvantage.none}) {
   final roll = result.breakdown;
@@ -315,7 +321,11 @@ String describeCheck(RuleCheckResult result,
     if (roll.abilityModifier != 0) 'ability ${_signed(roll.abilityModifier)}',
     if (roll.proficiencyBonus != 0)
       'proficiency ${_signed(roll.proficiencyBonus)}',
-    if (roll.otherModifier != 0) 'other ${_signed(roll.otherModifier)}',
+    if (roll.otherModifier - advantage.penaltyTotal case final rest
+        when rest != 0)
+      'other ${_signed(rest)}',
+    for (final penalty in advantage.penalties)
+      '${penalty.reason}: ${_signed(penalty.amount)}',
   ].join(', ');
   return '$what: $parts = ${roll.total} against ${roll.dc}. '
       '${roll.success ? 'Success' : 'Failure'}.';
