@@ -69,6 +69,16 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// cannot play fails the turn with the limit's message. The turn's
 /// [TurnTrace] records the limit and the switch.
 ///
+/// A failure that may well clear (#530: a 5xx, a 408 or timeout, a network
+/// failure or a dropped stream; see [InferenceException.isTransient]),
+/// before any narration was shown, is sent again once, with the same turn
+/// ID, after [transientRetryWait] or the provider's shorter `Retry-After`
+/// (at most [transientRetryAfterLimit]; a longer one fails the turn). The
+/// wait marks activity, and Stop ends it at once. If the resend fails the
+/// same way, the turn switches to the backup as for a limit, else fails
+/// as before. This holds for the check request and the story request,
+/// once a turn in all; [TurnTrace.transientRetries] records it.
+///
 /// With [storySummaries], after a turn is saved the campaign's story
 /// summary (#475) is brought up to date when one is due (see
 /// `StorySummarizer`): one request to the campaign's own provider and model
@@ -277,6 +287,14 @@ class DirectTurnProvider implements TurnProvider {
           for (final used in takeUsage()) {
             yield used;
           }
+          // Nothing of the check is shown, so it may always be resent
+          // (#530).
+          if (_transientWait(error, trace) case final wait?) {
+            if (await _waitToRetry(wait, activity, abortTrigger)) {
+              throw _aborted(trace);
+            }
+            continue;
+          }
           final failure = await _switchOrFail(error,
               route: route,
               models: models,
@@ -310,9 +328,10 @@ class DirectTurnProvider implements TurnProvider {
     trace.model = route.model ?? trace.model;
     final raw = StringBuffer();
     // Hides a short lead-in before the reply's JSON (#407).
-    final narration = TurnReplyStream();
-    // Sent again at most once, on the backup, and only while nothing has
-    // arrived, so no narration is shown twice (see [_switchOrFail]).
+    var narration = TurnReplyStream();
+    // Sent again at most once after a failure that may clear (#530), and
+    // at most once on the backup, only while no narration has been shown,
+    // so none is shown twice (see [_transientWait] and [_switchOrFail]).
     while (true) {
       try {
         await for (final chunk in route.client.streamChat(
@@ -353,13 +372,28 @@ class DirectTurnProvider implements TurnProvider {
             break;
           }
         }
+        // Text that showed nothing yet, such as the reply's JSON around
+        // the narration, is dropped and asked for again (#530).
+        final shown = narration.emitted.isNotEmpty;
+        if (!shown) {
+          if (_transientWait(error, trace) case final wait?) {
+            if (await _waitToRetry(wait, activity, abortTrigger)) {
+              throw _aborted(trace);
+            }
+            raw.clear();
+            narration = TurnReplyStream();
+            continue;
+          }
+        }
         final failure = await _switchOrFail(error,
             route: route,
             models: models,
             campaignId: campaignId,
             trace: trace,
-            narrationStarted: raw.isNotEmpty);
+            narrationStarted: error.isTransient ? shown : raw.isNotEmpty);
         if (failure != null) throw failure;
+        raw.clear();
+        narration = TurnReplyStream();
         trace.model = route.model;
         yield TurnEvent.stateOutcome(route.notice);
       }
@@ -537,14 +571,62 @@ class DirectTurnProvider implements TurnProvider {
   static const cutOffNotice = 'The reply reached the output limit, so it '
       'may end early and its story updates were skipped.';
 
+  /// How long the provider may ask to wait (`Retry-After`) before a
+  /// failure that may clear is sent again (#530); longer than this, the
+  /// turn fails as before.
+  static const transientRetryAfterLimit = Duration(seconds: 10);
+
+  /// How long the turn waits before it sends a request again after a
+  /// failure that may clear, when the provider names no wait (#530).
+  static const transientRetryWait = Duration(seconds: 2);
+
+  /// The wait before [error]'s request is sent again (#530), or null when
+  /// it is not: the failure may not clear, the turn has resent once
+  /// already, or the provider asked for longer than
+  /// [transientRetryAfterLimit]. When there is one, [trace] counts the
+  /// resend. The caller checks that no narration has been shown.
+  static Duration? _transientWait(InferenceException error, TurnTrace trace) {
+    if (!error.isTransient || trace.transientRetries > 0) return null;
+    final wait = error.retryAfter ?? transientRetryWait;
+    if (wait > transientRetryAfterLimit) return null;
+    trace.transientRetries++;
+    return wait;
+  }
+
+  /// Waits [wait] before a request is sent again (#530), marking
+  /// [activity] meanwhile so the play screen's silence limit does not end
+  /// the turn (#520). True when [abortTrigger] completed first: the player
+  /// pressed Stop, and the wait ended at once (#526).
+  static Future<bool> _waitToRetry(Duration wait, _ActivitySignal activity,
+      Future<void>? abortTrigger) async {
+    final ended = Completer<bool>();
+    final timer = Timer(wait, () {
+      if (!ended.isCompleted) ended.complete(false);
+    });
+    activity.mark();
+    final ticks =
+        Timer.periodic(const Duration(seconds: 1), (_) => activity.mark());
+    abortTrigger?.whenComplete(() {
+      if (!ended.isCompleted) ended.complete(true);
+    }).ignore();
+    try {
+      return await ended.future;
+    } finally {
+      timer.cancel();
+      ticks.cancel();
+    }
+  }
+
   /// What a request of the turn that failed with [error] leads to: null
   /// when the turn has switched to the campaign's backup and the request
   /// is to be sent again, otherwise the error the turn fails with.
   ///
-  /// Only a free limit (#448) switches, only once a turn, only before any
-  /// narration arrived ([narrationStarted]) and only to a backup that can
-  /// play now and is not the provider and model that reported the limit.
-  /// [trace] records the limit and what became of the backup.
+  /// A free limit (#448) switches, and so does a failure that may clear
+  /// once it was sent again and failed the same way (#530). Only once a
+  /// turn, only before any narration arrived ([narrationStarted]) and only
+  /// to a backup that can play now and is not the provider and model that
+  /// failed. [trace] records the limit, what became of the backup and why
+  /// it was asked for.
   static Future<TurnStreamException?> _switchOrFail(
     InferenceException error, {
     required _Route route,
@@ -558,18 +640,35 @@ class DirectTurnProvider implements TurnProvider {
         requestId: trace.requestId,
         code: error.code,
         httpStatus: error.httpStatus);
-    if (!error.isLimit) return fail(error.message);
+    // Sent again once already, and failed the same way (#530). After
+    // narration was shown it fails as before, with no word of the backup.
+    final transient =
+        error.isTransient && trace.transientRetries > 0 && !narrationStarted;
+    if (!error.isLimit && !transient) return fail(error.message);
     if (route.switchedFrom case final first?) {
-      // The backup reached a limit too: no second switch.
-      trace.backup = 'limited';
+      final why = switch (route.reason) {
+        _SwitchReason.limit => 'reached its free limit',
+        _SwitchReason.transient => 'was unavailable',
+      };
+      // The backup failed too: no second switch.
+      if (error.isLimit) {
+        trace
+          ..backup = 'limited'
+          ..limit ??= error.limit!.name
+          ..limitProvider ??= route.client.provider.id;
+      }
       return fail('${explained.message} This turn had switched to '
-          '${route.client.provider.name} after $first reached its free '
-          'limit.');
+          '${route.client.provider.name} after $first $why.');
     }
-    trace
-      ..limit = error.limit!.name
-      ..limitProvider = route.client.provider.id
-      ..retryAfterSeconds = error.retryAfter?.inSeconds;
+    if (error.isLimit) {
+      trace
+        ..limit = error.limit!.name
+        ..limitProvider = route.client.provider.id
+        ..retryAfterSeconds = error.retryAfter?.inSeconds;
+    }
+    final reason =
+        error.isLimit ? _SwitchReason.limit : _SwitchReason.transient;
+    trace.backupReason = reason.name;
     TurnBackup backup;
     try {
       backup = await models.backupFor(campaignId);
@@ -590,6 +689,7 @@ class DirectTurnProvider implements TurnProvider {
       case BackupState.ready:
         route
           ..switchedFrom = route.client.provider.name
+          ..reason = reason
           ..task = backup.task!;
         trace
           ..backup = 'used'
@@ -701,16 +801,30 @@ class _ActivitySignal {
   }
 }
 
+/// Why a turn switched to the campaign's backup; its name is the
+/// `backup_reason` turn events record.
+enum _SwitchReason {
+  /// A free limit (#448).
+  limit,
+
+  /// A failure that may clear, which failed again when sent again (#530).
+  transient,
+}
+
 /// The provider and model a turn plays with: the campaign's, until a free
-/// limit switches it to the campaign's backup (#448).
+/// limit (#448), or a failure that may clear and failed again (#530),
+/// switches it to the campaign's backup.
 class _Route {
   _Route(this.task);
 
   TaskModel task;
 
-  /// The name of the provider whose free limit switched the turn to its
+  /// The name of the provider whose failure switched the turn to its
   /// backup, or null while it plays on the campaign's own.
   String? switchedFrom;
+
+  /// Why the turn switched, once [switchedFrom] is set.
+  _SwitchReason reason = _SwitchReason.limit;
 
   InferenceClient get client => task.client;
 
@@ -719,6 +833,10 @@ class _Route {
   String? get model => switchedFrom == null ? null : task.modelOrDefault;
 
   /// What the player is told when the turn switches.
-  String get notice => "$switchedFrom's free limit was reached, so this "
-      'turn is played with ${client.provider.name}.';
+  String get notice => switch (reason) {
+        _SwitchReason.limit => "$switchedFrom's free limit was reached, so "
+            'this turn is played with ${client.provider.name}.',
+        _SwitchReason.transient => '$switchedFrom is unavailable right now, '
+            'so this turn is played with ${client.provider.name}.',
+      };
 }
