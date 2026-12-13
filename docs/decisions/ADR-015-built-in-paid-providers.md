@@ -58,7 +58,8 @@ hold them.
    `low` (grok-4.5 to 4.7, grok-3-mini), nothing for non-reasoning models; Anthropic
    `thinking: {type: disabled}`, Sonnet 5.5 `between_tools` with `output_config.effort: low`,
    Opus 5.5 and Fable `output_config.effort: low`. It is asked where it was asked before (story
-   turns, narrative checks, story summaries); with the campaign's reasoning switch on nothing is
+   turns, narrative checks, story summaries; since #517 a narrative check asks for it whatever
+   the switch); with the campaign's reasoning switch on nothing is
    sent and each provider's default applies. A provider other than OpenRouter that answers 400 to
    a request with these fields is asked once more without them, and the model is remembered for
    the client's life: an unknown or newer model still plays. Nothing else is retried.

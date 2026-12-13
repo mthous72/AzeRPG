@@ -40,6 +40,17 @@ const defaultAbilityScore = 10;
 /// The most output a check decision needs.
 const checkDecisionOutputTokens = 200;
 
+/// The output limit of the one retry of a check decision that was cut off
+/// at [checkDecisionOutputTokens] (#517).
+///
+/// The decision itself is a short JSON object, well inside 200 tokens. A
+/// reply is cut off when the model reasons first, as some models do even
+/// when asked to reason as little as they can, and reasoning counts toward
+/// the limit. 1,000 tokens leaves room for that reasoning to end and the
+/// decision to follow, while keeping the retry cheap and quick: it is paid
+/// for, and the story waits for it.
+const checkDecisionRetryOutputTokens = 1000;
+
 /// How much of the last narration a check decision is given.
 const _sceneSoFarLimit = 1500;
 

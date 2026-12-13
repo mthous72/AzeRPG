@@ -260,7 +260,9 @@ switch.
 Before the narration, a direct turn asks the model whether the action needs a narrative check
 (`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
 the scene and beat, the end of the last narration and the action, with no SX-5 text, character
-sheets or history, and at most 200 output tokens. The model answers that no check is needed, or
+sheets or history, at most 200 output tokens, and light reasoning whatever the campaign's
+reasoning switch (#517): a check decision never needs reasoning. The model answers that no check
+is needed, or
 names a kind of check (ability, skill or saving throw), an ability and a difficulty. It cannot
 set a number: the engine gives each difficulty its target (easy 10, moderate 15, hard 20, very
 hard 25), takes the player character's ability score from their stored mechanical state (10 when
@@ -273,7 +275,13 @@ ends with the result as a system message that says it is final, so the narration
 The check is saved on the turn (`rules_results` and `outcomes`), and the conversation shows it
 between the action and the narration whenever the campaign is opened. An answer that cannot be
 read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
-would for the narration request. When the player character has a fifth edition character sheet
+would for the narration request (a 5xx, a timeout, a refusal or a missing key; a free limit
+switches to the backup as for the narration). A reply cut off at the output limit is an answer,
+not a failed request (#517): when what arrived can be read, it is used; when it cannot, the
+question is asked once more on the same provider and model with up to 1,000 output tokens
+(`checkDecisionRetryOutputTokens`), and if that cannot be read either the turn goes on with no
+check. The roll's seed is the same either way, and every request's usage counts toward the
+session cost. When the player character has a fifth edition character sheet
 (#406, [ADR-012](decisions/ADR-012-srd-character-sheets.md)), a skill check or saving throw the
 sheet marks proficient adds the proficiency bonus from their mechanical state, and the roll shows
 it (`proficiency +3`). Checks do not use advantage or conditions.
