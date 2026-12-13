@@ -1197,6 +1197,12 @@ void main() {
               (state) => state['npc_states'][0]['state']['goals'] = 'none',
               'NPC states that cannot be read'));
       test(
+          'NPC state holding a number JSON cannot store (#605)',
+          () => expectRefused(
+              (state) =>
+                  state['npc_states'][0]['state']['emotions'] = {'fear': 'nan'},
+              'NPC states that cannot be read'));
+      test(
           'NPC state of another character',
           () => expectRefused(
               (state) => state['npc_states'][0]['character_id'] = 'c1-pc',
@@ -1601,6 +1607,17 @@ void main() {
     test('a row the engine cannot read is refused', () async {
       final (content, snapshot) = await exported();
       snapshot['state']['npc_states'][0]['state']['goals'] = 'none';
+
+      await expectRefused(
+          content,
+          '"Marsh Lights": its snapshot of turn 2 is damaged: '
+          'it has NPC states that cannot be read.');
+    });
+
+    test('a NaN in a row is refused (#605)', () async {
+      final (content, snapshot) = await exported();
+      snapshot['state']['npc_states'][0]['state']
+          ['relationships'] = {'trust': 'nan'};
 
       await expectRefused(
           content,

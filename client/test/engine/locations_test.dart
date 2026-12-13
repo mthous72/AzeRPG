@@ -210,7 +210,8 @@ void main() {
             'source': 'play',
             'position': {'x': 'inf', 'y': 0},
           }),
-          ['position: Value error, a position must be finite (value_error)']);
+          // FloatType refuses it (#605).
+          ['position.x: Input should be a finite number (finite_number)']);
     });
 
     test('rolls back with a snapshot only when it came from play', () {

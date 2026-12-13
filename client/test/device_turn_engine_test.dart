@@ -648,6 +648,36 @@ void main() {
       expect(table('snapshots'), contains('snapshot-t1'));
     });
 
+    test('an NPC update holding NaN is dropped and the turn is saved (#605)',
+        () async {
+      // "nan" reads as a number that JSON cannot store, so the engine
+      // refuses the update rather than fail the turn when it is saved.
+      final nan = {
+        'type': 'npc_state',
+        'updates': {
+          'emotions': {'fear': 'nan'}
+        },
+        'reason': 'Not a number.',
+      };
+
+      final played = await play(
+          direct([
+            reply('Edrin nods.', [trustProposal, nan])
+          ]),
+          'ask Edrin',
+          turnId: 't1');
+
+      expect(played.narration.join(), 'Edrin nods.');
+      expect(played.trace.npcProposalsRejected, 1);
+      final turn = table('turns')['t1']!;
+      expect(turn['narration'], 'Edrin nods.');
+      final proposed = turn['proposed_updates'] as List<dynamic>;
+      expect(turn['applied_update_ids'], [proposed.first['id']]);
+      final state =
+          await EngineStateStore(database).npcState(campaignId, npcId);
+      expect(state!.emotions, {'trust': 0.5});
+    });
+
     test('an NPC update with an unknown field is dropped and the turn is saved',
         () async {
       final played = await play(
@@ -709,11 +739,11 @@ void main() {
       expect(turn['applied_update_ids'], [proposed.single['id']]);
     });
 
-    test('a row the engine works out that cannot be stored fails the turn',
-        () async {
-      // The last-resort guard in save (#519). A NaN already in the NPC
-      // state is carried into the state row when a proposal is applied, and
-      // JSON cannot hold it.
+    test('an NPC state holding NaN is never saved (#605)', () async {
+      // #519 added a last-resort guard in save for a NaN already in the NPC
+      // state. The engine no longer reads one, so even one put in after the
+      // campaign is read, as a bug elsewhere might, makes the update fail
+      // to apply: it is dropped and the turn is kept.
       final campaign = Campaign.validate({
         'id': campaignId,
         'title': 'Ash Coast',
@@ -721,30 +751,32 @@ void main() {
         'primary_npc_id': npcId,
         'primary_npc_state': {
           'character_id': npcId,
-          'emotions': {'fear': double.nan},
+          'emotions': {'fear': 0.5},
         },
       });
+      (campaign.json['primary_npc_state']['emotions'] as Map)['fear'] =
+          double.nan;
+      final trace = TurnTrace('r');
 
-      await expectLater(
-          DeviceTurnEngine(store).save(
-            campaign: campaign,
-            existing: const [],
-            id: 't1',
-            playerInput: 'ask Edrin',
-            raw: reply('Edrin nods.', [
-              {
-                'type': 'npc_state',
-                'updates': {
-                  'goals': ['Keep the gate shut']
-                },
-              },
-            ]),
-            shown: 'Edrin nods.',
-            trace: TurnTrace('r'),
-          ),
-          failsWith(DeviceTurnEngine.turnInvalid));
+      await DeviceTurnEngine(store).save(
+        campaign: campaign,
+        existing: const [],
+        id: 't1',
+        playerInput: 'ask Edrin',
+        raw: reply('Edrin nods.', [
+          {
+            'type': 'npc_state',
+            'updates': {
+              'goals': ['Keep the gate shut']
+            },
+          },
+        ]),
+        shown: 'Edrin nods.',
+        trace: trace,
+      );
 
-      expect(table('turns'), isEmpty);
+      expect(trace.npcProposalsRejected, 1);
+      expect(table('turns')['t1']!['applied_update_ids'], isEmpty);
       expect(table(EngineTables.npcStates), isEmpty);
     });
 

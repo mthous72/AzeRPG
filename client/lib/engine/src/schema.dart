@@ -154,7 +154,8 @@ class StrType extends FieldType {
 
 bool _inRange(num value, int? ge, int? le, List<Object> loc,
     List<ValidationIssue> issues) {
-  if (ge != null && value < ge) {
+  // Written so that NaN fails here: every comparison with it is false.
+  if (ge != null && !(value >= ge)) {
     _add(issues, 'greater_than_equal', loc,
         'Input should be greater than or equal to $ge');
     return false;
@@ -290,7 +291,11 @@ class IntType extends FieldType {
 }
 
 /// A number, always kept as a double. Also accepts a boolean and text such
-/// as `"0.5"`, `".5"`, `"1e3"` or `"inf"`.
+/// as `"0.5"`, `".5"` or `"1e3"`.
+///
+/// NaN and infinity are refused, as words (`"nan"`, `"inf"`), as numbers,
+/// or as text too large for a double (`"1e400"`): JSON cannot store them
+/// (#605). The backend accepted them.
 class FloatType extends FieldType {
   const FloatType({this.ge, this.le});
 
@@ -341,6 +346,10 @@ class FloatType extends FieldType {
       _add(issues, 'float_type', loc, 'Input should be a valid number');
     }
     if (number == null) return null;
+    if (!number.isFinite) {
+      _add(issues, 'finite_number', loc, 'Input should be a finite number');
+      return null;
+    }
     _inRange(number, ge, le, loc, issues);
     return number;
   }
