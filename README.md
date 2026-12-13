@@ -179,9 +179,13 @@ More: [observability](docs/operations/observability.md) (events, fields, error c
 
 Players bring their own keys ([ADR-007](docs/decisions/ADR-007-user-owned-openrouter-keys.md), [ADR-014](docs/decisions/ADR-014-multiple-inference-providers.md)). Each key is kept in the platform's encrypted secure storage and sent only to its own provider. Keys never go into the database, logs, crash reports, exports or backups, and tests check that boundary. Never commit keys, private campaign data or unlicensed content, and never put a player's key in build configuration. See [SECURITY.md](SECURITY.md) for reporting a vulnerability.
 
+## License
+
+AzeRPG is free software under the GNU Affero General Public License v3.0 (AGPL-3.0); see [LICENSE](LICENSE). Copyright (C) 2026 the AzeRPG authors. Bundled fonts, rules data and the free-provider list keep their own licenses; see [CREDITS.md](CREDITS.md).
+
 ## Credits
 
-[CREDITS.md](CREDITS.md) lists the bundled fonts and the SRD 5.2.1 rules content with their licenses, and links to the art credits.
+[CREDITS.md](CREDITS.md) lists the bundled fonts, the SRD 5.2.1 rules content and the free-provider catalog with their licenses, and links to the art credits.
 
 ## Roadmap
 
