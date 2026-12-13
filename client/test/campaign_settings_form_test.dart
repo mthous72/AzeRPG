@@ -1,5 +1,6 @@
 // The campaign settings form logic and the default-settings store, tested
 // without widgets (#201).
+import 'package:azerpg_client/engine/engine.dart' show estimateTokens;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaign_settings_randomizer.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
@@ -126,6 +127,23 @@ void main() {
       expect(form.preview, contains('Story: Grim'));
       expect(form.preview, contains('Model: default'));
       expect(form.preview, contains('Estimated tokens for this layer'));
+    });
+
+    test('the preview counts tokens as the engine does (#589)', () {
+      // Emoji and non-Latin text: one code point each, but an emoji is two
+      // UTF-16 units, so a UTF-16 count would run high.
+      form.storyTone.text = '\u{1F409}' * 200;
+      form.worldRules.text = '龍の巣' * 20;
+      final layer = 'Story: ${form.storyTone.text}\n'
+          'World: ${form.worldRules.text}\n'
+          'Instructions: \n'
+          'Boundaries: ';
+      expect(estimateTokens(layer), 75);
+      expect(layer.length ~/ 4, 125);
+      expect(
+        form.preview,
+        endsWith('Estimated tokens for this layer: about 75'),
+      );
     });
   });
 

@@ -44,9 +44,6 @@ const defaultModel = 'anthropic/claude-haiku-5.5';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 
-/// A rough token count for display, about four characters per token, as the
-/// backend's prompt preview estimates it.
-int estimateTokens(String text) => text.length ~/ 4 < 1 ? 1 : text.length ~/ 4;
 const minTemperature = 0.0;
 const maxTemperature = 2.0;
 const minOutputTokens = 128;

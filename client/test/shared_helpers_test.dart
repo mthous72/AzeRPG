@@ -1,3 +1,4 @@
+import 'package:azerpg_client/engine/engine.dart' show estimateTokens;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/ids.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,5 +21,10 @@ void main() {
   test('estimateTokens is about four characters per token, at least 1', () {
     expect(estimateTokens(''), 1);
     expect(estimateTokens('a' * 400), 100);
+  });
+
+  test('estimateTokens counts code points, not UTF-16 units (#589)', () {
+    // Each dragon is one code point but two UTF-16 units.
+    expect(estimateTokens('\u{1F409}' * 400), 100);
   });
 }
