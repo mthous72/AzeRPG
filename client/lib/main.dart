@@ -244,6 +244,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CampaignSettingsPage(
         defaults: services.defaultPromptSettings,
+        // The default house rules, with Advanced features on (#670).
+        houseRules:
+            services.advancedFeatures.isOn ? services.defaultHouseRules : null,
         models: services.modelCatalog,
         providers: services.directModels,
       ),
@@ -320,6 +323,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
           playStyles: true,
           contentLimits: true,
           advancedFeatures: services.advancedFeatures.isOn,
+          // Fills the House rules box (#670).
+          defaultHouseRules: services.defaultHouseRules.load,
           // The default story model, for the note when the cards are large
           // for its context (#531). Offline asks no model.
           storyModel: services.directModels == null ? null : _defaultStoryModel,

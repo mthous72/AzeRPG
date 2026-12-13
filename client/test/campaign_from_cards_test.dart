@@ -45,6 +45,7 @@ class _RecordingStore extends LocalCampaignStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    String relationshipStart = 'uncertain',
   }) {
     calls.add({
       'title': title,
@@ -57,6 +58,7 @@ class _RecordingStore extends LocalCampaignStore {
       'contentLimits': contentLimits,
       'openingGreeting': openingGreeting,
       'openingUserGreeting': openingUserGreeting,
+      'relationshipStart': relationshipStart,
     });
     return super.createCampaign(
       title: title,
@@ -69,6 +71,7 @@ class _RecordingStore extends LocalCampaignStore {
       contentLimits: contentLimits,
       openingGreeting: openingGreeting,
       openingUserGreeting: openingUserGreeting,
+      relationshipStart: relationshipStart,
     );
   }
 }
@@ -196,6 +199,54 @@ void main() {
     expect(call['contentLimits'], isNull);
     expect(call['openingGreeting'], isNull);
     expect(created!.title, "Aria's story");
+  });
+
+  testWidgets('the relationship choice is Off, an adventure, by default (#648)',
+      (tester) async {
+    await open(tester);
+    await importCharacter(tester, 'Aria');
+    // With no NPC there is no one to feel anything.
+    expect(find.byKey(const Key('relationship-start-choice')), findsNothing);
+    await addNpc(tester, 'Brann');
+
+    expect(
+        find.text('Relationship: how do they feel about you?'), findsOneWidget);
+    expect(
+        tester
+            .widget<ListTile>(find.byKey(const Key('relationship-start-off')))
+            .selected,
+        isTrue);
+    await play(tester);
+
+    expect(store.calls.single['campaignType'], CampaignType.adventure);
+    expect(store.calls.single['playStyle'], PlayStyle.narrative);
+    expect(store.calls.single['relationshipStart'], 'uncertain');
+  });
+
+  testWidgets('choosing Close makes a relationship that starts close (#648)',
+      (tester) async {
+    await open(tester);
+    await importCharacter(tester, 'Aria');
+    await addNpc(tester, 'Brann');
+    await tapKey(tester, const Key('relationship-start-close'));
+    await play(tester);
+
+    expect(store.calls.single['campaignType'], CampaignType.relationship);
+    expect(store.calls.single['playStyle'], PlayStyle.narrative);
+    expect(store.calls.single['relationshipStart'], 'close');
+  });
+
+  testWidgets(
+      'choosing Strangers makes a relationship that starts as '
+      'strangers (#648)', (tester) async {
+    await open(tester);
+    await importCharacter(tester, 'Aria');
+    await addNpc(tester, 'Brann');
+    await tapKey(tester, const Key('relationship-start-uncertain'));
+    await play(tester);
+
+    expect(store.calls.single['campaignType'], CampaignType.relationship);
+    expect(store.calls.single['relationshipStart'], 'uncertain');
   });
 
   testWidgets('both cards greet: the player picks the opening (#477)',

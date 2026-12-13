@@ -464,6 +464,7 @@ class FakeCampaignStore implements CampaignStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    String relationshipStart = 'uncertain',
   }) =>
       throw UnimplementedError();
 

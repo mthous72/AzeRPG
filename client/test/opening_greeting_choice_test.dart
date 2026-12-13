@@ -40,6 +40,7 @@ class _GreetingStore extends FakeCharacterStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    String relationshipStart = 'uncertain',
   }) async {
     created = true;
     this.openingGreeting = openingGreeting;

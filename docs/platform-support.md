@@ -522,6 +522,11 @@ row's `house_rules`, at most 2,000 characters. They work with every play style: 
 - **Where**: the new campaign page, under the play style, with Advanced features on, and the play
   screen's **House rules** button; a change applies from the next turn. The box shows about how many
   tokens they add, counted as the engine counts (#589). Simple mode shows neither (ADR-013).
+- **Default**: the Campaign settings page (the defaults for new campaigns) has the same box, with
+  Advanced features on. Its text, kept in the `default_house_rules` setting rather than the default
+  prompt settings, fills the new campaign page's box; the player may edit or clear it there, and the
+  campaign keeps its own copy. Changing the default never changes a campaign already made. An empty
+  default is not saved, so nothing changes until one is set.
 - **Carried**: exports, imports and backups carry them. Each restore point keeps the house rules its
   turn was played under, so Undo and a restore put them back. A change made after the last turn and
   not yet played is kept, so Regenerate plays the turn again under it.

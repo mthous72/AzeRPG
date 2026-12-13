@@ -288,7 +288,8 @@ class CampaignCopyStore implements CampaignStore {
           String campaignType = 'adventure',
           int? openingGreeting,
           int? openingUserGreeting,
-          String houseRules = ''}) =>
+          String houseRules = '',
+          String relationshipStart = 'uncertain'}) =>
       inner.createCampaign(
           title: title,
           premise: premise,
@@ -300,7 +301,8 @@ class CampaignCopyStore implements CampaignStore {
           campaignType: campaignType,
           openingGreeting: openingGreeting,
           openingUserGreeting: openingUserGreeting,
-          houseRules: houseRules);
+          houseRules: houseRules,
+          relationshipStart: relationshipStart);
 
   @override
   Future<CharacterCard> previewCharacter(

@@ -108,6 +108,21 @@ String campaignTypeOf(Map<String, dynamic>? campaign) =>
         ? CampaignType.relationship
         : CampaignType.adventure;
 
+/// The key of a campaign row that holds where a relationship campaign's
+/// relationship starts (#648): one of [RelationshipBand]'s values. Like
+/// [playStyleKey], it is the device's own. It is stored only for a start
+/// other than [RelationshipBand.uncertain] (Strangers), so a campaign that
+/// starts between strangers is stored as before.
+const relationshipStartKey = 'relationship_start';
+
+/// Where [campaign]'s relationship starts: the stored band, or
+/// [RelationshipBand.uncertain] (Strangers) for a row with none, a value
+/// this app does not know, or a campaign that is not a relationship.
+String campaignRelationshipStart(Map<String, dynamic>? campaign) =>
+    campaignTypeOf(campaign) == CampaignType.relationship
+        ? RelationshipBand.start(campaign?[relationshipStartKey])
+        : RelationshipBand.uncertain;
+
 /// The key of a campaign row that holds which of its primary NPC card's
 /// greetings opens the campaign: an index into `cardGreetings`. Like
 /// [playStyleKey], it is the device's own.

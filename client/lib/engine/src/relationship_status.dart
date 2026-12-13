@@ -8,7 +8,9 @@
 library;
 
 import 'models.dart';
+import 'npc_state.dart';
 import 'py_text.dart';
+import 'schema.dart';
 
 /// How the NPC feels about the player character, from least to most warm.
 /// Each band covers part of the relationship score, which runs from -1.0
@@ -53,6 +55,73 @@ abstract final class RelationshipBand {
         close => 'is close to you',
         _ => 'is unsure about you',
       };
+
+  /// The score a relationship campaign that starts in [band] is seeded
+  /// with (#648): the middle of the band. Null for [uncertain], the
+  /// default, which seeds nothing, and for a value that is not a band.
+  static double? seed(String band) => switch (band) {
+        hostile => -0.75,
+        wary => -0.325,
+        warming => 0.325,
+        close => 0.75,
+        _ => null,
+      };
+
+  /// [stored] when it is one of [values], else [uncertain]: where a
+  /// relationship starts, read from a campaign row.
+  static String start(Object? stored) =>
+      stored is String && values.contains(stored) ? stored : uncertain;
+}
+
+/// The key a seeded relationship score is kept under in the primary NPC's
+/// `relationships` (#648): one of the player's fallback names, so the
+/// score holds when the player character is renamed (#515).
+const relationshipSeedKey = 'player';
+
+/// [state], the primary NPC [npcId]'s state or null when it has none, with
+/// the relationship score seeded for a relationship that starts in [band]
+/// (see [RelationshipBand.seed]). The seed is applied as an approved
+/// proposal, so it is in the update history: [warmestBand] counts it as
+/// already reached, and turn 1 writes no milestone for it. [state] as it
+/// is (null too) for [RelationshipBand.uncertain].
+NpcState? seedRelationshipStart(NpcState? state, String npcId, String band,
+    {EngineEnv env = const EngineEnv()}) {
+  final score = RelationshipBand.seed(band);
+  if (score == null) return state;
+  final base = state ?? NpcState.validate({'character_id': npcId}, env);
+  final relationships = {
+    ...base.relationships,
+    relationshipSeedKey: score,
+  };
+  return NpcStateEngine(env: env).apply(
+      base,
+      NpcStateUpdateProposal.validate({
+        'updates': {'relationships': relationships},
+        'source': 'player',
+        'reason': 'Where the relationship starts',
+        'status': NpcProposalStatus.approved,
+      }, env));
+}
+
+/// Added to a relationship campaign's engine instructions when the
+/// relationship did not start between strangers (#648): how [npcName]
+/// felt about [playerName] when the story began, with the seeded score, so
+/// the model narrates a relationship that already exists. Empty for
+/// [RelationshipBand.uncertain], so a campaign that starts between
+/// strangers sends what it always has.
+String relationshipStartInstructions(
+    String npcName, String playerName, String band) {
+  final score = RelationshipBand.seed(band);
+  if (score == null) return '';
+  final feeling = switch (band) {
+    RelationshipBand.hostile => 'is hostile toward',
+    RelationshipBand.wary => 'is wary of',
+    RelationshipBand.warming => 'is warming to',
+    _ => 'is close to',
+  };
+  return '$npcName and $playerName are not strangers: when the story begins, '
+      '$npcName $feeling $playerName (a relationship score of ${pyFloatRepr(score)}). '
+      'Narrate a relationship that already exists, with a shared history, never a first meeting.';
 }
 
 /// A score moves when it changes by more than this.

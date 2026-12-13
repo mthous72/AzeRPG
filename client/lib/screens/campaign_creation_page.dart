@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show CampaignType, maxCampaignNpcs;
+import '../engine/engine.dart'
+    show CampaignType, RelationshipBand, maxCampaignNpcs;
 import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/campaign_title.dart';
 import '../services/campaigns/content_limits_service.dart';
@@ -24,6 +27,7 @@ import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/play_style_choice.dart';
+import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
 
 export '../services/characters/character_card.dart' show CharacterRole;
@@ -36,8 +40,10 @@ export 'character_setup_page.dart';
 /// Off, a campaign is made from cards (#432): the player imports their
 /// character and any number of NPCs, up to `maxCampaignNpcs`, and plays.
 /// The first NPC is the main NPC and the others join the cast; with none,
-/// the campaign has no main NPC. It is an adventure played as a story
-/// alone, titled from the cards' names (see `defaultCampaignTitle`).
+/// the campaign has no main NPC. It is played as a story alone, titled
+/// from the cards' names (see `defaultCampaignTitle`): an adventure, or
+/// with a main NPC a relationship when the player says how the NPC feels
+/// about them (#648).
 class CampaignCreationPage extends StatefulWidget {
   const CampaignCreationPage(
       {required this.campaignStore,
@@ -50,6 +56,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.pickFile,
       this.lorebookSuggester,
       this.storyModel,
+      this.defaultHouseRules,
       super.key});
 
   final CampaignStore campaignStore;
@@ -89,6 +96,11 @@ class CampaignCreationPage extends StatefulWidget {
   /// more than half that context. Null, as in offline mode: no note.
   final Future<ModelContext?> Function()? storyModel;
 
+  /// Reads the default house rules (#670), which fill the House rules box
+  /// when the page opens; the player may edit or clear them. Null, or with
+  /// Advanced features off: the box starts empty.
+  final Future<String> Function()? defaultHouseRules;
+
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
 }
@@ -99,9 +111,46 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   /// The campaign's house rules (#670), with Advanced features on only.
   final _houseRules = TextEditingController();
+
+  /// The default house rules the box was filled with, so they alone do not
+  /// count as a change.
+  String _defaultHouseRules = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.defaultHouseRules case final load?
+        when widget.advancedFeatures) {
+      unawaited(_fillHouseRules(load));
+    }
+  }
+
+  Future<void> _fillHouseRules(Future<String> Function() load) async {
+    final String rules;
+    try {
+      rules = await load();
+    } catch (_) {
+      return;
+    }
+    // Not over anything the player typed meanwhile.
+    if (!mounted || rules.isEmpty || _houseRules.text.isNotEmpty) return;
+    setState(() {
+      _defaultHouseRules = rules;
+      _houseRules.text = rules;
+    });
+  }
+
   final Map<CharacterRole, SavedCharacter> _characters = {};
   String _campaignType = CampaignType.adventure;
   String _playStyle = PlayStyle.rules;
+
+  /// Where a relationship campaign's relationship starts (#648), with
+  /// Advanced features on: Strangers unless the player chose otherwise.
+  String _relationshipStart = RelationshipBand.uncertain;
+
+  /// With Advanced features off: how the main NPC feels about the player
+  /// character (#648), or null for Off, an adventure.
+  String? _feeling;
 
   /// The limits the player set, or null when they left them alone: then
   /// none are stored and only the adults-only rule applies.
@@ -124,11 +173,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   bool get _isDirty =>
       _title.text.isNotEmpty ||
       _premise.text.isNotEmpty ||
-      _houseRules.text.isNotEmpty ||
+      _houseRules.text != _defaultHouseRules ||
       _characters.isNotEmpty ||
       _npcs.isNotEmpty ||
       _campaignType != CampaignType.adventure ||
       _playStyle != PlayStyle.rules ||
+      _relationshipStart != RelationshipBand.uncertain ||
+      _feeling != null ||
       _limits != null ||
       _greeting != null;
 
@@ -220,6 +271,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         openingGreeting: _npcGreeting(greeting),
         openingUserGreeting: _userGreeting(greeting),
         houseRules: _houseRules.text,
+        relationshipStart: _campaignType == CampaignType.relationship
+            ? _relationshipStart
+            : RelationshipBand.uncertain,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -363,6 +417,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final user = _characters[CharacterRole.user];
     if (user == null) return;
     final greeting = _chosenGreeting;
+    // How the main NPC feels about the player makes a relationship (#648);
+    // Off, or no main NPC, an adventure as before.
+    final feeling = _npcs.isEmpty ? null : _feeling;
     setState(() {
       _saving = true;
       _error = null;
@@ -376,9 +433,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         primaryNpcId: _npcs.firstOrNull?.id,
         additionalNpcIds: [for (final npc in _npcs.skip(1)) npc.id],
         playStyle: PlayStyle.narrative,
-        campaignType: CampaignType.adventure,
+        campaignType: feeling == null
+            ? CampaignType.adventure
+            : CampaignType.relationship,
         openingGreeting: _npcGreeting(greeting),
         openingUserGreeting: _userGreeting(greeting),
+        relationshipStart: feeling ?? RelationshipBand.uncertain,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -463,6 +523,18 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         if (full)
           const Text(
               'A new campaign can start with up to $maxCampaignNpcs NPCs.'),
+        // How the main NPC feels about the player (#648); with no NPC there
+        // is no one to feel anything.
+        if (_npcs.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+            child: RelationshipStartChoice(
+                title: 'Relationship: how do they feel about you?',
+                offLabel: 'Off (adventure)',
+                value: _feeling,
+                enabled: !_saving,
+                onChanged: (band) => setState(() => _feeling = band)),
+          ),
         if (_greetingChoice() case final choice?) choice,
         if (_cardsNote() case final note?) note,
         const SizedBox(height: StorybookSpacing.medium),
@@ -501,8 +573,19 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                         _campaignType = type;
                         if (type == CampaignType.relationship) {
                           _playStyle = PlayStyle.narrative;
+                        } else {
+                          _relationshipStart = RelationshipBand.uncertain;
                         }
                       })),
+            ),
+          if (widget.playStyles && _campaignType == CampaignType.relationship)
+            Padding(
+              padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+              child: RelationshipStartChoice(
+                  value: _relationshipStart,
+                  enabled: !_saving,
+                  onChanged: (band) => setState(() =>
+                      _relationshipStart = band ?? RelationshipBand.uncertain)),
             ),
           if (widget.playStyles)
             Padding(

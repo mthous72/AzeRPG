@@ -37,6 +37,7 @@ class _CreationStore extends FakeCharacterStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    String relationshipStart = 'uncertain',
   }) async {
     expect(userCharacterId, 'player-id');
     expect(primaryNpcId, 'npc-id');

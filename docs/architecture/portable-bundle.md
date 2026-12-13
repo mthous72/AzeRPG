@@ -226,7 +226,9 @@ an adventure. It was added the same way, without a new format version.
 A campaign's `house_rules` (#670), when present, must be a string; the app keeps at most 2,000
 characters of it. A campaign with none has no key. A snapshot's `state` may hold the house rules its
 turn was played under in `house_rules`, left out when there were none. Both were added without a new
-format version: a build from before house rules ignores them.
+format version: a build from before house rules ignores them. A backup also carries the default
+house rules in the `default_house_rules` setting (a string), restored like the theme only where the
+device has none.
 
 A campaign's `prompt_settings.model_settings` may name a `provider` and per-task choices
 (`tasks.outline`, `tasks.characters`, each `{provider, model}`) since #446, and so may the default

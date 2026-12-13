@@ -409,6 +409,10 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// changes ([relationshipBeatContract]). The model is also told where to
 /// keep how the NPC feels about the player character
 /// ([relationshipScoreContract]), so the player can be shown it.
+/// [relationshipStart], the band the relationship started in (#648), adds
+/// [relationshipStartInstructions] when it is not
+/// [RelationshipBand.uncertain], so the model narrates an existing
+/// relationship.
 ///
 /// With [narrationStyle], the model is told how to write the narration
 /// ([narrationStyleContract]): third person, answering the action, with no
@@ -446,6 +450,7 @@ LoadedCampaignContext loadCampaignContext({
   String houseRules = '',
   String contentLimits = '',
   bool relationship = false,
+  String relationshipStart = RelationshipBand.uncertain,
   bool narrationStyle = false,
   NamesInPlay inPlay = NamesInPlay.none,
   NamesInPlay sticky = NamesInPlay.none,
@@ -481,6 +486,11 @@ LoadedCampaignContext loadCampaignContext({
       if (relationship) relationshipInstructions,
       if (relationship && primary != null)
         relationshipScoreContract(primary.name, user.name),
+      if (relationship && primary != null)
+        if (relationshipStartInstructions(
+                primary.name, user.name, relationshipStart)
+            case final start when start.isNotEmpty)
+          start,
       if (campaignFacts) campaignFactsContract,
       if (locations) locationContract,
       if (locations) moveContract,

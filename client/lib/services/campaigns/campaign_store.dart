@@ -134,6 +134,13 @@ abstract interface class CampaignStore {
   /// [openingUserGreeting], when given instead, is the index of the player
   /// character card's greeting that opens it (#477).
   ///
+  /// [relationshipStart] is where a relationship campaign's relationship
+  /// starts (#648), one of `RelationshipBand`'s values: any but
+  /// `uncertain` (Strangers, the default) is stored with the campaign and
+  /// seeds its primary NPC's relationship score for the player (see
+  /// `seedRelationshipStart`). It is ignored for an adventure or a
+  /// campaign with no primary NPC.
+  ///
   /// [primaryNpcId] may be null: a simple-mode campaign may have no primary
   /// NPC (#432). [additionalNpcIds] are the campaign's other NPCs, saved
   /// with it (see `additionalNpcIdsKey`). They need a primary NPC, and there
@@ -151,6 +158,7 @@ abstract interface class CampaignStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    String relationshipStart = 'uncertain',
   });
 
   /// Reads a character card. [content] is Base64 for `png` and text for

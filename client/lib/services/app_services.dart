@@ -37,6 +37,7 @@ import 'provider_catalog.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
+import 'settings/default_house_rules_store.dart';
 import 'settings/default_prompt_settings_store.dart';
 import 'settings/story_text_size_store.dart';
 import 'settings/theme_choice_store.dart';
@@ -91,6 +92,10 @@ class AppServices {
   /// The default settings new campaigns copy.
   late final DefaultPromptSettingsStore defaultPromptSettings =
       DefaultPromptSettingsStore(settingsRepository);
+
+  /// The default house rules new campaigns start with (#670).
+  late final DefaultHouseRulesStore defaultHouseRules =
+      DefaultHouseRulesStore(settingsRepository);
 
   /// The play screen's story text size, one setting of this device (#418).
   late final StoryTextSizeStore storyTextSize = StoryTextSizeStore(database);
