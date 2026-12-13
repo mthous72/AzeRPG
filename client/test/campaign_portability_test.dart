@@ -43,6 +43,14 @@ Map<String, dynamic> turn(String campaignId, int sequence,
       'recap': 'recap through $sequence',
     };
 
+/// The time of the snapshot of turn [sequence]: [sequence] seconds into
+/// 1 December 2026.
+String snapshotTime(int sequence) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '2026-12-01T${two(sequence ~/ 3600)}:${two(sequence ~/ 60 % 60)}:'
+      '${two(sequence % 60)}Z';
+}
+
 /// Saves a campaign [id] with its two characters, [turns] turns with their
 /// snapshots, and a recap of them.
 Future<void> seedCampaign(LocalDatabaseApi db, String id,
@@ -64,7 +72,7 @@ Future<void> seedCampaign(LocalDatabaseApi db, String id,
       'id': 'snapshot-${t['id']}',
       'campaign_id': id,
       'sequence': i,
-      'created_at': '2026-12-01T00:00:0${i}Z',
+      'created_at': snapshotTime(i),
     });
   }
   if (turns > 0) {
@@ -174,7 +182,7 @@ Future<void> seedEngineState(LocalDatabaseApi db, String id,
       'title': 'Entry $i',
       'summary': 'What happened in turn $i.',
       'event_type': 'turn',
-      'created_at': '2026-12-01T00:00:0${i}Z',
+      'created_at': snapshotTime(i),
     }));
   }
   if (turns == 0) return;
@@ -191,7 +199,7 @@ Future<void> seedEngineState(LocalDatabaseApi db, String id,
     'id': snapshotId,
     'campaign_id': id,
     'sequence': turns,
-    'created_at': '2026-12-01T00:00:0${turns}Z',
+    'created_at': snapshotTime(turns),
     'state': (await store.snapshotState(id)).toJson(),
   });
 }

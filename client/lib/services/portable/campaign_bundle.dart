@@ -43,7 +43,8 @@ class CampaignBundle {
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
 
-  /// Larger files are refused before they are read.
+  /// Larger files are refused before they are read, and an export never
+  /// writes one (#552).
   static const maxBytes = 64 * 1024 * 1024;
 
   /// The settings a bundle may carry: the default campaign settings and
@@ -430,6 +431,8 @@ class BundledEngineState {
 
 /// One campaign in a bundle: the campaign, its two characters, its turns
 /// and snapshots in sequence order, its latest recap and its engine state.
+/// Every turn is bundled, but only the latest snapshots
+/// (`CampaignPorter.exportedSnapshots`, #552).
 class BundledCampaign {
   BundledCampaign({
     required this.campaign,
@@ -593,6 +596,8 @@ class BundledCampaign {
         problem('turn $expected is missing its text.');
       }
     }
+    // An export carries only a campaign's latest snapshots (#552), so they
+    // may start at any turn, and restore offers only those.
     final snapshots = _maps(raw['snapshots'], 'snapshots', problem);
     for (final snapshot in snapshots) {
       final sequence = snapshot['sequence'];
