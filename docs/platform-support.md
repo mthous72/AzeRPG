@@ -315,10 +315,17 @@ not a failed request (#517): when what arrived can be read, it is used; when it 
 question is asked once more on the same provider and model with up to 1,000 output tokens
 (`checkDecisionRetryOutputTokens`), and if that cannot be read either the turn goes on with no
 check. The roll's seed is the same either way, and every request's usage counts toward the
-session cost. When the player character has a fifth edition character sheet
-(#406, [ADR-012](decisions/ADR-012-srd-character-sheets.md)), a skill check or saving throw the
-sheet marks proficient adds the proficiency bonus from their mechanical state, and the roll shows
-it (`proficiency +3`). Checks do not use advantage or conditions.
+session cost. The bonus comes from the player character's current mechanical state
+(`CheckStats` in `client/lib/engine/src/check_stats.dart`, #565): the current card's ability
+scores, proficiency bonus and skill and saving throw totals, so a level-up or an override on the
+card counts at the next check, while hit points and conditions stay as the story left them. A
+skill check uses the skill's own ability (Stealth is Dexterity, whatever ability the model
+named) and adds the skill's total; a saving throw adds its save's total; an ability check adds the
+named ability's modifier. When the player character has a fifth edition character sheet
+(#406, [ADR-012](decisions/ADR-012-srd-character-sheets.md)), a skill or saving throw the sheet
+marks proficient shows the proficiency bonus (`proficiency +3`), and the rest of a total above
+the modifier and proficiency, such as Expertise, shows as `other`. Checks do not use advantage
+or conditions.
 
 Each direct turn also keeps the two characters' hit points and conditions
 (`client/lib/engine/src/turn_mechanics.dart`). The engine instructions give both characters' current

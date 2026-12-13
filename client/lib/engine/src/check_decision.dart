@@ -7,7 +7,8 @@
 /// `NarrativeCheckEngine`'s.
 library;
 
-import 'character_sheet.dart';
+import 'ability_generation.dart';
+import 'check_stats.dart';
 import 'context.dart';
 import 'models.dart';
 import 'py_json.dart';
@@ -33,9 +34,6 @@ const checkAbilities = [
   'wisdom',
   'charisma',
 ];
-
-/// The ability score used for a character with no scores recorded.
-const defaultAbilityScore = 10;
 
 /// The most output a check decision needs.
 const checkDecisionOutputTokens = 200;
@@ -184,56 +182,66 @@ CheckDecisionReply parseCheckDecision(String raw) {
   ));
 }
 
-/// [name] as a skill key of the SRD data: lower case, with runs of spaces,
-/// hyphens and underscores made one hyphen (`Sleight of Hand` is
-/// `sleight-of-hand`).
-String skillKey(String name) =>
-    name.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '-');
-
-/// Whether a character with [sheet] is proficient in [decision]'s check: a
-/// skill the sheet lists, or a saving throw of its class. An ability check
-/// never is.
-bool sheetProficient(CheckDecision decision, CharacterSheet sheet) =>
-    switch (decision.kind) {
-      CheckKind.skill => decision.skill != null &&
-          sheet.skillProficiencies.contains(skillKey(decision.skill!)),
-      CheckKind.savingThrow =>
-        sheet.savingThrowProficiencies.contains(decision.ability),
-      _ => false,
-    };
-
-/// The check to roll for [decision], for a character with [scores] (or
-/// with [defaultAbilityScore] in every ability when none are recorded).
+/// The check to roll for [decision], for a character with [stats] (see
+/// [CheckStats]; [CheckStats.none] when not given).
 ///
-/// With a fifth edition [sheet] (#406) and the character's
-/// [proficiencyBonus], a skill or saving throw the sheet marks proficient
-/// adds the bonus. Without them the request is as before.
+/// - A skill check uses the skill's own ability, whatever ability the model
+///   named, when the skill is one of [skillAbilities]; otherwise the named
+///   ability. It adds the skill's total from [stats] (#565): the ability
+///   modifier, the proficiency bonus when the sheet marks the skill
+///   proficient, and the rest of the total (such as Expertise or an
+///   override) as the other modifier. A skill [stats] has no total for adds
+///   the modifier, and the proficiency bonus when the sheet marks it.
+/// - A saving throw uses the named ability, and its save's total likewise.
+/// - An ability check adds the named ability's modifier alone.
 ///
 /// With [seed] the roll is always the same, so a turn that is tried again
 /// does not roll again.
 NarrativeCheckRequest checkRequest(
   CheckDecision decision, {
-  AbilityScores? scores,
+  CheckStats stats = CheckStats.none,
   int? seed,
-  CharacterSheet? sheet,
-  int? proficiencyBonus,
   EngineEnv env = const EngineEnv(),
-}) =>
-    NarrativeCheckRequest.validate({
-      'check_kind': decision.kind,
-      'ability': decision.ability,
-      'skill_or_save': decision.skill,
-      'ability_score':
-          scores?.json[decision.ability] as int? ?? defaultAbilityScore,
-      'dc': checkDifficulties[decision.difficulty],
-      'seed': seed,
-      if (sheet != null &&
-          proficiencyBonus != null &&
-          sheetProficient(decision, sheet)) ...{
-        'proficient': true,
-        'proficiency_bonus': proficiencyBonus,
-      },
-    }, env);
+}) {
+  var ability = decision.ability;
+  var proficient = false;
+  int? total;
+  switch (decision.kind) {
+    case CheckKind.skill:
+      final skill = decision.skill;
+      if (skill != null) {
+        final key = skillKey(skill);
+        ability = skillAbilities[key] ?? ability;
+        proficient = stats.skillProficiencies.contains(key);
+        total = stats.skill(key);
+      }
+    case CheckKind.savingThrow:
+      proficient = stats.savingThrowProficiencies.contains(ability);
+      total = stats.save(ability);
+  }
+  final proficiencyBonus = stats.proficiencyBonus;
+  final addsProficiency = proficient && proficiencyBonus != null;
+  final score = stats.score(ability);
+  final other = total == null
+      ? 0
+      : (total -
+              abilityModifier(score) -
+              (addsProficiency ? proficiencyBonus : 0))
+          .clamp(-100, 100);
+  return NarrativeCheckRequest.validate({
+    'check_kind': decision.kind,
+    'ability': ability,
+    'skill_or_save': decision.skill,
+    'ability_score': score,
+    'dc': checkDifficulties[decision.difficulty],
+    'seed': seed,
+    if (addsProficiency) ...{
+      'proficient': true,
+      'proficiency_bonus': proficiencyBonus,
+    },
+    if (other != 0) 'other_modifier': other,
+  }, env);
+}
 
 /// A seed for the check of turn [turnId]: the same for the same turn, so
 /// trying a failed turn again cannot change the dice.

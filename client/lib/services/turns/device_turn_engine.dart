@@ -322,12 +322,13 @@ class DeviceTurnEngine {
   /// [complete] sends the messages and returns the model's whole reply.
   /// The request is small: the scene, the last narration and the action.
   /// The model chooses only the kind of check, the ability and a
-  /// difficulty; the engine sets the target number, takes the character's
-  /// ability score from their stored state (10 when none is recorded) and
-  /// rolls (see [_mechanicalState]). When the character's card has a fifth
-  /// edition sheet (#406), a skill or saving throw it marks proficient adds
-  /// the state's proficiency bonus. The dice depend on [turnId] alone, so a
-  /// turn that is tried again gets the same roll.
+  /// difficulty; the engine sets the target number and the bonus, and
+  /// rolls. The bonus comes from the character's current numbers (see
+  /// [_checkStats] and `checkRequest`, #565): a skill or saving throw adds
+  /// its total from the current card, Expertise and overrides included, a
+  /// skill using its own ability; an ability check adds the ability's
+  /// modifier (from a score of 10 when none is recorded). The dice depend
+  /// on [turnId] alone, so a turn that is tried again gets the same roll.
   ///
   /// A reply that cannot be read asks for no check, and the turn goes on.
   /// A failure of [complete] itself is the caller's to handle.
@@ -352,18 +353,11 @@ class DeviceTurnEngine {
     // A Narrative campaign rolls nothing, and asks nothing.
     if (await isNarrative(campaign.id)) return null;
     OutlinePosition? position;
-    AbilityScores? scores;
-    int? proficiencyBonus;
-    CharacterSheet? sheet;
+    var stats = CheckStats.none;
     try {
       position = outlinePosition(
           await _store.engineState.approvedOutline(campaign.id));
-      final state =
-          await _mechanicalState(campaign.id, campaign.userCharacterId);
-      scores = state.abilityScores;
-      proficiencyBonus = state.proficiencyBonus;
-      sheet = characterSheetOf(
-          await _store.character(campaign.id, campaign.userCharacterId));
+      stats = await _checkStats(campaign.id, campaign.userCharacterId);
     } on EngineValueError {
       // The check is decided without what could not be read.
     } on TypeError {
@@ -404,12 +398,8 @@ class DeviceTurnEngine {
     trace.checkDecisionUnreadable = !reply.readable;
     final decision = reply.decision;
     if (decision == null) return null;
-    final request = checkRequest(decision,
-        scores: scores,
-        seed: checkSeed(turnId),
-        sheet: sheet,
-        proficiencyBonus: proficiencyBonus,
-        env: env);
+    final request =
+        checkRequest(decision, stats: stats, seed: checkSeed(turnId), env: env);
     trace.checkRolled = true;
     return TurnCheck(request, NarrativeCheckEngine(env: env).resolve(request));
   }
@@ -969,6 +959,20 @@ class DeviceTurnEngine {
       }
     }
     return campaignMechanicalState(card: card, story: stored, env: env);
+  }
+
+  /// [characterId]'s numbers for checks in [campaignId] (#565): their
+  /// current mechanical state (see [_mechanicalState]), so the current
+  /// card's scores, proficiency bonus and skill and saving throw totals,
+  /// with the proficiencies its fifth edition sheet marks, if it has one.
+  ///
+  /// The one source of these numbers for a turn's check, and for what the
+  /// turn's prompt says the character can do (#566).
+  Future<CheckStats> _checkStats(String campaignId, String characterId) async {
+    final state = await _mechanicalState(campaignId, characterId);
+    final sheet =
+        characterSheetOf(await _store.character(campaignId, characterId));
+    return CheckStats.of(state, sheet: sheet);
   }
 
   /// The hit points and conditions of [campaignId]'s characters worth

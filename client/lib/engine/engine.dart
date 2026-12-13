@@ -18,6 +18,7 @@ export 'src/campaign_type.dart';
 export 'src/character_sheet.dart';
 export 'src/content_limits.dart';
 export 'src/check_decision.dart';
+export 'src/check_stats.dart';
 export 'src/context.dart';
 export 'src/continuity.dart';
 export 'src/continuity_warnings.dart';
