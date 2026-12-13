@@ -371,10 +371,46 @@ void main() {
 
       final sheet = await sheetOf(0);
 
-      expect(sheet.section('vitals')!.lines.first,
-          'Hit points: $maximum/$maximum');
+      // Only the maximum, as a build stat; no "N/N" (#544).
+      final vitals = sheet.section('vitals')!.lines;
+      expect(vitals.first, 'Hit point maximum: $maximum');
+      expect(vitals.where((line) => line.startsWith('Hit points')), isEmpty);
       expect(sheet.section('conditions'), isNull);
       expect(sheet.note, narrativeSheetNote);
+    });
+
+    test('narrative text card shows only its HP maximum (#544)', () async {
+      await giveSheet(db, 'npc-$_id', null, extra: {
+        'mechanical': {
+          'armor_class': 13,
+          'hit_points_current': 9,
+          'hit_points_maximum': 11,
+          'conditions': ['prone'],
+        },
+      });
+      final row = (await db.get('campaigns', _id))!;
+      await db.put('campaigns', _id, {...row, 'play_style': 'narrative'});
+
+      final sheet = await sheetOf(1);
+
+      final vitals = sheet.section('vitals')!.lines;
+      expect(vitals, containsAll(['Hit point maximum: 11', 'Armor class 13']));
+      expect(vitals.where((line) => line.startsWith('Hit points')), isEmpty);
+      expect(vitals.where((line) => line.contains('9')), isEmpty);
+      expect(sheet.section('conditions'), isNull);
+    });
+
+    test('narrative without a maximum shows no HP line (#544)', () async {
+      await giveSheet(db, 'npc-$_id', null, extra: {
+        'mechanical': {'armor_class': 13, 'hit_points_current': 9},
+      });
+      final row = (await db.get('campaigns', _id))!;
+      await db.put('campaigns', _id, {...row, 'play_style': 'narrative'});
+
+      final sheet = await sheetOf(1);
+
+      final vitals = sheet.section('vitals')!.lines;
+      expect(vitals, ['Armor class 13']);
     });
 
     test('a text card shows its text first, then its card mechanics', () async {
