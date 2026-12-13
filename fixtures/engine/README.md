@@ -58,6 +58,7 @@ The same goes for `schemas.json`: change a model's entry only when the model is 
 ### Changed by hand
 
 - **#432:** `Campaign.primary_npc_id` is optional on the device, because a simple-mode campaign may have no primary NPC. In `models.json`, the case "campaign missing fields" no longer lists a missing `primary_npc_id`. `schemas.json` is unchanged: `_deviceOptional` in the schema test lists the field instead.
+- **#519:** a proposal that fails validation is left out and the turn is kept (ADR-003, amended 2026-12-12). In `turns.json`, the `turns.build` cases "invalid proposal", "proposal with unknown field" and "proposal text with half a surrogate pair" now give the turn with no proposals, where the backend failed with `model_invalid_update`. The `turns.apply` cases "out of range", "unknown field" and "null field" give the turn and campaign with nothing applied, and "first is applied, second is rejected" applies the first proposal alone.
 - **2026-12-11, default model:** in `constants.json`, `default_model` is `anthropic/claude-haiku-5.5`, not the backend's `openai/gpt-4o-mini`. In play-tests gpt-4o-mini narrated in a choose-your-own-adventure style and Haiku did not. A campaign that leaves its model unset now plays on Haiku.
 
 ## Where the port differs
@@ -68,6 +69,6 @@ These are deliberate, and no case here covers them:
 - **Unassigned characters.** Python's `repr` escapes code points that Unicode has not assigned. The port does not, so text holding one can differ where a value is shown with `repr` (emotion names in the prompt).
 - **Very large numbers and deep nesting.** In JSON from a model, a whole number beyond 64 bits is read as a float, and nesting stops at 500 levels. Text holding a whole number beyond 64 bits is an error in a field with no limit, where the backend keeps the number.
 - **A relationship's default value.** The backend holds the whole number 0 until the state is written, and writes `0.0`. The port holds one form and keeps `0`, so the prompt shows it as the backend's does. Both read either form back as `0.0`. The parity test allows this one difference by name.
-- **Numbers that are not finite.** A model's reply can hold `NaN` or `Infinity` in a proposal's data, and both engines keep it. Python writes it to JSON; Dart's `jsonEncode` refuses. Whatever stores a turn must deal with it.
+- **Numbers that are not finite.** A model's reply can hold `NaN` or `Infinity` in a proposal's data. The parser keeps it, as the backend's did, but `buildTurn` leaves out a proposal holding one, because Dart's `jsonEncode` cannot store it (#519). Python wrote it to JSON.
 - **Dates at the ends of the calendar.** A timestamp that leaves years 1 to 9999 when converted to UTC is a validation error. The backend fails with an `OverflowError`.
 - **Web.** A browser cannot tell `1` from `1.0`. The port is for Android and desktop, and its tests run on the Dart VM. There is no web build (ADR-010).

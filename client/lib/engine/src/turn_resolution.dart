@@ -4,6 +4,8 @@
 /// campaign. Storing the result is the caller's work.
 library;
 
+import 'dart:convert';
+
 import 'errors.dart';
 import 'models.dart';
 import 'npc_state.dart';
@@ -21,9 +23,14 @@ const npcStateProposal = 'npc_state';
 /// device (#407); when it is null [raw] is read with
 /// [parseProviderResponse], as the port does.
 ///
-/// Throws a [TurnGenerationError]: `model_invalid_output` when the reply
-/// cannot be read or its narration is not what was shown, and
-/// `model_invalid_update` when a proposal is malformed.
+/// A proposal whose envelope is malformed, such as one with a `reason`
+/// over 1,000 characters, is passed to [onDropped] and left out, and so is
+/// one holding a value that cannot be stored as JSON, such as `1e999`,
+/// which reads as infinity (#519). The turn keeps its narration and its
+/// other proposals: the story the player read stands either way.
+///
+/// Throws a [TurnGenerationError] with the code `model_invalid_output`
+/// when the reply cannot be read or its narration is not what was shown.
 Turn buildTurn({
   required Campaign campaign,
   required String playerInput,
@@ -32,6 +39,7 @@ Turn buildTurn({
   String? turnId,
   EngineEnv env = const EngineEnv(),
   ({String narration, List<Map<String, dynamic>> proposals})? parsed,
+  void Function(Map<String, dynamic> proposal)? onDropped,
 }) {
   final (narration, proposals) = switch (parsed) {
     (:final narration, :final proposals) => (narration, proposals),
@@ -42,14 +50,13 @@ Turn buildTurn({
     // differs from what the player was shown.
     throw const TurnGenerationError(invalidOutputMessage, code: invalidOutput);
   }
-  final List<Map<String, dynamic>> proposed;
-  try {
-    proposed = [
-      for (final proposal in proposals)
-        TurnProposal.schema.validate(proposal, env),
-    ];
-  } on EngineValueError {
-    throw invalidUpdate();
+  final proposed = <Map<String, dynamic>>[];
+  for (final proposal in proposals) {
+    if (_storable(proposal, env) case final valid?) {
+      proposed.add(valid);
+    } else {
+      onDropped?.call(proposal);
+    }
   }
   return Turn.validate({
     'id': turnId ?? env.newId(),
@@ -60,18 +67,35 @@ Turn buildTurn({
   }, env);
 }
 
+/// [proposal] with its envelope checked, or null when it is malformed or
+/// holds a value that cannot be stored as JSON.
+Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
+  try {
+    final valid = TurnProposal.schema.validate(proposal, env);
+    jsonEncode(valid);
+    return valid;
+  } on EngineValueError {
+    return null;
+  } on JsonUnsupportedObjectError {
+    return null;
+  }
+}
+
 /// The NPC state after [turn]'s proposals, and the IDs of the proposals
 /// applied.
 ///
 /// Each applied ID is the proposal's own, so a reader of the turn can match
 /// it to the entry in `proposed_updates`. A proposal of another type is
-/// passed to [onSkipped] and left out. Throws a [TurnGenerationError] with
-/// the code `model_invalid_update` for a change the model may not make.
+/// passed to [onSkipped] and left out. An NPC proposal the engine refuses,
+/// such as one with an unknown field or a score outside -1 to 1, is passed
+/// to [onRejected] and left out whole, and the next one is applied to the
+/// state as it was before it (#519).
 (NpcState state, List<String> applied) applyNpcProposals(
   Turn turn,
   NpcState state, {
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
+  void Function(TurnProposal proposal)? onRejected,
 }) {
   var next = state;
   final applied = <String>[];
@@ -80,19 +104,21 @@ Turn buildTurn({
       onSkipped?.call(proposal);
       continue;
     }
-    final npcProposal = NpcStateUpdateProposal.validate({
-      'id': proposal.id,
-      'updates': proposal.payload,
-      'source': proposal.source,
-      'reason':
-          proposal.reason.isEmpty ? 'accepted turn outcome' : proposal.reason,
-      'status': NpcProposalStatus.approved,
-    }, env);
     try {
+      final npcProposal = NpcStateUpdateProposal.validate({
+        'id': proposal.id,
+        'updates': proposal.payload,
+        'source': proposal.source,
+        'reason':
+            proposal.reason.isEmpty ? 'accepted turn outcome' : proposal.reason,
+        'status': NpcProposalStatus.approved,
+      }, env);
       next = NpcStateEngine(env: env).apply(next, npcProposal);
     } on EngineValueError {
-      // The engine rejects an update the model was not allowed to make.
-      throw invalidUpdate();
+      // An update the model was not allowed to make: dropped whole, never
+      // clamped or fixed.
+      onRejected?.call(proposal);
+      continue;
     }
     applied.add(proposal.id);
   }
@@ -113,7 +139,8 @@ class AppliedTurn {
 ///
 /// A campaign with no primary NPC (#432) has no NPC state to change: every
 /// proposal is passed to [onSkipped], none is applied, and the campaign is
-/// returned unchanged.
+/// returned unchanged. An NPC proposal the engine refuses is passed to
+/// [onRejected] (see [applyNpcProposals]).
 ///
 /// Nothing is changed in place. Store the two results together.
 AppliedTurn applyTurn(
@@ -122,6 +149,7 @@ AppliedTurn applyTurn(
   List<NarrativeCheckRequest> ruleChecks = const [],
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
+  void Function(TurnProposal proposal)? onRejected,
 }) {
   final npcId = campaign.primaryNpcId;
   if (npcId == null) {
@@ -137,6 +165,7 @@ AppliedTurn applyTurn(
               NpcState.validate({'character_id': npcId}, env),
           env: env,
           onSkipped: onSkipped,
+          onRejected: onRejected,
         );
   final results = [
     for (final check in ruleChecks)

@@ -176,6 +176,8 @@ class TurnStreamClient {
           'chunks': trace.events,
           'beat_advanced': trace.beatAdvanced,
           'beat_proposals_rejected': trace.beatProposalsRejected,
+          'proposal_envelopes_rejected': trace.proposalEnvelopesRejected,
+          'npc_proposals_rejected': trace.npcProposalsRejected,
           'facts_recorded': trace.factsRecorded,
           'fact_proposals_rejected': trace.factProposalsRejected,
           'continuity_warnings': trace.continuityWarnings,

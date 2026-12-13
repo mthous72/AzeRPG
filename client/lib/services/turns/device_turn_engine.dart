@@ -413,6 +413,14 @@ class DeviceTurnEngine {
   /// validated and applied, and the new state is saved in the turn's own
   /// transaction.
   ///
+  /// A proposal that fails validation, of any type, is left out and the
+  /// turn is still saved: the story the player read stands either way
+  /// (ADR-003, #519). That covers a proposal whose envelope is malformed or
+  /// holds a number that cannot be stored, such as `1e999` (see
+  /// `buildTurn`), and an NPC proposal the engine refuses, which is dropped
+  /// whole while the others are applied (see `applyNpcProposals`). How many
+  /// were left out is recorded on [trace].
+  ///
   /// [beatId] is the active beat the turn's prompt named
   /// ([DeviceTurnPrompt.beatId]). A proposal to finish it moves the
   /// approved outline on (see `advanceOutline`), saved in the same
@@ -449,8 +457,10 @@ class DeviceTurnEngine {
   /// recorded on [trace] first.
   ///
   /// Throws a [TurnStreamException] and saves nothing when the reply cannot
-  /// be read (`model_invalid_output`), an NPC proposal may not be applied
-  /// (`model_invalid_update`) or the turn is not acceptable ([turnInvalid]).
+  /// be read or its narration is not what was shown (`model_invalid_output`),
+  /// or the turn is not acceptable ([turnInvalid]). That includes a turn
+  /// whose rows hold a value that cannot be stored as JSON, such as an
+  /// infinity from the engine's own sums.
   Future<SavedTurn> save({
     required Campaign campaign,
     required List<Map<String, dynamic>> existing,
@@ -472,6 +482,8 @@ class DeviceTurnEngine {
           requestId: trace.requestId, code: invalidOutput);
     }
     final AppliedTurn applied;
+    var envelopesRejected = 0;
+    var npcRejected = 0;
     try {
       applied = applyTurn(
         buildTurn(
@@ -482,11 +494,13 @@ class DeviceTurnEngine {
           turnId: id,
           env: env,
           parsed: (narration: reply.narration, proposals: reply.proposals),
+          onDropped: (_) => envelopesRejected++,
         ),
         campaign,
         // Seeded, so this is the roll the narration was given.
         ruleChecks: [if (check != null) check.request],
         env: env,
+        onRejected: (_) => npcRejected++,
       );
     } on TurnGenerationError catch (error) {
       throw TurnStreamException(error.message,
@@ -570,12 +584,15 @@ class DeviceTurnEngine {
       if (move.placeId case final id?) placeKey: id,
     };
     try {
-      // A number such as 1e999 reads as infinity, which cannot be stored.
+      // A last-resort guard: proposals that cannot be stored are already
+      // left out in buildTurn (#519), but the rows the engine works out
+      // itself, such as positions, mechanics and the outline, are checked
+      // here so a NaN or infinity fails the turn cleanly instead of in the
+      // middle of the database write.
       jsonEncode([engineTurn, for (final row in engineRows) row.payload]);
     } on JsonUnsupportedObjectError {
-      final error = invalidUpdate();
-      throw TurnStreamException(error.message,
-          requestId: trace.requestId, code: error.code);
+      throw TurnStreamException('This turn could not be played.',
+          requestId: trace.requestId, code: turnInvalid);
     }
     await _store.saveTurn(
       campaignId: campaign.id,
@@ -588,6 +605,8 @@ class DeviceTurnEngine {
     );
     if (opening != null) trace.opening = opening;
     trace.beatAdvanced = advance?.changed ?? false;
+    trace.proposalEnvelopesRejected = envelopesRejected;
+    trace.npcProposalsRejected = npcRejected;
     trace.mechanicalApplied = mechanics?.appliedIds.length ?? 0;
     trace.mechanicalRejected = mechanics?.rejected.length ?? 0;
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;

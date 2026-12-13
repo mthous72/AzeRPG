@@ -606,17 +606,44 @@ void main() {
       expect(normalizeUuid(built.id), built.id);
     });
 
-    test('a change the model may not make fails the turn', () {
+    test('a change the model may not make is dropped and the rest applied', () {
       final built = buildTurn(
           campaign: campaign(),
           playerInput: 'look',
-          raw: '{"narration":"x","proposals":'
-              '[{"type":"npc_state","updates":{"emotions":{"fear":9}}}]}',
+          raw: '{"narration":"x","proposals":['
+              '{"type":"npc_state","updates":{"emotions":{"fear":9}}},'
+              '{"type":"npc_state","updates":{"goals":["Hide"]}}]}',
           shown: 'x');
-      expect(
-          () => applyTurn(built, campaign()),
-          throwsA(isA<TurnGenerationError>()
-              .having((error) => error.code, 'code', 'model_invalid_update')));
+      final rejected = <String>[];
+      final applied = applyTurn(built, campaign(),
+          onRejected: (proposal) => rejected.add(proposal.id));
+
+      // The score outside -1 to 1 is dropped whole, not clamped (#519).
+      final [refused, good] = built.proposedUpdates;
+      expect(rejected, [refused.id]);
+      expect(applied.turn.appliedUpdateIds, [good.id]);
+      final state = applied.campaign.primaryNpcState!;
+      expect(state.goals, ['Hide']);
+      expect(state.emotions, isNot(contains('fear')));
+      expect([for (final update in state.updateHistory) update.id], [good.id]);
+    });
+
+    test('a malformed proposal is dropped and the turn is still built', () {
+      final dropped = <Object?>[];
+      final built = buildTurn(
+          campaign: campaign(),
+          playerInput: 'look',
+          raw: '{"narration":"x","proposals":['
+              '{"type":""},'
+              '{"type":"weather","updates":{"wind":1e999}},'
+              '{"type":"npc_state","updates":{"goals":["Hide"]}}]}',
+          shown: 'x',
+          onDropped: (proposal) => dropped.add(proposal['type']));
+
+      // An empty type fails the envelope, and infinity cannot be stored.
+      expect(dropped, ['', 'weather']);
+      expect(built.narration, 'x');
+      expect(built.proposedUpdates.single.type, 'npc_state');
     });
 
     test('rule checks are rolled and recorded as outcomes', () {

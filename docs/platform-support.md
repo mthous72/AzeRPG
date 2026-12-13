@@ -159,9 +159,12 @@ NPC's state, and the turn, its snapshot, the recap and the new state are saved i
 transaction. The player sees `Applied state updates: N` when N proposals changed the state (in a
 relationship campaign, nothing; see
 [How the relationship is going](#how-the-relationship-is-going)). A
-reply that cannot be read (`model_invalid_output`) or proposes a change the engine refuses
-(`model_invalid_update`) fails the turn and saves nothing. A reply in plain text is still
-accepted as narration with no proposals.
+reply that cannot be read (`model_invalid_output`) fails the turn and saves nothing. A
+proposal the engine refuses is left out and the turn is still saved (#519): an NPC state
+proposal with an unknown field or a score outside -1 to 1 is dropped whole while the others
+are applied, and a proposal whose envelope is malformed or holds a number that cannot be
+stored, such as `1e999`, is dropped. The player is not told; the `turn_stream` event counts
+the drops. A reply in plain text is still accepted as narration with no proposals.
 
 An NPC state proposal's `memory` is added to the primary NPC's memories and kept there. The
 prompt's character layer lists the ones whose visibility is `player` under `NPC memories:`, at
