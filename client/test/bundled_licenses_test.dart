@@ -1,5 +1,6 @@
-// The bundled fonts' licenses and the art credits reach Flutter's license
-// page (#371), so an installed build shows them with networking off.
+// AzeRPG's own license (#662), the bundled fonts' licenses and the art
+// credits reach Flutter's license page (#371), so an installed build shows
+// them with networking off.
 import 'dart:io';
 
 import 'package:azerpg_client/services/bundled_licenses.dart';
@@ -22,6 +23,25 @@ void main() {
       expect(declared, contains(license.asset));
       expect(File(license.asset).existsSync(), isTrue, reason: license.asset);
     }
+  });
+
+  test('AzeRPG\'s own license is listed first (#662)', () {
+    final first = bundledLicenses.first;
+    expect(first.packages, [appLicensePackage]);
+    expect(appLicensePackage, 'AzeRPG');
+    expect(first.asset, 'assets/license/LICENSE.txt');
+    expect(appSourceUrl, 'https://github.com/mthous72/AzeRPG');
+  });
+
+  test('the bundled license is an exact copy of the root LICENSE (#662)', () {
+    // git may check either file out with CRLF line endings on Windows
+    // (core.autocrlf), so compare the text with LF line endings.
+    String normalised(String path) =>
+        File(path).readAsStringSync().replaceAll('\r\n', '\n');
+    final root = normalised('../LICENSE');
+    expect(root, contains('GNU AFFERO GENERAL PUBLIC LICENSE'));
+    expect(normalised('assets/license/LICENSE.txt'), root,
+        reason: 'Copy the root LICENSE to client/assets/license/LICENSE.txt');
   });
 
   test('every bundled font folder has its license registered', () {
@@ -75,6 +95,10 @@ void main() {
       expect(text, isNotEmpty, reason: license.asset);
       if (license.asset.startsWith('assets/fonts/')) {
         expect(text, contains('SIL Open Font License'));
+      }
+      if (license.packages.contains(appLicensePackage)) {
+        expect(text, contains('GNU AFFERO GENERAL PUBLIC LICENSE'));
+        expect(text, contains('<https://www.gnu.org/licenses/>.'));
       }
     }
   });

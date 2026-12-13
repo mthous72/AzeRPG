@@ -3,12 +3,18 @@
 // licence text on its own page.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/bundled_licenses.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'widgets/link_opener.dart';
 import 'widgets/messages.dart';
+
+/// The app's license notice (#662), beside its name and version.
+const appLicenseNotice = 'AzeRPG is free software under the GNU AGPL-3.0. '
+    'Copyright (C) 2026 the AzeRPG authors.';
 
 /// The packages in [entries] with their licences, sorted by name without
 /// case. An entry that names several packages is listed under each, as
@@ -26,17 +32,22 @@ List<(String, List<LicenseEntry>)> licensesByPackage(
   return [for (final name in names) (name, byPackage[name]!)];
 }
 
-/// Credits and licenses (#371): the app, its version, the bundled fonts and
-/// art, and every package whose licence ships with it. Each package opens
-/// its licence text on its own page.
+/// Credits and licenses (#371): the app, its version, its own license
+/// (AGPL-3.0, #662) with a link to its source, the bundled fonts and art,
+/// and every package whose licence ships with it. Each package opens its
+/// licence text on its own page.
 class CreditsPage extends StatefulWidget {
   const CreditsPage(
       {required this.name,
       required this.version,
       required this.legalese,
+      this.openLink = openLinkExternally,
       super.key});
 
   final String name, version, legalese;
+
+  /// Opens the source link. Tests pass a fake.
+  final LinkOpener openLink;
 
   @override
   State<CreditsPage> createState() => _CreditsPageState();
@@ -59,6 +70,17 @@ class _CreditsPageState extends State<CreditsPage> {
     } catch (error) {
       debugPrint('licenses failed to load: $error');
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _openSource() async {
+    if (await widget.openLink(Uri.parse(appSourceUrl))) return;
+    // No browser could take it: the player can still paste it in one.
+    await Clipboard.setData(const ClipboardData(text: appSourceUrl));
+    if (mounted) {
+      context.showMessage(
+          'The link could not be opened. It was copied: paste it in your '
+          'browser.');
     }
   }
 
@@ -86,6 +108,17 @@ class _CreditsPageState extends State<CreditsPage> {
       left: [
         Text(widget.name, style: textTheme.titleLarge),
         Text(widget.version),
+        const SizedBox(height: StorybookSpacing.small),
+        const Text(appLicenseNotice),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const Key('credits-source-link'),
+            onPressed: _openSource,
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('Source code at github.com/mthous72/AzeRPG'),
+          ),
+        ),
         const SizedBox(height: StorybookSpacing.small),
         Text(widget.legalese),
         const SizedBox(height: StorybookSpacing.page),

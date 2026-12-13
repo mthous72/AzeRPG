@@ -7,6 +7,7 @@ import 'package:azerpg_client/screens/credits_page.dart';
 import 'package:azerpg_client/services/bundled_licenses.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -197,6 +198,99 @@ void main() {
               'https://github.com/RitOnchain/awesome-free-ai-apis'),
           findsWidgets);
       expect(find.textContaining('modified copy'), findsOneWidget);
+    });
+
+    testWidgets('the app\'s license notice and source link show (#662)',
+        (tester) async {
+      final opened = <Uri>[];
+      await pumpBook(
+          tester,
+          const Size(1280, 800),
+          CreditsPage(
+              name: 'AzeRPG',
+              version: '1.2.3',
+              legalese: _legalese,
+              openLink: (uri) async {
+                opened.add(uri);
+                return true;
+              }));
+
+      expect(_onPage(_page0, find.text(appLicenseNotice)), findsOneWidget);
+      expect(appLicenseNotice, contains('GNU AGPL-3.0'));
+      expect(
+          appLicenseNotice, contains('Copyright (C) 2026 the AzeRPG authors'));
+      final link =
+          _onPage(_page0, find.byKey(const Key('credits-source-link')));
+      expect(link, findsOneWidget);
+
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse('https://github.com/mthous72/AzeRPG')]);
+    });
+
+    testWidgets('a source link that cannot open is copied instead (#662)',
+        (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpBook(
+          tester,
+          const Size(1280, 800),
+          CreditsPage(
+              name: 'AzeRPG',
+              version: '1.2.3',
+              legalese: _legalese,
+              openLink: (_) async => false));
+
+      await tester.tap(find.byKey(const Key('credits-source-link')));
+      await tester.pumpAndSettle();
+
+      expect(copied, appSourceUrl);
+      expect(find.textContaining('It was copied'), findsOneWidget);
+    });
+
+    testWidgets('the app\'s own license is the first entry, in full (#662)',
+        (tester) async {
+      // The real entry, with its text read here, as the provider catalog
+      // test above does.
+      final license = bundledLicenses.first;
+      final text = File(license.asset).readAsStringSync();
+      LicenseRegistry.addLicense(() async* {
+        yield LicenseEntryWithLineBreaks(license.packages, text);
+      });
+      await pumpBook(tester, const Size(1280, 800), _credits);
+
+      final entry =
+          _onPage(_page0, find.byKey(const Key('credits-package-AzeRPG')));
+      expect(entry, findsOneWidget);
+      // Above the bundled fonts and art.
+      for (final other in ['Spectral', 'AzeRPG artwork']) {
+        expect(
+            tester.getTopLeft(entry).dy,
+            lessThan(tester
+                .getTopLeft(find.byKey(Key('credits-package-$other')))
+                .dy),
+            reason: other);
+      }
+
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(LicenseTextPage), findsOneWidget);
+      expect(find.textContaining('GNU AFFERO GENERAL PUBLIC LICENSE'),
+          findsWidgets);
+      final last = find.textContaining('<https://www.gnu.org/licenses/>.');
+      await tester.scrollUntilVisible(last, 300,
+          maxScrolls: 500, scrollable: _scrollableOf(_page1));
+      await tester.pumpAndSettle();
+      expect(last, findsWidgets);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('phone: a licence text fits one page at large text',
