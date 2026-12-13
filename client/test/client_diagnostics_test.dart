@@ -73,6 +73,12 @@ class _Scripted implements TurnProvider {
   Future<List<String>> loadStatus(String campaignId) async => const [];
 
   @override
+  Future<bool> canUndoLastTurn(String campaignId) async => false;
+
+  @override
+  Future<TurnRecord?> undoLastTurn(String campaignId) async => null;
+
+  @override
   Future<String> loadRecap(String campaignId) async => '';
 }
 

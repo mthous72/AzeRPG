@@ -44,6 +44,10 @@ abstract interface class LocalDatabaseApi {
   /// ([CampaignFactRows], #554). The cached history and pending turn are
   /// deleted, and the player's preferences kept
   /// (`ConversationCache.playKeys`, #555).
+  ///
+  /// With [sequence] 0 and no snapshot there, the state is the campaign's
+  /// [CampaignStartState], when it was saved before the campaign's current
+  /// first turn (#546).
   Future<void> restoreCampaignTo(String campaignId, int sequence);
 
   /// Applies [changes] in one transaction: all of them, or none.
@@ -353,4 +357,41 @@ class SnapshotState {
         'campaign_facts': campaignFacts,
         'locations': locations,
       };
+}
+
+/// A campaign's engine state from before its first turn (#546), saved with
+/// that turn. Undo of the first turn, often the opening scene, restores to
+/// it; without it, a restore to before the first turn would wipe the state
+/// campaign creation set up.
+///
+/// It is a setting, in the shape of a snapshot, not a row of `snapshots`:
+/// every snapshot there belongs to a turn, and campaign exports check that.
+/// So it is not exported, and an imported campaign cannot undo its first
+/// turn, as one first played before #546 cannot. It names the first turn
+/// it was saved before: one saved before another first turn, such as that
+/// of a campaign replaced by an import, is not used.
+abstract final class CampaignStartState {
+  /// The setting's key for [campaignId].
+  static String key(String campaignId) => 'campaign_start_state_$campaignId';
+
+  /// The setting's value: [state], saved before the turn [firstTurnId].
+  static Map<String, dynamic> value({
+    required String firstTurnId,
+    required SnapshotState state,
+  }) =>
+      {
+        'turn_id': firstTurnId,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'state': state.toJson(),
+      };
+
+  /// The stored [value] when it was saved before [firstTurnId], the
+  /// campaign's first turn now; otherwise null. [SnapshotState.of] reads
+  /// its state.
+  static Map<String, dynamic>? matching(Object? value, Object? firstTurnId) =>
+      value is Map<String, dynamic> &&
+              firstTurnId is String &&
+              value['turn_id'] == firstTurnId
+          ? value
+          : null;
 }

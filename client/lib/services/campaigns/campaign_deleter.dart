@@ -4,7 +4,8 @@ import '../settings/director_mode_store.dart';
 import 'default_models_service.dart';
 
 /// Deletes a campaign from this device for good (#413): its row, turns,
-/// snapshots, recap, engine state and the settings kept for it, in one
+/// snapshots, recap, engine state and the settings kept for it, such as its
+/// state from before its first turn (#546), in one
 /// transaction. Its characters stay; other campaigns may use them.
 class CampaignDeleter {
   CampaignDeleter(this._database);
@@ -23,6 +24,7 @@ class CampaignDeleter {
           ...ConversationCache.playKeys(campaignId),
           DirectorModeStore.key(campaignId),
           DefaultModelsService.dismissedKey(campaignId),
+          CampaignStartState.key(campaignId),
         },
       );
 }

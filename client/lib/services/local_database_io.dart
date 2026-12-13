@@ -601,7 +601,9 @@ class LocalDatabase implements LocalDatabaseApi {
           whereArgs: [campaignId, sequence],
           limit: 1);
       final state = SnapshotState.of(kept.isEmpty
-          ? null
+          ? sequence == 0
+              ? await _startState(txn, campaignId)
+              : null
           : jsonDecode(kept.single['payload']! as String)
               as Map<String, dynamic>);
       for (final table in ['turns', 'snapshots']) {
@@ -684,6 +686,26 @@ class LocalDatabase implements LocalDatabaseApi {
         await txn.delete('settings', where: 'key = ?', whereArgs: [key]);
       }
     });
+  }
+
+  /// The campaign's [CampaignStartState], when it was saved before its
+  /// current first turn (#546).
+  static Future<Map<String, dynamic>?> _startState(
+      Transaction txn, String campaignId) async {
+    final setting = await txn.query('settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: [CampaignStartState.key(campaignId)],
+        limit: 1);
+    if (setting.isEmpty) return null;
+    final first = await txn.query('turns',
+        columns: ['id'],
+        where: "campaign_id = ? AND json_extract(payload, '\$.sequence') = 1",
+        whereArgs: [campaignId],
+        limit: 1);
+    return CampaignStartState.matching(
+        jsonDecode(setting.single['value']! as String),
+        first.isEmpty ? null : first.single['id']);
   }
 
   @override
