@@ -16,10 +16,11 @@ import 'widgets/messages.dart';
 ///
 /// With Advanced features on, the player adds a saved NPC or a new one,
 /// edits one, or removes one from the campaign. With them off (#436), the
-/// page lists the other NPCs, edits one, and imports one more with **Add
-/// NPC card**, the import-only character step (#433), up to
-/// [maxCampaignNpcs] NPCs counting the primary NPC. Editing an NPC changes
-/// only this campaign's copy (#515).
+/// page lists the other NPCs, edits or removes one (#551), and imports one
+/// more with **Add NPC card**, the import-only character step (#433), up
+/// to [maxCampaignNpcs] NPCs counting the primary NPC. Editing an NPC
+/// changes only this campaign's copy (#515). The primary NPC is not in the
+/// list, so it cannot be removed.
 class CampaignCastPage extends StatefulWidget {
   const CampaignCastPage(
       {required this.campaignId,
@@ -33,7 +34,7 @@ class CampaignCastPage extends StatefulWidget {
 
   /// Whether the advanced features are shown (#430, ADR-013). The full app
   /// by default. Simple mode passes false: the page lists the NPCs, edits
-  /// them (#515) and adds NPC cards (#436). Passed to each
+  /// (#515) and removes (#551) them, and adds NPC cards (#436). Passed to each
   /// [CharacterSetupPage].
   final bool advancedFeatures;
 
@@ -261,18 +262,17 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
             contentPadding: EdgeInsets.zero,
             title: Text(member.name),
             subtitle: member.status == null ? null : Text(member.status!),
-            // Edit shows in both modes (#515); Remove is an Advanced
-            // feature (#436).
+            // Edit (#515) and Remove (#551) show in both modes, so a
+            // simple-mode player can take back a card added by mistake.
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               IconButton(
                   tooltip: 'Edit ${member.name}',
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: () => _edit(member)),
-              if (advanced)
-                IconButton(
-                    tooltip: 'Remove ${member.name}',
-                    icon: const Icon(Icons.person_remove_outlined),
-                    onPressed: () => _remove(member)),
+              IconButton(
+                  tooltip: 'Remove ${member.name}',
+                  icon: const Icon(Icons.person_remove_outlined),
+                  onPressed: () => _remove(member)),
             ]),
           ),
         const SizedBox(height: StorybookSpacing.medium),
