@@ -74,6 +74,41 @@ void main() {
     ]);
   });
 
+  test('a joined message splits each of its parts on its own (#527)', () {
+    final prompt = TurnPrompt([
+      ChatMessage.joined('system', [
+        '[engine]\nDirect.\n\n[safety]\nNo gore.',
+        '[rules result]\nA success.',
+      ]),
+      ChatMessage.joined('user', [
+        '[campaign]\nAsh Coast\n\n[scene]\nThe quay.',
+        '[Story so far]\nEarlier.\n\n[Recent turns]\nPlayer: look',
+        'Player action: go',
+      ]),
+    ]);
+
+    final last = LastPrompt.of(prompt);
+
+    expect(last.text, prompt.text);
+    List<(String?, String)> layers(int i) => [
+          for (final layer in last.messages[i].layers)
+            (layer.name, layer.content),
+        ];
+    expect(layers(0), [
+      ('engine', 'Direct.'),
+      ('safety', 'No gore.'),
+      ('rules result', 'A success.'),
+    ]);
+    // The action is its own part, not the end of Recent turns.
+    expect(layers(1), [
+      ('campaign', 'Ash Coast'),
+      ('scene', 'The quay.'),
+      ('Story so far', 'Earlier.'),
+      ('Recent turns', 'Player: look'),
+      (null, 'Player action: go'),
+    ]);
+  });
+
   test('tokens, text and a content-free toString', () {
     const prompt = TurnPrompt([
       ChatMessage('system', '[engine]\nDirect SECRET-PLACE.\n\n[rules]\nR.'),

@@ -150,14 +150,16 @@ void main() {
     return jsonDecode(text.substring(text.indexOf('\n[') + 1)) as List;
   }
 
-  /// The history message of the last turn request.
+  /// The earlier turns of the last turn request: the user message from its
+  /// first history heading on (#527).
   String history() {
     final turn = requests.lastWhere((body) => !_isSummary(body));
-    return [
-      for (final message in turn['messages'] as List)
-        (message as Map)['content'] as String,
-    ].firstWhere((text) =>
-        text.startsWith('[Story so far]') || text.startsWith('[Recent turns]'));
+    final user = ((turn['messages'] as List).last as Map)['content'] as String;
+    final at = [
+      user.indexOf('\n\n[Story so far]\n'),
+      user.indexOf('\n\n[Recent turns]\n'),
+    ].where((index) => index >= 0).reduce((a, b) => a < b ? a : b);
+    return user.substring(at + 2);
   }
 
   Future<StoredStorySummary?> stored() =>

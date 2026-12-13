@@ -428,6 +428,10 @@ class FakeCampaignStore implements CampaignStore {
   Future<List<CampaignSummary>> listCampaigns() => throw UnimplementedError();
 
   @override
+  Future<void> renameCampaign(String campaignId, String title) =>
+      throw UnimplementedError();
+
+  @override
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,

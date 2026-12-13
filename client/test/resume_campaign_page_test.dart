@@ -623,7 +623,8 @@ void main() {
       const opens = [
         'Outline of Ash Road',
         'Journal of Ash Road',
-        'Restore snapshot'
+        'Restore snapshot',
+        'Rename Ash Road',
       ];
       for (final tooltip in opens) {
         expect(button(tooltip).onPressed, isNotNull, reason: tooltip);

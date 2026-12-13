@@ -273,6 +273,10 @@ class CampaignCopyStore implements CampaignStore {
   Future<List<CampaignSummary>> listCampaigns() => inner.listCampaigns();
 
   @override
+  Future<void> renameCampaign(String campaignId, String title) =>
+      inner.renameCampaign(campaignId, title);
+
+  @override
   Future<CampaignSummary> createCampaign(
           {required String title,
           required String premise,
