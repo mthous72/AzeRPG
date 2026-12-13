@@ -1,5 +1,7 @@
 # Credits
 
+AzeRPG's own code is licensed under the GNU AGPL v3.0 (see [LICENSE](LICENSE)); this file covers the bundled third-party material and its licenses.
+
 ## Fonts
 
 | Font | Files bundled | Copyright | License | Source | Changes |
