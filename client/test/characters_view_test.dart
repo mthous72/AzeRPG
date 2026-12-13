@@ -202,6 +202,17 @@ void main() {
       expect(rules.calls, 2);
     });
 
+    testWidgets('is started once a load is asked for, even a failed one (#543)',
+        (tester) async {
+      expect(controller.started, isFalse);
+      await _pumpView(tester, controller);
+      await load(tester);
+
+      expect(controller.error, isNotNull);
+      expect(controller.hasLoaded, isFalse);
+      expect(controller.started, isTrue);
+    });
+
     testWidgets('puts an action in the header (#515)', (tester) async {
       await seed(tester);
       await _pumpView(tester, controller,
@@ -304,7 +315,10 @@ void main() {
         });
 
     Future<_HangingProvider> pumpPlay(WidgetTester tester,
-        {required Size size, bool service = true, bool advanced = true}) async {
+        {required Size size,
+        bool service = true,
+        bool advanced = true,
+        CampaignCharactersService Function()? characters}) async {
       await seed(tester);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -319,7 +333,9 @@ void main() {
           places: PlacesService(db),
           journal: JournalService(db),
           characters: service
-              ? CampaignCharactersService(db, rules: () async => loadSrdRules())
+              ? characters?.call() ??
+                  CampaignCharactersService(db,
+                      rules: () async => loadSrdRules())
               : null,
           advancedFeatures: advanced,
         ),
@@ -439,6 +455,88 @@ void main() {
       expect(view, findsOneWidget);
     });
 
+    Future<void> playTurn(WidgetTester tester) async {
+      await tester.enterText(find.byType(TextField), 'open the door');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+    }
+
+    /// Ends the turn and lets the play screen's reload after it finish,
+    /// which saves the history through the cache in real time.
+    Future<void> endTurn(WidgetTester tester, _HangingProvider provider) async {
+      provider.end.complete();
+      await _pumpFrames(tester);
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await _pumpFrames(tester);
+    }
+
+    testWidgets(
+        'a panel opened during a turn reloads when the turn ends before '
+        'its first load does (#543)', (tester) async {
+      late _GatedService service;
+      final provider = await pumpPlay(tester,
+          size: const Size(1280, 800),
+          characters: () => service = _GatedService(db));
+      await playTurn(tester);
+      await tester.tap(open);
+      await _pumpFrames(tester);
+      // The first load has read the characters and waits on its gate.
+      expect(service.calls, 1);
+
+      await tester.runAsync(() => EngineStateStore(db).saveMechanicalState(
+          _id,
+          'npc-$_id',
+          MechanicalState.validate(
+              {'hit_points_current': 3, 'hit_points_maximum': 10})));
+      await endTurn(tester, provider);
+      service.gates[0].complete();
+      await _pumpFrames(tester);
+
+      expect(service.calls, 2);
+      service.gates[1].complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Hit points: 3/10'), findsOneWidget);
+      expect(service.calls, 2);
+    });
+
+    testWidgets('a turn ending retries a failed first load (#543)',
+        (tester) async {
+      late _GatedService service;
+      final provider = await pumpPlay(tester,
+          size: const Size(1280, 800),
+          characters: () => service = _GatedService(db)..fail = true);
+      await tester.tap(open);
+      await tester.pump();
+      service.gates[0].complete();
+      await tester.pumpAndSettle();
+      expect(find.text('The characters could not be read.'), findsOneWidget);
+
+      service.fail = false;
+      await playTurn(tester);
+      await endTurn(tester, provider);
+      expect(service.calls, 2);
+      service.gates[1].complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CharacterSheetCard), findsNWidgets(2));
+      expect(find.byKey(const Key('characters-error')), findsNothing);
+    });
+
+    testWidgets('a turn ending does not load a panel never opened (#543)',
+        (tester) async {
+      late _GatedService service;
+      final provider = await pumpPlay(tester,
+          size: const Size(1280, 800),
+          characters: () => service = _GatedService(db));
+      await playTurn(tester);
+      await endTurn(tester, provider);
+      await tester.pumpAndSettle();
+
+      expect(service.calls, 0);
+      expect(view, findsNothing);
+    });
+
     testWidgets('simple mode shows Characters within a 320x568 window',
         (tester) async {
       const size = Size(320, 568);
@@ -470,6 +568,30 @@ class _HangingProvider extends FakeTurnProvider {
   @override
   Stream<TurnEvent> play(String playerInput, String? turnId) async* {
     await end.future;
+  }
+}
+
+/// Reads the characters, then waits on a gate of its own before returning
+/// them (#543), so a test decides when each load ends. While [fail] is set,
+/// a load throws once its gate opens instead.
+class _GatedService extends CampaignCharactersService {
+  _GatedService(super.db) : super(rules: () async => loadSrdRules());
+
+  /// One gate per load, in order.
+  final gates = <Completer<void>>[];
+  bool fail = false;
+
+  /// How many loads were asked for.
+  int get calls => gates.length;
+
+  @override
+  Future<CampaignCharacters> load(String campaignId) async {
+    final gate = Completer<void>();
+    gates.add(gate);
+    final failing = fail;
+    final loaded = failing ? null : await super.load(campaignId);
+    await gate.future;
+    return loaded ?? (throw StateError('The load failed.'));
   }
 }
 
