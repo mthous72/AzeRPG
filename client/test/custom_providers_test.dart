@@ -475,7 +475,7 @@ void main() {
         httpClient: MockClient.streaming((request, body) async {
           final text = await utf8.decoder.bind(body).join();
           sent.add(_Sent(request.method, request.url, request.headers, text));
-          return _sse('The lantern flickers.');
+          return _sse(storyReply('The lantern flickers.'));
         }),
       );
       addTearDown(services.close);

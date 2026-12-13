@@ -50,6 +50,12 @@ String openRouterUsage(
 /// OpenRouter's end-of-stream marker.
 const openRouterDone = 'data: [DONE]';
 
+/// A story reply with [narration] and no proposals, as the output contract
+/// asks for it. A plain-prose reply would get a follow-up request for its
+/// state updates (#694).
+String storyReply(String narration) =>
+    jsonEncode({'narration': narration, 'proposals': []});
+
 /// One Anthropic Messages API stream event (#508): its `event:` line and
 /// its JSON data, which names the type too.
 String anthropicEvent(String type, [Map<String, Object?> data = const {}]) =>

@@ -72,8 +72,9 @@ void main() {
           bodies.add(jsonDecode(await utf8.decoder.bind(body).join())
               as Map<String, dynamic>);
           return sseResponse([
-            openRouterDelta('Edrin raises '),
-            openRouterDelta('the gate.', finishReason: 'stop'),
+            openRouterDelta('{"narration": "Edrin raises '),
+            openRouterDelta('the gate.", "proposals": []}',
+                finishReason: 'stop'),
             'data: [DONE]',
           ]);
         }),

@@ -292,7 +292,7 @@ void main() {
             as Map<String, dynamic>;
         systemPrompts.add(messageText((sent['messages'] as List).first));
         return sseResponse([
-          openRouterDelta('The gate opens.', finishReason: 'stop'),
+          openRouterDelta(storyReply('The gate opens.'), finishReason: 'stop'),
           openRouterDone,
         ]);
       });

@@ -114,7 +114,8 @@ void main() {
           httpClient: MockClient.streaming((request, body) async {
             requests.add(request);
             bodies.add(await utf8.decoder.bind(body).join());
-            return sseResponse([openRouterDelta('Calm.'), openRouterDone]);
+            return sseResponse(
+                [openRouterDelta(storyReply('Calm.')), openRouterDone]);
           }),
         ),
       );

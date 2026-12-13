@@ -388,8 +388,8 @@ void main() {
       await keys.writeProviderKey('groq', _groqKey);
       sent = [];
       replies = {
-        'api.groq.com': () => _sse('The tide turns.'),
-        'openrouter.ai': () => _sse('The backup speaks.'),
+        'api.groq.com': () => _sse(storyReply('The tide turns.')),
+        'openrouter.ai': () => _sse(storyReply('The backup speaks.')),
       };
       services = AppServices(
         mode: ProviderMode.direct,
@@ -621,7 +621,7 @@ void main() {
       var openRouterCalls = 0;
       replies['openrouter.ai'] = () => openRouterCalls++ == 0
           ? _sse('{"check": null}')
-          : _sse('The backup speaks.');
+          : _sse(storyReply('The backup speaks.'));
       await choose(
           const CampaignModelSettings(provider: 'groq', backup: ModelChoice()));
 

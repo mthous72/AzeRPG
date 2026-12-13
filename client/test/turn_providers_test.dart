@@ -103,7 +103,8 @@ void main() {
           final json = jsonDecode(await utf8.decoder.bind(body).join());
           requested.add((json as Map)['model']);
           return sseResponse([
-            openRouterDelta('The tide turns.', finishReason: 'stop'),
+            openRouterDelta(storyReply('The tide turns.'),
+                finishReason: 'stop'),
             openRouterDone,
           ]);
         }),
