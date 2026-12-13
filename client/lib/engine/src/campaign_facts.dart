@@ -77,6 +77,11 @@ const stickyFactTurns = 3;
 /// The most hidden lore facts a prompt sends (#474).
 const maxHiddenLoreInPrompt = 4;
 
+/// The most player-visible memories of the primary NPC's own state (not
+/// campaign facts) a prompt lists under `NPC memories:` (#518), picked in
+/// the same tiers as [maxFactsInPrompt] (see [npcMemoryLines]).
+const maxNpcMemoriesInPrompt = 8;
+
 /// The longest text an outcome summary quotes from a fact.
 const _summaryLength = 120;
 
@@ -973,26 +978,12 @@ String knownFactsText(
         final byTime = a.$1.changedAt.compareTo(b.$1.changedAt);
         return byTime != 0 ? byTime : a.$1.id.compareTo(b.$1.id);
       });
-    final keep = <String>{};
-    for (final tier in [
-      [
-        for (final (fact, _) in visible.reversed)
-          if (_inPlay(fact, inPlay)) fact,
-      ],
-      [
-        for (final (fact, _) in visible.reversed)
-          if (_inPlay(fact, sticky)) fact,
-      ],
-      [for (final (fact, _) in visible.reversed) fact],
-    ]) {
-      for (final fact in tier) {
-        if (keep.length >= maxFactsInPrompt) break;
-        keep.add(fact.id);
-      }
-    }
+    final keep = _ranked(
+        [for (final (fact, _) in visible) fact], maxFactsInPrompt, _inPlay,
+        inPlay: inPlay, sticky: sticky);
     return [
-      for (final (fact, line) in visible)
-        if (keep.contains(fact.id)) '- $line',
+      for (final (index, (_, line)) in visible.indexed)
+        if (keep.contains(index)) '- $line',
     ];
   }
 
@@ -1027,6 +1018,56 @@ bool _inPlay(CampaignFact fact, NamesInPlay inPlay) {
     final WorldFact worldFact => inPlay.mentionedIn(worldFact.statement),
     _ => false,
   };
+}
+
+/// The indexes of up to [max] of [items], which are oldest first, that a
+/// prompt keeps: those that [refersTo] something [inPlay], then something
+/// [sticky], then any, each tier newest first.
+Set<int> _ranked<T>(
+  List<T> items,
+  int max,
+  bool Function(T item, NamesInPlay names) refersTo, {
+  required NamesInPlay inPlay,
+  required NamesInPlay sticky,
+}) {
+  final keep = <int>{};
+  for (final names in [inPlay, sticky, null]) {
+    for (var index = items.length - 1;
+        index >= 0 && keep.length < max;
+        index--) {
+      if (names == null || refersTo(items[index], names)) keep.add(index);
+    }
+  }
+  return keep;
+}
+
+/// The lines the prompt's `NPC memories:` gives for the primary NPC's own
+/// [memories] (#518), stored oldest first: up to [maxNpcMemoriesInPrompt]
+/// whose visibility is `player`, kept in the same tiers as
+/// [knownFactsText] and listed oldest first. A memory is in play, or
+/// sticky, when its full text names something [inPlay] or [sticky], as a
+/// memory fact's text is matched in [_inPlay]; the primary NPC, who owns
+/// them all, is never a name in play. Each is on one line and cut to
+/// [_promptLength] characters; one with no text left is left out. The
+/// stored memories are not changed.
+List<String> npcMemoryLines(
+  List<Memory> memories, {
+  NamesInPlay inPlay = NamesInPlay.none,
+  NamesInPlay sticky = NamesInPlay.none,
+}) {
+  final visible = [
+    for (final memory in memories)
+      if (memory.visibility == Visibility.player &&
+          _flat(memory.content, _promptLength).isNotEmpty)
+        memory,
+  ];
+  final keep = _ranked(visible, maxNpcMemoriesInPrompt,
+      (memory, names) => names.mentionedIn(memory.content),
+      inPlay: inPlay, sticky: sticky);
+  return [
+    for (final (index, memory) in visible.indexed)
+      if (keep.contains(index)) _flat(memory.content, _promptLength),
+  ];
 }
 
 /// [text] trimmed and cut to [length] characters.

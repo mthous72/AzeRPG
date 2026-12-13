@@ -9,6 +9,7 @@ import 'errors.dart';
 import 'location_proposals.dart';
 import 'models.dart';
 import 'move_proposals.dart';
+import 'names_in_play.dart';
 import 'narration_style.dart';
 import 'outline_progress.dart';
 import 'campaign_type.dart';
@@ -118,11 +119,15 @@ class ContextAssembler {
 
   /// The prompt layers for a turn; the NPC state comes from the campaign.
   /// [primaryNpc] is null for a campaign with no primary NPC (#432).
+  /// [inPlay] and [sticky] pick the NPC's memories the prompt lists (see
+  /// `npcMemoryLines`, #518); with neither, the newest.
   ContextAssembly assemble(
     Campaign campaign,
     Character userCharacter,
     Character? primaryNpc, {
     String sceneContext = '',
+    NamesInPlay inPlay = NamesInPlay.none,
+    NamesInPlay sticky = NamesInPlay.none,
   }) {
     final settings = campaign.promptSettings;
     PromptLayer layer(String name, String content, {bool protected = false}) =>
@@ -139,8 +144,10 @@ class ContextAssembler {
       layer(PromptLayerName.engine, instructions.engine, protected: true),
       layer(PromptLayerName.sx5, instructions.sx5, protected: true),
       layer(PromptLayerName.campaign, campaignText),
-      layer(PromptLayerName.character,
-          _characterLayer(userCharacter, primaryNpc, campaign.primaryNpcState)),
+      layer(
+          PromptLayerName.character,
+          _characterLayer(userCharacter, primaryNpc, campaign.primaryNpcState,
+              inPlay: inPlay, sticky: sticky)),
       layer(PromptLayerName.scene, sceneContext),
       layer(PromptLayerName.rules, instructions.rules, protected: true),
       layer(PromptLayerName.safety, instructions.safety, protected: true),
@@ -148,9 +155,12 @@ class ContextAssembler {
   }
 
   /// The two characters, plus only what the player may know of the NPC's
-  /// state. With no primary NPC, only the user character.
+  /// state. With no primary NPC, only the user character. The NPC's
+  /// memories are capped, ranked and put on one line each by
+  /// `npcMemoryLines` (#518).
   static String _characterLayer(
-      Character userCharacter, Character? primaryNpc, NpcState? state) {
+      Character userCharacter, Character? primaryNpc, NpcState? state,
+      {required NamesInPlay inPlay, required NamesInPlay sticky}) {
     final user = 'User character: ${userCharacter.name}\n'
         '${userCharacter.description}';
     if (primaryNpc == null) return user;
@@ -158,10 +168,9 @@ class ContextAssembler {
         'Primary NPC: ${primaryNpc.name}\n'
         '${primaryNpc.description}';
     if (state == null) return text;
-    final memories = [
-      for (final memory in state.memories)
-        if (memory.visibility == Visibility.player) memory.content,
-    ].join('\n');
+    final memories =
+        npcMemoryLines(state.memories, inPlay: inPlay, sticky: sticky)
+            .join('\n');
     final relationships = [
       for (final item in state.relationshipRecords)
         if (item.visibility == Visibility.player)
@@ -289,6 +298,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// ([narrationStyleContract]): third person, answering the action, with no
 /// closing question or list of choices. It follows the engine's own
 /// instructions. It is the device's own, so it is off unless asked for.
+///
+/// [inPlay] and [sticky], the names in play this turn and on the last
+/// turns (as for `knownFactsText`), pick which of the primary NPC's
+/// memories the character layer lists (see `npcMemoryLines`, #518). With
+/// neither, it lists the newest.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -315,6 +329,8 @@ LoadedCampaignContext loadCampaignContext({
   String contentLimits = '',
   bool relationship = false,
   bool narrationStyle = false,
+  NamesInPlay inPlay = NamesInPlay.none,
+  NamesInPlay sticky = NamesInPlay.none,
   EngineEnv env = const EngineEnv(),
 }) {
   if (user == null || user.role != CharacterRole.user) {
@@ -366,5 +382,6 @@ LoadedCampaignContext loadCampaignContext({
         campaign.promptSettings.contentBoundaries, contentLimits),
   );
   return LoadedCampaignContext(ContextAssembler(instructions, env: env)
-      .assemble(campaign, user, primary, sceneContext: sceneContext));
+      .assemble(campaign, user, primary,
+          sceneContext: sceneContext, inPlay: inPlay, sticky: sticky));
 }
