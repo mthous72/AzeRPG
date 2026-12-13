@@ -13,7 +13,8 @@ void main() {
 
   /// Opens the builder from a first route; [onResult] gets what it pops.
   Future<void> open(
-      WidgetTester tester, void Function(CharacterSheet?) onResult) async {
+      WidgetTester tester, void Function(CharacterSheet?) onResult,
+      {CharacterSheet? initial}) async {
     useTallView(tester);
     await tester.pumpWidget(MaterialApp(
       home: Builder(
@@ -21,7 +22,7 @@ void main() {
           onPressed: () async => onResult(await Navigator.of(context)
               .push<CharacterSheet>(MaterialPageRoute(
                   builder: (_) => CharacterSheetBuilderPage(
-                      rules: rules, seed: () => 406)))),
+                      rules: rules, initial: initial, seed: () => 406)))),
           child: const Text('open'),
         ),
       ),
@@ -92,5 +93,80 @@ void main() {
     expect(find.byKey(const Key('spells-section')), findsOneWidget);
     await tapKey(tester, 'spell-fire-bolt');
     expect(find.textContaining('Cantrips: 2 of 3 left'), findsOneWidget);
+  });
+
+  group('leaving with unsaved changes (#537)', () {
+    const discardTitle = 'Discard unsaved changes?';
+
+    testWidgets('Back after changing the class asks; Keep editing stays',
+        (tester) async {
+      var returned = false;
+      CharacterSheet? result;
+      await open(tester, (sheet) {
+        result = sheet;
+        returned = true;
+      });
+      await pick(tester, 'sheet-class', 'Fighter');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(discardTitle), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(returned, isFalse);
+      expect(find.byType(CharacterSheetBuilderPage), findsOneWidget);
+      expect(
+          tester
+              .widget<DropdownButton<String>>(
+                  find.byKey(const Key('sheet-class')))
+              .value,
+          'fighter');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(returned, isTrue);
+      expect(result, isNull);
+      expect(find.byType(CharacterSheetBuilderPage), findsNothing);
+    });
+
+    testWidgets('Cancel with a change asks too', (tester) async {
+      var returned = false;
+      await open(tester, (_) => returned = true);
+      await pick(tester, 'sheet-class', 'Fighter');
+      await tapKey(tester, 'cancel-sheet');
+      expect(find.text(discardTitle), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(returned, isTrue);
+    });
+
+    testWidgets('an untouched new sheet leaves without asking', (tester) async {
+      var returned = false;
+      await open(tester, (_) => returned = true);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(discardTitle), findsNothing);
+      expect(returned, isTrue);
+    });
+
+    testWidgets('an existing sheet opened and left untouched does not ask',
+        (tester) async {
+      CharacterSheet? built;
+      await open(tester, (sheet) => built = sheet);
+      await buildFighter(tester);
+      await tester.tap(find.byKey(const Key('use-sheet')));
+      await tester.pumpAndSettle();
+      // Use this sheet left a changed sheet without asking.
+      expect(find.text(discardTitle), findsNothing);
+      expect(built, isNotNull);
+
+      var returned = false;
+      await open(tester, (_) => returned = true, initial: built);
+      await tapKey(tester, 'cancel-sheet');
+      expect(find.text(discardTitle), findsNothing);
+      expect(returned, isTrue);
+    });
   });
 }

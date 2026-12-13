@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import '../campaign_prompt_settings.dart';
@@ -8,6 +9,10 @@ import '../campaign_settings_randomizer.dart';
 ///
 /// A blank model field means "use the app's default".
 class CampaignSettingsForm extends ChangeNotifier {
+  CampaignSettingsForm() {
+    _saved = _values;
+  }
+
   final storyTone = TextEditingController();
   final worldRules = TextEditingController();
   final customInstructions = TextEditingController();
@@ -48,6 +53,45 @@ class CampaignSettingsForm extends ChangeNotifier {
 
   /// Whether the last randomize can be undone.
   bool get canUndoRandomize => _beforeRandomize != null;
+
+  /// The fields as last loaded or saved (#537).
+  late List<Object?> _saved;
+
+  /// Every field's value, as typed.
+  List<Object?> get _values => [
+        for (final controller in _controllers) controller.text,
+        for (final notifier in _notifiers) notifier.value,
+      ];
+
+  List<TextEditingController> get _controllers => [
+        storyTone,
+        worldRules,
+        customInstructions,
+        contentBoundaries,
+        model,
+        temperature,
+        maxOutputTokens,
+        ...taskModels.values,
+        backupModel,
+      ];
+
+  List<ValueNotifier<Object?>> get _notifiers =>
+      [provider, ...taskProviders.values, backupProvider, reasoning];
+
+  /// Notifies on every edit to any field (#537).
+  late final Listenable edits =
+      Listenable.merge([this, ..._controllers, ..._notifiers]);
+
+  /// Whether the fields differ from what was last loaded or saved (#537),
+  /// randomized values not yet saved included.
+  bool get isDirty => !listEquals(_values, _saved);
+
+  /// Takes the fields as they are now as saved (#537): after loading the
+  /// stored settings, and after saving them.
+  void markSaved() {
+    _saved = _values;
+    notifyListeners();
+  }
 
   /// Shows [settings] in the fields.
   void fill(CampaignPromptSettings settings) {
@@ -166,17 +210,7 @@ class CampaignSettingsForm extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (final controller in [
-      storyTone,
-      worldRules,
-      customInstructions,
-      contentBoundaries,
-      model,
-      temperature,
-      maxOutputTokens,
-      ...taskModels.values,
-      backupModel,
-    ]) {
+    for (final controller in _controllers) {
       controller.dispose();
     }
     provider.dispose();

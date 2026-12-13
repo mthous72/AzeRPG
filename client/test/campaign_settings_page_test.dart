@@ -346,6 +346,74 @@ void main() {
       expect(find.text('Open'), findsOneWidget);
     });
 
+    group('leaving with unsaved changes (#537)', () {
+      const discardTitle = 'Discard unsaved changes?';
+
+      /// Opens the page over a first route, from settings stored as Grim.
+      Future<void> openStored(WidgetTester tester) async {
+        _useTallView(tester);
+        final repository = MemorySettingsRepository();
+        final defaults = DefaultPromptSettingsStore(repository);
+        await defaults.save(const CampaignPromptSettings(storyTone: 'Grim'));
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => CampaignSettingsPage(defaults: defaults))),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ));
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(_storyTone).controller!.text, 'Grim');
+      }
+
+      testWidgets('Back after an edit asks; Keep editing keeps it',
+          (tester) async {
+        await openStored(tester);
+        await tester.enterText(_storyTone, 'Bright');
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(discardTitle), findsOneWidget);
+        await tester.tap(find.text('Keep editing'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CampaignSettingsPage), findsOneWidget);
+        expect(tester.widget<TextField>(_storyTone).controller!.text, 'Bright');
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text(discardTitle), findsOneWidget);
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CampaignSettingsPage), findsNothing);
+        expect(find.text('Open'), findsOneWidget);
+      });
+
+      testWidgets('loaded settings left untouched leave without asking',
+          (tester) async {
+        await openStored(tester);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(discardTitle), findsNothing);
+        expect(find.byType(CampaignSettingsPage), findsNothing);
+      });
+
+      testWidgets('after Save, Back leaves without asking', (tester) async {
+        await openStored(tester);
+        await tester.enterText(_storyTone, 'Bright');
+        await _tapSave(tester);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(discardTitle), findsNothing);
+        expect(find.byType(CampaignSettingsPage), findsNothing);
+      });
+    });
+
     testWidgets('previews the director context', (tester) async {
       _useTallView(tester);
       await tester

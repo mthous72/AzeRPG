@@ -18,6 +18,7 @@ import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/campaign_type_choice.dart';
 import 'widgets/content_limits_editor.dart';
+import 'widgets/discard_changes_dialog.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/messages.dart';
 
@@ -101,6 +102,27 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   /// With Advanced features off: the NPCs imported, the main NPC first.
   final List<SavedCharacter> _npcs = [];
+
+  /// The text fields, for rebuilding the leave check as they change.
+  late final _typed = Listenable.merge([_title, _premise]);
+
+  /// Whether any choice differs from how the page opened (#537).
+  bool get _isDirty =>
+      _title.text.isNotEmpty ||
+      _premise.text.isNotEmpty ||
+      _characters.isNotEmpty ||
+      _npcs.isNotEmpty ||
+      _campaignType != CampaignType.adventure ||
+      _playStyle != PlayStyle.rules ||
+      _limits != null ||
+      _greeting != null;
+
+  /// Asks before leaving a campaign not yet created (#537); Discard leaves.
+  Future<void> _confirmLeave() async {
+    if (await confirmDiscardChanges(context, 'this new campaign') && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
 
   @override
   void dispose() {
@@ -341,9 +363,20 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     }
   }
 
+  /// Back and Esc ask first while anything is chosen (#537). Creating
+  /// replaces the page, which the PopScope does not stop.
   @override
-  Widget build(BuildContext context) =>
-      widget.advancedFeatures ? _advanced() : _simple();
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _typed,
+        builder: (context, child) => PopScope(
+          canPop: !_isDirty,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _confirmLeave();
+          },
+          child: child!,
+        ),
+        child: widget.advancedFeatures ? _advanced() : _simple(),
+      );
 
   /// With Advanced features off (#432): the player's character on the left
   /// page; the NPCs and Play on the right. On one page the NPCs follow.
