@@ -27,7 +27,9 @@ import 'widgets/messages.dart';
 /// Creates, imports or generates the character for one campaign slot, lets
 /// the player edit it, and returns the saved character when it is attached.
 /// With [initial], a saved character, it edits that one instead: saving
-/// keeps its ID, so it changes the character wherever it is used.
+/// keeps its ID and goes to [campaignStore]. A campaign's editor passes a
+/// `CampaignCopyStore` (#515), so saving changes only that campaign's copy
+/// of the character, never the device's saved character.
 ///
 /// With [advancedFeatures] off, a new character is import-only (#433): the
 /// file picker opens at once, a usable card is shown in a short review with

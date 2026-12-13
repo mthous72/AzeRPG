@@ -73,7 +73,10 @@ The rules content must be redistributable offline, with its license. The researc
   loses nothing.
 - A campaign keeps its own copy of a character's mechanical state from its first change on. Building
   or changing a sheet for a character already hurt in a campaign does not reset that campaign's
-  state.
+  state. Amended by [ADR-016](ADR-016-campaign-character-copies.md) (#515): a sheet change made in a campaign now reaches its next turn. The
+  campaign's state keeps only the story-tracked values (current hit points, conditions, audit
+  history, inventory and resources) from its row; every other value comes from the campaign's
+  card.
 - The data is regenerated with the script when Open5e changes; a difference from 5e-bits stops the
   script until it is checked against the SRD 5.2.1 PDF and listed in `ALLOWED_DIFFERENCES`.
 - Slot spending, combat, feat selection or multiclassing would need a device-only state for them, or

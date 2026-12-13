@@ -163,3 +163,43 @@ class MechanicalStateEngine {
     });
   }
 }
+
+/// The keys of a character's mechanical state the story keeps (#515): the
+/// engine changes hit points and conditions and records them, and inventory
+/// and resources are kept as the story left them.
+const storyTrackedMechanicalKeys = {
+  'hit_points_current',
+  'conditions',
+  'audit_history',
+  'inventory',
+  'resources'
+};
+
+/// A character's state in a campaign (#515): [card] (the campaign card's
+/// `mechanical`) with the [storyTrackedMechanicalKeys] the [story] row has.
+/// Current hit points are lowered to the maximum when above it. With no
+/// [story] it is [card]; with no [card] it is [story]; with neither, empty.
+///
+/// So a sheet edit (a new maximum, armor class, ability score, level or
+/// proficiency) reaches the next turn, and what the story did to the
+/// character is kept.
+MechanicalState campaignMechanicalState(
+    {MechanicalState? card,
+    MechanicalState? story,
+    EngineEnv env = const EngineEnv()}) {
+  if (story == null) {
+    return card ?? MechanicalState.validate(const <String, dynamic>{}, env);
+  }
+  if (card == null) return story;
+  final json = <String, dynamic>{
+    ...card.json,
+    for (final key in storyTrackedMechanicalKeys)
+      if (story.json.containsKey(key)) key: story.json[key]
+  };
+  final current = json['hit_points_current'];
+  final maximum = json['hit_points_maximum'];
+  if (current is int && maximum is int && current > maximum) {
+    json['hit_points_current'] = maximum;
+  }
+  return MechanicalState.validate(json, env);
+}

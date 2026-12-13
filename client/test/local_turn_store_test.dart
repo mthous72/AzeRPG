@@ -100,9 +100,9 @@ void main() {
     await database.put('characters', 'u', {'id': 'u', 'name': 'Mara'});
 
     expect((await store.campaign('c'))?['title'], 'Ash Coast');
-    expect((await store.character('u'))?['name'], 'Mara');
-    expect(await store.character('missing'), isNull);
-    expect(await store.character(null), isNull);
+    expect((await store.character('c', 'u'))?['name'], 'Mara');
+    expect(await store.character('c', 'missing'), isNull);
+    expect(await store.character('c', null), isNull);
     expect(database.lists, 0);
   });
 

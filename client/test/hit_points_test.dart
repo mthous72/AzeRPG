@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -271,6 +272,76 @@ void main() {
     });
   });
 
+  group('campaign state (#515)', () {
+    MechanicalState sheet({int current = 12, int maximum = 12}) =>
+        MechanicalState.validate({
+          'hit_points_current': current,
+          'hit_points_maximum': maximum,
+          'armor_class': 15,
+          'level': 4,
+          'proficiency_bonus': 3,
+          'ability_scores': {
+            'strength': 10,
+            'dexterity': 16,
+            'constitution': 12,
+            'intelligence': 10,
+            'wisdom': 10,
+            'charisma': 10,
+          },
+          'inventory': ['rope'],
+          'resources': {'slots': 3},
+        });
+
+    MechanicalState story() => const MechanicalStateEngine().addCondition(
+        MechanicalState.validate({
+          'hit_points_current': 7,
+          'hit_points_maximum': 12,
+          'armor_class': 12,
+          'level': 3,
+          'proficiency_bonus': 2,
+          'inventory': ['torch'],
+          'resources': {'slots': 1},
+        }),
+        'poisoned',
+        source: 'test',
+        reason: 'A dart.');
+
+    test('without a story it is the card; without a card, the story', () {
+      expect(campaignMechanicalState(card: sheet()).json, sheet().json);
+      final stored = story();
+      expect(campaignMechanicalState(story: stored).json, stored.json);
+      expect(campaignMechanicalState().json,
+          MechanicalState.validate(const <String, dynamic>{}).json);
+    });
+
+    test('the story keeps HP, conditions, audit, inventory and resources', () {
+      final state = campaignMechanicalState(card: sheet(), story: story());
+      expect(state.hitPointsCurrent, 7);
+      expect(state.conditions, ['poisoned']);
+      expect(state.auditHistory, hasLength(1));
+      expect(state.inventory, ['torch']);
+      expect(state.resources, {'slots': 1});
+    });
+
+    test('the card gives the sheet values', () {
+      final state =
+          campaignMechanicalState(card: sheet(maximum: 18), story: story());
+      expect(state.hitPointsMaximum, 18);
+      expect(state.armorClass, 15);
+      expect(state.level, 4);
+      expect(state.proficiencyBonus, 3);
+      expect(state.abilityScores!.dexterity, 16);
+    });
+
+    test('current HP above a lowered maximum is clamped and validates', () {
+      final state = campaignMechanicalState(
+          card: sheet(current: 5, maximum: 5), story: story());
+      expect(state.hitPointsCurrent, 5);
+      expect(state.hitPointsMaximum, 5);
+      expect(MechanicalState.validate(state.json).hitPointsCurrent, 5);
+    });
+  });
+
   group('a direct turn', () {
     late MemoryDatabase database;
     late LocalTurnStore store;
@@ -513,6 +584,77 @@ void main() {
           4);
       expect(await provider.loadStatus(campaignId),
           ['Ari: 4/12 hit points · prone']);
+    });
+
+    group('an edited campaign copy (#515)', () {
+      Future<void> edit(Map<String, dynamic> mechanical) async {
+        final cards = CampaignCards(database);
+        final card = await cards.editable(campaignId, userId);
+        await cards.save(
+            campaignId,
+            userId,
+            {
+              ...card,
+              'mechanical': {...card['mechanical'] as Map, ...mechanical},
+            },
+            expectedRole: 'user');
+      }
+
+      DirectTurnProvider hurting(String second) => direct([
+            reply('Ouch.', [
+              change('player', 'damage', amount: 5),
+              change('player', 'condition_added', condition: 'poisoned'),
+            ]),
+            second,
+          ]);
+
+      test(
+          'a new maximum and level reach the next turn, HP and conditions kept',
+          () async {
+        final library = jsonEncode(await database.get('characters', userId));
+        final provider = hurting(reply('You rest.'));
+        await play(provider, 'charge');
+
+        await edit({'hit_points_maximum': 18, 'level': 4});
+        await play(provider, 'rest', turnId: 't2');
+
+        expect(system(1), contains('7 of 18 hit points'));
+        expect(system(1), contains('poisoned'));
+        final ari = (await state.mechanicalState(campaignId, userId))!;
+        expect(ari.hitPointsCurrent, 7);
+        expect(ari.conditions, ['poisoned']);
+        expect(jsonEncode(await database.get('characters', userId)), library);
+      });
+
+      test('a lower maximum clamps current hit points', () async {
+        final library = jsonEncode(await database.get('characters', userId));
+        final provider = hurting(reply('You rest.'));
+        await play(provider, 'charge');
+
+        await edit({'hit_points_maximum': 5});
+        await play(provider, 'rest', turnId: 't2');
+
+        expect(system(1), contains('5 of 5 hit points'));
+        expect(jsonEncode(await database.get('characters', userId)), library);
+      });
+
+      test('a restore after the edit puts HP back and keeps the maximum',
+          () async {
+        final library = jsonEncode(await database.get('characters', userId));
+        final provider = hurting(
+            reply('Ouch again.', [change('player', 'damage', amount: 2)]));
+        await play(provider, 'charge');
+        await edit({'hit_points_maximum': 18, 'level': 4});
+        await play(provider, 'again', turnId: 't2');
+        expect(await provider.loadStatus(campaignId),
+            contains('Ari: 5/18 hit points · poisoned'));
+
+        await database.restoreCampaignTo(campaignId, 1);
+
+        expect(await provider.loadStatus(campaignId),
+            contains('Ari: 7/18 hit points · poisoned'));
+        expect(jsonEncode(await database.get('characters', userId)), library);
+      });
     });
 
     test('the status shows only what matters', () async {

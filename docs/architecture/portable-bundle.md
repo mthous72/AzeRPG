@@ -18,7 +18,7 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   "content": {
     "campaigns": [
       {
-        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "additional_npc_ids": [ "..." ], "play_style": "rules", "campaign_type": "adventure", "content_limits": { "romance": true, "explicitness": "fade_to_black", "avoided_themes": [ "..." ], "handling": "steer" }, "prompt_settings": { } },
+        "campaign": { "id": "...", "title": "...", "user_character_id": "...", "primary_npc_id": "...", "additional_npc_ids": [ "..." ], "character_copies": { "<character id>": { "id": "<character id>", "name": "...", "role": "npc" } }, "play_style": "rules", "campaign_type": "adventure", "content_limits": { "romance": true, "explicitness": "fade_to_black", "avoided_themes": [ "..." ], "handling": "steer" }, "prompt_settings": { } },
         "characters": [ { "id": "...", "name": "...", "role": "user", "provenance": { }, "extensions": { } } ],
         "turns": [ { "id": "...", "campaign_id": "...", "sequence": 1, "player_input": "...", "narration": "...", "recap": "..." } ],
         "snapshots": [ { "id": "...", "campaign_id": "...", "sequence": 1, "created_at": "...", "state": { } } ],
@@ -99,7 +99,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 8. A file from a newer version is refused with a
+`format_version` is the bundle format, currently 9. A file from a newer version is refused with a
 request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
@@ -113,6 +113,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 6 | Adds `story_summaries` to each campaign's `engine_state`: its story summary, if any. |
 | 7 | Adds pin state to campaign fact rows: `pinned` and `pinned_at`, `player_unpinned` (#487). |
 | 8 | Adds `lore` to world fact rows copied from a lorebook entry: `source`, `entry`, `keys`, `character_id` (#474). |
+| 9 | Adds each campaign's own copies of its characters, `character_copies` on the campaign row (#515). |
 
 A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
 places copied from them into a campaign travel in its `engine_state.locations`, so no format
@@ -122,6 +123,17 @@ them do need format 8, because a build that writes format 7 would import a fact 
 added. A fact row's `lore` must be readable (`CampaignFact.read`), or the file is refused with
 `has campaign facts that cannot be read.` A new copy gives `lore.character_id` the copied
 character's new ID with the other IDs.
+
+A campaign's own copies of its characters (#515, ADR-016) travel on its campaign row, under
+`character_copies`: `{<character id>: <card>}`, made when a character is edited in that campaign.
+Only the copies of the characters the bundle carries are exported (a removed other NPC's copy
+stays on the device), and a campaign with none has no `character_copies` key. A format 8 or older
+file imports with no copies, and a build that writes format 8 refuses a format 9 file, so copies
+are never kept under the wrong IDs. Each copy must name one of the campaign's characters (its
+player character, primary NPC or a listed other NPC), with that character's ID as its `id` and the
+same role, or the file is refused with `has character copies that cannot be read.` An import that
+gives a character a new ID (a new copy, or a character that differs from the device's) renames its
+copy too, key and `id`. A merge keeps the device's campaign row, and so its copies.
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a

@@ -1,4 +1,5 @@
 import '../../engine/engine.dart' show Campaign, EngineEnv;
+import '../campaigns/campaign_cards.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
@@ -44,10 +45,11 @@ class LocalTurnStore {
           {EngineEnv env = const EngineEnv()}) =>
       loadEngineCampaign(_database, campaignId, env: env);
 
-  /// The character with [id], or null when there is none or [id] is not
-  /// an ID.
-  Future<Map<String, dynamic>?> character(Object? id) async =>
-      id is String ? _database.get('characters', id) : null;
+  /// The card [campaignId] plays the character [id] with (see
+  /// [CampaignCards]): the campaign's own copy when it has one (#515), else
+  /// the saved character. Null when there is none or [id] is not an ID.
+  Future<Map<String, dynamic>?> character(String campaignId, Object? id) =>
+      CampaignCards(_database).card(campaignId, id);
 
   /// The narration of the turn in [existing] already saved as [turnId], as
   /// the event to replay, or null when there is none. A retry of a turn

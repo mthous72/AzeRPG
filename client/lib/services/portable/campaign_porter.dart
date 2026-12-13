@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../campaign_prompt_settings.dart';
+import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../custom_providers.dart';
 import '../engine_campaign.dart';
 import '../ids.dart';
@@ -139,15 +140,25 @@ class CampaignPorter {
               characterId != stored['user_character_id'])
             characterId,
       ];
-      final campaign = stored.containsKey(additionalNpcIdsKey)
-          ? {...stored, additionalNpcIdsKey: others}
-          : stored;
       final characterIds = {
-        campaign['user_character_id'],
+        stored['user_character_id'],
         // A simple-mode campaign may have no primary NPC (#432).
-        if (campaign['primary_npc_id'] case final primary?) primary,
+        if (stored['primary_npc_id'] case final primary?) primary,
         ...others,
       };
+      // Only the copies of the characters exported (#515): a removed other
+      // NPC's copy stays on this device.
+      final copies = {
+        if (stored[characterCopiesKey] case final Map saved)
+          for (final MapEntry(:key, :value) in saved.entries)
+            if (characterIds.contains(key) && value is Map) key: value
+      };
+      final campaign = {
+        ...stored,
+        if (stored.containsKey(additionalNpcIdsKey))
+          additionalNpcIdsKey: others,
+        if (copies.isNotEmpty) characterCopiesKey: copies
+      }..removeWhere((key, _) => key == characterCopiesKey && copies.isEmpty);
       final snapshots = await _database.listCampaignItems('snapshots', id);
       final recaps = await _database.listCampaignItems('recaps', id);
       bundled.add(BundledCampaign(
@@ -331,6 +342,17 @@ class CampaignPorter {
               for (final id in others) characterIds[id] ?? id,
             ],
           if (copy) 'title': '${source.title} (imported)',
+          // The campaign's own copies of its characters (#515), under the
+          // IDs its characters are imported with.
+          if (source.campaign[characterCopiesKey] case final Map copies)
+            characterCopiesKey: {
+              for (final MapEntry(:key, :value) in copies.entries)
+                if (value is Map)
+                  characterIds[key] ?? key: {
+                    ...Map<String, dynamic>.from(value),
+                    'id': characterIds[key] ?? key
+                  }
+            },
         };
         rows.add((table: 'campaigns', id: campaignId, payload: campaign));
         if (choice == ImportChoice.replace) cleared.add(campaignId);

@@ -219,6 +219,67 @@ void main() {
       expect(find.text('Edit'), findsNWidgets(3));
     });
 
+    testWidgets('takes a title (#515)', (tester) async {
+      await seed(tester);
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: Scaffold(
+          body: CharactersView(
+              title: 'Edit characters', controller: controller, onClose: () {}),
+        ),
+      ));
+      await load(tester);
+
+      expect(find.text('Edit characters'), findsOneWidget);
+      expect(find.text('Characters'), findsNothing);
+    });
+
+    Widget? edit(PlayCharacter character) => TextButton(
+        key: Key('edit-${character.id}'),
+        onPressed: () {},
+        child: const Text('Edit'));
+
+    testWidgets('showCharacters passes the action on (#515)', (tester) async {
+      await seed(tester);
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => unawaited(
+                  showCharacters(context, controller, actionFor: edit)),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await load(tester);
+
+      expect(find.byKey(const Key('edit-bram')), findsOneWidget);
+      expect(find.text('Edit'), findsNWidgets(3));
+    });
+
+    testWidgets('CharactersPanel passes the action on (#515)', (tester) async {
+      await seed(tester);
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: storybookTheme(),
+        home: Scaffold(
+          body: Row(children: [
+            CharactersPanel(
+                controller: controller, onClose: () {}, actionFor: edit),
+          ]),
+        ),
+      ));
+      await load(tester);
+
+      expect(find.byKey(const Key('edit-user-c')), findsOneWidget);
+      expect(find.text('Edit'), findsNWidgets(3));
+    });
+
     testWidgets('fits 320x568 at system text size 2.0', (tester) async {
       await seed(tester);
       await _pumpView(tester, controller,

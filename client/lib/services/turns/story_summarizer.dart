@@ -149,7 +149,8 @@ class StorySummarizer {
       }
       final last = batch.last;
       final throughSequence = sequences[last.id]!;
-      final player = await _store.character(campaign.userCharacterId);
+      final player =
+          await _store.character(campaign.id, campaign.userCharacterId);
       final playerName = switch (player?['name']) {
         final String name when name.trim().isNotEmpty => name,
         _ => 'the player character',

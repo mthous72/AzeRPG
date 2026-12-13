@@ -26,6 +26,7 @@ import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'campaign_characters_page.dart';
 import 'conversation_page.dart';
 import 'journal_page.dart';
 import 'outline_review_page.dart';
@@ -88,10 +89,11 @@ class ResumeCampaignPage extends StatefulWidget {
   final PlacesService? places;
 
   /// Passed to the conversation, which opens the campaign's other NPCs.
+  /// With [characters], each campaign also has Edit characters (#515).
   final CampaignCastService? cast;
 
   /// Passed to the play screen, which shows the campaign's characters'
-  /// sheets (#514).
+  /// sheets (#514). With [cast], each campaign has Edit characters (#515).
   final CampaignCharactersService? characters;
 
   /// Passed to the play screen, where the campaign's play style changes.
@@ -133,7 +135,8 @@ class ResumeCampaignPage extends StatefulWidget {
   /// Whether the advanced features are shown (#430, ADR-013). The full app
   /// by default. Simple mode passes false, which titles the page Continue
   /// and hides Import, Export all, and each campaign's Export, Outline,
-  /// Journal and Restore snapshot, keeping tap to play and Delete (#435).
+  /// Journal and Restore snapshot, keeping tap to play, Edit characters
+  /// (#515) and Delete (#435).
   /// Passed to the play screen.
   final bool advancedFeatures;
 
@@ -425,6 +428,24 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                           builder: (_) => SnapshotRestorePage(
                               campaignId: campaign.id,
                               campaignStore: widget.campaignStore)))),
+            // In both modes (#515): it opens the campaign's characters
+            // without starting play.
+            if ((widget.characters, widget.cast)
+                case (final characters?, final cast?))
+              IconButton(
+                  key: Key('edit-characters-${campaign.id}'),
+                  tooltip: 'Edit characters of ${campaign.title}',
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  onPressed: idle
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => CampaignCharactersPage(
+                                  campaignId: campaign.id,
+                                  title: campaign.title,
+                                  characters: characters,
+                                  cast: cast,
+                                  advancedFeatures: widget.advancedFeatures)))
+                      : null),
             if (widget.deleter != null)
               IconButton(
                   tooltip: 'Delete ${campaign.title}',

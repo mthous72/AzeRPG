@@ -8,7 +8,12 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:azerpg_client/screens/campaign_characters_page.dart';
+import 'package:azerpg_client/screens/character_setup_page.dart';
+import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
+import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
@@ -442,6 +447,7 @@ void main() {
     Future<void> open(WidgetTester tester,
         {bool deleter = true,
         bool porter = true,
+        bool editing = false,
         LocalCacheStore? cache,
         SaveBundle? saveBundle}) async {
       await tester.pumpWidget(MaterialApp(
@@ -452,6 +458,8 @@ void main() {
             cache: cache ?? SecureStorageCacheStore(MemoryStorage()),
             porter: porter ? CampaignPorter(device) : null,
             deleter: deleter ? CampaignDeleter(device) : null,
+            cast: editing ? _castOn(device) : null,
+            characters: editing ? CampaignCharactersService(device) : null,
             saveBundle: saveBundle,
           )));
       await tester.pumpAndSettle();
@@ -565,6 +573,29 @@ void main() {
       expect(deleteButton().onPressed, isNotNull);
     });
 
+    testWidgets('Edit characters is disabled while working (#515)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await seed(tester);
+      final saving = Completer<bool>();
+      await open(tester,
+          editing: true, saveBundle: (name, bytes) => saving.future);
+      IconButton editButton() => tester
+          .widget<IconButton>(find.byKey(const Key('edit-characters-c1')));
+      expect(editButton().onPressed, isNotNull);
+
+      await tester.tap(find.byTooltip('Export all campaigns'));
+      await tester.pump();
+      await tester.pump();
+      expect(editButton().onPressed, isNull);
+
+      saving.complete(true);
+      await tester.pumpAndSettle();
+      expect(editButton().onPressed, isNotNull);
+    });
+
     testWidgets('the cached list forgets the campaign', (tester) async {
       await seed(tester);
       final storage = MemoryStorage();
@@ -603,6 +634,8 @@ void main() {
             outlines:
                 OutlineService(database: device, mode: ProviderMode.offline),
             journal: JournalService(device),
+            cast: _castOn(device),
+            characters: CampaignCharactersService(device),
             advancedFeatures: false,
           )));
       await tester.pumpAndSettle();
@@ -619,12 +652,15 @@ void main() {
       expect(find.byTooltip('Export all campaigns'), findsNothing);
     });
 
-    testWidgets('each campaign has Delete only', (tester) async {
+    testWidgets('each campaign has Edit characters and Delete', (tester) async {
       await seed(tester);
       await open(tester);
 
       expect(find.text('Marsh Lights'), findsOneWidget);
       expect(find.byTooltip('Delete Marsh Lights'), findsOneWidget);
+      // In simple mode too (#515).
+      expect(find.byTooltip('Edit characters of Marsh Lights'), findsOneWidget);
+      expect(find.byKey(const Key('edit-characters-c1')), findsOneWidget);
       for (final hidden in [
         'Export Marsh Lights',
         'Outline of Marsh Lights',
@@ -659,6 +695,63 @@ void main() {
       expect(find.text('Ash Road'), findsOneWidget);
       expect(find.text('Deleted "Marsh Lights".'), findsOneWidget);
       expect(device.tables['campaigns']!.containsKey('c1'), isFalse);
+    });
+
+    testWidgets(
+        'Edit characters edits a campaign copy without starting play (#515)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await seed(tester);
+      await tester.runAsync(() async {
+        await device.put('characters', 'bram', {
+          'id': 'bram',
+          'name': 'Bram',
+          'role': 'npc',
+          'description': 'A fisher.',
+        });
+        final row = (await device.get('campaigns', 'c1'))!;
+        await device.put('campaigns', 'c1', {
+          ...row,
+          'additional_npc_ids': ['bram'],
+        });
+      });
+      final library = jsonEncode(device.tables['characters']);
+      await open(tester);
+
+      await tester.tap(find.byKey(const Key('edit-characters-c1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('campaign-characters-page')), findsOneWidget);
+      expect(find.text('Edit characters'), findsOneWidget);
+      expect(find.text('Mara'), findsOneWidget);
+      expect(find.text('Oren'), findsOneWidget);
+      expect(find.text('Bram'), findsOneWidget);
+      expect(find.byType(ConversationPage), findsNothing);
+
+      await tester.tap(find.byKey(const Key('edit-character-c1-npc')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CharacterSetupPage), findsOneWidget);
+      final description = find.widgetWithText(TextFormField, 'Description');
+      await tester.ensureVisible(description);
+      await tester.enterText(description, 'Oren keeps the lights.');
+      await tester.pump();
+      await tester.ensureVisible(find.text('Save character'));
+      await tester.tap(find.text('Save character'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CharacterSetupPage), findsNothing);
+      expect(find.text('Oren keeps the lights.'), findsOneWidget);
+      final campaign = device.tables['campaigns']!['c1']!;
+      expect((campaign[characterCopiesKey] as Map)['c1-npc']['description'],
+          'Oren keeps the lights.');
+      expect(jsonEncode(device.tables['characters']), library);
+
+      await tester.tap(find.byKey(const Key('close-characters')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignCharactersPage), findsNothing);
+      expect(find.text('Marsh Lights'), findsOneWidget);
+      expect(find.byType(ConversationPage), findsNothing);
     });
 
     testWidgets('tapping a campaign plays it', (tester) async {
@@ -708,6 +801,14 @@ void main() {
 }
 
 const _intro = 'Choose a campaign to continue where you left off.';
+
+/// The campaign NPCs service as the app builds it, on [database].
+CampaignCastService _castOn(MemoryDatabase database) =>
+    CampaignCastService(database,
+        characters: LocalCampaignStore(
+          campaigns: LocalCampaignRepository(database),
+          characters: LocalCharacterRepository(database),
+        ));
 
 /// Lists the campaigns in [database], as the local store does.
 class _DeviceCampaigns extends FakeCampaignStore {
