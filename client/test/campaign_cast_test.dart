@@ -723,6 +723,46 @@ void main() {
       expect((await database.get('characters', copied))!['name'], 'Bram');
     });
 
+    test('an NPC added on the other device joins the next prompt after a merge',
+        () async {
+      // Device A plays turn 1, which device B copies; A then adds Bram and
+      // plays turn 2, and B merges A's file (#553).
+      final a = await seeded();
+      final b = MemoryDatabase();
+      final aRequests = <Map<String, dynamic>>[];
+      final aTurns =
+          directTurns(a, aRequests, [reply('You wait.'), reply('Bram nods.')]);
+      Future<void> turn(TurnProvider provider, String id, String input) async {
+        await for (final _ in provider.stream(TurnTrace('r'),
+            campaignId: campaignId, playerInput: input, turnId: id)) {}
+      }
+
+      Future<void> copyAToB() async {
+        final porter = CampaignPorter(b);
+        await porter.apply(await porter.plan(CampaignBundle.decode(
+            await CampaignPorter(a).export([campaignId]))));
+      }
+
+      await turn(aTurns, 't1', 'wait');
+      await copyAToB();
+      expect(await b.listCampaignItems('turns', campaignId), hasLength(1));
+      await a.put('characters', 'bram', npc('bram', 'Bram'));
+      await service(a).add(campaignId, 'bram');
+      await turn(aTurns, 't2', 'greet Bram');
+
+      final porter = CampaignPorter(b);
+      final plan = await porter.plan(
+          CampaignBundle.decode(await CampaignPorter(a).export([campaignId])));
+      expect(plan.conflicts.single.suggested, ImportChoice.merge);
+      await porter.apply(plan);
+
+      expect(additionalNpcIds(await b.get('campaigns', campaignId)), ['bram']);
+      final bRequests = <Map<String, dynamic>>[];
+      await turn(
+          directTurns(b, bRequests, [reply('Bram waves.')]), 't3', 'wave');
+      expect(promptOf(bRequests), contains('- Bram: A fisher.'));
+    });
+
     test('a bundle that lists an NPC it does not include is refused', () async {
       final database = await seeded(others: [npc('bram', 'Bram')]);
       final bundle = await CampaignPorter(database).bundle([campaignId]);

@@ -1288,6 +1288,100 @@ void main() {
     });
   });
 
+  group('a merge of the campaign row (#553)', () {
+    /// Sets c1's other NPCs on [db] to [ids], saving each as an NPC.
+    Future<void> giveNpcs(LocalDatabaseApi db, List<String> ids) async {
+      for (final id in ids) {
+        await db.put('characters', id, character(id, 'npc', 'Npc $id'));
+      }
+      final row = (await db.get('campaigns', 'c1'))!;
+      await db.put('campaigns', 'c1', {...row, 'additional_npc_ids': ids});
+    }
+
+    Future<Map<String, dynamic>> mergeIntoDesktop() async {
+      await importTo(desktop, await exportPhone(),
+          choices: {'c1': ImportChoice.merge});
+      return desktop.tables['campaigns']!['c1']!;
+    }
+
+    setUp(() => seedCampaign(desktop, 'c1', turns: 1));
+
+    test('lists an NPC added on the other device, with its character',
+        () async {
+      await giveNpcs(phone, ['zed']);
+
+      final campaign = await mergeIntoDesktop();
+
+      expect(campaign['additional_npc_ids'], ['zed']);
+      expect(desktop.tables['characters']!['zed']!['name'], 'Npc zed');
+    });
+
+    test("keeps an NPC only the device lists, after the file's", () async {
+      await giveNpcs(phone, ['zed', 'both']);
+      await giveNpcs(desktop, ['desk', 'both']);
+
+      final campaign = await mergeIntoDesktop();
+
+      expect(campaign['additional_npc_ids'], ['zed', 'both', 'desk']);
+    });
+
+    test("over the NPC limit, the file's NPCs come first", () async {
+      final file = [for (var i = 1; i <= 4; i++) 'file-$i'];
+      final device = [for (var i = 1; i <= 4; i++) 'desk-$i'];
+      await giveNpcs(phone, file);
+      await giveNpcs(desktop, device);
+
+      final campaign = await mergeIntoDesktop();
+
+      expect(engine.maxCampaignNpcs, 6);
+      expect(campaign['additional_npc_ids'], [...file, 'desk-1', 'desk-2']);
+    });
+
+    test("a file at the NPC limit drops the device's own", () async {
+      final file = [for (var i = 1; i <= 6; i++) 'file-$i'];
+      await giveNpcs(phone, file);
+      await giveNpcs(desktop, ['desk']);
+
+      final campaign = await mergeIntoDesktop();
+
+      expect(campaign['additional_npc_ids'], file);
+    });
+
+    test("keeps the device's rename, model settings and play style", () async {
+      const deskModel = CampaignModelSettings(
+          model: 'desk/model', temperature: 0.4, maxOutputTokens: 512);
+      const phoneModel = CampaignModelSettings(
+          model: 'phone/model', temperature: 1.2, maxOutputTokens: 2048);
+      await CampaignModelSettingsService(desktop).set('c1', deskModel);
+      await CampaignModelSettingsService(phone).set('c1', phoneModel);
+      final row = (await desktop.get('campaigns', 'c1'))!;
+      await desktop.put('campaigns', 'c1',
+          {...row, 'title': 'Desk rename', 'play_style': 'narrative'});
+      await giveNpcs(phone, ['zed']);
+
+      final campaign = await mergeIntoDesktop();
+
+      expect(campaign['title'], 'Desk rename');
+      expect(campaign['play_style'], 'narrative');
+      expect((campaign['prompt_settings'] as Map)['model_settings'],
+          deskModel.toJson());
+      expect(campaign['additional_npc_ids'], ['zed']);
+      expect(await desktop.listCampaignItems('turns', 'c1'), hasLength(2));
+    });
+
+    test("a merge that adds no turns keeps the device's row", () async {
+      await desktop.put('turns', 'c1-t2', turn('c1', 2));
+      await giveNpcs(phone, ['zed']);
+      final before = jsonEncode(desktop.tables['campaigns']!['c1']);
+
+      await mergeIntoDesktop();
+
+      expect(jsonEncode(desktop.tables['campaigns']!['c1']), before);
+      expect(desktop.tables['campaigns']!['c1']!,
+          isNot(contains('additional_npc_ids')));
+    });
+  });
+
   group('character copies (#515)', () {
     /// Gives campaign c1 on [db] its own copy of [characterId], named [name].
     Future<void> giveCopy(LocalDatabaseApi db, String characterId, String role,
@@ -1355,10 +1449,27 @@ void main() {
       expect(desktop.tables['characters']!['c1-pc']!['name'], 'Local Mara');
     });
 
-    test("a merge keeps the device's copies", () async {
+    test("a merge takes the file's copies and keeps the device's others (#553)",
+        () async {
       await seedCampaign(desktop, 'c1', turns: 1);
       await giveCopy(desktop, 'c1-npc', 'npc', 'Desk Oren');
+      await giveCopy(desktop, 'c1-pc', 'user', 'Desk Mara');
       await seedCampaign(phone, 'c1', turns: 3);
+      await giveCopy(phone, 'c1-npc', 'npc', 'Phone Oren');
+
+      await importTo(desktop, await exportPhone(),
+          choices: {'c1': ImportChoice.merge});
+
+      final cards = CampaignCards(desktop);
+      expect((await cards.card('c1', 'c1-npc'))?['name'], 'Phone Oren');
+      // The file has no copy of Mara: the device's own edit stays.
+      expect((await cards.card('c1', 'c1-pc'))?['name'], 'Desk Mara');
+      expect(desktop.tables['characters']!['c1-npc']!['name'], 'Oren');
+    });
+
+    test("a merge that adds no turns keeps the device's copies", () async {
+      await seedCampaign(desktop, 'c1', turns: 2);
+      await giveCopy(desktop, 'c1-npc', 'npc', 'Desk Oren');
       await giveCopy(phone, 'c1-npc', 'npc', 'Phone Oren');
 
       await importTo(desktop, await exportPhone(),

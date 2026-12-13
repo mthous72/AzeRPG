@@ -144,7 +144,8 @@ are never kept under the wrong IDs. Each copy must name one of the campaign's ch
 player character, primary NPC or a listed other NPC), with that character's ID as its `id` and the
 same role, or the file is refused with `has character copies that cannot be read.` An import that
 gives a character a new ID (a new copy, or a character that differs from the device's) renames its
-copy too, key and `id`. A merge keeps the device's campaign row, and so its copies.
+copy too, key and `id`. A merge that adds turns takes the file's copies, and keeps the device's
+for the characters the file has none for (see "A merge's campaign row" below).
 
 A format 1 file still imports. Its campaigns have no `engine_state` and are read as having none,
 which is what they had on the device that exported them. A build that writes format 1 refuses a
@@ -220,11 +221,23 @@ An import runs in three steps. Nothing is written until the last one.
 
    | Choice | Effect | Offered |
    | --- | --- | --- |
-   | Merge | Adds the imported turns, snapshots and recap that come after the device's turns, and saves the imported engine state over the device's. The device's campaign details and characters are kept. A merge that adds no turns changes nothing. | Only when the device's turns are the first turns of the import (same IDs, in order) |
+   | Merge | Adds the imported turns, snapshots and recap that come after the device's turns, and saves the imported engine state over the device's. It takes the file's other NPCs and character copies; the device's other campaign details and its saved characters are kept (see "A merge's campaign row" below). A merge that adds no turns changes nothing. | Only when the device's turns are the first turns of the import (same IDs, in order) |
    | Keep both | Imports a separate copy, titled "… (imported)", with new IDs for the campaign, characters, turns, snapshots and journal entries | Always |
    | Replace | Deletes the device's turns, snapshots, recap and engine state for the campaign, then saves the imported campaign, characters and rows | Always |
 
    Merge is suggested when it is offered, and Keep both otherwise.
+
+   **A merge's campaign row (#553).** Merge is offered only when the file is the later story, but
+   the device may have changed the campaign since, for example renamed it or changed its model
+   settings or play style. A merge that adds turns therefore keeps the device's row, except:
+
+   - `additional_npc_ids`: the file's list, then any NPC only the device lists, up to the NPC
+     limit (`maxCampaignNpcs`, 6). Over the limit, the file's NPCs come first. An NPC removed on
+     the other device is not removed here: a removal cannot be told from an NPC never added.
+   - `character_copies`: the file's copy of each character it has one for, and the device's copy
+     of the rest.
+
+   A merge that adds no turns keeps the device's row as it is.
 3. **Apply.** All writes run in one database transaction (`LocalDatabaseApi.applyChanges`). If any
    write fails, none are kept.
 
@@ -240,7 +253,8 @@ An import runs in three steps. Nothing is written until the last one.
 - The default campaign settings are imported only when the device has none, and never their
   `model_settings` (#510): an export leaves them out, and an import drops them from an older
   bundle.
-- A campaign's `prompt_settings`, its model settings included, travel with the campaign row: Replace and Keep both bring the exported ones, and Merge keeps the device's.
+- A campaign's `prompt_settings`, its model settings included, travel with the campaign row: Replace and Keep both bring the exported ones, and Merge keeps the device's, as it keeps every
+  campaign field but its other NPCs and character copies (#553).
 
 ## Platforms
 
