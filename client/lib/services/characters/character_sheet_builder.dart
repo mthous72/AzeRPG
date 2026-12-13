@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../../engine/engine.dart'
@@ -104,6 +106,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
       };
       _syncSkills();
     }
+    _opened = _canonical(_json);
   }
 
   final SrdRules rules;
@@ -124,8 +127,28 @@ class CharacterSheetBuilder extends ChangeNotifier {
 
   // --- Reading -------------------------------------------------------------
 
+  /// The sheet as it opened, to tell whether it changed (#537).
+  late final String _opened;
+
   /// The sheet as it stands. It may still have [problems].
   CharacterSheet get sheet => CharacterSheet.raw(_json);
+
+  /// Whether the sheet differs from the one the builder opened with
+  /// (#537). Choices changed and changed back leave it clean.
+  bool get isDirty => _canonical(_json) != _opened;
+
+  /// [value] as JSON with every map's keys sorted, so the order choices
+  /// were made in does not count as a change.
+  static String _canonical(Object? value) => jsonEncode(_sorted(value));
+
+  static Object? _sorted(Object? value) => switch (value) {
+        Map() => {
+            for (final key in value.keys.map((k) => '$k').toList()..sort())
+              key: _sorted(value[key]),
+          },
+        List() => [for (final item in value) _sorted(item)],
+        _ => value,
+      };
 
   SrdClass get _class => rules.classNamed(_json['class'] as String)!;
 
