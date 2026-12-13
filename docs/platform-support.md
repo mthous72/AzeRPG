@@ -486,8 +486,8 @@ structured content limits (`client/lib/engine/src/content_limits.dart`), kept in
 
 - **Romance**: on or off. Off keeps every relationship non-romantic.
 - **How explicit**: *fade to black*, which cuts away before anything sexual, or *suggestive*,
-  which allows affection, romantic tension and kissing but nothing explicit. There is no setting
-  for explicit content.
+  which allows affection, romantic tension and kissing but nothing explicit. Explicit content is
+  only in Explicit mode, below.
 - **Themes to avoid**: up to 12 short themes the story leaves out.
 - **If a limit is reached**: the NPC *steers away* in character, or the narrator *steps out* of
   the story, says so plainly and offers to continue another way.
@@ -503,6 +503,25 @@ no recorded age, so the engine cannot check ages itself: the protected rule is t
 The limits are set, optionally, on the new campaign page, and changed from the play screen's
 **Content limits** button; a change applies from the next turn. They travel in the portable
 bundle. Offline turns, which ask no model, are unaffected.
+
+**Explicit mode** (#676) is a sub-menu of Content limits, on the new campaign page and in the
+play screen's dialog, with one switch, off by default for every campaign. It is stored as
+`explicit_mode: true` in the row's `content_limits` (left out while off, so older limits read and
+export unchanged). The first time it is turned on on a device, the app asks "Explicit mode is for
+adults only. Are you 18 or older?"; the answer is a device setting (`explicit_mode_adult_confirmed`),
+never exported or backed up, and Cancel leaves the switch off. While it is on, Content limits shows
+"Explicit mode is on" in place of the romance, explicitness and limit-handling choices, and the
+safety layer holds only the themes to avoid and the adults-only rule: no romance, explicitness or
+limit-handling text. The adults-only rule is always sent; nothing removes it. The sub-menu says in
+one line that the model provider's own policies and filters still apply; a refused reply is shown
+as any provider error. A change applies from the next turn, and restoring a restore point leaves
+it as it is (the setting is in the campaign row, not the engine state a restore point keeps).
+
+A build made with `--dart-define=AZERPG_EXPLICIT_MODE=false` (default on), such as a store build
+that cannot allow explicit content (#251), has no sub-menu and plays a campaign that has Explicit
+mode on with the default limits (fade to black, steer away) and its themes to avoid. An imported
+campaign keeps Explicit mode on only on a device that has had the 18+ confirmation; otherwise it
+is imported with it off, and the import message says so.
 
 ### Outlines on the device
 

@@ -9,6 +9,7 @@ import '../engine_campaign.dart';
 import '../ids.dart';
 import '../engine_state_store.dart';
 import '../local_database_api.dart';
+import '../settings/explicit_mode_store.dart';
 import 'campaign_bundle.dart';
 
 /// What to do with an imported campaign that is already on this device.
@@ -90,7 +91,21 @@ class ImportResult {
     this.customProvidersAdded = const [],
     this.backup = false,
     this.charactersAdded = 0,
+    this.explicitModeOff = const [],
   });
+
+  /// The titles, as saved, of the imported campaigns whose Explicit mode
+  /// was turned off (#676) because this device has not had the 18+
+  /// confirmation.
+  final List<String> explicitModeOff;
+
+  /// What an import message adds for [explicitModeOff], or null when there
+  /// are none.
+  String? get explicitModeMessage => explicitModeOff.isEmpty
+      ? null
+      : 'Explicit mode was turned off for '
+          '${explicitModeOff.map((title) => '"$title"').join(', ')}: this '
+          'device has not confirmed that you are 18 or older.';
 
   /// Whether the file was a full backup (#560).
   final bool backup;
@@ -476,6 +491,10 @@ class CampaignPorter {
     final cleared = <String>{};
     final rows = <LocalRow>[];
     final titles = <String>[];
+    // An imported campaign keeps Explicit mode only on a device that has
+    // had the 18+ confirmation (#676).
+    final adult = await ExplicitModeStore.confirmedIn(_database);
+    final explicitModeOff = <String>[];
 
     for (final planned in plan.campaigns) {
       final source = planned.campaign;
@@ -574,6 +593,14 @@ class CampaignPorter {
           if (source.campaign[characterCopiesKey] is Map)
             characterCopiesKey: importedCopies,
         };
+        final limits =
+            campaignContentLimits(campaign, explicitModeAllowed: true);
+        if (!adult && limits != null && limits.explicitMode) {
+          campaign[contentLimitsKey] =
+              limits.copyWith(explicitMode: false).toJson();
+          explicitModeOff
+              .add(copy ? '${source.title} (imported)' : source.title);
+        }
         rows.add((table: 'campaigns', id: campaignId, payload: campaign));
         if (choice == ImportChoice.replace) cleared.add(campaignId);
       }
@@ -708,6 +735,7 @@ class CampaignPorter {
       customProvidersAdded: [for (final provider in added) provider.name],
       backup: backup,
       charactersAdded: charactersAdded,
+      explicitModeOff: explicitModeOff,
     );
   }
 
