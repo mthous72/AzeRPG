@@ -120,6 +120,12 @@ class AppServices {
     timeout: timeouts.openRouter,
   );
 
+  /// The models each provider rejected the light-reasoning fields for, kept
+  /// for the app's run and shared by every client built here (#525): the
+  /// model router builds a new client each turn.
+  final LightReasoningRejections lightReasoningRejections =
+      LightReasoningRejections();
+
   /// A chat client for [provider] that reads only [provider]'s key, at
   /// request time, and sends it only to [provider]'s base URL (#444,
   /// ADR-014). OpenRouter gets [openRouterClient]; Anthropic its own
@@ -133,6 +139,7 @@ class AppServices {
               httpClient: httpClient,
               model: model,
               timeout: timeouts.openRouter,
+              lightReasoningRejections: lightReasoningRejections,
             );
 
   /// [clientFor] the built-in paid [provider] (#508), with its default
@@ -171,6 +178,7 @@ class AppServices {
         httpClient: httpClient,
         model: model ?? defaultModel,
         timeout: timeouts.openRouter,
+        lightReasoningRejections: lightReasoningRejections,
       );
 
   /// Picks each campaign's and task's provider and model, and lists what
