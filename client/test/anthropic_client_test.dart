@@ -110,6 +110,33 @@ void main() {
       expect(turns.map((m) => m['role']), ['assistant', 'user']);
     });
 
+    test('a story prompt is sent as before, as one system and one user (#527)',
+        () {
+      // The order a story turn's prompt had before #527: the check result
+      // as a trailing system message, and three user messages.
+      final before = AnthropicClient.toMessages(const [
+        {'role': 'system', 'content': '[engine]\nRules.'},
+        {'role': 'user', 'content': '[campaign]\nAsh Coast.'},
+        {'role': 'user', 'content': '[Recent turns]\nEarlier.'},
+        {'role': 'user', 'content': 'Player action: look'},
+        {'role': 'system', 'content': '[rules result]\nA success.'},
+      ]);
+      final prompt = TurnPrompt([
+        ChatMessage.joined(
+            'system', ['[engine]\nRules.', '[rules result]\nA success.']),
+        ChatMessage.joined('user', [
+          '[campaign]\nAsh Coast.',
+          '[Recent turns]\nEarlier.',
+          'Player action: look',
+        ]),
+      ]);
+      final after = AnthropicClient.toMessages(
+          [for (final message in prompt.messages) message.toJson()]);
+      expect(after.$1, before.$1);
+      expect(after.$2, before.$2);
+      expect(after.$2, hasLength(1));
+    });
+
     test('light reasoning in Anthropic form, nothing when reasoning is on',
         () async {
       final sent = <_Sent>[];

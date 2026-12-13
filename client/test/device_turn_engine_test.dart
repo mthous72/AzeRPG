@@ -257,7 +257,7 @@ void main() {
           played.events.indexWhere((event) => event is TurnNarration);
       expect(at, lessThan(narrated));
       expect(asJson(played.prompts.single), requests.last['messages']);
-      expect(played.prompts.single.messages.last.content,
+      expect(played.prompts.single.messages.last.parts.last,
           'Player action: open the gate');
     });
 
@@ -266,7 +266,7 @@ void main() {
           turnId: 'o1', opening: true);
 
       expect(played.prompts, hasLength(1));
-      expect(played.prompts.single.messages.last.content,
+      expect(played.prompts.single.messages.last.parts.last,
           openingInstruction(userName: 'Ari', npcName: 'Edrin'));
       expect(asJson(played.prompts.single), requests.single['messages']);
     });
@@ -325,9 +325,10 @@ void main() {
 
       await play(direct(['The gate opens.']), 'open the gate');
 
+      // One system message, then one user message (#527).
       final messages = requests.single['messages'] as List<dynamic>;
       expect([for (final message in messages) message['role']],
-          ['system', 'user', 'user']);
+          ['system', 'user']);
       final system = contents().first;
       expect(system, startsWith('[engine]\n'));
       expect(system, contains(structuredOutputContract));
@@ -345,7 +346,7 @@ void main() {
       expect(context, contains('Rhyme everything.'));
       expect(context, contains('User character: Ari\nA courier.'));
       expect(context, contains('Primary NPC: Edrin\nThe harbor master.'));
-      expect(contents().last, 'Player action: open the gate');
+      expect(contents().last, endsWith('\n\nPlayer action: open the gate'));
       expect(requests.single['model'], 'test/model');
       expect(requests.single['temperature'], 0.2);
       expect(requests.single['max_tokens'], 900);
@@ -383,16 +384,20 @@ void main() {
       expect(requests.single['max_tokens'], 2048);
     });
 
-    test('earlier turns are sent as their own user message', () async {
+    test('earlier turns come between the context and the action (#527)',
+        () async {
       final provider = direct(['The quay is empty.', 'The gate opens.']);
       await play(provider, 'look around');
       await play(provider, 'open the gate');
 
       final sent = contents();
-      expect(sent, hasLength(4));
-      expect(sent[2], contains('look around'));
-      expect(sent[2], contains('The quay is empty.'));
-      expect(sent.last, 'Player action: open the gate');
+      expect(sent, hasLength(2));
+      final user = sent.last;
+      final earlier = user.indexOf('\n\n[Recent turns]\n');
+      expect(earlier, greaterThan(user.indexOf('[campaign]\n')));
+      expect(user.substring(earlier), contains('look around'));
+      expect(user.substring(earlier), contains('The quay is empty.'));
+      expect(user, endsWith('\n\nPlayer action: open the gate'));
     });
 
     test('a stored story summary comes first in the story so far (#475)',
@@ -414,14 +419,15 @@ void main() {
       // A summary whose turn is gone is not used.
       await summarize('gone');
       await play(provider, 'open the gate');
-      expect(contents()[2], startsWith('[Recent turns]'));
+      expect(contents()[1], contains('\n\n[Recent turns]\n'));
+      expect(contents()[1], isNot(contains('[Story so far]')));
 
       await summarize(first['id'] as String);
       await play(provider, 'walk in');
       expect(
-          contents()[2],
-          startsWith(
-              '[Story so far]\nAri reached the quay.\n\n[Recent turns]'));
+          contents()[1],
+          contains(
+              '\n\n[Story so far]\nAri reached the quay.\n\n[Recent turns]'));
     });
 
     OutlineDraft draft() =>
@@ -1102,11 +1108,8 @@ void main() {
       final sent = contents();
       expect(
           sent.last,
-          rewriteGreetingInstruction(
-              userName: 'Ari',
-              npcName: 'Edrin',
-              greeting: '*Edrin looks up.* "Hello, Ari."',
-              fromUser: false));
+          endsWith(
+              '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: '*Edrin looks up.* "Hello, Ari."', fromUser: false)}'));
       expect(sent.where((text) => text.contains('Player action:')), isEmpty);
       expect(played.narration.join(), 'Edrin looks up. "Hello, Ari."');
       expect(played.trace.opening, OpeningSource.rewritten);
@@ -1128,11 +1131,8 @@ void main() {
 
       expect(
           contents().last,
-          rewriteGreetingInstruction(
-              userName: 'Ari',
-              npcName: 'Edrin',
-              greeting: 'Ari smiles at Edrin.',
-              fromUser: true));
+          endsWith(
+              '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: 'Ari smiles at Edrin.', fromUser: true)}'));
     });
 
     test('direct: with no greeting, the model writes the opening', () async {
@@ -1142,7 +1142,10 @@ void main() {
 
       expect(requests, hasLength(1));
       final sent = contents();
-      expect(sent.last, openingInstruction(userName: 'Ari', npcName: 'Edrin'));
+      expect(
+          sent.last,
+          endsWith(
+              '\n\n${openingInstruction(userName: 'Ari', npcName: 'Edrin')}'));
       expect(sent.where((text) => text.contains('Player action:')), isEmpty);
       expect(played.narration.join(), 'Rain lashes the quay. What do you do?');
       expect(played.trace.opening, OpeningSource.generated);
@@ -1164,7 +1167,7 @@ void main() {
           contents(),
           anyElement(
               contains('Player: The story begins.\nNarrator: Edrin waves.')));
-      expect(contents().last, 'Player action: open the gate');
+      expect(contents().last, endsWith('\n\nPlayer action: open the gate'));
     });
 
     test('a campaign that has turns gets no opening', () async {
@@ -1261,7 +1264,10 @@ void main() {
       await open(direct([reply('Rain lashes the quay.')]));
 
       final sent = contents();
-      expect(sent.last, openingInstruction(userName: 'Ari', npcName: null));
+      expect(
+          sent.last,
+          endsWith(
+              '\n\n${openingInstruction(userName: 'Ari', npcName: null)}'));
       expect(sent.join('\n'), isNot(contains('Primary NPC')));
       expect(sent.join('\n'), contains('User character: Ari'));
       expect(table('turns')['o1']!['opening'], OpeningSource.generated);

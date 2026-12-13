@@ -33,7 +33,11 @@ class PromptMessage {
   PromptMessage.of(ChatMessage message)
       : role = message.role,
         tokens = estimateTokens(message.content),
-        layers = promptLayers(message.content);
+        // Each part on its own (#527): the user message's context, earlier
+        // turns and action, and the system message's check result.
+        layers = [
+          for (final part in message.parts) ...promptLayers(part),
+        ];
 
   /// `system` or `user`.
   final String role;
@@ -65,12 +69,15 @@ class PromptLayerPart {
 }
 
 /// The headings a prompt message can hold, in the order the engine joins
-/// them (`ContextAssembly._join`, `TurnHistory.text`).
+/// them (`ContextAssembly._join`, `TurnHistory.text`,
+/// `checkResultInstruction`).
 const promptHeadings = [
   ...PromptLayerName
       .values, // engine, sx5, campaign, character, scene, rules, safety
   'Story so far',
   'Recent turns',
+  // The check result, last in the system message (#527).
+  'rules result',
 ];
 
 /// [content] split at its layer headings.
