@@ -247,6 +247,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
         // The default house rules, with Advanced features on (#670).
         houseRules:
             services.advancedFeatures.isOn ? services.defaultHouseRules : null,
+        // And the default engine rules (#683).
+        engineRules:
+            services.advancedFeatures.isOn ? services.defaultEngineRules : null,
         models: services.modelCatalog,
         providers: services.directModels,
       ),
@@ -326,6 +329,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
           advancedFeatures: services.advancedFeatures.isOn,
           // Fills the House rules box (#670).
           defaultHouseRules: services.defaultHouseRules.load,
+          // Starts a D&D 5e campaign's Engine rules (#683).
+          defaultEngineRules: services.defaultEngineRules.load,
           // The default story model, for the note when the cards are large
           // for its context (#531). Offline asks no model.
           storyModel: services.directModels == null ? null : _defaultStoryModel,

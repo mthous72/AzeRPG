@@ -59,6 +59,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.lorebookSuggester,
       this.storyModel,
       this.defaultHouseRules,
+      this.defaultEngineRules,
       super.key});
 
   final CampaignStore campaignStore;
@@ -107,6 +108,11 @@ class CampaignCreationPage extends StatefulWidget {
   /// Advanced features off: the box starts empty.
   final Future<String> Function()? defaultHouseRules;
 
+  /// Reads the default engine rules (#683), which a D&D 5e campaign's
+  /// Engine rules start from; the player may change them. Null, or with
+  /// Advanced features off: the 5e rules.
+  final Future<EngineRules> Function()? defaultEngineRules;
+
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
 }
@@ -129,6 +135,25 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         when widget.advancedFeatures) {
       unawaited(_fillHouseRules(load));
     }
+    if (widget.defaultEngineRules case final load?
+        when widget.advancedFeatures) {
+      unawaited(_fillEngineRules(load));
+    }
+  }
+
+  Future<void> _fillEngineRules(Future<EngineRules> Function() load) async {
+    final EngineRules rules;
+    try {
+      rules = await load();
+    } catch (_) {
+      return;
+    }
+    // Not over a change the player made meanwhile.
+    if (!mounted || rules.isStandard || !_engineRules.isStandard) return;
+    setState(() {
+      _defaultEngineRules = rules;
+      _engineRules = rules;
+    });
   }
 
   Future<void> _fillHouseRules(Future<String> Function() load) async {
@@ -151,9 +176,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   String _playStyle = PlayStyle.rules;
 
   /// The D&D 5e campaign's engine rules (#670), with Advanced features on;
-  /// the 5e rules unless the player changed them. A Story (no dice)
+  /// the default engine rules (#683), or the 5e rules, unless the player
+  /// changed them. A Story (no dice)
   /// campaign stores none.
   EngineRules _engineRules = EngineRules.standard;
+
+  /// The default engine rules the section started from (#683), so they
+  /// alone do not count as a change.
+  EngineRules _defaultEngineRules = EngineRules.standard;
 
   /// Where a relationship campaign's relationship starts (#648), with
   /// Advanced features on: Strangers unless the player chose otherwise.
@@ -189,7 +219,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _npcs.isNotEmpty ||
       _campaignType != CampaignType.adventure ||
       _playStyle != PlayStyle.rules ||
-      !_engineRules.isStandard ||
+      _engineRules != _defaultEngineRules ||
       _relationshipStart != RelationshipBand.uncertain ||
       _feeling != null ||
       _limits != null ||
@@ -622,7 +652,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               title: const Text('Engine rules'),
               subtitle: Text(_engineRules.isStandard
                   ? 'The 5e rules as written'
-                  : 'Changed'),
+                  : _engineRules == _defaultEngineRules
+                      ? 'Your default'
+                      : 'Changed'),
               children: [
                 EngineRulesEditor(
                     rules: _engineRules,

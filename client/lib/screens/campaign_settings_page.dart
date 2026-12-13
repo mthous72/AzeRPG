@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show EngineRules;
 import '../services/campaign_prompt_settings.dart';
 import '../services/campaign_settings_randomizer.dart';
 import '../services/model_router.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/settings/campaign_settings_form.dart';
+import '../services/settings/default_engine_rules_store.dart';
 import '../services/settings/default_house_rules_store.dart';
 import '../services/settings/default_prompt_settings_store.dart';
 import '../theme/open_book.dart';
@@ -14,6 +16,7 @@ import '../theme/storybook_theme.dart';
 import 'randomize_settings_dialog.dart';
 import 'widgets/campaign_model_fields.dart';
 import 'widgets/discard_changes_dialog.dart';
+import 'widgets/engine_rules_editor.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/messages.dart';
 
@@ -30,6 +33,7 @@ class CampaignSettingsPage extends StatefulWidget {
     this.onSave,
     this.defaults,
     this.houseRules,
+    this.engineRules,
     this.models,
     this.providers,
     this.newSeed = CampaignSettingsRandomizer.newSeed,
@@ -45,6 +49,11 @@ class CampaignSettingsPage extends StatefulWidget {
   /// with them, and changing them changes no campaign already made. Null
   /// hides the box, as with Advanced features off.
   final DefaultHouseRulesStore? houseRules;
+
+  /// Where the default engine rules are kept (#683): new D&D 5e campaigns
+  /// start with them, and changing them changes no campaign already made.
+  /// Null hides the section, as with Advanced features off.
+  final DefaultEngineRulesStore? engineRules;
 
   /// OpenRouter's model list, for choosing the model from it. Without it,
   /// as in an offline build, the model is typed in.
@@ -66,13 +75,22 @@ class CampaignSettingsPage extends StatefulWidget {
 
 class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _form = CampaignSettingsForm();
-  late bool _loading = widget.defaults != null || widget.houseRules != null;
+  late bool _loading = widget.defaults != null ||
+      widget.houseRules != null ||
+      widget.engineRules != null;
 
   /// The default house rules (#670), and the text last loaded or saved.
   final _houseRules = TextEditingController();
   String _savedHouseRules = '';
 
-  bool get _isDirty => _form.isDirty || _houseRules.text != _savedHouseRules;
+  /// The default engine rules (#683), and the rules last loaded or saved.
+  EngineRules _engineRules = EngineRules.standard;
+  EngineRules _savedEngineRules = EngineRules.standard;
+
+  bool get _isDirty =>
+      _form.isDirty ||
+      _houseRules.text != _savedHouseRules ||
+      _engineRules != _savedEngineRules;
 
   @override
   void initState() {
@@ -87,6 +105,12 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       if (!mounted) return;
       _houseRules.text = rules;
       _savedHouseRules = rules;
+    }
+    if (widget.engineRules case final store?) {
+      final rules = await store.load();
+      if (!mounted) return;
+      _engineRules = rules;
+      _savedEngineRules = rules;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -115,6 +139,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   bool get _canStore =>
       widget.defaults != null ||
       widget.houseRules != null ||
+      widget.engineRules != null ||
       widget.onSave != null;
 
   Future<void> _save() async {
@@ -144,12 +169,16 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       }
       await widget.defaults?.save(settings);
       await widget.houseRules?.save(_houseRules.text);
+      await widget.engineRules?.save(_engineRules);
     } catch (_) {
       _showMessage('Could not save campaign settings');
       return;
     }
     _form.markSaved();
-    setState(() => _savedHouseRules = _houseRules.text);
+    setState(() {
+      _savedHouseRules = _houseRules.text;
+      _savedEngineRules = _engineRules;
+    });
     widget.onSave?.call(settings);
     _showMessage('Campaign settings saved. New campaigns will use them.');
   }
@@ -297,6 +326,22 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           const SizedBox(height: StorybookSpacing.medium),
           HouseRulesField(controller: _houseRules),
         ],
+        // Closed at first, as on the new campaign page, so the page stays
+        // short on a phone.
+        if (widget.engineRules != null)
+          ExpansionTile(
+            key: const Key('default-engine-rules-section'),
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Engine rules'),
+            subtitle: Text(_engineRules.isStandard
+                ? 'The 5e rules as written. For new D&D 5e campaigns.'
+                : 'Changed. For new D&D 5e campaigns.'),
+            children: [
+              EngineRulesEditor(
+                  rules: _engineRules,
+                  onChanged: (rules) => setState(() => _engineRules = rules)),
+            ],
+          ),
         // Separates the prompts from the model when they share one page.
         const SizedBox(height: StorybookSpacing.medium),
       ],
@@ -330,6 +375,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           onPressed: () {
             _form.reset();
             _houseRules.clear();
+            setState(() => _engineRules = EngineRules.standard);
           },
           child: const Text('Reset campaign settings'),
         ),
