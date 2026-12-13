@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 /// Why a PNG could not yield a character-card payload.
 enum PngCardError {
@@ -47,13 +48,20 @@ class PngCardPayload {
 /// importer, the card is the first text chunk that holds JSON, either raw or
 /// Base64-encoded: `ccv3` first, then `chara`, then any other keyword in file
 /// order. Every input is treated as untrusted: sizes are bounded before
-/// allocation, decompression stops at [maxTextBytes], and text chunks must
-/// pass their CRC.
+/// allocation, text chunks must pass their CRC, and decompression stops at
+/// [maxTextBytes] for one chunk and at [maxTotalInflatedBytes] for the file.
+///
+/// Reading takes two passes (#559). The first checks every chunk and notes
+/// each text chunk's keyword without decompressing anything. The second
+/// decodes text chunks in priority order and stops at the first card, so
+/// junk chunks beside the card are never inflated.
 class PngCardReader {
   const PngCardReader({
     this.maxFileBytes = 20 * 1024 * 1024,
     this.maxTextBytes = 4 * 1024 * 1024,
     this.maxTextChunks = 64,
+    this.maxTotalInflatedBytes = 8 * 1024 * 1024,
+    this.onInflate,
   });
 
   final int maxFileBytes;
@@ -61,6 +69,15 @@ class PngCardReader {
   /// Limit for a single text chunk, both as stored and once decompressed.
   final int maxTextBytes;
   final int maxTextChunks;
+
+  /// Limit for the decompressed bytes of all the text chunks decoded from
+  /// one file, so many compressed chunks cannot add up to hundreds of MB.
+  final int maxTotalInflatedBytes;
+
+  /// Called with a chunk's lower-cased keyword each time its text is
+  /// decompressed, so tests can count the work done.
+  @visibleForTesting
+  final void Function(String keyword)? onInflate;
 
   static const _signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
   static const _cardKeywords = ['ccv3', 'chara'];
@@ -74,15 +91,16 @@ class PngCardReader {
       throw const PngCardException(
           PngCardError.notPng, 'File is not a PNG image.');
     }
-    final chunks = _readTextChunks(bytes);
+    final chunks = _scanTextChunks(bytes);
     final candidates = [
       for (final keyword in _cardKeywords)
-        ...chunks.where((chunk) => chunk.key == keyword),
-      ...chunks.where((chunk) => !_cardKeywords.contains(chunk.key)),
+        ...chunks.where((chunk) => chunk.keyword == keyword),
+      ...chunks.where((chunk) => !_cardKeywords.contains(chunk.keyword)),
     ];
-    for (final MapEntry(key: keyword, value: text) in candidates) {
-      if (_cardJson(text) case final json?) {
-        return PngCardPayload(json: json, keyword: keyword);
+    final budget = _InflateBudget(maxTotalInflatedBytes);
+    for (final chunk in candidates) {
+      if (_cardJson(_decode(chunk, budget)) case final json?) {
+        return PngCardPayload(json: json, keyword: chunk.keyword);
       }
     }
     throw const PngCardException(PngCardError.missingMetadata,
@@ -96,11 +114,10 @@ class PngCardReader {
     return true;
   }
 
-  /// (lower-cased keyword, text) for every text chunk, in file order.
-  List<MapEntry<String, String>> _readTextChunks(Uint8List bytes) {
+  /// Every text chunk, in file order, checked but not yet decoded.
+  List<_TextChunk> _scanTextChunks(Uint8List bytes) {
     final view = ByteData.sublistView(bytes);
-    final text = <MapEntry<String, String>>[];
-    var textChunks = 0;
+    final text = <_TextChunk>[];
     var offset = _signature.length;
     while (true) {
       if (offset + 12 > bytes.length) {
@@ -120,7 +137,7 @@ class PngCardReader {
       final dataEnd = dataStart + length;
       if (type == 'IEND') return text;
       if (type == 'tEXt' || type == 'zTXt' || type == 'iTXt') {
-        if (++textChunks > maxTextChunks) {
+        if (text.length >= maxTextChunks) {
           throw const PngCardException(
               PngCardError.tooLarge, 'PNG has too many text chunks.');
         }
@@ -135,12 +152,11 @@ class PngCardReader {
               PngCardError.malformed, 'PNG text chunk failed its CRC check.');
         }
         final data = Uint8List.sublistView(bytes, dataStart, dataEnd);
-        final entry = switch (type) {
-          'tEXt' => _readTEXt(data),
-          'zTXt' => _readZTXt(data),
-          _ => _readITXt(data),
-        };
-        text.add(MapEntry(entry.key.toLowerCase(), entry.value));
+        text.add(switch (type) {
+          'tEXt' => _scanTEXt(data),
+          'zTXt' => _scanZTXt(data),
+          _ => _scanITXt(data),
+        });
       }
       offset = dataEnd + 4;
     }
@@ -157,23 +173,31 @@ class PngCardReader {
     return String.fromCharCodes(codes);
   }
 
-  MapEntry<String, String> _readTEXt(Uint8List data) {
+  _TextChunk _scanTEXt(Uint8List data) {
     final split = _keywordEnd(data);
-    return MapEntry(latin1.decode(data.sublist(0, split)),
-        latin1.decode(data.sublist(split + 1)));
+    return _TextChunk(
+      keyword: _keyword(data, split),
+      body: Uint8List.sublistView(data, split + 1),
+      compressed: false,
+      isUtf8: false,
+    );
   }
 
-  MapEntry<String, String> _readZTXt(Uint8List data) {
+  _TextChunk _scanZTXt(Uint8List data) {
     final split = _keywordEnd(data);
     if (split + 1 >= data.length || data[split + 1] != 0) {
       throw const PngCardException(PngCardError.malformed,
           'PNG compressed text uses an unsupported method.');
     }
-    return MapEntry(latin1.decode(data.sublist(0, split)),
-        latin1.decode(_inflate(data.sublist(split + 2))));
+    return _TextChunk(
+      keyword: _keyword(data, split),
+      body: Uint8List.sublistView(data, split + 2),
+      compressed: true,
+      isUtf8: false,
+    );
   }
 
-  MapEntry<String, String> _readITXt(Uint8List data) {
+  _TextChunk _scanITXt(Uint8List data) {
     final split = _keywordEnd(data);
     // keyword \0 compressionFlag compressionMethod language \0 translated \0
     if (split + 3 > data.length) {
@@ -191,14 +215,12 @@ class PngCardReader {
       throw const PngCardException(
           PngCardError.malformed, 'PNG international text is malformed.');
     }
-    final body = data.sublist(translatedEnd + 1);
-    try {
-      return MapEntry(latin1.decode(data.sublist(0, split)),
-          utf8.decode(compressed == 1 ? _inflate(body) : body));
-    } on FormatException {
-      throw const PngCardException(
-          PngCardError.malformed, 'PNG international text is not UTF-8.');
-    }
+    return _TextChunk(
+      keyword: _keyword(data, split),
+      body: Uint8List.sublistView(data, translatedEnd + 1),
+      compressed: compressed == 1,
+      isUtf8: true,
+    );
   }
 
   int _keywordEnd(Uint8List data) {
@@ -210,18 +232,50 @@ class PngCardReader {
     return end;
   }
 
-  Uint8List _inflate(Uint8List compressed) {
+  String _keyword(Uint8List data, int end) =>
+      latin1.decode(Uint8List.sublistView(data, 0, end)).toLowerCase();
+
+  /// The text of [chunk], decompressed within [budget] when it is compressed.
+  String _decode(_TextChunk chunk, _InflateBudget budget) {
+    final body = chunk.compressed
+        ? _inflate(chunk.keyword, chunk.body, budget)
+        : chunk.body;
+    if (!chunk.isUtf8) return latin1.decode(body);
     try {
-      return const ZLibDecoder()
-          .decodeBytes(compressed, verify: true, maxOutputSize: maxTextBytes);
+      return utf8.decode(body);
+    } on FormatException {
+      throw const PngCardException(
+          PngCardError.malformed, 'PNG international text is not UTF-8.');
+    }
+  }
+
+  Uint8List _inflate(
+      String keyword, Uint8List compressed, _InflateBudget budget) {
+    onInflate?.call(keyword);
+    final limitedByTotal = budget.remaining < maxTextBytes;
+    final Uint8List inflated;
+    try {
+      inflated = const ZLibDecoder().decodeBytes(compressed,
+          verify: true,
+          maxOutputSize: limitedByTotal ? budget.remaining : maxTextBytes);
     } on ArchiveLimitException {
-      throw const PngCardException(PngCardError.tooLarge,
-          'PNG compressed text expands beyond the size limit.');
+      throw PngCardException(
+          PngCardError.tooLarge,
+          limitedByTotal
+              ? 'PNG compressed text adds up to more than the '
+                  '${_size(maxTotalInflatedBytes)} limit for one card.'
+              : 'PNG compressed text expands beyond the size limit.');
     } on ArchiveException {
       throw const PngCardException(
           PngCardError.malformed, 'PNG compressed text is corrupt.');
     }
+    budget.remaining -= inflated.length;
+    return inflated;
   }
+
+  static String _size(int bytes) => bytes >= 1024 * 1024
+      ? '${bytes ~/ (1024 * 1024)} MB'
+      : '${(bytes / 1024).ceil()} KB';
 
   /// The JSON in a chunk's [text], raw or Base64-encoded, or null when it
   /// holds none. JSON that is not an object is returned, for the parser to
@@ -246,4 +300,32 @@ class PngCardReader {
     }
     return decoded;
   }
+}
+
+/// A text chunk found by the first pass: its keyword and its text, still
+/// encoded.
+class _TextChunk {
+  const _TextChunk({
+    required this.keyword,
+    required this.body,
+    required this.compressed,
+    required this.isUtf8,
+  });
+
+  /// The lower-cased keyword.
+  final String keyword;
+
+  /// The text as stored: zlib data when [compressed] is true.
+  final Uint8List body;
+  final bool compressed;
+
+  /// Whether the text is UTF-8 (`iTXt`) rather than Latin-1.
+  final bool isUtf8;
+}
+
+/// How many decompressed bytes one file may still produce.
+class _InflateBudget {
+  _InflateBudget(this.remaining);
+
+  int remaining;
 }
