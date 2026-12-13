@@ -41,7 +41,9 @@ abstract interface class LocalDatabaseApi {
   /// the journal entries of the removed turns and the stored recap, and
   /// puts back the engine state kept by the snapshot of turn [sequence]
   /// (see [SnapshotState]). Lore and the player's pin choices are kept
-  /// ([CampaignFactRows], #554).
+  /// ([CampaignFactRows], #554). The cached history and pending turn are
+  /// deleted, and the player's preferences kept
+  /// (`ConversationCache.playKeys`, #555).
   Future<void> restoreCampaignTo(String campaignId, int sequence);
 
   /// Applies [changes] in one transaction: all of them, or none.

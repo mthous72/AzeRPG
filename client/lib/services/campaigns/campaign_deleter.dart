@@ -20,8 +20,7 @@ class CampaignDeleter {
         clearedCampaigns: {campaignId},
         deletedRows: [(table: 'campaigns', id: campaignId)],
         deletedSettings: {
-          ConversationCache.historyKey(campaignId),
-          ConversationCache.pendingKey(campaignId),
+          ...ConversationCache.playKeys(campaignId),
           DirectorModeStore.key(campaignId),
           DefaultModelsService.dismissedKey(campaignId),
         },
