@@ -35,6 +35,7 @@ import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/current_scene.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -103,7 +104,44 @@ void main() {
       });
     }
 
+    testWidgets('says Play without a title (#549)', (tester) async {
+      await _pumpPlay(tester, size: _phones.first);
+
+      expect(tester.widget<Text>(find.byKey(const Key('play-title'))).data,
+          'Play');
+    });
+
     for (final size in _phones) {
+      testWidgets(
+          'cuts a long title short and keeps the icons on ${_name(size)} '
+          '(#549)', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _pumpPlay(tester, size: size, title: _long);
+
+        final title = find.byKey(const Key('play-title'));
+        final text = tester.widget<Text>(title);
+        expect(text.data, _long);
+        expect(text.maxLines, 1);
+        expect(text.overflow, TextOverflow.ellipsis);
+        expect(tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+            isTrue);
+        final titleRect = tester.getRect(title);
+        expect(_within(titleRect, size), isTrue);
+        for (final label in _phoneIcons) {
+          final icon = tester.getRect(find.byTooltip(label));
+          expect(_within(icon, size), isTrue, reason: label);
+          expect(titleRect.right, lessThanOrEqualTo(icon.left), reason: label);
+        }
+        final more = tester.getRect(find.byKey(const Key('play-more')));
+        expect(_within(more, size), isTrue);
+        expect(titleRect.right, lessThanOrEqualTo(more.left));
+        // Screen readers hear the whole title, as the heading.
+        expect(tester.getSemantics(title),
+            matchesSemantics(label: _long, isHeader: true, namesRoute: true));
+        expect(tester.takeException(), isNull);
+        semantics.dispose();
+      });
+
       testWidgets('puts the rest under More on ${_name(size)}', (tester) async {
         await _pumpPlay(tester, size: size);
 
@@ -637,6 +675,7 @@ Future<void> _pumpPlay(WidgetTester tester,
     double system = 1,
     bool modelSettings = true,
     bool advancedFeatures = true,
+    String? title,
     MemoryDatabase? database,
     SecureKeyStore? keyStore,
     _Provider? provider}) async {
@@ -655,6 +694,7 @@ Future<void> _pumpPlay(WidgetTester tester,
     theme: storybookTheme(),
     home: ConversationPage(
       campaignId: _campaignId,
+      title: title,
       cache: SecureStorageCacheStore(MemoryStorage()),
       streamClient: provider.client,
       outlines: OutlineService(database: db, mode: ProviderMode.offline),

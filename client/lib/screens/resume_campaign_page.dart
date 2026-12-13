@@ -511,6 +511,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
       Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => ConversationPage(
               campaignId: campaign.id,
+              title: campaign.title,
               streamClient: widget.streamClient,
               cache: _cache,
               outlines: widget.outlines,

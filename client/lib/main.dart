@@ -275,18 +275,21 @@ class _CampaignsPageState extends State<CampaignsPage> {
           onCreated: (campaign) {
             unawaited(CampaignListCache(services.cache).remember(campaign));
             // One page turn from creation to play, not a close and an open.
-            _openConversation(context, campaign.id, replace: true);
+            _openConversation(context, campaign.id,
+                title: campaign.title, replace: true);
           },
         ),
       );
 
   /// Opens play. With [replace], it takes the place of the screen on top.
+  /// [title] names the campaign in the app bar (#549).
   void _openConversation(BuildContext context, String campaignId,
-      {bool replace = false}) {
+      {String? title, bool replace = false}) {
     final navigator = Navigator.of(context);
     final route = MaterialPageRoute<void>(
       builder: (_) => ConversationPage(
         campaignId: campaignId,
+        title: title,
         cache: services.cache,
         streamClient: services.turnStream,
         outlines: services.outlineService,

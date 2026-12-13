@@ -193,6 +193,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('names the campaign in the app bar (#549)', (tester) async {
+      await seed(tester);
+      await openFromResume(tester);
+
+      expect(tester.widget<Text>(find.byKey(const Key('play-title'))).data,
+          'Resumed campaign');
+    });
+
     testWidgets('shows the default models notice (#510)', (tester) async {
       await seed(tester);
       await openFromResume(tester);

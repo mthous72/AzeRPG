@@ -178,6 +178,9 @@ void main() {
     await waitForPage(tester);
 
     expect(find.byType(ConversationPage), findsOneWidget);
+    // Right after creation, the play screen names the campaign (#549).
+    expect(tester.widget<Text>(find.byKey(const Key('play-title'))).data,
+        'Ash Coast');
     expect(creation, findsNothing);
     expect(find.byKey(const Key('connect-openrouter')), findsNothing);
     expect(find.byKey(const Key('connect-provider')), findsNothing);
