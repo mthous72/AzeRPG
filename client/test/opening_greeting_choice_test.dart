@@ -39,6 +39,7 @@ class _GreetingStore extends FakeCharacterStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     int? openingUserGreeting,
+    String houseRules = '',
   }) async {
     created = true;
     this.openingGreeting = openingGreeting;

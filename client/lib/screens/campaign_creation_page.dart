@@ -22,6 +22,7 @@ import 'widgets/campaign_type_choice.dart';
 import 'widgets/cards_context_note.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
+import 'widgets/house_rules_field.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/messages.dart';
 
@@ -95,6 +96,9 @@ class CampaignCreationPage extends StatefulWidget {
 class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final _title = TextEditingController();
   final _premise = TextEditingController();
+
+  /// The campaign's house rules (#670), with Advanced features on only.
+  final _houseRules = TextEditingController();
   final Map<CharacterRole, SavedCharacter> _characters = {};
   String _campaignType = CampaignType.adventure;
   String _playStyle = PlayStyle.rules;
@@ -114,12 +118,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final List<SavedCharacter> _npcs = [];
 
   /// The text fields, for rebuilding the leave check as they change.
-  late final _typed = Listenable.merge([_title, _premise]);
+  late final _typed = Listenable.merge([_title, _premise, _houseRules]);
 
   /// Whether any choice differs from how the page opened (#537).
   bool get _isDirty =>
       _title.text.isNotEmpty ||
       _premise.text.isNotEmpty ||
+      _houseRules.text.isNotEmpty ||
       _characters.isNotEmpty ||
       _npcs.isNotEmpty ||
       _campaignType != CampaignType.adventure ||
@@ -138,6 +143,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   void dispose() {
     _title.dispose();
     _premise.dispose();
+    _houseRules.dispose();
     super.dispose();
   }
 
@@ -213,6 +219,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         campaignType: _campaignType,
         openingGreeting: _npcGreeting(greeting),
         openingUserGreeting: _userGreeting(greeting),
+        houseRules: _houseRules.text,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -506,6 +513,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                   enabled: !_saving,
                   onChanged: (style) => setState(() => _playStyle = style)),
             ),
+          if (widget.playStyles)
+            HouseRulesField(controller: _houseRules, enabled: !_saving),
           if (widget.contentLimits)
             ExpansionTile(
               key: const Key('content-limits-section'),

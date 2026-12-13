@@ -1,4 +1,5 @@
 import '../engine/engine.dart';
+import 'engine_campaign.dart' show campaignHouseRules;
 import 'local_database.dart';
 
 /// A campaign's saved story summary (#475): the summary of its turns up to
@@ -360,6 +361,9 @@ class EngineStateStore {
         for (final row in await rows(EngineTables.locations))
           if (LocationRows.rollsBack(row)) row,
       ],
+      // The house rules the turn was played under (#670).
+      houseRules:
+          campaignHouseRules(await _database.get('campaigns', campaignId)),
     );
   }
 }

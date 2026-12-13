@@ -503,6 +503,30 @@ The limits are set, optionally, on the new campaign page, and changed from the p
 **Content limits** button; a change applies from the next turn. They travel in the portable
 bundle. Offline turns, which ask no model, are unaffected.
 
+### House rules
+
+Each campaign on the device can have house rules (#670, `client/lib/engine/src/house_rules.dart`):
+the player's own rules as free text, such as "Never ask for a roll in social scenes", kept in its
+row's `house_rules`, at most 2,000 characters. They work with every play style.
+
+- **In the prompt**: a "House rules" section right after the play style's rules, in the protected
+  rules layer of every direct turn, and after the instructions of the request that decides whether
+  an action needs a check. It says the house rules replace the standard rules wherever they
+  conflict, and cannot change the content and safety rules, which follow in the safety layer. The
+  text is the player's, so each line is sent as a list item with its whitespace run together: it
+  cannot start a heading of its own. They are in the fixed text a provider caches (#532), since they
+  rarely change.
+- **Empty** house rules send nothing, so the prompt is exactly as before.
+- **Where**: the new campaign page, under the play style, with Advanced features on, and the play
+  screen's **House rules** button; a change applies from the next turn. The box shows about how many
+  tokens they add, counted as the engine counts (#589). Simple mode shows neither (ADR-013).
+- **Carried**: exports, imports and backups carry them. Each restore point keeps the house rules its
+  turn was played under, so Undo and a restore put them back. A change made after the last turn and
+  not yet played is kept, so Regenerate plays the turn again under it.
+
+They are not the campaign's **Instructions** (`custom_instructions`), which stay general guidance in
+the campaign layer.
+
 ### Outlines on the device
 
 `OutlineService` (`client/lib/services/outlines/outline_service.dart`) generates a campaign's

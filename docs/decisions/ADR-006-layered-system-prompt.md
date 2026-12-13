@@ -103,6 +103,15 @@ for them, so the facts the turn names fill at least 4 and still come first. Pins
 nothing is sent twice. The heading says the section is about what the turn names or about the
 primary NPC. Placement is unchanged: the per-turn `[this turn]` text only.
 
+**Note (2026-12-13, #670).** A campaign's house rules join the protected rules layer, right after
+the play style's rules, in the fixed text that is cached (#532). They are the player's text, so
+they are treated as campaign data is in the engine layer: each line is sent as a list item with its
+whitespace run together, so none can start a heading, and the text is cut to 2,000 characters. The
+section says they replace the standard rules wherever they conflict and cannot change the content
+and safety rules; the safety layer still follows them. Empty house rules add nothing, so the prompt
+and its cached prefix are byte for byte as before. They are separate from the campaign's custom
+instructions, which stay in the campaign layer of the user message.
+
 **Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
 ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
 sent, each with its layers and an approximate token count (characters / 4), and copies the

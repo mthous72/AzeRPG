@@ -7,6 +7,7 @@ import 'campaigns/campaign_deleter.dart';
 import 'campaigns/campaign_model_settings_service.dart';
 import 'campaigns/content_limits_service.dart';
 import 'campaigns/default_models_service.dart';
+import 'campaigns/house_rules_service.dart';
 import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
@@ -244,6 +245,9 @@ class AppServices {
   /// Each campaign's structured content limits.
   late final ContentLimitsService contentLimitsService =
       ContentLimitsService(database);
+
+  /// Each campaign's house rules (#670).
+  late final HouseRulesService houseRulesService = HouseRulesService(database);
 
   /// Each campaign's model settings. Null in offline mode, whose turns use
   /// no model, which hides the play screen's Model button.

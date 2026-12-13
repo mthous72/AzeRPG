@@ -75,6 +75,28 @@ ContentLimits? campaignContentLimits(Map<String, dynamic>? campaign) {
   return stored is Map ? ContentLimits.fromJson(stored) : null;
 }
 
+/// The key of a campaign row that holds its house rules (#670, see
+/// `houseRulesText`). Like [playStyleKey], it is the device's own. A
+/// campaign with none has no key.
+const houseRulesKey = 'house_rules';
+
+/// [campaign]'s house rules as `cleanHouseRules` keeps them; empty when it
+/// has none, the value is not text, or the row is null.
+String campaignHouseRules(Map<String, dynamic>? campaign) =>
+    cleanHouseRules(campaign?[houseRulesKey]);
+
+/// [campaign] with [rules] as its house rules, cleaned; with none, the key
+/// is removed, so the row is as one made before house rules.
+Map<String, dynamic> campaignWithHouseRules(
+    Map<String, dynamic> campaign, String rules) {
+  final cleaned = cleanHouseRules(rules);
+  return {
+    for (final entry in campaign.entries)
+      if (entry.key != houseRulesKey) entry.key: entry.value,
+    if (cleaned.isNotEmpty) houseRulesKey: cleaned,
+  };
+}
+
 /// The key of a campaign row that holds its type (see [CampaignType]).
 /// Like [playStyleKey], it is the device's own.
 const campaignTypeKey = 'campaign_type';

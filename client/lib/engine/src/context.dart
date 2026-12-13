@@ -6,6 +6,7 @@ import 'campaign_facts.dart';
 import 'content_limits.dart';
 import 'continuity_warnings.dart';
 import 'errors.dart';
+import 'house_rules.dart';
 import 'location_proposals.dart';
 import 'models.dart';
 import 'move_proposals.dart';
@@ -392,6 +393,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// the contradictions asked for name no hit points. The caller passes no
 /// [mechanics] for it.
 ///
+/// [houseRules], the campaign's house rules (see `houseRulesText`, #670),
+/// follow the play style's rules in the protected rules layer, which is in
+/// the fixed text (#532). They come before the safety layer and cannot
+/// change it. Empty, the rules layer is as before.
+///
 /// [contentLimits], the campaign's structured content limits (see
 /// `contentLimitsText`), follows the content boundaries in the protected
 /// safety layer, so campaign instructions cannot override it. It is the
@@ -437,6 +443,7 @@ LoadedCampaignContext loadCampaignContext({
   String scenePlace = '',
   bool continuity = false,
   bool narrative = false,
+  String houseRules = '',
   String contentLimits = '',
   bool relationship = false,
   bool narrationStyle = false,
@@ -494,7 +501,8 @@ LoadedCampaignContext loadCampaignContext({
       if (locations && scenePlace.isNotEmpty) scenePlace,
     ].join('\n\n'),
     sx5: sx5Instructions,
-    rules: narrative ? narrativeInstructions : rulesInstructions,
+    rules: withHouseRules(
+        narrative ? narrativeInstructions : rulesInstructions, houseRules),
     safety: withContentLimits(
         campaign.promptSettings.contentBoundaries, contentLimits),
   );

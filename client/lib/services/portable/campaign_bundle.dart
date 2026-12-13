@@ -9,7 +9,12 @@ import '../custom_providers.dart' show CustomProviderStore;
 import '../../engine/engine.dart'
     show CampaignType, PlayStyle, isContentLimitsJson;
 import '../engine_campaign.dart'
-    show additionalNpcIdsKey, campaignTypeKey, contentLimitsKey, playStyleKey;
+    show
+        additionalNpcIdsKey,
+        campaignTypeKey,
+        contentLimitsKey,
+        houseRulesKey,
+        playStyleKey;
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
 import '../settings/story_text_size_store.dart';
@@ -677,6 +682,10 @@ class BundledCampaign {
     if (campaign[contentLimitsKey] case final limits?
         when !isContentLimitsJson(limits)) {
       problem('its content limits are not readable.');
+    }
+    // A campaign with no house rules (#670) plays its style as written.
+    if (campaign[houseRulesKey] case final rules? when rules is! String) {
+      problem('its house rules are not readable.');
     }
     // Each of the campaign's other NPCs is one of its characters, an NPC,
     // and neither of the two above.

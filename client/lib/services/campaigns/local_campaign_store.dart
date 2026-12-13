@@ -5,7 +5,12 @@ import '../characters/character_card.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../../engine/engine.dart'
-    show CampaignType, ContentLimits, PlayStyle, maxCampaignNpcs;
+    show
+        CampaignType,
+        ContentLimits,
+        PlayStyle,
+        cleanHouseRules,
+        maxCampaignNpcs;
 import '../ids.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
@@ -150,6 +155,7 @@ class LocalCampaignStore implements CampaignStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     int? openingUserGreeting,
+    String houseRules = '',
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
@@ -177,6 +183,8 @@ class LocalCampaignStore implements CampaignStore {
           : CampaignType.adventure,
       if (contentLimits != null)
         contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
+      if (cleanHouseRules(houseRules) case final rules when rules.isNotEmpty)
+        houseRulesKey: rules,
       // One card's greeting opens the campaign: the player's card wins.
       if (openingUserGreeting != null && openingUserGreeting >= 0)
         openingUserGreetingKey: openingUserGreeting

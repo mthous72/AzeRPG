@@ -463,6 +463,7 @@ class FakeCampaignStore implements CampaignStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     int? openingUserGreeting,
+    String houseRules = '',
   }) =>
       throw UnimplementedError();
 

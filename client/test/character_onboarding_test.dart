@@ -36,6 +36,7 @@ class _CreationStore extends FakeCharacterStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     int? openingUserGreeting,
+    String houseRules = '',
   }) async {
     expect(userCharacterId, 'player-id');
     expect(primaryNpcId, 'npc-id');
@@ -203,6 +204,9 @@ void main() {
       final limits = find.byKey(const Key('content-limits-section'));
       await tester.scrollUntilVisible(limits, 200,
           maxScrolls: 200, scrollable: scrollable);
+      // Its title, not only its edge: House rules (#670) sit above it.
+      await tester.ensureVisible(find.text('Content limits'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Content limits'));
       await tester.pumpAndSettle();
       expect(

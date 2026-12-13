@@ -207,6 +207,8 @@ class DeviceTurnEngine {
             : (current != null && places[current] != null
                 ? current
                 : latestChangedPlaceId(places.locations));
+        // The device's own settings: house rules (#670), content limits.
+        final row = await _store.campaign(campaign.id);
         final LoadedCampaignContext context;
         try {
           context = loadCampaignContext(
@@ -278,8 +280,8 @@ class DeviceTurnEngine {
             relationship: relationship,
             inPlay: inPlay,
             sticky: sticky,
-            contentLimits: contentLimitsText(
-                campaignContentLimits(await _store.campaign(campaign.id))),
+            houseRules: houseRulesText(campaignHouseRules(row)),
+            contentLimits: contentLimitsText(campaignContentLimits(row)),
             env: env,
           );
         } on TurnContextError catch (error) {
@@ -394,6 +396,8 @@ class DeviceTurnEngine {
         if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
       ].join('\n'),
       lastNarration: existing.isEmpty ? '' : _text(existing.last['narration']),
+      houseRules: houseRulesText(
+          campaignHouseRules(await _store.campaign(campaign.id))),
     );
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(

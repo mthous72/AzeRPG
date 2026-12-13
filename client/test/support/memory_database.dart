@@ -157,6 +157,23 @@ class MemoryDatabase implements LocalDatabaseApi {
                         .firstOrNull?['id'])
                 : null,
         campaignId);
+    // The house rules put back (#670), read before the latest snapshot is
+    // removed.
+    final latest = (tables['snapshots'] ?? const {})
+        .values
+        .where(inCampaign)
+        .fold<Map<String, dynamic>?>(
+            null,
+            (last, row) => last == null ||
+                    (row['sequence'] as int) > (last['sequence'] as int)
+                ? row
+                : last);
+    final campaign = state.campaignAfterRestore(
+        await get('campaigns', campaignId),
+        latestHouseRules: latest == null
+            ? null
+            : SnapshotState.houseRulesIn(latest['state']));
+    if (campaign != null) await put('campaigns', campaignId, campaign);
     for (final table in ['turns', 'snapshots']) {
       tables[table]?.removeWhere(
           (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence);
