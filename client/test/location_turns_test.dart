@@ -19,6 +19,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 
@@ -117,8 +118,7 @@ void main() {
       (database.tables['turns'] ?? const {}).values.toList()[index];
 
   List<String> messages() => [
-        for (final item in requests.last['messages'] as List)
-          (item as Map)['content'] as String,
+        for (final item in requests.last['messages'] as List) messageText(item),
       ];
 
   Future<Map<String, Location>> places() async => {

@@ -17,6 +17,7 @@ import 'support/app_storage.dart';
 import 'support/fakes.dart';
 import 'support/sse.dart';
 import 'support/turn_stream.dart';
+import 'support/message_text.dart';
 
 const _url = 'https://sx5.example/framework.md';
 const _text = 'SX-5 framework v9.\nStay in character.\n';
@@ -289,8 +290,7 @@ void main() {
         }
         final sent = jsonDecode(await utf8.decoder.bind(body).join())
             as Map<String, dynamic>;
-        systemPrompts
-            .add((sent['messages'] as List).first['content'] as String);
+        systemPrompts.add(messageText((sent['messages'] as List).first));
         return sseResponse([
           openRouterDelta('The gate opens.', finishReason: 'stop'),
           openRouterDone,
@@ -357,8 +357,7 @@ void main() {
             httpClient: MockClient.streaming((request, body) async {
               final sent = jsonDecode(await utf8.decoder.bind(body).join())
                   as Map<String, dynamic>;
-              systemPrompt =
-                  (sent['messages'] as List).first['content'] as String;
+              systemPrompt = messageText((sent['messages'] as List).first);
               return sseResponse([
                 openRouterDelta('Rain.', finishReason: 'stop'),
                 openRouterDone,

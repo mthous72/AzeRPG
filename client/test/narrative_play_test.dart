@@ -28,6 +28,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -142,8 +143,7 @@ void main() {
     }
 
     String system(int request) =>
-        ((requests[request]['messages'] as List).first as Map)['content']
-            as String;
+        messageText((requests[request]['messages'] as List).first);
 
     test('a Narrative campaign makes one request, with no mechanics', () async {
       await style(PlayStyle.narrative);

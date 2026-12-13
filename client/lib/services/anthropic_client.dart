@@ -111,15 +111,27 @@ class AnthropicClient extends InferenceClient {
   /// top-level system prompt, and the rest in order, with messages of the
   /// same role in a row joined into one. Nothing is added: a prompt whose
   /// first message is not the player's is sent as it is.
-  static (String, List<Map<String, String>>) toMessages(
+  ///
+  /// The system prompt is text, or, when a system message has a cached
+  /// prefix (see `ChatMessage.cachedPrefix`, #532), a list of text blocks
+  /// whose texts joined are that same text: the last cached prefix ends
+  /// the one block marked `cache_control: {type: ephemeral}`, and what
+  /// follows it is sent unmarked, so the per-turn text is never cached.
+  static (Object, List<Map<String, String>>) toMessages(
       List<Map<String, String>> messages) {
-    final system = <String>[];
+    // The system text, in pieces, and where its cached text ends.
+    final system = StringBuffer();
+    int? cachedEnd;
     final turns = <Map<String, String>>[];
     for (final message in messages) {
       final role = message['role'] ?? 'user';
       final content = message['content'] ?? '';
       if (role == 'system') {
-        system.add(content);
+        if (system.isNotEmpty) system.write('\n\n');
+        if (InferenceClient.cachedSplit(message) case (final cached, _)) {
+          cachedEnd = system.length + cached.length;
+        }
+        system.write(content);
       } else if (turns.isNotEmpty && turns.last['role'] == role) {
         turns.last = {
           'role': role,
@@ -129,7 +141,20 @@ class AnthropicClient extends InferenceClient {
         turns.add({'role': role, 'content': content});
       }
     }
-    return (system.join('\n\n'), turns);
+    final text = system.toString();
+    if (cachedEnd == null) return (text, turns);
+    final rest = text.substring(cachedEnd);
+    return (
+      [
+        {
+          'type': 'text',
+          'text': text.substring(0, cachedEnd),
+          'cache_control': {'type': 'ephemeral'},
+        },
+        if (rest.isNotEmpty) {'type': 'text', 'text': rest},
+      ],
+      turns,
+    );
   }
 
   /// A Messages API body. No temperature, top_p or top_k: Claude models
@@ -142,7 +167,7 @@ class AnthropicClient extends InferenceClient {
     final (system, turns) = toMessages(messages);
     return {
       'model': model,
-      if (system.isNotEmpty) 'system': system,
+      if (system is! String || system.isNotEmpty) 'system': system,
       'messages': turns,
       'max_tokens': maxOutputTokens,
     };
@@ -285,6 +310,8 @@ class AnthropicClient extends InferenceClient {
       code: 'provider_malformed_stream',
     );
     var inputTokens = 0;
+    var cachedTokens = 0;
+    var cacheWriteTokens = 0;
     var outputTokens = 0;
     var sawUsage = false;
     String? stopReason;
@@ -306,11 +333,16 @@ class AnthropicClient extends InferenceClient {
             final message = decoded['message'];
             final usage = message is Map ? message['usage'] : null;
             if (usage is Map) {
-              inputTokens = [
-                usage['input_tokens'],
-                usage['cache_read_input_tokens'],
-                usage['cache_creation_input_tokens'],
-              ].whereType<int>().fold(0, (sum, tokens) => sum + tokens);
+              // input_tokens leaves out the cached tokens: the prompt is
+              // all three (#532).
+              int read(String key) => switch (usage[key]) {
+                    final int tokens when tokens > 0 => tokens,
+                    _ => 0,
+                  };
+              cachedTokens = read('cache_read_input_tokens');
+              cacheWriteTokens = read('cache_creation_input_tokens');
+              inputTokens =
+                  read('input_tokens') + cachedTokens + cacheWriteTokens;
               if (usage['output_tokens'] case final int tokens) {
                 outputTokens = tokens;
               }
@@ -342,7 +374,10 @@ class AnthropicClient extends InferenceClient {
           case 'message_stop':
             if (sawUsage) {
               onUsage?.call(InferenceUsage(
-                  promptTokens: inputTokens, completionTokens: outputTokens));
+                  promptTokens: inputTokens,
+                  completionTokens: outputTokens,
+                  cachedTokens: cachedTokens,
+                  cacheWriteTokens: cacheWriteTokens));
             }
             switch (stopReason) {
               case 'max_tokens' || 'model_context_window_exceeded':

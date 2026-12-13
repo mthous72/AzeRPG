@@ -31,6 +31,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const _id = 'c';
 const _user = 'user-c';
@@ -337,8 +338,7 @@ void main() {
       await for (final _ in provider.stream(TurnTrace('r'),
           campaignId: _id, playerInput: 'wait', turnId: 't1')) {}
 
-      final system = ((requests.single['messages'] as List).first
-          as Map)['content'] as String;
+      final system = messageText((requests.single['messages'] as List).first);
       expect(system, contains('level 4 elf wizard (Evoker); 20 of 20'));
       expect(jsonEncode(await db.get('characters', _user)), before);
     });

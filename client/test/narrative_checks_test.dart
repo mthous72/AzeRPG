@@ -27,6 +27,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -461,7 +462,7 @@ void main() {
       // the protected layers, and the action ends the user message.
       expect([for (final message in messages(1)) message['role']],
           ['system', 'user']);
-      final system = messages(1).first['content'] as String;
+      final system = messageText(messages(1).first);
       expect(system, endsWith('\n\n${checkResultInstruction(result)}'));
       expect(system.indexOf('[rules result]'),
           greaterThan(system.indexOf('[safety]')));
@@ -495,7 +496,7 @@ void main() {
       expect(trace.checkDecisionUnreadable, isFalse);
       expect([for (final message in messages(1)) message['role']],
           ['system', 'user']);
-      expect(messages(1).first['content'], isNot(contains('[rules result]')));
+      expect(messageText(messages(1).first), isNot(contains('[rules result]')));
       final turn = database.tables['turns']!.values.single;
       expect(turn.containsKey('rules_results'), isFalse);
       expect((await provider.loadTurns(campaignId)).single.checks, isEmpty);

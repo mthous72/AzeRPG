@@ -137,6 +137,48 @@ void main() {
       expect(after.$2, hasLength(1));
     });
 
+    test(
+        'a cached prefix makes the system prompt two blocks, one marked (#532)',
+        () {
+      final message = ChatMessage.joined(
+          'system', ['[engine]\nRules.', '[this turn]\nHidden.', 'Result.'],
+          cachedParts: 1);
+      final (system, turns) = AnthropicClient.toMessages([
+        message.toRequest(),
+        {'role': 'user', 'content': 'Player action: look'},
+      ]);
+
+      expect(system, [
+        {
+          'type': 'text',
+          'text': '[engine]\nRules.',
+          'cache_control': {'type': 'ephemeral'},
+        },
+        {'type': 'text', 'text': '\n\n[this turn]\nHidden.\n\nResult.'},
+      ]);
+      // The blocks' text is the message's, as it is.
+      expect([for (final block in system as List) block['text']].join(),
+          message.content);
+      // The app's own key is never sent.
+      expect(turns, [
+        {'role': 'user', 'content': 'Player action: look'},
+      ]);
+    });
+
+    test('a cached prefix that is the whole system prompt is one block', () {
+      final (system, _) = AnthropicClient.toMessages([
+        ChatMessage.joined('system', ['[engine]\nRules.', ''], cachedParts: 1)
+            .toRequest(),
+      ]);
+      expect(system, [
+        {
+          'type': 'text',
+          'text': '[engine]\nRules.',
+          'cache_control': {'type': 'ephemeral'},
+        },
+      ]);
+    });
+
     test('light reasoning in Anthropic form, nothing when reasoning is on',
         () async {
       final sent = <_Sent>[];
@@ -209,6 +251,9 @@ void main() {
       expect(text, 'The tide turns.');
       expect(usage, hasLength(1));
       expect(usage.single.promptTokens, 55);
+      // Read apart too (#532); the prompt count is still the total.
+      expect(usage.single.cachedTokens, 10);
+      expect(usage.single.cacheWriteTokens, 5);
       expect(usage.single.completionTokens, 9);
       expect(usage.single.cost, isNull);
     });
@@ -458,9 +503,13 @@ void main() {
       await saveCampaignRows(database, campaignId);
     });
 
-    bool isSummary(Map<String, dynamic> body) =>
-        (body['system'] as String? ?? '')
-            .startsWith('You keep the story summary');
+    // A story turn's system prompt is text blocks (#532); a summary's is
+    // text.
+    bool isSummary(Map<String, dynamic> body) => switch (body['system']) {
+          final String system =>
+            system.startsWith('You keep the story summary'),
+          _ => false,
+        };
 
     DirectTurnProvider direct(List<String> Function(Map<String, dynamic>) reply,
         {String stopReason = 'end_turn'}) {
@@ -514,6 +563,70 @@ void main() {
       expect(requests.single['thinking'], {'type': 'disabled'},
           reason: 'story turns ask for light reasoning');
       expect(requests.single.containsKey('temperature'), isFalse);
+    });
+
+    test('the system prompt is blocks, the fixed one marked for caching (#532)',
+        () async {
+      await play(direct((_) => ['{"narration": "Rain.", "proposals": []}']),
+          'I look around.');
+      await play(direct((_) => ['{"narration": "Wind.", "proposals": []}']),
+          'I wait.');
+
+      final [first, second] = [
+        for (final body in requests) body['system'] as List<dynamic>,
+      ];
+      // One marker, on the first block, which ends after the safety layer.
+      final marked = [
+        for (final block in first)
+          if ((block as Map).containsKey('cache_control')) block,
+      ];
+      expect(marked, hasLength(1));
+      expect(first.first, same(marked.single));
+      expect(marked.single['cache_control'], {'type': 'ephemeral'});
+      expect(marked.single['type'], 'text');
+      final fixed = marked.single['text'] as String;
+      expect(fixed, startsWith('[engine]\n'));
+      expect(fixed, contains('\n\n[safety]\n'));
+      // The same text on the next turn, so the cache can be read.
+      expect((second.first as Map)['text'], fixed);
+      expect((second.first as Map)['cache_control'], {'type': 'ephemeral'});
+      // What changes from turn to turn follows it, unmarked.
+      for (final block in first.skip(1)) {
+        expect((block as Map).containsKey('cache_control'), isFalse);
+      }
+      expect(requests.first['messages'], hasLength(1));
+    });
+
+    test('cached tokens are reported with the turn\'s usage (#532)', () async {
+      final client = _client(MockClient.streaming((request, body) async {
+        requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+            as Map<String, dynamic>);
+        final events = anthropicStream(
+            ['{"narration": "Rain.", "proposals": []}'],
+            outputTokens: 40);
+        events.first = anthropicEvent('message_start', {
+          'message': {
+            'usage': {
+              'input_tokens': 120,
+              'cache_read_input_tokens': 2000,
+              'cache_creation_input_tokens': 0,
+              'output_tokens': 1,
+            },
+          },
+        });
+        return sseResponse(events);
+      }));
+      final (_, usage, _) = await play(
+          DirectTurnProvider(
+            store: store,
+            sx5: Sx5Loader(sourceUrl: ''),
+            models: SingleClientModels(client),
+          ),
+          'I look around.');
+
+      expect(usage.single.promptTokens, 2120);
+      expect(usage.single.cachedTokens, 2000);
+      expect(usage.single.cacheWriteTokens, 0);
     });
 
     test('a cut-off reply keeps its story (#481)', () async {

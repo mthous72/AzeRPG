@@ -10,6 +10,7 @@ class SessionCost {
     this.unpriced = 0,
     this.promptTokens = 0,
     this.completionTokens = 0,
+    this.cachedTokens = 0,
     this.model,
   });
 
@@ -23,8 +24,13 @@ class SessionCost {
   /// them out.
   final int unpriced;
 
+  /// Every prompt token, including [cachedTokens].
   final int promptTokens;
   final int completionTokens;
+
+  /// How many of [promptTokens] were read from the provider's cache, at a
+  /// lower price (#532).
+  final int cachedTokens;
 
   /// The model the latest request asked for, or null before any.
   final String? model;
@@ -41,6 +47,7 @@ class SessionCost {
         unpriced: unpriced + (usage.cost == null ? 1 : 0),
         promptTokens: promptTokens + usage.promptTokens,
         completionTokens: completionTokens + usage.completionTokens,
+        cachedTokens: cachedTokens + usage.cachedTokens,
         model: usage.model,
       );
 
@@ -62,18 +69,24 @@ class SessionCost {
     return '${(tokens / 1000000).toStringAsFixed(1)}M';
   }
 
+  /// The tokens part of [summary]: the total, and when any were read from
+  /// the cache, the prompt tokens and how many of them were (#532).
+  String get _tokens => [
+        '${formatTokens(totalTokens)} tokens',
+        if (cachedTokens > 0)
+          '${formatTokens(promptTokens)} in '
+              '(${formatTokens(cachedTokens)} cached)',
+      ].join(', ');
+
   /// The line the play screen shows.
   String get summary {
     if (requests == 0) return 'Session cost: \$0.00 so far';
     final requestCount = '$requests ${requests == 1 ? 'request' : 'requests'}';
-    if (!hasCost) {
-      return 'Session usage · $requestCount · '
-          '${formatTokens(totalTokens)} tokens';
-    }
+    if (!hasCost) return 'Session usage · $requestCount · $_tokens';
     final parts = [
       'Session cost ≈ ${formatDollars(cost)}',
       requestCount,
-      '${formatTokens(totalTokens)} tokens',
+      _tokens,
       if (unpriced > 0) '$unpriced not priced',
     ];
     return parts.join(' · ');

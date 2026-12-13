@@ -23,6 +23,7 @@ import 'package:http/testing.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 void main() {
   late MemoryDatabase database;
@@ -132,8 +133,7 @@ void main() {
           .stream(TurnTrace('r'), campaignId: id, playerInput: input)
           .drain<void>();
       return [
-        for (final item in requests.last['messages'] as List)
-          (item as Map)['content'] as String,
+        for (final item in requests.last['messages'] as List) messageText(item),
       ];
     }
 

@@ -292,9 +292,9 @@ void main() {
           );
 
       final assembly = load().assembly;
-      final engine = assembly.layers
-          .singleWhere((layer) => layer.name == PromptLayerName.engine);
-      expect(engine.content, contains('Hidden places.\n\n$hint'));
+      // Per-turn text, after the fixed protected layers (#532).
+      expect(assembly.turnText, 'Hidden places.\n\n$hint');
+      expect(assembly.fixedText, isNot(contains('Sunken Vault')));
       expect(assembly.contextText, isNot(contains('Sunken Vault')));
       expect(load(locations: false).assembly.text,
           isNot(contains('Sunken Vault')));

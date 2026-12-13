@@ -1225,13 +1225,12 @@ void main() {
           .singleWhere((layer) => layer.name == PromptLayerName.scene);
       expect(
           scene.content, 'Pinned facts:\n- Seen.\nKnown world facts:\n- Rain.');
-      expect(
-          loaded.assembly.protectedText,
-          contains('$campaignFactsContract\n\n'
-              '$hiddenPinnedFactsHeading\n- Hidden.'));
-      final engine = loaded.assembly.layers
-          .singleWhere((layer) => layer.name == PromptLayerName.engine);
-      expect(engine.content, contains('- Hidden.'));
+      // The contract is fixed text; the hidden pinned facts are per-turn
+      // text, which follows every fixed protected layer (#532).
+      expect(loaded.assembly.fixedText, contains(campaignFactsContract));
+      expect(loaded.assembly.fixedText, isNot(contains('- Hidden.')));
+      expect(loaded.assembly.turnText,
+          contains('$hiddenPinnedFactsHeading\n- Hidden.'));
       expect(scene.content, isNot(contains('Hidden')));
 
       // Without the facts contract, hidden pinned facts are not sent.
@@ -1600,10 +1599,9 @@ void main() {
         hiddenLore: '$hiddenLoreHeading\n- Lore.',
       );
 
-      final engine = loaded.assembly.layers
-          .singleWhere((layer) => layer.name == PromptLayerName.engine);
+      // Per-turn text, after the fixed protected layers (#532).
       expect(
-          engine.content,
+          loaded.assembly.turnText,
           contains('$hiddenPinnedFactsHeading\n- Hidden.\n\n'
               '$hiddenLoreHeading\n- Lore.'));
       final scene = loaded.assembly.layers

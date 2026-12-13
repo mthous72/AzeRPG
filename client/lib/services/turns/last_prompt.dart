@@ -1,5 +1,10 @@
 import '../../engine/engine.dart'
-    show ChatMessage, PromptLayerName, TurnPrompt, estimateTokens;
+    show
+        ChatMessage,
+        ContextAssembly,
+        PromptLayerName,
+        TurnPrompt,
+        estimateTokens;
 
 /// The prompt a story turn sent, by message and layer, with approximate
 /// token counts (#471). Built from the [TurnPrompt] itself, so [text] is
@@ -74,6 +79,8 @@ class PromptLayerPart {
 const promptHeadings = [
   ...PromptLayerName
       .values, // engine, sx5, campaign, character, scene, rules, safety
+  // The engine's per-turn instructions, after the fixed text (#532).
+  ContextAssembly.turnHeading,
   'Story so far',
   'Recent turns',
   // The check result, last in the system message (#527).

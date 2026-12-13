@@ -22,6 +22,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 
@@ -115,7 +116,7 @@ void main() {
       (database.tables['turns'] ?? const {}).values.toList()[index];
 
   String systemPrompt() =>
-      ((requests.last['messages'] as List).first as Map)['content'] as String;
+      messageText((requests.last['messages'] as List).first);
 
   group('the prompt', () {
     test('asks about the active beat of an approved outline', () async {
@@ -124,8 +125,7 @@ void main() {
       await play(direct([reply('The gate opens.')]), 'open the gate');
 
       expect(systemPrompt(), contains(beatProgressContract));
-      final context =
-          ((requests.last['messages'] as List)[1] as Map)['content'] as String;
+      final context = messageText((requests.last['messages'] as List)[1]);
       expect(context, contains('Beat: Beat 1.1.1'));
     });
 
