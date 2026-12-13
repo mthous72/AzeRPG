@@ -16,6 +16,7 @@ import '../engine/engine.dart'
 import '../services/characters/character_sheet_builder.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'widgets/discard_changes_dialog.dart';
 import 'widgets/messages.dart';
 
 /// Builds a fifth edition character sheet from the SRD 5.2.1 rules (#406):
@@ -698,44 +699,61 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     ];
   }
 
+  /// Asks before leaving a changed sheet (#537); Discard leaves.
+  /// `Navigator.pop` is not stopped by the PopScope, so Discard and Use
+  /// this sheet leave at once.
+  Future<void> _confirmLeave() async {
+    if (await confirmDiscardChanges(context, 'this character sheet') &&
+        mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _builder,
         builder: (context, _) {
           final sheet = _builder.sheet;
-          return OpenBook.pages(
-            title: 'Character sheet',
-            left: [
-              const Text('Build a fifth edition character from the SRD 5.2.1 '
-                  'rules. The sheet on the facing page follows your choices.'),
-              ..._classSection(sheet),
-              ..._speciesSection(sheet),
-              ..._backgroundSection(sheet),
-              ..._abilitySection(sheet),
-              ..._skillSection(sheet),
-              ..._equipmentSection(sheet),
-              ..._spellSection(sheet),
-              const SizedBox(height: StorybookSpacing.large),
-            ],
-            right: _review(sheet, _builder.stats),
-            footer: Wrap(
-              spacing: StorybookSpacing.small,
-              runSpacing: StorybookSpacing.small,
-              children: [
-                FilledButton(
-                  key: const Key('use-sheet'),
-                  onPressed: _builder.isComplete
-                      ? () => Navigator.of(context)
-                          .pop(CharacterSheet.validate(sheet.json))
-                      : null,
-                  child: const Text('Use this sheet'),
-                ),
-                TextButton(
-                  key: const Key('cancel-sheet'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
+          return PopScope(
+            canPop: !_builder.isDirty,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: OpenBook.pages(
+              title: 'Character sheet',
+              left: [
+                const Text('Build a fifth edition character from the SRD 5.2.1 '
+                    'rules. The sheet on the facing page follows your choices.'),
+                ..._classSection(sheet),
+                ..._speciesSection(sheet),
+                ..._backgroundSection(sheet),
+                ..._abilitySection(sheet),
+                ..._skillSection(sheet),
+                ..._equipmentSection(sheet),
+                ..._spellSection(sheet),
+                const SizedBox(height: StorybookSpacing.large),
               ],
+              right: _review(sheet, _builder.stats),
+              footer: Wrap(
+                spacing: StorybookSpacing.small,
+                runSpacing: StorybookSpacing.small,
+                children: [
+                  FilledButton(
+                    key: const Key('use-sheet'),
+                    onPressed: _builder.isComplete
+                        ? () => Navigator.of(context)
+                            .pop(CharacterSheet.validate(sheet.json))
+                        : null,
+                    child: const Text('Use this sheet'),
+                  ),
+                  // Through the PopScope, so a changed sheet asks (#537).
+                  TextButton(
+                    key: const Key('cancel-sheet'),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
             ),
           );
         },
