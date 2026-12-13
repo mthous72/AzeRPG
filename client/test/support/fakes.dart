@@ -226,6 +226,7 @@ class FakeOpenRouterClient implements InferenceClient {
     void Function(OpenRouterUsage usage)? onUsage,
     bool lightReasoning = false,
     void Function()? onActivity,
+    Future<void>? abortTrigger,
   }) async* {}
 
   @override
@@ -257,6 +258,10 @@ class FakeTurnProvider implements TurnProvider {
 
   /// Whether each turn, in the order of [turnIds], was the opening.
   final openings = <bool>[];
+
+  /// The abort trigger each turn was given, in the order of [turnIds]
+  /// (#526).
+  final abortTriggers = <Future<void>?>[];
 
   late final TurnStreamClient client =
       TurnStreamClient.withProvider(this, mode: mode);
@@ -292,7 +297,9 @@ class FakeTurnProvider implements TurnProvider {
     required String playerInput,
     String? turnId,
     bool opening = false,
+    Future<void>? abortTrigger,
   }) {
+    abortTriggers.add(abortTrigger);
     turnIds.add(turnId);
     openings.add(opening);
     return play(playerInput, turnId);
