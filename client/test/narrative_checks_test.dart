@@ -791,6 +791,24 @@ void main() {
       expect(checkDecisionInstructions, contains('"advantage"'));
     });
 
+    test('the instructions name what usually gives advantage (#687)', () {
+      // Without the examples, Claude Haiku 5.5 asked for advantage on 3 of
+      // 8 clearly helped actions; with them, 8 of 8, and still on none of
+      // 6 actions without help (thoughts/shared/playtests/
+      // 2026-12-13-advantage-and-length-anthropic-claude-haiku-5.5.md).
+      for (final example in [
+        'help from an ally',
+        'a fitting tool',
+        'a good plan',
+        'a clear positional edge',
+        'a clear hindrance disadvantage',
+      ]) {
+        expect(situationalAdvantageInstruction, contains(example));
+      }
+      expect(checkDecisionInstructions,
+          contains('$situationalAdvantageInstruction\n'));
+    });
+
     test('a bad advantage is ignored, and the check still rolled', () {
       for (final bad in <Object?>[
         null,

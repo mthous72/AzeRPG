@@ -70,7 +70,7 @@ const checkDecisionInstructions =
 /// The line of [checkDecisionInstructions] that lets the model ask for
 /// advantage or disadvantage (#571).
 const situationalAdvantageInstruction =
-    'Add "advantage": "advantage" or "disadvantage" only when the situation clearly helps or hinders the action. The engine applies conditions and armor itself.';
+    'Add "advantage": "advantage" or "disadvantage" only when the situation clearly helps or hinders the action: help from an ally, a fitting tool, a good plan or a clear positional edge usually means advantage, and a clear hindrance disadvantage. The engine applies conditions and armor itself.';
 
 /// [checkDecisionInstructions] under the campaign's engine [rules] (#670):
 /// without [situationalAdvantageInstruction] when they give the situation
