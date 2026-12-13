@@ -10,7 +10,10 @@ and `campaign_porter.dart` exports from and imports into the local database.
 ## File
 
 A bundle is a UTF-8 JSON file named `<campaign-title>.azerpg.json`. It is written as canonical
-JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
+JSON: object keys sorted, no whitespace. Files over 64 MiB are refused, and an export never
+writes one (#552): when the file would be larger, the export stops with a message ("This campaign
+is too large to export as a file that can be imported …", or for Export all "These campaigns are
+… Export them one at a time.") and nothing is saved.
 
 ```json
 {
@@ -53,6 +56,14 @@ JSON: object keys sorted, no whitespace. Files over 64 MiB are refused.
   names a primary NPC must include it. The format version is unchanged; an older app refuses
   such a bundle as "missing its primary NPC".
 - **Turns** and **snapshots** are in sequence order. Characters are sorted by ID.
+- **Snapshots** are each campaign's latest 25 (`CampaignPorter.exportedSnapshots`, #552); every
+  turn is still exported. Each snapshot keeps a whole engine state, so all of a long campaign's
+  snapshots grow with the square of its turns (about 0.47 × *n*² KB for *n* turns, so 64 MiB near 370 turns) and would make a file
+  the import refuses. Older restore points stay on the exporting device, and the export message
+  says so ("Older restore points stay on this device."). An import accepts snapshots that start
+  at any turn, and Restore offers only those it has. A Merge keeps the device's own earlier
+  snapshots; Replace keeps only the file's. Files written before #552 carry every snapshot and
+  still import. The format version is unchanged.
 - **`recap`** is null when none is stored. A missing recap is rebuilt from the turns when needed.
 - **`engine_state`** (format 2) holds the rows of the engine's tables: every outline version,
   oldest first; each NPC's state and each character's mechanical state, sorted by ID; and the
