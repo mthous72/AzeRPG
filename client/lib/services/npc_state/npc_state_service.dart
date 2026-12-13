@@ -1,5 +1,6 @@
 import '../../engine/engine.dart';
 import '../campaigns/campaign_cards.dart';
+import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
@@ -75,6 +76,7 @@ class NpcStateView {
     this.directorWorldFacts = const [],
     this.pinnedCount = 0,
     this.sentPinnedCount = 0,
+    this.relationshipBand,
   });
 
   /// What the player may know of [state], the state of the NPC [name],
@@ -83,9 +85,17 @@ class NpcStateView {
   ///
   /// An item whose record ID is in [pins] is a campaign fact and gets that
   /// pin (#487); the counts of pinned facts are of the items listed.
+  ///
+  /// [relationshipBand] is how the NPC feels about the player character in
+  /// a relationship campaign (#648), and null in an adventure.
   factory NpcStateView.of(String name, NpcState? state,
-      {bool director = false, Map<String, FactPin> pins = const {}}) {
-    if (state == null) return NpcStateView(name: name, director: director);
+      {bool director = false,
+      Map<String, FactPin> pins = const {},
+      String? relationshipBand}) {
+    if (state == null) {
+      return NpcStateView(
+          name: name, director: director, relationshipBand: relationshipBand);
+    }
     FactPin? pinOf(EngineModel item) => pins[item.json['id']];
     NpcEntry entry(EngineModel item, String text) =>
         (text: text, pin: pinOf(item));
@@ -158,6 +168,7 @@ class NpcStateView {
       worldFacts: worldFacts,
       pinnedCount: listed.where((pin) => pin?.pinned ?? false).length,
       sentPinnedCount: listed.where((pin) => pin?.sent ?? false).length,
+      relationshipBand: relationshipBand,
     );
   }
 
@@ -204,6 +215,12 @@ class NpcStateView {
   /// How many of those [pinnedCount] every prompt sends; the rest are over
   /// `maxPinnedFacts`.
   final int sentPinnedCount;
+
+  /// How the NPC feels about the player character (one of
+  /// [RelationshipBand.values]) when the campaign is relationship roleplay
+  /// and the NPC is its primary NPC (#648): the player may set it on the
+  /// page. Null in an adventure, which has no relationship to set.
+  final String? relationshipBand;
 
   /// Whether there is nothing to show.
   bool get isEmpty =>
@@ -270,11 +287,17 @@ class NpcStateService {
     final name = jsonText(character?['name']);
     final NpcState? state;
     final Map<String, FactPin> pins;
+    final String? band;
     try {
       final facts = await _state.campaignFacts(campaignId, env: env);
+      final own = await _state.npcState(campaignId, npcId);
+      band = campaignTypeOf(campaign) == CampaignType.relationship
+          ? RelationshipBand.of(
+              playerScore(own?.relationships, await _playerName(campaign)))
+          : null;
       state = withCampaignFacts(
         npcId,
-        await _state.npcState(campaignId, npcId),
+        own,
         facts,
         names: await _names(campaignId),
       );
@@ -297,8 +320,67 @@ class NpcStateService {
       throw _invalid;
     }
     return NpcStateView.of(name.isEmpty ? unnamedNpc : name, state,
-        director: await directorMode.isOn(campaignId), pins: pins);
+        director: await directorMode.isOn(campaignId),
+        pins: pins,
+        relationshipBand: band);
   }
+
+  /// Thrown by [setRelationship] for a campaign that is not relationship
+  /// roleplay.
+  static const notRelationship = NpcStateException(
+      'This campaign has no relationship to set.',
+      code: NpcStateException.campaignInvalid);
+
+  /// Sets how [campaignId]'s primary NPC feels about the player character
+  /// to [band], one of [RelationshipBand.values], as the player chose
+  /// during play (#648), like a director's change (see
+  /// [setRelationshipBand]): the score becomes the band's middle, and the
+  /// next turn plays from it.
+  ///
+  /// The change is saved to the NPC's state alone, with no restore point
+  /// of its own: the next turn's snapshot keeps it, and the snapshots
+  /// before it keep the status as it was, so Undo and restore bring that
+  /// back. It is no turn, so it is told as no move and writes no journal
+  /// entry. A band the relationship is already in changes nothing.
+  ///
+  /// Throws an [NpcStateException] as [load] does, and [notRelationship]
+  /// for an adventure.
+  Future<void> setRelationship(String campaignId, String band) async {
+    final campaign = await _database.get('campaigns', campaignId);
+    if (campaign == null) {
+      throw const NpcStateException('This campaign is not on this device.',
+          code: NpcStateException.campaignNotFound);
+    }
+    if (campaignTypeOf(campaign) != CampaignType.relationship) {
+      throw notRelationship;
+    }
+    final npcId = campaign['primary_npc_id'];
+    if (npcId == null || npcId == '') throw noMainNpc;
+    if (npcId is! String) throw _invalid;
+    final playerName = await _playerName(campaign);
+    final NpcState? state;
+    try {
+      state = await _state.npcState(campaignId, npcId);
+    } on EngineValueError {
+      throw _invalid;
+    } on TypeError {
+      throw _invalid;
+    }
+    if (RelationshipBand.of(playerScore(state?.relationships, playerName)) ==
+        band) {
+      return;
+    }
+    await _state.saveNpcState(campaignId,
+        setRelationshipBand(state, npcId, playerName, band, env: env));
+  }
+
+  /// The name of [campaign]'s player character, as the turns read how the
+  /// NPC feels about them (as `DeviceTurnEngine` names the character).
+  Future<String> _playerName(Map<String, dynamic> campaign) async =>
+      engineTitle(
+          (await CampaignCards(_database)
+              .cardIn(campaign, campaign['user_character_id']))?['name'],
+          'Unnamed');
 
   /// Thrown by [setPinned] for a hidden fact while director mode is off.
   static const hiddenFact = NpcStateException(
