@@ -1,0 +1,213 @@
+name: Full release
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'New tag for a draft pre-release (for example, main-pre.2). Leave blank for test artifacts.'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    name: Client quality
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-0 libsqlite3-dev
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    name: Android APK and app bundle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+      - name: Configure Android release signing
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        env:
+          # Use the existing distribution key. The properties must contain the
+          # three credential fields from docs/operations/android-release.md.
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Draft releases must be built from main"
+            exit 1
+          fi
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEY_PROPERTIES" ]]; then
+            echo "::error::Set ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PROPERTIES to build a signed draft release"
+            exit 1
+          fi
+          umask 077
+          signing_dir=$(mktemp -d "$RUNNER_TEMP/azerpg-signing.XXXXXX")
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$signing_dir/release.jks"
+          printf '%s\nstoreFile=release.jks\n' "$ANDROID_KEY_PROPERTIES" > "$signing_dir/key.properties"
+          echo "AZERPG_ANDROID_KEY_PROPERTIES=$signing_dir/key.properties" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - name: Build Android packages
+        run: |
+          build_number=$(date -u +%y%j%H%M)
+          args=(--release "--build-number=$build_number" "--dart-define=AZERPG_BUILD=${GITHUB_SHA:0:7}" --dart-define=AZERPG_PROVIDER_MODE=direct)
+          flutter build apk "${args[@]}"
+          flutter build appbundle "${args[@]}"
+          mkdir -p "$RUNNER_TEMP/release"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/release/azerpg-android.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/release/azerpg-android.aab"
+      - name: Remove Android signing files
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP"/azerpg-signing.*/{key.properties,release.jks}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && 'android-signed' || 'android-debug-signed-test' }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 zip and installer
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+      - name: Build and package Windows
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          flutter create --org io.github.mthous72 --platforms=windows .
+          ./tool/configure_windows_runner.ps1
+          flutter pub get
+          $build = $env:GITHUB_SHA.Substring(0, 7)
+          flutter build windows --release "--dart-define=AZERPG_BUILD=$build" --dart-define=AZERPG_PROVIDER_MODE=direct
+          $release = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item (Join-Path $env:WINDIR "System32/$dll") $release -Force
+          }
+          $artifacts = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'release')
+          Compress-Archive -Path "$release/*" -DestinationPath (Join-Path $artifacts.FullName 'azerpg-windows-x64.zip')
+          $iscc = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --version=6.4.3 --yes --no-progress
+          }
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
+          & $iscc /Q "/DSourceDir=$release" "/DAppVersion=$version" "/DOutputDir=$($artifacts.FullName)" /DOutputName=azerpg-windows-setup-x64 ../tools/windows_installer.iss
+      - name: Run desktop offline smoke
+        run: flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64 archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+      - name: Build and package Linux
+        run: |
+          git archive --format=tar -o "$RUNNER_TEMP/linux-src.tar" "$GITHUB_SHA" client
+          bash tools/build_linux.sh "$RUNNER_TEMP/linux-src.tar" "$RUNNER_TEMP/azerpg-linux-x64.tar.gz" direct "${GITHUB_SHA:0:7}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: ${{ runner.temp }}/azerpg-linux-x64.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Create draft pre-release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
+    needs: [quality, android, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Verify packages and create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] ||
+             ! git check-ref-format "refs/tags/$RELEASE_TAG"; then
+            echo "::error::Invalid release tag"
+            exit 1
+          fi
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG")
+          if jq -e --arg ref "refs/tags/$RELEASE_TAG" 'any(.[]; .ref == $ref)' <<< "$existing" > /dev/null; then
+            echo "::error::Release tag already exists"
+            exit 1
+          fi
+          cd release-assets
+          assets=(azerpg-android.apk azerpg-android.aab azerpg-windows-x64.zip azerpg-windows-setup-x64.exe azerpg-linux-x64.tar.gz)
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          schema=$(sed -nE 's/.*schemaVersion = ([0-9]+);/\1/p' ../client/lib/services/local_database_io.dart)
+          bundle=$(sed -nE 's/.*formatVersion = ([0-9]+);/\1/p' ../client/lib/services/portable/campaign_bundle.dart)
+          {
+            printf 'Built from commit `%s`.\n\n' "$GITHUB_SHA"
+            printf 'Database schema: %s. Campaign export format: %s.\n\n' "$schema" "$bundle"
+            printf 'Export your campaigns before upgrading. Review the release notes before publishing.\n'
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_TAG" "${assets[@]}" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --prerelease --latest=false --title "AzeRPG $RELEASE_TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
