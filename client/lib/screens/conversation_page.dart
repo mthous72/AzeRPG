@@ -21,6 +21,7 @@ import '../services/npc_state/npc_state_service.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/outlines/outline_service.dart';
 import '../services/places/places_service.dart';
+import '../services/portable/story_exporter.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
@@ -37,8 +38,10 @@ import 'places_page.dart';
 import 'widgets/campaign_model_dialog.dart';
 import 'widgets/characters_view.dart';
 import 'widgets/content_limits_editor.dart';
+import 'widgets/messages.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/recap_flyout.dart';
+import 'widgets/save_file.dart';
 import 'widgets/story_text_size.dart';
 
 export '../services/conversation/conversation_cache.dart'
@@ -67,6 +70,8 @@ class ConversationPage extends StatefulWidget {
       this.textSize,
       this.directorMode,
       this.defaultModels,
+      this.story,
+      this.saveStory,
       this.playOpening = false,
       this.advancedFeatures = true,
       super.key});
@@ -133,6 +138,13 @@ class ConversationPage extends StatefulWidget {
   /// campaign's models differ from them, and the Model dialog can make the
   /// campaign's the defaults. Null shows no notice.
   final DefaultModelsService? defaultModels;
+
+  /// Exports the campaign's story as Markdown, from More in both modes
+  /// (#548). Null hides Export story.
+  final StoryExporter? story;
+
+  /// Saves an exported story; the platform save dialog by default (#548).
+  final SaveBundle? saveStory;
 
   /// Whether the screen plays the campaign's opening turn when the campaign
   /// has no turns yet (#325).
@@ -656,6 +668,14 @@ class _ConversationPageState extends State<ConversationPage> {
     if (wasConnected == false) _maybePlayOpening();
   }
 
+  /// Exports the story as Markdown (#548). A cancelled save shows no
+  /// message.
+  Future<void> _exportStory(StoryExporter story) async {
+    final message =
+        await exportStory(story, widget.campaignId, save: widget.saveStory);
+    if (message != null && mounted) context.showMessage(message);
+  }
+
   void _openJournal(JournalService journal) {
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) =>
@@ -751,7 +771,8 @@ class _ConversationPageState extends State<ConversationPage> {
   /// stays an icon. In simple mode (#431), Recap and Characters, with
   /// Campaign NPCs and Reload campaign under More, at every width. Hidden
   /// services are left out either way, and every action but Recap,
-  /// Characters and Last prompt is disabled while a turn plays. Last prompt
+  /// Characters and Last prompt is disabled while a turn plays. Export
+  /// story (#548) goes beside Reload campaign in every layout. Last prompt
   /// (#471) is shown in direct mode only. From [_dockWidth] ([wide]),
   /// Characters docks a panel instead of opening a bottom sheet. With
   /// [ConversationPage.cast], each character in Characters has an Edit
@@ -809,6 +830,12 @@ class _ConversationPageState extends State<ConversationPage> {
             'Map', Icons.map_outlined, unlessBusy(() => _openMap(places)));
     final reload = _PlayAction(
         'Reload campaign', Icons.refresh, unlessBusy(controller.reload));
+    final story = widget.story;
+    final exportStory = story == null
+        ? null
+        : _PlayAction('Export story', Icons.article_outlined,
+            unlessBusy(() => _exportStory(story)),
+            key: const Key('export-story'));
     final directorMode = widget.directorMode;
     // It only reads what the controller holds, so a turn playing is fine.
     final lastPrompt = !_direct || directorMode == null
@@ -830,7 +857,7 @@ class _ConversationPageState extends State<ConversationPage> {
         recap,
         if (characters != null) characters.asIcon(),
         _MoreActions(groups: [
-          [npcs, reload].nonNulls.toList(),
+          [npcs, reload, exportStory].nonNulls.toList(),
         ]),
       ];
     }
@@ -840,8 +867,14 @@ class _ConversationPageState extends State<ConversationPage> {
             in [outline, npc, npcs, style, limits, model, lastPrompt].nonNulls)
           action.asIcon(),
         recap,
-        for (final action
-            in [characters, journalAction, placesAction, map, reload].nonNulls)
+        for (final action in [
+          characters,
+          journalAction,
+          placesAction,
+          map,
+          reload,
+          exportStory
+        ].nonNulls)
           action.asIcon(),
       ];
     }
@@ -854,7 +887,9 @@ class _ConversationPageState extends State<ConversationPage> {
       if (journalAction != null) journalAction.asIcon(),
       if (mapIcon != null) mapIcon.asIcon(),
       _MoreActions(groups: [
-        [placesAction, if (mapIcon == null) map, reload].nonNulls.toList(),
+        [placesAction, if (mapIcon == null) map, reload, exportStory]
+            .nonNulls
+            .toList(),
         [outline, npc, npcs].nonNulls.toList(),
         [style, limits, model, lastPrompt].nonNulls.toList(),
       ]),
