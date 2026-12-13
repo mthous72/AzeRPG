@@ -614,13 +614,21 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           if (widget.playStyles)
             HouseRulesField(controller: _houseRules, enabled: !_saving),
           // Story (no dice) rolls nothing, so has no engine rules (#670).
+          // Closed at first, like Content limits, so the page stays short.
           if (widget.playStyles && _playStyle == PlayStyle.rules)
-            Padding(
-              padding: const EdgeInsets.only(top: StorybookSpacing.medium),
-              child: EngineRulesEditor(
-                  rules: _engineRules,
-                  enabled: !_saving,
-                  onChanged: (rules) => setState(() => _engineRules = rules)),
+            ExpansionTile(
+              key: const Key('engine-rules-section'),
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Engine rules'),
+              subtitle: Text(_engineRules.isStandard
+                  ? 'The 5e rules as written'
+                  : 'Changed'),
+              children: [
+                EngineRulesEditor(
+                    rules: _engineRules,
+                    enabled: !_saving,
+                    onChanged: (rules) => setState(() => _engineRules = rules)),
+              ],
             ),
           if (widget.contentLimits)
             ExpansionTile(

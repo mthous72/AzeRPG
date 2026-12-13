@@ -11,6 +11,7 @@ import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/widgets/engine_rules_editor.dart';
+import 'package:azerpg_client/screens/widgets/house_rules_field.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/house_rules_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -25,6 +26,7 @@ import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -635,19 +637,24 @@ void main() {
       await tester.enterText(
           find.widgetWithText(TextField, 'Campaign title'), 'Ash Coast');
 
-      // Under the House rules box.
+      // Under the House rules box, closed at first.
+      const section = Key('engine-rules-section');
       final box = tester.getTopLeft(find.byKey(const Key('house-rules')));
-      expect(tester.getTopLeft(find.byKey(const Key('engine-rules'))).dy,
-          greaterThan(box.dy));
+      expect(tester.getTopLeft(find.byKey(section)).dy, greaterThan(box.dy));
+      expect(find.text('The 5e rules as written'), findsOneWidget);
       await tester.tap(find.text('Story (no dice)'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('engine-rules')), findsNothing);
+      expect(find.byKey(section), findsNothing);
       await tester.tap(find.text('D&D 5e'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Engine rules'));
+      await tester.tap(find.text('Engine rules'));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('engine-rule-armor')));
       await tester.tap(find.byKey(const Key('engine-rule-armor')));
       await tester.pumpAndSettle();
+      expect(find.text('Changed'), findsOneWidget);
       for (final name in ['Ari', 'Edrin']) {
         final button = find.text('Set up').first;
         await tester.ensureVisible(button);
@@ -672,7 +679,7 @@ void main() {
               onCreated: (_) {},
               playStyles: true,
               advancedFeatures: false)));
-      expect(find.byKey(const Key('engine-rules')), findsNothing);
+      expect(find.byKey(const Key('engine-rules-section')), findsNothing);
     });
 
     Future<HouseRulesService> openPlay(
@@ -709,6 +716,26 @@ void main() {
           noArmor);
       // The text was not touched.
       expect(await tester.runAsync(() => service.load(campaignId)), '');
+    });
+
+    testWidgets('the dialog fits a phone at large text', (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+          theme: storybookTheme(),
+          home: const Scaffold(
+              body: HouseRulesDialog(
+                  current: '', engineRules: EngineRules.standard))));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.byKey(const Key('engine-rule-dc')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('engine-rule-dc')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a Story (no dice) campaign shows no engine rules',

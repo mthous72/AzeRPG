@@ -88,33 +88,23 @@ class EngineRulesEditor extends StatelessWidget {
             value: rules.situationalAdvantage,
             change: (on) => rules.copyWith(situationalAdvantage: on),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Check difficulty'),
-                    Text('Added to the target number of every check.',
-                        style: theme.bodySmall),
-                  ],
-                ),
-              ),
-              DropdownButton<int>(
-                key: const Key('engine-rule-dc'),
-                value: rules.dcAdjustment,
-                items: [
-                  for (var value = minDcAdjustment;
-                      value <= maxDcAdjustment;
-                      value++)
-                    DropdownMenuItem(value: value, child: Text(dcLabel(value))),
-                ],
-                onChanged: enabled
-                    ? (value) =>
-                        onChanged(rules.copyWith(dcAdjustment: value ?? 0))
-                    : null,
-              ),
+          // One under the other, so it fits a phone at large text (#424).
+          const Text('Check difficulty'),
+          Text('Added to the target number of every check.',
+              style: theme.bodySmall),
+          DropdownButton<int>(
+            key: const Key('engine-rule-dc'),
+            value: rules.dcAdjustment,
+            isExpanded: true,
+            items: [
+              for (var value = minDcAdjustment;
+                  value <= maxDcAdjustment;
+                  value++)
+                DropdownMenuItem(value: value, child: Text(dcLabel(value))),
             ],
+            onChanged: enabled
+                ? (value) => onChanged(rules.copyWith(dcAdjustment: value ?? 0))
+                : null,
           ),
           if (!rules.isStandard)
             Align(
