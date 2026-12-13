@@ -17,6 +17,7 @@ class CharactersController extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   bool _disposed = false;
+  bool _started = false;
 
   /// The load running now, if any.
   Future<void>? _running;
@@ -36,11 +37,16 @@ class CharactersController extends ChangeNotifier {
   /// Whether a load has succeeded.
   bool get hasLoaded => _characters != null;
 
+  /// Whether a load was ever asked for: it has loaded, is loading or has an
+  /// error (#543). False for a view that was never opened.
+  bool get started => _started;
+
   /// Loads, or reloads after a turn or an edit (#515). A reload keeps the
   /// last good list on screen while it runs, and keeps it on failure
   /// (error only when nothing was ever loaded). Concurrent calls coalesce
   /// (a call during a load schedules one more load after it).
   Future<void> refresh() {
+    _started = true;
     if (_running case final running?) {
       _again = true;
       return running;
