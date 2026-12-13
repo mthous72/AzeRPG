@@ -68,8 +68,8 @@ void main() {
         storyDetailsOf(withStory({'name': 'Ari'}, background: 'b' * 900)),
       ]);
 
-      expect(text, contains('${'b' * maxStoryDetailLength}...'));
-      expect(text, isNot(contains('b' * (maxStoryDetailLength + 1))));
+      expect(text, contains('${'b' * (maxStoryDetailLength - 3)}...'));
+      expect(text, isNot(contains('b' * (maxStoryDetailLength - 2))));
     });
 
     test('reach the prompt of a direct turn', () async {

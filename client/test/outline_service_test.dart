@@ -418,7 +418,7 @@ void main() {
         final card = line(OutlineCastRole.otherNpc, 'Vast');
         expect(
             jsonEncode(card).length, lessThanOrEqualTo(maxOutlineCardLength));
-        expect(card['description'], endsWith('…'));
+        expect(card['description'], endsWith('...'));
       });
 
       test('duplicates, missing rows and non-NPCs are skipped', () async {
