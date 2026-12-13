@@ -354,6 +354,44 @@ void main() {
       expect(find.textContaining('Could not suggest fixes'), findsOneWidget);
     });
 
+    testWidgets(
+        'a failure with another card provider does not name OpenRouter '
+        '(#541)', (tester) async {
+      // Groq writes the cards; its reply cannot be read as fixes, so the
+      // page gives its own hint.
+      await open(
+          tester,
+          OpenRouterCardRepairer(InferenceClient(
+            provider: const InferenceProvider(
+                id: 'groq',
+                name: 'Groq',
+                baseUrl: 'https://api.groq.com/openai/v1'),
+            readKey: () async => 'gsk-test',
+            httpClient: MockClient((_) async => http.Response(
+                jsonEncode({
+                  'choices': [
+                    {
+                      'message': {'content': 'Sorry, no.'}
+                    },
+                  ],
+                }),
+                200,
+                headers: {'content-type': 'application/json'})),
+          )));
+
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const Key('suggest-fixes')));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+
+      expect(
+          find.text('Could not suggest fixes. Check your provider and its '
+              'key, then try again.'),
+          findsOneWidget);
+      expect(find.textContaining('OpenRouter'), findsNothing);
+    });
+
     testWidgets('has no Suggest fixes without a repairer', (tester) async {
       await open(tester, null);
 
