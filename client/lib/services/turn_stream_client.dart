@@ -17,6 +17,7 @@ import 'turns/turn_provider.dart';
 
 export 'turns/turn_provider.dart'
     show
+        TurnActivity,
         TurnEvent,
         TurnNarration,
         TurnPromptSent,
@@ -138,7 +139,11 @@ class TurnStreamClient {
           playerInput: playerInput,
           turnId: turnId,
           opening: opening)) {
-        trace.events++;
+        if (event is TurnActivity) {
+          trace.activity++;
+        } else {
+          trace.events++;
+        }
         lastRequestId = trace.savedTurnId ?? trace.requestId;
         yield event;
       }
@@ -174,6 +179,7 @@ class TurnStreamClient {
           'retry': attempt > 1,
           'replayed': trace.replayed,
           'chunks': trace.events,
+          'activity_events': trace.activity,
           'beat_advanced': trace.beatAdvanced,
           'beat_proposals_rejected': trace.beatProposalsRejected,
           'proposal_envelopes_rejected': trace.proposalEnvelopesRejected,

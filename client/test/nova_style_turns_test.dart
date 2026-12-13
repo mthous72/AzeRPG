@@ -148,6 +148,7 @@ void main() {
           played.outcomes.add(summary);
         case TurnUsage():
         case TurnPromptSent():
+        case TurnActivity():
           break;
       }
     }

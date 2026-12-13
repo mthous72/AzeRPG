@@ -1073,21 +1073,25 @@ class _MessageList extends StatelessWidget {
             for (final message in controller.messages)
               if (!message.isWarning) message
           ];
+    // The streaming card: the narration so far, or "Thinking…" while the
+    // model works before its first words (#520).
     final streaming = controller.partial.isNotEmpty && controller.busy;
+    final thinking = controller.thinking;
+    final card = streaming || thinking;
     final opening = controller.playingOpening;
-    if (messages.isEmpty && !streaming) {
+    if (messages.isEmpty && !card) {
       return Center(
           child: opening
               ? const _OpeningWelcome()
               : const Text('What do you do?'));
     }
-    final welcome = opening && streaming ? 1 : 0;
+    final welcome = opening && card ? 1 : 0;
     // The player can select and copy the conversation: drag on desktop,
     // long-press on mobile (#461).
     return SelectionArea(
         child: ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: messages.length + welcome + (streaming ? 1 : 0),
+      itemCount: messages.length + welcome + (card ? 1 : 0),
       itemBuilder: (context, index) {
         if (welcome == 1 && index == messages.length) {
           return const Padding(
@@ -1098,7 +1102,7 @@ class _MessageList extends StatelessWidget {
           return Card(
               child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Text(controller.partial),
+            child: streaming ? Text(controller.partial) : const _Thinking(),
           ));
         }
         final message = messages[index];
@@ -1122,6 +1126,26 @@ class _MessageList extends StatelessWidget {
       },
     ));
   }
+}
+
+/// Shown in the streaming card while the model works before its first
+/// words (#520). A live region, so a screen reader says the same text.
+class _Thinking extends StatelessWidget {
+  const _Thinking();
+
+  static const text = 'Thinking…';
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      key: const Key('turn-thinking'),
+      liveRegion: true,
+      label: text,
+      excludeSemantics: true,
+      child: Text(text,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(fontStyle: FontStyle.italic)));
 }
 
 /// Shown while the campaign's opening turn plays (#325).

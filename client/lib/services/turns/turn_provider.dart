@@ -12,8 +12,8 @@ export 'current_scene.dart';
 export 'turn_record.dart';
 
 /// What a turn stream sends: narration text, a summary of the state
-/// changes the turn made, what a request to the model used, or the prompt a
-/// turn sent.
+/// changes the turn made, what a request to the model used, the prompt a
+/// turn sent, or a sign the model is still working.
 sealed class TurnEvent {
   const TurnEvent();
 
@@ -118,6 +118,29 @@ final class TurnPromptSent extends TurnEvent {
       'TurnPromptSent(${prompt.messages.length} messages)'; // never the text
 }
 
+/// The model is still working on the turn but has sent no story text yet
+/// (#520): it is reasoning, or its provider sent a keep-alive. A turn sends
+/// it only after [TurnActivity.interval] with no other event, so at most
+/// once every [TurnActivity.interval]. It resets the play
+/// screen's silence limit and shows "Thinking…" there; it is never saved
+/// and never shown as story text.
+final class TurnActivity extends TurnEvent {
+  const TurnActivity();
+
+  /// How long a working turn goes without any event before it sends one,
+  /// and so the shortest gap between two of them.
+  static const interval = Duration(seconds: 5);
+
+  @override
+  bool operator ==(Object other) => other is TurnActivity;
+
+  @override
+  int get hashCode => (TurnActivity).hashCode;
+
+  @override
+  String toString() => 'TurnActivity()';
+}
+
 class TurnStreamException implements Exception {
   const TurnStreamException(this.message,
       {this.requestId, this.code = 'turn_failed', this.httpStatus});
@@ -146,7 +169,12 @@ class TurnTrace {
   String? savedTurnId;
 
   int? httpStatus;
+
+  /// The events the turn sent, not counting [activity].
   int events = 0;
+
+  /// The [TurnActivity] events the turn sent (#520).
+  int activity = 0;
   bool replayed = false;
 
   /// Whether the turn finished the campaign's active beat.
