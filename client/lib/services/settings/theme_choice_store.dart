@@ -7,8 +7,8 @@ import '../local_database.dart';
 ///
 /// It is one setting of this device, used by every campaign, kept in the
 /// local database's settings so it survives a restart. It is not part of any
-/// campaign: an exported bundle does not carry it, and deleting a campaign
-/// keeps it. The app in `main.dart` passes it as its `themeMode`.
+/// campaign: a campaign export does not carry it (a full backup does, #560),
+/// and deleting a campaign keeps it. The app in `main.dart` passes it as its `themeMode`.
 class ThemeChoiceStore extends ChangeNotifier {
   ThemeChoiceStore(this._database);
 
@@ -16,6 +16,10 @@ class ThemeChoiceStore extends ChangeNotifier {
 
   /// The settings key. Global, not per campaign.
   static const key = 'theme_mode';
+
+  /// Whether [value] is a theme as saved: one of the [ThemeMode] names.
+  static bool isChoice(Object? value) =>
+      ThemeMode.values.any((mode) => mode.name == value);
 
   ThemeMode _mode = ThemeMode.system;
   bool _setByPlayer = false;
@@ -29,6 +33,13 @@ class ThemeChoiceStore extends ChangeNotifier {
   /// never fails: anything unreadable or unknown is [ThemeMode.system]. A
   /// [set] made before the read finishes wins over it.
   Future<void> load() => _loading ??= _read();
+
+  /// Reads the saved choice again, after something other than [set] saved
+  /// it, such as a restore from a backup (#560). It never fails.
+  Future<void> reload() {
+    _setByPlayer = false;
+    return _loading = _read();
+  }
 
   Future<void> _read() async {
     Object? stored;

@@ -27,8 +27,9 @@ abstract final class StoryTextSize {
 
 /// The story text size on the play screen: one setting of this device,
 /// used by every campaign. It is kept in the local database's settings,
-/// so it survives a restart. It is not part of any campaign: an exported
-/// bundle does not carry it, and deleting a campaign keeps it.
+/// so it survives a restart. It is not part of any campaign: a campaign
+/// export does not carry it (a full backup does, #560), and deleting a
+/// campaign keeps it.
 class StoryTextSizeStore {
   StoryTextSizeStore(this._database);
 

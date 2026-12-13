@@ -1512,7 +1512,8 @@ void main() {
       await giveCopy(phone, 'c1-npc', 'npc', 'Oren the Elder');
       final document = jsonDecode(utf8.decode(await exportPhone())) as Map;
       expect(document['format_version'], 9);
-      expect(CampaignBundle.formatVersion, 9);
+      // A campaign export stays format 9; only a full backup is 10 (#560).
+      expect(CampaignBundle.campaignsFormatVersion, 9);
     });
 
     test('a format 8 export imports with no copies', () async {

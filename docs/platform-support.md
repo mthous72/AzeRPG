@@ -103,7 +103,9 @@ it. The section is not shown in the key step (**Connect a provider**) or in an o
 
 The default models are the model choices of the default campaign settings
 (`default_campaign_prompt_settings_v2`). They are a setting of this device: an export leaves them
-out and an import ignores them ([portable-bundle.md](architecture/portable-bundle.md)). In
+out and an import ignores them ([portable-bundle.md](architecture/portable-bundle.md)). Only a
+full backup carries them, and a restore saves them on a device with no defaults of its own
+(#560). In
 `direct` mode the home **Campaign settings** page no longer has its own story turns, outline and
 character cards pickers: it says "Models for story turns, the outline and character cards are set
 on the Providers page, under Default models." and keeps the backup, temperature, maximum output
@@ -637,7 +639,8 @@ make the story text larger or smaller (#418).
 - It is one setting of this device, used by every campaign. It is kept in the local database's
   settings under `story_text_size`, so it survives a restart
   (`client/lib/services/settings/story_text_size_store.dart`). It is not part of any campaign:
-  an exported bundle does not carry it, and deleting a campaign keeps it.
+  a campaign export does not carry it (a full backup does, #560), and deleting a campaign keeps
+  it.
 - On desktop, Ctrl + (or Ctrl =, or Ctrl and numpad +) makes the text larger, Ctrl − (or numpad
   −) smaller, and Ctrl 0 (or numpad 0) resets it. The shortcuts also work while the input line
   has focus, and type nothing into it. They do nothing while a dialog or another screen is on
@@ -665,7 +668,8 @@ import your cards and play. On, it is the full app.
   (#432, #433), the key step (#434), the home and the campaign list (#435) and the Campaign NPCs
   screen (#436) are simple.
 - **The home.** Off, it shows **New campaign** and **Continue** on the closed books. **Tools**
-  holds **Providers**, **Credits and licenses** and **Advanced features**. **Campaign
+  holds **Providers**, **Back up everything**, **Restore from backup** (#560, in both modes; see
+  [Backup and restore](#backup-and-restore)), **Credits and licenses** and **Advanced features**. **Campaign
   settings**, **Crash reports** and **Turn events** are hidden. Credits and licenses shows in both
   modes, because the SRD 5.2.1 CC-BY and the font licenses require attribution. On, the home is
   **New campaign**, **Resume campaign**, **Campaign settings** and **Providers**, with
@@ -716,6 +720,26 @@ import your cards and play. On, it is the full app.
   `Another character is already called <name>. Choose a different card.` The card stays in the
   device library. An NPC added to a campaign with no main NPC joins the others; it is never made
   the main NPC. Picking saved NPCs, **Edit** and **Remove** are hidden.
+
+### Backup and restore
+
+**Tools › Back up everything** (#560), on the home in both modes, saves one file with every
+campaign, every library character and the settings worth keeping: the default campaign settings
+and default models, custom providers, theme and story text size. Provider keys are never in
+it. **Tools › Restore from backup** imports such a file: on a new install everything goes in as it
+was; a campaign already on the device asks Merge, Keep both or Replace, as Import does. It then
+says "Add your provider keys on the Providers page." The format is in
+[portable-bundle.md](architecture/portable-bundle.md#full-backup-format-10).
+
+- Make a backup before replacing or resetting a device, and keep the file somewhere other than
+  the device (a USB drive, cloud storage).
+- **Android also has its own automatic backup** (#251) of the campaign database to the player's
+  Google account, restored when the app is installed again. It runs only when Google backup is
+  turned on in the phone's settings, and Android stops backing up an app's data above **25 MB**
+  without saying so, which a few long campaigns reach. Windows and Linux have no automatic
+  backup. Back up everything works on every platform and has no 25 MB limit; its limit is the
+  64 MB a file can have to be imported, and it keeps each campaign's latest 25 restore points,
+  as an export does.
 
 ### Places and lore from character cards (#356, #474)
 
