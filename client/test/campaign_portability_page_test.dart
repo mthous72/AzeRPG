@@ -45,13 +45,14 @@ void main() {
   PlatformFile fileOf(Uint8List bytes) =>
       PlatformFile(name: 'marsh.azerpg.json', size: bytes.length, bytes: bytes);
 
-  Future<void> open(WidgetTester tester, {bool portable = true}) async {
+  Future<void> open(WidgetTester tester,
+      {bool portable = true, int? maxBytes}) async {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: DatabaseCampaignApi(device),
       streamClient: RecoveryProvider(offline: true).client,
       cache: SecureStorageCacheStore(MemoryStorage()),
-      porter: portable ? CampaignPorter(device) : null,
+      porter: portable ? CampaignPorter(device, maxBytes: maxBytes) : null,
       pickBundle: () async => picked,
       saveBundle: (name, bytes) async {
         saved.add((name, bytes));
@@ -85,6 +86,34 @@ void main() {
     expect(saved.single.$1, 'azerpg-campaigns.azerpg.json');
     expect(CampaignBundle.decode(saved.single.$2).campaigns.length, 2);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('says when older restore points stay on the device (#552)',
+      (tester) async {
+    await seedCampaign(device, 'c3',
+        turns: CampaignPorter.exportedSnapshots + 1, title: 'Long Road');
+    await open(tester);
+
+    await tester.tap(find.byTooltip('Export Long Road'));
+    await tester.pumpAndSettle();
+
+    expect(saved, hasLength(1));
+    expect(
+        find.text('Exported "Long Road". '
+            'Older restore points stay on this device.'),
+        findsOneWidget);
+  });
+
+  testWidgets('an export too large to import is not saved (#552)',
+      (tester) async {
+    await open(tester, maxBytes: 1000);
+
+    await tester.tap(find.byTooltip('Export Marsh Lights'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isEmpty, reason: 'no file is written');
+    expect(find.textContaining('This campaign is too large to export'),
+        findsOneWidget);
   });
 
   testWidgets('imports a campaign that is new to this device', (tester) async {

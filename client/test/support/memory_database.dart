@@ -87,12 +87,19 @@ class MemoryDatabase implements LocalDatabaseApi {
   Future<List<Map<String, dynamic>>> listCampaignFields(
       String table, String campaignId, List<String> fields) async {
     checkFieldNames(fields);
+    // Only the fields are copied, as the real database reads only them: a
+    // test with large snapshots (#552) does not copy every engine state.
+    final rows = [
+      for (final row in (tables[table] ?? const {}).values)
+        if (row['campaign_id'] == campaignId) row,
+    ]..sort((a, b) =>
+        ((a['sequence'] as int?) ?? 0).compareTo((b['sequence'] as int?) ?? 0));
     return [
-      for (final row in await listCampaignItems(table, campaignId))
-        {
+      for (final row in rows)
+        _copy({
           for (final field in fields)
             if (row.containsKey(field)) field: row[field],
-        },
+        }),
     ];
   }
 

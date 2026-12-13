@@ -229,15 +229,20 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     if (porter == null || campaigns.isEmpty) return;
     await _whileWorking(() async {
       try {
-        final bytes = await porter.export([for (final c in campaigns) c.id]);
+        // A file too large to import again throws before it is saved (#552).
+        final export =
+            await porter.exportFile([for (final c in campaigns) c.id]);
         final name = campaigns.length == 1
             ? fileNameFor(campaigns.single.title)
             : fileNameFor('azerpg-campaigns');
-        if (!await _save(name, bytes)) return;
+        if (!await _save(name, export.bytes)) return;
         if (mounted) {
-          _show(campaigns.length == 1
-              ? 'Exported "${campaigns.single.title}".'
-              : 'Exported ${campaigns.length} campaigns.');
+          _show([
+            campaigns.length == 1
+                ? 'Exported "${campaigns.single.title}".'
+                : 'Exported ${campaigns.length} campaigns.',
+            if (export.restorePointsLeftOut) CampaignExport.leftOutMessage,
+          ].join(' '));
         }
       } on BundleException catch (error) {
         if (mounted) _show(error.message);

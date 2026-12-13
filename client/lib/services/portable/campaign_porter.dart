@@ -102,30 +102,93 @@ class ImportResult {
   final List<String> customProvidersAdded;
 }
 
+/// An export file, ready to save (#552).
+class CampaignExport {
+  const CampaignExport(this.bytes, {this.snapshotsLeftOut = 0});
+
+  /// What an export message adds when [restorePointsLeftOut].
+  static const leftOutMessage = 'Older restore points stay on this device.';
+
+  /// The encoded bundle. Never larger than the import accepts.
+  final Uint8List bytes;
+
+  /// How many snapshots (restore points) stayed on this device because
+  /// they are older than their campaign's latest
+  /// [CampaignPorter.exportedSnapshots].
+  final int snapshotsLeftOut;
+
+  /// Whether any restore point stayed on this device.
+  bool get restorePointsLeftOut => snapshotsLeftOut > 0;
+}
+
 /// Exports campaigns from the local database as a [CampaignBundle] and
 /// imports bundles into it.
 class CampaignPorter {
+  /// [maxBytes] is the largest file [exportFile] returns: by default the
+  /// largest the import accepts, [CampaignBundle.maxBytes]. Tests set a
+  /// smaller one.
   CampaignPorter(this._database,
-      {DateTime Function()? clock, String Function()? newId})
+      {DateTime Function()? clock, String Function()? newId, int? maxBytes})
       : _clock = clock ?? DateTime.now,
-        _newId = newId ?? newUuid;
+        _newId = newId ?? newUuid,
+        _maxBytes = maxBytes ?? CampaignBundle.maxBytes;
 
   final LocalDatabaseApi _database;
   final DateTime Function() _clock;
   final String Function() _newId;
+  final int _maxBytes;
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
   static const databaseSchema = 9;
 
-  /// A bundle of the campaigns with [campaignIds], in that order, with their
-  /// characters, turns, snapshots, recaps and engine state and the default
-  /// campaign settings. Throws a [BundleException] when one is not on this device.
+  /// How many snapshots (restore points) an export carries for each
+  /// campaign: its latest ones (#552). Each snapshot keeps a whole engine
+  /// state, so all of a long campaign's snapshots together grow with the
+  /// square of its turns, past the size the import accepts. Every turn and
+  /// the current engine state are always exported; older snapshots stay on
+  /// the device.
+  static const exportedSnapshots = 25;
+
+  /// The bytes of [exportFile].
   Future<Uint8List> export(List<String> campaignIds) async =>
-      (await bundle(campaignIds)).encode(databaseSchema: databaseSchema);
+      (await exportFile(campaignIds)).bytes;
+
+  /// A bundle file of the campaigns with [campaignIds], in that order, with
+  /// their characters, turns, latest snapshots ([exportedSnapshots]),
+  /// recaps and engine state and the default campaign settings.
+  ///
+  /// Throws a [BundleException] when one is not on this device, or when the
+  /// file would be larger than the import accepts (#552): a file the import
+  /// would refuse is never returned, so it is never saved.
+  Future<CampaignExport> exportFile(List<String> campaignIds) async {
+    final (bundle, leftOut) = await _bundle(campaignIds);
+    final bytes = bundle.encode(databaseSchema: databaseSchema);
+    if (bytes.length > _maxBytes) {
+      final one = campaignIds.length == 1;
+      final which = one ? 'This campaign is' : 'These campaigns are';
+      throw BundleException('$which too large to export as a file that can '
+          'be imported (${_size(bytes.length)}; the limit is '
+          '${_size(_maxBytes)}).${one ? '' : ' Export them one at a time.'}');
+    }
+    return CampaignExport(bytes, snapshotsLeftOut: leftOut);
+  }
 
   /// The bundle [export] writes.
-  Future<CampaignBundle> bundle(List<String> campaignIds) async {
+  Future<CampaignBundle> bundle(List<String> campaignIds) async =>
+      (await _bundle(campaignIds)).$1;
+
+  /// [bytes] for a message: in MB, rounded up, or in KB below 1 MB.
+  static String _size(int bytes) {
+    const mb = 1024 * 1024;
+    return bytes >= mb
+        ? '${(bytes / mb).ceil()} MB'
+        : '${(bytes / 1024).ceil()} KB';
+  }
+
+  /// The bundle of [campaignIds], and how many snapshots it left out.
+  Future<(CampaignBundle, int)> _bundle(List<String> campaignIds) async {
+    var leftOut = 0;
     final campaigns = _byId(await _database.list('campaigns'));
     final characters = _byId(await _database.list('characters'));
     final bundled = <BundledCampaign>[];
@@ -160,7 +223,8 @@ class CampaignPorter {
           additionalNpcIdsKey: others,
         if (copies.isNotEmpty) characterCopiesKey: copies
       }..removeWhere((key, _) => key == characterCopiesKey && copies.isEmpty);
-      final snapshots = await _database.listCampaignItems('snapshots', id);
+      final (snapshots, older) = await _latestSnapshots(id);
+      leftOut += older;
       final recaps = await _database.listCampaignItems('recaps', id);
       bundled.add(BundledCampaign(
         campaign: campaign,
@@ -172,12 +236,7 @@ class CampaignPorter {
                     'exported: one of its characters is missing.')),
         ]..sort(_compareIds),
         turns: await _database.listCampaignItems('turns', id),
-        snapshots: snapshots
-          ..sort((a, b) {
-            final bySequence =
-                (a['sequence'] as int).compareTo(b['sequence'] as int);
-            return bySequence != 0 ? bySequence : _compareIds(a, b);
-          }),
+        snapshots: snapshots,
         recap: recaps.isEmpty
             ? null
             : {
@@ -187,7 +246,7 @@ class CampaignPorter {
         engineState: await _engineState(id),
       ));
     }
-    return CampaignBundle(
+    final bundle = CampaignBundle(
       campaigns: bundled,
       settings: {
         // Without their model choices (#510): the default models are a
@@ -203,6 +262,35 @@ class CampaignPorter {
       },
       exportedAt: _clock(),
     );
+    return (bundle, leftOut);
+  }
+
+  /// Campaign [campaignId]'s latest [exportedSnapshots] snapshots in
+  /// sequence order, and how many older ones it has (#552). Only the
+  /// snapshots exported are read whole: the older ones' engine state stays
+  /// in the database.
+  Future<(List<Map<String, dynamic>>, int)> _latestSnapshots(
+      String campaignId) async {
+    final entries = await _database
+        .listCampaignFields('snapshots', campaignId, const ['id', 'sequence'])
+      ..sort(_bySequence);
+    final older = entries.length > exportedSnapshots
+        ? entries.length - exportedSnapshots
+        : 0;
+    final snapshots = <Map<String, dynamic>>[];
+    for (final entry in entries.skip(older)) {
+      if (await _database.get('snapshots', entry['id'] as String)
+          case final snapshot?) {
+        snapshots.add(snapshot);
+      }
+    }
+    return (snapshots, older);
+  }
+
+  /// Snapshot order: by sequence, then by ID.
+  static int _bySequence(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final bySequence = (a['sequence'] as int).compareTo(b['sequence'] as int);
+    return bySequence != 0 ? bySequence : _compareIds(a, b);
   }
 
   /// A campaign's engine rows, each list in an order that does not depend
