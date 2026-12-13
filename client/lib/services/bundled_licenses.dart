@@ -1,4 +1,5 @@
-// The licenses of what the app bundles (#371): each font's SIL Open Font
+// The licenses of what the app bundles (#371): AzeRPG's own license, the
+// GNU AGPL-3.0 (#662), first, then each font's SIL Open Font
 // License, which must travel with the font, the art credits, and the game
 // rules content's attribution (the SRD 5.2.1, CC-BY-4.0, #406) and the free
 // provider catalog's (Awesome Free AI APIs, CC BY 4.0, #443). Flutter's
@@ -13,6 +14,8 @@ typedef BundledLicense = ({List<String> packages, String asset});
 /// Every bundled license. test/bundled_licenses_test.dart checks that each
 /// font folder and each image folder is covered and each asset is declared.
 const bundledLicenses = <BundledLicense>[
+  // A copy of the root LICENSE: Flutter bundles only files under client/.
+  (packages: [appLicensePackage], asset: 'assets/license/LICENSE.txt'),
   (
     packages: ['IM Fell English'],
     asset: 'assets/fonts/im_fell_english/OFL.txt'
@@ -28,6 +31,12 @@ const bundledLicenses = <BundledLicense>[
     asset: 'assets/providers/LICENSE.txt'
   ),
 ];
+
+/// The name AzeRPG's own license (AGPL-3.0, #662) is listed under.
+const appLicensePackage = 'AzeRPG';
+
+/// Where AzeRPG's source can be had, as the AGPL-3.0 offers it.
+const appSourceUrl = 'https://github.com/mthous72/AzeRPG';
 
 /// The free provider catalog's attribution (#443), as CC BY 4.0 asks. The
 /// license entry's text links the source and says how the data was changed.

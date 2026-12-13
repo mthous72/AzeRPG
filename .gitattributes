@@ -7,3 +7,7 @@ client/assets/fonts/** -text
 
 # The long-campaign fixture is compared as exact text (#471).
 fixtures/campaigns/** text eol=lf
+
+# The app's copy of the root LICENSE (#662) ships as committed, with LF line
+# endings on every platform. bundled_licenses_test.dart checks it matches.
+client/assets/license/LICENSE.txt text eol=lf

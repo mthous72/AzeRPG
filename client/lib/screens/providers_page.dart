@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/model_router.dart';
 import '../services/openrouter_model_catalog.dart';
@@ -12,24 +11,14 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/custom_provider_widgets.dart';
 import 'widgets/default_models_section.dart';
+import 'widgets/link_opener.dart';
 import 'widgets/messages.dart';
 import 'widgets/paid_provider_widgets.dart';
 import 'widgets/provider_key_controls.dart';
 import 'widgets/story_provider_widgets.dart';
 
 export '../services/rate_limits.dart' show plainWording;
-
-/// Opens [uri] outside the app; false when it could not.
-typedef LinkOpener = Future<bool> Function(Uri uri);
-
-/// Opens [uri] in the browser, or the app that handles it.
-Future<bool> openLinkExternally(Uri uri) async {
-  try {
-    return await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } catch (_) {
-    return false;
-  }
-}
+export 'widgets/link_opener.dart';
 
 /// Where a player creates an OpenRouter key: OpenRouter's card links here
 /// rather than to the catalog's home page.

@@ -36,6 +36,8 @@ flutter:
 
   # Each font's license ships beside it (SIL OFL 1.1). See CREDITS.md.
   assets:
+    # AzeRPG's own license (#662): a copy of the root LICENSE, AGPL-3.0.
+    - assets/license/LICENSE.txt
     - assets/fonts/im_fell_english/OFL.txt
     - assets/fonts/spectral/OFL.txt
     # Credited in the app's license page (#371).
