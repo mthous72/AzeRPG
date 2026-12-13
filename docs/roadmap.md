@@ -1,61 +1,45 @@
 # Roadmap
 
-## M0 — Foundation
+Last updated 2026-12-13. Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
-Repository conventions, CI, application shells, configuration, test harness, and architecture decisions.
+AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
 
-## M1 — First Playable Session
+## Milestones
 
-Campaign persistence, character creation, primary NPC, SX-5 context, OpenRouter streaming, and the first playable turn.
+| Milestone | Status | What it covers | Open issues |
+|-----------|--------|----------------|-------------|
+| M0 — Foundation | Done | Repository conventions, application shells, configuration, test harness, architecture decisions, and the local check script (`pwsh tools/check.ps1`). GitHub Actions is turned off; checks run locally. | — |
+| M1 — First Playable Session | Done | Campaign storage, character creation, a primary NPC, OpenRouter streaming, and the first playable turn. | — |
+| M2 — Character System | Done | Markdown, JSON and PNG card import; validation; repair; provenance; NPC management. | — |
+| M3 — Living Campaign | Done | Campaign briefs, Acts, scenes, beats, outline review, adaptive progression and pacing, run by the on-device engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). | — |
+| M4 — Narrative Rules and Continuity | Done | Narrative checks, NPC state, memories, relationships, journal, timeline, recaps and continuity warnings. | — |
+| M5 — Android Beta | Done, except Google Play (on hold) | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track *(on hold)*; #656 report an AI reply in the app, a Play requirement *(on hold)* |
+| M6 — MVP Release | Open, next | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal; #252 pilot and MVP release gate |
+| M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, and the credits screen. Left: the play screen and art polish. | #339 storybook play screen; #363 art polish; #367 full-resolution art sources |
+| M8 — Interactive Map | MVP done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356), and existing campaigns can build a map (#355). | After the MVP: #354 travel from the map; #357 lorebook places; #353 drag places |
+| M9 — Simple Mode | Done, one decision left | Import your character card, optionally NPC cards, and play. Everything else sits behind an Advanced features setting, off by default ([ADR-013](decisions/ADR-013-simple-mode.md)). | #439 after the pilot, decide which hidden features come back; #440 epic |
+| M10 — Free Inference Providers | Done | Providers beyond OpenRouter: a bundled free-provider catalog, sign-up links, a key per provider, provider and model per task, custom OpenAI-compatible endpoints (Ollama, LM Studio) and a backup provider on rate limits ([ADR-014](decisions/ADR-014-multiple-inference-providers.md)). Built-in paid providers followed ([ADR-015](decisions/ADR-015-built-in-paid-providers.md), #508). | — |
+| M11 — Reliable Turns | Done | Turns that don't fail, time out or lose narration already shown; prompts within budget; provider streams handled correctly. | — |
+| M12 — Play Screen Polish | Done | Scrolling, Enter to send, undo and regenerate, safe Back, accessibility, and simple mode kept simple. | — |
+| M13 — Data Safety | Open | Campaigns, characters, settings and keys stay safe through export, import, restore and backup; long campaigns stay small. Done: full backup and restore, safer import and export, log redaction. | #562 safety copy before restore, Replace import and delete; #564 smaller snapshots; #561 manage the character library; #563 duplicate or branch a campaign |
+| M14 — 5e Rules in Play | Open | The fifth-edition sheet ([ADR-012](decisions/ADR-012-srd-character-sheets.md)) drives play: checks use the sheet's bonuses and the model sees inventory and spells (done). Left: the rest of the rules. | #568 death saves; #569 spell slots, hit dice and rests; #570 inventory and gold; #571 advantage and disadvantage; #572 level up |
+| M15 — Code Health | Open, ongoing | Refactors, tests, tooling and docs from the December 2026 code review ([review-2026-12.md](review-2026-12.md)). No behaviour change unless an issue says so. | 25 issues, #573–#600 and #662 |
 
-## M2 — Character System
+## Shipped outside the milestones
 
-Markdown, JSON, and PNG import; validation; repair; provenance; NPC management.
+- **Play without game rules, and relationship roleplay:** a narrative play style with no dice or rules text (#286), characters without statistics (#287), a relationship campaign type (#288), relationship status in play and the journal (#289), and structured content limits, with romance only between adult characters (#290).
+- **Long-campaign memory (epic #476, merged 2026-12-12):** facts named in play go into the prompt first and stay a few turns, pinned facts, a model-written story summary of older turns, lorebook entries as lore facts, and recall tests that check planted details 30+ turns later.
+- **A campaign's own copies of its characters** ([ADR-016](decisions/ADR-016-campaign-character-copies.md), #515): editing a character in a campaign changes that campaign's turns.
 
-## M3 — Living Campaign
+## Next up
 
-Campaign briefs, Acts, scenes, beats, outline review, adaptive progression, and pacing prompts, built in the client's engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). It starts with the engine port, local schema v4 and bundle format v2.
+1. **The pilot (M6).** Rehearse a rollback on a device (#370), then run the MVP release gate with a pilot user (#252). After it, decide which hidden features return to simple mode (#439).
+2. **The storybook play screen (#339),** then art polish (#363, #367).
+3. **Data safety (M13),** starting with the safety copy before destructive actions (#562).
+4. **5e rules in play (M14).**
+5. **The map after the MVP (#354, #357, #353).**
+6. **Google Play,** once it is off hold (#251, #656).
 
-## M4 — Narrative Rules and Continuity
+Code health (M15) runs alongside all of these.
 
-Narrative checks, NPC state, memories, relationships, journal, timeline, recaps, and continuity warnings, built in the client's engine.
-
-## M5 — Android Beta
-
-Reconnect handling, crash reporting, performance validation, and Android internal testing. Local-first storage replaced the offline read-only cache. Every distribution is standalone, so no staging deployment is needed ([ADR-010](decisions/ADR-010-standalone-distributions.md)).
-
-## M6 — MVP Release
-
-Pilot feedback incorporated, migration/recovery validated, release monitoring active, and MVP release gate satisfied.
-
-## M7 — Pretty UI
-
-The app looks and reads like an old storybook: a parchment theme with bundled serif fonts, book art, an open-book frame for every screen, a main menu of closed books, and book transitions between screens.
-
-## M8 — Interactive Map
-
-A map of the places the story has visited. Turns propose locations, the engine checks and stores them, and a deterministic layout places them. Players read them in a Places list and on a map, and correct them by hand.
-
-- **MVP:** the location model, storage, proposals from turns, the current place, the layout, the Places list, the map view, hand correction, and building a map for a campaign that already has turns (#355).
-- **After the MVP:** travel from the map (#354), outline scenes that name their places (#352), locations from character cards and SillyTavern lorebooks (#356, #357), and dragging places (#353).
-
-## Order of the remaining work
-
-M7 and M8 are being built before the MVP release, so the milestone numbers are not the order of work. The order is:
-
-1. **Android release setup (#251).** The application ID, signing and the internal testing track come first, because the application ID cannot change once the app is installed. A performance baseline follows (#362).
-2. **The pilot (#252), alongside M7.** The release gate needs neither the storybook look nor the map. Run it before M8's storage changes reach a build. Pilot builds come from the `release/pilot` branch, which keeps M8's storage changes out ([release-and-rollback.md](operations/release-and-rollback.md#the-pilot-branch)).
-3. **M7,** in this order: theme (#332), open-book frame (#335), play screen (#339), main menu (#337), the remaining screens (#340), then transitions (#338). Art polish (#363) fits in where the frame needs it. Performance is measured again when M7 is done (#362).
-4. **M8.** The engine work (#344, #345, #346, #348) does not touch the screens and can run alongside M7. The current place (#347) changes the play screen, so it follows #339. The Places list (#349) and the map view (#350) need the open-book frame and the theme.
-
-## Shipped ahead of the MVP
-
-Play without game rules, and relationship roleplay:
-
-- A narrative play style for a campaign: no dice, hit points or conditions, and no rules text in the prompt (#286). Campaigns made before it keep the rules style.
-- Characters with no game statistics in narrative campaigns (#287).
-- A relationship campaign type: outlines that follow a relationship arc, prompts and pacing shaped for it (#288).
-- How the relationship is going, shown during play and in the journal (#289).
-- Structured content limits for relationship roleplay, sent as protected instructions; romantic content only between adult characters (#290).
-
-Detailed implementation work belongs in GitHub Issues and the project board.
+Detailed work belongs in GitHub Issues and the project board.
