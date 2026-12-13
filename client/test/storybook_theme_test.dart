@@ -595,7 +595,9 @@ void main() {
     }
 
     testWidgets('the app uses the storybook theme by day', (tester) async {
-      await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
+      await tester.pumpWidget(AzeRpgApp(
+          keyStore: InMemorySecureKeyStore(),
+          localDatabase: withAdvancedFeatures()));
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester);
@@ -606,7 +608,9 @@ void main() {
 
     testWidgets('the app turns to candlelight in dark mode', (tester) async {
       useDarkMode(tester);
-      await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
+      await tester.pumpWidget(AzeRpgApp(
+          keyStore: InMemorySecureKeyStore(),
+          localDatabase: withAdvancedFeatures()));
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester);
@@ -644,6 +648,7 @@ void main() {
         'the app uses candlelight when Candlelight is chosen, even by '
         'day', (tester) async {
       await tester.pumpWidget(AzeRpgApp(
+          keyStore: InMemorySecureKeyStore(),
           localDatabase: withAdvancedFeatures(
               MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark')));
       await tester.pumpAndSettle();
@@ -658,6 +663,7 @@ void main() {
         'even in dark mode', (tester) async {
       useDarkMode(tester);
       await tester.pumpWidget(AzeRpgApp(
+          keyStore: InMemorySecureKeyStore(),
           localDatabase: withAdvancedFeatures(
               MemoryDatabase()..settings[ThemeChoiceStore.key] = 'light')));
       await tester.pumpAndSettle();
@@ -670,7 +676,9 @@ void main() {
     testWidgets('with Follow system the app follows a live dark-mode switch',
         (tester) async {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
+      await tester.pumpWidget(AzeRpgApp(
+          keyStore: InMemorySecureKeyStore(),
+          localDatabase: withAdvancedFeatures()));
       await tester.pumpAndSettle();
       expect(themeOfHome(tester).brightness, Brightness.light);
 

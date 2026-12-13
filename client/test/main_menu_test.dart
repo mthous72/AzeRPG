@@ -105,7 +105,9 @@ Future<void> _pumpMenu(WidgetTester tester, Size size,
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(AzeRpgApp(localDatabase: withAdvancedFeatures()));
+  await tester.pumpWidget(AzeRpgApp(
+      keyStore: InMemorySecureKeyStore(),
+      localDatabase: withAdvancedFeatures()));
   await tester.pumpAndSettle();
 }
 

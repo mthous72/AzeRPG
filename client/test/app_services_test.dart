@@ -66,7 +66,8 @@ void main() {
     });
 
     test('the configured services are offline under flutter test (#438)', () {
-      final services = AppServices.configured(database: MemoryDatabase());
+      final services = AppServices.configured(
+          database: MemoryDatabase(), keyStore: InMemorySecureKeyStore());
       addTearDown(services.close);
 
       expect(services.mode, ProviderMode.offline);
