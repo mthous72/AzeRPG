@@ -721,15 +721,16 @@ import your cards and play. On, it is the full app.
   the card exactly as the full app does, with its provenance and preserved data; the portrait is
   shown for the review only and is not saved. Editing a saved character keeps the full editor.
 - **Campaign NPCs.** Off, the screen lists the campaign's other NPCs, each with its name, status
-  line and **Edit** (#515; **Remove** stays an Advanced feature), and one **Add NPC card** button
-  (#436). It opens the import-only
+  line, **Edit** (#515) and **Remove** (#551, which asks `Remove <name>?` first), and one **Add NPC
+  card** button (#436). It opens the import-only
   character step at once; **Use this character** adds the NPC to the campaign, and the next turn's
   prompt includes it. A campaign has at most 6 NPCs here, counting the main NPC: at 6 the button
   is disabled with `A campaign can have at most 6 NPCs.` A card whose name the player character,
   the main NPC or another NPC already has, without regard to case, is refused with
   `Another character is already called <name>. Choose a different card.` The card stays in the
   device library. An NPC added to a campaign with no main NPC joins the others; it is never made
-  the main NPC. Picking saved NPCs, **Edit** and **Remove** are hidden.
+  the main NPC. The main NPC is not listed, so it cannot be removed. Removing an NPC keeps its
+  character on the device. Picking saved NPCs is hidden.
 
 ### Backup and restore
 
