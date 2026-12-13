@@ -10,6 +10,7 @@ import '../../engine/engine.dart'
         ContentLimits,
         PlayStyle,
         RelationshipBand,
+        cleanHouseRules,
         maxCampaignNpcs,
         seedRelationshipStart;
 import '../engine_state_store.dart';
@@ -158,6 +159,7 @@ class LocalCampaignStore implements CampaignStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     int? openingUserGreeting,
+    String houseRules = '',
     String relationshipStart = RelationshipBand.uncertain,
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
@@ -196,6 +198,8 @@ class LocalCampaignStore implements CampaignStore {
       if (start != RelationshipBand.uncertain) relationshipStartKey: start,
       if (contentLimits != null)
         contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
+      if (cleanHouseRules(houseRules) case final rules when rules.isNotEmpty)
+        houseRulesKey: rules,
       // One card's greeting opens the campaign: the player's card wins.
       if (openingUserGreeting != null && openingUserGreeting >= 0)
         openingUserGreetingKey: openingUserGreeting

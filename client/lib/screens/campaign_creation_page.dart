@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
@@ -23,6 +25,7 @@ import 'widgets/campaign_type_choice.dart';
 import 'widgets/cards_context_note.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
+import 'widgets/house_rules_field.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
@@ -54,6 +57,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.pickFile,
       this.lorebookSuggester,
       this.storyModel,
+      this.defaultHouseRules,
       super.key});
 
   final CampaignStore campaignStore;
@@ -97,6 +101,11 @@ class CampaignCreationPage extends StatefulWidget {
   /// more than half that context. Null, as in offline mode: no note.
   final Future<ModelContext?> Function()? storyModel;
 
+  /// Reads the default house rules (#670), which fill the House rules box
+  /// when the page opens; the player may edit or clear them. Null, or with
+  /// Advanced features off: the box starts empty.
+  final Future<String> Function()? defaultHouseRules;
+
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
 }
@@ -104,6 +113,38 @@ class CampaignCreationPage extends StatefulWidget {
 class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final _title = TextEditingController();
   final _premise = TextEditingController();
+
+  /// The campaign's house rules (#670), with Advanced features on only.
+  final _houseRules = TextEditingController();
+
+  /// The default house rules the box was filled with, so they alone do not
+  /// count as a change.
+  String _defaultHouseRules = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.defaultHouseRules case final load?
+        when widget.advancedFeatures) {
+      unawaited(_fillHouseRules(load));
+    }
+  }
+
+  Future<void> _fillHouseRules(Future<String> Function() load) async {
+    final String rules;
+    try {
+      rules = await load();
+    } catch (_) {
+      return;
+    }
+    // Not over anything the player typed meanwhile.
+    if (!mounted || rules.isEmpty || _houseRules.text.isNotEmpty) return;
+    setState(() {
+      _defaultHouseRules = rules;
+      _houseRules.text = rules;
+    });
+  }
+
   final Map<CharacterRole, SavedCharacter> _characters = {};
   String _campaignType = CampaignType.adventure;
   String _playStyle = PlayStyle.rules;
@@ -131,12 +172,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final List<SavedCharacter> _npcs = [];
 
   /// The text fields, for rebuilding the leave check as they change.
-  late final _typed = Listenable.merge([_title, _premise]);
+  late final _typed = Listenable.merge([_title, _premise, _houseRules]);
 
   /// Whether any choice differs from how the page opened (#537).
   bool get _isDirty =>
       _title.text.isNotEmpty ||
       _premise.text.isNotEmpty ||
+      _houseRules.text != _defaultHouseRules ||
       _characters.isNotEmpty ||
       _npcs.isNotEmpty ||
       _campaignType != CampaignType.adventure ||
@@ -157,6 +199,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   void dispose() {
     _title.dispose();
     _premise.dispose();
+    _houseRules.dispose();
     super.dispose();
   }
 
@@ -232,6 +275,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         campaignType: _campaignType,
         openingGreeting: _npcGreeting(greeting),
         openingUserGreeting: _userGreeting(greeting),
+        houseRules: _houseRules.text,
         relationshipStart: _campaignType == CampaignType.relationship
             ? _relationshipStart
             : RelationshipBand.uncertain,
@@ -557,6 +601,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                   enabled: !_saving,
                   onChanged: (style) => setState(() => _playStyle = style)),
             ),
+          if (widget.playStyles)
+            HouseRulesField(controller: _houseRules, enabled: !_saving),
           if (widget.contentLimits)
             ExpansionTile(
               key: const Key('content-limits-section'),

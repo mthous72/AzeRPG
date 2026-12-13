@@ -44,6 +44,7 @@ class _RecordingStore extends LocalCampaignStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     int? openingUserGreeting,
+    String houseRules = '',
     String relationshipStart = 'uncertain',
   }) {
     calls.add({

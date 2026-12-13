@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaign_prompt_settings.dart';
@@ -5,12 +7,14 @@ import '../services/campaign_settings_randomizer.dart';
 import '../services/model_router.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/settings/campaign_settings_form.dart';
+import '../services/settings/default_house_rules_store.dart';
 import '../services/settings/default_prompt_settings_store.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'randomize_settings_dialog.dart';
 import 'widgets/campaign_model_fields.dart';
 import 'widgets/discard_changes_dialog.dart';
+import 'widgets/house_rules_field.dart';
 import 'widgets/messages.dart';
 
 export '../services/campaign_prompt_settings.dart';
@@ -25,6 +29,7 @@ class CampaignSettingsPage extends StatefulWidget {
     super.key,
     this.onSave,
     this.defaults,
+    this.houseRules,
     this.models,
     this.providers,
     this.newSeed = CampaignSettingsRandomizer.newSeed,
@@ -35,6 +40,11 @@ class CampaignSettingsPage extends StatefulWidget {
   /// Where the defaults are stored. Without it, settings are only passed to
   /// [onSave].
   final DefaultPromptSettingsStore? defaults;
+
+  /// Where the default house rules are kept (#670): new campaigns start
+  /// with them, and changing them changes no campaign already made. Null
+  /// hides the box, as with Advanced features off.
+  final DefaultHouseRulesStore? houseRules;
 
   /// OpenRouter's model list, for choosing the model from it. Without it,
   /// as in an offline build, the model is typed in.
@@ -56,12 +66,29 @@ class CampaignSettingsPage extends StatefulWidget {
 
 class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _form = CampaignSettingsForm();
-  late bool _loading = widget.defaults != null;
+  late bool _loading = widget.defaults != null || widget.houseRules != null;
+
+  /// The default house rules (#670), and the text last loaded or saved.
+  final _houseRules = TextEditingController();
+  String _savedHouseRules = '';
+
+  bool get _isDirty => _form.isDirty || _houseRules.text != _savedHouseRules;
 
   @override
   void initState() {
     super.initState();
-    if (widget.defaults case final defaults?) _load(defaults);
+    unawaited(_loadAll());
+  }
+
+  Future<void> _loadAll() async {
+    if (widget.defaults case final defaults?) await _load(defaults);
+    if (widget.houseRules case final store?) {
+      final rules = await store.load();
+      if (!mounted) return;
+      _houseRules.text = rules;
+      _savedHouseRules = rules;
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _load(DefaultPromptSettingsStore defaults) async {
@@ -74,19 +101,21 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       }
     } catch (_) {
       _showMessage('Could not load saved campaign settings');
-    } finally {
-      if (mounted) setState(() => _loading = false);
     }
   }
 
   @override
   void dispose() {
     _form.dispose();
+    _houseRules.dispose();
     super.dispose();
   }
 
   /// False when nothing keeps the settings, as in a browser build.
-  bool get _canStore => widget.defaults != null || widget.onSave != null;
+  bool get _canStore =>
+      widget.defaults != null ||
+      widget.houseRules != null ||
+      widget.onSave != null;
 
   Future<void> _save() async {
     if (!_canStore) {
@@ -114,11 +143,13 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         );
       }
       await widget.defaults?.save(settings);
+      await widget.houseRules?.save(_houseRules.text);
     } catch (_) {
       _showMessage('Could not save campaign settings');
       return;
     }
     _form.markSaved();
+    setState(() => _savedHouseRules = _houseRules.text);
     widget.onSave?.call(settings);
     _showMessage('Campaign settings saved. New campaigns will use them.');
   }
@@ -180,9 +211,9 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       );
     }
     return ListenableBuilder(
-      listenable: _form.edits,
+      listenable: Listenable.merge([_form.edits, _houseRules]),
       builder: (context, child) => PopScope(
-        canPop: !_form.isDirty,
+        canPop: !_isDirty,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _confirmLeave();
         },
@@ -262,6 +293,10 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           ),
           maxLines: 4,
         ),
+        if (widget.houseRules != null) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          HouseRulesField(controller: _houseRules),
+        ],
         // Separates the prompts from the model when they share one page.
         const SizedBox(height: StorybookSpacing.medium),
       ],
@@ -292,7 +327,10 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           child: const Text('Preview director context'),
         ),
         TextButton(
-          onPressed: _form.reset,
+          onPressed: () {
+            _form.reset();
+            _houseRules.clear();
+          },
           child: const Text('Reset campaign settings'),
         ),
       ],

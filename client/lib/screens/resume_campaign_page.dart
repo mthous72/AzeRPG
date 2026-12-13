@@ -9,6 +9,7 @@ import '../services/campaigns/campaign_deleter.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/default_models_service.dart';
+import '../services/campaigns/house_rules_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/journal/journal_service.dart';
@@ -54,6 +55,7 @@ class ResumeCampaignPage extends StatefulWidget {
       this.characters,
       this.playStyle,
       this.contentLimits,
+      this.houseRules,
       this.modelSettings,
       this.models,
       this.providers,
@@ -104,6 +106,9 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Passed to the play screen, where the campaign's content limits change.
   final ContentLimitsService? contentLimits;
+
+  /// Passed to the play screen: changes a campaign's house rules (#670).
+  final HouseRulesService? houseRules;
 
   /// Passed to the play screen, where the campaign's model changes.
   final CampaignModelSettingsService? modelSettings;
@@ -535,6 +540,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               characters: widget.characters,
               playStyle: widget.playStyle,
               contentLimits: widget.contentLimits,
+              houseRules: widget.houseRules,
               modelSettings: widget.modelSettings,
               models: widget.models,
               providers: widget.providers,

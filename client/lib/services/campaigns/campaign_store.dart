@@ -126,6 +126,9 @@ abstract interface class CampaignStore {
   /// [contentLimits], when given, is stored as the campaign's structured
   /// content limits (see `ContentLimits`).
   ///
+  /// [houseRules], when not empty, are stored as the campaign's house rules
+  /// (#670, see `houseRulesKey`).
+  ///
   /// [openingGreeting], when given, is the index of the primary NPC card's
   /// greeting that opens the campaign (see `cardGreetings`).
   /// [openingUserGreeting], when given instead, is the index of the player
@@ -154,6 +157,7 @@ abstract interface class CampaignStore {
     String campaignType = 'adventure',
     int? openingGreeting,
     int? openingUserGreeting,
+    String houseRules = '',
     String relationshipStart = 'uncertain',
   });
 

@@ -11,6 +11,7 @@ import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/default_models_service.dart';
+import '../services/campaigns/house_rules_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
@@ -39,6 +40,7 @@ import 'places_page.dart';
 import 'widgets/campaign_model_dialog.dart';
 import 'widgets/characters_view.dart';
 import 'widgets/content_limits_editor.dart';
+import 'widgets/house_rules_field.dart';
 import 'widgets/messages.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/recap_flyout.dart';
@@ -65,6 +67,7 @@ class ConversationPage extends StatefulWidget {
       this.characters,
       this.playStyle,
       this.contentLimits,
+      this.houseRules,
       this.modelSettings,
       this.models,
       this.providers,
@@ -99,6 +102,10 @@ class ConversationPage extends StatefulWidget {
 
   /// Changes the campaign's content limits. Null hides the button.
   final ContentLimitsService? contentLimits;
+
+  /// Changes the campaign's house rules (#670). Null hides the button;
+  /// simple mode never shows it.
+  final HouseRulesService? houseRules;
 
   /// Changes the campaign's model. Null hides the button.
   final CampaignModelSettingsService? modelSettings;
@@ -632,6 +639,27 @@ class _ConversationPageState extends State<ConversationPage> {
     }
   }
 
+  /// Lets the player change the campaign's house rules (#670). They apply
+  /// from the next turn, so nothing is reloaded.
+  Future<void> _changeHouseRules(HouseRulesService service) async {
+    final String current;
+    try {
+      current = await service.load(widget.campaignId);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final chosen = await showDialog<String>(
+        context: context,
+        builder: (context) => HouseRulesDialog(current: current));
+    if (chosen == null || chosen == current || !mounted) return;
+    try {
+      await service.set(widget.campaignId, chosen);
+    } on HouseRulesException catch (error) {
+      if (mounted) context.showMessage(error.message);
+    }
+  }
+
   /// Lets the player change the campaign's model. It applies from the next
   /// turn, so nothing is reloaded.
   Future<void> _changeModel(CampaignModelSettingsService service) async {
@@ -855,6 +883,7 @@ class _ConversationPageState extends State<ConversationPage> {
     final cast = widget.cast;
     final playStyle = widget.playStyle;
     final contentLimits = widget.contentLimits;
+    final houseRules = widget.houseRules;
     final modelSettings = widget.modelSettings;
     final journal = widget.journal;
     final places = widget.places;
@@ -880,6 +909,11 @@ class _ConversationPageState extends State<ConversationPage> {
         : _PlayAction('Content limits', Icons.shield_outlined,
             unlessBusy(() => _changeContentLimits(contentLimits)),
             key: const Key('content-limits'));
+    final rules = houseRules == null
+        ? null
+        : _PlayAction('House rules', Icons.gavel_outlined,
+            unlessBusy(() => _changeHouseRules(houseRules)),
+            key: const Key('open-house-rules'));
     final model = modelSettings == null
         ? null
         : _PlayAction('Model', Icons.smart_toy_outlined,
@@ -932,8 +966,16 @@ class _ConversationPageState extends State<ConversationPage> {
     }
     if (!compact) {
       return [
-        for (final action
-            in [outline, npc, npcs, style, limits, model, lastPrompt].nonNulls)
+        for (final action in [
+          outline,
+          npc,
+          npcs,
+          style,
+          rules,
+          limits,
+          model,
+          lastPrompt
+        ].nonNulls)
           action.asIcon(),
         recap,
         for (final action in [
@@ -960,7 +1002,7 @@ class _ConversationPageState extends State<ConversationPage> {
             .nonNulls
             .toList(),
         [outline, npc, npcs].nonNulls.toList(),
-        [style, limits, model, lastPrompt].nonNulls.toList(),
+        [style, rules, limits, model, lastPrompt].nonNulls.toList(),
       ]),
     ];
   }

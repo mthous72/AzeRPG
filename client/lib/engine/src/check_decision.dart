@@ -11,6 +11,7 @@ import 'ability_generation.dart';
 import 'check_advantage.dart';
 import 'check_stats.dart';
 import 'context.dart';
+import 'house_rules.dart';
 import 'models.dart';
 import 'py_json.dart';
 import 'py_text.dart';
@@ -105,10 +106,16 @@ class CheckDecision {
 /// [lastNarration] the narration of the turn before, either of which may
 /// be empty. Far smaller than a turn's prompt: it carries no SX-5 text, no
 /// character sheets and no history.
+///
+/// [houseRules], the campaign's house rules (see `houseRulesText`, #670),
+/// follow the instructions in the system message, so a rule such as "no
+/// rolls in social scenes" is kept when deciding. Empty, the system
+/// message is as before.
 List<ChatMessage> checkDecisionMessages({
   required String playerInput,
   String sceneContext = '',
   String lastNarration = '',
+  String houseRules = '',
 }) {
   final before = lastNarration.length > _sceneSoFarLimit
       ? cutTextStart(lastNarration, _sceneSoFarLimit)
@@ -118,7 +125,8 @@ List<ChatMessage> checkDecisionMessages({
     if (pyStrip(before).isNotEmpty) 'What just happened:\n$before',
   ].join('\n\n');
   return [
-    const ChatMessage('system', checkDecisionInstructions),
+    ChatMessage(
+        'system', withHouseRules(checkDecisionInstructions, houseRules)),
     if (context.isNotEmpty) ChatMessage('user', context),
     ChatMessage('user', 'Player action: $playerInput'),
   ];

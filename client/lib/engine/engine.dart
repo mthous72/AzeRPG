@@ -24,6 +24,7 @@ export 'src/context.dart';
 export 'src/continuity.dart';
 export 'src/continuity_warnings.dart';
 export 'src/errors.dart';
+export 'src/house_rules.dart';
 export 'src/journal.dart';
 export 'src/location_edits.dart';
 export 'src/location_proposals.dart';

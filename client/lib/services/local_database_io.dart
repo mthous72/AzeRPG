@@ -638,6 +638,9 @@ class LocalDatabase implements LocalDatabaseApi {
               : jsonDecode(kept.single['payload']! as String)
                   as Map<String, dynamic>,
           campaignId);
+      // The house rules put back (#670), read before the latest snapshot
+      // is removed.
+      final campaign = await _restoredCampaign(txn, campaignId, state);
       for (final table in ['turns', 'snapshots']) {
         await txn.delete(table,
             where:
@@ -713,11 +716,45 @@ class LocalDatabase implements LocalDatabaseApi {
         await txn.insert(row.table, _row(row.id, row.payload),
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
+      if (campaign != null) {
+        await txn.insert('campaigns', _row(campaignId, campaign),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
       // The history and pending turn described the removed turns (#555).
       for (final key in ConversationCache.playKeys(campaignId)) {
         await txn.delete('settings', where: 'key = ?', whereArgs: [key]);
       }
     });
+  }
+
+  /// The campaign row a restore to [state] writes back, or null when it
+  /// stays as it is (see [SnapshotState.campaignAfterRestore], #670). Only
+  /// the latest snapshot's house rules are read, not its whole state.
+  static Future<Map<String, dynamic>?> _restoredCampaign(
+      Transaction txn, String campaignId, SnapshotState state) async {
+    if (state.houseRules == null) return null;
+    final rows = await txn.query('campaigns',
+        columns: ['payload'],
+        where: 'id = ?',
+        whereArgs: [campaignId],
+        limit: 1);
+    if (rows.isEmpty) return null;
+    final latest = await txn.query('snapshots',
+        columns: [
+          "json_type(payload, '\$.state') AS state_type",
+          "json_extract(payload, '\$.state.house_rules') AS house_rules",
+        ],
+        where: 'campaign_id = ?',
+        whereArgs: [campaignId],
+        orderBy: "json_extract(payload, '\$.sequence') DESC",
+        limit: 1);
+    return state.campaignAfterRestore(
+        jsonDecode(rows.single['payload']! as String) as Map<String, dynamic>,
+        latestHouseRules: latest.isEmpty
+            ? null
+            : SnapshotState.houseRulesIn(latest.single['state_type'] == 'object'
+                ? {'house_rules': latest.single['house_rules']}
+                : null));
   }
 
   /// The campaign's [CampaignStartState], when it was saved before its
