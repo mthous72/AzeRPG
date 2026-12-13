@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
+import '../../engine/engine.dart' show estimateTokens;
 import '../campaign_prompt_settings.dart';
 import '../campaign_settings_randomizer.dart';
 
@@ -205,6 +206,8 @@ class CampaignSettingsForm extends ChangeNotifier {
         'Model: ${_modelLine(current.modelSettings)}\n'
         // The campaign layer only; the full prompt also holds the engine,
         // SX-5, character and scene layers.
+        // Counted as the engine counts the prompt budget, in code points
+        // (#589).
         'Estimated tokens for this layer: about ${estimateTokens(layer)}';
   }
 
