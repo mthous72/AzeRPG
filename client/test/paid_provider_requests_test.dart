@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/custom_providers.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -375,6 +376,88 @@ void main() {
               ])).streamChat(messages: _messages).drain<void>(),
           throwsA(isA<InferenceException>()));
       expect(sent, hasLength(1));
+    });
+
+    group('remembered across clients (#525)', () {
+      /// A fake OpenAI that answers 400 to any request carrying
+      /// `reasoning_effort`, and keeps what was sent.
+      MockClient rejecting(List<_Sent> sent) =>
+          MockClient.streaming((request, body) async {
+            final text = await utf8.decoder.bind(body).join();
+            final json = jsonDecode(text) as Map<String, dynamic>;
+            sent.add((url: request.url, headers: request.headers, body: json));
+            return json.containsKey('reasoning_effort')
+                ? http.StreamedResponse(
+                    Stream.value(utf8.encode('{"error":"bad effort"}')), 400)
+                : sseResponse([_delta(content: 'Hi'), openRouterDone]);
+          });
+
+      Future<AppServices> services(http.Client httpClient) async {
+        final keys = InMemorySecureKeyStore();
+        await keys.writeProviderKey('openai', 'sk-test');
+        final services = AppServices(
+            mode: ProviderMode.direct,
+            database: MemoryDatabase(),
+            keyStore: keys,
+            httpClient: httpClient);
+        addTearDown(services.close);
+        return services;
+      }
+
+      /// One story turn on [model], with the new client the router builds
+      /// for each turn.
+      Future<InferenceClient> turn(AppServices services, String model) async {
+        final task = await services.modelRouter.resolve(
+            CampaignModelSettings(provider: 'openai', model: model),
+            ModelTask.turns);
+        final text = await task.client
+            .streamChat(messages: _messages, model: model, lightReasoning: true)
+            .join();
+        expect(text, 'Hi');
+        return task.client;
+      }
+
+      test('two turns make 3 requests, not 4', () async {
+        final sent = <_Sent>[];
+        final app = await services(rejecting(sent));
+
+        final first = await turn(app, 'gpt-5.4-mini');
+        final second = await turn(app, 'gpt-5.4-mini');
+
+        expect(second, isNot(same(first)), reason: 'a new client each turn');
+        expect(sent, hasLength(3));
+        expect(_body(sent[0])['reasoning_effort'], 'none');
+        expect(_body(sent[1]).containsKey('reasoning_effort'), isFalse);
+        expect(_body(sent[2]).containsKey('reasoning_effort'), isFalse,
+            reason: 'the next turn remembers the model');
+      });
+
+      test('kept per provider and model', () async {
+        final sent = <_Sent>[];
+        final app = await services(rejecting(sent));
+
+        await turn(app, 'gpt-5.4-mini');
+        await turn(app, 'gpt-5.4');
+
+        expect(sent, hasLength(4),
+            reason: 'another model on the provider tries the field once');
+        expect(_body(sent[2])['model'], 'gpt-5.4');
+        expect(_body(sent[2]).containsKey('reasoning_effort'), isTrue);
+        final rejections = app.lightReasoningRejections;
+        expect(rejections.contains('openai', 'gpt-5.4-mini'), isTrue);
+        expect(rejections.contains('xai', 'gpt-5.4-mini'), isFalse);
+      });
+
+      test('a client built alone keeps its own memory', () async {
+        final sent = <_Sent>[];
+        for (var i = 0; i < 2; i++) {
+          await _client(InferenceProvider.openAi, rejecting(sent),
+                  model: 'gpt-5.4-mini')
+              .streamChat(messages: _messages, lightReasoning: true)
+              .drain<void>();
+        }
+        expect(sent, hasLength(4));
+      });
     });
 
     test('OpenRouter never retries', () async {

@@ -195,7 +195,10 @@ class InferenceClient {
     this.temperature = defaultTemperature,
     this.maxOutputTokens = defaultMaxOutputTokens,
     Duration? timeout,
+    LightReasoningRejections? lightReasoningRejections,
   })  : timeout = timeout ?? NetworkTimeouts.standard.openRouter,
+        lightReasoningRejections =
+            lightReasoningRejections ?? LightReasoningRejections(),
         _readStoredKey = readKey,
         _ownsHttpClient = httpClient == null,
         _httpClient = httpClient ?? http.Client();
@@ -210,6 +213,11 @@ class InferenceClient {
 
   /// How long to wait for a response, and between two parts of a stream.
   final Duration timeout;
+
+  /// The models that rejected the light-reasoning fields, shared with every
+  /// client `AppServices` builds (#525); this client's own when none is
+  /// given.
+  final LightReasoningRejections lightReasoningRejections;
 
   /// Where requests go: [provider]'s API root.
   String get baseUrl => provider.baseUrl;
@@ -637,8 +645,8 @@ class InferenceClient {
 
   /// What this client shares with every other API's client: errors,
   /// error bodies and the light-reasoning retry (#508).
-  late final ProviderRequests _requests =
-      ProviderRequests(provider, timeout: timeout);
+  late final ProviderRequests _requests = ProviderRequests(provider,
+      timeout: timeout, rejections: lightReasoningRejections);
 
   /// The chat body's model, messages, temperature (when [provider] is sent
   /// one) and output limit (in [provider]'s field), as [generate] and
@@ -703,12 +711,31 @@ class InferenceClient {
       _requests.failure(failure);
 }
 
+/// The models each provider rejected the light-reasoning fields for, by
+/// provider ID and model (#525). `AppServices` keeps one for the app and
+/// gives it to every client it builds: the model router builds a new
+/// client each turn, so a memory kept by one client was lost the next
+/// turn. It is not saved: after a restart a model is tried once more.
+class LightReasoningRejections {
+  final _rejected = <(String, String)>{};
+
+  /// Whether [model] on [providerId] rejected the fields.
+  bool contains(String providerId, String model) =>
+      _rejected.contains((providerId, model));
+
+  /// Remembers that [model] on [providerId] rejected the fields.
+  void add(String providerId, String model) =>
+      _rejected.add((providerId, model));
+}
+
 /// What every chat client for [provider] shares, whatever API it speaks
 /// (#508): the errors it throws, how it reads an error body, and the
 /// one-time retry without light-reasoning fields. `AnthropicClient` uses it
 /// as [InferenceClient] does.
 class ProviderRequests {
-  ProviderRequests(this.provider, {required this.timeout});
+  ProviderRequests(this.provider,
+      {required this.timeout, LightReasoningRejections? rejections})
+      : _rejections = rejections ?? LightReasoningRejections();
 
   final InferenceProvider provider;
 
@@ -718,8 +745,9 @@ class ProviderRequests {
   String get _name => provider.name;
 
   /// The models that rejected the light-reasoning fields: they are sent the
-  /// request without them from then on (#508).
-  final _noLightReasoning = <String>{};
+  /// request without them from then on (#508), by every client that shares
+  /// this memory (#525).
+  final LightReasoningRejections _rejections;
 
   /// The error for a reply [provider] declined to write (#508).
   InferenceException refused() => InferenceException(
@@ -732,7 +760,7 @@ class ProviderRequests {
   ///
   /// A provider other than OpenRouter that answers 400 to a request that
   /// carried those fields is asked once more without them, and [model] is
-  /// remembered so later requests skip them (#508): a model the bundled
+  /// remembered so later requests skip them (#508, #525): a model the bundled
   /// table does not know, or a newer one, still plays. Nothing else is
   /// retried.
   Future<http.StreamedResponse> sendWithLightReasoning({
@@ -742,7 +770,7 @@ class ProviderRequests {
             Map<String, Object> reasoning)
         send,
   }) async {
-    final fields = lightReasoning && !_noLightReasoning.contains(model)
+    final fields = lightReasoning && !_rejections.contains(provider.id, model)
         ? lightReasoningFields(provider.reasoning, model)
         : const <String, Object>{};
     final response = await open(() => send(fields));
@@ -756,7 +784,7 @@ class ProviderRequests {
     } catch (_) {
       // The status is what matters.
     }
-    _noLightReasoning.add(model);
+    _rejections.add(provider.id, model);
     return open(() => send(const {}));
   }
 

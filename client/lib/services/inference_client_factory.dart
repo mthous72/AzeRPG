@@ -12,7 +12,8 @@ import 'paid_providers.dart';
 ///
 /// [model] is the client's default model: when null, a built-in paid
 /// provider's default, otherwise the app's. `AppServices.clientFor` and the
-/// recall playtest build clients here.
+/// recall playtest build clients here. [lightReasoningRejections] is the
+/// app's shared memory (#525); a fresh one when null.
 InferenceClient buildInferenceClient(
   InferenceProvider provider, {
   required ProviderKeyReader readKey,
@@ -21,6 +22,7 @@ InferenceClient buildInferenceClient(
   double? temperature,
   int? maxOutputTokens,
   Duration? timeout,
+  LightReasoningRejections? lightReasoningRejections,
 }) {
   final chosen = model ?? paidProvider(provider.id)?.defaultModel;
   return switch (provider.api) {
@@ -32,6 +34,7 @@ InferenceClient buildInferenceClient(
         temperature: temperature ?? defaultTemperature,
         maxOutputTokens: maxOutputTokens ?? defaultMaxOutputTokens,
         timeout: timeout,
+        lightReasoningRejections: lightReasoningRejections,
       ),
     InferenceApi.chatCompletions => InferenceClient(
         provider: provider,
@@ -41,6 +44,7 @@ InferenceClient buildInferenceClient(
         temperature: temperature ?? defaultTemperature,
         maxOutputTokens: maxOutputTokens ?? defaultMaxOutputTokens,
         timeout: timeout,
+        lightReasoningRejections: lightReasoningRejections,
       ),
   };
 }
