@@ -39,6 +39,7 @@ Release builds play through a free AI provider with your own key: OpenRouter unl
 - **Simple mode** by default: import your cards and play. **Tools › Advanced features** brings back every other feature ([ADR-013](docs/decisions/ADR-013-simple-mode.md)).
 - **Director mode**, off by default for each campaign, reveals the director's private notes on the outline, NPC state and journal. These are spoilers.
 - Export campaigns to a portable bundle and import them on another device, replacing, merging or keeping both copies.
+- **Tools › Back up everything** and **Restore from backup**, in simple mode too: one file with every campaign, library character and setting worth keeping, never your keys.
 - A journal of the campaign's turns, checks and milestones.
 - Campaign settings: story and tone, world rules, custom instructions, content boundaries and model settings.
   - **Randomize settings** proposes a premise and hook, tone and pacing, and world rules from a reusable seed. The proposal can be reviewed, edited, undone, and is never applied before the player chooses.

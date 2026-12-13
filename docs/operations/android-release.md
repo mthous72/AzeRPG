@@ -73,8 +73,10 @@ one.
 
 Android backs up the campaign database to the player's Google account and restores it when the
 app is installed again; the OpenRouter key is never backed up
-(`client/android/app/src/main/res/xml/`). Backup is limited to 25 MB per app; a larger database
-is not backed up, and the player's exports are the safety net.
+(`client/android/app/src/main/res/xml/`). It runs only when the player has Google backup turned
+on. Backup is limited to 25 MB per app; a larger database is not backed up, and the player's
+own backups (**Tools › Back up everything**, #560, in both modes) and exports are the safety
+net.
 
 ## Play Console checklist (owner)
 

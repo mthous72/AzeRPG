@@ -36,9 +36,9 @@ class DefaultModelsCheck {
 /// settings, which new campaigns start with, and the play screen's notice
 /// when a campaign's own choices differ from them.
 ///
-/// The default models are a setting of this device: they are never
-/// exported, and neither is "Don't ask for this campaign", kept under
-/// [dismissedKey].
+/// The default models are a setting of this device: a campaign export
+/// never carries them (a full backup does, #560), and no file carries
+/// "Don't ask for this campaign", kept under [dismissedKey].
 class DefaultModelsService {
   DefaultModelsService({
     required DefaultPromptSettingsStore defaults,

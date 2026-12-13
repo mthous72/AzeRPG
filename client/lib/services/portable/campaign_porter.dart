@@ -88,7 +88,16 @@ class ImportResult {
     required this.titles,
     required this.settingsImported,
     this.customProvidersAdded = const [],
+    this.backup = false,
+    this.charactersAdded = 0,
   });
+
+  /// Whether the file was a full backup (#560).
+  final bool backup;
+
+  /// How many of a backup's library characters were added (#560). One whose
+  /// ID is already on this device is kept as it is here.
+  final int charactersAdded;
 
   /// The imported campaigns' titles, as saved.
   final List<String> titles;
@@ -105,7 +114,15 @@ class ImportResult {
 
 /// An export file, ready to save (#552).
 class CampaignExport {
-  const CampaignExport(this.bytes, {this.snapshotsLeftOut = 0});
+  const CampaignExport(this.bytes,
+      {this.snapshotsLeftOut = 0, this.campaigns = 0, this.characters = 0});
+
+  /// How many campaigns the file holds.
+  final int campaigns;
+
+  /// How many library characters a full backup holds (#560); none in a
+  /// campaign export.
+  final int characters;
 
   /// What an export message adds when [restorePointsLeftOut].
   static const leftOutMessage = 'Older restore points stay on this device.';
@@ -172,12 +189,45 @@ class CampaignPorter {
           'be imported (${_size(bytes.length)}; the limit is '
           '${_size(_maxBytes)}).${one ? '' : ' Export them one at a time.'}');
     }
-    return CampaignExport(bytes, snapshotsLeftOut: leftOut);
+    return CampaignExport(bytes,
+        snapshotsLeftOut: leftOut, campaigns: bundle.campaigns.length);
   }
 
-  /// The bundle [export] writes.
-  Future<CampaignBundle> bundle(List<String> campaignIds) async =>
-      (await _bundle(campaignIds)).$1;
+  /// A full backup of this device (#560): every campaign, as [exportFile]
+  /// exports it (latest [exportedSnapshots] snapshots included), every
+  /// library character none of them uses, and the settings worth keeping:
+  /// the default campaign settings with the default models, the custom
+  /// providers, the theme and the story text size.
+  ///
+  /// Never a key: keys are in secure storage, which this never reads. Never
+  /// per-device state: the settings are only those
+  /// [CampaignBundle.portableSettings] and [CampaignBundle.backupSettings]
+  /// name. Throws a [BundleException] when the file would be larger than
+  /// the import accepts, as [exportFile] does.
+  Future<CampaignExport> backupFile() async {
+    final ids = [
+      for (final campaign in await _database.list('campaigns'))
+        '${campaign['id']}',
+    ]..sort();
+    final (bundle, leftOut) = await _bundle(ids, backup: true);
+    final bytes = bundle.encode(databaseSchema: databaseSchema);
+    if (bytes.length > _maxBytes) {
+      throw BundleException('Everything on this device is too large to back '
+          'up as one file that can be restored (${_size(bytes.length)}; the '
+          'limit is ${_size(_maxBytes)}). With Advanced features on, export '
+          'your campaigns one at a time from Resume campaign.');
+    }
+    return CampaignExport(bytes,
+        snapshotsLeftOut: leftOut,
+        campaigns: bundle.campaigns.length,
+        characters: bundle.characters.length);
+  }
+
+  /// The bundle [export] writes, or with [backup] the one [backupFile]
+  /// writes.
+  Future<CampaignBundle> bundle(List<String> campaignIds,
+          {bool backup = false}) async =>
+      (await _bundle(campaignIds, backup: backup)).$1;
 
   /// [bytes] for a message: in MB, rounded up, or in KB below 1 MB.
   static String _size(int bytes) {
@@ -187,8 +237,10 @@ class CampaignPorter {
         : '${(bytes / 1024).ceil()} KB';
   }
 
-  /// The bundle of [campaignIds], and how many snapshots it left out.
-  Future<(CampaignBundle, int)> _bundle(List<String> campaignIds) async {
+  /// The bundle of [campaignIds], and how many snapshots it left out. With
+  /// [backup], the full backup of [backupFile].
+  Future<(CampaignBundle, int)> _bundle(List<String> campaignIds,
+      {bool backup = false}) async {
     var leftOut = 0;
     final campaigns = _byId(await _database.list('campaigns'));
     final characters = _byId(await _database.list('characters'));
@@ -247,23 +299,58 @@ class CampaignPorter {
         engineState: await _engineState(id),
       ));
     }
+    // A backup's library characters: those no bundled campaign uses (#560).
+    final used = {
+      for (final campaign in bundled)
+        for (final character in campaign.characters) character['id'],
+    };
+    final library = <Map<String, dynamic>>[
+      if (backup)
+        for (final character in await _database.list('characters'))
+          if (!used.contains(character['id'])) character,
+    ]..sort(_compareIds);
     final bundle = CampaignBundle(
       campaigns: bundled,
       settings: {
         // Without their model choices (#510): the default models are a
-        // setting of this device. A campaign's own still travel with it.
+        // setting of this device. A campaign's own still travel with it. A
+        // full backup keeps them (#560).
         if (await _defaultSettings() case final settings?)
-          defaultCampaignPromptSettingsKey: _withoutModels(settings),
+          defaultCampaignPromptSettingsKey:
+              backup ? settings : _withoutModels(settings),
         // The custom providers, as a backup and for campaigns that use
         // them (#447). Left out when there are none, so such an export is
         // what it was before.
         if (await _customProviders() case final providers
             when providers.isNotEmpty)
           CustomProviderStore.key: CustomProviderStore.encode(providers),
+        if (backup) ...await _backupSettings(),
       },
       exportedAt: _clock(),
+      backup: backup,
+      characters: library,
     );
     return (bundle, leftOut);
+  }
+
+  /// This device's [CampaignBundle.backupSettings] that hold a value the
+  /// import accepts (#560). One that is unreadable, or never saved, is left
+  /// out.
+  Future<Map<String, Object>> _backupSettings() async {
+    final settings = <String, Object>{};
+    for (final key in CampaignBundle.backupSettings) {
+      try {
+        final value = await _database.getSetting<Object>(key);
+        if (value != null && CampaignBundle.readsSetting(key, value)) {
+          settings[key] = value;
+        }
+      } on TypeError {
+        // Unreadable: the app shows its default, and so will the restore.
+      } on FormatException {
+        // As above.
+      }
+    }
+    return settings;
   }
 
   /// Campaign [campaignId]'s latest [exportedSnapshots] snapshots in
@@ -360,9 +447,10 @@ class CampaignPorter {
   /// is saved if any write fails.
   ///
   /// Only the device's rows the bundle names are read (#557): its
-  /// characters whole, since they are compared, and of its turns, snapshots
-  /// and journal entries only which campaign each ID is used by. No other
-  /// row of this device is read, however many campaigns it has.
+  /// characters whole, since they are compared, whether each of a backup's
+  /// library characters is here (#560), and of its turns, snapshots and
+  /// journal entries only which campaign each ID is used by. No other row
+  /// of this device is read, however many campaigns it has.
   Future<ImportResult> apply(ImportPlan plan,
       {Map<String, ImportChoice> choices = const {}}) async {
     final bundled = plan.bundle.campaigns;
@@ -560,16 +648,37 @@ class CampaignPorter {
       titles.add(copy ? '${source.title} (imported)' : source.title);
     }
 
+    // A backup's library characters (#560): each is added unless its ID is
+    // on this device, where the device's is kept as it is.
+    var charactersAdded = 0;
+    for (final character in plan.bundle.characters) {
+      final id = character['id'] as String;
+      if (await _database.get('characters', id) != null) continue;
+      rows.add((table: 'characters', id: id, payload: character));
+      charactersAdded++;
+    }
+
+    final backup = plan.bundle.backup;
     final settings = <String, Object>{};
     if (await _defaultSettings() == null) {
       if (plan.bundle.settings[defaultCampaignPromptSettingsKey]
-          case final defaults?) {
+          case final Map<String, dynamic> defaults) {
         // An older bundle's model choices are not imported (#510): the
-        // default models are a setting of this device.
-        settings[defaultCampaignPromptSettingsKey] = _withoutModels(defaults);
+        // default models are a setting of this device. A full backup's are
+        // the default models of the device it came from (#560).
+        settings[defaultCampaignPromptSettingsKey] =
+            backup ? defaults : _withoutModels(defaults);
       }
     }
     final settingsImported = settings.isNotEmpty;
+    // A backup's theme and story text size (#560), like the defaults, only
+    // where this device has none of its own.
+    for (final key in CampaignBundle.backupSettings) {
+      final value = backup ? plan.bundle.settings[key] : null;
+      if (value != null && await _database.getSetting<Object>(key) == null) {
+        settings[key] = value;
+      }
+    }
     // Custom providers are added, never replaced: one whose ID is on this
     // device already is kept as it is here (#447).
     final onDevice = await _customProviders();
@@ -597,6 +706,8 @@ class CampaignPorter {
       titles: titles,
       settingsImported: settingsImported,
       customProvidersAdded: [for (final provider in added) provider.name],
+      backup: backup,
+      charactersAdded: charactersAdded,
     );
   }
 

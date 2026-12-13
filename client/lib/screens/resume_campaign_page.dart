@@ -32,6 +32,7 @@ import 'conversation_page.dart';
 import 'journal_page.dart';
 import 'outline_review_page.dart';
 import 'snapshot_restore_page.dart';
+import 'widgets/backup_restore.dart' show restoredMessage;
 import 'widgets/messages.dart';
 import 'widgets/save_file.dart';
 
@@ -286,7 +287,10 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     final imported = await _whileWorking(() async {
       try {
         final result = await porter.apply(plan, choices: choices);
-        if (mounted) {
+        // A full backup imported here says what a restore says (#560).
+        if (mounted && result.backup) {
+          _show(restoredMessage(result));
+        } else if (mounted) {
           _show([
             result.titles.length == 1
                 ? 'Imported "${result.titles.single}".'

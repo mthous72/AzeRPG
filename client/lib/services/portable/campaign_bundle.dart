@@ -12,6 +12,8 @@ import '../engine_campaign.dart'
     show additionalNpcIdsKey, campaignTypeKey, contentLimitsKey, playStyleKey;
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
+import '../settings/story_text_size_store.dart';
+import '../settings/theme_choice_store.dart';
 
 /// A portable campaign bundle: one or more campaigns with everything needed
 /// to play them on another device. The format is documented in
@@ -26,6 +28,8 @@ class CampaignBundle {
     required this.campaigns,
     this.settings = const {},
     this.exportedAt,
+    this.backup = false,
+    this.characters = const [],
   });
 
   /// Identifies the file as an AzeRPG bundle.
@@ -37,8 +41,14 @@ class CampaignBundle {
   /// version 4 its other NPCs; version 5 its places; version 6 its story
   /// summary (#475); version 7 the pin state of its campaign facts (#487);
   /// version 8 the lore of its campaign facts (#474); version 9 its own
-  /// copies of its characters (#515).
-  static const formatVersion = 9;
+  /// copies of its characters (#515); version 10 the full backup (#560):
+  /// [backup], its library [characters] and [backupSettings].
+  static const formatVersion = 10;
+
+  /// The version a bundle that is not a [backup] is written as. Such a file
+  /// holds nothing version 10 added, so an app from before #560 still
+  /// imports it.
+  static const campaignsFormatVersion = 9;
 
   /// The suggested file-name ending.
   static const fileExtension = '.azerpg.json';
@@ -58,13 +68,41 @@ class CampaignBundle {
     CustomProviderStore.key,
   };
 
+  /// The settings only a [backup] carries (#560), besides the default
+  /// models in its default campaign settings: the theme and the story text
+  /// size. Like [portableSettings], never a key and never per-device state
+  /// (cached lists, conversation history, pending turns).
+  static const backupSettings = {
+    ThemeChoiceStore.key,
+    StoryTextSizeStore.key,
+  };
+
   final List<BundledCampaign> campaigns;
-  final Map<String, Map<String, dynamic>> settings;
+
+  /// Settings by key: [portableSettings], and in a [backup] also
+  /// [backupSettings].
+  final Map<String, Object> settings;
   final DateTime? exportedAt;
 
-  /// The `content` object the checksum covers.
+  /// Whether this is a full backup (#560, format 10): every campaign and
+  /// library character of a device, and its settings worth keeping, the
+  /// default models among them. A backup may have no campaigns.
+  final bool backup;
+
+  /// A [backup]'s library characters that none of its [campaigns] uses,
+  /// sorted by ID. Empty in any other bundle.
+  final List<Map<String, dynamic>> characters;
+
+  /// The format version this bundle is written as: [formatVersion] for a
+  /// [backup], else [campaignsFormatVersion].
+  int get version => backup ? formatVersion : campaignsFormatVersion;
+
+  /// The `content` object the checksum covers. A bundle that is not a
+  /// [backup] has the content it had before #560.
   Map<String, dynamic> get content => {
+        if (backup) 'backup': true,
         'campaigns': [for (final c in campaigns) c.toJson()],
+        if (backup) 'characters': characters,
         'settings': settings,
       };
 
@@ -79,7 +117,7 @@ class CampaignBundle {
   Uint8List encode({required int databaseSchema}) {
     final document = {
       'format': format,
-      'format_version': formatVersion,
+      'format_version': version,
       'database_schema': databaseSchema,
       if (exportedAt case final at?)
         'exported_at': at.toUtc().toIso8601String(),
@@ -134,6 +172,8 @@ class CampaignBundle {
       campaigns: bundle.campaigns,
       settings: bundle.settings,
       exportedAt: exportedAt is String ? DateTime.tryParse(exportedAt) : null,
+      backup: bundle.backup,
+      characters: bundle.characters,
     );
   }
 
@@ -153,7 +193,8 @@ class CampaignBundle {
   /// Version 7 has no lore: its world facts import as story facts, and
   /// nothing is added. Version 8 has no character copies (#515): a campaign
   /// with no `character_copies` plays the saved characters, and nothing is
-  /// added.
+  /// added. Version 9 and older are never a backup (#560): their content
+  /// has no `backup`, so they are read as campaigns only.
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -161,6 +202,11 @@ class CampaignBundle {
   static Map<String, dynamic> upgrade(Map<String, dynamic> content,
       {required int from}) {
     final upgraded = Map<String, dynamic>.from(content);
+    if (from < 10) {
+      upgraded
+        ..remove('backup')
+        ..remove('characters');
+    }
     final settings = upgraded['settings'];
     if (settings is Map<String, dynamic> &&
         !settings.containsKey(defaultCampaignPromptSettingsKey) &&
@@ -177,8 +223,14 @@ class CampaignBundle {
 
   static CampaignBundle _read(
       Map<String, dynamic> content, List<String> problems) {
+    final rawBackup = content['backup'];
+    if (rawBackup != null && rawBackup != true) {
+      problems.add('It is not readable.');
+    }
+    final backup = rawBackup == true;
     final rawCampaigns = content['campaigns'];
-    if (rawCampaigns is! List || rawCampaigns.isEmpty) {
+    // A backup of a device with no campaigns has none (#560).
+    if (rawCampaigns is! List || (rawCampaigns.isEmpty && !backup)) {
       problems.add('It has no campaigns.');
       return CampaignBundle(campaigns: const []);
     }
@@ -202,22 +254,67 @@ class CampaignBundle {
       }
       campaigns.add(campaign);
     }
-    final settings = <String, Map<String, dynamic>>{};
+    final characters = backup
+        ? _readCharacters(
+            content['characters'],
+            {
+              for (final campaign in campaigns)
+                for (final character in campaign.characters) character['id'],
+            },
+            problems)
+        : const <Map<String, dynamic>>[];
+    final settings = <String, Object>{};
     final rawSettings = content['settings'] ?? const <String, dynamic>{};
     if (rawSettings is! Map<String, dynamic>) {
       problems.add('Its settings are not readable.');
     } else {
-      for (final key in portableSettings) {
+      // A file that is not a backup is read as before #560: the settings
+      // only a backup carries are ignored, as any other this app does not
+      // know.
+      for (final key in {...portableSettings, if (backup) ...backupSettings}) {
         final value = rawSettings[key];
         if (value == null) continue;
-        if (value is Map<String, dynamic>) {
-          settings[key] = value;
+        if (readsSetting(key, value)) {
+          settings[key] = value as Object;
         } else {
           problems.add('Setting $key is not readable.');
         }
       }
     }
-    return CampaignBundle(campaigns: campaigns, settings: settings);
+    return CampaignBundle(
+        campaigns: campaigns,
+        settings: settings,
+        backup: backup,
+        characters: characters);
+  }
+
+  /// Whether [value] is one the setting [key] can hold.
+  static bool readsSetting(String key, Object? value) => switch (key) {
+        ThemeChoiceStore.key => ThemeChoiceStore.isChoice(value),
+        StoryTextSizeStore.key => StoryTextSize.steps.contains(value),
+        _ => value is Map<String, dynamic>,
+      };
+
+  /// A backup's library characters (#560): each with an ID none of
+  /// [campaignCharacterIds] is, and a name, and each ID once.
+  static List<Map<String, dynamic>> _readCharacters(
+      Object? raw, Set<Object?> campaignCharacterIds, List<String> problems) {
+    final characters = BundledCampaign._maps(raw, 'library characters',
+        (text) => problems.add('Its library characters are not readable.'));
+    final ids = <String>{};
+    for (final character in characters) {
+      final id = character['id'];
+      final name = character['name'];
+      if (id is! String || id.isEmpty) {
+        problems.add('A library character has no ID.');
+      } else if (!ids.add(id) || campaignCharacterIds.contains(id)) {
+        problems.add('Library character $id is listed more than once.');
+      }
+      if (name is! String || name.trim().isEmpty) {
+        problems.add('A library character has no name.');
+      }
+    }
+    return characters;
   }
 }
 
