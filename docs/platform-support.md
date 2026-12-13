@@ -828,7 +828,7 @@ previous item's description.
   play that its text mentions (#472), and stays for a few turns after, as other facts do (#473).
   A visible lore fact then goes in the usual known-facts tiers. A hidden one goes only into the
   engine's protected instructions, after the hidden pinned facts, under `Facts the player does not
-  know yet, about what this turn names: ...`, one flattened line each, at most 6 a prompt shared
+  know yet, about what this turn names or about the primary NPC: ...`, one flattened line each, at most 6 a prompt shared
   with the other hidden facts the turn names (#522; in play before sticky, newest first); a hidden
   lore fact that is pinned is sent with the pinned facts instead. Nothing else of a lorebook is used: secondary keys, regular
   expression keys, order, position, depth, probability, recursion, scan depth and token budget

@@ -27,10 +27,15 @@
 ///
 /// A hidden fact, lore or not (#474, #522), that is in play or sticky goes
 /// only into the engine's protected instructions ([hiddenFactsText]), at
-/// most [maxHiddenFactsInPrompt]; one neither in play nor sticky, and not
-/// pinned, is not sent (#472). The primary NPC's private notes go there too
+/// most [maxHiddenFactsInPrompt]. A hidden fact about the primary NPC, who
+/// is never a name in play, has a tier of its own after those, with
+/// [reservedPrimaryNpcHiddenFacts] of the cap kept for it (#658). Any other
+/// hidden fact neither in play nor sticky, and not pinned, is not sent
+/// (#472). The primary NPC's private notes go there too
 /// ([npcPrivateNotesText], #522).
 library;
+
+import 'dart:math' show min;
 
 import 'errors.dart';
 import 'locations.dart' show locationKey;
@@ -82,8 +87,15 @@ const stickyFactTurns = 3;
 
 /// The most hidden facts a prompt sends because the turn names them: hidden
 /// lore (#474) and the other director-only memories, relationships and
-/// world facts (#522) share it. Hidden pinned facts do not count toward it.
+/// world facts (#522) share it with those about the primary NPC (#658).
+/// Hidden pinned facts do not count toward it.
 const maxHiddenFactsInPrompt = 6;
+
+/// How many of [maxHiddenFactsInPrompt] are kept for hidden facts about the
+/// primary NPC that the turn does not name (#658), while there are such
+/// facts, so the facts the turn names cannot always crowd them out. Room
+/// either side leaves unused goes to the other.
+const reservedPrimaryNpcHiddenFacts = 2;
 
 /// The most of the primary NPC's private notes a prompt sends, the newest
 /// (#522).
@@ -919,15 +931,22 @@ String _pinnedText(
 /// The hidden facts a prompt sends because the turn names them (#474,
 /// #522): of the facts the player may not know ([CampaignFact.playerVisible]
 /// is false), lore or not, those [inPlay] names, then those [sticky] names,
-/// each newest first (then ID), at most [maxHiddenFactsInPrompt]. Hidden
-/// pinned facts the prompt already sends ([sentPinnedFacts]) are left out,
-/// and so is a fact naming a character that is gone. Empty with nothing in
-/// play or sticky: a hidden fact the turn does not name is not sent (#472).
+/// then, not lore, those about the [primaryNpc] (#658): a memory or
+/// relationship of theirs by ID, or a fact whose text names them. Each tier
+/// is newest first (then ID), and all of them at most
+/// [maxHiddenFactsInPrompt]. While there are facts about the primary NPC
+/// the turn does not name, up to [reservedPrimaryNpcHiddenFacts] of the cap
+/// is kept for them, so the facts the turn names fill at least the rest.
+/// Hidden pinned facts the prompt already sends ([sentPinnedFacts]) are
+/// left out, and so is a fact naming a character that is gone. Any other
+/// hidden fact the turn does not name, in play or sticky, is not sent
+/// (#472).
 List<CampaignFact> sentHiddenFacts(
   List<CampaignFact> facts,
   Map<String, String> names, {
   NamesInPlay inPlay = NamesInPlay.none,
   NamesInPlay sticky = NamesInPlay.none,
+  NamesInPlay primaryNpc = NamesInPlay.none,
 }) {
   final sentPinned = {
     for (final fact in sentPinnedFacts(facts, names)) fact.id,
@@ -942,20 +961,35 @@ List<CampaignFact> sentHiddenFacts(
       final byTime = compareTimestamps(b.changedAt, a.changedAt);
       return byTime != 0 ? byTime : a.id.compareTo(b.id);
     });
+  // The facts about the primary NPC that only their own tier sends.
+  final aboutNpc = [
+    for (final fact in hidden)
+      if (!fact.isLore &&
+          _inPlay(fact, primaryNpc) &&
+          !_inPlay(fact, inPlay) &&
+          !_inPlay(fact, sticky))
+        fact,
+  ];
+  final room = maxHiddenFactsInPrompt -
+      min(aboutNpc.length, reservedPrimaryNpcHiddenFacts);
   final sent = <CampaignFact>[];
   for (final names in [inPlay, sticky]) {
     for (final fact in hidden) {
-      if (sent.length >= maxHiddenFactsInPrompt) return sent;
+      if (sent.length >= room) break;
       if (!sent.contains(fact) && _inPlay(fact, names)) sent.add(fact);
     }
+  }
+  for (final fact in aboutNpc) {
+    if (sent.length >= maxHiddenFactsInPrompt) break;
+    sent.add(fact);
   }
   return sent;
 }
 
-/// The heading of the hidden facts this turn names in the engine's
-/// protected instructions (#474, #522).
+/// The heading of the hidden facts this turn names, and those about the
+/// primary NPC, in the engine's protected instructions (#474, #522, #658).
 const hiddenFactsHeading =
-    'Facts the player does not know yet, about what this turn names: lore from the characters\' cards, '
+    'Facts the player does not know yet, about what this turn names or about the primary NPC: lore from the characters\' cards, '
     'and memories, relationships and world facts kept as director-only. '
     'They are director-only: use them to keep the story consistent, but reveal one only by showing it in the narration '
     'or having someone tell the player, and never name one in a continuity warning or a player-visible proposal before that. '
@@ -969,10 +1003,11 @@ String hiddenFactsText(
   Map<String, String> names, {
   NamesInPlay inPlay = NamesInPlay.none,
   NamesInPlay sticky = NamesInPlay.none,
+  NamesInPlay primaryNpc = NamesInPlay.none,
 }) {
   final lines = [
-    for (final fact
-        in sentHiddenFacts(facts, names, inPlay: inPlay, sticky: sticky))
+    for (final fact in sentHiddenFacts(facts, names,
+        inPlay: inPlay, sticky: sticky, primaryNpc: primaryNpc))
       if (_describe(fact, names, _promptLength, news: false) case final line?)
         '- ${_flat(line, _promptLength)}',
   ];

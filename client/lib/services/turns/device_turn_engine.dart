@@ -247,8 +247,15 @@ class DeviceTurnEngine {
             ]),
             pinnedFacts: pinnedFactsText(facts, names),
             hiddenPinnedFacts: hiddenPinnedFactsText(facts, names),
-            hiddenFacts:
-                hiddenFactsText(facts, names, inPlay: inPlay, sticky: sticky),
+            // The primary NPC is never a name in play (see _playNames), so
+            // hidden facts about them have a tier of their own (#658).
+            hiddenFacts: hiddenFactsText(facts, names,
+                inPlay: inPlay,
+                sticky: sticky,
+                primaryNpc: npc == null
+                    ? NamesInPlay.none
+                    : NamesInPlay.of(
+                        [PlayName(npc.name, characterId: npc.id)])),
             // Director-only, in the protected instructions (#522).
             npcPrivateNotes: npc == null
                 ? ''

@@ -72,6 +72,23 @@ class NamesInPlay {
     return NamesInPlay._(characterIds, patterns, text);
   }
 
+  /// All of [names] in play, by ID, name and alias, with no text scanned,
+  /// so [namesAny] finds nothing and no lore fact is matched. Used for the
+  /// primary NPC, whose hidden facts have a tier of their own (#658).
+  factory NamesInPlay.of(Iterable<PlayName> names) {
+    final characterIds = <String>{};
+    final patterns = <RegExp>[];
+    for (final name in names) {
+      for (final text in [name.name, ...name.aliases]) {
+        if (namePattern(text) case final pattern?) patterns.add(pattern);
+      }
+      if (name.characterId case final id?) characterIds.add(id);
+    }
+    return characterIds.isEmpty && patterns.isEmpty
+        ? none
+        : NamesInPlay._(characterIds, patterns);
+  }
+
   /// The characters in play, by ID.
   final Set<String> characterIds;
 

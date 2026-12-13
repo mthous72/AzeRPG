@@ -272,8 +272,26 @@ void main() {
               '- The harbour closes at dusk.'));
       expect(context, isNot(contains('false')));
       expect(context, isNot(contains('smuggles')));
-      for (final item in requests.last['messages'] as List) {
-        expect(messageText(item), isNot(contains('smuggles')));
+      // The hidden facts about the primary NPC reach only the engine's
+      // per-turn instructions (#658).
+      final sent = [
+        for (final item in requests.last['messages'] as List) messageText(item),
+      ];
+      final layers = promptLayers(sent[0]);
+      expect(
+          layers
+              .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
+              .content,
+          contains('$hiddenFactsHeading\n'));
+      expect(
+          layers
+              .where((layer) => layer.name != ContextAssembly.turnHeading)
+              .map((layer) => layer.content)
+              .join('\n'),
+          isNot(contains('smuggles')));
+      for (final message in sent.skip(1)) {
+        expect(message, isNot(contains('smuggles')));
+        expect(message, isNot(contains('The silver was false')));
       }
     });
 
@@ -686,6 +704,46 @@ void main() {
         expect(message, isNot(contains('Plans to sell')));
         expect(message, isNot(contains(hiddenFactsHeading)));
         expect(message, isNot(contains(npcPrivateNotesHeading)));
+      }
+    });
+
+    test(
+        'about the primary NPC reach the engine on a later turn that names '
+        'nothing (#658)', () async {
+      const lied = {
+        'type': 'memory',
+        'updates': {
+          'character': 'Edrin',
+          'content': 'He lied to Ari about his brother.',
+          'visibility': 'director',
+        },
+        'reason': 'Edrin hid the truth.',
+      };
+      final provider = direct([
+        reply('Edrin looks away.', [lied]),
+        reply('Time passes.'),
+        reply('Time passes.'),
+        reply('Time passes.'),
+        reply('Time passes.'),
+      ]);
+      await play(provider, 'I ask Edrin about his family');
+      for (final input in ['I wait', 'I look around', 'I wait', 'I sit']) {
+        await play(provider, input);
+        final sent = messages();
+        expect(
+            turnSection(),
+            contains('$hiddenFactsHeading\n'
+                '- Edrin remembers: He lied to Ari about his brother.'),
+            reason: input);
+        final fixed = promptLayers(sent[0])
+            .where((layer) => layer.name != ContextAssembly.turnHeading)
+            .map((layer) => layer.content)
+            .join('\n');
+        expect(fixed, isNot(contains('lied to Ari')), reason: input);
+        for (final message in sent.skip(1)) {
+          expect(message, isNot(contains('lied to Ari')), reason: input);
+          expect(message, isNot(contains(hiddenFactsHeading)), reason: input);
+        }
       }
     });
   });

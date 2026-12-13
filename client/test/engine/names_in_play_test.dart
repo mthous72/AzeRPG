@@ -103,4 +103,23 @@ void main() {
       expect(NamesInPlay.none.namesAny(['flood']), isFalse);
     });
   });
+
+  group('names put in play whatever the text (#658)', () {
+    test('hold their IDs and names, and scan no text', () {
+      final npc = NamesInPlay.of([
+        const PlayName('Mara Vell', aliases: ['Mara'], characterId: 'npc')
+      ]);
+      expect(npc.characterIds, {'npc'});
+      expect(npc.mentionedIn("Mara's brother is the smuggler."), isTrue);
+      expect(npc.mentionedIn('mara vell lied.'), isTrue);
+      expect(npc.mentionedIn('Tomas lied.'), isFalse);
+      expect(npc.hasText, isFalse);
+      expect(npc.namesAny(['Mara']), isFalse);
+    });
+
+    test('are none when given none', () {
+      expect(NamesInPlay.of(const []).isEmpty, isTrue);
+      expect(NamesInPlay.of([const PlayName('...')]).isEmpty, isTrue);
+    });
+  });
 }

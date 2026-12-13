@@ -93,6 +93,16 @@ director-only heading. Both are normalized as the others are (one line each, cut
 characters) and go in the per-turn `[this turn]` text, never the cached fixed text (#532) or the
 player's context.
 
+**Note (2026-12-13, #658).** Hidden facts about the primary NPC join the same section. The
+primary NPC is never a name in play, so until now a hidden memory, relationship or world fact
+about them came back only when its text also named another character or a place in play. They
+now have a tier of their own after the in-play and sticky facts: a memory or relationship of
+theirs, or a fact whose text names them (not lore, which keeps its keywords), newest first,
+within the same cap of 6. While there are such facts the turn does not name, 2 of the 6 are kept
+for them, so the facts the turn names fill at least 4 and still come first. Pins keep priority and
+nothing is sent twice. The heading says the section is about what the turn names or about the
+primary NPC. Placement is unchanged: the per-turn `[this turn]` text only.
+
 **Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
 ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
 sent, each with its layers and an approximate token count (characters / 4), and copies the
