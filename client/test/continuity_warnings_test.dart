@@ -253,6 +253,16 @@ void main() {
     test('the instructions describe the warning proposal', () {
       expect(continuityContract, contains('"type": "continuity_warning"'));
     });
+
+    test('the instructions leave the 0 hit points warning to the engine', () {
+      // The engine warns once on the fall (#567); asking the model to
+      // report a character at 0 hit points acting would repeat it (#659).
+      expect(continuityContract, isNot(contains('hit points')));
+      expect(continuityContract, contains('an unconscious character acting'));
+      expect(continuityContract, contains('an item a character does not have'));
+      expect(continuityContract, contains('a known world fact'));
+      expect(narrativeContinuityContract, isNot(contains('hit points')));
+    });
   });
 
   group('a direct turn', () {

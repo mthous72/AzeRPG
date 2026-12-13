@@ -40,8 +40,11 @@ abstract final class WarningSource {
 }
 
 /// The engine instructions that ask the model to report contradictions.
+///
+/// Its examples leave out a character at 0 hit points: the engine makes
+/// them unconscious and warns on the fall itself (#567, #659).
 const continuityContract =
-    'If the player\'s action contradicts what is established above, such as a character at 0 hit points acting, '
+    'If the player\'s action contradicts what is established above, such as an unconscious character acting, '
     'an item a character does not have, or a known world fact, keep the narration true to what is established '
     'and add a proposal: {"type": "continuity_warning", "updates": {"problem": "<one sentence>"}, "reason": "<why>"}. '
     'The player reads the problem, so never put director-only information in it. '
