@@ -407,27 +407,33 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               IconButton(
                   tooltip: 'Outline of ${campaign.title}',
                   icon: const Icon(Icons.account_tree_outlined),
-                  onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => OutlineReviewPage(
-                              campaignId: campaign.id, outlines: outlines)))),
+                  onPressed: idle
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => OutlineReviewPage(
+                                  campaignId: campaign.id, outlines: outlines)))
+                      : null),
             if (widget.journal case final journal? when widget.advancedFeatures)
               IconButton(
                   tooltip: 'Journal of ${campaign.title}',
                   icon: const Icon(Icons.menu_book_outlined),
-                  onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => JournalPage(
-                              campaignId: campaign.id, journal: journal)))),
+                  onPressed: idle
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => JournalPage(
+                                  campaignId: campaign.id, journal: journal)))
+                      : null),
             if (widget.advancedFeatures)
               IconButton(
                   tooltip: 'Restore snapshot',
                   icon: const Icon(Icons.history),
-                  onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => SnapshotRestorePage(
-                              campaignId: campaign.id,
-                              campaignStore: widget.campaignStore)))),
+                  onPressed: idle
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => SnapshotRestorePage(
+                                  campaignId: campaign.id,
+                                  campaignStore: widget.campaignStore)))
+                      : null),
             // In both modes (#515): it opens the campaign's characters
             // without starting play.
             if ((widget.characters, widget.cast)
@@ -452,28 +458,34 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   icon: const Icon(Icons.delete_outline),
                   onPressed: idle ? () => _delete(campaign) : null),
           ]),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => ConversationPage(
-                  campaignId: campaign.id,
-                  streamClient: widget.streamClient,
-                  cache: _cache,
-                  outlines: widget.outlines,
-                  npcState: widget.npcState,
-                  journal: widget.journal,
-                  places: widget.places,
-                  cast: widget.cast,
-                  characters: widget.characters,
-                  playStyle: widget.playStyle,
-                  contentLimits: widget.contentLimits,
-                  modelSettings: widget.modelSettings,
-                  models: widget.models,
-                  providers: widget.providers,
-                  keyStore: widget.keyStore,
-                  textSize: widget.textSize,
-                  directorMode: widget.directorMode,
-                  defaultModels: widget.defaultModels,
-                  playOpening: true,
-                  advancedFeatures: widget.advancedFeatures))));
+          // Not ListTile(enabled: false), which would grey the title: the
+          // disabled buttons show the page is busy (#539).
+          onTap: idle ? () => _play(campaign) : null);
+
+  /// Opens [campaign] for play.
+  Future<void> _play(CampaignSummary campaign) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ConversationPage(
+              campaignId: campaign.id,
+              streamClient: widget.streamClient,
+              cache: _cache,
+              outlines: widget.outlines,
+              npcState: widget.npcState,
+              journal: widget.journal,
+              places: widget.places,
+              cast: widget.cast,
+              characters: widget.characters,
+              playStyle: widget.playStyle,
+              contentLimits: widget.contentLimits,
+              modelSettings: widget.modelSettings,
+              models: widget.models,
+              providers: widget.providers,
+              keyStore: widget.keyStore,
+              textSize: widget.textSize,
+              directorMode: widget.directorMode,
+              defaultModels: widget.defaultModels,
+              playOpening: true,
+              advancedFeatures: widget.advancedFeatures)));
 }
 
 /// Asks whether to delete a campaign for good. Pops true to delete.
