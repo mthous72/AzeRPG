@@ -193,6 +193,10 @@ class FakeOpenRouterClient implements InferenceClient {
   Duration get timeout => const Duration(seconds: 30);
 
   @override
+  final LightReasoningRejections lightReasoningRejections =
+      LightReasoningRejections();
+
+  @override
   Future<List<OpenRouterModel>> listModels() async => const [];
 
   @override
