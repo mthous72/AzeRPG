@@ -172,6 +172,7 @@ class DeviceTurnEngine {
     required ModelOverrides defaults,
     required TurnTrace trace,
     RuleCheckResult? check,
+    CheckAdvantage checkAdvantage = CheckAdvantage.none,
     bool opening = false,
     OpeningContext? openingGreeting,
     int historyBudget = historyTokenBudget,
@@ -321,7 +322,9 @@ class DeviceTurnEngine {
               : null,
           // The engine's own words, so in the system message: the result of
           // the check is not the player's to state (#527).
-          checkResult: check == null ? null : checkResultInstruction(check),
+          checkResult: check == null
+              ? null
+              : checkResultInstruction(check, advantage: checkAdvantage),
         );
         final beat = position?.beat;
         final historyText = turns?.text ?? '';
@@ -417,7 +420,8 @@ class DeviceTurnEngine {
     final request =
         checkRequest(decision, stats: stats, seed: checkSeed(turnId), env: env);
     trace.checkRolled = true;
-    return TurnCheck(request, NarrativeCheckEngine(env: env).resolve(request));
+    return TurnCheck(request, NarrativeCheckEngine(env: env).resolve(request),
+        advantage: checkAdvantageOf(decision, stats: stats));
   }
 
   /// Saves the turn [id] of [campaign] from the model's whole reply, [raw],
@@ -544,7 +548,18 @@ class DeviceTurnEngine {
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
-        for (final outcome in turn.outcomes) outcome.json,
+        for (final outcome in turn.outcomes)
+          // What gave the check advantage, disadvantage or a penalty (#571), so the
+          // saved turn shows it as it was shown in play.
+          if (outcome.kind == ruleCheckOutcomeKind &&
+              check != null &&
+              !check.advantage.isEmpty)
+            {
+              ...outcome.json,
+              'payload': {...outcome.payload, ...check.advantage.json},
+            }
+          else
+            outcome.json,
       for (final warning in shownWarnings) warning.outcome(env: env).json,
     ];
     final appliedIds = [
@@ -1315,13 +1330,17 @@ class OpeningContext {
 
 /// A narrative check rolled for a turn: what was rolled and the result.
 class TurnCheck {
-  const TurnCheck(this.request, this.result);
+  const TurnCheck(this.request, this.result,
+      {this.advantage = CheckAdvantage.none});
 
   final NarrativeCheckRequest request;
   final RuleCheckResult result;
 
+  /// What gave the check advantage, disadvantage or a penalty (#571).
+  final CheckAdvantage advantage;
+
   /// The result as the player is shown it.
-  String get summary => describeCheck(result);
+  String get summary => describeCheck(result, advantage: advantage);
 }
 
 /// A turn's prompt, and the active beat it asked the model about.

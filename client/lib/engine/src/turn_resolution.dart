@@ -179,7 +179,8 @@ AppliedTurn applyTurn(
       'outcomes': [
         for (final result in results)
           TurnOutcome.schema.validate(
-              {'kind': 'rule_check', 'payload': _copy(result.json)}, env),
+              {'kind': ruleCheckOutcomeKind, 'payload': _copy(result.json)},
+              env),
       ],
     }),
     state == null
@@ -187,6 +188,9 @@ AppliedTurn applyTurn(
         : campaign.copyWith({'primary_npc_state': state.json}),
   );
 }
+
+/// The kind of the outcome that records a turn's narrative check.
+const ruleCheckOutcomeKind = 'rule_check';
 
 /// A copy of JSON that shares no list or map with [value].
 Object? _copy(Object? value) => switch (value) {

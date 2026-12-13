@@ -8,6 +8,7 @@
 library;
 
 import 'ability_generation.dart';
+import 'check_advantage.dart';
 import 'check_stats.dart';
 import 'context.dart';
 import 'models.dart';
@@ -62,6 +63,7 @@ const checkDecisionInstructions =
     '"kind" is "ability", "skill" or "saving_throw".\n'
     '"ability" is "strength", "dexterity", "constitution", "intelligence", "wisdom" or "charisma".\n'
     '"difficulty" is "easy", "moderate", "hard" or "very_hard".\n'
+    'Add "advantage": "advantage" or "disadvantage" only when the situation clearly helps or hinders the action. The engine applies conditions and armor itself.\n'
     'The engine sets the target number from the difficulty and rolls the dice. Never state a roll or a result.';
 
 /// A check the model asked for.
@@ -72,6 +74,7 @@ class CheckDecision {
     required this.difficulty,
     this.skill,
     this.reason = '',
+    this.advantage = AdvantageState.normal,
   });
 
   /// One of `CheckKind.values`.
@@ -88,6 +91,10 @@ class CheckDecision {
 
   /// Why the model asked for the check.
   final String reason;
+
+  /// Whether the model said the situation gives the check advantage or
+  /// disadvantage (#571): one of [AdvantageState.values].
+  final String advantage;
 }
 
 /// The messages that ask a model whether [playerInput] needs a check:
@@ -139,6 +146,10 @@ class CheckDecisionReply {
 /// can set a target number, a roll or a result: it names a kind, an
 /// ability and a difficulty from fixed lists, and anything else makes the
 /// reply unreadable.
+///
+/// The optional `advantage` is `advantage` or `disadvantage` (#571). Any
+/// other value, or none, is a normal roll: the model's call is a hint, so a
+/// bad one is ignored rather than losing the check.
 CheckDecisionReply parseCheckDecision(String raw) {
   final Object? payload;
   try {
@@ -159,6 +170,8 @@ CheckDecisionReply parseCheckDecision(String raw) {
   final difficulty = check['difficulty'];
   final skill = check['skill'];
   final reason = check['reason'];
+  final advantage = check['advantage'];
+  final asked = advantage is String ? pyStrip(advantage).toLowerCase() : '';
   if (kind is! String ||
       !CheckKind.values.contains(kind) ||
       ability is! String ||
@@ -179,6 +192,10 @@ CheckDecisionReply parseCheckDecision(String raw) {
             ? cutText(named, 100)
             : named,
     reason: reason is String ? pyStrip(reason) : '',
+    advantage: asked == AdvantageState.advantage ||
+            asked == AdvantageState.disadvantage
+        ? asked
+        : AdvantageState.normal,
   ));
 }
 
@@ -194,6 +211,11 @@ CheckDecisionReply parseCheckDecision(String raw) {
 ///   the modifier, and the proficiency bonus when the sheet marks it.
 /// - A saving throw uses the named ability, and its save's total likewise.
 /// - An ability check adds the named ability's modifier alone.
+///
+/// It is rolled with advantage or disadvantage as [checkAdvantageOf] gives
+/// for the character's conditions and armor and the model's call, and the
+/// penalties it gives, such as exhaustion's, are added to the other
+/// modifier (#571).
 ///
 /// With [seed] the roll is always the same, so a turn that is tried again
 /// does not roll again.
@@ -219,15 +241,17 @@ NarrativeCheckRequest checkRequest(
       proficient = stats.savingThrowProficiencies.contains(ability);
       total = stats.save(ability);
   }
+  final effects = checkAdvantageOf(decision, stats: stats);
   final proficiencyBonus = stats.proficiencyBonus;
   final addsProficiency = proficient && proficiencyBonus != null;
   final score = stats.score(ability);
-  final other = total == null
-      ? 0
-      : (total -
-              abilityModifier(score) -
-              (addsProficiency ? proficiencyBonus : 0))
-          .clamp(-100, 100);
+  final other = ((total == null
+              ? 0
+              : total -
+                  abilityModifier(score) -
+                  (addsProficiency ? proficiencyBonus : 0)) +
+          effects.penaltyTotal)
+      .clamp(-100, 100);
   return NarrativeCheckRequest.validate({
     'check_kind': decision.kind,
     'ability': ability,
@@ -240,8 +264,23 @@ NarrativeCheckRequest checkRequest(
       'proficiency_bonus': proficiencyBonus,
     },
     if (other != 0) 'other_modifier': other,
+    'advantage': effects.state,
   }, env);
 }
+
+/// The advantage and disadvantage of [decision]'s check for a character
+/// with [stats] (see `checkAdvantage`, #571): from the character's
+/// conditions and worn armor, and the model's own call.
+CheckAdvantage checkAdvantageOf(
+  CheckDecision decision, {
+  CheckStats stats = CheckStats.none,
+}) =>
+    checkAdvantage(
+      kind: decision.kind,
+      skill: decision.skill,
+      requested: decision.advantage,
+      stats: stats,
+    );
 
 /// A seed for the check of turn [turnId]: the same for the same turn, so
 /// trying a failed turn again cannot change the dice.
@@ -259,15 +298,20 @@ String _signed(int value) => value < 0 ? '$value' : '+$value';
 String _capital(String text) =>
     text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 
-/// [result] as the player is shown it: what was checked, the dice, each
-/// modifier that counted, the total against the target, and the outcome.
-String describeCheck(RuleCheckResult result) {
+/// [result] as the player is shown it: what was checked, with what gave it
+/// advantage or disadvantage ([advantage], #571), the dice, each modifier
+/// that counted, the total against the target, and the outcome. Each of
+/// [advantage]'s penalties is shown on its own, with its reason, and the
+/// rest of the other modifier as `other`.
+String describeCheck(RuleCheckResult result,
+    {CheckAdvantage advantage = CheckAdvantage.none}) {
   final roll = result.breakdown;
   final skill = result.skillOrSave;
   final what = [
     _capital(result.ability),
     if (skill != null && skill.isNotEmpty) '($skill)',
     result.checkKind == CheckKind.savingThrow ? 'saving throw' : 'check',
+    if (advantage.description case final rolled?) rolled,
   ].join(' ');
   final dice = roll.rolls.length > 1
       ? 'd20 ${roll.selectedRoll} (rolled ${roll.rolls.join(' and ')})'
@@ -277,17 +321,24 @@ String describeCheck(RuleCheckResult result) {
     if (roll.abilityModifier != 0) 'ability ${_signed(roll.abilityModifier)}',
     if (roll.proficiencyBonus != 0)
       'proficiency ${_signed(roll.proficiencyBonus)}',
-    if (roll.otherModifier != 0) 'other ${_signed(roll.otherModifier)}',
+    if (roll.otherModifier - advantage.penaltyTotal case final rest
+        when rest != 0)
+      'other ${_signed(rest)}',
+    for (final penalty in advantage.penalties)
+      '${penalty.reason}: ${_signed(penalty.amount)}',
   ].join(', ');
   return '$what: $parts = ${roll.total} against ${roll.dc}. '
       '${roll.success ? 'Success' : 'Failure'}.';
 }
 
-/// What a turn's prompt tells the model about [result]: the result is the
-/// engine's and the narration must follow it.
-String checkResultInstruction(RuleCheckResult result) => '[rules result]\n'
+/// What a turn's prompt tells the model about [result], rolled with
+/// [advantage]: the result is the engine's and the narration must follow
+/// it.
+String checkResultInstruction(RuleCheckResult result,
+        {CheckAdvantage advantage = CheckAdvantage.none}) =>
+    '[rules result]\n'
     'The engine rolled a check for this action, and its result is final.\n'
-    '${describeCheck(result)}\n'
+    '${describeCheck(result, advantage: advantage)}\n'
     'Narrate a ${result.breakdown.success ? 'success' : 'failure'} that fits '
     'the scene. Do not roll again, and do not change or contradict the '
     'result.';

@@ -341,6 +341,7 @@ class DirectTurnProvider implements TurnProvider {
           defaults: defaults,
           trace: trace,
           check: check?.result,
+          checkAdvantage: check?.advantage ?? CheckAdvantage.none,
           opening: opening,
           openingGreeting: openingParts,
           historyBudget: historyBudget,

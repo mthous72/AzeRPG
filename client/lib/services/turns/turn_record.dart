@@ -25,18 +25,29 @@ class TurnRecord {
       playerInput: _string(json['player_input']),
       narration: _string(json['narration']),
       sequence: sequence is num ? sequence.toInt() : null,
-      checks: checks ? _checks(json['rules_results']) : const [],
+      checks:
+          checks ? _checks(json['rules_results'], json['outcomes']) : const [],
       warnings: savedWarnings(json['outcomes']),
     );
   }
 
-  /// Each stored rules result that can be read, as the player is shown it.
-  static List<String> _checks(Object? results) {
+  /// Each stored rules result that can be read, as the player is shown it,
+  /// with what gave it advantage or disadvantage (#571), which the turn's
+  /// rule check outcomes keep in the same order.
+  static List<String> _checks(Object? results, Object? outcomes) {
     final shown = <String>[];
     if (results is! List) return shown;
-    for (final result in results) {
+    final payloads = [
+      if (outcomes is List)
+        for (final outcome in outcomes)
+          if (outcome is Map && outcome['kind'] == ruleCheckOutcomeKind)
+            outcome['payload'],
+    ];
+    for (final (index, result) in results.indexed) {
       try {
-        shown.add(describeCheck(RuleCheckResult.validate(result)));
+        shown.add(describeCheck(RuleCheckResult.validate(result),
+            advantage: CheckAdvantage.fromJson(
+                index < payloads.length ? payloads[index] : null)));
       } on EngineValueError {
         // A result that cannot be read is not shown.
       } on TypeError {
