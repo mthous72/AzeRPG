@@ -223,11 +223,16 @@ class TurnStreamClient {
           if (trace.opening != null) 'opening': trace.opening,
           if (trace.cutOff) 'cut_off': true,
           // Provider IDs and fixed words only (#448): never a key or text.
+          'transient_retries': trace.transientRetries,
           if (trace.limit != null) ...{
             'limit': trace.limit,
             'limit_provider': trace.limitProvider,
             'retry_after_s': trace.retryAfterSeconds,
+          },
+          // A limit (#448), or a failure that may clear (#530).
+          if (trace.backup != null) ...{
             'backup': trace.backup,
+            'backup_reason': trace.backupReason,
             'backup_provider': trace.backupProvider,
           },
         },
