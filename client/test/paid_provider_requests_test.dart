@@ -128,7 +128,9 @@ void main() {
       expect(_body(light), {
         ...base,
         'model': model,
-        'reasoning': {'effort': 'minimal'},
+        // Changed on purpose (#694): "minimal" turned Claude's thinking
+        // on through OpenRouter, and replies then often lost their JSON.
+        'reasoning': {'enabled': false},
       });
       expect(plain.url.toString(),
           'https://openrouter.ai/api/v1/chat/completions');

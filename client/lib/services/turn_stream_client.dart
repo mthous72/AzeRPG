@@ -225,6 +225,12 @@ class TurnStreamClient {
           if (errorType != null) 'error_type': errorType,
           if (trace.opening != null) 'opening': trace.opening,
           if (trace.cutOff) 'cut_off': true,
+          // A reply with no JSON object, and whether its updates were
+          // recovered (#694).
+          if (trace.objectMissing) ...{
+            'object_missing': true,
+            'updates_recovered': trace.updatesRecovered,
+          },
           // Provider IDs and fixed words only (#448): never a key or text.
           'transient_retries': trace.transientRetries,
           if (trace.limit != null) ...{

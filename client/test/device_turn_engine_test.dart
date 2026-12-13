@@ -19,6 +19,7 @@ import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'support/app_storage.dart';
@@ -78,12 +79,15 @@ void main() {
   });
 
   /// A direct provider whose model sends each of [replies] in turn, cut
-  /// into small chunks.
+  /// into small chunks. Most replies here are plain prose, so a reply
+  /// with no JSON object gets no follow-up request unless [recover] (#694).
   DirectTurnProvider direct(List<String> replies,
       {LocalDatabaseApi? on,
       int chunk = 7,
       bool checks = false,
       bool cutOff = false,
+      bool recover = false,
+      Set<int> failing = const {},
       String? usage}) {
     var next = 0;
     final keyStore = FakeKeyStore(key: 'sk-test');
@@ -95,6 +99,10 @@ void main() {
         httpClient: MockClient.streaming((request, body) async {
           requests.add(jsonDecode(await utf8.decoder.bind(body).join())
               as Map<String, dynamic>);
+          // A request in [failing], by its index, fails with a 500.
+          if (failing.contains(requests.length - 1)) {
+            return http.StreamedResponse(Stream.value(utf8.encode('{}')), 500);
+          }
           final parts = pieces(replies[next++], chunk);
           return sseResponse([
             for (final (index, piece) in parts.indexed)
@@ -109,6 +117,7 @@ void main() {
         }),
       ),
       narrativeChecks: checks,
+      recoverMissingUpdates: recover,
     );
   }
 
@@ -150,7 +159,8 @@ void main() {
           messageText(message),
       ];
   group('reasoning and cut-off replies (#481)', () {
-    test('asks OpenRouter for minimal reasoning on every turn request',
+    test(
+        'asks OpenRouter for light reasoning on every turn request: for the default Claude model, thinking off (#694)',
         () async {
       await play(
           direct(['{"check": null}', reply('The gate opens.')], checks: true),
@@ -158,7 +168,7 @@ void main() {
 
       expect(requests, hasLength(2));
       for (final request in requests) {
-        expect(request['reasoning'], {'effort': 'minimal'});
+        expect(request['reasoning'], {'enabled': false});
       }
     });
 
@@ -196,6 +206,159 @@ void main() {
       await expectLater(play(direct(['{"narr'], cutOff: true), 'ask Edrin'),
           failsWith(InferenceClient.truncatedCode));
       expect(table('turns'), isEmpty);
+    });
+  });
+
+  group('replies with no JSON object (#694)', () {
+    /// The follow-up's reply, with [trustProposal].
+    final updates = jsonEncode({
+      'proposals': [trustProposal]
+    });
+
+    test('one follow-up recovers the updates; the narration stays as shown',
+        () async {
+      final played = await play(
+          direct(['Edrin nods slowly.', updates],
+              recover: true,
+              usage: openRouterUsage(promptTokens: 100, cost: 0.001)),
+          'ask Edrin',
+          turnId: 't1');
+
+      expect(played.narration.join(), 'Edrin nods slowly.');
+      // As for a reply that carried them: no notice.
+      expect(played.outcomes, ['Applied state updates: 1']);
+      expect(played.trace.objectMissing, isTrue);
+      expect(played.trace.updatesRecovered, isTrue);
+      expect(played.trace.proposalsRead, 1);
+      // The saved turn has the narration shown, and the updates applied.
+      expect(table('turns')['t1']!['narration'], 'Edrin nods slowly.');
+      final state =
+          await EngineStateStore(database).npcState(campaignId, npcId);
+      expect(state?.emotions['trust'], 0.5);
+      // Both requests are counted as the turn's.
+      expect(played.usage, hasLength(2));
+    });
+
+    test('the follow-up is the same prompt, the narration, then the ask',
+        () async {
+      await play(direct(['Edrin nods.', updates], recover: true), 'ask Edrin');
+
+      expect(requests, hasLength(2));
+      final story = requests[0]['messages'] as List;
+      final followUp = requests[1]['messages'] as List;
+      expect(followUp.take(story.length), story);
+      expect(followUp.skip(story.length), [
+        {'role': 'assistant', 'content': 'Edrin nods.'},
+        {'role': 'user', 'content': DirectTurnProvider.recoverUpdatesRequest},
+      ]);
+      expect(requests[1]['model'], requests[0]['model']);
+      expect(requests[1]['max_tokens'], requests[0]['max_tokens']);
+      // Light reasoning, whatever the campaign's setting: reasoning is
+      // what left the object out.
+      expect(requests[1]['reasoning'], {'enabled': false});
+    });
+
+    test("the follow-up's narration is never used", () async {
+      final played = await play(
+          direct([
+            'Edrin nods.',
+            jsonEncode({
+              'narration': 'Something else entirely.',
+              'proposals': [trustProposal],
+            }),
+          ], recover: true),
+          'ask Edrin',
+          turnId: 't1');
+
+      expect(played.narration.join(), 'Edrin nods.');
+      expect(table('turns')['t1']!['narration'], 'Edrin nods.');
+      expect(played.trace.updatesRecovered, isTrue);
+    });
+
+    test('an unreadable follow-up saves the turn and tells the player',
+        () async {
+      final played = await play(
+          direct(['Edrin nods.', 'Edrin nods again, warmly.'], recover: true),
+          'ask Edrin',
+          turnId: 't1');
+
+      expect(played.narration.join(), 'Edrin nods.');
+      expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
+      expect(played.trace.objectMissing, isTrue);
+      expect(played.trace.updatesRecovered, isFalse);
+      expect(table('turns')['t1']!['narration'], 'Edrin nods.');
+      expect(
+          await EngineStateStore(database).npcState(campaignId, npcId), isNull);
+    });
+
+    test('a failed follow-up is not sent again, and the player is told',
+        () async {
+      final played = await play(
+          direct(['Edrin nods.'], recover: true, failing: {1}), 'ask Edrin',
+          turnId: 't1');
+
+      expect(requests, hasLength(2));
+      expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
+      expect(table('turns')['t1']!['narration'], 'Edrin nods.');
+    });
+
+    test('a proposal the engine refuses is refused as in a normal reply',
+        () async {
+      final played = await play(
+          direct([
+            'Edrin nods.',
+            jsonEncode({
+              'proposals': [
+                {
+                  'type': 'npc_state',
+                  'updates': {
+                    'emotions': {'trust': 7},
+                  },
+                },
+              ],
+            }),
+          ], recover: true),
+          'ask Edrin');
+
+      expect(played.trace.updatesRecovered, isTrue);
+      expect(played.trace.npcProposalsRejected, 1);
+      expect(
+          await EngineStateStore(database).npcState(campaignId, npcId), isNull);
+    });
+
+    test('without recovery, the player is told and nothing more is sent',
+        () async {
+      final played = await play(direct(['Edrin nods.']), 'ask Edrin');
+
+      expect(requests, hasLength(1));
+      expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
+      expect(played.trace.objectMissing, isTrue);
+    });
+
+    test('a reply with its object, even with no proposals, sends no follow-up',
+        () async {
+      for (final whole in [
+        reply('Edrin nods.'),
+        'Edrin nods.\n\n{"narration": "Edrin nods.", "proposals": []}',
+      ]) {
+        requests.clear();
+        final played = await play(direct([whole], recover: true), 'ask Edrin');
+
+        expect(requests, hasLength(1), reason: whole);
+        expect(played.outcomes, isEmpty, reason: whole);
+        expect(played.trace.objectMissing, isFalse, reason: whole);
+      }
+    });
+
+    test('a cut-off reply gets the cut-off notice only', () async {
+      final played = await play(
+          direct(['Edrin nods and turns', updates],
+              recover: true, cutOff: true),
+          'ask Edrin');
+
+      expect(requests, hasLength(1));
+      expect(played.outcomes, [DirectTurnProvider.cutOffNotice]);
+      expect(played.trace.objectMissing, isFalse);
     });
   });
 

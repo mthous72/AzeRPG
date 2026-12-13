@@ -11,7 +11,8 @@ key in the app's OpenRouter settings:
 
 | Scenario     | Behaviour                                                      |
 |--------------|----------------------------------------------------------------|
-| ok           | Streams a short reply.                                         |
+| ok           | Streams a short reply (plain prose; the app's follow-up for    |
+|              | its updates gets `{"proposals": []}`, #694).                   |
 | auth         | 401, with a body that quotes the key and the prompt.           |
 | payment      | 402.                                                           |
 | rate_limit   | 429 on every request.                                          |
@@ -148,7 +149,15 @@ def _error(status: int, message: str) -> Callable[[_Handler, _Call], None]:
     return lambda handler, _call: handler._json(status, {"error": {"message": message}})
 
 
-def _reply_ok(handler: _Handler, _call: _Call) -> None:
+# The start of the app's follow-up for a reply with no JSON object (#694):
+# answered with an object, so a plain reply's turn completes as before.
+_FOLLOW_UP = "Your reply above has the narration but not the JSON object."
+
+
+def _reply_ok(handler: _Handler, call: _Call) -> None:
+    if _FOLLOW_UP in call.prompt:
+        handler._stream([_delta('{"proposals": []}', "stop"), _DONE])
+        return
     handler._stream([
         _delta(REPLY[0]),
         _delta(REPLY[1]),

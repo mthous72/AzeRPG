@@ -80,6 +80,64 @@ final lateBracesReply = '$lateProse\n'
     '{"mood": "calm"} is chalked on the door.';
 
 void main() {
+  group('readRecoveredUpdates (#694)', () {
+    const shown = 'Edrin nods.';
+    const proposal = {
+      'type': 'npc_state',
+      'updates': {
+        'emotions': {'trust': 0.5}
+      },
+    };
+
+    test('reads the proposals, with the narration shown', () {
+      final read = readRecoveredUpdates(
+          jsonEncode({
+            'proposals': [proposal]
+          }),
+          shown)!;
+
+      expect(read.narration, shown);
+      expect(read.proposals, [proposal]);
+      expect(read.problem, isNull);
+    });
+
+    test('in a fence, after text, or with its own narration', () {
+      for (final reply in [
+        '```json\n{"proposals": []}\n```',
+        'Here it is: {"proposals": []} Done.',
+        '{"narration": "Other words.", "proposals": []}',
+        '{"Proposals": null}',
+      ]) {
+        final read = readRecoveredUpdates(reply, shown);
+        expect(read?.narration, shown, reason: reply);
+        expect(read?.proposals, isEmpty, reason: reply);
+      }
+    });
+
+    test('envelopes are read as in a reply', () {
+      final read = readRecoveredUpdates(
+          '{"proposals": {"type": "Location", "name": "The Gull"}}', shown)!;
+
+      expect(read.proposals.single['type'], 'location');
+      expect(read.proposals.single['updates'], {'name': 'The Gull'});
+      expect(read.repairs, contains(TurnReplyRepair.proposalsWrapped));
+    });
+
+    test('null without a readable proposals object', () {
+      for (final reply in [
+        'Edrin nods again.',
+        '{"narration": "Edrin nods."}',
+        '{"proposals": "none"}',
+        '{"proposals": [1]}',
+        '{"proposals": [',
+        '',
+      ]) {
+        expect(readRecoveredUpdates(reply, shown), isNull, reason: reply);
+      }
+      expect(readRecoveredUpdates('{"proposals": []}', '  '), isNull);
+    });
+  });
+
   group('the same as the port', () {
     // Error cases that are now read, and plain cases with a
     // `{"narration":` object in the lead-in.
@@ -301,6 +359,56 @@ void main() {
       }
     });
 
+    test('a bare proposals list is read and hidden (#694)', () {
+      const list = '[{"type":"location","updates":{"name":"Gull and Lantern",'
+          '"kind":"building"},"reason":"Brann named it."}]';
+      for (final raw in [
+        '$lateProse\n\n\n$list',
+        '$lateProse\n```json\n$list\n```',
+        '$lateProse\n[ {"type": "memory", "content": "x"}, '
+            '{"type": "npc_state", "updates": {}} ]',
+      ]) {
+        final reply = readTurnReply(raw);
+        expect(reply.problem, isNull, reason: raw);
+        expect(reply.narration, lateProse, reason: raw);
+        expect(reply.proposals, isNotEmpty, reason: raw);
+        expect(reply.format, TurnReplyFormat.textThenObject, reason: raw);
+        expect(reply.repairs, contains(TurnReplyRepair.lateObjectRead),
+            reason: raw);
+
+        final stream = TurnReplyStream();
+        for (final chunk in splits(raw)[1]) {
+          stream.feed(chunk);
+          expect(stream.emitted, isNot(contains('"type"')), reason: raw);
+        }
+        stream.finish();
+        expect(stream.emitted, lateProse, reason: raw);
+      }
+      expect(readTurnReply('$lateProse\n$list').proposals.single['type'],
+          'location');
+    });
+
+    test('a proposal of any known type on its own line is hidden (#694)', () {
+      const block = '{"type": "continuity_warning", "updates": '
+          '{"problem": "Ari has no pack."}, "reason": "x"}';
+      final reply = readTurnReply('$lateProse\n\n$block');
+      expect(reply.narration, lateProse);
+      expect(reply.repairs, {TurnReplyRepair.lateJsonRemoved});
+    });
+
+    test('a cut-off list saves only the text, and prose in brackets stays', () {
+      final cut = readTurnReply('$lateProse\n[{"type": "memory", "cont');
+      expect(cut.narration, lateProse);
+      expect(cut.repairs, {TurnReplyRepair.lateJsonRemoved});
+      for (final raw in [
+        '$lateProse\n[She hums a tune.]',
+        '$lateProse\n[{"name": "not a proposal"}]',
+        '$lateProse\n[1, 2]',
+      ]) {
+        expect(readTurnReply(raw).narration, raw, reason: raw);
+      }
+    });
+
     test('braces in the prose are not cut', () {
       final reply = readTurnReply(lateBracesReply);
       expect(reply.format, TurnReplyFormat.plain);
@@ -371,7 +479,8 @@ void main() {
       for (final text in [
         'Prose.\n{sigh}',
         'Prose.\n{"mood": "calm"}',
-        'Prose.\n{"type": "memory"}',
+        // Not a proposal type the engine knows (#694 hides the known ones).
+        'Prose.\n{"type": "spell"}',
         'Prose.\n```\nsong',
         'Prose. {"narration": "x"}',
       ]) {

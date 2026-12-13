@@ -53,6 +53,16 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// sending it, for the play screen's Last prompt view (#471). The check
 /// request is not reported.
 ///
+/// A story reply that comes whole but with no JSON object, only prose
+/// (#694), carries no state updates. With [recoverMissingUpdates], one
+/// follow-up request then asks the same model for the object alone, given
+/// the same prompt and the narration already shown; its proposals are read
+/// as a reply's are (`readRecoveredUpdates`) and saved with the shown
+/// narration, so the story the player saw never changes. Its usage is
+/// reported as the turn's. When it fails, or its reply cannot be read, the
+/// turn is saved without updates and the player is told
+/// ([missingUpdatesNotice]), as for a reply cut off at the limit (#481).
+///
 /// While a request works without sending story text, such as a model that
 /// reasons first, the check request, or a provider's keep-alive, the turn
 /// sends a [TurnActivity] after each [TurnActivity.interval] with no other
@@ -112,6 +122,7 @@ class DirectTurnProvider implements TurnProvider {
     this.narrativeChecks = false,
     this.storySummaries = true,
     this.explicitModeAllowed = explicitModeBuild,
+    this.recoverMissingUpdates = true,
     DiagnosticLogger? logger,
   })  : _store = store,
         _models = models ??
@@ -134,6 +145,11 @@ class DirectTurnProvider implements TurnProvider {
   /// Whether this build offers Explicit mode (#676); without it, a
   /// campaign with it on plays with the default limits.
   final bool explicitModeAllowed;
+
+  /// Whether a story reply with no JSON object gets one follow-up request
+  /// for its state updates (#694). Without it, the player is told they
+  /// were skipped.
+  final bool recoverMissingUpdates;
 
   /// The story summary requests running, by campaign ID.
   final _summarizing = <String, Future<void>>{};
@@ -455,15 +471,41 @@ class DirectTurnProvider implements TurnProvider {
     // A short reply is held back until its format is known.
     final rest = narration.finish();
     if (rest.isNotEmpty) yield TurnEvent.narration(rest);
+    // As JSON, so the cut-off reply's narration is read as it was shown.
+    var saveRaw = trace.cutOff
+        ? jsonEncode({'narration': narration.emitted, 'proposals': []})
+        : raw.toString();
+    // A whole reply with no JSON object carries no updates (#694): asked
+    // for once more, or the player is told.
+    if (!trace.cutOff && _lacksObject(raw.toString(), narration.emitted)) {
+      trace.objectMissing = true;
+      final recovered = recoverMissingUpdates
+          ? await _recoverUpdates(
+              route: route,
+              prompt: prompt,
+              shown: narration.emitted,
+              maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
+              onUsage: recordUsage(
+                  route.model ?? prompt.model?.model ?? task.defaultModel),
+              activity: activity,
+              abortTrigger: abortTrigger,
+              trace: trace)
+          : null;
+      for (final used in takeUsage()) {
+        yield used;
+      }
+      if (recovered != null) {
+        trace.updatesRecovered = true;
+        saveRaw = jsonEncode(
+            {'narration': narration.emitted, 'proposals': recovered.proposals});
+      }
+    }
     final saved = await engine.save(
       campaign: campaign,
       existing: existing,
       id: id,
       playerInput: playerInput,
-      // As JSON, so the cut-off reply's narration is read as it was shown.
-      raw: trace.cutOff
-          ? jsonEncode({'narration': narration.emitted, 'proposals': []})
-          : raw.toString(),
+      raw: saveRaw,
       shown: narration.emitted,
       trace: trace,
       beatId: prompt.beatId,
@@ -486,6 +528,9 @@ class DirectTurnProvider implements TurnProvider {
           lightReasoning: lightReasoning);
     }
     if (trace.cutOff) yield const TurnEvent.stateOutcome(cutOffNotice);
+    if (trace.objectMissing && !trace.updatesRecovered) {
+      yield const TurnEvent.stateOutcome(missingUpdatesNotice);
+    }
     for (final summary in saved.summaries) {
       yield TurnEvent.stateOutcome(summary);
     }
@@ -617,6 +662,75 @@ class DirectTurnProvider implements TurnProvider {
   /// limit and kept (#481).
   static const cutOffNotice = 'The reply reached the output limit, so it '
       'may end early and its story updates were skipped.';
+
+  /// What the player is told when a story reply came with no JSON object
+  /// and its updates could not be recovered (#694).
+  static const missingUpdatesNotice = 'The reply came without its story '
+      'updates, so they were skipped.';
+
+  /// What the follow-up request for a reply with no JSON object asks
+  /// (#694), after the narration the model wrote.
+  static const recoverUpdatesRequest =
+      'Your reply above has the narration but not the JSON object. Do not '
+      'write or change any narration. Reply with exactly one JSON object '
+      'and nothing else: {"proposals": [<zero or more proposals>]}, the '
+      'proposals that narration calls for, in the form the instructions '
+      'give. Use "proposals": [] when nothing changes.';
+
+  /// Whether the whole reply [raw] has no JSON object, only prose, while
+  /// narration was shown (#694). A reply whose object cannot be read is
+  /// not one: saving it fails as before.
+  static bool _lacksObject(String raw, String shown) {
+    if (shown.trim().isEmpty) return false;
+    final reply = readTurnReply(raw);
+    return reply.problem == null && reply.format == TurnReplyFormat.plain;
+  }
+
+  /// One follow-up request for the state updates of a reply with no JSON
+  /// object (#694): [prompt]'s messages, the narration [shown] as the
+  /// model's reply, then [recoverUpdatesRequest]. Sent to the model the
+  /// story reply came from, with light reasoning: reasoning is what most
+  /// often left the object out. Null when it fails or its reply cannot be
+  /// read (see `readRecoveredUpdates`); never sent again. A stopped turn
+  /// still ends as stopped.
+  Future<TurnReply?> _recoverUpdates({
+    required _Route route,
+    required DeviceTurnPrompt prompt,
+    required String shown,
+    required int? maxOutputTokens,
+    required void Function(InferenceUsage) onUsage,
+    required _ActivitySignal activity,
+    required Future<void>? abortTrigger,
+    required TurnTrace trace,
+  }) async {
+    final text = StringBuffer();
+    try {
+      await for (final chunk in route.client.streamChat(
+        messages: [
+          for (final message in prompt.messages) message.toRequest(),
+          {'role': 'assistant', 'content': shown},
+          {'role': 'user', 'content': recoverUpdatesRequest},
+        ],
+        model: route.model ?? prompt.model?.model,
+        temperature: prompt.model?.temperature,
+        maxOutputTokens: maxOutputTokens,
+        onUsage: onUsage,
+        lightReasoning: true,
+        onActivity: activity.mark,
+        abortTrigger: abortTrigger,
+      )) {
+        text.write(chunk);
+        // Never shown, so it counts as activity.
+        activity.mark();
+      }
+    } on InferenceException catch (error) {
+      if (error.code == InferenceClient.abortedCode) throw _aborted(trace);
+      return null;
+    } catch (_) {
+      return null;
+    }
+    return readRecoveredUpdates(text.toString(), shown);
+  }
 
   /// How long the provider may ask to wait (`Retry-After`) before a
   /// failure that may clear is sent again (#530); longer than this, the

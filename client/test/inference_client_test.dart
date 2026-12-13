@@ -144,7 +144,7 @@ void main() {
         .streamChat(messages: messages, lightReasoning: true)
         .drain();
 
-    expect(bodies(routerSent).first['reasoning'], {'effort': 'minimal'});
+    expect(bodies(routerSent).first['reasoning'], {'enabled': false});
     expect(bodies(routerSent).last.containsKey('reasoning'), isFalse);
     expect(bodies(freeSent).single.containsKey('reasoning'), isFalse);
   });

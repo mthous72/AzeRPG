@@ -579,7 +579,7 @@ void main() {
           sent.add(_Sent(request.url, request.headers['Authorization'],
               jsonDecode(text) as Map<String, dynamic>));
           return switch (request.url.host) {
-            'api.groq.com' => _sse('The tide turns.'),
+            'api.groq.com' => _sse(storyReply('The tide turns.')),
             'openrouter.ai' => _sse(openRouterReply),
             _ => http.StreamedResponse(const Stream.empty(), 404),
           };
@@ -634,7 +634,7 @@ void main() {
 
     test('a campaign saved before #446 plays on OpenRouter unchanged',
         () async {
-      openRouterReply = 'You wait.';
+      openRouterReply = storyReply('You wait.');
       await saveCampaignRows(database, _campaignId, campaign: {
         'play_style': 'narrative',
         'prompt_settings': {

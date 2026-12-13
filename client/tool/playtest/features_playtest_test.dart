@@ -23,6 +23,15 @@
 // limit. Every story reply's finish reason, completion and reasoning
 // tokens, and how long its narration and proposals are, are reported.
 //
+// Added for #694: the report counts story replies with proposals, with an
+// empty proposals list and with no JSON object at all, apart for replies
+// that reasoned; whether the object was in the reasoning text; and the
+// app's follow-up requests for missing updates and what they recovered. A
+// "-raw.md" file beside the report keeps the reasoning text, the reply and
+// any follow-up reply of every story reply without proposals.
+// AZERPG_PLAYTEST_REASONING_FIELD overrides story turns' reasoning field,
+// to compare.
+//
 // Each scenario is played on its own in-memory database, created as the
 // app creates campaigns (LocalCampaignStore.createCampaign), and set during
 // play as the app's pages set it (HouseRulesService, NpcStateService). The
@@ -53,6 +62,11 @@
 //                             (python tools/fake_openrouter.py)
 //   AZERPG_PLAYTEST_ONLY      comma-separated scenario IDs to play (default:
 //                             all), for example a1,c
+//   AZERPG_PLAYTEST_REASONING_FIELD
+//                             story turns only (#694): unset sends the
+//                             app's body; `drop` removes its `reasoning`
+//                             field; other text is JSON sent as the field,
+//                             for example {"enabled":false}
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -103,9 +117,18 @@ const _limitPhrases = [
 /// Passes every request on, and keeps each chat request's messages and its
 /// reply's text. It never keeps headers.
 class _Recorder extends http.BaseClient {
-  _Recorder(this._inner);
+  _Recorder(this._inner, {this.reasoningField});
 
   final http.Client _inner;
+
+  /// AZERPG_PLAYTEST_REASONING_FIELD (#694): null sends each story turn's
+  /// body as the app built it; `drop` removes its `reasoning` field; any
+  /// other value is JSON put in its place. Only story turns are changed.
+  final String? reasoningField;
+
+  /// Each chat request's `reasoning` field as sent (#694), in the same
+  /// order as [requests].
+  final sentReasoning = <Object?>[];
 
   /// Each chat request's `messages`, in the order sent.
   final requests = <List<Object?>>[];
@@ -126,7 +149,19 @@ class _Recorder extends http.BaseClient {
       final body = jsonDecode(request.body);
       if (body is Map && body['messages'] is List) {
         chat = true;
-        requests.add([...body['messages'] as List<Object?>]);
+        final messages = [...body['messages'] as List<Object?>];
+        requests.add(messages);
+        if (reasoningField case final field? when _isTurn(messages)) {
+          if (field == 'drop') {
+            body.remove('reasoning');
+          } else {
+            body['reasoning'] = jsonDecode(field);
+          }
+          request = http.Request(request.method, request.url)
+            ..headers.addAll(request.headers)
+            ..body = jsonEncode(body);
+        }
+        sentReasoning.add(body['reasoning']);
       }
     }
     if (!chat) return _inner.send(request);
@@ -192,14 +227,17 @@ String _replyText(String body) {
 class _ReplyInfo {
   const _ReplyInfo(
       {this.finish,
-      this.reasoningChars = 0,
+      this.reasoning = '',
       this.completionTokens,
       this.reasoningTokens});
 
   /// From a streamed (server-sent events) reply's [body].
   factory _ReplyInfo.of(String body) {
     String? finish;
-    var reasoning = 0;
+    final reasoning = StringBuffer();
+    // reasoning_details text, kept apart: OpenRouter sends the same text
+    // in `reasoning` too, so it is used only when that is empty (#694).
+    final details = StringBuffer();
     int? completion, reasoningTokens;
     for (final line in const LineSplitter().convert(body)) {
       if (!line.startsWith('data:')) continue;
@@ -217,7 +255,15 @@ class _ReplyInfo {
           final delta = choice['delta'];
           if (delta is Map) {
             for (final key in const ['reasoning', 'reasoning_content']) {
-              if (delta[key] case final String text) reasoning += text.length;
+              if (delta[key] case final String text) reasoning.write(text);
+            }
+            if (delta['reasoning_details'] case final List parts) {
+              for (final part in parts) {
+                if (part is! Map) continue;
+                for (final key in const ['text', 'summary']) {
+                  if (part[key] case final String text) details.write(text);
+                }
+              }
             }
           }
         }
@@ -237,13 +283,17 @@ class _ReplyInfo {
     }
     return _ReplyInfo(
         finish: finish,
-        reasoningChars: reasoning,
+        reasoning: reasoning.isNotEmpty ? '$reasoning' : '$details',
         completionTokens: completion,
         reasoningTokens: reasoningTokens);
   }
 
   final String? finish;
-  final int reasoningChars;
+
+  /// The reasoning text the provider streamed (#694): OpenRouter's
+  /// `reasoning` (or `reasoning_details` text) or `reasoning_content`.
+  final String reasoning;
+  int get reasoningChars => reasoning.length;
   final int? completionTokens;
   final int? reasoningTokens;
 }
@@ -282,6 +332,12 @@ String _cachedText(Object? message) {
   }
   return _text(message);
 }
+
+/// Whether [messages] are the follow-up for a reply with no JSON object
+/// (#694).
+bool _isRecovery(List<Object?> messages) =>
+    messages.isNotEmpty &&
+    _text(messages.last) == DirectTurnProvider.recoverUpdatesRequest;
 
 /// Whether [messages] are a story turn's: the last holds the player's
 /// action, after the context and history.
@@ -584,6 +640,21 @@ const _ordinaryActions = [
   return at < 0 ? (reply.length, 0) : (at, reply.length - at);
 }
 
+/// What a story reply carried (#694).
+enum _Shape { proposals, emptyProposals, noObject, unreadable }
+
+/// [reply] as the app reads it ([readTurnReply]).
+_Shape _shapeOf(String reply) {
+  final read = readTurnReply(reply);
+  if (read.problem != null) return _Shape.unreadable;
+  if (read.format == TurnReplyFormat.plain) return _Shape.noObject;
+  return read.proposals.isEmpty ? _Shape.emptyProposals : _Shape.proposals;
+}
+
+/// Whether [reasoning] holds a turn reply's object (#694).
+bool _objectIn(String reasoning) =>
+    reasoning.contains('"proposals"') || reasoning.contains('"narration"');
+
 /// The scenario IDs, in play order, and the requests each makes.
 const _scenarios = {
   'a1': 2,
@@ -639,7 +710,11 @@ void main() {
     }
 
     final started = DateTime.now();
-    final recorder = _Recorder(http.Client());
+    final reasoningField = env['AZERPG_PLAYTEST_REASONING_FIELD']?.trim();
+    final recorder = _Recorder(http.Client(),
+        reasoningField: reasoningField == null || reasoningField.isEmpty
+            ? null
+            : reasoningField);
     final keyStore = InMemorySecureKeyStore();
     await keyStore.writeProviderKey(InferenceProvider.openRouter.id, key);
     final provider = baseUrl.isEmpty
@@ -1299,6 +1374,7 @@ void main() {
     final requests = recorder.requests.length;
     final decisions = recorder.requests.where(_isDecision).length;
     final turnRequests = recorder.requests.where(_isTurn).length;
+    final followUps = recorder.requests.where(_isRecovery).length;
     final report = StringBuffer()
       ..writeln('# Features playtest: $model')
       ..writeln()
@@ -1318,7 +1394,8 @@ void main() {
       ..writeln('| Temperature | $defaultTemperature (check decisions 0) |')
       ..writeln('| Max output | $defaultMaxOutputTokens |')
       ..writeln('| Requests | $requests: $decisions check decisions, '
-          '$turnRequests story turns, ${requests - decisions - turnRequests} '
+          '$turnRequests story turns, $followUps follow-ups for missing '
+          'updates (#694), ${requests - decisions - turnRequests - followUps} '
           'other (the model outline)'
           '${retried > 0 ? ' ($retried turns failed and were played again)' : ''} |')
       ..writeln('| Tokens | $promptTokens prompt, $completionTokens completion '
@@ -1356,6 +1433,24 @@ void main() {
               if (turn.requests.contains(index)) turn.id,
         ].firstOrNull ??
         'request ${index + 1}';
+
+    /// The follow-up request sent after story request [i] (#694), or null.
+    int? followUpOf(int i) => i + 1 < recorder.requests.length &&
+            _isRecovery(recorder.requests[i + 1])
+        ? i + 1
+        : null;
+
+    /// Whether story request [i]'s follow-up read at least one proposal.
+    bool recoveredSome(int i) {
+      final f = followUpOf(i);
+      if (f == null) return false;
+      final read = readRecoveredUpdates(recorder.replies[f], 'shown');
+      return read != null && read.proposals.isNotEmpty;
+    }
+
+    bool reasoned(int i) =>
+        recorder.infos[i].reasoningChars > 0 ||
+        (recorder.infos[i].reasoningTokens ?? 0) > 0;
     final tokens = [
       for (final i in story)
         if (recorder.infos[i].completionTokens case final t?) t,
@@ -1372,7 +1467,107 @@ void main() {
       ..writeln('| Completion tokens: median, largest | '
           '${tokens.isEmpty ? '-' : '${tokens[tokens.length ~/ 2]}, ${tokens.last}'} |')
       ..writeln('| Replies with reasoning | '
-          '${story.where((i) => recorder.infos[i].reasoningChars > 0 || (recorder.infos[i].reasoningTokens ?? 0) > 0).length} |');
+          '${story.where(reasoned).length} |');
+    // Whether each story reply carried its JSON object (#694), counted
+    // apart for replies that reasoned and replies that did not.
+    final shapes = {for (final i in story) i: _shapeOf(recorder.replies[i])};
+    final noticed = {
+      for (final scenario in results)
+        for (final turn in scenario.turns)
+          if (storyReplyOf(turn) case final i?)
+            i: turn.outcomes.any((line) => line.contains('story updates')),
+    };
+    String count(bool Function(int) where) {
+      final all = story.where(where).toList();
+      final withReasoning = all.where(reasoned).length;
+      return '${all.length} ($withReasoning reasoned, '
+          '${all.length - withReasoning} did not)';
+    }
+
+    final inReasoning = story.where((i) =>
+        shapes[i] == _Shape.noObject && _objectIn(recorder.infos[i].reasoning));
+    report
+      ..writeln()
+      ..writeln('## Story replies and their JSON object (#694)')
+      ..writeln()
+      ..writeln('| Measure | Value |')
+      ..writeln('|---|---|')
+      ..writeln('| Reasoning field sent on story turns | '
+          '${_cell(reasoningField == null ? 'as the app sends it' : 'overridden: $reasoningField')}'
+          '${story.isEmpty ? '' : ' (first: `${jsonEncode(recorder.sentReasoning[story.first])}`)'} |')
+      ..writeln('| Replies with proposals | '
+          '${count((i) => shapes[i] == _Shape.proposals)} |')
+      ..writeln('| Object with an empty proposals list | '
+          '${count((i) => shapes[i] == _Shape.emptyProposals)} |')
+      ..writeln('| No object at all (plain prose) | '
+          '${count((i) => shapes[i] == _Shape.noObject)} |')
+      ..writeln('| No object, but the object is in the reasoning text | '
+          '${inReasoning.length} |')
+      ..writeln('| No object: a follow-up was sent | '
+          '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) != null).length} |')
+      ..writeln('| No object: updates recovered (no notice) | '
+          '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) != null && !noticed[i]!).length} |')
+      ..writeln('| No object: recovered with at least one proposal | '
+          '${story.where((i) => shapes[i] == _Shape.noObject && !noticed[i]! && recoveredSome(i)).length} |')
+      ..writeln('| No object, and the player was told | '
+          '${story.where((i) => shapes[i] == _Shape.noObject && noticed[i]!).length} |')
+      ..writeln('| No object, silently (no follow-up, no notice) | '
+          '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) == null && !noticed[i]!).length} |')
+      ..writeln('| Unreadable object | '
+          '${count((i) => shapes[i] == _Shape.unreadable)} |');
+    // The raw reasoning and reply of every story reply without proposals,
+    // so the cause can be read (#694). Replies hold no secrets.
+    final missing = [
+      for (final i in story)
+        if (shapes[i] != _Shape.proposals) i,
+    ];
+    if (missing.isNotEmpty) {
+      final raw = StringBuffer()
+        ..writeln('# Raw story replies without proposals: $model')
+        ..writeln()
+        ..writeln('From `${file.uri.pathSegments.last}`: the reasoning text '
+            'and reply of each story reply with no object, an empty '
+            'proposals list or an unreadable object (#694).');
+      for (final i in missing) {
+        final info = recorder.infos[i];
+        raw
+          ..writeln()
+          ..writeln('## ${turnOfRequest(i)}: ${shapes[i]!.name}')
+          ..writeln()
+          ..writeln('- Reasoning field sent: '
+              '`${jsonEncode(recorder.sentReasoning[i])}`')
+          ..writeln('- ${replyStats(i)}')
+          ..writeln('- Notice shown: ${noticed[i]! ? 'yes' : 'no'}')
+          ..writeln()
+          ..writeln('Reasoning (${info.reasoning.length} characters):')
+          ..writeln()
+          ..writeln('```text')
+          ..writeln(info.reasoning.trim().isEmpty
+              ? '(none streamed)'
+              : info.reasoning.trim())
+          ..writeln('```')
+          ..writeln()
+          ..writeln('Reply:')
+          ..writeln()
+          ..writeln('```text')
+          ..writeln(recorder.replies[i].trim())
+          ..writeln('```');
+        if (followUpOf(i) case final f?) {
+          raw
+            ..writeln()
+            ..writeln(
+                'Follow-up reply (${recorder.infos[f].reasoningTokens ?? 0} '
+                'reasoning tokens):')
+            ..writeln()
+            ..writeln('```text')
+            ..writeln(recorder.replies[f].trim())
+            ..writeln('```');
+        }
+      }
+      final rawFile = File(file.path.replaceFirst(RegExp(r'\.md$'), '-raw.md'));
+      await rawFile.writeAsString(redact(raw.toString()));
+      print('Raw replies: ${rawFile.absolute.path}');
+    }
     report
       ..writeln()
       ..writeln('"pass" and "FAIL" score the prompt text, check lines, status '

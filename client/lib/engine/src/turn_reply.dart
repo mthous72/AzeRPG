@@ -9,7 +9,8 @@
 ///   object is read;
 /// - turn-reply JSON on a line of its own after longer text is never
 ///   shown: the text is the narration, and the object's proposals are
-///   applied when it reads as a turn reply (#653);
+///   applied when it reads as a turn reply (#653), as are those of a bare
+///   proposals list (#694);
 /// - text after the object is ignored;
 /// - a single proposal object, a `null` proposals value and a `"Proposals"`
 ///   key are read;
@@ -262,6 +263,30 @@ TurnReply readTurnReply(String raw) {
   return _read(decoded, TurnReplyFormat.afterText, repairs);
 }
 
+/// The state updates a follow-up request recovered for a reply that came
+/// with no JSON object (#694), read as a whole reply's are.
+///
+/// [reply] is the follow-up's text: an object with `"proposals"`, maybe
+/// in a fence or with text around it. [narration] is the narration the
+/// player was shown, and is the result's narration whatever [reply] holds:
+/// the follow-up never changes the story. Null when [reply] holds no
+/// object, the object has no proposals key, or its proposals cannot be
+/// read.
+TurnReply? readRecoveredUpdates(String reply, String narration) {
+  final Map<String, dynamic> object;
+  try {
+    object = readReplyObject(reply);
+  } on FormatException {
+    return null;
+  }
+  if (!object.keys.any((key) => key.toLowerCase() == 'proposals')) {
+    return null;
+  }
+  final read = _read({...object, 'narration': narration},
+      TurnReplyFormat.structured, <String>{});
+  return read.problem == null ? read : null;
+}
+
 /// A reply with no object at its start or in its lead-in: plain, or text
 /// with turn-reply JSON on a later line (#653).
 ///
@@ -278,7 +303,9 @@ TurnReply _plainReply(String raw) {
     return _failed(
         TurnReplyFormat.textThenObject, TurnReplyProblem.noNarration);
   }
-  final objectEnd = balancedObjectEnd(raw, object);
+  final list = raw.codeUnitAt(object) == _bracket;
+  final objectEnd =
+      list ? _balancedEnd(raw, object) : balancedObjectEnd(raw, object);
   Object? decoded;
   if (objectEnd != null) {
     try {
@@ -286,6 +313,10 @@ TurnReply _plainReply(String raw) {
     } on FormatException {
       decoded = null;
     }
+  }
+  // A bare proposals list is read as the object's proposals (#694).
+  if (list && decoded is List) {
+    decoded = <String, dynamic>{'narration': narration, 'proposals': decoded};
   }
   final read = decoded == null
       ? null
@@ -314,24 +345,36 @@ TurnReply _plainReply(String raw) {
 }
 
 /// What a line may start with to open turn-reply JSON (#653): after `{`,
-/// these pieces in turn, with JSON white space before each.
-const _lateOpeners = [
+/// these pieces in turn, with JSON white space before each. A proposal of
+/// any known type counts (#694: a reasoning model wrote a
+/// `continuity_warning` on its own line after the prose).
+final _lateOpeners = [
   ['"narration"', ':'],
   ['"proposals"', ':'],
   ['"Proposals"', ':'],
-  ['"type"', ':', '"npc_state"'],
+  for (final type in knownTurnProposalTypes) ['"type"', ':', '"$type"'],
 ];
+
+/// What a line may start with, after `[`, to open a bare proposals list
+/// (#694): a known proposal, as in [_lateOpeners].
+final _lateListOpeners = [
+  for (final type in knownTurnProposalTypes) ['{', '"type"', ':', '"$type"'],
+];
+
+const _bracket = 0x5b;
 
 /// Where a plain reply's narration ends, and where turn-reply JSON after it
 /// starts (#653).
 ///
 /// The JSON counts only at the start of a line, maybe after spaces, or
 /// after a code fence line and blank lines: a `{` whose first key is
-/// `"narration"` or `"proposals"`, or a proposal starting
-/// `"type": "npc_state"` (see [_lateOpeners]). A brace inside the prose, or
-/// a line that starts with one that opens anything else, is never cut.
+/// `"narration"` or `"proposals"`, or a proposal of a known type starting
+/// `"type"` (see [_lateOpeners]), or a `[` that opens a list of such
+/// proposals (#694). A brace inside the prose, or a line that starts with
+/// one that opens anything else, is never cut.
 ///
-/// [object] is the index of that `{`, or null when there is none (yet).
+/// [object] is the index of that `{` or `[`, or null when there is none
+/// (yet).
 /// [end] is where the narration ends: before the JSON's line, less the
 /// white space before it, or all of [text] when there is none and
 /// [complete] is true. When [complete] is false [end] is how much can be
@@ -382,7 +425,7 @@ int? _lineOpensReply(String text, int line, {required bool complete}) {
   }
   if (i >= text.length) return undecided();
   final first = text.codeUnitAt(i);
-  if (first == _brace) return opensAt(i);
+  if (first == _brace || first == _bracket) return opensAt(i);
   if (first != _backtick) return -1;
   // A code fence line, then maybe blank lines, then the JSON.
   for (var k = 1; k < 3; k++) {
@@ -403,7 +446,7 @@ int? _lineOpensReply(String text, int line, {required bool complete}) {
     if (unit == _newline) {
       lineEnd = j;
     } else {
-      return unit == _brace ? opensAt(j) : -1;
+      return unit == _brace || unit == _bracket ? opensAt(j) : -1;
     }
   }
 }
@@ -414,7 +457,9 @@ bool _isLineSpace(int unit) => unit == 0x20 || unit == 0x09;
 /// when [text] ends before it is known.
 bool? _opensReply(String text, int start) {
   bool? result = false;
-  for (final pieces in _lateOpeners) {
+  final openers =
+      text.codeUnitAt(start) == _bracket ? _lateListOpeners : _lateOpeners;
+  for (final pieces in openers) {
     switch (_piecesFollow(text, start + 1, pieces)) {
       case true:
         return true;
@@ -441,6 +486,35 @@ bool? _piecesFollow(String text, int from, List<String> pieces) {
     }
   }
   return true;
+}
+
+/// The index just after the `]` or `}` that closes the `[` or `{` at
+/// [start], skipping brackets inside JSON strings. Null when it is never
+/// closed.
+int? _balancedEnd(String text, int start) {
+  var depth = 0;
+  var inString = false;
+  var escaped = false;
+  for (var i = start; i < text.length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (unit == 0x5c) {
+        escaped = true;
+      } else if (unit == 0x22) {
+        inString = false;
+      }
+    } else if (unit == 0x22) {
+      inString = true;
+    } else if (unit == _brace || unit == _bracket) {
+      depth++;
+    } else if (unit == 0x7d || unit == 0x5d) {
+      depth--;
+      if (depth == 0) return i + 1;
+    }
+  }
+  return null;
 }
 
 TurnReply _failed(String format, String problem) =>
