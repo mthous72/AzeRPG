@@ -1,11 +1,17 @@
 # Security
 
-Do not commit API keys, tokens, production data, private character cards, or user-uploaded files.
+Do not commit API keys, tokens, production data, private character cards, or user-uploaded files. Never put a player's key in build configuration.
 
-Users supply their own OpenRouter keys. Keys must remain on the user's device, stored with platform secure storage, and used only in memory for direct OpenRouter requests. Keys must never be sent anywhere but OpenRouter, stored in the campaign database, included in campaign exports, logs, crash reports, analytics, or screenshots.
+Players bring their own keys ([ADR-007](docs/decisions/ADR-007-user-owned-openrouter-keys.md), [ADR-014](docs/decisions/ADR-014-multiple-inference-providers.md), [ADR-015](docs/decisions/ADR-015-built-in-paid-providers.md)). A player can save one key for each provider: OpenRouter, the free providers from the catalog, Anthropic, OpenAI and xAI, and custom OpenAI-compatible servers (a custom server may have no key). Each key must:
 
-Use Android Keystore-backed storage on Android, Keychain on iOS, and native credential vaults where available on desktop. Browser storage is lower security and must be disclosed clearly.
+- stay on the player's device, in the platform's encrypted secure storage, one entry per provider;
+- be read only when a request is sent, and sent only to its own provider. There is no AzeRPG server to receive it;
+- never go into the campaign database, campaign exports, backups, logs, crash reports, analytics or screenshots.
 
-Provide explicit test-connection, replace-key, and delete-key actions. Redact authorization headers and key-shaped values. Report suspected vulnerabilities privately to the repository owner rather than opening a public issue.
+A custom server reached over plain http on another machine is allowed, with a warning that the key and the story then travel unencrypted.
+
+The **Providers** page has save, replace, test and remove actions for each key. Redact authorization headers and key-shaped values in anything logged or reported.
+
+Report suspected vulnerabilities privately to the repository owner rather than opening a public issue.
 
 Security-sensitive changes require tests covering key storage boundaries, request routing, input validation, secret redaction, and data isolation.

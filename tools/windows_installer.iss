@@ -7,7 +7,8 @@
 ; It installs for the current user, with no admin rights, into
 ; %LOCALAPPDATA%\Programs\AzeRPG. A newer version installs over an older one.
 ; Uninstalling removes the program but never the player's data, which the app
-; keeps in %APPDATA%\com.example\azerpg_client.
+; keeps in %APPDATA%\io.github.mthous72\AzeRPG (%APPDATA%\<CompanyName>\<ProductName>,
+; set by client\tool\configure_windows_runner.ps1; #369).
 
 #ifndef SourceDir
   #error Pass /DSourceDir=<the Windows release folder>
