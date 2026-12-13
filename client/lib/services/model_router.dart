@@ -524,8 +524,9 @@ class ModelRouter implements TaskModels {
       }
       return ModelContext(name: modelId);
     }
-    if (CustomProvider.isCustomId(providerId))
+    if (CustomProvider.isCustomId(providerId)) {
       return ModelContext(name: modelId);
+    }
     try {
       for (final model in (await _loadCatalog()).provider(providerId)?.models ??
           const <CatalogModel>[]) {
