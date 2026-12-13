@@ -142,6 +142,54 @@ void main() {
       expect(named.json['primary_npc_id'], npcId);
     });
 
+    test('a number must be finite, with or without a range (#605)', () {
+      List<String> issues(FieldType type, Object? value) {
+        final found = <ValidationIssue>[];
+        final result = type.check(value, const ['x'], found, TestEnv());
+        expect(result, isNull, reason: '$value');
+        return [for (final issue in found) '$issue'];
+      }
+
+      const finite = 'x: Input should be a finite number (finite_number)';
+      for (final type in const [FloatType(ge: -1, le: 1), FloatType()]) {
+        for (final value in [
+          'nan',
+          '-NaN',
+          'inf',
+          '-Infinity',
+          '1e400',
+          double.nan,
+          double.infinity,
+          double.negativeInfinity,
+        ]) {
+          expect(issues(type, value), [finite],
+              reason: '${type.describe()} $value');
+        }
+      }
+      // Finite numbers are read as before.
+      final found = <ValidationIssue>[];
+      expect(const FloatType().check('1e3', const ['x'], found, TestEnv()),
+          1000.0);
+      expect(found, isEmpty);
+    });
+
+    test('an NPC state holding NaN or infinity cannot be read (#605)', () {
+      for (final value in ['nan', 'inf', double.nan, double.infinity]) {
+        expect(
+            () => NpcState.validate({
+                  'character_id': npcId,
+                  'emotions': {'fear': value},
+                }, TestEnv()),
+            throwsA(isA<ValidationError>().having(
+                (error) => [for (final issue in error.issues) '$issue'],
+                'issues', [
+              'emotions.fear: Input should be a finite number '
+                  '(finite_number)'
+            ])),
+            reason: '$value');
+      }
+    });
+
     test('copyWith does not validate, as model_copy does not', () {
       final beat = Beat.validate({'title': 'T', 'objective': 'O'}, TestEnv());
       expect(beat.copyWith({'status': 'nonsense'}).status, 'nonsense');

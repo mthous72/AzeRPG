@@ -123,17 +123,11 @@ class MapPosition extends EngineModel {
           [EngineEnv env = const EngineEnv()]) =>
       MapPosition.raw(schema.validate(input, env));
 
-  static final schema = Schema(
-    'MapPosition',
-    [
-      Field('x', _coordinate),
-      Field('y', _coordinate),
-    ],
-    after: (value) =>
-        (value['x'] as double).isFinite && (value['y'] as double).isFinite
-            ? null
-            : 'a position must be finite',
-  );
+  // FloatType refuses NaN and infinity (#605), so a position is finite.
+  static final schema = Schema('MapPosition', [
+    Field('x', _coordinate),
+    Field('y', _coordinate),
+  ]);
 
   double get x => (json['x'] as num).toDouble();
   double get y => (json['y'] as num).toDouble();
