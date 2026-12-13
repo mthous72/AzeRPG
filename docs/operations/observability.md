@@ -226,6 +226,17 @@ A less exact model's reply is read where that is safe, and each repair is record
 | `placeholder_notes_cleared` | Director notes such as "None" or "n/a" were taken as no notes. |
 | `outcomes_repaired` | `possible_outcomes` was not a list of objects: text items became labels, one object became a list, anything else was dropped. |
 
+## `snapshot_rows_skipped`
+
+A `warning`, one per table, when a restore finds rows of another campaign in the snapshot it restores and skips them (#556). An import refuses such a snapshot, so this means a damaged database. It is not kept on the Turn events screen.
+
+| Field | Meaning |
+|---|---|
+| `table` | The engine table the rows were for, such as `campaign_facts`. |
+| `count` | How many rows of that table were skipped. |
+
+It never carries the rows, their IDs or either campaign's ID.
+
 ## Categories
 
 These names are stable: tests and reports may depend on them.

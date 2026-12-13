@@ -494,8 +494,10 @@ class CampaignPorter {
       }
       Map<String, dynamic> renamed(Map<String, dynamic> row) =>
           ids.isEmpty ? row : _withIds(row, ids) as Map<String, dynamic>;
+      // A merge keeps the device's snapshots of the turns it has, and of
+      // before its first turn (sequence 0, #556).
       for (final snapshot in source.snapshots) {
-        if ((snapshot['sequence'] as int) <= firstTurn) continue;
+        if (merge && (snapshot['sequence'] as int) <= firstTurn) continue;
         final id = rowId(localSnapshots, snapshot['id']);
         rows.add((
           table: 'snapshots',

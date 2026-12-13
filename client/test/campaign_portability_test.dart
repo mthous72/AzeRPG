@@ -5,6 +5,7 @@ import 'package:azerpg_client/engine/engine.dart' as engine;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
+import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/local_database_io.dart' as native;
@@ -1558,6 +1559,227 @@ void main() {
     });
   });
 
+  group('snapshot state (#556)', () {
+    setUp(() => seedEngineState(phone, 'c1'));
+
+    /// The exported content and its campaign's snapshot of turn 2, the one
+    /// that keeps engine state.
+    Future<(Map<String, dynamic>, Map<String, dynamic>)> exported() async {
+      final content = contentOf(await exportPhone());
+      final campaign = (content['campaigns'] as List).single as Map;
+      final snapshot = (campaign['snapshots'] as List)
+          .cast<Map<String, dynamic>>()
+          .singleWhere((s) => s['sequence'] == 2);
+      return (content, snapshot);
+    }
+
+    Future<void> expectRefused(
+        Map<String, dynamic> content, String message) async {
+      await expectLater(
+          () => importTo(desktop, fileWith(content, version: 9)),
+          throwsA(isA<BundleException>()
+              .having((e) => e.message, 'message', contains(message))));
+      expect(desktop.tables, isEmpty, reason: 'nothing was written');
+    }
+
+    test('a fact row of another campaign is refused', () async {
+      final (content, snapshot) = await exported();
+      final facts = snapshot['state']['campaign_facts'] as List;
+      facts.add({
+        ...facts.first as Map,
+        'id': 'c2:${_uuid(901)}',
+        'campaign_id': 'c2',
+      });
+
+      await expectRefused(
+          content,
+          '"Marsh Lights": its snapshot of turn 2 is damaged: '
+          'it has campaign facts that do not belong to it.');
+    });
+
+    test('a row the engine cannot read is refused', () async {
+      final (content, snapshot) = await exported();
+      snapshot['state']['npc_states'][0]['state']['goals'] = 'none';
+
+      await expectRefused(
+          content,
+          '"Marsh Lights": its snapshot of turn 2 is damaged: '
+          'it has NPC states that cannot be read.');
+    });
+
+    test('an outline of another campaign is refused', () async {
+      final (content, snapshot) = await exported();
+      snapshot['state']['outline']['campaign_id'] = 'c2';
+
+      await expectRefused(content, 'its snapshot of turn 2 is damaged');
+    });
+
+    test('rows that are not a list are refused', () async {
+      final (content, snapshot) = await exported();
+      snapshot['state']['locations'] = 'none';
+
+      await expectRefused(
+          content,
+          'its snapshot of turn 2 is damaged: '
+          'its places are not readable.');
+    });
+
+    test('a state that is not an object is refused', () async {
+      final (content, snapshot) = await exported();
+      snapshot['state'] = 5;
+
+      await expectRefused(
+          content, '"Marsh Lights": its snapshot of turn 2 cannot be read.');
+    });
+
+    test('two snapshots of one turn are refused', () async {
+      final (content, snapshot) = await exported();
+      final campaign = (content['campaigns'] as List).single as Map;
+      (campaign['snapshots'] as List)
+          .add({...snapshot, 'id': 'snapshot-c1-t2-again'});
+
+      await expectRefused(
+          content, '"Marsh Lights": has more than one snapshot of turn 2.');
+    });
+
+    test('a snapshot from before the first turn imports and restores',
+        () async {
+      final (content, snapshot) = await exported();
+      final campaign = (content['campaigns'] as List).single as Map;
+      // The state from before turn 1 (#546): the outline and the NPC, no
+      // facts yet.
+      (campaign['snapshots'] as List).insert(0, {
+        'id': 'snapshot-c1-start',
+        'campaign_id': 'c1',
+        'sequence': 0,
+        'created_at': snapshotTime(0),
+        'state': {...snapshot['state'] as Map, 'campaign_facts': <Object>[]},
+      });
+
+      await importTo(desktop, fileWith(content, version: 9));
+
+      expect(desktop.tables['snapshots'], contains('snapshot-c1-start'));
+      await desktop.restoreCampaignTo('c1', 0);
+      expect(await desktop.listCampaignItems('turns', 'c1'), isEmpty);
+      final state =
+          await engineStateOf(desktop, 'c1', pc: 'c1-pc', npc: 'c1-npc');
+      expect(state['npc']['goals'], ['Guard the marsh']);
+      expect(state['facts'], isEmpty);
+    });
+
+    test('a damaged snapshot from before the first turn is named as such',
+        () async {
+      final (content, snapshot) = await exported();
+      final campaign = (content['campaigns'] as List).single as Map;
+      final state = jsonDecode(jsonEncode(snapshot['state'])) as Map;
+      state['mechanical_states'][0]['campaign_id'] = 'c2';
+      (campaign['snapshots'] as List).insert(0, {
+        'id': 'snapshot-c1-start',
+        'campaign_id': 'c1',
+        'sequence': 0,
+        'created_at': snapshotTime(0),
+        'state': state,
+      });
+
+      await expectRefused(
+          content,
+          'its snapshot from before the first turn is damaged: '
+          'it has mechanical states that do not belong to it.');
+    });
+
+    test('a negative sequence is refused', () async {
+      final (content, snapshot) = await exported();
+      snapshot['sequence'] = -1;
+
+      await expectRefused(content, 'a snapshot of a turn it does not have');
+    });
+
+    test('a restore skips rows of another campaign planted in its snapshot',
+        () async {
+      await seedCampaign(desktop, 'c1');
+      await seedEngineState(desktop, 'c1');
+      await seedCampaign(desktop, 'c2');
+      await seedEngineState(desktop, 'c2');
+      Map<String, Object?> rowsOf(String campaignId) => {
+            for (final table in EngineTables.all)
+              table: {
+                for (final MapEntry(:key, :value)
+                    in (desktop.tables[table] ?? const {}).entries)
+                  if (value['campaign_id'] == campaignId) key: value,
+              },
+          };
+      final otherBefore = jsonEncode(rowsOf('c2'));
+      // A damaged database: c1's snapshot holds c2's rows, changed.
+      final snapshot = desktop.tables['snapshots']!['snapshot-c1-t2']!;
+      final state = snapshot['state'] as Map<String, dynamic>;
+      final fact = jsonDecode(jsonEncode(
+              desktop.tables[EngineTables.campaignFacts]!['c2:${_uuid(901)}']))
+          as Map<String, dynamic>;
+      fact['record']['content'] = 'Planted.';
+      (state['campaign_facts'] as List).add(fact);
+      final npc = jsonDecode(
+              jsonEncode(desktop.tables[EngineTables.npcStates]!['c2:c2-npc']))
+          as Map;
+      npc['state']['goals'] = ['Planted.'];
+      (state['npc_states'] as List).add(npc);
+      await desktop.put('snapshots', 'snapshot-c1-t2', snapshot);
+
+      await desktop.restoreCampaignTo('c1', 2);
+
+      expect(jsonEncode(rowsOf('c2')), otherBefore);
+      expect(jsonEncode(desktop.tables[EngineTables.campaignFacts]),
+          isNot(contains('Planted.')));
+      expect(jsonEncode(desktop.tables[EngineTables.npcStates]),
+          isNot(contains('Planted.')));
+      final restored =
+          await engineStateOf(desktop, 'c1', pc: 'c1-pc', npc: 'c1-npc');
+      expect(restored['facts'], hasLength(2));
+      expect(restored['npc']['goals'], ['Guard the marsh']);
+    });
+
+    test('a skipped row is logged by its table only', () {
+      final records = <DiagnosticRecord>[];
+      final own = {
+        'id': 'c1:${_uuid(1)}',
+        'campaign_id': 'c1',
+        'record': 'Kept.',
+      };
+      final restored = SnapshotState.restoring({
+        'state': {
+          'outline': {'id': 'c2:1', 'campaign_id': 'c2', 'version': 1},
+          'campaign_facts': [
+            own,
+            {'id': 'c2:${_uuid(1)}', 'campaign_id': 'c2', 'record': 'Secret.'},
+            {'id': 'c3:${_uuid(1)}', 'campaign_id': 'c3', 'record': 'Secret.'},
+          ],
+        },
+      }, 'c1', logger: DiagnosticLogger(sink: records.add));
+
+      expect(restored.campaignFacts, [own]);
+      expect(restored.outline, isNull);
+      expect(
+          [for (final r in records) r.fields],
+          unorderedEquals([
+            {
+              'level': 'warning',
+              'logger': 'azerpg.client',
+              'event': SnapshotState.snapshotRowsSkippedEvent,
+              'table': EngineTables.campaignFacts,
+              'count': 2,
+            },
+            {
+              'level': 'warning',
+              'logger': 'azerpg.client',
+              'event': SnapshotState.snapshotRowsSkippedEvent,
+              'table': EngineTables.outlines,
+              'count': 1,
+            },
+          ]));
+      expect([for (final r in records) r.toJson()].join(),
+          allOf(isNot(contains('Secret')), isNot(contains('c2'))));
+    });
+  });
+
   group('local database', () {
     TestWidgetsFlutterBinding.ensureInitialized();
     useIsolatedAppStorage(perTest: true, prefix: 'azerpg-portable');
@@ -1635,6 +1857,29 @@ void main() {
       expect((await copied())['journal'], hasLength(1));
       expect(await engineStateOf(database, 'c1', pc: 'c1-pc', npc: 'c1-npc'),
           original);
+    });
+
+    test(
+        'a restore skips a row of another campaign planted in its snapshot '
+        '(#556)', () async {
+      final database = await LocalDatabase.open();
+      await seedCampaign(database, 'c1');
+      await seedEngineState(database, 'c1');
+      await seedCampaign(database, 'c2');
+      await seedEngineState(database, 'c2');
+      final factId = 'c2:${_uuid(901)}';
+      final otherFact = await database.get(EngineTables.campaignFacts, factId);
+      final snapshot = (await database.get('snapshots', 'snapshot-c1-t2'))!;
+      final planted = jsonDecode(jsonEncode(otherFact)) as Map;
+      planted['record']['content'] = 'Planted.';
+      (snapshot['state']['campaign_facts'] as List).add(planted);
+      await database.put('snapshots', 'snapshot-c1-t2', snapshot);
+
+      await database.restoreCampaignTo('c1', 2);
+
+      expect(await database.get(EngineTables.campaignFacts, factId), otherFact);
+      expect(await database.listCampaignItems(EngineTables.campaignFacts, 'c1'),
+          hasLength(2));
     });
   });
 }

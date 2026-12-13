@@ -286,8 +286,13 @@ class BundledEngineState {
   /// Reads and checks a campaign's `engine_state`. Every row must belong
   /// to campaign [id] and hold a model the engine can read, so that a file
   /// which imports is a file which plays.
+  ///
+  /// A snapshot's `state` is checked with the same reader (#556; see
+  /// [_checkSnapshotState]). It keeps only the places from play, which may
+  /// sit in places it does not keep, so [placesFit] is false for it.
   static BundledEngineState _read(Object? raw, String id,
-      List<Map<String, dynamic>> turns, void Function(String) problem) {
+      List<Map<String, dynamic>> turns, void Function(String) problem,
+      {bool placesFit = true}) {
     if (raw == null) return const BundledEngineState();
     final turnIds = {for (final turn in turns) turn['id']};
     if (raw is! Map<String, dynamic>) {
@@ -383,7 +388,7 @@ class BundledEngineState {
     ];
     if (places.length != locations.length) {
       problem('has places that cannot be read.');
-    } else if (engine.locationProblems(places).isNotEmpty) {
+    } else if (placesFit && engine.locationProblems(places).isNotEmpty) {
       problem('has places that do not fit together.');
     }
     // The story summary covers the turns up to one the file has.
@@ -414,6 +419,45 @@ class BundledEngineState {
       locations: locations,
       storySummaries: storySummaries,
     );
+  }
+
+  /// Checks the `state` of [snapshot], a snapshot of campaign [id], with
+  /// [_read] (#556): a restore writes its rows into play, so each must
+  /// belong to the campaign and be readable. A snapshot with no state, as
+  /// one taken before database schema v4 has, holds none.
+  static void _checkSnapshotState(Map<String, dynamic> snapshot, String id,
+      List<Map<String, dynamic>> turns, void Function(String) problem) {
+    final state = snapshot['state'];
+    if (state == null) return;
+    final sequence = snapshot['sequence'];
+    final label = sequence == 0
+        ? 'its snapshot from before the first turn'
+        : 'its snapshot of turn $sequence';
+    if (state is! Map<String, dynamic>) {
+      problem('$label cannot be read.');
+      return;
+    }
+    // The snapshot's outline rows, as SnapshotState.outlines lists them.
+    final outlines = [
+      for (final key in const ['approved_outline', 'outline'])
+        if (state[key] case final row?) row,
+    ];
+    _read(
+        {
+          'outlines': outlines,
+          for (final key in const [
+            'npc_states',
+            'mechanical_states',
+            'campaign_facts',
+            'locations',
+          ])
+            key: state[key],
+        },
+        id,
+        turns,
+        (text) => problem(
+            '$label is damaged: ${text.startsWith('its ') ? text : 'it $text'}'),
+        placesFit: false);
   }
 
   /// Whether [row] is a campaign fact the engine reads, stored under its
@@ -597,17 +641,25 @@ class BundledCampaign {
       }
     }
     // An export carries only a campaign's latest snapshots (#552), so they
-    // may start at any turn, and restore offers only those.
+    // may start at any turn, and restore offers only those. Sequence 0 is
+    // the state from before the first turn (#546). A restore takes one
+    // snapshot per sequence and writes its state into play, so sequences
+    // are unique and each state is checked as the engine state is (#556).
     final snapshots = _maps(raw['snapshots'], 'snapshots', problem);
+    final sequences = <int>{};
     for (final snapshot in snapshots) {
       final sequence = snapshot['sequence'];
       if (snapshot['id'] is! String || snapshot['campaign_id'] != id) {
         problem('has a snapshot that does not belong to it.');
-      } else if (sequence is! int || sequence < 1 || sequence > turns.length) {
+      } else if (sequence is! int || sequence < 0 || sequence > turns.length) {
         problem('has a snapshot of a turn it does not have.');
+      } else if (!sequences.add(sequence)) {
+        problem('has more than one snapshot of turn $sequence.');
       } else if (snapshot['created_at'] is! String ||
           DateTime.tryParse(snapshot['created_at'] as String) == null) {
         problem('has a snapshot with no time.');
+      } else {
+        BundledEngineState._checkSnapshotState(snapshot, id, turns, problem);
       }
     }
     final recap = raw['recap'];

@@ -600,12 +600,15 @@ class LocalDatabase implements LocalDatabaseApi {
           where: "campaign_id = ? AND json_extract(payload, '\$.sequence') = ?",
           whereArgs: [campaignId, sequence],
           limit: 1);
-      final state = SnapshotState.of(kept.isEmpty
-          ? sequence == 0
-              ? await _startState(txn, campaignId)
-              : null
-          : jsonDecode(kept.single['payload']! as String)
-              as Map<String, dynamic>);
+      // A row of another campaign is skipped (#556).
+      final state = SnapshotState.restoring(
+          kept.isEmpty
+              ? sequence == 0
+                  ? await _startState(txn, campaignId)
+                  : null
+              : jsonDecode(kept.single['payload']! as String)
+                  as Map<String, dynamic>,
+          campaignId);
       for (final table in ['turns', 'snapshots']) {
         await txn.delete(table,
             where:
