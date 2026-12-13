@@ -1761,7 +1761,7 @@ class _PlayStyleDialogState extends State<_PlayStyleDialog> {
                 const SizedBox(height: 12),
                 const Text('Applies from the next turn. Hit points, conditions '
                     'and checks already recorded are kept, and hidden while '
-                    'the campaign is Narrative.'),
+                    'the campaign is Story (no dice).'),
               ]),
         ),
         actions: [

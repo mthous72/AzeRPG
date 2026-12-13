@@ -72,7 +72,7 @@ class CampaignCharacters {
   /// Player character, primary NPC, then the other NPCs in campaign order.
   final List<PlayCharacter> characters;
 
-  /// Narrative play style: no hit points or conditions are tracked.
+  /// Story (no dice) play style: no hit points or conditions are tracked.
   final bool narrative;
 
   /// The SRD rules, or null when they could not be loaded (or no card has a

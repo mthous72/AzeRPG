@@ -157,7 +157,7 @@ void main() {
               onCreated: (_) {},
               playStyles: true)));
       if (narrative) {
-        await tester.tap(find.text('Narrative'));
+        await tester.tap(find.text('Story (no dice)'));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Set up').first);

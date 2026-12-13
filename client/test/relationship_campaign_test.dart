@@ -436,10 +436,10 @@ void main() {
       await tester.tap(find.text('Relationship'));
       await tester.pumpAndSettle();
       expect(find.textContaining('friendship, romance'), findsOneWidget);
-      expect(find.textContaining('Story alone'), findsOneWidget);
+      expect(find.textContaining('The story alone decides'), findsOneWidget);
 
       // The play style can still be changed back.
-      await tester.tap(find.text('Rules'));
+      await tester.tap(find.text('D&D 5e'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Dice checks'), findsOneWidget);
       expect(find.textContaining('friendship, romance'), findsOneWidget);

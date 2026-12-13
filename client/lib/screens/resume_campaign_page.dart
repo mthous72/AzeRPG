@@ -35,6 +35,7 @@ import 'outline_review_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/backup_restore.dart' show restoredMessage;
 import 'widgets/messages.dart';
+import 'widgets/play_style_choice.dart' show playStyleLabel;
 import 'widgets/save_file.dart';
 
 export 'widgets/save_file.dart' show SaveBundle, fileNameFor;
@@ -435,7 +436,9 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
           // its cast (#547).
           subtitle:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (campaignDetails(campaign, DateTime.now()) case final details?)
+            if (campaignDetails(campaign, DateTime.now(),
+                    playStyle: widget.advancedFeatures)
+                case final details?)
               Text(details, key: Key('campaign-details-${campaign.id}')),
             Wrap(children: [
               // In both modes (#547).
@@ -550,15 +553,19 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               advancedFeatures: widget.advancedFeatures)));
 }
 
-/// [campaign]'s row details (#547): when it was last played, its turns
-/// and its cast, as "Last played today · 12 turns · Ari, Edrin". Each part
-/// is left out when unknown; null when all are. [now] is the current time.
-String? campaignDetails(CampaignSummary campaign, DateTime now) {
+/// [campaign]'s row details (#547): when it was last played, its turns,
+/// with [playStyle] its play style (#668), and its cast, as "Last played
+/// today · 12 turns · D&D 5e · Ari, Edrin". Each part is left out when
+/// unknown; null when all are. [now] is the current time.
+String? campaignDetails(CampaignSummary campaign, DateTime now,
+    {bool playStyle = false}) {
   final turns = campaign.turnCount;
   final parts = [
     if (campaign.lastPlayed case final played?)
       'Last played ${lastPlayedText(played, now)}',
     if (turns != null) '$turns ${turns == 1 ? 'turn' : 'turns'}',
+    if (campaign.playStyle case final style? when playStyle)
+      playStyleLabel(style),
     if (campaign.cast.isNotEmpty) campaign.cast.join(', '),
   ];
   return parts.isEmpty ? null : parts.join(' · ');

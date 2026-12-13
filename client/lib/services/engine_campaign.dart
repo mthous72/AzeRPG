@@ -57,8 +57,8 @@ List<String> additionalNpcIds(Map<String, dynamic>? campaign) {
 /// campaign has no play style.
 const playStyleKey = 'play_style';
 
-/// [campaign]'s play style: Narrative only when the row says so, and Rules
-/// for a row with none, or a value this app does not know.
+/// [campaign]'s play style: Story (no dice) only when the row says so, and
+/// D&D 5e (`rules`) for a row with none, or a value this app does not know.
 String campaignPlayStyle(Map<String, dynamic>? campaign) =>
     campaign?[playStyleKey] == PlayStyle.narrative
         ? PlayStyle.narrative

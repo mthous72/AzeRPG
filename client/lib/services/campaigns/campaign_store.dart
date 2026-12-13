@@ -18,6 +18,7 @@ class CampaignSummary {
     this.lastPlayed,
     this.turnCount,
     this.cast = const [],
+    this.playStyle,
   });
 
   final String id;
@@ -33,6 +34,10 @@ class CampaignSummary {
   /// The names of the campaign's characters (#547): the player character
   /// first, then the NPCs. Empty when unknown.
   final List<String> cast;
+
+  /// The campaign's play style (see `PlayStyle`), shown on its row (#668).
+  /// Null when unknown. Not cached: a cached list shows no style.
+  final String? playStyle;
 
   /// Reads a summary. The fields added for #547 are optional, so a list
   /// cached by an earlier version still reads.

@@ -122,7 +122,8 @@ class LocalCampaignStore implements CampaignStore {
         title: summary.title,
         lastPlayed: activity?.lastPlayed,
         turnCount: activity?.turnCount,
-        cast: cast);
+        cast: cast,
+        playStyle: campaignPlayStyle(row));
   }
 
   @override

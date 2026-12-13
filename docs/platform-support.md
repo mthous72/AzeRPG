@@ -403,21 +403,22 @@ direct turn needs both of its characters (`context_character_missing`).
 ### Play styles
 
 Each campaign on the device is played in one of two styles (`client/lib/engine/src/play_style.dart`),
-kept in its row's `play_style`:
+kept in its row's `play_style` as `rules` or `narrative`. The app names them **D&D 5e** and
+**Story (no dice)** (#668); the stored values are unchanged.
 
-- **Rules**, the default and the style of every campaign made before play styles: narrative
+- **D&D 5e** (`rules`), the default and the style of every campaign made before play styles: narrative
   checks, ability scores, hit points and conditions, as described above.
-- **Narrative**: no game mechanics. A direct turn asks for no check, so it makes one model request
+- **Story (no dice)** (`narrative`): no game mechanics. A direct turn asks for no check, so it makes one model request
   instead of two. The prompt's rules layer holds instructions to resolve every action through the
   story alone, never through dice, checks, hit points, conditions or statistics, in place of the
   rules text. It lists no hit points or conditions and asks for no `mechanical_change` proposals;
   any the model sends are ignored. Continuity warnings name no hit points. The play screen shows no
   status lines and no check results, and the journal marks no checks.
 
-The style is chosen on the new campaign page and changed from the play screen's **Play style**
-button; a change applies from the next turn. Switching keeps everything stored: hit points,
-conditions and checks already rolled are hidden and unused while a campaign is Narrative, and shown
-again when it goes back to Rules. The style travels in the portable bundle. Offline turns,
+The style is chosen on the new campaign page, shown in each campaign's details on the resume page
+with Advanced features on, and changed from the play screen's **Play style** button; a change applies from the next turn. Switching keeps everything stored: hit points,
+conditions and checks already rolled are hidden and unused while a campaign is Story (no dice), and
+shown again when it goes back to D&D 5e. The style travels in the portable bundle. Offline turns,
 which use no mechanics, are the same in both styles.
 
 ### Campaign types
@@ -507,7 +508,8 @@ bundle. Offline turns, which ask no model, are unaffected.
 
 Each campaign on the device can have house rules (#670, `client/lib/engine/src/house_rules.dart`):
 the player's own rules as free text, such as "Never ask for a roll in social scenes", kept in its
-row's `house_rules`, at most 2,000 characters. They work with every play style.
+row's `house_rules`, at most 2,000 characters. They work with every play style: D&D 5e and Story
+(no dice).
 
 - **In the prompt**: a "House rules" section right after the play style's rules, in the protected
   rules layer of every direct turn, and after the instructions of the request that decides whether
@@ -974,7 +976,7 @@ read-only (`client/lib/screens/widgets/characters_view.dart`,
 - **Refresh.** When a turn ends, a view that has been opened reloads, so new hit points and
   conditions show without reopening it. It also reloads after **Campaign NPCs** closes and after
   an edit.
-- **Narrative campaigns** show the sheet's numbers but not the story's hit points or conditions,
+- **Story (no dice) campaigns** show the sheet's numbers but not the story's hit points or conditions,
   with a note that the campaign is played without game mechanics.
 - The sheets are read-only. Each character's **Edit** button opens the editor (#515, below).
 
