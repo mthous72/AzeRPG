@@ -131,6 +131,8 @@ void main() {
           played.usage.add(usage);
         case TurnPromptSent(:final prompt):
           played.prompts.add(prompt);
+        case TurnActivity():
+          break;
       }
     }
     return played;

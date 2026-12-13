@@ -26,6 +26,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `retry` | `true` when `attempt` is above 1. |
 | `replayed` | `true` in direct mode when a retry found the turn already saved and replayed it without a request. |
 | `chunks` | Text chunks the player was shown. |
+| `activity_events` | How many `TurnActivity` events the turn sent (#520): signs the model was still working, such as reasoning, with no story text for 5 seconds. Not counted in `chunks`. Always 0 in offline mode. |
 | `beat_advanced` | `true` when the turn finished the campaign's active beat. Always `false` in offline mode. |
 | `beat_proposals_rejected` | How many of the model's beat proposals the engine refused. The turn is saved all the same. |
 | `proposal_envelopes_rejected` | How many of the model's proposals, of any type, were left out because their envelope was malformed (such as a `reason` over 1,000 characters) or held a number that cannot be stored, such as `1e999` (#519). The turn is saved all the same. |

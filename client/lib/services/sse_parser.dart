@@ -19,13 +19,19 @@ class SseEvent {
 /// - `field:value` and `field: value` are the same (one leading space is
 ///   removed from the value).
 /// - Several `data` lines join with a newline.
-/// - Lines starting with `:` are comments.
+/// - Lines starting with `:` are comments. They are not events, but a
+///   server sends them to keep a quiet connection open, such as
+///   OpenRouter's `: OPENROUTER PROCESSING` while a model reasons (#520):
+///   each one is passed to [onComment], when given.
 /// - CRLF, LF and CR line endings are all accepted.
 ///
 /// Unlike a browser, an event still pending when the stream ends is
 /// delivered, so a server that omits the final blank line is not cut short.
 class SseParser extends StreamTransformerBase<List<int>, SseEvent> {
-  const SseParser();
+  const SseParser({this.onComment});
+
+  /// Called with each comment's text, without its leading `:`.
+  final void Function(String comment)? onComment;
 
   @override
   Stream<SseEvent> bind(Stream<List<int>> stream) async* {
@@ -50,7 +56,10 @@ class SseParser extends StreamTransformerBase<List<int>, SseEvent> {
         if (ready != null) yield ready;
         continue;
       }
-      if (line.startsWith(':')) continue;
+      if (line.startsWith(':')) {
+        onComment?.call(line.substring(1));
+        continue;
+      }
       final colon = line.indexOf(':');
       final field = colon == -1 ? line : line.substring(0, colon);
       var value = colon == -1 ? '' : line.substring(colon + 1);

@@ -251,6 +251,7 @@ class AnthropicClient extends InferenceClient {
     int? maxOutputTokens,
     void Function(InferenceUsage usage)? onUsage,
     bool lightReasoning = false,
+    void Function()? onActivity,
   }) async* {
     final key = await _readKey();
     final chosen = model ?? this.model;
@@ -284,9 +285,14 @@ class AnthropicClient extends InferenceClient {
     var sawUsage = false;
     String? stopReason;
     try {
-      await for (final event
-          in response.stream.timeout(timeout).transform(const SseParser())) {
-        if (event.event == 'ping') continue;
+      await for (final event in response.stream
+          .timeout(timeout)
+          .transform(SseParser(onComment: (_) => onActivity?.call()))) {
+        // Still working (#520): a ping, or thinking below.
+        if (event.event == 'ping') {
+          onActivity?.call();
+          continue;
+        }
         final decoded = jsonDecode(event.data.trim());
         if (decoded is! Map<String, dynamic>) throw malformed;
         // Each event's data names its type too.
@@ -309,11 +315,14 @@ class AnthropicClient extends InferenceClient {
           case 'content_block_delta':
             final delta = decoded['delta'];
             if (delta is! Map) throw malformed;
-            // Thinking and signature deltas are never shown.
+            // Thinking and signature deltas are never shown, but they
+            // show the model is still working (#520).
             if (delta['type'] == 'text_delta') {
               final text = delta['text'];
               if (text is! String) throw malformed;
               if (text.isNotEmpty) yield text;
+            } else {
+              onActivity?.call();
             }
           case 'message_delta':
             final delta = decoded['delta'];

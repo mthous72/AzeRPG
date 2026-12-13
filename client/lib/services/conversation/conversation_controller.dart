@@ -56,7 +56,8 @@ class ConversationController extends ChangeNotifier {
 
   /// How long a turn may go without an event before it is reported as
   /// timed out. It limits the silence between events, not the length of the
-  /// turn; see [NetworkTimeouts.turnSilence].
+  /// turn; see [NetworkTimeouts.turnSilence]. A [TurnActivity] counts as an
+  /// event, so a model that reasons for longer does not time out (#520).
   final Duration silenceTimeout;
 
   final _messages = <ConversationMessage>[];
@@ -78,6 +79,7 @@ class ConversationController extends ChangeNotifier {
   String? _dismissedPacingBeat;
   String? _recapNotice;
   String _partial = '';
+  bool _active = false;
   bool _loadingHistory = false;
   bool _cancelRequested = false;
   int _runVersion = 0;
@@ -140,6 +142,10 @@ class ConversationController extends ChangeNotifier {
 
   /// The narration streamed so far for the turn being played.
   String get partial => _partial;
+
+  /// Whether the turn being played is working, such as a model reasoning,
+  /// but has no narration yet (#520). The play screen shows "Thinking…".
+  bool get thinking => _active && busy && _partial.isEmpty;
   bool get loadingHistory => _loadingHistory;
 
   bool get busy =>
@@ -353,6 +359,7 @@ class ConversationController extends ChangeNotifier {
     _cancelRequested = false;
     final run = ++_runVersion;
     _partial = '';
+    _active = false;
     _stateOutcomes.clear();
     final saved =
         await _cache.savePending((turnId: _turnId, input: _lastInput));
@@ -391,6 +398,14 @@ class ConversationController extends ChangeNotifier {
       }
       if (run != _runVersion) return;
       switch (event) {
+        case TurnActivity():
+          // Only resets the silence limit above, and shows "Thinking…"
+          // until narration arrives: never story text, never saved (#520).
+          if (!_active) {
+            _active = true;
+            _notify();
+          }
+          return;
         case TurnNarration(:final text):
           partial += text;
         case TurnStateOutcome(:final summary):

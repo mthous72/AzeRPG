@@ -51,6 +51,11 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// sending it, for the play screen's Last prompt view (#471). The check
 /// request is not reported.
 ///
+/// While a request works without sending story text, such as a model that
+/// reasons first, the check request, or a provider's keep-alive, the turn
+/// sends a [TurnActivity] after each [TurnActivity.interval] with no other
+/// event (#520), so the play screen does not take it for silence.
+///
 /// When the campaign's provider reports a free limit (#448) before any
 /// narration has arrived, the turn switches once to the campaign's backup,
 /// if it names one that can play, and sends the failed request again
@@ -116,6 +121,26 @@ class DirectTurnProvider implements TurnProvider {
     required String playerInput,
     String? turnId,
     bool opening = false,
+  }) {
+    final activity = _ActivitySignal();
+    return activity.mergeInto(_play(trace,
+        campaignId: campaignId,
+        playerInput: playerInput,
+        turnId: turnId,
+        opening: opening,
+        activity: activity));
+  }
+
+  /// The turn's own events. Activity from its requests goes to [activity],
+  /// which sends it on beside them: the check request runs in a callback
+  /// that cannot yield (#520).
+  Stream<TurnEvent> _play(
+    TurnTrace trace, {
+    required String campaignId,
+    required String playerInput,
+    required String? turnId,
+    required bool opening,
+    required _ActivitySignal activity,
   }) async* {
     final store = _store;
     if (store == null) {
@@ -220,8 +245,11 @@ class DirectTurnProvider implements TurnProvider {
                   // A check decision never needs reasoning, whatever the
                   // campaign's setting (#517).
                   lightReasoning: true,
+                  onActivity: activity.mark,
                 )) {
                   text.write(chunk);
+                  // Its text is never shown, so it counts as activity.
+                  activity.mark();
                 }
               } on InferenceException catch (error) {
                 // A cut-off is an answer, not a failed request: the engine
@@ -284,10 +312,17 @@ class DirectTurnProvider implements TurnProvider {
           onUsage: recordUsage(
               route.model ?? prompt.model?.model ?? task.defaultModel),
           lightReasoning: lightReasoning,
+          onActivity: activity.mark,
         )) {
           raw.write(chunk);
           final text = narration.feed(chunk);
-          if (text.isNotEmpty) yield TurnEvent.narration(text);
+          if (text.isNotEmpty) {
+            yield TurnEvent.narration(text);
+          } else {
+            // Reply text that shows nothing yet, such as the reply's JSON
+            // around the narration, still shows the model is working.
+            activity.mark();
+          }
         }
         break;
       } on InferenceException catch (error) {
@@ -583,6 +618,68 @@ class DirectTurnProvider implements TurnProvider {
         final store? => DeviceTurnEngine(store).status(campaignId),
         null => const [],
       };
+}
+
+/// Sends a [TurnActivity] beside a turn's own events when a request
+/// reports activity (#520), but only after [TurnActivity.interval] with no
+/// event at all: a turn that is streaming, or has just begun, needs none.
+/// So it is sent at most once every [TurnActivity.interval].
+class _ActivitySignal {
+  StreamController<TurnEvent>? _out;
+
+  /// Running until [TurnActivity.interval] has passed since the last event.
+  Timer? _quiet;
+
+  void _restartQuiet() {
+    _quiet?.cancel();
+    _quiet = Timer(TurnActivity.interval, () => _quiet = null);
+  }
+
+  void _stop() {
+    _quiet?.cancel();
+    _quiet = null;
+  }
+
+  /// Notes that a request of the turn is still working.
+  void mark() {
+    final out = _out;
+    if (out == null || out.isClosed || _quiet != null) return;
+    out.add(const TurnActivity());
+    _restartQuiet();
+  }
+
+  /// [events] with the activity events merged in. Pausing or cancelling
+  /// the result pauses or cancels [events]; activity stops when [events]
+  /// ends.
+  Stream<TurnEvent> mergeInto(Stream<TurnEvent> events) {
+    late final StreamController<TurnEvent> out;
+    StreamSubscription<TurnEvent>? subscription;
+    out = StreamController<TurnEvent>(
+      onListen: () {
+        _restartQuiet();
+        subscription = events.listen(
+            (event) {
+              out.add(event);
+              _restartQuiet();
+            },
+            onError: out.addError,
+            onDone: () {
+              // Ended: nothing is left to cancel or wait for.
+              subscription = null;
+              _stop();
+              out.close();
+            });
+      },
+      onPause: () => subscription?.pause(),
+      onResume: () => subscription?.resume(),
+      onCancel: () {
+        _stop();
+        return subscription?.cancel();
+      },
+    );
+    _out = out;
+    return out.stream;
+  }
 }
 
 /// The provider and model a turn plays with: the campaign's, until a free

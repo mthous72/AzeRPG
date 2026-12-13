@@ -398,6 +398,11 @@ class InferenceClient {
   /// output limit, and the player never sees it. It is asked in the
   /// provider's own form ([InferenceProvider.reasoning], #508); a provider
   /// with none gets the request as before.
+  ///
+  /// [onActivity] is called whenever the provider shows it is still working
+  /// without sending reply text (#520): a reasoning chunk, or a keep-alive
+  /// comment such as OpenRouter's `: OPENROUTER PROCESSING`. The reasoning
+  /// itself is never given out.
   Stream<String> streamChat({
     required List<Map<String, String>> messages,
     String? model,
@@ -405,6 +410,7 @@ class InferenceClient {
     int? maxOutputTokens,
     void Function(InferenceUsage usage)? onUsage,
     bool lightReasoning = false,
+    void Function()? onActivity,
   }) async* {
     final key = await _readKey();
     final chosen = model ?? this.model;
@@ -453,8 +459,9 @@ class InferenceClient {
       // stalled reply cannot leave the caller waiting forever. The timeout
       // sits before the parser, so the parser stops with the error instead
       // of waiting on the stalled connection.
-      await for (final event
-          in response.stream.timeout(timeout).transform(const SseParser())) {
+      await for (final event in response.stream
+          .timeout(timeout)
+          .transform(SseParser(onComment: (_) => onActivity?.call()))) {
         final payload = event.data.trim();
         if (payload == '[DONE]') {
           reportRunningUsage();
@@ -496,7 +503,11 @@ class InferenceClient {
         // The last text can come in the chunk that says the reply was cut
         // off: given out first, so a caller that keeps a cut-off reply has
         // all of it (#481).
-        if (content is String && content.isNotEmpty) yield content;
+        if (content is String && content.isNotEmpty) {
+          yield content;
+        } else if (_reasons(delta)) {
+          onActivity?.call();
+        }
         final finish = firstChoice is Map<String, dynamic>
             ? firstChoice['finish_reason']
             : null;
@@ -523,6 +534,22 @@ class InferenceClient {
           code: 'provider_disconnected');
     }
   }
+
+  /// Whether a stream chunk's [delta] carries reasoning (#520): OpenRouter's
+  /// `reasoning` and `reasoning_details`, or the `reasoning_content` other
+  /// OpenAI-compatible providers send.
+  static bool _reasons(Object? delta) =>
+      delta is Map<String, dynamic> &&
+      switch ((
+        delta['reasoning'],
+        delta['reasoning_content'],
+        delta['reasoning_details'],
+      )) {
+        (final String text, _, _) when text.isNotEmpty => true,
+        (_, final String text, _) when text.isNotEmpty => true,
+        (_, _, final List details) when details.isNotEmpty => true,
+        _ => false,
+      };
 
   /// Whether a stream chunk's [delta] carries a refusal (#508).
   static bool _refuses(Object? delta) =>

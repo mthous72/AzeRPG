@@ -221,6 +221,7 @@ class FakeOpenRouterClient implements InferenceClient {
     int? maxOutputTokens,
     void Function(OpenRouterUsage usage)? onUsage,
     bool lightReasoning = false,
+    void Function()? onActivity,
   }) async* {}
 
   @override
