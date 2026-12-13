@@ -113,9 +113,36 @@ class InferenceException implements Exception {
   /// account ID, that is not saved, so nothing was sent (#446).
   static const setupMissing = 'provider_setup_missing';
 
+  /// The [code] when the prompt and the output limit do not fit the
+  /// model's context (#531): the provider said so, or the turn saw it
+  /// before sending, so nothing was sent.
+  static const contextExceeded = 'provider_context_exceeded';
+
+  /// The error for a prompt too long for [model] (#531), naming the
+  /// model's [contextLength] in tokens when it is known. Without [model],
+  /// as when only the provider's reply is known, it says "the model".
+  factory InferenceException.contextTooLong(
+      {String? model, int? contextLength, int? httpStatus}) {
+    final size = contextLength == null
+        ? ''
+        : ' (${formatTokens(contextLength)} tokens '
+            'of context)';
+    return InferenceException(
+        "This campaign's prompt is too long for ${model ?? 'the model'}"
+        '$size. Choose a model with a larger context, or shorten the '
+        'character cards.',
+        code: contextExceeded,
+        httpStatus: httpStatus);
+  }
+
+  /// Whether this error says the prompt did not fit the model's context
+  /// (#531).
+  bool get isContextExceeded => code == contextExceeded;
+
   /// The error for an HTTP error [status] from [provider] (a name): a
   /// message the player can act on and the matching category. [body] is
-  /// only read to tell a free limit apart (#448), never shown; [retryAfter]
+  /// only read to tell a free limit (#448) or a prompt too long for the
+  /// model's context (a 400 or 413, #531) apart, never shown; [retryAfter]
   /// is the wait the provider asked for. With [paid], the key is the
   /// player's own paid account (#508), and a limit or missing credit is
   /// worded as that account's.
@@ -126,6 +153,9 @@ class InferenceException implements Exception {
           httpStatus: status, retryAfter: retryAfter, paid: paid);
     }
     if (status == 402 && paid) return outOfCredit(provider);
+    if ((status == 400 || status == 413) && isContextOverflowBody(body)) {
+      return InferenceException.contextTooLong(httpStatus: status);
+    }
     final (message, code) = switch (status) {
       401 || 403 => (
           '$provider rejected the key. Check it on the Providers page.',
@@ -159,6 +189,29 @@ class InferenceException implements Exception {
   @override
   String toString() => 'InferenceException: $message';
 }
+
+/// Whether an error reply's [body] says the prompt does not fit the
+/// model's context (#531), in the words OpenAI-compatible providers and
+/// Anthropic use, such as `context_length_exceeded`, "maximum context
+/// length" or "prompt is too long". The body is only classified, never
+/// shown or logged.
+bool isContextOverflowBody(String body) {
+  if (body.isEmpty) return false;
+  final text = body.toLowerCase();
+  return _contextOverflowWords.any(text.contains);
+}
+
+const _contextOverflowWords = [
+  'context_length_exceeded',
+  'context length',
+  'context_length',
+  'context window',
+  'maximum context',
+  'prompt is too long',
+  'input is too long',
+  'too many tokens',
+  'exceeds the context',
+];
 
 /// What a provider reported one request used: its tokens, and, where the
 /// provider reports it, what it cost in US dollars.
@@ -851,10 +904,11 @@ class ProviderRequests {
           paid: provider.paidAccount);
 
   /// The start of an error reply's body, read only to tell a limit apart
-  /// (#448): for [statuses], by default 402, 403 and 429. Any other body is
+  /// (#448), or a prompt too long for the model's context (#531): for
+  /// [statuses], by default 400, 402, 403, 413 and 429. Any other body is
   /// drained unread. Never shown or logged.
   Future<String> errorBody(http.StreamedResponse response,
-      {Set<int> statuses = const {402, 403, 429}}) async {
+      {Set<int> statuses = const {400, 402, 403, 413, 429}}) async {
     if (!statuses.contains(response.statusCode)) {
       try {
         await response.stream.drain<void>();

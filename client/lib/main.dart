@@ -262,6 +262,20 @@ class _CampaignsPageState extends State<CampaignsPage> {
         ProviderReadiness.ready;
   }
 
+  /// The story model new campaigns play with: the default settings', or
+  /// OpenRouter's default when none are saved or they cannot be read
+  /// (#531).
+  Future<ModelContext?> _defaultStoryModel() async {
+    CampaignModelSettings? settings;
+    try {
+      settings = (await services.defaultPromptSettings.load())?.modelSettings;
+    } catch (_) {
+      // As a new campaign does with unreadable defaults.
+    }
+    return services.modelRouter
+        .turnsModelContext(settings ?? const CampaignModelSettings());
+  }
+
   MaterialPageRoute<void> _creationRoute(BuildContext context) =>
       MaterialPageRoute<void>(
         builder: (_) => CampaignCreationPage(
@@ -272,6 +286,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
           playStyles: true,
           contentLimits: true,
           advancedFeatures: services.advancedFeatures.isOn,
+          // The default story model, for the note when the cards are large
+          // for its context (#531). Offline asks no model.
+          storyModel: services.directModels == null ? null : _defaultStoryModel,
           onCreated: (campaign) {
             unawaited(CampaignListCache(services.cache).remember(campaign));
             // One page turn from creation to play, not a close and an open.

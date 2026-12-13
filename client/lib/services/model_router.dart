@@ -16,12 +16,26 @@ library;
 import 'campaign_prompt_settings.dart';
 import 'custom_providers.dart';
 import 'inference_client.dart';
+import 'openrouter_models.dart';
 import 'paid_providers.dart';
 import 'provider_catalog.dart';
 import 'secure_key_store.dart';
 
 export 'campaign_prompt_settings.dart'
     show ModelChoice, ModelTask, openRouterProviderId;
+
+/// A model's name and the context it reads, as the device knows them
+/// (#531).
+class ModelContext {
+  const ModelContext({required this.name, this.contextLength});
+
+  /// The name shown for the model: its listed name, or its ID.
+  final String name;
+
+  /// The most tokens the model reads and writes in one request, or null
+  /// when the device does not know it.
+  final int? contextLength;
+}
 
 /// The client and model one task uses.
 class TaskModel {
@@ -30,7 +44,9 @@ class TaskModel {
     required this.defaultModel,
     this.model,
     Future<ProviderLimits> Function()? limits,
-  }) : _limits = limits;
+    Future<ModelContext?> Function(String model)? context,
+  })  : _limits = limits,
+        _context = context;
 
   /// A client that reads and sends only its provider's key.
   final InferenceClient client;
@@ -53,9 +69,34 @@ class TaskModel {
   /// works never loads the catalog for it.
   final Future<ProviderLimits> Function()? _limits;
 
+  /// Finds a model's name and context on the device (#531): never asks the
+  /// network.
+  final Future<ModelContext?> Function(String model)? _context;
+
+  /// [model]'s name and context, as the device knows them, or null when it
+  /// knows neither (#531). Never asks the network, and never throws.
+  Future<ModelContext?> contextOf(String model) async {
+    final context = _context;
+    if (context == null) return null;
+    try {
+      return await context(model);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// [error] with the provider's free limits in its message when it is a
-  /// free limit; otherwise [error].
-  Future<InferenceException> explain(InferenceException error) async {
+  /// free limit, or with [model]'s name and context when the prompt was
+  /// too long for it (#531); otherwise [error].
+  Future<InferenceException> explain(InferenceException error,
+      {String? model}) async {
+    if (error.isContextExceeded && model != null) {
+      final known = await contextOf(model);
+      return InferenceException.contextTooLong(
+          model: known?.name ?? model,
+          contextLength: known?.contextLength,
+          httpStatus: error.httpStatus);
+    }
     final limits = _limits;
     if (!error.isLimit || limits == null) return error;
     try {
@@ -250,7 +291,9 @@ class ModelRouter implements TaskModels {
     Future<List<CustomProvider>> Function()? customProviders,
     InferenceClient Function(CustomProvider provider)? clientForCustom,
     InferenceClient Function(PaidProvider provider)? clientForPaid,
+    Future<OpenRouterModelList?> Function()? openRouterModels,
   })  : _keyStore = keyStore,
+        _openRouterModels = openRouterModels,
         _clientForPaid = clientForPaid,
         _customProviders = customProviders ?? (() async => const []),
         _clientForCustom = clientForCustom,
@@ -274,6 +317,11 @@ class ModelRouter implements TaskModels {
   /// Builds a built-in paid provider's client (#508). Null: paid providers
   /// are unknown here, as in a router built before them.
   final InferenceClient Function(PaidProvider provider)? _clientForPaid;
+
+  /// OpenRouter's model list as kept on the device, for its models'
+  /// context (#531); null, or a null list, when none is kept. Never
+  /// fetched here.
+  final Future<OpenRouterModelList?> Function()? _openRouterModels;
 
   /// The built-in paid provider with [providerId] (#508), when this router
   /// can build its client.
@@ -338,6 +386,7 @@ class ModelRouter implements TaskModels {
       defaultModel: fallback,
       model: separate ? choice.model ?? fallback : null,
       limits: () => limitsFor(choice.provider),
+      context: (model) => modelContextOf(choice.provider, model),
     );
   }
 
@@ -380,6 +429,7 @@ class ModelRouter implements TaskModels {
         defaultModel: fallback,
         model: model,
         limits: () => limitsFor(id),
+        context: (model) => modelContextOf(id, model),
       ),
     );
   }
@@ -447,6 +497,57 @@ class ModelRouter implements TaskModels {
       // The ID is name enough.
     }
     return modelId;
+  }
+
+  /// [providerId]'s model [modelId]: its name and context as the device
+  /// knows them (#531), without asking the network. The context is
+  /// OpenRouter's kept model list's, a paid provider's suggested model's or
+  /// the catalog's; a custom provider's, or a model only a live list
+  /// names, is unknown (null).
+  Future<ModelContext> modelContextOf(String providerId, String modelId) async {
+    if (providerId == openRouterProviderId) {
+      OpenRouterModel? listed;
+      try {
+        listed = (await _openRouterModels?.call())?.find(modelId);
+      } catch (_) {
+        // Unknown: the turn is sent as before.
+      }
+      return ModelContext(
+          name: listed?.name ?? modelId, contextLength: listed?.contextLength);
+    }
+    if (_paid(providerId) case final paid?) {
+      for (final model in paid.suggested) {
+        if (model.id == modelId) {
+          return ModelContext(
+              name: model.name, contextLength: model.contextLength);
+        }
+      }
+      return ModelContext(name: modelId);
+    }
+    if (CustomProvider.isCustomId(providerId))
+      return ModelContext(name: modelId);
+    try {
+      for (final model in (await _loadCatalog()).provider(providerId)?.models ??
+          const <CatalogModel>[]) {
+        if (model.id == modelId) {
+          return ModelContext(
+              name: model.name, contextLength: model.contextLength);
+        }
+      }
+    } catch (_) {
+      // Unknown.
+    }
+    return ModelContext(name: modelId);
+  }
+
+  /// The story turns' model [settings] choose (its default when they name
+  /// none), with its name and context as [modelContextOf] finds them
+  /// (#531); null when the provider has no default model here.
+  Future<ModelContext?> turnsModelContext(
+      CampaignModelSettings settings) async {
+    final model = settings.model ?? await defaultModelOf(settings.provider);
+    if (model == null) return null;
+    return modelContextOf(settings.provider, model);
   }
 
   /// A client for [providerId] and that provider's default model.

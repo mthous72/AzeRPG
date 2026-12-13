@@ -297,6 +297,22 @@ class TurnTrace {
   /// that may clear, before any narration was shown (#530): 0 or 1.
   int transientRetries = 0;
 
+  /// The context of the story request's model in tokens, when the device
+  /// knows it (#531). Null: the prompt was sent as built.
+  int? contextLength;
+
+  /// The story prompt's estimated tokens, with the estimate's margin, when
+  /// [contextLength] is known (#531).
+  int? promptTokensEstimate;
+
+  /// The output limit the story request was lowered to so the prompt fits
+  /// [contextLength], or null when it was not lowered (#531).
+  int? outputTokensLowered;
+
+  /// The history budget the story prompt was shrunk to so it fits
+  /// [contextLength] (0: no history), or null when it was not (#531).
+  int? historyBudgetShrunk;
+
   /// Where the reply's JSON was found (a `TurnReplyFormat` word), or null
   /// when no reply was read, as for a replayed turn (#407).
   String? replyFormat;

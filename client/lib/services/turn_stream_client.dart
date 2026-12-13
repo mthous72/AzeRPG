@@ -229,6 +229,16 @@ class TurnStreamClient {
             'limit_provider': trace.limitProvider,
             'retry_after_s': trace.retryAfterSeconds,
           },
+          // Fitting the prompt to the model's context (#531): token counts
+          // only.
+          if (trace.contextLength != null) ...{
+            'context_length': trace.contextLength,
+            'prompt_tokens_estimate': trace.promptTokensEstimate,
+          },
+          if (trace.outputTokensLowered != null)
+            'output_tokens_lowered': trace.outputTokensLowered,
+          if (trace.historyBudgetShrunk != null)
+            'history_budget_shrunk': trace.historyBudgetShrunk,
           // A limit (#448), or a failure that may clear (#530).
           if (trace.backup != null) ...{
             'backup': trace.backup,

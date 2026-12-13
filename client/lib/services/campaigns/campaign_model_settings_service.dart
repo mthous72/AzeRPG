@@ -1,9 +1,11 @@
 import '../campaign_prompt_settings.dart';
+import '../context_fit.dart';
 import '../crash/turn_events.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import 'campaign_cards.dart';
 
 export '../campaign_prompt_settings.dart'
     show CampaignModelSettings, ModelChoice, ModelTask;
@@ -36,6 +38,19 @@ class CampaignModelSettingsService {
   Future<CampaignModelSettings> load(String campaignId) async {
     final row = await _database.get('campaigns', campaignId);
     return _effective(row?['prompt_settings']);
+  }
+
+  /// The tokens [campaignId]'s player character and primary NPC cards
+  /// take in a turn's prompt, estimated (#531): 0 when the campaign or a
+  /// card is not on this device.
+  Future<int> cardTokens(String campaignId) async {
+    final row = await _database.get('campaigns', campaignId);
+    if (row == null) return 0;
+    final cards = CampaignCards(_database);
+    return cardTokensOf([
+      await cards.cardIn(row, row['user_character_id']),
+      await cards.cardIn(row, row['primary_npc_id']),
+    ]);
   }
 
   /// Stores [settings] as [campaignId]'s model settings, keeping every

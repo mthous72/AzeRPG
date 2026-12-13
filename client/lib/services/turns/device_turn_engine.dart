@@ -159,6 +159,11 @@ class DeviceTurnEngine {
   /// A model setting the campaign leaves unset uses [defaults]. Throws a
   /// [TurnStreamException]: `context_character_missing` when a character is
   /// gone, [campaignInvalid] when stored data cannot be read.
+  ///
+  /// [historyBudget] caps the earlier turns' tokens (see
+  /// `TurnHistory.fromTurns`); a turn lowers it to fit its model's context
+  /// (#531). At 0 the prompt has no history. The result's
+  /// [DeviceTurnPrompt.historyTokens] says how much the history took.
   Future<DeviceTurnPrompt> prompt({
     required Campaign campaign,
     required List<Map<String, dynamic>> existing,
@@ -169,6 +174,7 @@ class DeviceTurnEngine {
     RuleCheckResult? check,
     bool opening = false,
     OpeningContext? openingGreeting,
+    int historyBudget = historyTokenBudget,
   }) =>
       _readable(trace, () async {
         final position = outlinePosition(
@@ -268,15 +274,19 @@ class DeviceTurnEngine {
         // The story summary (#475) gives the older turns; one whose last
         // turn is not in the history is not used.
         final summary = await _store.engineState.storySummary(campaign.id);
+        final turns = historyBudget <= 0
+            ? null
+            : TurnHistory.fromTurns(campaign, history,
+                budget: historyBudget,
+                env: env,
+                summary: summary == null
+                    ? null
+                    : StorySummary(summary.summary,
+                        throughTurnId: summary.throughTurnId));
         final prompt = context.turnPrompt(
           opening ? openingAction : playerInput,
           model: model,
-          history: TurnHistory.fromTurns(campaign, history,
-              env: env,
-              summary: summary == null
-                  ? null
-                  : StorySummary(summary.summary,
-                      throughTurnId: summary.throughTurnId)),
+          history: turns,
           // In place of "Player action: …": the player has not acted.
           action: opening
               ? switch (openingGreeting) {
@@ -298,8 +308,11 @@ class DeviceTurnEngine {
           checkResult: check == null ? null : checkResultInstruction(check),
         );
         final beat = position?.beat;
+        final historyText = turns?.text ?? '';
         return DeviceTurnPrompt(prompt.messages, prompt.model,
-            beatId: beat?.status == BeatStatus.active ? beat?.id : null);
+            beatId: beat?.status == BeatStatus.active ? beat?.id : null,
+            historyTokens:
+                historyText.isEmpty ? 0 : estimateTokens(historyText));
       });
 
   /// Asks a model whether [playerInput] needs a narrative check before it
@@ -1290,11 +1303,16 @@ class TurnCheck {
 
 /// A turn's prompt, and the active beat it asked the model about.
 class DeviceTurnPrompt extends TurnPrompt {
-  const DeviceTurnPrompt(super.messages, super.model, {this.beatId});
+  const DeviceTurnPrompt(super.messages, super.model,
+      {this.beatId, this.historyTokens = 0});
 
   /// The beat the prompt named as active and asked the model to say is
   /// finished, or null when the campaign has no active beat.
   final String? beatId;
+
+  /// The tokens the earlier turns took in the prompt, as `estimateTokens`
+  /// counts them; 0 with no history (#531).
+  final int historyTokens;
 }
 
 /// What saving a turn changed.
