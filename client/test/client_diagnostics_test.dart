@@ -378,6 +378,79 @@ void main() {
       expect(DiagnosticLogger.redact(text), text);
     });
 
+    // Made-up keys in each provider's shape (#558). None of these is real.
+    const fakeKeys = {
+      'groq': 'gsk_FakeKeyForTests7xQ2mN8pL4vR9tW3yZ6aB1cD5eF0gH',
+      'hugging face': 'hf_FakeKeyForTests7xQ2mN8pL4vR9tW3y',
+      'google': 'AIzaFake-Key_ForTests7xQ2mN8pL4vR9tW3',
+      'cerebras': 'csk-fakekeyfortests7xq2mn8pl4vr9tw3yz6ab1cd5ef0',
+      'xai': 'xai-FakeKeyForTests7xQ2mN8pL4vR9tW3yZ6aB1cD5eF0gH',
+      'github': 'ghp_FakeKeyForTests7xQ2mN8pL4vR9tW3yZ6a',
+      'github fine-grained': 'github_pat_11FAKEKEY0_ForTests7xQ2mN8pL4vR9tW3y',
+      'openai': 'sk-proj-FakeKeyForTests7xQ2mN8pL4vR9tW3',
+      'cloudflare': 'Fake-Token_ForTests7xQ2mN8pL4vR9tW3yZ6aB',
+    };
+
+    test('hides a key in every provider shape, alone and named', () {
+      for (final MapEntry(key: provider, value: secret) in fakeKeys.entries) {
+        for (final text in [
+          'failed for $secret',
+          'failed for $secret.',
+          '($secret)',
+          'key=$secret',
+          'https://example.test/v1?key=$secret&x=1',
+          '{"key": "$secret"}',
+          "{'token': '$secret'}",
+          'token = $secret',
+        ]) {
+          final safe = DiagnosticLogger.redact(text);
+          expect(safe, isNot(contains(secret)), reason: '$provider: $text');
+          expect(safe, contains('[REDACTED]'), reason: '$provider: $text');
+        }
+      }
+      expect(DiagnosticLogger.redact('failed for ${fakeKeys['groq']}'),
+          'failed for [REDACTED]');
+      expect(
+          DiagnosticLogger.redact('key=${fakeKeys['groq']}'), 'key=[REDACTED]');
+    });
+
+    test('a short secret after a bare key or token is hidden', () {
+      for (final (text, secret) in [
+        ('key=abc12345', 'abc12345'),
+        ('GET /v1?KEY = short5ecret&page=2', 'short5ecret'),
+        ('{"token": "tok1234x"}', 'tok1234x'),
+      ]) {
+        final safe = DiagnosticLogger.redact(text);
+        expect(safe, isNot(contains(secret)), reason: text);
+        expect(safe, contains('[REDACTED]'), reason: text);
+      }
+    });
+
+    test('leaves IDs, settings and ordinary text unchanged', () {
+      for (final text in [
+        'turn 3f2b8c1e-9d4a-4f6b-8a2e-7c1d5e9f0a3b',
+        'turn-3f2b8c1e-9d4a-4f6b-8a2e-7c1d5e9f0a3b failed',
+        '3F2B8C1E-9D4A-4F6B-8A2E-7C1D5E9F0A3B',
+        'Request lx3k9z2abcd-1a2b3c4 failed',
+        'max_tokens=1000',
+        '{"max_tokens": 1000, "keys": 3, "token_count": 12}',
+        'stream_idle_timeout provider_request_failed_after_retries',
+        'very_long_snake_case_name_without_any_digits_at_all',
+        'The key: an old brass one, worn smooth by 1000 hands.',
+        'Mara counts 32 coins and 4 keys; the token-maker waits.',
+        'The well-worn, twenty-three-year-old, rain-soaked map of 1842.',
+        '#0 DirectTurnProvider._run (direct_turn_provider.dart:443:7)',
+        '{"key": "time-stop", "token": "fire-bolt", "key": "arrows-20"}',
+        "key=wall-of-fire if (key == 'name')",
+        'default_campaign_prompt_settings_v2',
+        'decisions/ADR-010-standalone-distributions.md',
+        'plans/2026-12-12-issue-508-major-providers-plan.md',
+        'model deepseek-r1-distill-qwen-32b-preview-v2',
+      ]) {
+        expect(DiagnosticLogger.redact(text), text);
+      }
+    });
+
     test('messages and string fields are redacted and bounded', () {
       final logs = _Records();
       logs.logger.error('failed with Bearer $_key', requestId: 'r-1');
