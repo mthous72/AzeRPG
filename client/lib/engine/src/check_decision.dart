@@ -7,7 +7,6 @@
 /// `NarrativeCheckEngine`'s.
 library;
 
-import 'ability_generation.dart';
 import 'check_advantage.dart';
 import 'check_stats.dart';
 import 'context.dart';
@@ -179,6 +178,23 @@ class CheckDecisionReply {
 /// The optional `advantage` is `advantage` or `disadvantage` (#571). Any
 /// other value, or none, is a normal roll: the model's call is a hint, so a
 /// bad one is ignored rather than losing the check.
+///
+/// The skill is made canonical here, once, so the roll, the advantage and
+/// the line the player is shown all see the same skill (#686):
+///
+/// - A 5e skill (see [skillAbilities]), in any case and with any
+///   separator, is named as the SRD names it (see [skillNames]):
+///   `sleight_of_hand` is `Sleight of Hand`.
+/// - A skill check, or an ability check of the skill's own ability, is that
+///   skill check, rolled with the skill's ability: `{"kind": "ability",
+///   "ability": "strength", "skill": "athletics"}` is a Strength
+///   (Athletics) skill check, with proficiency when the character has it.
+/// - An ability check of another ability keeps its ability and its kind,
+///   and names the skill: 5e's variant rule of a skill with a different
+///   ability, such as Strength (Intimidation) (see [checkRequest]).
+/// - A skill that is not a 5e skill is dropped, and the check is a plain
+///   ability check of the named ability.
+/// - A saving throw's skill or save is kept as the model wrote it.
 CheckDecisionReply parseCheckDecision(String raw) {
   final Object? payload;
   try {
@@ -211,15 +227,38 @@ CheckDecisionReply parseCheckDecision(String raw) {
     return const CheckDecisionReply.unreadable();
   }
   final named = skill is String ? pyStrip(skill) : '';
-  return CheckDecisionReply.check(CheckDecision(
-    kind: kind,
-    ability: ability,
-    difficulty: difficulty,
-    skill: named.isEmpty
+  var checked = kind;
+  var rolled = ability;
+  String? shown;
+  if (kind == CheckKind.savingThrow) {
+    shown = named.isEmpty
         ? null
         : named.length > 100
             ? cutText(named, 100)
-            : named,
+            : named;
+  } else if (named.isNotEmpty) {
+    final key = skillKey(named);
+    final usual = skillAbilities[key];
+    if (usual != null) {
+      // A 5e skill, by its SRD name. A skill check, or an ability check of
+      // the skill's own ability, is that skill check with the skill's
+      // ability; an ability check of another ability keeps it (the variant
+      // rule, see [checkRequest]).
+      shown = skillNames[key];
+      if (kind == CheckKind.skill || ability == usual) {
+        checked = CheckKind.skill;
+        rolled = usual;
+      }
+    } else {
+      // Not a 5e skill: a plain check of the named ability.
+      checked = CheckKind.ability;
+    }
+  }
+  return CheckDecisionReply.check(CheckDecision(
+    kind: checked,
+    ability: rolled,
+    difficulty: difficulty,
+    skill: shown,
     reason: reason is String ? pyStrip(reason) : '',
     advantage: asked == AdvantageState.advantage ||
             asked == AdvantageState.disadvantage
@@ -239,7 +278,12 @@ CheckDecisionReply parseCheckDecision(String raw) {
 ///   override) as the other modifier. A skill [stats] has no total for adds
 ///   the modifier, and the proficiency bonus when the sheet marks it.
 /// - A saving throw uses the named ability, and its save's total likewise.
-/// - An ability check adds the named ability's modifier alone.
+/// - An ability check that names a skill of [skillAbilities] (only when
+///   the ability is not the skill's own, after [parseCheckDecision]) is 5e's
+///   variant rule (#686): it keeps the named ability's modifier and adds the
+///   skill's proficiency bonus and the rest of its total, such as
+///   Expertise, but not the skill's own ability modifier.
+/// - Any other ability check adds the named ability's modifier alone.
 ///
 /// It is rolled with advantage or disadvantage as [checkAdvantageOf] gives
 /// for the character's conditions and armor and the model's call, and the
@@ -260,6 +304,8 @@ NarrativeCheckRequest checkRequest(
   EngineEnv env = const EngineEnv(),
 }) {
   var ability = decision.ability;
+  // The ability [total] already holds the modifier of.
+  var totalAbility = ability;
   var proficient = false;
   int? total;
   switch (decision.kind) {
@@ -268,6 +314,17 @@ NarrativeCheckRequest checkRequest(
       if (skill != null) {
         final key = skillKey(skill);
         ability = skillAbilities[key] ?? ability;
+        totalAbility = ability;
+        proficient = stats.skillProficiencies.contains(key);
+        total = stats.skill(key);
+      }
+    case CheckKind.ability:
+      final skill = decision.skill;
+      final usual = skill == null ? null : skillAbilities[skillKey(skill)];
+      if (usual != null) {
+        // The variant rule: the named ability, with the skill's proficiency.
+        final key = skillKey(skill!);
+        totalAbility = usual;
         proficient = stats.skillProficiencies.contains(key);
         total = stats.skill(key);
       }
@@ -282,7 +339,7 @@ NarrativeCheckRequest checkRequest(
   final other = ((total == null
               ? 0
               : total -
-                  abilityModifier(score) -
+                  stats.modifier(totalAbility) -
                   (addsProficiency ? proficiencyBonus : 0)) +
           effects.penaltyTotal)
       .clamp(-100, 100);

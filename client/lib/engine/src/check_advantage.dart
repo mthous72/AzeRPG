@@ -21,7 +21,10 @@
 ///   check.
 /// - Worn armor whose rules give stealth disadvantage (see
 ///   [stealthDisadvantageArmor]): disadvantage on Dexterity (Stealth)
-///   checks.
+///   checks. That is a skill check of Stealth: `parseCheckDecision` makes
+///   an ability check of Dexterity naming Stealth one (#686). An ability
+///   check of another ability naming Stealth, 5e's variant rule, is not a
+///   Dexterity (Stealth) check, so armor does not touch it.
 /// - The model's own call, when it asks for advantage or disadvantage
 ///   because of the situation (see `CheckDecision.advantage`).
 ///

@@ -173,6 +173,21 @@ void main() {
           isNot(contains('House rule')));
     });
 
+    test(
+        'an ability check of Dexterity naming Stealth is a Stealth check, '
+        'with armor disadvantage (#686)', () {
+      final plate = inPlate();
+      final stealth = decide(asks(kind: 'ability', skill: 'stealth'));
+      expect(stealth.kind, CheckKind.skill);
+      expect(stealth.skill, 'Stealth');
+      expect(checkRequest(stealth, stats: plate).advantage,
+          AdvantageState.disadvantage);
+      expect(shown(stealth, stats: plate),
+          startsWith('Dexterity (Stealth) check with disadvantage (Plate '));
+      expect(shown(stealth, stats: plate, rules: noArmor),
+          endsWith('. House rule: no armor disadvantage.'));
+    });
+
     test('conditions can give no disadvantage', () {
       const rules = EngineRules(conditionDisadvantage: false);
       final stealth = decide(asks());

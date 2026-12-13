@@ -45,6 +45,29 @@ const skillAbilities = <String, String>{
   'survival': 'wisdom',
 };
 
+/// The name the SRD 5.2.1 rules give each skill of [skillAbilities], by
+/// skill key: the form a check is shown with (#686).
+const skillNames = <String, String>{
+  'acrobatics': 'Acrobatics',
+  'animal-handling': 'Animal Handling',
+  'arcana': 'Arcana',
+  'athletics': 'Athletics',
+  'deception': 'Deception',
+  'history': 'History',
+  'insight': 'Insight',
+  'intimidation': 'Intimidation',
+  'investigation': 'Investigation',
+  'medicine': 'Medicine',
+  'nature': 'Nature',
+  'perception': 'Perception',
+  'performance': 'Performance',
+  'persuasion': 'Persuasion',
+  'religion': 'Religion',
+  'sleight-of-hand': 'Sleight of Hand',
+  'stealth': 'Stealth',
+  'survival': 'Survival',
+};
+
 const _abilityAbbreviations = {
   'str': 'strength',
   'dex': 'dexterity',
