@@ -6,7 +6,9 @@
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
+import 'package:azerpg_client/services/campaigns/default_models_service.dart';
 import 'package:azerpg_client/services/local_cache.dart';
+import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_model_catalog.dart';
 import 'package:azerpg_client/services/settings/campaign_settings_form.dart';
@@ -250,8 +252,12 @@ void main() {
             .onPressed !=
         null;
 
+    /// Opens the play screen; with [turns] it plays the opening, and with
+    /// [withDefaults] the Model dialog offers Make these my defaults.
     Future<void> open(WidgetTester tester,
-        {bool advancedFeatures = true}) async {
+        {bool advancedFeatures = true,
+        FakeTurnProvider? turns,
+        bool withDefaults = false}) async {
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -271,10 +277,20 @@ void main() {
         home: ConversationPage(
           campaignId: _campaignId,
           cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: FakeTurnProvider().client,
+          streamClient: (turns ?? FakeTurnProvider()).client,
           keyStore: keys,
           modelSettings: service,
           providers: testRouter(keys),
+          defaultModels: withDefaults
+              ? DefaultModelsService(
+                  defaults: DefaultPromptSettingsStore(
+                      LocalSettingsRepository(database)),
+                  campaigns: service,
+                  router: testRouter(keys),
+                  database: database,
+                )
+              : null,
+          playOpening: turns != null,
           advancedFeatures: advancedFeatures,
         ),
       ));
@@ -312,6 +328,96 @@ void main() {
       expect(find.byKey(const Key('connect-provider')), findsNothing);
       expect(sendEnabled(tester), isTrue);
       expect((await service.load(_campaignId)).provider, openRouterProviderId);
+    });
+
+    /// A Mistral campaign with a choice in every field the simple-mode
+    /// Model dialog leaves out (#535).
+    const everyField = CampaignModelSettings(
+      provider: 'mistral',
+      temperature: 0.4,
+      maxOutputTokens: 2048,
+      tasks: {
+        ModelTask.outline: ModelChoice(provider: 'groq', model: 'vision-1'),
+        ModelTask.characters: ModelChoice(provider: openRouterProviderId),
+      },
+      backup: ModelChoice(provider: 'groq'),
+      reasoning: true,
+    );
+
+    Future<void> everyFieldCampaign() =>
+        saveCampaignRows(database, _campaignId, campaign: {
+          'prompt_settings': {'model_settings': everyField.toJson()},
+        });
+
+    /// The Model dialog's fields beyond the story turns' provider and model.
+    const advancedKeys = [
+      Key('outline-provider'),
+      Key('characters-provider'),
+      Key('backup-provider'),
+      Key('campaign-model-reasoning'),
+      Key('campaign-model-make-defaults'),
+    ];
+    final temperature =
+        find.widgetWithText(TextField, CampaignSettingsForm.temperatureLabel);
+    final tokens = find.widgetWithText(TextField, 'Maximum output tokens');
+
+    testWidgets(
+        "simple mode: the banner's dialog offers only the story turns' "
+        'provider and model (#535)', (tester) async {
+      await everyFieldCampaign();
+      await open(tester, advancedFeatures: false, withDefaults: true);
+
+      await _tap(tester, find.byKey(const Key('connect-provider-choose')));
+
+      expect(find.byKey(const Key('turns-provider')), findsOneWidget);
+      for (final key in advancedKeys) {
+        expect(find.byKey(key), findsNothing, reason: '$key');
+      }
+      expect(temperature, findsNothing);
+      expect(tokens, findsNothing);
+    });
+
+    testWidgets(
+        'simple mode: saving keeps every hidden value, clears the banner '
+        'and plays the opening (#535)', (tester) async {
+      await everyFieldCampaign();
+      final turns = FakeTurnProvider();
+      await open(tester, advancedFeatures: false, turns: turns);
+      expect(find.byKey(const Key('connect-provider')), findsOneWidget);
+      expect(turns.openings, isEmpty);
+
+      await _tap(tester, find.byKey(const Key('connect-provider-choose')));
+      await _pickProvider(tester, 'turns', 'OpenRouter');
+      // Not settled: the opening shows its progress while it plays.
+      await tester.tap(find.byKey(const Key('campaign-model-save')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      final saved = await service.load(_campaignId);
+      expect(saved.provider, openRouterProviderId);
+      expect(saved.temperature, everyField.temperature);
+      expect(saved.maxOutputTokens, everyField.maxOutputTokens);
+      expect(saved.tasks, everyField.tasks);
+      expect(saved.backup, everyField.backup);
+      expect(saved.reasoning, isTrue);
+
+      expect(find.byKey(const Key('connect-provider')), findsNothing);
+      expect(turns.openings, [true]);
+    });
+
+    testWidgets("advanced mode: the banner's dialog offers every field",
+        (tester) async {
+      await everyFieldCampaign();
+      await open(tester, withDefaults: true);
+
+      await _tap(tester, find.byKey(const Key('connect-provider-choose')));
+
+      expect(find.byKey(const Key('turns-provider')), findsOneWidget);
+      for (final key in advancedKeys) {
+        expect(find.byKey(key), findsOneWidget, reason: '$key');
+      }
+      expect(temperature, findsOneWidget);
+      expect(tokens, findsOneWidget);
     });
 
     testWidgets('a provider with a key plays, showing tokens, not cost',
