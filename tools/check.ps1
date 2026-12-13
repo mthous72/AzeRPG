@@ -8,6 +8,14 @@ flutter analyze and flutter test. The tests run with APPDATA and XDG_DATA_HOME p
 stand-in folder holding decoys of the data earlier builds kept, and the step fails if a test
 moved or changed one (#391). This is what the `quality` workflow ran on every pull request.
 
+Only one quality gate runs at a time on a computer (#645): several at once slow the tests
+that use a real SQLite database until they time out. Before flutter pub get, the gate takes
+a lock shared by every clone and worktree on the computer. While another gate holds it, the
+gate says which folder that gate runs in and when it started, every minute, and waits.
+-NoWait fails at once instead. The lock is held until the script ends, also on a failure or
+Ctrl+C; -Release builds hold it too, with or without -SkipQuality. The pre-push hook's skip
+for a tree that already passed comes first, so it does not wait.
+
 -Release also builds the release apps from a commit (HEAD by default). The builds run in a
 separate worktree (-BuildRoot), so this checkout is not touched and uncommitted changes are
 not built:
@@ -36,6 +44,10 @@ Earlier builds are kept there, so the previous release is always at hand for a r
 .EXAMPLE
 pwsh tools/check.ps1
 Runs the quality gate.
+
+.EXAMPLE
+pwsh tools/check.ps1 -NoWait
+Runs the quality gate, or fails at once if another gate is running on this computer.
 
 .EXAMPLE
 pwsh tools/check.ps1 -Release
@@ -67,7 +79,9 @@ param(
     [ValidateRange(1, 2100000000)]
     [int]$BuildNumber = 0,
     # Set by the pre-push hook: skips the gate when this exact tree already passed it.
-    [switch]$FromHook
+    [switch]$FromHook,
+    # Fails at once, instead of waiting, while another gate runs on this computer (#645).
+    [switch]$NoWait
 )
 
 $ErrorActionPreference = 'Stop'
@@ -133,6 +147,75 @@ function Test-CleanTree {
     -not (git -C $repo status --porcelain --untracked-files=no)
 }
 
+# Only one gate runs at a time on this computer (#645). A named mutex is shared by every
+# folder, and Windows releases it when its process ends, also when the process is killed.
+# The file only tells a waiting gate who holds the lock; the mutex decides.
+$lockName = 'Global\AzeRPG-quality-gate'
+$lockHolderFile = Join-Path ([IO.Path]::GetTempPath()) 'azerpg-quality-gate-holder.json'
+
+function Get-GateLockHolder {
+    try {
+        $holder = Get-Content $lockHolderFile -Raw -ErrorAction Stop | ConvertFrom-Json
+        "started $($holder.Started), in $($holder.Folder), process $($holder.Pid)"
+    }
+    catch {
+        'its folder is not known'
+    }
+}
+
+# Takes the lock, waiting for it unless -NoWait is set, and returns the held mutex.
+# A mutex belongs to the thread that took it, so this runs on the script's own thread.
+function Enter-GateLock {
+    $mutex = [System.Threading.Mutex]::new($false, $lockName)
+    $held = $false
+    try {
+        $next = Get-Date
+        $wait = 0
+        while (-not $held) {
+            try {
+                $held = $mutex.WaitOne($wait)
+            }
+            catch [System.Threading.AbandonedMutexException] {
+                # The gate that held it was killed; the lock is now ours.
+                $held = $true
+            }
+            if ($held) { break }
+            if ($NoWait) {
+                Write-Host "Another quality gate is running on this computer ($(Get-GateLockHolder))." -ForegroundColor Red
+                Write-Host 'Run again when it has finished, or leave out -NoWait to wait for it.' -ForegroundColor Red
+                exit 1
+            }
+            if ((Get-Date) -ge $next) {
+                Write-Host "Waiting for another quality gate to finish ($(Get-GateLockHolder))..." -ForegroundColor Yellow
+                $next = (Get-Date).AddMinutes(1)
+            }
+            # Short waits, so Ctrl+C stops a waiting gate at once.
+            $wait = 500
+        }
+        [pscustomobject]@{
+            Folder  = [IO.Path]::GetFullPath($repo)
+            Started = (Get-Date).ToString('yyyy-MM-dd HH:mm')
+            Pid     = $PID
+        } | ConvertTo-Json | Set-Content -Path $lockHolderFile -ErrorAction SilentlyContinue
+        $mutex
+    }
+    finally {
+        if (-not $held) { $mutex.Dispose() }
+    }
+}
+
+function Exit-GateLock($Mutex) {
+    try {
+        $holder = Get-Content $lockHolderFile -Raw -ErrorAction Stop | ConvertFrom-Json
+        if ($holder.Pid -eq $PID) { Remove-Item $lockHolderFile -ErrorAction SilentlyContinue }
+    }
+    catch {
+        # Advisory only; a missing or unreadable file does not matter.
+    }
+    $Mutex.ReleaseMutex()
+    $Mutex.Dispose()
+}
+
 # The gate records the tree it passed, so the pre-push hook can skip a tree already checked.
 $stamp = (git -C $repo rev-parse --path-format=absolute --git-path azerpg-checks-passed).Trim()
 $tree = (git -C $repo rev-parse 'HEAD^{tree}').Trim()
@@ -147,218 +230,228 @@ if ($FromHook) {
     }
 }
 
-if (-not $SkipQuality) {
-    Push-Location (Join-Path $repo 'client')
-    try {
-        Invoke-Step 'flutter pub get' { Invoke-Native flutter pub get }
-        Invoke-Step 'dart format' { Invoke-Native dart format --output=none --set-exit-if-changed . }
-        Invoke-Step 'flutter analyze' { Invoke-Native flutter analyze }
-        Invoke-Step 'flutter test' {
-            # Tests run with APPDATA and XDG_DATA_HOME pointed at a stand-in folder holding
-            # decoys where builds before #369 kept their data. A test that read the real
-            # folders would move a player's data; here it moves a decoy and the step fails (#391).
-            $standIn = Join-Path ([IO.Path]::GetTempPath()) "azerpg-check-appdata-$([guid]::NewGuid().ToString('N'))"
-            $decoys = 'com.example\AzeRPG\azerpg.sqlite3', 'com.example\AzeRPG\flutter_secure_storage.dat', 'com.example\azerpg_client\azerpg.sqlite3'
-            foreach ($decoy in $decoys) {
-                $file = Join-Path $standIn $decoy
-                New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
-                Set-Content -Path $file -Value "azerpg check decoy: $decoy" -NoNewline
-            }
-            $savedAppData = $env:APPDATA
-            $savedDataHome = $env:XDG_DATA_HOME
-            $savedSuppress = $env:FLUTTER_SUPPRESS_ANALYTICS
-            $moved = @()
-            try {
-                $env:APPDATA = $standIn
-                $env:XDG_DATA_HOME = $standIn
-                # Flutter keeps its settings and analytics state under APPDATA; the stand-in has none.
-                $env:FLUTTER_SUPPRESS_ANALYTICS = 'true'
-                Invoke-Native flutter test --reporter failures-only
-            }
-            finally {
-                $env:APPDATA = $savedAppData
-                $env:XDG_DATA_HOME = $savedDataHome
-                $env:FLUTTER_SUPPRESS_ANALYTICS = $savedSuppress
-                $moved = @($decoys | Where-Object {
-                        $file = Join-Path $standIn $_
-                        -not (Test-Path $file) -or (Get-Content $file -Raw) -ne "azerpg check decoy: $_"
-                    })
-                Remove-Item $standIn -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            if ($moved) {
-                throw "flutter test moved or changed files in the folders earlier builds used: $($moved -join ', ') (#391)"
-            }
-        }
-    }
-    finally {
-        Pop-Location
-    }
-    if (-not $script:failed -and (Test-CleanTree)) {
-        Set-Content -Path $stamp -Value $tree -NoNewline
-    }
+# The lock covers the whole gate and the release builds, and is let go however they end.
+$gateLock = $null
+if (-not $SkipQuality -or $Release) {
+    $gateLock = Enter-GateLock
 }
-
-if ($Release -and -not $script:failed) {
-    $sha = (git -C $repo rev-parse --verify "$Ref^{commit}").Trim()
-    $short = $sha.Substring(0, 7)
-    $modeDefine = "--dart-define=AZERPG_PROVIDER_MODE=$ProviderMode"
-    # The commit, shown on the Credits and licenses screen so a pilot can report the build (#371).
-    $buildDefine = "--dart-define=AZERPG_BUILD=$short"
-    # Names an artifact: the commit's short hash, marked when it is the offline test build.
-    $tag = if ($ProviderMode -eq 'offline') { "offline-$short" } else { $short }
-    $artifacts = Join-Path $BuildRoot 'artifacts'
-    $client = Join-Path $BuildRoot 'client'
-    if (-not $BuildNumber) {
-        $now = (Get-Date).ToUniversalTime()
-        $BuildNumber = [int]('{0:yy}{1:000}{0:HHmm}' -f $now, $now.DayOfYear)
-    }
-    if ($Ref -eq 'HEAD' -and -not (Test-CleanTree)) {
-        Write-Host "Building $short as committed; uncommitted changes are not built." -ForegroundColor Yellow
-    }
-
-    Invoke-Step "Prepare build worktree at $short" {
-        if (Test-Path (Join-Path $BuildRoot '.git')) {
-            Invoke-Native git -C $BuildRoot checkout --quiet --force --detach $sha
-        }
-        elseif (Test-Path $BuildRoot) {
-            throw "$BuildRoot exists and is not a git worktree. Remove it or pass -BuildRoot."
-        }
-        else {
-            Invoke-Native git -C $repo worktree add --quiet --detach $BuildRoot $sha
-        }
-        New-Item -ItemType Directory -Force $artifacts | Out-Null
-        Push-Location $client
+try {
+    if (-not $SkipQuality) {
+        Push-Location (Join-Path $repo 'client')
         try {
-            # The repository keeps the Android project (#368); Windows is generated here.
-            if (-not (Test-Path 'windows')) { Invoke-Native flutter create --org io.github.mthous72 --platforms=windows . }
-            # A ref from before #368 has no Android project. Its folder may still be here,
-            # holding only ignored files from a later build, so look for a project file.
-            if (-not (Test-Path 'android\app\build.gradle.kts')) { Invoke-Native flutter create --platforms=android . }
-            # Names the app and its organization in the Windows runner (#321, #369), also in a
-            # windows/ folder generated before them; safe to run again.
-            & (Join-Path $repo 'client\tool\configure_windows_runner.ps1')
-            Invoke-Native flutter pub get
+            Invoke-Step 'flutter pub get' { Invoke-Native flutter pub get }
+            Invoke-Step 'dart format' { Invoke-Native dart format --output=none --set-exit-if-changed . }
+            Invoke-Step 'flutter analyze' { Invoke-Native flutter analyze }
+            Invoke-Step 'flutter test' {
+                # Tests run with APPDATA and XDG_DATA_HOME pointed at a stand-in folder holding
+                # decoys where builds before #369 kept their data. A test that read the real
+                # folders would move a player's data; here it moves a decoy and the step fails (#391).
+                $standIn = Join-Path ([IO.Path]::GetTempPath()) "azerpg-check-appdata-$([guid]::NewGuid().ToString('N'))"
+                $decoys = 'com.example\AzeRPG\azerpg.sqlite3', 'com.example\AzeRPG\flutter_secure_storage.dat', 'com.example\azerpg_client\azerpg.sqlite3'
+                foreach ($decoy in $decoys) {
+                    $file = Join-Path $standIn $decoy
+                    New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+                    Set-Content -Path $file -Value "azerpg check decoy: $decoy" -NoNewline
+                }
+                $savedAppData = $env:APPDATA
+                $savedDataHome = $env:XDG_DATA_HOME
+                $savedSuppress = $env:FLUTTER_SUPPRESS_ANALYTICS
+                $moved = @()
+                try {
+                    $env:APPDATA = $standIn
+                    $env:XDG_DATA_HOME = $standIn
+                    # Flutter keeps its settings and analytics state under APPDATA; the stand-in has none.
+                    $env:FLUTTER_SUPPRESS_ANALYTICS = 'true'
+                    Invoke-Native flutter test --reporter failures-only
+                }
+                finally {
+                    $env:APPDATA = $savedAppData
+                    $env:XDG_DATA_HOME = $savedDataHome
+                    $env:FLUTTER_SUPPRESS_ANALYTICS = $savedSuppress
+                    $moved = @($decoys | Where-Object {
+                            $file = Join-Path $standIn $_
+                            -not (Test-Path $file) -or (Get-Content $file -Raw) -ne "azerpg check decoy: $_"
+                        })
+                    Remove-Item $standIn -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                if ($moved) {
+                    throw "flutter test moved or changed files in the folders earlier builds used: $($moved -join ', ') (#391)"
+                }
+            }
         }
         finally {
             Pop-Location
         }
-        $BuildRoot
+        if (-not $script:failed -and (Test-CleanTree)) {
+            Set-Content -Path $stamp -Value $tree -NoNewline
+        }
     }
 
-    # Android release builds are signed with the release key (#251). Its properties file is
-    # outside every checkout; docs/operations/android-release.md says how to make it.
-    Invoke-Step 'Android release key' {
-        $keyProperties = $env:AZERPG_ANDROID_KEY_PROPERTIES
-        if (-not $keyProperties) { $keyProperties = Join-Path $HOME '.azerpg\android-key.properties' }
-        if (-not (Test-Path $keyProperties -PathType Leaf)) {
-            throw "No Android release key properties at $keyProperties. See docs/operations/android-release.md."
+    if ($Release -and -not $script:failed) {
+        $sha = (git -C $repo rev-parse --verify "$Ref^{commit}").Trim()
+        $short = $sha.Substring(0, 7)
+        $modeDefine = "--dart-define=AZERPG_PROVIDER_MODE=$ProviderMode"
+        # The commit, shown on the Credits and licenses screen so a pilot can report the build (#371).
+        $buildDefine = "--dart-define=AZERPG_BUILD=$short"
+        # Names an artifact: the commit's short hash, marked when it is the offline test build.
+        $tag = if ($ProviderMode -eq 'offline') { "offline-$short" } else { $short }
+        $artifacts = Join-Path $BuildRoot 'artifacts'
+        $client = Join-Path $BuildRoot 'client'
+        if (-not $BuildNumber) {
+            $now = (Get-Date).ToUniversalTime()
+            $BuildNumber = [int]('{0:yy}{1:000}{0:HHmm}' -f $now, $now.DayOfYear)
         }
-        # Named explicitly, so Gradle fails instead of falling back to the debug key.
-        $env:AZERPG_ANDROID_KEY_PROPERTIES = (Resolve-Path $keyProperties).Path
-        $keyProperties
-    }
+        if ($Ref -eq 'HEAD' -and -not (Test-CleanTree)) {
+            Write-Host "Building $short as committed; uncommitted changes are not built." -ForegroundColor Yellow
+        }
 
-    Push-Location $client
-    try {
-        $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
-        Invoke-Step 'Windows release build' {
-            Invoke-Native flutter build windows --release $modeDefine $buildDefine
-            # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
-            # starts on a PC that does not have it installed.
-            foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
-                Copy-Item (Join-Path $env:WINDIR "System32\$dll") $windowsRelease -Force
+        Invoke-Step "Prepare build worktree at $short" {
+            if (Test-Path (Join-Path $BuildRoot '.git')) {
+                Invoke-Native git -C $BuildRoot checkout --quiet --force --detach $sha
             }
-            $zip = Join-Path $artifacts "azerpg-windows-$tag.zip"
-            Compress-Archive -Path "$windowsRelease\*" -DestinationPath $zip -Force
-            $zip
-        }
-        $iscc = $InnoSetup
-        if (-not $iscc) {
-            $iscc = @(
-                (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
-                "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-                "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
-                "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
-            ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-        }
-        if ($iscc) {
-            Invoke-Step 'Windows installer' {
-                $version = (Select-String -Path 'pubspec.yaml' -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
-                $name = "azerpg-windows-setup-$tag"
-                Invoke-Native $iscc /Q "/DSourceDir=$windowsRelease" "/DAppVersion=$version" "/DOutputDir=$artifacts" "/DOutputName=$name" (Join-Path $PSScriptRoot 'windows_installer.iss')
-                Join-Path $artifacts "$name.exe"
-            }
-        }
-        else {
-            $why = 'Inno Setup 6 was not found; install it or pass -InnoSetup <path to ISCC.exe>'
-            if ($RequireInstaller) {
-                Invoke-Step 'Windows installer' { throw $why }
+            elseif (Test-Path $BuildRoot) {
+                throw "$BuildRoot exists and is not a git worktree. Remove it or pass -BuildRoot."
             }
             else {
-                Write-Host "`n==> Windows installer: skipped. $why." -ForegroundColor Yellow
-                Add-Result 'Windows installer' 'skip' 0 $why
+                Invoke-Native git -C $repo worktree add --quiet --detach $BuildRoot $sha
             }
+            New-Item -ItemType Directory -Force $artifacts | Out-Null
+            Push-Location $client
+            try {
+                # The repository keeps the Android project (#368); Windows is generated here.
+                if (-not (Test-Path 'windows')) { Invoke-Native flutter create --org io.github.mthous72 --platforms=windows . }
+                # A ref from before #368 has no Android project. Its folder may still be here,
+                # holding only ignored files from a later build, so look for a project file.
+                if (-not (Test-Path 'android\app\build.gradle.kts')) { Invoke-Native flutter create --platforms=android . }
+                # Names the app and its organization in the Windows runner (#321, #369), also in a
+                # windows/ folder generated before them; safe to run again.
+                & (Join-Path $repo 'client\tool\configure_windows_runner.ps1')
+                Invoke-Native flutter pub get
+            }
+            finally {
+                Pop-Location
+            }
+            $BuildRoot
         }
-        Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline }
-        $buildNumberArg = "--build-number=$BuildNumber"
-        # After building a bundle, Flutter runs the SDK's apkanalyzer.bat, which fails when the
-        # SDK path contains a space (the default under C:\Users\<First Last>\). Give Flutter the
-        # SDK's short 8.3 path for the Android steps. A `flutter config --android-sdk` setting
-        # takes precedence over ANDROID_HOME, so set that one to a path without spaces yourself.
-        $savedAndroidHome = $env:ANDROID_HOME
+
+        # Android release builds are signed with the release key (#251). Its properties file is
+        # outside every checkout; docs/operations/android-release.md says how to make it.
+        Invoke-Step 'Android release key' {
+            $keyProperties = $env:AZERPG_ANDROID_KEY_PROPERTIES
+            if (-not $keyProperties) { $keyProperties = Join-Path $HOME '.azerpg\android-key.properties' }
+            if (-not (Test-Path $keyProperties -PathType Leaf)) {
+                throw "No Android release key properties at $keyProperties. See docs/operations/android-release.md."
+            }
+            # Named explicitly, so Gradle fails instead of falling back to the debug key.
+            $env:AZERPG_ANDROID_KEY_PROPERTIES = (Resolve-Path $keyProperties).Path
+            $keyProperties
+        }
+
+        Push-Location $client
         try {
-            $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android\sdk')) |
-                Where-Object { $_ -and (Test-Path $_ -PathType Container) } | Select-Object -First 1
-            if ($sdk -and $sdk.Contains(' ')) {
-                $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($sdk).ShortPath
-                if ($short.Contains(' ')) {
-                    Write-Host "`n==> Android SDK path has a space and no short name: $sdk. The app bundle step may fail." -ForegroundColor Yellow
+            $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
+            Invoke-Step 'Windows release build' {
+                Invoke-Native flutter build windows --release $modeDefine $buildDefine
+                # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
+                # starts on a PC that does not have it installed.
+                foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+                    Copy-Item (Join-Path $env:WINDIR "System32\$dll") $windowsRelease -Force
+                }
+                $zip = Join-Path $artifacts "azerpg-windows-$tag.zip"
+                Compress-Archive -Path "$windowsRelease\*" -DestinationPath $zip -Force
+                $zip
+            }
+            $iscc = $InnoSetup
+            if (-not $iscc) {
+                $iscc = @(
+                    (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+                    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+                    "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+                    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+                ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+            }
+            if ($iscc) {
+                Invoke-Step 'Windows installer' {
+                    $version = (Select-String -Path 'pubspec.yaml' -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
+                    $name = "azerpg-windows-setup-$tag"
+                    Invoke-Native $iscc /Q "/DSourceDir=$windowsRelease" "/DAppVersion=$version" "/DOutputDir=$artifacts" "/DOutputName=$name" (Join-Path $PSScriptRoot 'windows_installer.iss')
+                    Join-Path $artifacts "$name.exe"
+                }
+            }
+            else {
+                $why = 'Inno Setup 6 was not found; install it or pass -InnoSetup <path to ISCC.exe>'
+                if ($RequireInstaller) {
+                    Invoke-Step 'Windows installer' { throw $why }
                 }
                 else {
-                    $env:ANDROID_HOME = $short
+                    Write-Host "`n==> Windows installer: skipped. $why." -ForegroundColor Yellow
+                    Add-Result 'Windows installer' 'skip' 0 $why
                 }
             }
-            Invoke-Step 'Android app bundle' {
-                Invoke-Native flutter build appbundle --release $modeDefine $buildDefine $buildNumberArg
-                $aab = Join-Path $artifacts "azerpg-android-$tag.aab"
-                Copy-Item 'build\app\outputs\bundle\release\app-release.aab' $aab -Force
-                "$aab (build $BuildNumber)"
+            Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline }
+            $buildNumberArg = "--build-number=$BuildNumber"
+            # After building a bundle, Flutter runs the SDK's apkanalyzer.bat, which fails when the
+            # SDK path contains a space (the default under C:\Users\<First Last>\). Give Flutter the
+            # SDK's short 8.3 path for the Android steps. A `flutter config --android-sdk` setting
+            # takes precedence over ANDROID_HOME, so set that one to a path without spaces yourself.
+            $savedAndroidHome = $env:ANDROID_HOME
+            try {
+                $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android\sdk')) |
+                    Where-Object { $_ -and (Test-Path $_ -PathType Container) } | Select-Object -First 1
+                if ($sdk -and $sdk.Contains(' ')) {
+                    $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($sdk).ShortPath
+                    if ($short.Contains(' ')) {
+                        Write-Host "`n==> Android SDK path has a space and no short name: $sdk. The app bundle step may fail." -ForegroundColor Yellow
+                    }
+                    else {
+                        $env:ANDROID_HOME = $short
+                    }
+                }
+                Invoke-Step 'Android app bundle' {
+                    Invoke-Native flutter build appbundle --release $modeDefine $buildDefine $buildNumberArg
+                    $aab = Join-Path $artifacts "azerpg-android-$tag.aab"
+                    Copy-Item 'build\app\outputs\bundle\release\app-release.aab' $aab -Force
+                    "$aab (build $BuildNumber)"
+                }
+                Invoke-Step 'Android release APK' {
+                    Invoke-Native flutter build apk --release $modeDefine $buildDefine $buildNumberArg
+                    $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
+                    Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
+                    "$apk (build $BuildNumber)"
+                }
             }
-            Invoke-Step 'Android release APK' {
-                Invoke-Native flutter build apk --release $modeDefine $buildDefine $buildNumberArg
-                $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
-                Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
-                "$apk (build $BuildNumber)"
+            finally {
+                $env:ANDROID_HOME = $savedAndroidHome
             }
         }
         finally {
-            $env:ANDROID_HOME = $savedAndroidHome
+            Pop-Location
         }
-    }
-    finally {
-        Pop-Location
-    }
 
-    $wslArgs = @()
-    if ($WslDistro) { $wslArgs = @('-d', $WslDistro) }
-    & wsl.exe @wslArgs --exec true 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        $why = 'WSL could not start the distro; run "wsl" to see why'
-        if ($RequireLinux) {
-            Invoke-Step 'Linux release build' { throw $why }
+        $wslArgs = @()
+        if ($WslDistro) { $wslArgs = @('-d', $WslDistro) }
+        & wsl.exe @wslArgs --exec true 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            $why = 'WSL could not start the distro; run "wsl" to see why'
+            if ($RequireLinux) {
+                Invoke-Step 'Linux release build' { throw $why }
+            }
+            else {
+                Write-Host "`n==> Linux release build: skipped. $why." -ForegroundColor Yellow
+                Add-Result 'Linux release build' 'skip' 0 $why
+            }
         }
         else {
-            Write-Host "`n==> Linux release build: skipped. $why." -ForegroundColor Yellow
-            Add-Result 'Linux release build' 'skip' 0 $why
+            Invoke-Step 'Linux release build (WSL)' {
+                Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
+                Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode $short
+                Join-Path $artifacts "azerpg-linux-$tag.tar.gz"
+            }
         }
     }
-    else {
-        Invoke-Step 'Linux release build (WSL)' {
-            Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
-            Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode $short
-            Join-Path $artifacts "azerpg-linux-$tag.tar.gz"
-        }
-    }
+}
+finally {
+    if ($gateLock) { Exit-GateLock $gateLock }
 }
 
 Write-Summary

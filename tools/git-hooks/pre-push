@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs the quality gate before a push, in place of GitHub Actions (#250).
 # Install once per clone:   git config core.hooksPath tools/git-hooks
-# The gate is skipped when the same commit already passed it.
+# The gate is skipped when the same commit already passed it. Otherwise check.ps1 waits
+# while another gate runs on this computer (#645).
 skip=1
 while read -r _ local_sha _ _; do
     case "$local_sha" in *[!0]*) skip=0 ;; esac

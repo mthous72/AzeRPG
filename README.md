@@ -99,11 +99,12 @@ GitHub Actions is turned off, so checks and release builds run on a developer's 
 ```powershell
 pwsh tools/check.ps1            # quality gate: pub get, format, analyze, test
 pwsh tools/check.ps1 -Release   # the gate, then the Windows, Android and Linux release builds
+pwsh tools/check.ps1 -NoWait    # the gate, but fail at once if another gate is running
 ```
 
-- **Quality gate:** what the `quality` workflow ran on every pull request. It stops at the first failure and ends with a table of the steps. Run it before merging, and say in the pull request what ran.
+- **Quality gate:** what the `quality` workflow ran on every pull request. It stops at the first failure and ends with a table of the steps. Run it before merging, and say in the pull request what ran. Only one gate runs at a time on a computer, across all clones and worktrees (#645): several at once slow the SQLite tests until they time out. A second gate prints "Waiting for another quality gate to finish" with the folder and start time of the one running, repeats it every minute, and starts when that one ends, however it ends. `-NoWait` fails at once instead, naming that folder. `-Release` builds take the same lock.
 - **Release builds:** built from a commit (`-Ref`, default `HEAD`) in a separate worktree, `C:\azerpg-build` (`-BuildRoot`), so your checkout is not touched and uncommitted changes are not built. Windows is built, zipped and packaged as an installer (with Inno Setup 6, if installed) and its integration tests run; then the Android app bundle and APK, signed with the release key and given a rising build number (see [Android release](docs/operations/android-release.md)); then Linux inside WSL. Each build is copied to `C:\azerpg-build\artifacts` with the commit's short hash in its name, and earlier builds stay there. The Linux build is skipped with a warning when WSL cannot start; pass `-RequireLinux` to make that a failure.
-- **Pre-push hook:** run `git config core.hooksPath tools/git-hooks` once per clone, and `git push` runs the quality gate first. It is skipped when the same commit already passed it.
+- **Pre-push hook:** run `git config core.hooksPath tools/git-hooks` once per clone, and `git push` runs the quality gate first. It is skipped, without waiting for the lock, when the same commit already passed it.
 
 The release builds need the Windows prerequisites in [docs/platform-support.md](docs/platform-support.md#desktop-builds), the Android SDK (Android Studio), and for Linux a WSL distro with its own Linux install of Flutter (the Windows one, reached through `/mnt/c`, cannot build Linux) and the packages listed in `tools/build_linux.sh`. For Ubuntu:
 
