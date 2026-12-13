@@ -51,7 +51,7 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
         ],
       ),
     );
-    if (confirmed != true || _isRestoring) return;
+    if (!mounted || confirmed != true || _isRestoring) return;
     setState(() {
       _isRestoring = true;
       _message = null;

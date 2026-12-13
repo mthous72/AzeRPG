@@ -280,7 +280,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
 
   /// Fills the card at random, keeping the description the player wrote.
   Future<void> _randomize() async {
-    if (!await _confirmReplace()) return;
+    if (!await _confirmReplace() || !mounted) return;
     final written = _concept == _randomDescription ? '' : _concept;
     final draft = _randomizer.generate(
       seed: DateTime.now().millisecondsSinceEpoch,
@@ -316,7 +316,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     final String sourceName;
     try {
       final file = await _pickFile();
-      if (file == null) return;
+      if (file == null || !mounted) return;
       if (file.size > CharacterImportService.maxCardFileBytes) {
         setState(() => _error = ImportProblem.tooLarge.message);
         return;

@@ -119,6 +119,36 @@ void main() {
     expect(find.textContaining('database locked'), findsNothing);
   });
 
+  testWidgets('answering the dialog after the page closed throws nothing',
+      (tester) async {
+    var restoreCalls = 0;
+    final store = _SnapshotStore([_snapshot('s1', 1)],
+        onRestore: (_) => restoreCalls += 1);
+    final navigator = GlobalKey<NavigatorState>();
+    final page = MaterialPageRoute<void>(
+        builder: (_) => SnapshotRestorePage(
+            campaignId: 'campaign-1', campaignStore: store));
+    await tester.pumpWidget(
+        MaterialApp(navigatorKey: navigator, home: const SizedBox()));
+    navigator.currentState!.push(page);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restore snapshot?'), findsOneWidget);
+
+    // Close the page under the open dialog, then answer the dialog (#542).
+    navigator.currentState!.removeRoute(page);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnapshotRestorePage), findsNothing);
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Restore')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(restoreCalls, 0);
+  });
+
   group('book', () {
     const page0 = Key('open-book-page-0');
     const page1 = Key('open-book-page-1');
