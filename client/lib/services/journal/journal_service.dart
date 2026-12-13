@@ -199,17 +199,13 @@ class JournalService {
   // Worded as `turnJournalEntry` words a stored entry.
   static String _title(String input) {
     final title = 'Turn: ${input.trim()}';
-    return title.length > journalTitleMaxLength
-        ? title.substring(0, journalTitleMaxLength)
-        : title;
+    return cutText(title, journalTitleMaxLength);
   }
 
   static String _summary(String narration) {
     final summary = narration.trim();
     if (summary.isEmpty) return journalNoNarration;
-    return summary.length > journalSummaryMaxLength
-        ? summary.substring(0, journalSummaryMaxLength)
-        : summary;
+    return cutText(summary, journalSummaryMaxLength);
   }
 
   /// The acts, scenes and beats of every outline version, by ID; a later

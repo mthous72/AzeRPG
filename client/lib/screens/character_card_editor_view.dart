@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show characterSheetKey, characterSheetOf;
+import '../engine/engine.dart'
+    show characterSheetKey, characterSheetOf, cutText;
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
@@ -456,7 +457,7 @@ class _CardDetails extends StatelessWidget {
 
   static String _preview(Object? value) {
     final text = value is String ? value : jsonEncode(value);
-    return text.length > 200 ? '${text.substring(0, 200)}…' : text;
+    return text.length > 200 ? '${cutText(text, 200)}…' : text;
   }
 
   static bool _isEmpty(Object? value) =>

@@ -7,7 +7,8 @@ import '../../engine/engine.dart'
         ImportedPlace,
         Location,
         applyImportedLore,
-        applyImportedPlaces;
+        applyImportedPlaces,
+        cutText;
 import '../card_import/lorebook_reader.dart'
     show maxLorebookContentLength, maxLorebookNameLength;
 import '../campaigns/campaign_cards.dart' show campaignCardCopy;
@@ -68,9 +69,7 @@ class CardPlacesCopier {
       final owner = jsonText(row['name']);
       String fill(String text, int max) {
         final filled = fillCardMacros(text, npcName: owner, userName: userName);
-        return filled.length <= max
-            ? filled
-            : filled.substring(0, max).trimRight();
+        return filled.length <= max ? filled : cutText(filled, max).trimRight();
       }
 
       for (final place in review.places) {

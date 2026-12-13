@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../engine/engine.dart' show cutText;
 import '../inference_client.dart';
 import '../model_router.dart';
 import 'character_card.dart';
@@ -156,7 +157,7 @@ List<CardRepairSuggestion> parseCardRepair(
         reason: trimmed.isEmpty
             ? defaultRepairReason
             : trimmed.length > maxRepairReasonLength
-                ? '${trimmed.substring(0, maxRepairReasonLength)}…'
+                ? '${cutText(trimmed, maxRepairReasonLength)}…'
                 : trimmed));
   }
   return suggestions;

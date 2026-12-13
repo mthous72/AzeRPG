@@ -127,5 +127,5 @@ String _cut(String text, int length) {
   final line = pyStrip(text.replaceAll(RegExp(r'\s+'), ' '));
   return line.length <= length
       ? line
-      : '${pyStrip(line.substring(0, length - 1))}…';
+      : '${pyStrip(cutText(line, length - 1))}…';
 }

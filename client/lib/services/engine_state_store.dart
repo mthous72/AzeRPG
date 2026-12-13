@@ -208,7 +208,7 @@ class EngineStateStore {
     final rows = await _database.listCampaignItems(
         EngineTables.journalEntries, campaignId);
     return [for (final row in rows) JournalEntry.validate(row)]..sort((a, b) {
-        final byTime = a.createdAt.compareTo(b.createdAt);
+        final byTime = compareTimestamps(a.createdAt, b.createdAt);
         return byTime != 0 ? byTime : a.id.compareTo(b.id);
       });
   }
@@ -257,7 +257,7 @@ class EngineStateStore {
       for (final row in rows)
         if (LocationRows.read(row) case final location?) location,
     ]..sort((a, b) {
-        final byTime = a.createdAt.compareTo(b.createdAt);
+        final byTime = compareTimestamps(a.createdAt, b.createdAt);
         return byTime != 0 ? byTime : a.id.compareTo(b.id);
       });
   }

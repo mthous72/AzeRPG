@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../engine/engine.dart' show cutText;
+
 /// Builds the recap for campaigns played offline or in direct mode, from the
 /// turns themselves and without a model call. The same turns and seed always
 /// give the same text.
@@ -69,7 +71,7 @@ class LocalRecap {
   static String _clip(String text, int limit) {
     final flat = text.replaceAll(RegExp(r'\s+'), ' ');
     if (flat.length <= limit) return flat;
-    return '${flat.substring(0, limit - 1).trimRight()}…';
+    return '${cutText(flat, limit - 1).trimRight()}…';
   }
 
   static String _endSentence(String text) =>

@@ -1,4 +1,4 @@
-import '../../engine/engine.dart' show readReplyObject;
+import '../../engine/engine.dart' show cutText, readReplyObject;
 import '../card_import/lorebook_reader.dart';
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
@@ -108,7 +108,7 @@ String lorebookSuggestMessage(
   for (final entry in entries.take(maxLorebookEntries)) {
     var content = _line(entry.content);
     if (content.length > maxSuggestContentLength) {
-      content = content.substring(0, maxSuggestContentLength).trimRight();
+      content = cutText(content, maxSuggestContentLength).trimRight();
     }
     final keys = entry.keys.map(_line).where((key) => key.isNotEmpty);
     lines.add([

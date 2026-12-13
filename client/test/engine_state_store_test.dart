@@ -220,6 +220,32 @@ void main() {
             ['First', 'Second']);
       });
 
+      test('a whole second is read before a fraction of it (#528)', () async {
+        JournalEntry at(String turnId, String title, String time) =>
+            JournalEntry.validate({
+              'id': '00000000-0000-4000-8000-00000000000${turnId[1]}',
+              'campaign_id': campaignId,
+              'turn_id': turnId,
+              'title': title,
+              'summary': 'S',
+              'event_type': 'turn',
+              'created_at': time,
+            });
+        // The later entry has the lower ID, so only the time orders them.
+        await state
+            .saveJournalEntry(at('t1', 'Later', '2026-12-01T00:00:00.250000Z'));
+        await state.saveJournalEntry(at('t2', 'First', '2026-12-01T00:00:00Z'));
+        expect([for (final item in await state.journal(campaignId)) item.title],
+            ['First', 'Later']);
+
+        await state.saveLocation(campaignId,
+            place(1, 'Later', createdAt: '2026-12-01T00:00:00.250000Z'));
+        await state.saveLocation(
+            campaignId, place(2, 'First', createdAt: '2026-12-01T00:00:00Z'));
+        expect([for (final p in await state.locations(campaignId)) p.name],
+            ['First', 'Later']);
+      });
+
       test('a snapshot keeps the engine state as the turn left it', () async {
         await state.saveOutline(outline());
         await state.saveNpcState(campaignId, npc(['Before']));
@@ -916,6 +942,25 @@ void main() {
     ]));
     expect(
         (await state.storySummary(campaignId))?.summary, 'After the upgrade.');
+  });
+
+  test('a row\'s updated_at always has six fraction digits (#528)', () {
+    final times = [
+      DateTime.utc(2026, 12, 9, 10),
+      DateTime.utc(2026, 12, 9, 10, 0, 0, 250),
+      DateTime.utc(2026, 12, 9, 10, 0, 0, 250, 1),
+    ];
+    final written = [
+      for (final time in times) LocalDatabase.updatedAtNow(time)
+    ];
+    expect(written, [
+      '2026-12-09T10:00:00.000000Z',
+      '2026-12-09T10:00:00.250000Z',
+      '2026-12-09T10:00:00.250001Z',
+    ]);
+    // SQL sorts the column as text: that is the order of the times.
+    expect([...written]..sort(), written);
+    expect([for (final text in written) DateTime.parse(text)], times);
   });
 
   test('a snapshot with a damaged state is read as having none', () {

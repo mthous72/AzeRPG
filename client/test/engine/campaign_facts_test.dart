@@ -1619,6 +1619,61 @@ void main() {
       expect(plain.assembly.protectedText, isNot(contains('Lore.')));
     });
   });
+
+  group('a whole second is before a fraction of it (#528)', () {
+    const whole = '2005-01-01T10:00:00Z';
+    const fraction = '2005-01-01T10:00:00.250000Z';
+
+    /// [count] lore entries, `Entry 0` last and at [whole], the rest at
+    /// [fraction]: `Entry 0` is the oldest.
+    List<CampaignFact> lore(int count, {bool visible = false}) {
+      final facts = _imported([
+        for (var i = 0; i < count; i++) _lore('Entry $i', keys: ['entry']),
+      ]).facts;
+      return [
+        for (final (i, fact) in facts.reversed.indexed)
+          _at(visible ? _visible(fact) : fact,
+              i == count - 1 ? whole : fraction),
+      ];
+    }
+
+    List<String> entries(Iterable<CampaignFact> facts) =>
+        [for (final fact in facts) fact.lore!.entry];
+
+    test('in the pinned facts sent', () {
+      final facts = [
+        for (final (i, fact) in lore(maxPinnedFacts + 1).indexed)
+          fact.pinnedByPlayer(i == maxPinnedFacts ? whole : fraction),
+      ];
+      final sent = entries(sentPinnedFacts(facts, names));
+      expect(sent, hasLength(maxPinnedFacts));
+      expect(sent, isNot(contains('Entry 0')));
+    });
+
+    test('in the hidden lore sent', () {
+      final sent = entries(sentHiddenLore(
+          lore(maxHiddenLoreInPrompt + 1), names,
+          inPlay: NamesInPlay.find('entry', const [])));
+      expect(sent, hasLength(maxHiddenLoreInPrompt));
+      expect(sent, isNot(contains('Entry 0')));
+    });
+
+    test('in the known facts sent', () {
+      final text =
+          knownFactsText(lore(maxFactsInPrompt + 1, visible: true), names);
+      expect(text.split('\n'), hasLength(maxFactsInPrompt + 1));
+      expect(text, isNot(contains('Entry 0')));
+    });
+  });
+}
+
+/// [fact] as if recorded at [time].
+CampaignFact _at(CampaignFact fact, String time) {
+  final row = fact.toJson();
+  return CampaignFact.read({
+    ...row,
+    'record': {...row['record'] as Map<String, dynamic>, 'created_at': time},
+  });
 }
 
 /// A lore entry of Edrin's card.

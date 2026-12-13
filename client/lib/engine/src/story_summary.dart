@@ -205,5 +205,5 @@ String? readStorySummary(String raw) {
     // No space to cut at: cut the word.
     cut = pySlice(text, 0, storySummaryMaxLength - 1).length;
   }
-  return '${pyRstrip(head.substring(0, cut))}$_ellipsis';
+  return '${pyRstrip(cutText(head, cut))}$_ellipsis';
 }

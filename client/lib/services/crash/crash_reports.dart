@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../engine/engine.dart' show cutText;
 import '../diagnostic_logger.dart';
 import '../local_cache.dart';
 
@@ -130,7 +131,7 @@ String _clean(String text) {
   final cleaned = DiagnosticLogger.redact(text.replaceAll(_path, ''));
   return cleaned.length <= maxFrameLength
       ? cleaned
-      : '${cleaned.substring(0, maxFrameLength)}...';
+      : '${cutText(cleaned, maxFrameLength)}...';
 }
 
 /// The crash reports kept on the device, newest first. Nothing here is

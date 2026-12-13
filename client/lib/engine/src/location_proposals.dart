@@ -15,6 +15,7 @@ import 'models.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'story_map.dart' show StoryPlaceProposal;
+import 'timestamp.dart';
 
 /// The proposal type that creates or updates a place.
 const locationProposal = 'location';
@@ -1566,9 +1567,9 @@ String? latestChangedPlaceId(Iterable<Location> places) {
 }
 
 int _latestFirst(Location a, Location b) {
-  final byUpdate = b.updatedAt.compareTo(a.updatedAt);
+  final byUpdate = compareTimestamps(b.updatedAt, a.updatedAt);
   if (byUpdate != 0) return byUpdate;
-  final byCreation = b.createdAt.compareTo(a.createdAt);
+  final byCreation = compareTimestamps(b.createdAt, a.createdAt);
   return byCreation != 0 ? byCreation : b.id.compareTo(a.id);
 }
 

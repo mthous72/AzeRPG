@@ -106,7 +106,7 @@ List<ChatMessage> checkDecisionMessages({
   String lastNarration = '',
 }) {
   final before = lastNarration.length > _sceneSoFarLimit
-      ? lastNarration.substring(lastNarration.length - _sceneSoFarLimit)
+      ? cutTextStart(lastNarration, _sceneSoFarLimit)
       : lastNarration;
   final context = [
     if (pyStrip(sceneContext).isNotEmpty) sceneContext,
@@ -178,7 +178,7 @@ CheckDecisionReply parseCheckDecision(String raw) {
     skill: named.isEmpty
         ? null
         : named.length > 100
-            ? named.substring(0, 100)
+            ? cutText(named, 100)
             : named,
     reason: reason is String ? pyStrip(reason) : '',
   ));

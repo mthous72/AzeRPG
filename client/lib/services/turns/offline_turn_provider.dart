@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../../engine/engine.dart' show cutText;
 import '../ids.dart';
 import '../local_recap.dart';
 import 'campaign_opening.dart';
@@ -97,10 +98,8 @@ class OfflineTurnProvider implements TurnProvider {
       );
     }
     trace.savedTurnId = id;
-    for (final chunk in [
-      narration.substring(0, narration.length ~/ 2),
-      narration.substring(narration.length ~/ 2)
-    ]) {
+    final half = cutText(narration, narration.length ~/ 2);
+    for (final chunk in [half, narration.substring(half.length)]) {
       yield TurnEvent.narration(chunk);
     }
   }

@@ -81,6 +81,41 @@ String pySlice(String text, int start, [int? end]) {
   return to <= from ? '' : String.fromCharCodes(runes, from, to);
 }
 
+bool _isHighSurrogate(int unit) => (unit & 0xfc00) == 0xd800;
+bool _isLowSurrogate(int unit) => (unit & 0xfc00) == 0xdc00;
+
+/// [text] cut to at most [max] UTF-16 code units (`String.length`), never
+/// between the two halves of a surrogate pair (#529): a cut that would
+/// split an emoji steps back one unit and leaves it out. A lone half is
+/// unreadable to validation, so a plain `substring` there would make the
+/// text fail wherever it is checked next.
+///
+/// Use it, not `substring(0, max)`, to cut text that players, models or
+/// cards wrote. [max] keeps the meaning a limit counted in `String.length`
+/// has; [pySlice] is the cut counted in code points, as Python counts.
+String cutText(String text, int max) {
+  if (text.length <= max) return text;
+  if (max <= 0) return '';
+  final end = _isHighSurrogate(text.codeUnitAt(max - 1)) &&
+          _isLowSurrogate(text.codeUnitAt(max))
+      ? max - 1
+      : max;
+  return text.substring(0, end);
+}
+
+/// The end of [text], at most [max] UTF-16 code units of it, never
+/// starting with the second half of a surrogate pair (#529): [cutText]
+/// from the other side.
+String cutTextStart(String text, int max) {
+  if (text.length <= max) return text;
+  if (max <= 0) return '';
+  final start = text.length - max;
+  return text.substring(_isLowSurrogate(text.codeUnitAt(start)) &&
+          _isHighSurrogate(text.codeUnitAt(start - 1))
+      ? start + 1
+      : start);
+}
+
 /// Python's `repr(value)` of a float, which is also its `str`.
 String pyFloatRepr(double value) {
   if (value.isNaN) return 'nan';
