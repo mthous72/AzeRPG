@@ -68,6 +68,12 @@ abstract interface class SnapshotRepository {
   /// A campaign's snapshots in sequence order.
   Future<List<Map<String, dynamic>>> listForCampaign(String campaignId);
 
+  /// A campaign's snapshots in sequence order, without their engine state
+  /// (#550): each is `{id, sequence, created_at}`, and when it has a turn,
+  /// that turn's `player_input` and `narration` too. Its turn is the one
+  /// named by its `snapshot-<turnId>` ID, or else the one at its sequence.
+  Future<List<Map<String, dynamic>>> listEntries(String campaignId);
+
   /// Returns a campaign to the point after turn [sequence]: removes later
   /// turns and snapshots and its stored recap, in one transaction.
   Future<void> restoreTo(String campaignId, int sequence);
@@ -113,6 +119,38 @@ class LocalSnapshotRepository implements SnapshotRepository {
   @override
   Future<List<Map<String, dynamic>>> listForCampaign(String campaignId) =>
       database.listCampaignItems('snapshots', campaignId);
+
+  @override
+  Future<List<Map<String, dynamic>>> listEntries(String campaignId) async {
+    final snapshots = await database.listCampaignFields(
+        'snapshots', campaignId, const ['id', 'sequence', 'created_at']);
+    final turns = await database.listCampaignFields('turns', campaignId,
+        const ['id', 'sequence', 'player_input', 'narration']);
+    final byId = {for (final turn in turns) turn['id']: turn};
+    final bySequence = {for (final turn in turns) turn['sequence']: turn};
+    return [
+      for (final snapshot in snapshots)
+        {
+          ...snapshot,
+          if (_turnOf(snapshot, byId) ?? bySequence[snapshot['sequence']]
+              case final turn?) ...{
+            'player_input': _text(turn['player_input']),
+            'narration': _text(turn['narration']),
+          },
+        },
+    ];
+  }
+
+  /// The turn [snapshot]'s `snapshot-<turnId>` ID names, if any.
+  static Map<String, dynamic>? _turnOf(Map<String, dynamic> snapshot,
+          Map<Object?, Map<String, dynamic>> byId) =>
+      switch (snapshot['id']) {
+        final String id when id.startsWith('snapshot-') =>
+          byId[id.substring('snapshot-'.length)],
+        _ => null,
+      };
+
+  static String _text(Object? value) => value is String ? value : '';
 
   @override
   Future<void> restoreTo(String campaignId, int sequence) =>

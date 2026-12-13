@@ -64,22 +64,41 @@ class CampaignSummary {
       };
 }
 
+/// A restore point as the restore list shows it: no engine state.
 class CampaignSnapshot {
   const CampaignSnapshot({
     required this.id,
     required this.sequence,
     required this.createdAt,
+    this.playerInput,
+    this.narration,
   });
 
   final String id;
   final int sequence;
   final DateTime createdAt;
 
+  /// The action of the snapshot's turn, as the player typed it: empty for
+  /// the opening scene, null when the snapshot has no turn (#550).
+  final String? playerInput;
+
+  /// The narration of the snapshot's turn, as the player read it; null when
+  /// the snapshot has no turn (#550).
+  final String? narration;
+
+  /// Whether the snapshot was taken after a turn; the one taken before the
+  /// first turn has none (#550).
+  bool get hasTurn => playerInput != null || narration != null;
+
+  /// Reads `{id, sequence, created_at}`, and `player_input` and `narration`
+  /// when present.
   factory CampaignSnapshot.fromJson(Map<String, dynamic> json) {
     return CampaignSnapshot(
       id: json['id'] as String,
       sequence: json['sequence'] as int,
       createdAt: DateTime.parse(json['created_at'] as String),
+      playerInput: json['player_input'] as String?,
+      narration: json['narration'] as String?,
     );
   }
 }
@@ -139,6 +158,8 @@ abstract interface class CampaignStore {
     required String expectedRole,
   });
 
+  /// A campaign's snapshots in sequence order, each with its turn's action
+  /// and narration but not its engine state (#550).
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId);
 
   Future<void> restoreSnapshot({

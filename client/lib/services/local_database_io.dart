@@ -521,6 +521,39 @@ class LocalDatabase implements LocalDatabaseApi {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listCampaignFields(
+      String table, String campaignId, List<String> fields) async {
+    checkFieldNames(fields);
+    // Each field is read on its own, so the rest of the payload stays in
+    // the database (#550). A field the payload lacks is left out of the row.
+    final columns = [
+      'id',
+      for (final (index, field) in fields.indexed) ...[
+        "json_extract(payload, '\$.$field') AS v$index",
+        "json_type(payload, '\$.$field') AS t$index",
+      ],
+    ];
+    final rows = await database.query(table,
+        columns: columns,
+        where: 'campaign_id = ?',
+        whereArgs: [campaignId],
+        orderBy: "json_extract(payload, '\$.sequence') ASC, updated_at ASC");
+    return [
+      for (final row in rows)
+        {
+          for (final (index, field) in fields.indexed)
+            if (row['t$index'] case final String type)
+              field: switch (type) {
+                'object' || 'array' => jsonDecode(row['v$index']! as String),
+                'true' => true,
+                'false' => false,
+                _ => row['v$index'],
+              },
+        },
+    ];
+  }
+
+  @override
   Future<Map<String, CampaignActivity>> campaignActivity() async {
     final campaigns =
         await database.query('campaigns', columns: ['id', 'updated_at']);
