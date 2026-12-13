@@ -304,6 +304,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         textSize: services.storyTextSize,
         directorMode: DirectorModeStore(services.database),
         defaultModels: services.defaultModels,
+        story: services.storyExporter,
         playOpening: true,
         advancedFeatures: services.advancedFeatures.isOn,
       ),
@@ -347,6 +348,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         textSize: services.storyTextSize,
         directorMode: DirectorModeStore(services.database),
         defaultModels: services.defaultModels,
+        story: services.storyExporter,
         advancedFeatures: services.advancedFeatures.isOn,
       ),
     ));

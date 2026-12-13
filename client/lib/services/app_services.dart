@@ -31,6 +31,7 @@ import 'outlines/outline_service.dart';
 import 'places/places_service.dart';
 import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
+import 'portable/story_exporter.dart';
 import 'provider_catalog.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
@@ -301,6 +302,9 @@ class AppServices {
 
   /// Exports and imports campaigns.
   late final CampaignPorter campaignPorter = CampaignPorter(database);
+
+  /// Exports each campaign's story as Markdown (#548).
+  late final StoryExporter storyExporter = StoryExporter(database);
 
   /// Deletes campaigns from this device.
   late final CampaignDeleter campaignDeleter = CampaignDeleter(database);
