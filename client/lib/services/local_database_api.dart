@@ -1,5 +1,6 @@
 import '../engine/engine.dart'
     show EngineValueError, Location, LocationSource, withoutMissingReferences;
+import 'diagnostic_logger.dart';
 
 /// What every local database offers: the app's database, and the
 /// in-memory one the tests use.
@@ -319,6 +320,50 @@ class SnapshotState {
     );
   }
 
+  /// The state of [snapshot] that a restore of campaign [campaignId] puts
+  /// back (#556): [SnapshotState.of] without any row of another campaign,
+  /// which would overwrite that campaign's data. An import refuses such a
+  /// snapshot, so one is found only in a damaged database. A skipped row
+  /// is logged to [logger] by its table and count only.
+  factory SnapshotState.restoring(
+      Map<String, dynamic>? snapshot, String campaignId,
+      {DiagnosticLogger logger = const DiagnosticLogger()}) {
+    final state = SnapshotState.of(snapshot);
+    final skipped = <String, int>{};
+    bool owned(String table, Map<String, dynamic> row) {
+      if (row['campaign_id'] == campaignId) return true;
+      skipped[table] = (skipped[table] ?? 0) + 1;
+      return false;
+    }
+
+    List<Map<String, dynamic>> rows(
+            String table, List<Map<String, dynamic>> rows) =>
+        [
+          for (final row in rows)
+            if (owned(table, row)) row
+        ];
+    Map<String, dynamic>? outline(Map<String, dynamic>? row) =>
+        row != null && owned(EngineTables.outlines, row) ? row : null;
+    final restored = SnapshotState(
+      outline: outline(state.outline),
+      approvedOutline: outline(state.approvedOutline),
+      npcStates: rows(EngineTables.npcStates, state.npcStates),
+      mechanicalStates:
+          rows(EngineTables.mechanicalStates, state.mechanicalStates),
+      campaignFacts: rows(EngineTables.campaignFacts, state.campaignFacts),
+      locations: rows(EngineTables.locations, state.locations),
+    );
+    for (final MapEntry(key: table, value: count) in skipped.entries) {
+      logger.event(snapshotRowsSkippedEvent, {'table': table, 'count': count},
+          level: 'warning');
+    }
+    return restored;
+  }
+
+  /// The event [SnapshotState.restoring] logs for each table with rows of
+  /// another campaign.
+  static const snapshotRowsSkippedEvent = 'snapshot_rows_skipped';
+
   /// The row of the latest outline, or null when there is no outline.
   final Map<String, dynamic>? outline;
 
@@ -365,8 +410,8 @@ class SnapshotState {
 /// campaign creation set up.
 ///
 /// It is a setting, in the shape of a snapshot, not a row of `snapshots`:
-/// every snapshot there belongs to a turn, and campaign exports check that.
-/// So it is not exported, and an imported campaign cannot undo its first
+/// every snapshot there belongs to a turn. So it is not exported (an
+/// import does accept a snapshot of sequence 0, #556), and an imported campaign cannot undo its first
 /// turn, as one first played before #546 cannot. It names the first turn
 /// it was saved before: one saved before another first turn, such as that
 /// of a campaign replaced by an import, is not used.
