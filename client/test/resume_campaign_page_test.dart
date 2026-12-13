@@ -596,6 +596,61 @@ void main() {
       expect(editButton().onPressed, isNotNull);
     });
 
+    testWidgets(
+        'while deleting, the campaigns cannot be opened, then they can '
+        '(#539)', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await seed(tester);
+      final deleting = Completer<void>();
+      await tester.pumpWidget(MaterialApp(
+          theme: storybookTheme(),
+          home: ResumeCampaignPage(
+            campaignStore: _DeviceCampaigns(device),
+            streamClient: RecoveryProvider(offline: true).client,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            deleter: _WaitingDeleter(device, deleting.future),
+            outlines:
+                OutlineService(database: device, mode: ProviderMode.offline),
+            journal: JournalService(device),
+          )));
+      await tester.pumpAndSettle();
+      IconButton button(String tooltip) => tester.widget<IconButton>(find
+          .ancestor(
+              of: find.byTooltip(tooltip), matching: find.byType(IconButton))
+          .first);
+      const opens = [
+        'Outline of Ash Road',
+        'Journal of Ash Road',
+        'Restore snapshot'
+      ];
+      for (final tooltip in opens) {
+        expect(button(tooltip).onPressed, isNotNull, reason: tooltip);
+      }
+
+      await tapDelete(tester);
+      await tester.tap(find.byKey(const Key('delete-confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      for (final tooltip in opens) {
+        expect(button(tooltip).onPressed, isNull, reason: tooltip);
+      }
+      await tester.tap(find.text('Ash Road'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ConversationPage), findsNothing);
+
+      deleting.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Marsh Lights'), findsNothing);
+      for (final tooltip in opens) {
+        expect(button(tooltip).onPressed, isNotNull, reason: tooltip);
+      }
+      await tester.tap(find.text('Ash Road'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConversationPage), findsOneWidget);
+    });
+
     testWidgets('the cached list forgets the campaign', (tester) async {
       await seed(tester);
       final storage = MemoryStorage();
@@ -824,6 +879,20 @@ class _DeviceCampaigns extends FakeCampaignStore {
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async => [];
+}
+
+/// Deletes once [_go] completes, so a test can see the page mid-delete
+/// (#539).
+class _WaitingDeleter extends CampaignDeleter {
+  _WaitingDeleter(super.database, this._go);
+
+  final Future<void> _go;
+
+  @override
+  Future<void> delete(String campaignId) async {
+    await _go;
+    await super.delete(campaignId);
+  }
 }
 
 /// A store that lists [campaigns], none with snapshots.
