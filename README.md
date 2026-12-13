@@ -1,85 +1,123 @@
 # AzeRPG
 
-AzeRPG is an Android-first, AI-directed tabletop roleplaying app. The Flutter app runs its campaign engine on the device, and plays offline or with models reached through OpenRouter with the player's own key. The engine adds SX-5 roleplay context, adaptive campaign planning, D&D-style narrative mechanics and persistent NPC continuity.
+AzeRPG is a roleplaying app for people who enjoy SillyTavern but want an easier interface. Import your character cards, add an API key from a provider such as OpenRouter, and play. It runs on Android phones and Windows PCs, keeps your stories on your device, and needs no server to set up and no extensions to configure.
 
-## Current status
+Behind the chat, AzeRPG acts as the game master: it narrates, plays every NPC, and keeps track of what happened, who knows what, and how the characters feel, so long stories stay consistent.
 
-The client plays complete campaigns with local storage on Android and Windows, running the campaign engine on the device ([ADR-009](docs/decisions/ADR-009-engine-on-device.md)). Every distribution is standalone: it ships with everything it needs, and no AzeRPG server is needed to play ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)). The web build is dropped, and the Python backend it was ported from was removed in #304; it is in the git history before that. Linux builds but is not yet validated, and the macOS build is deprecated for now (#315); see [docs/platform-support.md](docs/platform-support.md).
+AzeRPG is an independent project. It is not affiliated with, endorsed by, or based on the code of SillyTavern; it reads the same character card formats ([ADR-005](docs/decisions/ADR-005-sillytavern-reference-boundary.md)).
 
-GitHub Actions is turned off. Checks and release builds run on a developer's computer with `tools/check.ps1`; see [Local checks](#local-checks).
+## Why it's easier
 
-## Download
+- **No server.** Install the app and open it. The whole campaign engine runs on your phone or PC ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)).
+- **Simple mode by default.** The home screen has **New campaign** and **Continue**. Everything else waits behind one switch, **Tools › Advanced features** ([ADR-013](docs/decisions/ADR-013-simple-mode.md)).
+- **Memory without bookkeeping.** The app writes its own story summary, recaps and facts as you play, and puts the relevant ones in each prompt. You don't manage summaries or World Info by hand.
+- **Keys in one place.** **Tools › Providers** lists free and paid providers, links to each one's key page, and tests your key.
 
-Android builds are signed with AzeRPG's release key. Pilots install the app from the Google Play internal testing track. APKs for direct installs are published on the [Releases page](https://github.com/mthous72/AzeRPG/releases); a direct install and a Play install cannot update each other. Builds from before #251 (`com.example.azerpg_client`) are a separate app: export your campaigns there and import them into the new one.
+## Install
 
-`tools/check.ps1 -Release` builds Windows as a zip and an installer (see [Local checks](#local-checks)). The installer installs for the current user into `%LOCALAPPDATA%\Programs\AzeRPG` without admin rights, adds a Start menu shortcut (and a desktop one if you choose), installs over any earlier or later version, and leaves your campaigns in place when uninstalled. Both carry the Visual C++ runtime, so they start on a PC without it.
+AzeRPG is in pre-release. Builds are on the [Releases page](https://github.com/mthous72/AzeRPG/releases); each release lists its files and what changed.
 
-Release builds play through a free AI provider with your own key: OpenRouter unless you choose another. Every key lives on one page, **Providers**, under **Tools** on the home screen (on the home screen itself too with Advanced features on): pick a provider, get a key from its site, paste it there, and mark the provider **Use for stories**. With no key saved for that provider, **New campaign** shows the same page first (**Connect a provider**), then goes straight on to creation. If the key goes missing later, the play screen says so and links to **Providers**.
+- **Windows 10/11 (x64):** download `azerpg-windows-setup-<commit>.exe` and run it. It installs for your user only, with no admin rights, and adds a Start menu shortcut. The installer is not code-signed, so Windows SmartScreen warns about an unknown publisher: choose **More info**, then **Run anyway**. The `.zip` is the same app without an installer.
+- **Android:** download `azerpg-android-<commit>.apk` on your phone and open it. Allow installs from this source when Android asks. A newer APK installs over an older one and keeps your campaigns. (The `.aab` file is for Google Play, where AzeRPG is not published yet.)
+- **Linux (x64):** `azerpg-linux-<commit>.tar.gz` is built with each release but has not yet been tested on a Linux machine ([platform support](docs/platform-support.md#supported-targets)).
+
+macOS is not built for now (#315), and there is no web version.
+
+Before installing a build that upgrades the database, read its release notes: some upgrades can't be rolled back by reinstalling the older build, so export or back up first.
+
+## Start playing
+
+1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider (Google AI Studio, Groq and OpenRouter are listed first: free, no card), tap **Get a key**, paste the key, and **Continue**.
+2. **Import your cards.** Choose your own character's card, then the NPC cards you want: none, one, or up to 6. The first NPC is the main one. Cards can be PNG (`chara` or `ccv3`), JSON, or Markdown.
+3. **Play.** If the cards have greetings, pick the one that opens the story (alternate greetings included). The narrator retells it in the story's voice, and you take it from there.
+
+Your campaigns are under **Continue**. Keys and providers are under **Tools › Providers** at any time.
+
+## Coming from SillyTavern
+
+What carries over from a card:
+
+- Name and description: these are what the model is told about your character and the main NPC. Other NPCs add their personality and goals.
+- Every other field (scenario, example messages, system prompt, creator notes and so on) is kept with the card but not sent to the model: AzeRPG writes its own prompt.
+- Greetings and alternate greetings, with `{{char}}` and `{{user}}` filled in.
+- The card's embedded lorebook (`character_book`). After import you mark each entry as a **Place**, **Lore** or **Skip**. Lore entries come up when the story mentions their name or keywords; `constant` entries are always known. SillyTavern's other activation settings (secondary keys, regex, order, depth, probability, budget) are ignored: AzeRPG decides what goes in the prompt (#356, #474).
+
+What doesn't carry over:
+
+- Standalone lorebook / World Info files can't be imported yet (#357).
+- Chats, presets, extensions and group chats are not imported. A campaign with several NPC cards plays them all in one story.
+- There are no swipes. You can **Undo** or **Regenerate** the latest turn.
 
 ## Features
 
-**Play**
+**Story and memory**
 
-- Two provider modes:
-  - **offline:** local, deterministic placeholder turns with no network, for tests and development;
-  - **direct:** the device streams from OpenRouter with the player's key, and its own campaign engine checks and applies what the model proposes.
-- A session cost estimate at the top of the play screen in direct mode: what the turns played since the screen opened have cost, as OpenRouter reported it for the model each request used, with the requests, tokens and model. Your OpenRouter activity page has the amounts billed.
-- Streamed turns with interrupted-turn recovery: a retry reuses the turn ID and never generates or bills a turn twice.
-- Resume a campaign with its history and recap, and restore it to an earlier snapshot.
-- Campaign outlines of acts, scenes and beats: generate one from a brief (written by a model in direct mode), edit its beats, and approve it. The approved outline's current scene and beat guide each turn and show on the play screen.
-- Two play styles, chosen per campaign and changeable from the play screen:
-  - **Rules** (the default): D&D-style checks, hit points and conditions;
-  - **Narrative:** no dice, hit points or conditions, and no rules text in the prompt. Characters need no game statistics.
-- Two campaign types:
-  - **Adventure;**
-  - **Relationship:** the outline follows a relationship arc, the NPC is played as a person with their own feelings, and the play screen says in plain words how the relationship is going and how the last turn moved it. Milestones are recorded in the journal.
-- One player character, a primary NPC, and up to 6 more NPCs, managed from the play screen's **Campaign NPCs**. A campaign made from cards in simple mode may start with no NPC, or with up to 6, the first being the primary NPC; in simple mode, **Campaign NPCs** adds more NPC cards during play, up to 6 NPCs counting the primary NPC. A character's role comes from the slot it fills.
-- Character cards from JSON, Markdown or PNG (`chara`/`ccv3`), with diagnostics and approval-based repair, and a full character editor. There's also a deterministic character randomizer.
-- Content limits: romance on or off, how far romantic scenes may go, themes to avoid, and how the NPC handles a crossed limit. They are sent as protected instructions that campaign instructions cannot override, and romantic content is only ever between adult characters.
-- **Simple mode** by default: import your cards and play. **Tools › Advanced features** brings back every other feature ([ADR-013](docs/decisions/ADR-013-simple-mode.md)).
-- **Director mode**, off by default for each campaign, reveals the director's private notes on the outline, NPC state and journal. These are spoilers.
-- Export campaigns to a portable bundle and import them on another device, replacing, merging or keeping both copies.
-- **Tools › Back up everything** and **Restore from backup**, in simple mode too: one file with every campaign, library character and setting worth keeping, never your keys.
-- A journal of the campaign's turns, checks and milestones.
-- Campaign settings: story and tone, world rules, custom instructions, content boundaries and model settings.
-  - **Randomize settings** proposes a premise and hook, tone and pacing, and world rules from a reusable seed. The proposal can be reviewed, edited, undone, and is never applied before the player chooses.
-  - It skips anything that touches the player's content boundaries.
-  - **Choose model** picks the model from OpenRouter's list once a key is saved. The list can be searched, and shows each model's input and output price per million tokens, its context length, and "Free" where it applies. It's kept on the device, with **Refresh list** to fetch it again. Offline builds make no request and keep a typed model field.
-  - Under the chosen model is a rough cost per turn: about 4,000 prompt tokens plus the campaign's maximum output tokens. Models at $0.05 or more a turn are flagged as expensive, not hidden. A model that OpenRouter no longer lists is kept and marked "Not in OpenRouter's current list".
-  - A campaign's model, temperature and maximum output tokens can be changed from the play screen's **Model** button. The change applies from its next turn and is recorded in Turn events.
+- Streamed replies, with **Cancel**, and **Retry** or **Dismiss** when a turn fails. A retried turn is never saved or billed twice.
+- **Undo** and **Regenerate** for the latest turn, in both modes (#546).
+- Long-campaign memory: a model-written story summary of older turns, facts that stay in the prompt while they matter, pinned facts that are always there, and a **Recap** of the story so far.
+- Hidden facts and the main NPC's private notes reach the model but aren't shown to you (unless you turn on Director mode), so NPCs can keep secrets (#522).
+- Campaign outlines of acts, scenes and beats (Advanced): generated from a brief, editable, and followed turn by turn.
+- Places the story visits, in a list and on a map that builds itself from play (Advanced).
+- A journal of turns, checks and milestones (Advanced). **Director mode** shows the spoilers: outline notes, NPC state and hidden facts.
 
-**Campaign engine**
+**Characters**
 
-- Typed campaign, character, NPC, Act, Scene, Beat, Turn and Snapshot models.
-- Outline generation in guided, freeform and "surprise me" modes. Versioned outline drafts refuse to overwrite one another.
-- Beat transitions, parent and consequence beats, and validated status changes.
-- Deterministic D&D-style narrative checks with advantage and disadvantage. Bounded HP, damage, healing, conditions and a mechanical audit history.
-- Primary-NPC state: memories, emotions, goals and relationships (from -1.0 to 1.0).
-- Campaign facts: memories, relationships and world facts recorded from turns for the player character, NPCs or the world, each visible to the player or to the director only.
-  - The model proposes changes as structured output, and the engine validates them before applying them (ADR-003).
-- Role-separated prompts: protected engine, rules and safety layers go in the system message, and campaign context goes in user messages (ADR-006).
-- Session recaps and journal entries with privacy filtering.
-- A versioned device database that upgrades existing campaigns on startup, tested against data saved by earlier builds (`fixtures/upgrade`). A database written by a newer build is refused, not downgraded, and the app says to install that version again.
-- Portable bundle format v2, which carries each campaign's engine state (outlines, NPC state, mechanical state and journal). Format 1 bundles still import.
+- Up to 6 NPCs in a campaign, counting the main NPC (Advanced allows a main NPC plus 6 more). Add, edit or remove NPC cards during play from **Campaign NPCs**.
+- **Characters** on the play screen shows each character's sheet, or the card text when there's no sheet.
+- Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
+- Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
 
-**Operations**
+**Play styles and campaign types**
 
-- Structured, redacted JSON logs: one event per turn, with a stable failure category and the turn's request ID.
-- Player-facing errors that say what to do next.
-- **Crash reports** and **Turn events** screens under **Tools** on the home screen with Advanced features on, to read and copy what the device kept for a problem report.
-- Credential-boundary tests prove the OpenRouter key never reaches databases, logs, exceptions, stream events or responses.
-- A release recovery smoke procedure against a fake OpenRouter that fails on purpose (`tools/fake_openrouter.py`).
+- **Narrative** (the simple-mode default): no dice, hit points or conditions. Cards need no statistics.
+- **Rules** (Advanced): D&D-style checks with advantage and disadvantage, hit points and conditions. Fifth-edition sheets are built from the SRD 5.2.1 rules: class, species, background, equipment and spells ([ADR-012](docs/decisions/ADR-012-srd-character-sheets.md)). Checks use the sheet's skill and save bonuses (#565), the prompt carries a short sheet summary (#566), and a character at 0 hit points falls unconscious until healed (#567).
+- **Relationship** campaigns (Advanced): the story follows a relationship arc, and the play screen says how the main NPC feels about you and how the last turn moved it.
 
-## Architecture
+**Content limits**
 
-- `client/lib/engine`: the campaign engine in pure Dart, held to the results in `fixtures/engine`
-- `client/lib/screens`: Flutter screens; `client/lib/services`: storage, providers, streaming and diagnostics
-- `fixtures/`: engine cases, character cards and data saved by earlier builds
-- `tools/check.ps1`: the local quality gate and release builds; `tools/windows_installer.iss`: the Windows installer (Inno Setup 6); `tools/build_linux.sh`: the Linux build in WSL
-- `tools/fake_openrouter.py`: a fake OpenRouter for the release recovery smoke run
-- `docs/`: decisions (`decisions/`), operations (`operations/`) and platform support
+Every campaign has a protected rule that romantic or sexual content is only ever between adult characters. With Advanced features on, a campaign can also set:
 
-## Development and testing
+- Romance on or off.
+- How far romantic scenes may go: **Fade to black** or **Suggestive**. There is no explicit setting.
+- Themes to avoid, and whether the NPC steers away in character or the narrator steps out when a limit is reached.
+
+These go in the protected part of the prompt, which campaign instructions can't override ([ADR-006](docs/decisions/ADR-006-layered-system-prompt.md)).
+
+**Providers and models**
+
+- OpenRouter, a bundled catalog of free providers, and paid providers (Anthropic, OpenAI, xAI) with your own account ([ADR-014](docs/decisions/ADR-014-multiple-inference-providers.md), [ADR-015](docs/decisions/ADR-015-built-in-paid-providers.md)).
+- Your own OpenAI-compatible server, such as Ollama or LM Studio, as a custom provider.
+- Default models for new campaigns, and a different model per campaign if you want one.
+- A turn that fails before any text arrives is tried once more, then played with the campaign's backup provider if it has one (#530).
+- Prompt caching for Anthropic models (directly or through OpenRouter): the part of the prompt that is the same every turn is marked for the provider to cache (#532).
+- Prompts are trimmed to fit the model's context window when the app knows its size.
+- Session cost from OpenRouter, or token counts from providers that don't report a price (Advanced).
+
+**Your data**
+
+- Everything stays on your device. There is no AzeRPG account or server.
+- **Tools › Back up everything** saves every campaign, character and setting worth keeping in one file, and **Restore from backup** brings it back, on any platform. Keys are never in it (#560).
+- Export the story as Markdown, rename campaigns, and (Advanced) export or import single campaigns and restore earlier snapshots.
+
+**Look and accessibility**
+
+- A storybook look with two themes, Storybook and Candlelight, or follow the system.
+- Adjustable story text size.
+- Screen-reader support: each message says who is speaking, and a finished turn is announced once (#538).
+
+## Developers
+
+### Architecture
+
+- `client/`: the Flutter app. `client/lib/engine` is the campaign engine in pure Dart, held to the cases in `fixtures/engine`; `client/lib/screens` has the screens; `client/lib/services` has storage, providers, streaming and diagnostics.
+- The model proposes state changes as structured output; the engine checks them before applying them ([ADR-003](docs/decisions/ADR-003-llm-authority.md)). Protected engine, rules and safety text goes in the system message, and campaign context in the user message ([ADR-006](docs/decisions/ADR-006-layered-system-prompt.md)).
+- A versioned local database upgrades existing campaigns on startup, tested against data saved by earlier builds (`fixtures/upgrade`). A database from a newer build is refused, not downgraded.
+- `tools/check.ps1`: the quality gate and release builds. `tools/windows_installer.iss`: the Windows installer (Inno Setup 6). `tools/build_linux.sh`: the Linux build in WSL. `tools/fake_openrouter.py`: a failing fake OpenRouter for the [release recovery smoke](docs/operations/release-recovery-smoke.md).
+- `docs/`: [decisions](docs/decisions/), [operations](docs/operations/), [product](docs/product/) and [platform support](docs/platform-support.md).
+
+The Python backend the engine was ported from was removed in #304; it is in the git history before that.
+
+### Building and testing
 
 ```bash
 cd client
@@ -87,14 +125,26 @@ flutter pub get
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
-flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux, or an Android device; a debug run is offline without the define
+flutter run -d windows --dart-define=AZERPG_PROVIDER_MODE=direct   # or -d linux, or an Android device
 ```
 
-Run `flutter pub get` before `dart format`: the format check depends on the SDK version in `pubspec.yaml`.
+Run `flutter pub get` before `dart format`: the format check depends on the SDK version in `pubspec.yaml`. The Windows and Linux folders are generated, not committed; see [Desktop builds](docs/platform-support.md#desktop-builds).
+
+The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
+
+| Mode | Turns come from | Default for |
+|---|---|---|
+| `offline` | Placeholder text from deterministic local generation; no network | Debug builds: `flutter run`, `flutter test` and the integration tests |
+| `direct` | The campaign's provider, with the key saved on the **Providers** page, through the engine on the device | Release and profile builds |
+
+Any other mode name is read as `offline`. An offline build says on the play screen that its turns are placeholder text. Other defines:
+
+- `AZERPG_SX5_SOURCE_URL` and `AZERPG_SX5_SHA256`: download the SX-5 roleplay framework once, check its hash and cache it. Without them the short built-in framework is used.
+- `AZERPG_OPENROUTER_BASE_URL`: point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
 
 ### Local checks
 
-GitHub Actions is turned off, so checks and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7):
+GitHub Actions is turned off, so checks and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7). The workflows in `.github/workflows/` are kept for reference only.
 
 ```powershell
 pwsh tools/check.ps1            # quality gate: pub get, format, analyze, test
@@ -102,11 +152,12 @@ pwsh tools/check.ps1 -Release   # the gate, then the Windows, Android and Linux 
 pwsh tools/check.ps1 -NoWait    # the gate, but fail at once if another gate is running
 ```
 
-- **Quality gate:** what the `quality` workflow ran on every pull request. It stops at the first failure and ends with a table of the steps. Run it before merging, and say in the pull request what ran. Only one gate runs at a time on a computer, across all clones and worktrees (#645): several at once slow the SQLite tests until they time out. A second gate prints "Waiting for another quality gate to finish" with the folder and start time of the one running, repeats it every minute, and starts when that one ends, however it ends. `-NoWait` fails at once instead, naming that folder. `-Release` builds take the same lock.
-- **Release builds:** built from a commit (`-Ref`, default `HEAD`) in a separate worktree, `C:\azerpg-build` (`-BuildRoot`), so your checkout is not touched and uncommitted changes are not built. Windows is built, zipped and packaged as an installer (with Inno Setup 6, if installed) and its integration tests run; then the Android app bundle and APK, signed with the release key and given a rising build number (see [Android release](docs/operations/android-release.md)); then Linux inside WSL. Each build is copied to `C:\azerpg-build\artifacts` with the commit's short hash in its name, and earlier builds stay there. The Linux build is skipped with a warning when WSL cannot start; pass `-RequireLinux` to make that a failure.
-- **Pre-push hook:** run `git config core.hooksPath tools/git-hooks` once per clone, and `git push` runs the quality gate first. It is skipped, without waiting for the lock, when every commit being pushed has a tree that already passed it; the gate keeps the last 10 trees it passed. A pushed commit that is the one checked out runs the gate. Any other pushed commit that has not passed fails the push, since the gate can only test the checkout: check out that branch and run `pwsh tools/check.ps1`, or push from it. A pass is recorded only when the checkout has no uncommitted changes and no untracked files outside `.gitignore` (#592); with them, the gate still runs and the push goes ahead if it passes, but the next push runs it again.
+- **Quality gate.** Stops at the first failure and ends with a table of the steps. Run it before merging and say in the pull request what ran.
+- **One gate at a time (#645).** Only one gate runs on a computer, across all clones and worktrees, because parallel runs slow the SQLite tests until they time out. A second gate prints "Waiting for another quality gate to finish" with the running gate's folder and start time, repeats it every minute, and starts when that one ends. `-NoWait` fails at once instead. `-Release` takes the same lock.
+- **Release builds.** Built from a commit (`-Ref`, default `HEAD`) in a separate worktree, `C:\azerpg-build` (`-BuildRoot`), so your checkout and uncommitted changes are not touched. It builds Windows (zip and installer, with Inno Setup 6 if installed) and runs its integration tests; then the Android app bundle and APK, signed with the release key ([Android release](docs/operations/android-release.md)); then Linux in WSL (skipped with a warning if WSL can't start; `-RequireLinux` makes that a failure). Files go to `C:\azerpg-build\artifacts`, named with the commit's short hash. `-ProviderMode offline` builds an offline test build named with `-offline`.
+- **Pre-push hook.** Run `git config core.hooksPath tools/git-hooks` once per clone, and `git push` runs the gate first. It is skipped when every pushed commit's tree already passed (the gate remembers its last 10). A pushed commit that is checked out runs the gate; any other pushed commit that hasn't passed fails the push, so check it out and run the gate. A pass is recorded only when the checkout has no uncommitted changes or untracked files (#592).
 
-The release builds need the Windows prerequisites in [docs/platform-support.md](docs/platform-support.md#desktop-builds), the Android SDK (Android Studio), and for Linux a WSL distro with its own Linux install of Flutter (the Windows one, reached through `/mnt/c`, cannot build Linux) and the packages listed in `tools/build_linux.sh`. For Ubuntu:
+Release builds need the Windows prerequisites in [Desktop builds](docs/platform-support.md#desktop-builds), the Android SDK (Android Studio), and for Linux a WSL distro with its own Linux Flutter install (the Windows one, through `/mnt/c`, can't build Linux) and the packages in `tools/build_linux.sh`. For Ubuntu:
 
 ```bash
 sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev git curl unzip xz-utils
@@ -114,52 +165,24 @@ git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git ~/flu
 echo 'export PATH="$HOME/flutter/bin:$PATH"' >> ~/.profile
 ```
 
-`tools/build_linux.sh` stops with a message naming what is missing. The workflows in `.github/workflows/` are kept for reference and are not run.
+`tools/build_linux.sh` stops with a message naming anything missing.
 
-The provider mode is set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
+### Diagnostics
 
-| Mode | Campaigns, characters and turns | Turns come from | Builds |
-|---|---|---|---|
-| `offline` | The local database | Placeholder text from deterministic local generation; no network. Default for debug builds: `flutter run`, `flutter test` and the integration tests | Android, desktop |
-| `direct` | The local database | The campaign's provider (OpenRouter unless another is chosen), using the key saved on the **Providers** page, through the engine on the device. Default for release and profile builds | Android, desktop |
+- Logs are JSON lines with a level, a logger and, for a turn, its request ID. Keys, `Authorization` values, prompts, player input, generated text and game state are never logged.
+- Each turn logs one `turn_stream` event with a failure category and attempt number. The device keeps the latest 100: **Tools › Turn events** (Advanced) lists and copies them. **Tools › Crash reports** does the same for crashes.
+- A failed turn's message ends with `(Request <id>)`. Include it in a problem report: it finds the turn's log line.
 
-With no define, the build type decides (#438). Pass `--dart-define=AZERPG_PROVIDER_MODE=offline` for an offline release build (what `-ProviderMode offline` does) or `=direct` to play from a debug run.
-
-`tools/check.ps1 -Release` builds in `direct` mode, passing the define explicitly; `-ProviderMode offline` builds the offline test build, whose files are named with `-offline`. In `direct` mode, while the provider used for stories has no key, **New campaign** shows the Providers page first (**Connect a provider**). If the key is missing later, the play screen says the campaign's provider has no key, links to **Providers** and disables sending. An `offline` build says on the play screen that its turns are placeholder text.
-
-In `direct` mode each turn also carries the SX-5 framework. Set `--dart-define=AZERPG_SX5_SOURCE_URL=<url>` and `--dart-define=AZERPG_SX5_SHA256=<hex>` to have the client download it once, check its hash and cache it; without them the short built-in framework is used. Set `--dart-define=AZERPG_OPENROUTER_BASE_URL=<url>` to point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
-
-Every build keeps its campaigns on the device ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)); any other mode name is read as `offline`. Desktop keeps its database in the app-support folder, and Android in app-private storage. See [docs/platform-support.md](docs/platform-support.md).
-
-Play a campaign from **New campaign** or **Continue** (**Resume campaign** with Advanced features on) on the home screen.
-
-## Diagnostics
-
-The app's logs are JSON lines with a level, a logger and, for a turn, its request ID.
-
-- **Never logged:** keys, `Authorization` values, prompts, player input, generated text and game state.
-- **Turn events:** the app logs one `turn_stream` event per turn, with the request ID, a failure category and the attempt number. It keeps the latest 100 on the device: **Turn events**, under **Tools** on the home screen with Advanced features on, lists them and copies them for a problem report.
-
-When a turn fails, the player sees a message saying what to do next, followed by `(Request <id>)`. Include that ID when reporting a failure: it finds the log line for the turn.
-
-[docs/operations/observability.md](docs/operations/observability.md) lists the events, fields and error codes, plus an operator review checklist. [docs/operations/release-recovery-smoke.md](docs/operations/release-recovery-smoke.md) covers provider failures and recovery, including the device-run procedure for release builds. [docs/operations/release-and-rollback.md](docs/operations/release-and-rollback.md) covers how pilots report problems and how to roll back a bad release.
+More: [observability](docs/operations/observability.md) (events, fields, error codes), [release recovery smoke](docs/operations/release-recovery-smoke.md) (provider failures and recovery), [release and rollback](docs/operations/release-and-rollback.md) (problem reports and rolling back).
 
 ## Security
 
-Players supply their own OpenRouter key (ADR-007). The app keeps it in encrypted platform secure storage and sends it only to OpenRouter. Never commit keys, private campaign data or unlicensed content, and never put a player's key in build configuration.
+Players bring their own keys ([ADR-007](docs/decisions/ADR-007-user-owned-openrouter-keys.md), [ADR-014](docs/decisions/ADR-014-multiple-inference-providers.md)). Each key is kept in the platform's encrypted secure storage and sent only to its own provider. Keys never go into the database, logs, crash reports, exports or backups, and tests check that boundary. Never commit keys, private campaign data or unlicensed content, and never put a player's key in build configuration. See [SECURITY.md](SECURITY.md) for reporting a vulnerability.
 
 ## Credits
 
-[CREDITS.md](CREDITS.md) lists the bundled fonts and their licenses, and links to the art credits.
+[CREDITS.md](CREDITS.md) lists the bundled fonts and the SRD 5.2.1 rules content with their licenses, and links to the art credits.
 
 ## Roadmap
 
-[docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work.
-
-- The Android internal testing release and the MVP pilot
-- A storybook look for every screen (M7)
-- A campaign map that builds itself from play (M8)
-- Characters, Journal and Play hub screens
-- Fuller state tracking for the additional NPCs
-- Avatar-based character interaction and richer scene presentation
-- Advanced tactical combat, multiplayer and public campaign sharing
+[docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work. Next up: the pilot and MVP release gate (#252), the rest of the storybook play screen (#339), and Google Play distribution once it is off hold (#251).
