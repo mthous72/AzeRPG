@@ -216,8 +216,10 @@ with rules. It was added without a new format version: a build from before play 
 Narrative campaign and plays it with rules, and loses nothing it stores.
 A campaign's `content_limits`, when present, must be an object whose `romance` is a boolean,
 `explicitness` is `fade_to_black` or `suggestive`, `handling` is `steer` or `step_out`, and
-`avoided_themes` is a list of at most 12 strings of at most 80 characters; each field may be
-left out. It was also added without a new format version: a build from before content limits
+`avoided_themes` is a list of at most 12 strings of at most 80 characters, and `explicit_mode`
+(#676) is a boolean; each field may be left out. `explicit_mode` is written only while on. An
+import keeps it on only on a device that has had Explicit mode's 18+ confirmation, and a build
+from before it ignores it, playing the campaign with its other limits. It was also added without a new format version: a build from before content limits
 ignores them, so its turns carry only the content boundaries.
 
 A campaign's `campaign_type`, when present, must be `adventure` or `relationship`; one with none is

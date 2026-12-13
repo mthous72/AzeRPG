@@ -3,6 +3,7 @@ import 'campaign_prompt_settings.dart' as device;
 import 'engine_state_store.dart';
 import 'json_coerce.dart';
 import 'local_database.dart';
+import 'settings/explicit_mode_store.dart';
 
 /// The stored campaign [campaignId] as the engine reads it, with its
 /// primary NPC's state, or null when it is not in [database].
@@ -69,10 +70,15 @@ String campaignPlayStyle(Map<String, dynamic>? campaign) =>
 const contentLimitsKey = 'content_limits';
 
 /// [campaign]'s content limits, or null when it has none stored or the row
-/// is null.
-ContentLimits? campaignContentLimits(Map<String, dynamic>? campaign) {
+/// is null. Without [explicitModeAllowed] (a build without Explicit mode,
+/// #676), limits with Explicit mode on are played as the defaults (see
+/// [playableContentLimits]).
+ContentLimits? campaignContentLimits(Map<String, dynamic>? campaign,
+    {bool explicitModeAllowed = explicitModeBuild}) {
   final stored = campaign?[contentLimitsKey];
-  return stored is Map ? ContentLimits.fromJson(stored) : null;
+  return playableContentLimits(
+      stored is Map ? ContentLimits.fromJson(stored) : null,
+      explicitModeAllowed: explicitModeAllowed);
 }
 
 /// The key of a campaign row that holds its house rules (#670, see

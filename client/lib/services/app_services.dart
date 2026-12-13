@@ -39,6 +39,7 @@ import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
 import 'settings/default_house_rules_store.dart';
 import 'settings/default_prompt_settings_store.dart';
+import 'settings/explicit_mode_store.dart';
 import 'settings/story_text_size_store.dart';
 import 'settings/theme_choice_store.dart';
 import 'turn_stream_client.dart';
@@ -55,6 +56,7 @@ class AppServices {
     SecureKeyStore? keyStore,
     http.Client? httpClient,
     this.timeouts = NetworkTimeouts.standard,
+    this.explicitModeAvailable = explicitModeBuild,
   })  : keyStore = keyStore ?? FlutterSecureKeyStore(),
         _ownsHttpClient = httpClient == null,
         httpClient = httpClient ?? http.Client();
@@ -80,6 +82,15 @@ class AppServices {
 
   /// How long every service waits for the network.
   final NetworkTimeouts timeouts;
+
+  /// Whether this build offers Explicit mode (#676): the build's
+  /// `AZERPG_EXPLICIT_MODE`, on by default. Without it, no screen shows
+  /// it and a campaign that has it on plays with the default limits.
+  final bool explicitModeAvailable;
+
+  /// This device's 18+ confirmation for Explicit mode (#676). Null in a
+  /// build without Explicit mode, which hides its sub-menu.
+  ExplicitModeStore? get explicitMode => contentLimitsService.explicitMode;
 
   /// The one HTTP client every service sends through.
   final http.Client httpClient;
@@ -239,6 +250,7 @@ class AppServices {
     mode: mode,
     models: modelRouter,
     logger: DiagnosticLogger(sink: turnEvents.sink),
+    explicitModeAllowed: explicitModeAvailable,
   );
 
   /// Reads the primary NPC's state.
@@ -248,8 +260,9 @@ class AppServices {
   late final PlayStyleService playStyleService = PlayStyleService(database);
 
   /// Each campaign's structured content limits.
-  late final ContentLimitsService contentLimitsService =
-      ContentLimitsService(database);
+  late final ContentLimitsService contentLimitsService = ContentLimitsService(
+      database,
+      explicitModeAllowed: explicitModeAvailable);
 
   /// Each campaign's house rules (#670).
   late final HouseRulesService houseRulesService = HouseRulesService(database);
@@ -312,7 +325,8 @@ class AppServices {
           ? StoryMapBuilder(
               database: database,
               models: modelRouter,
-              logger: DiagnosticLogger(sink: turnEvents.sink))
+              logger: DiagnosticLogger(sink: turnEvents.sink),
+              explicitModeAllowed: explicitModeAvailable)
           : null);
 
   /// Exports and imports campaigns.
@@ -331,6 +345,7 @@ class AppServices {
     localDatabase: database,
     openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,
     models: directModels,
+    explicitModeAllowed: explicitModeAvailable,
     timeouts: timeouts,
     logger: DiagnosticLogger(sink: turnEvents.sink),
   );

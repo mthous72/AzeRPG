@@ -52,6 +52,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.cardRepairer,
       this.playStyles = false,
       this.contentLimits = false,
+      this.explicitMode,
       this.advancedFeatures = true,
       this.pickFile,
       this.lorebookSuggester,
@@ -75,6 +76,10 @@ class CampaignCreationPage extends StatefulWidget {
   /// Whether the player may set the campaign's content limits. The app
   /// always offers them.
   final bool contentLimits;
+
+  /// The Explicit mode sub-menu's 18+ confirmation (#676), in a build that
+  /// offers it; null hides the sub-menu.
+  final ExplicitModeStore? explicitMode;
 
   /// Whether the advanced features are shown (#430, ADR-013). The full app
   /// by default. Simple mode passes false; the simple-mode tickets decide
@@ -607,6 +612,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               children: [
                 ContentLimitsEditor(
                     value: _limits ?? const ContentLimits(),
+                    explicitMode: widget.explicitMode,
                     enabled: !_saving,
                     onChanged: (limits) => setState(() => _limits = limits)),
               ],

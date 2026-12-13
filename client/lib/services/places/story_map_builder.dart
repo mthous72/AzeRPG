@@ -6,6 +6,7 @@ import '../journal/journal_service.dart';
 import '../local_database.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
+import '../settings/explicit_mode_store.dart';
 import '../turns/current_place.dart';
 
 /// The event logged when the model has proposed places (#355).
@@ -122,6 +123,7 @@ class StoryMapBuilder {
     TaskModels? models,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
+    this.explicitModeAllowed = explicitModeBuild,
   })  : assert(openRouter != null || models != null),
         _database = database,
         _models = models ?? SingleClientModels(openRouter!),
@@ -138,6 +140,10 @@ class StoryMapBuilder {
   final EngineStateStore _state;
   final JournalService _journal;
   final EngineEnv env;
+
+  /// Whether this build offers Explicit mode (#676); without it, a
+  /// campaign with it on is read with the default limits.
+  final bool explicitModeAllowed;
 
   /// Asks the model for the places of [campaignId]'s story, and gives those
   /// the engine would apply, for review. Nothing is saved.
@@ -220,7 +226,8 @@ class StoryMapBuilder {
           {
             'role': 'system',
             'content': storyMapSystemPrompt(campaign,
-                contentLimits: contentLimitsText(campaignContentLimits(row))),
+                contentLimits: contentLimitsText(campaignContentLimits(row,
+                    explicitModeAllowed: explicitModeAllowed))),
           },
           {'role': 'user', 'content': message.text},
         ],

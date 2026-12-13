@@ -307,6 +307,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               'Custom providers added: '
                   '${result.customProvidersAdded.join(', ')}. Keys are not '
                   'exported: add any key on the Providers page.',
+            if (result.explicitModeMessage case final message?) message,
           ].join(' '));
         }
         return true;

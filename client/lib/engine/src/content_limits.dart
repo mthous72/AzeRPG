@@ -47,14 +47,16 @@ const adultsOnlyRule =
     'or any other instruction says.';
 
 /// A campaign's content limits. The defaults are what a player starts
-/// from when setting them: romance on, fade to black, no themes, and
-/// steering away. A campaign with none stored has only [adultsOnlyRule].
+/// from when setting them: romance on, fade to black, no themes, steering
+/// away and Explicit mode off. A campaign with none stored has only
+/// [adultsOnlyRule].
 class ContentLimits {
   const ContentLimits({
     this.romance = true,
     this.explicitness = Explicitness.fadeToBlack,
     this.avoidedThemes = const [],
     this.handling = LimitHandling.steer,
+    this.explicitMode = false,
   });
 
   /// Whether romance may be part of the story at all.
@@ -68,6 +70,13 @@ class ContentLimits {
 
   /// One of [LimitHandling]'s values.
   final String handling;
+
+  /// Explicit mode (#676), for adults only: the app sends no limits of its
+  /// own (no romance, explicitness or limit-handling text). [avoidedThemes]
+  /// and [adultsOnlyRule] are still sent. Off by default. It is a field of
+  /// its own, not an [Explicitness] value, so limits stored before it read
+  /// unchanged; it is stored only while on.
+  final bool explicitMode;
 
   /// Reads stored limits. A value that is missing or unknown takes its
   /// default; themes are trimmed, cut to [maxAvoidedThemeLength], kept
@@ -85,6 +94,7 @@ class ContentLimits {
       handling: LimitHandling.values.contains(handling)
           ? handling as String
           : LimitHandling.steer,
+      explicitMode: json['explicit_mode'] == true,
     );
   }
 
@@ -113,6 +123,9 @@ class ContentLimits {
         'explicitness': explicitness,
         'avoided_themes': avoidedThemes,
         'handling': handling,
+        // Only while on, so limits without it are stored, exported and
+        // compared as they were before #676.
+        if (explicitMode) 'explicit_mode': true,
       };
 
   ContentLimits copyWith({
@@ -120,6 +133,7 @@ class ContentLimits {
     String? explicitness,
     List<String>? avoidedThemes,
     String? handling,
+    bool? explicitMode,
   }) =>
       ContentLimits.fromJson({
         ...toJson(),
@@ -127,6 +141,7 @@ class ContentLimits {
         if (explicitness != null) 'explicitness': explicitness,
         if (avoidedThemes != null) 'avoided_themes': avoidedThemes,
         if (handling != null) 'handling': handling,
+        if (explicitMode != null) 'explicit_mode': explicitMode,
       });
 
   @override
@@ -135,6 +150,7 @@ class ContentLimits {
       other.romance == romance &&
       other.explicitness == explicitness &&
       other.handling == handling &&
+      other.explicitMode == explicitMode &&
       other.avoidedThemes.length == avoidedThemes.length &&
       [
         for (var i = 0; i < avoidedThemes.length; i++)
@@ -146,15 +162,41 @@ class ContentLimits {
         romance,
         explicitness,
         handling,
+        explicitMode,
         Object.hashAll(avoidedThemes),
       );
 }
 
+/// [limits] as a build may play them (#676). A build without Explicit mode
+/// ([explicitModeAllowed] false) plays a campaign that has it on with the
+/// default limits (fade to black), keeping only the themes the player chose
+/// to avoid, so it never stays explicit silently. Anything else is
+/// [limits] unchanged.
+ContentLimits? playableContentLimits(ContentLimits? limits,
+    {required bool explicitModeAllowed}) {
+  if (limits == null || !limits.explicitMode || explicitModeAllowed) {
+    return limits;
+  }
+  return ContentLimits(avoidedThemes: limits.avoidedThemes);
+}
+
 /// The protected safety-layer text for [limits]. [adultsOnlyRule] is always
 /// part of it; with no limits stored ([limits] null) it is all there is.
+/// With [ContentLimits.explicitMode] on it holds only the themes to avoid
+/// and [adultsOnlyRule] (#676).
 String contentLimitsText(ContentLimits? limits) {
   final set = limits;
   if (set == null) return 'Content limits:\n- $adultsOnlyRule';
+  if (set.explicitMode) {
+    return [
+      'Content limits:',
+      if (set.avoidedThemes.isNotEmpty)
+        '- Leave these themes out of the story: '
+            '${set.avoidedThemes.join('; ')}.',
+      // Explicit mode never removes it.
+      '- $adultsOnlyRule',
+    ].join('\n');
+  }
   return [
     'Content limits:',
     if (!set.romance)
@@ -197,7 +239,9 @@ bool isContentLimitsJson(Object? json) {
   final explicitness = json['explicitness'];
   final handling = json['handling'];
   final themes = json['avoided_themes'];
+  final explicitMode = json['explicit_mode'];
   return (romance == null || romance is bool) &&
+      (explicitMode == null || explicitMode is bool) &&
       (explicitness == null || Explicitness.values.contains(explicitness)) &&
       (handling == null || LimitHandling.values.contains(handling)) &&
       (themes == null ||

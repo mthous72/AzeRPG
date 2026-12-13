@@ -322,6 +322,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           lorebookSuggester: services.lorebookSuggester,
           playStyles: true,
           contentLimits: true,
+          explicitMode: services.explicitMode,
           advancedFeatures: services.advancedFeatures.isOn,
           // Fills the House rules box (#670).
           defaultHouseRules: services.defaultHouseRules.load,

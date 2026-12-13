@@ -12,6 +12,7 @@ import '../json_coerce.dart';
 import '../local_recap.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
+import '../settings/explicit_mode_store.dart';
 import '../sx5/sx5_loader.dart';
 import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
@@ -110,6 +111,7 @@ class DirectTurnProvider implements TurnProvider {
     Sx5Loader? sx5,
     this.narrativeChecks = false,
     this.storySummaries = true,
+    this.explicitModeAllowed = explicitModeBuild,
     DiagnosticLogger? logger,
   })  : _store = store,
         _models = models ??
@@ -128,6 +130,10 @@ class DirectTurnProvider implements TurnProvider {
   /// Whether a saved turn brings the campaign's story summary up to date
   /// (#475).
   final bool storySummaries;
+
+  /// Whether this build offers Explicit mode (#676); without it, a
+  /// campaign with it on plays with the default limits.
+  final bool explicitModeAllowed;
 
   /// The story summary requests running, by campaign ID.
   final _summarizing = <String, Future<void>>{};
@@ -186,7 +192,8 @@ class DirectTurnProvider implements TurnProvider {
     }
     // A campaign that has begun gets no second opening.
     if (opening && existing.isNotEmpty) return;
-    final engine = DeviceTurnEngine(store);
+    final engine =
+        DeviceTurnEngine(store, explicitModeAllowed: explicitModeAllowed);
     final id = turnId ?? newRequestId();
     Campaign? openingCampaign;
     OpeningContext? openingParts;
