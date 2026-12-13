@@ -6,6 +6,9 @@ import '../../engine/engine.dart' show RelationshipBand;
 /// [RelationshipBand]'s values, coolest to warmest, each with a line of
 /// help. With [offLabel], the first choice is Off (null): no relationship,
 /// an adventure.
+///
+/// The NPC state page offers the same choices to set the relationship
+/// during play, with [help] lines that fit it ([playHelp]).
 class RelationshipStartChoice extends StatelessWidget {
   const RelationshipStartChoice(
       {required this.value,
@@ -13,6 +16,7 @@ class RelationshipStartChoice extends StatelessWidget {
       this.title = 'Where the relationship starts',
       this.offLabel,
       this.enabled = true,
+      this.help,
       super.key});
 
   /// One of [RelationshipBand]'s values, or null for Off.
@@ -23,6 +27,10 @@ class RelationshipStartChoice extends StatelessWidget {
   /// The label of the Off choice; null offers none.
   final String? offLabel;
   final bool enabled;
+
+  /// Each band's help line in place of the one [choices] has; null keeps
+  /// those.
+  final Map<String, String>? help;
 
   /// The label and help line of each band's choice.
   static const choices = <String, (String, String)>{
@@ -43,6 +51,15 @@ class RelationshipStartChoice extends StatelessWidget {
       'Close',
       'Already close: old friends, partners or family.'
     ),
+  };
+
+  /// The help lines for setting the relationship during play (#648).
+  static const playHelp = <String, String>{
+    RelationshipBand.hostile: 'They are against you.',
+    RelationshipBand.wary: 'They know you, and they do not trust you.',
+    RelationshipBand.uncertain: 'They do not know what to make of you yet.',
+    RelationshipBand.warming: 'They like you and want to know you better.',
+    RelationshipBand.close: 'Close: old friends, partners or family.',
   };
 
   Widget _option(String key, String? band, String label, String help) =>
@@ -73,7 +90,7 @@ class RelationshipStartChoice extends StatelessWidget {
                   'An adventure, with no relationship to follow.'),
             for (final band in RelationshipBand.values)
               _option('relationship-start-$band', band, choices[band]!.$1,
-                  choices[band]!.$2),
+                  help?[band] ?? choices[band]!.$2),
           ],
         ),
       );
