@@ -138,4 +138,15 @@ class OfflineTurnProvider implements TurnProvider {
         final store? => DeviceTurnEngine(store).status(campaignId),
         null => const [],
       };
+
+  @override
+  Future<bool> canUndoLastTurn(String campaignId) async =>
+      await _store?.canUndoLastTurn(campaignId) ?? false;
+
+  @override
+  Future<TurnRecord?> undoLastTurn(String campaignId) async =>
+      switch (await _store?.undoLastTurn(campaignId)) {
+        final turn? => TurnRecord.fromJson(turn, checks: false),
+        null => null,
+      };
 }

@@ -275,4 +275,13 @@ class TurnStreamClient {
   /// The hit points and conditions worth showing, one line a character.
   Future<List<String>> loadStatus(String campaignId) =>
       _provider.loadStatus(campaignId);
+
+  /// Whether the latest turn can be undone or regenerated (#546).
+  Future<bool> canUndoLastTurn(String campaignId) =>
+      _provider.canUndoLastTurn(campaignId);
+
+  /// Undoes the latest turn (#546); returns it, or null when there was
+  /// nothing to undo.
+  Future<TurnRecord?> undoLastTurn(String campaignId) =>
+      _provider.undoLastTurn(campaignId);
 }

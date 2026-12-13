@@ -439,4 +439,15 @@ abstract interface class TurnProvider {
   /// showing the player, one line each, or none when the provider does not
   /// keep them.
   Future<List<String>> loadStatus(String campaignId);
+
+  /// Whether the campaign's latest turn can be undone or regenerated
+  /// (#546): it has a snapshot of the state before it. False when the
+  /// provider keeps no restore points.
+  Future<bool> canUndoLastTurn(String campaignId);
+
+  /// Undoes the campaign's latest turn (#546): the turn is removed and the
+  /// state from before it put back, and the recap rebuilt. Returns the
+  /// undone turn, whose [TurnRecord.playerInput] is empty for the opening,
+  /// or null when there was nothing to undo.
+  Future<TurnRecord?> undoLastTurn(String campaignId);
 }
