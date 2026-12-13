@@ -955,7 +955,9 @@ String hiddenLoreText(
 /// [pinnedFactsText] and [hiddenPinnedFactsText] give them; a pinned fact
 /// over [maxPinnedFacts] is an ordinary fact here.
 /// Characters are named from [names]; a fact naming a character that is
-/// gone is left out. Each fact's text is cut to [_promptLength] characters.
+/// gone is left out. Each fact is on one line and cut to [_promptLength]
+/// characters, so stored text cannot add lines or headings to the prompt
+/// (#521).
 String knownFactsText(
   List<CampaignFact> facts,
   Map<String, String> names, {
@@ -983,7 +985,7 @@ String knownFactsText(
         inPlay: inPlay, sticky: sticky);
     return [
       for (final (index, (_, line)) in visible.indexed)
-        if (keep.contains(index)) '- $line',
+        if (keep.contains(index)) '- ${_flat(line, _promptLength)}',
     ];
   }
 
