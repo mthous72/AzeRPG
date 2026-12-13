@@ -655,6 +655,26 @@ void main() {
       expect(find.textContaining('sell the key'), findsNothing);
     });
 
+    testWidgets(
+        'setting the relationship there shows on the status line at once '
+        '(#648)', (tester) async {
+      await saveCampaignRows(database, campaignId,
+          campaign: {'campaign_type': CampaignType.relationship});
+      await openPlay(tester, npcState: service);
+      expect(find.textContaining('Edrin is unsure about you'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('NPC state'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('relationship-start-wary')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NpcStatePage), findsNothing);
+      expect(find.textContaining('Edrin is wary of you'), findsOneWidget);
+      expect(find.textContaining('unsure about you'), findsNothing);
+    });
+
     testWidgets('without an NPC state service there is no way in',
         (tester) async {
       await openPlay(tester);

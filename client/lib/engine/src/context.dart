@@ -406,7 +406,8 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// [relationshipStart], the band the relationship started in (#648), adds
 /// [relationshipStartInstructions] when it is not
 /// [RelationshipBand.uncertain], so the model narrates an existing
-/// relationship.
+/// relationship. While the relationship is one the player set during play,
+/// [relationshipSetInstructions] join the turn's instructions.
 ///
 /// With [narrationStyle], the model is told how to write the narration
 /// ([narrationStyleContract]): third person, answering the action, with no
@@ -496,6 +497,13 @@ LoadedCampaignContext loadCampaignContext({
     turn: [
       if (activeBeat) beatProgressContract,
       if (relationship && activeBeat) relationshipBeatContract,
+      // The status the player set during play (#648), until a turn moves
+      // it on.
+      if (relationship && primary != null)
+        if (relationshipSetInstructions(
+                campaign.primaryNpcState, primary.name, user.name)
+            case final set when set.isNotEmpty)
+          set,
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
       if (campaignFacts && hiddenFacts.isNotEmpty) hiddenFacts,

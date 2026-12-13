@@ -67,6 +67,11 @@ abstract final class RelationshipBand {
         _ => null,
       };
 
+  /// The score the player sets when they set the relationship to [band]
+  /// during play (#648): the middle of the band, as [seed] has it, and 0.0
+  /// for [uncertain]. Null for a value that is not a band.
+  static double? middle(String band) => band == uncertain ? 0.0 : seed(band);
+
   /// [stored] when it is one of [values], else [uncertain]: where a
   /// relationship starts, read from a campaign row.
   static String start(Object? stored) =>
@@ -113,15 +118,92 @@ String relationshipStartInstructions(
     String npcName, String playerName, String band) {
   final score = RelationshipBand.seed(band);
   if (score == null) return '';
-  final feeling = switch (band) {
-    RelationshipBand.hostile => 'is hostile toward',
-    RelationshipBand.wary => 'is wary of',
-    RelationshipBand.warming => 'is warming to',
-    _ => 'is close to',
-  };
   return '$npcName and $playerName are not strangers: when the story begins, '
-      '$npcName $feeling $playerName (a relationship score of ${pyFloatRepr(score)}). '
+      '$npcName ${_feeling(band)} $playerName (a relationship score of ${pyFloatRepr(score)}). '
       'Narrate a relationship that already exists, with a shared history, never a first meeting.';
+}
+
+/// How an NPC in [band] feels, as words that go before the player
+/// character's name, such as "is wary of".
+String _feeling(String band) => switch (band) {
+      RelationshipBand.hostile => 'is hostile toward',
+      RelationshipBand.wary => 'is wary of',
+      RelationshipBand.uncertain => 'is unsure about',
+      RelationshipBand.warming => 'is warming to',
+      _ => 'is close to',
+    };
+
+/// The reason kept on the proposal that records a relationship status the
+/// player set during play (#648).
+const relationshipSetReason = 'The player set the relationship';
+
+/// [state], the primary NPC [npcId]'s state or null when it has none, with
+/// how they feel about the player character [playerName] set to [band] by
+/// the player during play (#648), like a director's change: the score is
+/// replaced with the band's middle ([RelationshipBand.middle]) under
+/// [relationshipSeedKey], and every other score kept for the player
+/// character (under [playerName] or a fallback name) is taken out, so the
+/// new band is the one read.
+///
+/// It is applied as an approved proposal from the player, so it is in the
+/// update history: the band counts as reached ([warmestBand]), the status
+/// line does not tell it as a move ([lastRelationshipMove]), and the next
+/// turns' prompts say the player set it ([relationshipSetInstructions]).
+/// Throws an [ArgumentError] when [band] is not one of
+/// [RelationshipBand.values].
+NpcState setRelationshipBand(
+    NpcState? state, String npcId, String playerName, String band,
+    {EngineEnv env = const EngineEnv()}) {
+  final score = RelationshipBand.middle(band);
+  if (score == null) throw ArgumentError.value(band, 'band', 'is not a band');
+  final base = state ?? NpcState.validate({'character_id': npcId}, env);
+  final wanted = playerName.trim().toLowerCase();
+  bool forPlayer(String key) {
+    final name = key.trim().toLowerCase();
+    return name == wanted || _playerNames.contains(name);
+  }
+
+  final relationships = <String, Object?>{
+    for (final entry in base.relationships.entries)
+      if (!forPlayer(entry.key)) entry.key: entry.value,
+    relationshipSeedKey: score,
+  };
+  return NpcStateEngine(env: env).apply(
+      base,
+      NpcStateUpdateProposal.validate({
+        'updates': {'relationships': relationships},
+        'source': 'player',
+        'reason': relationshipSetReason,
+        'status': NpcProposalStatus.approved,
+      }, env));
+}
+
+/// Whether [proposal] is the player's setting of the relationship during
+/// play ([setRelationshipBand]).
+bool _isPlayerSet(NpcStateUpdateProposal proposal) =>
+    proposal.source == 'player' && proposal.reason == relationshipSetReason;
+
+/// Added to a relationship campaign's turn instructions while the
+/// relationship in [state] is the one the player set during play (#648),
+/// that is until a later proposal changes the relationships: how
+/// [npcName] feels about [playerName] now, with the score, so the model
+/// plays it and moves the score on from it. Empty otherwise, so a
+/// campaign whose player set nothing sends what it always has.
+String relationshipSetInstructions(
+    NpcState? state, String npcName, String playerName) {
+  if (state == null) return '';
+  NpcStateUpdateProposal? last;
+  for (final proposal in state.updateHistory) {
+    if (proposal.updates['relationships'] is Map) last = proposal;
+  }
+  if (last == null || !_isPlayerSet(last)) return '';
+  final score = playerScore(
+      state.json['relationships'] as Map<String, Object?>?, playerName);
+  if (score == null) return '';
+  return 'The player has set how $npcName feels about $playerName: '
+      '$npcName ${_feeling(RelationshipBand.of(score))} $playerName now '
+      '(a relationship score of ${pyFloatRepr(score)}). '
+      'Narrate the relationship as it is now, and change the score from there.';
 }
 
 /// A score moves when it changes by more than this.
@@ -185,13 +267,16 @@ class RelationshipMove {
 
 /// How the turn whose applied proposals are [turnIds] moved the
 /// relationship recorded in [state], from the proposals in its update
-/// history. A turn that changed nothing gives a move with no direction.
+/// history. A turn that changed nothing gives a move with no direction,
+/// and so does one after which the player set the relationship
+/// ([setRelationshipBand]): that is no move of the turn's.
 RelationshipMove lastRelationshipMove(
     NpcState? state, String playerName, Iterable<String> turnIds) {
   final ids = turnIds.toSet();
   double? current;
   double? before;
   var seen = false;
+  var setSince = false;
   for (final proposal in state?.updateHistory ?? const []) {
     if (!seen && ids.contains(proposal.id)) {
       before = current;
@@ -200,13 +285,16 @@ RelationshipMove lastRelationshipMove(
     final relationships = proposal.updates['relationships'];
     if (relationships is Map) {
       current = playerScore(relationships.cast<String, Object?>(), playerName);
+      if (seen && !ids.contains(proposal.id) && _isPlayerSet(proposal)) {
+        setSince = true;
+      }
     }
   }
   final after = state == null
       ? null
       : playerScore(
           state.json['relationships'] as Map<String, Object?>?, playerName);
-  return RelationshipMove(seen ? before : after, after);
+  return RelationshipMove(seen && !setSince ? before : after, after);
 }
 
 /// The warmest band the relationship reached in [state]'s update history

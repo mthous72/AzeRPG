@@ -556,10 +556,13 @@ class _ConversationPageState extends State<ConversationPage> {
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
-  void _openNpcState(NpcStateService npcState) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  /// Opens the NPC state, then reloads: the player may have set the
+  /// relationship there (#648), which the status line shows.
+  Future<void> _openNpcState(NpcStateService npcState) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) =>
             NpcStatePage(campaignId: widget.campaignId, npcState: npcState)));
+    if (mounted && !_controller.busy) await _controller.reload();
   }
 
   /// Opens the campaign's other NPCs, then reloads: their hit points and

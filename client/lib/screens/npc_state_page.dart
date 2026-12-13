@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show maxPinnedFacts;
+import '../engine/engine.dart' show RelationshipBand, maxPinnedFacts;
 import '../services/npc_state/npc_state_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
+import 'widgets/relationship_start_choice.dart';
 
 /// What the player may know of a campaign's primary NPC: their goals,
 /// knowledge, emotions, relationships, memories and world facts, as the
@@ -21,6 +22,10 @@ import 'widgets/messages.dart';
 /// director mode is on, as it is listed only then. A pinned fact says
 /// whether every prompt sends it or it is over the limit of
 /// [maxPinnedFacts], and the left page counts them.
+///
+/// In a relationship campaign the left page says how the NPC feels about
+/// the player character, and lets the player set it to any band (#648),
+/// which the next turn plays from.
 class NpcStatePage extends StatefulWidget {
   const NpcStatePage(
       {required this.campaignId, required this.npcState, super.key});
@@ -45,6 +50,7 @@ class _NpcStatePageState extends State<NpcStatePage> {
   NpcStateView? _view;
   bool _loading = true;
   bool _pinning = false;
+  bool _setting = false;
   String? _error;
 
   @override
@@ -103,6 +109,28 @@ class _NpcStatePageState extends State<NpcStatePage> {
     if (mounted) await _load();
   }
 
+  /// Sets the relationship to [band] (#648), then shows it.
+  Future<void> _setRelationship(String band) async {
+    if (band == _view?.relationshipBand) return;
+    setState(() => _setting = true);
+    try {
+      await widget.npcState.setRelationship(widget.campaignId, band);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(error is NpcStateException
+          ? error.message
+          : describeFailure('That did not work', error));
+      return;
+    } finally {
+      if (mounted) setState(() => _setting = false);
+    }
+    if (!mounted) return;
+    await _load();
+    if (mounted) {
+      context.showMessage('Saved. The next turn plays from it.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = _view;
@@ -146,6 +174,8 @@ class _NpcStatePageState extends State<NpcStatePage> {
         const SizedBox(height: 4),
         Text('What you know of ${view.name}, as the turns so far left it.',
             style: theme.textTheme.bodySmall),
+        if (view.relationshipBand case final band?)
+          ..._relationship(view.name, band),
         if (view.pinnedCount > 0) ...[
           const SizedBox(height: 4),
           Text(
@@ -201,6 +231,31 @@ class _NpcStatePageState extends State<NpcStatePage> {
       ],
     );
   }
+
+  /// How [name] feels about the player character, in [band], and the
+  /// choice that sets it (#648).
+  List<Widget> _relationship(String name, String band) => [
+        const SizedBox(height: StorybookSpacing.medium),
+        Text('$name ${RelationshipBand.phrase(band)}',
+            key: const Key('npc-relationship-status'),
+            style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(
+            'Set how $name feels about you. The story plays from it from '
+            'the next turn. Undoing that turn, or restoring an earlier '
+            'point, puts back the status from before.',
+            style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 4),
+        RelationshipStartChoice(
+          value: band,
+          title: 'How $name feels about you',
+          help: RelationshipStartChoice.playHelp,
+          enabled: !_setting && !_loading,
+          onChanged: (chosen) {
+            if (chosen != null) _setRelationship(chosen);
+          },
+        ),
+      ];
 
   List<Widget> _section(String title, String key, List<Widget> rows) => [
         const SizedBox(height: StorybookSpacing.page),
