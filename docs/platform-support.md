@@ -216,9 +216,10 @@ named in the player's action or the last two turns (by name or alias, as whole w
 case and punctuation; not the player character or the primary NPC), then those that referred to
 one named in the action or the two turns before it on any of the last three turns, so a name
 keeps its facts in the list for about five turns after it was last said; then the most recently
-changed. They are listed oldest first, each cut to 300 characters. Nothing is stored for this:
-it is worked out again from the saved turns each time. The retired backend's prompt,
-which the engine fixtures hold, has neither the request for facts nor the list.
+changed. They are listed oldest first, each on one line (#521) and cut to 300 characters.
+Nothing is stored for this: it is worked out again from the saved turns each time. The
+retired backend's prompt, which the engine fixtures hold, has neither the request for facts nor
+the list.
 
 A direct turn can also propose places (`client/lib/engine/src/location_proposals.dart`). The
 engine instructions ask for a `location` proposal when the narration names a new place or tells
