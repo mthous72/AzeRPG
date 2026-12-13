@@ -592,18 +592,19 @@ _Provider _stalledProvider({bool fail = false}) =>
       ..status = const ['Ari: 12/12 HP', 'Edrin: 8/10 HP, poisoned'];
 
 /// A stalled scene and two status lines as in [_stalledProvider], with a
-/// place and, first, a turn with a check and a continuity warning: every row
-/// and notice the play screen has.
+/// place and, last, a turn with a check and a continuity warning: every row
+/// and notice the play screen has. The list opens at the newest turn (#533),
+/// so that one is in view.
 _Provider _fullProvider() {
   final provider = _stalledProvider()..place = 'The Harbour';
   provider.turns = [
+    ...provider.turns,
     const TurnRecord(
         id: 'checked',
         playerInput: 'climb the wall',
         narration: 'You climb the harbour wall.',
         checks: [_check],
         warnings: [_warning]),
-    ...provider.turns,
   ];
   return provider;
 }
