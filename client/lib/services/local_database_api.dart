@@ -16,6 +16,14 @@ abstract interface class LocalDatabaseApi {
   Future<List<Map<String, dynamic>>> listCampaignItems(
       String table, String campaignId);
 
+  /// The rows of [table] in campaign [campaignId], in the order of
+  /// [listCampaignItems], each with only the top-level [fields] its payload
+  /// has (#550). The rest of the payload, such as a snapshot's engine
+  /// state, is not read. [fields] are names of letters, digits and
+  /// underscores; others throw an [ArgumentError].
+  Future<List<Map<String, dynamic>>> listCampaignFields(
+      String table, String campaignId, List<String> fields);
+
   /// Each stored campaign's play activity, by campaign ID (#547), read with
   /// one grouped query per table, not one per campaign.
   ///
@@ -38,6 +46,16 @@ abstract interface class LocalDatabaseApi {
 
   /// Applies [changes] in one transaction: all of them, or none.
   Future<void> applyChanges(LocalChanges changes);
+}
+
+/// Throws an [ArgumentError] unless each of [fields] can name a payload
+/// field in a query: letters, digits and underscores (#550).
+void checkFieldNames(List<String> fields) {
+  for (final field in fields) {
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(field)) {
+      throw ArgumentError.value(field, 'fields', 'is not a field name');
+    }
+  }
 }
 
 /// A campaign's play activity (#547): when it was last played, and how
