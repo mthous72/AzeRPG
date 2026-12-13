@@ -16,6 +16,14 @@ abstract interface class LocalDatabaseApi {
   Future<List<Map<String, dynamic>>> listCampaignItems(
       String table, String campaignId);
 
+  /// Each stored campaign's play activity, by campaign ID (#547), read with
+  /// one grouped query per table, not one per campaign.
+  ///
+  /// Last played is the latest save time of the campaign's turns. Only a
+  /// campaign with no turns uses its own row's: changing a campaign's model
+  /// or play style rewrites that row, which must not make it look played.
+  Future<Map<String, CampaignActivity>> campaignActivity();
+
   Future<void> putSetting(String key, Object value);
 
   Future<T?> getSetting<T>(String key);
@@ -31,6 +39,10 @@ abstract interface class LocalDatabaseApi {
   /// Applies [changes] in one transaction: all of them, or none.
   Future<void> applyChanges(LocalChanges changes);
 }
+
+/// A campaign's play activity (#547): when it was last played, and how
+/// many turns it has. See [LocalDatabaseApi.campaignActivity].
+typedef CampaignActivity = ({DateTime lastPlayed, int turnCount});
 
 /// One stored row: its table, id and payload.
 typedef LocalRow = ({String table, String id, Map<String, dynamic> payload});

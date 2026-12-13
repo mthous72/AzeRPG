@@ -9,6 +9,14 @@ class MemoryDatabase implements LocalDatabaseApi {
   final tables = <String, Map<String, Map<String, dynamic>>>{};
   final settings = <String, Object?>{};
 
+  /// When each row was last written, by table and ID, as the real
+  /// database's `updated_at` (#547). Rows put into [tables] directly have
+  /// none, and read as written at the epoch.
+  final updatedAt = <String, Map<String, DateTime>>{};
+
+  /// The time each write is stamped with; tests set it to order writes.
+  DateTime Function() clock = DateTime.now;
+
   /// Makes the next [applyChanges] fail, as a full disk would.
   bool failNextChanges = false;
 
@@ -19,8 +27,37 @@ class MemoryDatabase implements LocalDatabaseApi {
 
   @override
   Future<void> put(
-          String table, String id, Map<String, dynamic> payload) async =>
-      (tables[table] ??= {})[id] = _copy(payload);
+      String table, String id, Map<String, dynamic> payload) async {
+    (tables[table] ??= {})[id] = _copy(payload);
+    (updatedAt[table] ??= {})[id] = clock().toUtc();
+  }
+
+  DateTime _stamp(String table, String id) =>
+      updatedAt[table]?[id] ??
+      DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+
+  @override
+  Future<Map<String, CampaignActivity>> campaignActivity() async {
+    final turns = <String, CampaignActivity>{};
+    for (final MapEntry(key: id, value: row)
+        in (tables['turns'] ?? const {}).entries) {
+      final campaignId = row['campaign_id'];
+      if (campaignId is! String) continue;
+      final stamp = _stamp('turns', id);
+      turns[campaignId] = switch (turns[campaignId]) {
+        final seen? => (
+            lastPlayed:
+                stamp.isAfter(seen.lastPlayed) ? stamp : seen.lastPlayed,
+            turnCount: seen.turnCount + 1,
+          ),
+        null => (lastPlayed: stamp, turnCount: 1),
+      };
+    }
+    return {
+      for (final id in (tables['campaigns'] ?? const {}).keys)
+        id: turns[id] ?? (lastPlayed: _stamp('campaigns', id), turnCount: 0),
+    };
+  }
 
   @override
   Future<List<Map<String, dynamic>>> list(String table) async =>

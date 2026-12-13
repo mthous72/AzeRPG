@@ -12,19 +12,56 @@ class CampaignApiException implements Exception {
 }
 
 class CampaignSummary {
-  const CampaignSummary({required this.id, required this.title});
+  const CampaignSummary({
+    required this.id,
+    required this.title,
+    this.lastPlayed,
+    this.turnCount,
+    this.cast = const [],
+  });
 
   final String id;
   final String title;
 
+  /// When the campaign was last played (#547): its latest turn's save time,
+  /// or the campaign's own when it has no turns. Null when unknown.
+  final DateTime? lastPlayed;
+
+  /// How many turns the campaign has (#547). Null when unknown.
+  final int? turnCount;
+
+  /// The names of the campaign's characters (#547): the player character
+  /// first, then the NPCs. Empty when unknown.
+  final List<String> cast;
+
+  /// Reads a summary. The fields added for #547 are optional, so a list
+  /// cached by an earlier version still reads.
   factory CampaignSummary.fromJson(Map<String, dynamic> json) {
+    final lastPlayed = json['last_played'];
+    final turnCount = json['turn_count'];
+    final cast = json['cast'];
     return CampaignSummary(
       id: json['id'] as String,
       title: json['title'] as String,
+      lastPlayed: lastPlayed is String ? DateTime.tryParse(lastPlayed) : null,
+      turnCount: turnCount is int ? turnCount : null,
+      cast: cast is List
+          ? [
+              for (final name in cast)
+                if (name is String) name
+            ]
+          : const [],
     );
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        if (lastPlayed case final lastPlayed?)
+          'last_played': lastPlayed.toUtc().toIso8601String(),
+        if (turnCount case final turnCount?) 'turn_count': turnCount,
+        if (cast.isNotEmpty) 'cast': cast,
+      };
 }
 
 class CampaignSnapshot {
@@ -50,7 +87,13 @@ class CampaignSnapshot {
 /// Where campaigns, characters and snapshots are kept: the local database.
 /// Failures are [CampaignApiException]s the screens can show.
 abstract interface class CampaignStore {
+  /// The campaigns, the one played last first (#547).
   Future<List<CampaignSummary>> listCampaigns();
+
+  /// Gives campaign [campaignId] the title [title], trimmed (#547). A blank
+  /// title throws a [CampaignApiException]; so does a campaign that is not
+  /// stored. Duplicate titles are allowed.
+  Future<void> renameCampaign(String campaignId, String title);
 
   /// Creates a campaign with the saved default campaign settings, if any,
   /// played in [playStyle] (see `PlayStyle`), of [campaignType] (see

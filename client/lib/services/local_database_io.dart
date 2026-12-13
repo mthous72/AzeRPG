@@ -521,6 +521,31 @@ class LocalDatabase implements LocalDatabaseApi {
   }
 
   @override
+  Future<Map<String, CampaignActivity>> campaignActivity() async {
+    final campaigns =
+        await database.query('campaigns', columns: ['id', 'updated_at']);
+    final turns = await database
+        .rawQuery('SELECT campaign_id, MAX(updated_at) AS last_played, '
+            'COUNT(*) AS turn_count FROM turns GROUP BY campaign_id');
+    final played = {
+      for (final row in turns) row['campaign_id']! as String: row,
+    };
+    return {
+      for (final row in campaigns)
+        row['id']! as String: switch (played[row['id']]) {
+          final turn? => (
+              lastPlayed: DateTime.parse(turn['last_played']! as String),
+              turnCount: turn['turn_count']! as int,
+            ),
+          null => (
+              lastPlayed: DateTime.parse(row['updated_at']! as String),
+              turnCount: 0,
+            ),
+        },
+    };
+  }
+
+  @override
   Future<void> putSetting(String key, Object value) =>
       database.insert('settings', _setting(key, value),
           conflictAlgorithm: ConflictAlgorithm.replace);
