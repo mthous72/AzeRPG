@@ -81,12 +81,16 @@ class ModelTaskPickers extends StatelessWidget {
 /// chosen here. Without a router, only OpenRouter's model is chosen: with
 /// [catalog] from OpenRouter's list; without that either, as in an offline
 /// build, it is typed in.
+///
+/// With [advanced] off (#535) only the story turns' provider and model are
+/// shown; the fields left out keep their values in [form].
 class CampaignModelFields extends StatelessWidget {
   const CampaignModelFields(
       {required this.form,
       this.catalog,
       this.router,
       this.showTaskPickers = true,
+      this.advanced = true,
       super.key});
 
   final CampaignSettingsForm form;
@@ -97,12 +101,26 @@ class CampaignModelFields extends StatelessWidget {
   /// shown, when [router] is given.
   final bool showTaskPickers;
 
+  /// Whether the advanced features are shown (#430, ADR-013): the outline
+  /// and character cards' pickers, the backup, temperature, maximum output
+  /// tokens and reasoning (#535).
+  final bool advanced;
+
   /// The pickers for each task, when [router] is given.
   List<Widget> _taskPickers(BuildContext context, ModelRouter router) => [
         if (showTaskPickers) ...[
-          ModelTaskPickers(form: form, router: router, catalog: catalog),
-          const SizedBox(height: StorybookSpacing.medium),
+          ModelTaskPickers(
+              form: form,
+              router: router,
+              catalog: catalog,
+              showSeparateTasks: advanced),
+          if (advanced) const SizedBox(height: StorybookSpacing.medium),
         ],
+        if (advanced) ..._backup(context, router),
+      ];
+
+  /// The backup provider and model for story turns.
+  List<Widget> _backup(BuildContext context, ModelRouter router) => [
         // Used once for a story turn when the story turns' provider says a
         // free limit was reached (#448).
         ProviderModelField(
@@ -148,37 +166,41 @@ class CampaignModelFields extends StatelessWidget {
                 helperText: 'Leave a model field blank to use the default.',
               ),
             ),
-          const SizedBox(height: StorybookSpacing.medium),
-          TextField(
-            controller: form.temperature,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: CampaignSettingsForm.temperatureLabel,
-              hintText: 'Default ($defaultTemperature)',
-            ),
-          ),
-          const SizedBox(height: StorybookSpacing.medium),
-          TextField(
-            controller: form.maxOutputTokens,
-            keyboardType: TextInputType.number,
-            decoration:
-                const InputDecoration(labelText: 'Maximum output tokens'),
-          ),
-          // Off, a model that reasons first is asked to reason as little as
-          // it can, so the output limit goes to the story (#481).
-          ValueListenableBuilder<bool>(
-            valueListenable: form.reasoning,
-            builder: (context, reasoning, _) => SwitchListTile(
-              key: const Key('campaign-model-reasoning'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Let the model reason before each turn'),
-              subtitle: const Text('Slower and uses more of the output '
-                  'limit. Only some models reason, and only OpenRouter is '
-                  'asked.'),
-              value: reasoning,
-              onChanged: (value) => form.reasoning.value = value,
-            ),
-          ),
+          if (advanced) ..._limits(),
         ],
       );
+
+  /// The temperature, maximum output tokens and reasoning fields.
+  List<Widget> _limits() => [
+        const SizedBox(height: StorybookSpacing.medium),
+        TextField(
+          controller: form.temperature,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: CampaignSettingsForm.temperatureLabel,
+            hintText: 'Default ($defaultTemperature)',
+          ),
+        ),
+        const SizedBox(height: StorybookSpacing.medium),
+        TextField(
+          controller: form.maxOutputTokens,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Maximum output tokens'),
+        ),
+        // Off, a model that reasons first is asked to reason as little as
+        // it can, so the output limit goes to the story (#481).
+        ValueListenableBuilder<bool>(
+          valueListenable: form.reasoning,
+          builder: (context, reasoning, _) => SwitchListTile(
+            key: const Key('campaign-model-reasoning'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Let the model reason before each turn'),
+            subtitle: const Text('Slower and uses more of the output '
+                'limit. Only some models reason, and only OpenRouter is '
+                'asked.'),
+            value: reasoning,
+            onChanged: (value) => form.reasoning.value = value,
+          ),
+        ),
+      ];
 }
