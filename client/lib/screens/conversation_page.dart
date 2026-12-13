@@ -1797,7 +1797,8 @@ class _OfflineNotice extends StatelessWidget {
           SizedBox(width: 6),
           Expanded(
               child: Text('Offline test build: turns are placeholder text, '
-                  'not a story. Release builds play through OpenRouter.')),
+                  'not a story. Release builds play through the provider you '
+                  'choose.')),
         ]),
       );
 }
