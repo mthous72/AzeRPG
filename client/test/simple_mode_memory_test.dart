@@ -266,6 +266,13 @@ class _Game {
       ];
 }
 
+/// The time limit of the reopening tests (#617). They are slow by design,
+/// not stuck: each plays 11 turns through the real database file, writing it
+/// at every turn, then closes it and opens it again. Alone each takes about
+/// a second; on a machine running several quality gates at once the file
+/// writes slowed them past 30 s, the default limit.
+const _slowTest = Timeout(Duration(minutes: 2));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -438,7 +445,7 @@ void main() {
         expect(game.prompt(10), contains(_dusk));
         expect(game.prompt(10), contains('Current place: $_anchor'));
         expect((await game.recap(database))?.throughSequence, 11);
-      });
+      }, timeout: _slowTest);
     }
   });
 

@@ -4,7 +4,6 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart' show ChatMessage, TurnPrompt;
 import 'package:azerpg_client/services/diagnostic_logger.dart';
-import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -16,6 +15,7 @@ import 'package:http/testing.dart';
 import 'support/app_storage.dart';
 import 'support/turn_stream.dart';
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 const _key = 'sk-or-v1-0123456789abcdef0123456789abcdef';
 const _input = 'INPUT-MARKER-oar';
@@ -295,10 +295,14 @@ void main() {
   });
 
   group('direct mode', () {
-    late LocalDatabase database;
+    // Kept in memory (#617): the test is about what a failed turn logs, not
+    // about storage. On the real database every seed and turn went through
+    // sqflite's file I/O; on a loaded machine the test ran past its 30 s
+    // timeout, tearDown closed the database, and the test body, still
+    // running, then failed with database_closed.
+    late MemoryDatabase database;
 
-    setUp(() async => database = await LocalDatabase.open());
-    tearDown(() => database.close());
+    setUp(() => database = MemoryDatabase());
 
     Future<String> campaign() => seedLocalCampaign(database);
 
