@@ -17,6 +17,7 @@ class RelationshipStartChoice extends StatelessWidget {
       this.offLabel,
       this.enabled = true,
       this.help,
+      this.note,
       super.key});
 
   /// One of [RelationshipBand]'s values, or null for Off.
@@ -31,6 +32,10 @@ class RelationshipStartChoice extends StatelessWidget {
   /// Each band's help line in place of the one [choices] has; null keeps
   /// those.
   final Map<String, String>? help;
+
+  /// A short line under [title], such as "Suggested from the card" (#667);
+  /// null shows none.
+  final String? note;
 
   /// The label and help line of each band's choice.
   static const choices = <String, (String, String)>{
@@ -85,6 +90,10 @@ class RelationshipStartChoice extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(title),
+            if (note case final note?)
+              Text(note,
+                  key: const Key('relationship-start-note'),
+                  style: Theme.of(context).textTheme.bodySmall),
             if (offLabel case final off?)
               _option('relationship-start-off', null, off,
                   'An adventure, with no relationship to follow.'),

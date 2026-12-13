@@ -11,6 +11,7 @@ import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
 import '../services/characters/lorebook_suggester.dart';
+import '../services/characters/relationship_suggester.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
@@ -44,7 +45,8 @@ export 'character_setup_page.dart';
 /// the campaign has no main NPC. It is played as a story alone, titled
 /// from the cards' names (see `defaultCampaignTitle`): an adventure, or
 /// with a main NPC a relationship when the player says how the NPC feels
-/// about them (#648).
+/// about them (#648). An imported main NPC's card may pre-fill that choice
+/// with a [relationshipSuggester] (#667).
 class CampaignCreationPage extends StatefulWidget {
   const CampaignCreationPage(
       {required this.campaignStore,
@@ -57,6 +59,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.advancedFeatures = true,
       this.pickFile,
       this.lorebookSuggester,
+      this.relationshipSuggester,
       this.storyModel,
       this.defaultHouseRules,
       this.defaultEngineRules,
@@ -96,6 +99,12 @@ class CampaignCreationPage extends StatefulWidget {
   /// Passed to each [CharacterSetupPage]; null ticks no lorebook places
   /// (#356), as in offline mode.
   final LorebookSuggester? lorebookSuggester;
+
+  /// With Advanced features off: suggests how the main NPC feels about the
+  /// player from their imported card (#667), which pre-fills the
+  /// Relationship choice until the player changes it. Null, as in offline
+  /// mode, or a failed or unreadable reply: the choice stays Off.
+  final RelationshipSuggester? relationshipSuggester;
 
   /// Finds the story model a new campaign plays with (the default models),
   /// with its name and context, without asking the network (#531). With
@@ -192,6 +201,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// With Advanced features off: how the main NPC feels about the player
   /// character (#648), or null for Off, an adventure.
   String? _feeling;
+
+  /// Whether the player chose [_feeling] themselves: a suggestion from the
+  /// card (#667) never replaces their choice.
+  bool _feelingChosen = false;
+
+  /// Whether [_feeling] is the card's suggestion (#667), which the choice
+  /// notes.
+  bool _feelingSuggested = false;
 
   /// The limits the player set, or null when they left them alone: then
   /// none are stored and only the adults-only rule applies.
@@ -456,6 +473,57 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         _greeting = null;
       }
     });
+    if (identical(_npcs.firstOrNull, npc)) unawaited(_suggestFeeling(npc));
+  }
+
+  /// Removes the NPC at [index]. When the main NPC goes, a feeling only
+  /// suggested from their card goes too, and the next main NPC's card is
+  /// read (#667); the player's own choice stays.
+  void _removeNpc(int index) {
+    setState(() {
+      _npcs.removeAt(index);
+      _error = null;
+      _greeting = null;
+      if (index == 0 && !_feelingChosen) {
+        _feeling = null;
+        _feelingSuggested = false;
+      }
+    });
+    final next = _npcs.firstOrNull;
+    if (index == 0 && next != null) unawaited(_suggestFeeling(next));
+  }
+
+  /// Pre-fills how [npc], the main NPC, feels about the player from their
+  /// imported card (#667), unless the player has chosen already. Asks no
+  /// model for a character typed in or generated. A failed call or a reply
+  /// that is not one of the fixed values leaves the choice as it is,
+  /// silently: creation never waits on it.
+  Future<void> _suggestFeeling(SavedCharacter npc) async {
+    final suggester = widget.relationshipSuggester;
+    if (suggester == null || _feelingChosen || !isImportedCard(npc.json)) {
+      return;
+    }
+    RelationshipSuggestion? suggestion;
+    try {
+      suggestion = await suggester.suggest(npc.json,
+          playerName: _characters[CharacterRole.user]?.name);
+    } catch (_) {
+      return;
+    }
+    // Only for the NPC still main, while the player has not chosen and Play
+    // has not been pressed: Play applies only what the player saw.
+    if (!mounted ||
+        suggestion == null ||
+        _feelingChosen ||
+        _saving ||
+        !identical(_npcs.firstOrNull, npc)) {
+      return;
+    }
+    final band = suggestion.band;
+    setState(() {
+      _feeling = band;
+      _feelingSuggested = band != null;
+    });
   }
 
   Future<void> _play() async {
@@ -548,13 +616,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             subtitle: Text(index == 0 ? 'Main NPC' : 'Joins the cast'),
             trailing: TextButton(
                 key: Key('simple-npc-remove-$index'),
-                onPressed: _saving
-                    ? null
-                    : () => setState(() {
-                          _npcs.removeAt(index);
-                          _error = null;
-                          _greeting = null;
-                        }),
+                onPressed: _saving ? null : () => _removeNpc(index),
                 child: const Text('Remove')),
           ),
         const SizedBox(height: StorybookSpacing.medium),
@@ -578,7 +640,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                 offLabel: 'Off (adventure)',
                 value: _feeling,
                 enabled: !_saving,
-                onChanged: (band) => setState(() => _feeling = band)),
+                note: _feelingSuggested ? 'Suggested from the card' : null,
+                onChanged: (band) => setState(() {
+                      _feeling = band;
+                      _feelingChosen = true;
+                      _feelingSuggested = false;
+                    })),
           ),
         if (_greetingChoice() case final choice?) choice,
         if (_cardsNote() case final note?) note,

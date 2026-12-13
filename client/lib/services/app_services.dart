@@ -18,6 +18,7 @@ import 'crash/turn_events.dart';
 import 'diagnostic_logger.dart';
 import 'characters/card_repair.dart';
 import 'characters/lorebook_suggester.dart';
+import 'characters/relationship_suggester.dart';
 import 'journal/journal_service.dart';
 import 'local_cache.dart';
 import 'json_coerce.dart';
@@ -374,6 +375,16 @@ class AppServices {
       ? ModelLorebookSuggester.routed(modelRouter,
           logger: DiagnosticLogger(sink: turnEvents.sink))
       : null;
+
+  /// Suggests the campaign type and where a relationship starts from an
+  /// imported main NPC card in simple creation (#667), with the default
+  /// model for character cards: direct mode only, like
+  /// [lorebookSuggester].
+  late final RelationshipSuggester? relationshipSuggester =
+      mode == ProviderMode.direct
+          ? ModelRelationshipSuggester.routed(modelRouter,
+              logger: DiagnosticLogger(sink: turnEvents.sink))
+          : null;
 
   /// Closes the HTTP client when these services created it, and releases
   /// [advancedFeatures] and [themeChoice], whose only listeners are the home
