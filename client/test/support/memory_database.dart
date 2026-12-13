@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/local_database_api.dart';
 
 /// An in-memory [LocalDatabaseApi]: a second "device" for export and import
@@ -165,6 +166,8 @@ class MemoryDatabase implements LocalDatabaseApi {
     ])) {
       await put(row.table, row.id, row.payload);
     }
+    // The history and pending turn described the removed turns (#555).
+    ConversationCache.playKeys(campaignId).forEach(settings.remove);
   }
 
   @override
