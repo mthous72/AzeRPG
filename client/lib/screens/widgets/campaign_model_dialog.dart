@@ -14,12 +14,17 @@ import 'messages.dart';
 /// A blank field uses the default. A model that is not in OpenRouter's
 /// list is only a warning, as on the Campaign settings page, so it can be
 /// saved.
+///
+/// With [advanced] off (#535), as from the missing-key banner in simple
+/// mode, only the story turns' provider and model are shown; the rest are
+/// saved as they were.
 class CampaignModelDialog extends StatefulWidget {
   const CampaignModelDialog(
       {required this.current,
       this.catalog,
       this.router,
       this.onMakeDefaults,
+      this.advanced = true,
       super.key});
 
   /// The campaign's stored model settings, shown in the fields.
@@ -35,6 +40,12 @@ class CampaignModelDialog extends StatefulWidget {
   /// Saves the chosen models as the default models (#510): offers Make
   /// these my defaults. Throws when they cannot be saved.
   final Future<void> Function(CampaignModelSettings models)? onMakeDefaults;
+
+  /// Whether the advanced features are shown (#430, ADR-013). Off, only
+  /// the story turns' provider and model are offered, and Make these my
+  /// defaults is hidden: simple mode sets the defaults on the Providers
+  /// page (#535).
+  final bool advanced;
 
   @override
   State<CampaignModelDialog> createState() => _CampaignModelDialogState();
@@ -94,7 +105,10 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               CampaignModelFields(
-                  form: _form, catalog: widget.catalog, router: widget.router),
+                  form: _form,
+                  catalog: widget.catalog,
+                  router: widget.router,
+                  advanced: widget.advanced),
               const SizedBox(height: StorybookSpacing.medium),
               if (_error case final error?) ...[
                 ErrorText(error),
@@ -106,7 +120,7 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
           ),
         ),
         actions: [
-          if (widget.onMakeDefaults case final save?)
+          if (widget.onMakeDefaults case final save? when widget.advanced)
             TextButton(
               key: const Key('campaign-model-make-defaults'),
               onPressed: () => _makeDefaults(save),
