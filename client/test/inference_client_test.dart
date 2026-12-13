@@ -1,11 +1,13 @@
 // One chat client for any OpenAI-compatible provider (#442, ADR-014).
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -162,6 +164,104 @@ void main() {
         throwsA(isA<InferenceException>().having(
             (error) => error.code, 'code', InferenceClient.truncatedCode)));
     expect(text.join(), 'Edrin begins to speak');
+  });
+
+  group('how a stream ends (#523, #524)', () {
+    final messages = [
+      {'role': 'user', 'content': 'u'}
+    ];
+    Matcher failsWith(String code) => throwsA(
+        isA<InferenceException>().having((error) => error.code, 'code', code));
+
+    test('a stream that closes after a content chunk is a disconnect',
+        () async {
+      final text = <String>[];
+      await expectLater(
+          _freeClient(_streaming([], [openRouterDelta('Edrin begins')]))
+              .streamChat(messages: messages)
+              .forEach(text.add),
+          failsWith('provider_disconnected'));
+      expect(text, ['Edrin begins']);
+    });
+
+    test('a finish_reason without [DONE] is a complete reply', () async {
+      final reported = <InferenceUsage>[];
+      final text = await _freeClient(_streaming([], [
+        openRouterDelta('Edrin '),
+        openRouterDelta('speaks.', finishReason: 'stop'),
+        _usageChunk(),
+      ])).streamChat(messages: messages, onUsage: reported.add).join();
+      expect(text, 'Edrin speaks.');
+      expect(reported.map((usage) => usage.promptTokens), [120]);
+    });
+
+    for (final (name, provider, finish, code) in [
+      ('a cut-off', _freeProvider, 'length', InferenceClient.truncatedCode),
+      (
+        'a refusal',
+        InferenceProvider.openAi,
+        'content_filter',
+        InferenceClient.refusedCode
+      ),
+    ]) {
+      test('$name still reports the usage that follows it', () async {
+        final reported = <InferenceUsage>[];
+        final text = <String>[];
+        await expectLater(
+            _freeClient(
+                    _streaming([], [
+                      openRouterDelta('Edrin begins', finishReason: finish),
+                      openRouterDelta(' more than was allowed'),
+                      _usageChunk(),
+                      openRouterDone,
+                    ]),
+                    provider: provider)
+                .streamChat(messages: messages, onUsage: reported.add)
+                .forEach(text.add),
+            failsWith(code));
+        expect(text, ['Edrin begins']);
+        expect(reported.map((usage) => usage.promptTokens), [120]);
+      });
+    }
+
+    test('a cut-off on a stream that stays open ends within the wait', () {
+      fakeAsync((async) {
+        // Sends a cut-off and its usage, then neither data nor an end.
+        final body = StreamController<List<int>>(onCancel: () async {});
+        final client = _freeClient(MockClient.streaming((_, __) async {
+          body.add(utf8.encode(sseBody([
+            openRouterDelta('Edrin begins', finishReason: 'length'),
+            _usageChunk(),
+          ])));
+          return http.StreamedResponse(body.stream, 200);
+        }));
+        final reported = <InferenceUsage>[];
+        final text = <String>[];
+        Object? error;
+        Duration? failedAt;
+        client
+            .streamChat(messages: messages, onUsage: reported.add)
+            .listen(text.add, onError: (Object caught) {
+          error = caught;
+          failedAt = async.elapsed;
+        });
+
+        async.elapse(InferenceClient.usageAfterCutOffWait -
+            const Duration(milliseconds: 1));
+        expect(error, isNull);
+        async.elapse(const Duration(milliseconds: 1));
+        async.flushMicrotasks();
+
+        expect(
+            error,
+            isA<InferenceException>().having(
+                (error) => error.code, 'code', InferenceClient.truncatedCode));
+        expect(failedAt, InferenceClient.usageAfterCutOffWait);
+        expect(text, ['Edrin begins']);
+        expect(reported.map((usage) => usage.promptTokens), [120]);
+        expect(body.hasListener, isFalse, reason: 'the stream is cancelled');
+      });
+    });
   });
 
   test('a provider that rejects usage fields is asked for none', () async {
