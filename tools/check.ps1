@@ -16,6 +16,15 @@ gate says which folder that gate runs in and when it started, every minute, and 
 Ctrl+C; -Release builds hold it too, with or without -SkipQuality. The pre-push hook's skip
 for a tree that already passed comes first, so it does not wait.
 
+A gate that passes on a clean checkout records the commit's tree, keeping the last few, so
+the pre-push hook can skip a tree that already passed (#592). Untracked files that are not
+ignored by .gitignore count as changes: the gate still runs, but records nothing, since the
+files it tested are not all committed. The hook (-FromHook) passes the commits being pushed
+(-PushedCommits). The gate is skipped when every one of their trees passed. A pushed commit
+whose tree matches the checkout's HEAD runs the gate here. Any other pushed commit that has
+not passed makes the push fail: the gate cannot test it from this checkout, so check out
+that branch and run the gate there, or push from it.
+
 -Release also builds the release apps from a commit (HEAD by default). The builds run in a
 separate worktree (-BuildRoot), so this checkout is not touched and uncommitted changes are
 not built:
@@ -78,8 +87,12 @@ param(
     # higher than the last, also when an older ref is rebuilt for a rollback (#251).
     [ValidateRange(1, 2100000000)]
     [int]$BuildNumber = 0,
-    # Set by the pre-push hook: skips the gate when this exact tree already passed it.
+    # Set by the pre-push hook: skips the gate when every pushed commit's tree already
+    # passed it (#592).
     [switch]$FromHook,
+    # With -FromHook: the commits being pushed, as SHAs separated by commas or spaces.
+    # HEAD when not given.
+    [string[]]$PushedCommits = @(),
     # Fails at once, instead of waiting, while another gate runs on this computer (#645).
     [switch]$NoWait
 )
@@ -143,8 +156,10 @@ function Write-Summary {
     }
 }
 
+# Untracked files count too (#592): a file the code needs but that is not committed would let
+# the gate pass a tree that breaks once pushed. Files ignored by .gitignore do not count.
 function Test-CleanTree {
-    -not (git -C $repo status --porcelain --untracked-files=no)
+    -not (git -C $repo status --porcelain --untracked-files=normal)
 }
 
 # Only one gate runs at a time on this computer (#645). A named mutex is shared by every
@@ -216,17 +231,52 @@ function Exit-GateLock($Mutex) {
     $Mutex.Dispose()
 }
 
-# The gate records the tree it passed, so the pre-push hook can skip a tree already checked.
+# The gate records the trees it passed, one per line and the newest last, so the pre-push
+# hook can skip a tree already checked, also when pushing more than one branch (#592).
 $stamp = (git -C $repo rev-parse --path-format=absolute --git-path azerpg-checks-passed).Trim()
+$stampKeep = 10
 $tree = (git -C $repo rev-parse 'HEAD^{tree}').Trim()
 
+function Get-PassedTrees {
+    if (-not (Test-Path $stamp)) { return @() }
+    @(Get-Content $stamp | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Add-PassedTree([string]$Tree) {
+    $trees = @(Get-PassedTrees | Where-Object { $_ -ne $Tree }) + $Tree
+    $trees = @($trees | Select-Object -Last $stampKeep)
+    Set-Content -Path $stamp -Value $trees
+}
+
 if ($FromHook) {
-    if ((Test-CleanTree) -and (Test-Path $stamp) -and ((Get-Content $stamp -Raw).Trim() -eq $tree)) {
-        Write-Host 'pre-push: the quality gate already passed for this commit.'
+    $passed = Get-PassedTrees
+    $commits = @($PushedCommits | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ })
+    if (-not $commits) { $commits = @('HEAD') }
+    $testHead = $false
+    $untested = @()
+    foreach ($commit in $commits) {
+        $pushedTree = git -C $repo rev-parse --verify --quiet "$commit^{tree}"
+        if ($pushedTree) { $pushedTree = "$pushedTree".Trim() }
+        if ($pushedTree -and $passed -contains $pushedTree) { continue }
+        if ($pushedTree -eq $tree) { $testHead = $true; continue }
+        $untested += $commit
+    }
+    if ($untested) {
+        foreach ($commit in $untested) {
+            $branches = @(git -C $repo branch --points-at $commit --format='%(refname:short)' 2>$null | Where-Object { $_ })
+            $name = $commit.Substring(0, [Math]::Min(7, $commit.Length))
+            if ($branches) { $name = "$name ($($branches -join ', '))" }
+            Write-Host "pre-push: $name has not passed the quality gate, and it is not the commit checked out here, so the gate cannot test it." -ForegroundColor Red
+        }
+        Write-Host 'Check out that branch and run `pwsh tools/check.ps1`, then push again, or push it from its own checkout.' -ForegroundColor Red
+        exit 1
+    }
+    if (-not $testHead) {
+        Write-Host 'pre-push: the quality gate already passed for the commits being pushed.'
         exit 0
     }
     if (-not (Test-CleanTree)) {
-        Write-Host 'pre-push: there are uncommitted changes; the gate checks the working tree, not only what is pushed.' -ForegroundColor Yellow
+        Write-Host 'pre-push: there are uncommitted or untracked files; the gate checks the working tree, not only what is pushed, and will not record a pass.' -ForegroundColor Yellow
     }
 }
 
@@ -282,8 +332,13 @@ try {
         finally {
             Pop-Location
         }
-        if (-not $script:failed -and (Test-CleanTree)) {
-            Set-Content -Path $stamp -Value $tree -NoNewline
+        if (-not $script:failed) {
+            if (Test-CleanTree) {
+                Add-PassedTree $tree
+            }
+            else {
+                Write-Host 'The gate passed, but uncommitted or untracked files were present, so the pass is not recorded for the pre-push hook.' -ForegroundColor Yellow
+            }
         }
     }
 
