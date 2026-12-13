@@ -1,7 +1,9 @@
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
+import 'package:azerpg_client/screens/widgets/model_picker.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_model_catalog.dart';
+import 'package:azerpg_client/services/openrouter_models.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -42,6 +44,30 @@ Future<void> _openPage(
     home: CampaignSettingsPage(
       models: catalog,
       onSave: onSave ?? (_) {},
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the model dialog alone on [catalog]'s list, refreshing with
+/// [refresh] (#540).
+Future<void> _openDialog(
+  WidgetTester tester, {
+  required OpenRouterModelCatalog catalog,
+  required Future<OpenRouterModelList> Function() refresh,
+}) async {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final list = await catalog.load();
+  await tester.pumpWidget(MaterialApp(
+    home: Scaffold(
+      body: ModelPickerDialog(
+        list: list,
+        refresh: refresh,
+        selected: null,
+        outputTokens: 2048,
+      ),
     ),
   ));
   await tester.pumpAndSettle();
@@ -208,6 +234,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'OpenRouter model'), findsOneWidget);
     expect(find.text('Choose model'), findsNothing);
+  });
+
+  group('dialog refresh', () {
+    testWidgets('a failure that is not about the key keeps the list',
+        (tester) async {
+      // A storage error escaped the dialog with no message (#540).
+      await _openDialog(tester,
+          catalog: _catalog(),
+          refresh: () async => throw StateError('storage failed'));
+      expect(find.textContaining('5 models, updated'), findsOneWidget);
+
+      await tester.tap(find.text('Refresh list'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Could not load the model list. Try again.'),
+          findsOneWidget);
+      expect(find.textContaining('Save an OpenRouter key'), findsNothing);
+      expect(find.textContaining('5 models, updated'), findsOneWidget);
+      expect(
+          find.byKey(const Key('model-anthropic/claude-opus')), findsOneWidget);
+      expect(find.text('Refresh list'), findsOneWidget);
+    });
+
+    testWidgets('an inference failure shows its own message', (tester) async {
+      await _openDialog(tester,
+          catalog: _catalog(),
+          refresh: () async =>
+              throw const InferenceException('OpenRouter is down'));
+
+      await tester.tap(find.text('Refresh list'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not load the model list: OpenRouter is down'),
+          findsOneWidget);
+      expect(
+          find.text('Could not load the model list. Try again.'), findsNothing);
+      expect(find.textContaining('5 models, updated'), findsOneWidget);
+    });
   });
 
   group('slip', () {

@@ -67,15 +67,8 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
     try {
       final list = await fetch();
       if (mounted) setState(() => _list = list);
-    } on InferenceException catch (error) {
-      if (mounted) setState(() => _error = listErrorMessage(error));
     } catch (error) {
-      // Not about the key (storage or parsing, say), so the field must not
-      // ask for one (#389). The error never holds the key itself.
-      debugPrint('model list failed: $error');
-      if (mounted) {
-        setState(() => _error = 'Could not load the model list. Try again.');
-      }
+      if (mounted) setState(() => _error = modelListError(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -216,8 +209,9 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
     try {
       final list = await widget.refresh();
       if (mounted) setState(() => _list = list);
-    } on InferenceException catch (error) {
-      if (mounted) setState(() => _error = listErrorMessage(error));
+    } catch (error) {
+      // A failed refresh keeps the list already shown (#540).
+      if (mounted) setState(() => _error = modelListError(error));
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -463,3 +457,15 @@ String listErrorMessage(InferenceException error) =>
     error.code == InferenceException.keyMissing
         ? _noKeyMessage
         : 'Could not load the model list: ${error.message}';
+
+/// The message for any error from loading the model list, shared by the
+/// field and the dialog so they cannot drift apart (#540).
+///
+/// An error that is not an [InferenceException] (storage or parsing, say)
+/// is not about the key, so the message must not ask for one (#389). It is
+/// logged by type only, so nothing that could hold the key is printed.
+String modelListError(Object error) {
+  if (error is InferenceException) return listErrorMessage(error);
+  debugPrint('model list failed: ${error.runtimeType}');
+  return 'Could not load the model list. Try again.';
+}
