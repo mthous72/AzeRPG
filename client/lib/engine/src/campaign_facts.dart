@@ -198,8 +198,8 @@ class FactLore {
 /// relationship to its subject, so [ownerId] is the record's `subject_id`;
 /// a world fact to no one.
 ///
-/// The pin state ([pinned], [pinnedAt], [playerUnpinned], #487) is the
-/// row's, beside its `record`, not the record's: the [Memory],
+/// The pin state ([pinned], [pinnedAt], [playerPinned], [playerUnpinned],
+/// #487) is the row's, beside its `record`, not the record's: the [Memory],
 /// [Relationship] and [WorldFact] models stay as the backend's parity
 /// schemas have them. A row without it is not pinned.
 ///
@@ -209,6 +209,7 @@ class CampaignFact {
   CampaignFact._(this.campaignId, this.kind, this.ownerId, this.record,
       {this.pinned = false,
       this.pinnedAt,
+      this.playerPinned = false,
       this.playerUnpinned = false,
       this.lore});
 
@@ -247,11 +248,14 @@ class CampaignFact {
     }
     final pinned = row['pinned'] ?? false;
     final pinnedAt = row['pinned_at'];
+    final playerPinned = row['player_pinned'] ?? false;
     final playerUnpinned = row['player_unpinned'] ?? false;
     if (pinned is! bool ||
+        playerPinned is! bool ||
         playerUnpinned is! bool ||
         (pinnedAt != null && (pinnedAt is! String || pinnedAt.isEmpty)) ||
         (pinned && pinnedAt == null) ||
+        (playerPinned && !pinned) ||
         (pinned && playerUnpinned)) {
       throw const InvalidInputError("A campaign fact's pin is not readable.");
     }
@@ -279,7 +283,9 @@ class CampaignFact {
     if (fact.ownerId != owner) {
       throw const InvalidInputError("A campaign fact's owner does not match.");
     }
-    return fact;
+    return playerPinned
+        ? fact._withPin(pinned: true, pinnedAt: at, playerPinned: true)
+        : fact;
   }
 
   final String campaignId;
@@ -300,7 +306,12 @@ class CampaignFact {
   /// When it was pinned (a timestamp, as [changedAt]); null when not pinned.
   final String? pinnedAt;
 
-  /// Whether the player unpinned it: a later proposal does not pin it again.
+  /// Whether the player pinned it (#554): a restore keeps the pin, where a
+  /// proposal's rolls back with its turn. Only a pinned fact has it.
+  final bool playerPinned;
+
+  /// Whether the player unpinned it: a later proposal does not pin it again,
+  /// and a restore keeps the unpin (#554).
   final bool playerUnpinned;
 
   /// The lorebook entry a world fact was copied from (#474), or null.
@@ -335,17 +346,19 @@ class CampaignFact {
   CampaignFact _withPin(
           {required bool pinned,
           String? pinnedAt,
+          bool playerPinned = false,
           bool playerUnpinned = false}) =>
       CampaignFact._(campaignId, kind, ownerId, record,
           pinned: pinned,
           pinnedAt: pinnedAt,
+          playerPinned: playerPinned,
           playerUnpinned: playerUnpinned,
           lore: lore);
 
   /// The fact pinned by the player at [now]. A fact already pinned keeps
   /// its [pinnedAt].
-  CampaignFact pinnedByPlayer(String now) =>
-      _withPin(pinned: true, pinnedAt: pinned ? pinnedAt : now);
+  CampaignFact pinnedByPlayer(String now) => _withPin(
+      pinned: true, pinnedAt: pinned ? pinnedAt : now, playerPinned: true);
 
   /// The fact unpinned by the player; no proposal pins it again.
   CampaignFact unpinnedByPlayer() =>
@@ -361,6 +374,7 @@ class CampaignFact {
         'owner_id': ownerId,
         'record': record.json,
         if (pinned) ...{'pinned': true, 'pinned_at': pinnedAt},
+        if (playerPinned) 'player_pinned': true,
         if (playerUnpinned) 'player_unpinned': true,
         if (lore case final lore?) 'lore': lore.toJson(),
       };
@@ -551,6 +565,7 @@ ImportedLoreChanges applyImportedLore(
     }, env),
     pinned: earlier.pinned || pin,
     pinnedAt: pin ? env.now() : earlier.pinnedAt,
+    playerPinned: earlier.playerPinned,
     playerUnpinned: earlier.playerUnpinned,
     lore: lore,
   );
@@ -769,14 +784,17 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
 /// [fact], a fact a proposal built, with its pin (#487). [earlier] is the
 /// stored fact it replaces (a relationship between the same characters), or
 /// null. A player's unpin of [earlier] stands; [earlier]'s pin is kept with
-/// its time; otherwise the fact is pinned as of its own [CampaignFact.changedAt]
+/// its time, and stays the player's when it was (#554); otherwise the fact is pinned as of its own [CampaignFact.changedAt]
 /// when the proposal [wants] it. A proposal never unpins a fact.
 CampaignFact _pinned(CampaignFact fact, bool wants, CampaignFact? earlier) {
   if (earlier != null && earlier.playerUnpinned) {
     return fact._withPin(pinned: false, playerUnpinned: true);
   }
   if (earlier != null && earlier.pinned) {
-    return fact._withPin(pinned: true, pinnedAt: earlier.pinnedAt);
+    return fact._withPin(
+        pinned: true,
+        pinnedAt: earlier.pinnedAt,
+        playerPinned: earlier.playerPinned);
   }
   if (wants) return fact._withPin(pinned: true, pinnedAt: fact.changedAt);
   return fact;

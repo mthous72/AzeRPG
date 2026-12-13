@@ -84,17 +84,25 @@ class MemoryDatabase implements LocalDatabaseApi {
     for (final table in [
       EngineTables.npcStates,
       EngineTables.mechanicalStates,
-      EngineTables.campaignFacts,
     ]) {
       tables[table]?.removeWhere((_, row) => inCampaign(row));
     }
+    final liveFacts = [
+      for (final row in (tables[EngineTables.campaignFacts] ?? const {}).values)
+        if (inCampaign(row)) _copy(row),
+    ];
+    tables[EngineTables.campaignFacts]?.removeWhere(
+        (_, row) => inCampaign(row) && CampaignFactRows.rollsBack(row));
     tables[EngineTables.locations]?.removeWhere(
         (_, row) => inCampaign(row) && LocationRows.rollsBack(row));
     for (final (table, rows) in [
       (EngineTables.outlines, state.outlines),
       (EngineTables.npcStates, state.npcStates),
       (EngineTables.mechanicalStates, state.mechanicalStates),
-      (EngineTables.campaignFacts, state.campaignFacts),
+      (
+        EngineTables.campaignFacts,
+        CampaignFactRows.restored(state.campaignFacts, liveFacts),
+      ),
       (EngineTables.locations, state.locations),
     ]) {
       for (final row in rows) {
