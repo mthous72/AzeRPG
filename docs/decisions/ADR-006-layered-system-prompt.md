@@ -83,6 +83,16 @@ OpenRouter, for `anthropic/` models only (the system content as text parts). Eve
 and model gets the same plain-text system message as before, in the new order; providers that
 cache a matching prefix on their own need no marker.
 
+**Note (2026-12-13, #522).** Matched hidden facts join the engine layer like hidden lore: not
+only lore, but any memory, relationship or world fact the player does not know yet whose
+characters or names the turn's window names, or did on one of the last three turns. Lore and
+these share one cap, 6 a prompt, under the hidden-lore heading generalised to fit both; hidden
+pinned facts keep priority and are not sent twice. A hidden fact the turn does not name is still
+not sent. The primary NPC's private notes follow them, the newest 5, under their own
+director-only heading. Both are normalized as the others are (one line each, cut to 300
+characters) and go in the per-turn `[this turn]` text, never the cached fixed text (#532) or the
+player's context.
+
 **Note (2026-12-11, #471).** Director mode on the device now shows the last story prompt, as this
 ADR planned. The play screen's **Last prompt** view lists the messages the latest story turn
 sent, each with its layers and an approximate token count (characters / 4), and copies the

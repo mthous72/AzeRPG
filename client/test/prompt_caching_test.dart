@@ -54,7 +54,7 @@ LoadedCampaignContext _load(int turn) => loadCampaignContext(
       mechanics: 'Current state, kept by the engine:\n- Ari: ${10 - turn} HP',
       campaignFacts: true,
       hiddenPinnedFacts: 'Hidden pinned $turn.',
-      hiddenLore: turn > 1 ? 'Hidden lore $turn.' : '',
+      hiddenFacts: turn > 1 ? 'Hidden lore $turn.' : '',
       locations: true,
       hiddenPlaces: 'Hidden places $turn.',
       scenePlace: 'Planned at place $turn.',

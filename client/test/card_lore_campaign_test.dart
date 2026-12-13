@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart'
-    show LoreSource, WorldFact, hiddenLoreHeading;
+    show LoreSource, WorldFact, hiddenFactsHeading;
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
@@ -144,7 +144,7 @@ void main() {
     expect(quiet.join('\n'), isNot(contains('lamp keepers')));
 
     final named = await play('I ask the wardens about the channel.');
-    expect(named.first, contains('$hiddenLoreHeading\n'));
+    expect(named.first, contains('$hiddenFactsHeading\n'));
     expect(named.first, contains(line));
     for (final message in named.skip(1)) {
       expect(message, isNot(contains('lamp keepers')));
