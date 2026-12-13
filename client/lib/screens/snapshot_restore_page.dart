@@ -5,6 +5,25 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 
+/// The longest action a bookmark quotes, in characters (#550).
+const snapshotActionLength = 80;
+
+/// [action] as a bookmark quotes it: on one line, at most
+/// [snapshotActionLength] characters, ellipsized, in quotes (#550).
+String snapshotActionExcerpt(String action) {
+  final line = action.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final chars = line.characters;
+  final shown = chars.length <= snapshotActionLength
+      ? line
+      : '${chars.take(snapshotActionLength - 1).toString().trimRight()}…';
+  return '“$shown”';
+}
+
+/// What a bookmark calls [snapshot]'s point in the story: "turn 3", or
+/// "before the first turn" when it has no turn (#550).
+String _point(CampaignSnapshot snapshot) =>
+    snapshot.hasTurn ? 'turn ${snapshot.sequence}' : 'before the first turn';
+
 class SnapshotRestorePage extends StatefulWidget {
   const SnapshotRestorePage({
     required this.campaignId,
@@ -36,8 +55,8 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
       builder: (context) => AlertDialog(
         title: const Text('Restore snapshot?'),
         content: Text(
-          'This will replace the current campaign state with the state at '
-          'turn ${snapshot.sequence}.',
+          'This will replace the current campaign state with the state '
+          '${snapshot.hasTurn ? 'at ' : ''}${_point(snapshot)}.',
         ),
         actions: [
           TextButton(
@@ -63,7 +82,7 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
       );
       if (mounted) {
         setState(() {
-          _message = 'Restored to turn ${snapshot.sequence}.';
+          _message = 'Restored to ${_point(snapshot)}.';
           // Snapshots after the restored turn are gone; reload the list.
           _snapshots = widget.campaignStore.listSnapshots(widget.campaignId);
         });
@@ -136,13 +155,19 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
     if (snapshots.isEmpty) {
       return const [Text('No snapshots have been created yet.')];
     }
+    // Newest first (#550).
+    final newestFirst = [...snapshots]
+      ..sort((a, b) => b.sequence.compareTo(a.sequence));
     return [
-      for (final item in snapshots)
+      for (final item in newestFirst)
         Card(
           child: ListTile(
             leading: Icon(Icons.bookmark, color: colors.primary),
-            title: Text('Turn ${item.sequence}'),
-            subtitle: Text(_when(context, item.createdAt)),
+            title: Text(item.hasTurn
+                ? 'Turn ${item.sequence}'
+                : 'Before the first turn'),
+            subtitle: _excerpt(context, item),
+            isThreeLine: item.hasTurn,
             trailing: FilledButton(
               onPressed: _isRestoring ? null : () => _restore(item),
               child: const Text('Restore'),
@@ -150,5 +175,32 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
           ),
         ),
     ];
+  }
+
+  /// What happened at [item], from the text the player saw: the action as a
+  /// one-line quote (none for the opening scene), up to two lines of
+  /// narration, then the date (#550).
+  Widget _excerpt(BuildContext context, CampaignSnapshot item) {
+    final action = item.playerInput?.trim() ?? '';
+    // Paragraph breaks would spend the two lines on blank space.
+    final narration =
+        (item.narration ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (action.isNotEmpty)
+          Text(snapshotActionExcerpt(action),
+              key: const Key('snapshot-action'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontStyle: FontStyle.italic)),
+        if (narration.isNotEmpty)
+          Text(narration,
+              key: const Key('snapshot-narration'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
+        Text(_when(context, item.createdAt), key: const Key('snapshot-date')),
+      ],
+    );
   }
 }
