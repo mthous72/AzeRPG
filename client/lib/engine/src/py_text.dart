@@ -81,6 +81,29 @@ String pySlice(String text, int start, [int? end]) {
   return to <= from ? '' : String.fromCharCodes(runes, from, to);
 }
 
+/// One trimmed prompt line of at most [max] Unicode code points.
+///
+/// Runs of Python whitespace become one ASCII space. If text is shortened,
+/// the ASCII ellipsis counts toward [max].
+String pyPromptLine(String text, int max) {
+  if (max <= 0) return '';
+  final buffer = StringBuffer();
+  var needsSpace = false;
+  for (final rune in text.runes) {
+    if (isPySpace(rune)) {
+      needsSpace = buffer.isNotEmpty;
+    } else {
+      if (needsSpace) buffer.write(' ');
+      buffer.writeCharCode(rune);
+      needsSpace = false;
+    }
+  }
+  final line = buffer.toString();
+  if (pyLen(line) <= max) return line;
+  if (max <= 3) return '.' * max;
+  return '${pyRstrip(pySlice(line, 0, max - 3))}...';
+}
+
 bool _isHighSurrogate(int unit) => (unit & 0xfc00) == 0xd800;
 bool _isLowSurrogate(int unit) => (unit & 0xfc00) == 0xdc00;
 

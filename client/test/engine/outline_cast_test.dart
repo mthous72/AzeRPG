@@ -107,10 +107,24 @@ void main() {
 
       final description = card['description'] as String;
       expect(description.length, maxOutlineCardDescriptionLength);
-      expect(description, endsWith('…'));
+      expect(description, endsWith('...'));
       expect(card['extensions'], {
         'story': {'speech_style': 'Clipped and dry.'},
       });
+    });
+
+    test('shortens escaped and supplementary text to the JSON budget', () {
+      final card = outlineCardJson({
+        ...maraRow(),
+        'name': '😀' * 200,
+        'description': '😀"' * 750,
+      })!;
+
+      final description = card['description'] as String;
+      expect(jsonEncode(card).length, lessThanOrEqualTo(maxOutlineCardLength));
+      expect(description, startsWith('😀"'));
+      expect(description, endsWith('...'));
+      expect(description.runes, isNot(contains(0xfffd)));
     });
 
     test('a card over the size limit loses its largest entries first', () {

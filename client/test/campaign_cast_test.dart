@@ -201,7 +201,7 @@ void main() {
       final line = castText([long]).split('\n')[1];
 
       expect(line.length, lessThan(castDescriptionLength + 20));
-      expect(line, endsWith('…'));
+      expect(line, endsWith('...'));
     });
 
     test('the prompt lists at most a few', () {

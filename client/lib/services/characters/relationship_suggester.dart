@@ -1,5 +1,5 @@
 import '../../engine/engine.dart'
-    show CampaignType, RelationshipBand, cutText, readReplyObject;
+    show CampaignType, RelationshipBand, pyPromptLine, readReplyObject;
 import '../diagnostic_logger.dart';
 import '../json_coerce.dart';
 import '../model_router.dart';
@@ -103,15 +103,10 @@ const relationshipSuggestInstructions =
     'family). When unsure, choose "adventure". Return only JSON: '
     '{"type": "adventure"} or {"type": "relationship", "start": "<start>"}.';
 
-final _spaces = RegExp(r'\s+');
-
-String _field(String value, String npcName, String userName) {
-  final text = fillCardMacros(value, npcName: npcName, userName: userName)
-      .replaceAll(_spaces, ' ');
-  return text.length > maxRelationshipSuggestFieldLength
-      ? cutText(text, maxRelationshipSuggestFieldLength).trimRight()
-      : text;
-}
+String _field(String value, String npcName, String userName) => pyPromptLine(
+      fillCardMacros(value, npcName: npcName, userName: userName),
+      maxRelationshipSuggestFieldLength,
+    );
 
 /// The user message: the character's name and the card's description,
 /// personality, scenario and first message, each on one line and cut to
@@ -142,7 +137,7 @@ String relationshipSuggestMessage(Map<String, dynamic> card,
   ];
   return [
     'Character: ${_field(npcName, npcName, userName)}',
-    "Player's character: $userName",
+    "Player's character: ${pyPromptLine(userName, userName.length)}",
     for (final (label, value) in fields)
       if (value.trim().isNotEmpty)
         '$label: ${_field(value, npcName, userName)}',

@@ -849,7 +849,8 @@ String? describeFact(CampaignFact fact, Map<String, String> names) =>
 
 String? _describe(CampaignFact fact, Map<String, String> names, int length,
     {required bool news}) {
-  String short(String text) => _short(text, length);
+  String short(String text) =>
+      news ? _short(text, length) : pyPromptLine(text, length);
   switch (fact.record) {
     case final Memory memory:
       final owner = names[fact.ownerId];
@@ -935,7 +936,7 @@ String _pinnedText(
     for (final fact in sent)
       if (fact.playerVisible == visible)
         if (_describe(fact, names, _promptLength, news: false) case final line?)
-          '- ${_flat(line, _promptLength)}',
+          '- ${pyPromptLine(line, _promptLength)}',
   ];
   return lines.isEmpty ? '' : [heading, ...lines].join('\n');
 }
@@ -1027,7 +1028,7 @@ String hiddenFactsText(
         primaryNpc: primaryNpc,
         sentPinned: sentPinned))
       if (_describe(fact, names, _promptLength, news: false) case final line?)
-        '- ${_flat(line, _promptLength)}',
+        '- ${pyPromptLine(line, _promptLength)}',
   ];
   return lines.isEmpty ? '' : [hiddenFactsHeading, ...lines].join('\n');
 }
@@ -1049,7 +1050,8 @@ const npcPrivateNotesHeading =
 String npcPrivateNotesText(List<String> notes) {
   final lines = [
     for (final note in notes)
-      if (_flat(note, _promptLength) case final line when line.isNotEmpty)
+      if (pyPromptLine(note, _promptLength) case final line
+          when line.isNotEmpty)
         '- $line',
   ];
   return lines.isEmpty
@@ -1106,7 +1108,7 @@ String knownFactsText(
         inPlay: inPlay, sticky: sticky);
     return [
       for (final (index, (_, line)) in visible.indexed)
-        if (keep.contains(index)) '- ${_flat(line, _promptLength)}',
+        if (keep.contains(index)) '- ${pyPromptLine(line, _promptLength)}',
     ];
   }
 
@@ -1181,7 +1183,7 @@ List<String> npcMemoryLines(
   final visible = [
     for (final memory in memories)
       if (memory.visibility == Visibility.player &&
-          _flat(memory.content, _promptLength).isNotEmpty)
+          pyStrip(memory.content).isNotEmpty)
         memory,
   ];
   final keep = _ranked(visible, maxNpcMemoriesInPrompt,
@@ -1189,7 +1191,7 @@ List<String> npcMemoryLines(
       inPlay: inPlay, sticky: sticky);
   return [
     for (final (index, memory) in visible.indexed)
-      if (keep.contains(index)) _flat(memory.content, _promptLength),
+      if (keep.contains(index)) pyPromptLine(memory.content, _promptLength),
   ];
 }
 
@@ -1200,10 +1202,3 @@ String _short(String text, int length) {
       ? trimmed
       : '${pyStrip(pySlice(trimmed, 0, length - 3))}...';
 }
-
-final _spaces = RegExp(r'\s+');
-
-/// [text] on one line (its whitespace and newlines run together), trimmed
-/// and cut to [length] characters.
-String _flat(String text, int length) =>
-    _short(pyStrip(text).split(_spaces).join(' '), length);

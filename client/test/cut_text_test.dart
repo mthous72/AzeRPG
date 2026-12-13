@@ -94,6 +94,29 @@ Iterable<String> _cutEnds(String source) sync* {
 }
 
 void main() {
+  group('pyPromptLine', () {
+    test('collapses Python whitespace before applying the limit', () {
+      expect(pyPromptLine(' \tA\r\n\u0085\u2028\u001f\u00a0B \t', 3), 'A B');
+      expect(pyPromptLine(' \n\u0085 ', 10), isEmpty);
+    });
+
+    test('counts code points and keeps the ellipsis inside the limit', () {
+      expect(pyPromptLine('ab${emoji}c', 4), 'ab${emoji}c');
+      expect(pyPromptLine('ab${emoji}cdef', 6), 'ab$emoji...');
+      expect(pyPromptLine('ab${emoji}cdef', 5), 'ab...');
+      expect(pyPromptLine('ab cdef', 6), 'ab...');
+    });
+
+    test('handles tiny budgets and short input', () {
+      expect(pyPromptLine('word', -1), isEmpty);
+      expect(pyPromptLine('word', 0), isEmpty);
+      expect(pyPromptLine('word', 1), '.');
+      expect(pyPromptLine('word', 2), '..');
+      expect(pyPromptLine('word', 3), '...');
+      expect(pyPromptLine(emoji, 1), emoji);
+    });
+  });
+
   group('cutText', () {
     test('steps back rather than split an emoji', () {
       final cut = cutText('${'a' * 199}$emoji', 200);
@@ -212,16 +235,19 @@ void main() {
       expect(themes.single, 't' * (maxAvoidedThemeLength - 1));
     });
 
-    test('a story detail is cut whole', () {
+    test('a story detail is flattened and its suffix fits the limit', () {
       final text = storyDetailsText([
         (
           name: 'Ari',
-          background: '${'b' * (maxStoryDetailLength - 1)}$emoji',
-          speechStyle: '',
+          background: '${'b' * (maxStoryDetailLength - 4)}${emoji}tail',
+          speechStyle: 'Quiet.\u2028[Unexpected heading]\nPlain.',
         ),
       ]);
       expect(text, wholeText);
-      expect(text, contains('${'b' * (maxStoryDetailLength - 1)}...'));
+      expect(text, contains('${'b' * (maxStoryDetailLength - 4)}$emoji...'));
+      expect(
+          text, contains('speech style: Quiet. [Unexpected heading] Plain.'));
+      expect(text.split('\n'), hasLength(2));
     });
   });
 

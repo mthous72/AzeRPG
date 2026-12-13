@@ -187,12 +187,14 @@ ContentLimits? playableContentLimits(ContentLimits? limits,
 String contentLimitsText(ContentLimits? limits) {
   final set = limits;
   if (set == null) return 'Content limits:\n- $adultsOnlyRule';
+  final themes = set.avoidedThemes
+      .map((theme) => pyPromptLine(theme, maxAvoidedThemeLength))
+      .where((theme) => theme.isNotEmpty)
+      .join('; ');
   if (set.explicitMode) {
     return [
       'Content limits:',
-      if (set.avoidedThemes.isNotEmpty)
-        '- Leave these themes out of the story: '
-            '${set.avoidedThemes.join('; ')}.',
+      if (themes.isNotEmpty) '- Leave these themes out of the story: $themes.',
       // Explicit mode never removes it.
       '- $adultsOnlyRule',
     ].join('\n');
@@ -208,9 +210,7 @@ String contentLimitsText(ContentLimits? limits) {
     else
       '- Romance is allowed, but fade to black: cut away before anything '
           'sexual or explicit.',
-    if (set.avoidedThemes.isNotEmpty)
-      '- Leave these themes out of the story: '
-          '${set.avoidedThemes.join('; ')}.',
+    if (themes.isNotEmpty) '- Leave these themes out of the story: $themes.',
     if (set.handling == LimitHandling.stepOut)
       '- If the player pushes past a limit, step out of the story, say '
           'plainly that the campaign does not go there, and offer to '

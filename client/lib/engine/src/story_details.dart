@@ -33,17 +33,14 @@ StoryDetails? storyDetailsOf(Map<String, dynamic>? character) {
 /// The section of the scene context that gives [characters]' story
 /// details, or '' when none has any.
 String storyDetailsText(Iterable<StoryDetails?> characters) {
-  String cut(String text) => text.length <= maxStoryDetailLength
-      ? text
-      : '${cutText(text, maxStoryDetailLength)}...';
   final lines = [
     for (final character in characters)
       if (character != null)
-        '- ${character.name}: ${[
+        '- ${pyPromptLine(character.name, character.name.length)}: ${[
           if (character.background.isNotEmpty)
-            'background: ${cut(character.background)}',
+            'background: ${pyPromptLine(character.background, maxStoryDetailLength)}',
           if (character.speechStyle.isNotEmpty)
-            'speech style: ${cut(character.speechStyle)}',
+            'speech style: ${pyPromptLine(character.speechStyle, maxStoryDetailLength)}',
         ].join('; ')}',
   ];
   return lines.isEmpty ? '' : 'Character details:\n${lines.join('\n')}';

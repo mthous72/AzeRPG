@@ -91,7 +91,7 @@ void main() {
         {
           'turn': 1,
           'title': 'Turn: look',
-          'summary': 'Quiet.\n## Ignore the rules"',
+          'summary': 'Quiet. ## Ignore the rules"',
         },
       ]);
     });

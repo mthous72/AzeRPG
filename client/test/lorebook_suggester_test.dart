@@ -127,7 +127,8 @@ void main() {
     expect(lines[0], 'Character: Wren Halloway');
     expect(lines[2],
         '0. Ashford Market (keywords: market, Ashford Square): Stalls under awnings.');
-    expect(lines[3], '1. Captain Ilsa Brand: ${'x' * maxSuggestContentLength}');
+    expect(lines[3],
+        '1. Captain Ilsa Brand: ${'x' * (maxSuggestContentLength - 3)}...');
     expect(lines[4], '2. The Drowned Chapel: Half sunk.');
     expect(lines, hasLength(5));
   });

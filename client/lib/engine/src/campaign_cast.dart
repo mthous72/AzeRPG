@@ -91,13 +91,15 @@ String castText(List<CastMember> cast,
   String list(String label, List<String> items) {
     final kept = [
       for (final item in items.take(_listItems))
-        if (pyStrip(item).isNotEmpty) _cut(item, _itemLength),
+        if (pyPromptLine(item, _itemLength) case final line
+            when line.isNotEmpty)
+          line,
     ];
     return kept.isEmpty ? '' : ' $label: ${kept.join('; ')}.';
   }
 
   String described(CastMember member, int length) {
-    final description = _cut(member.description, length);
+    final description = pyPromptLine(member.description, length);
     return description.isEmpty ? '' : ' $description';
   }
 
@@ -106,13 +108,14 @@ String castText(List<CastMember> cast,
         ? 'Other NPCs in this campaign, besides the primary NPC:'
         : 'Other NPCs in this campaign:',
     for (final member in present)
-      '- ${member.name} (in this scene):'
+      '- ${pyPromptLine(member.name, member.name.length)} (in this scene):'
           '${described(member, sceneDescriptionLength)}'
           '${list('Also called', member.aliases)}'
           '${list('Personality', member.personality)}'
           '${list('Goals', member.goals)}',
     for (final member in others)
-      '- ${member.name}:${described(member, castDescriptionLength)}',
+      '- ${pyPromptLine(member.name, member.name.length)}:'
+          '${described(member, castDescriptionLength)}',
     primaryNpc
         ? 'Bring them in when the story calls for them, and voice each in '
             'character. Proposals of type "npc_state" change only the primary '
@@ -120,12 +123,4 @@ String castText(List<CastMember> cast,
         : 'Bring them in when the story calls for them, and voice each in '
             'character.',
   ].join('\n');
-}
-
-/// [text] trimmed, on one line, and cut to [length] characters.
-String _cut(String text, int length) {
-  final line = pyStrip(text.replaceAll(RegExp(r'\s+'), ' '));
-  return line.length <= length
-      ? line
-      : '${pyStrip(cutText(line, length - 1))}…';
 }

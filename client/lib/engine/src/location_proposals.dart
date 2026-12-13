@@ -1667,7 +1667,8 @@ String _placeLine(
     [place.kind, if (place.buildingType case final type?) type].join(', '),
     if (place.aliases.isNotEmpty)
       'also called ${[
-        for (final alias in place.aliases) _promptText(alias, _placeTextLength),
+        for (final alias in place.aliases)
+          pyPromptLine(alias, _placeTextLength),
       ].join(', ')}',
     if (parent != null && named(parent)) 'inside ${nameOf(parent)}',
     for (final route in map.routesOf(place.id))
@@ -1679,22 +1680,11 @@ String _placeLine(
           if (route.distance case final distance?) ', $distance',
         ].join(),
   ];
-  final description = _promptText(place.description, _placeTextLength);
+  final description = pyPromptLine(place.description, _placeTextLength);
   return '- ${nameOf(place)} (${details.join('; ')})'
       '${description.isEmpty ? '' : ': $description'}';
 }
 
-final _spaces = RegExp(r'\s+');
-
 /// A place's [name] as the prompt gives it: on one line, trimmed and cut
 /// to 100 characters.
-String promptPlaceName(String name) => _promptText(name, _placeNameLength);
-
-/// [text] on one line, trimmed and cut to [length] characters, so that
-/// stored text cannot add lines or headings to the prompt.
-String _promptText(String text, int length) {
-  final flat = pyStrip(text).split(_spaces).join(' ');
-  return pyLen(flat) <= length
-      ? flat
-      : '${pyStrip(pySlice(flat, 0, length - 3))}...';
-}
+String promptPlaceName(String name) => pyPromptLine(name, _placeNameLength);
