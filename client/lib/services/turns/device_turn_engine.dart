@@ -323,6 +323,13 @@ class DeviceTurnEngine {
   ///
   /// A reply that cannot be read asks for no check, and the turn goes on.
   /// A failure of [complete] itself is the caller's to handle.
+  ///
+  /// [complete] also says whether the reply was cut off at the output
+  /// limit (#517). A cut-off reply that can still be read is used. One that
+  /// cannot is asked again once, with [checkDecisionRetryOutputTokens] and
+  /// the same model; if that cannot be read either, no check is asked for.
+  /// The dice depend on [turnId] alone, so the roll is the same whichever
+  /// reply was used. [trace] records the cut-off and the retry.
   Future<TurnCheck?> decideCheck({
     required Campaign campaign,
     required List<Map<String, dynamic>> existing,
@@ -330,7 +337,7 @@ class DeviceTurnEngine {
     required String turnId,
     required ModelOverrides defaults,
     required TurnTrace trace,
-    required Future<String> Function(
+    required Future<({String text, bool cutOff})> Function(
             List<ChatMessage> messages, ModelOverrides model)
         complete,
   }) async {
@@ -358,23 +365,34 @@ class DeviceTurnEngine {
     final beat = position?.beat;
     final settings = effectiveModelSettings(campaign, defaults: defaults);
     trace.model = settings.model;
-    final reply = parseCheckDecision(await complete(
-      checkDecisionMessages(
-        playerInput: playerInput,
-        sceneContext: [
-          if (scene != null)
-            'Scene: ${scene.title}\nObjective: ${scene.objective}',
-          if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
-        ].join('\n'),
-        lastNarration:
-            existing.isEmpty ? '' : _text(existing.last['narration']),
-      ),
-      ModelOverrides(
-        model: settings.model,
-        temperature: 0,
-        maxOutputTokens: checkDecisionOutputTokens,
-      ),
-    ));
+    final messages = checkDecisionMessages(
+      playerInput: playerInput,
+      sceneContext: [
+        if (scene != null)
+          'Scene: ${scene.title}\nObjective: ${scene.objective}',
+        if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
+      ].join('\n'),
+      lastNarration: existing.isEmpty ? '' : _text(existing.last['narration']),
+    );
+    Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
+      final reply = await complete(
+        messages,
+        ModelOverrides(
+          model: settings.model,
+          temperature: 0,
+          maxOutputTokens: outputTokens,
+        ),
+      );
+      if (reply.cutOff) trace.checkCutOff = true;
+      return (parseCheckDecision(reply.text), reply.cutOff);
+    }
+
+    var (reply, cutOff) = await ask(checkDecisionOutputTokens);
+    if (cutOff && !reply.readable) {
+      // The limit was too small for this model: asked once more, with room.
+      trace.checkRetried = true;
+      (reply, _) = await ask(checkDecisionRetryOutputTokens);
+    }
     trace.checkDecisionUnreadable = !reply.readable;
     final decision = reply.decision;
     if (decision == null) return null;

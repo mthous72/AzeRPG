@@ -5,10 +5,14 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/services/conversation/session_cost.dart';
+import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -46,6 +50,16 @@ String asks({
     });
 
 const noCheck = '{"check": null}';
+
+/// A reply the model sends: its [text], whether the provider cut it off at
+/// the output limit, and the completion tokens it reports, if any.
+class Reply {
+  const Reply(this.text, {this.cutOff = false, this.completionTokens});
+
+  final String text;
+  final bool cutOff;
+  final int? completionTokens;
+}
 
 String narrates(String narration) =>
     jsonEncode({'narration': narration, 'proposals': <Object>[]});
@@ -333,7 +347,8 @@ void main() {
     });
 
     /// A provider whose model sends each of [replies] in turn. A reply
-    /// that is an int is sent as that HTTP status.
+    /// that is an int is sent as that HTTP status, and a [Reply] can be cut
+    /// off at the output limit or report what it used.
     DirectTurnProvider direct(List<Object> replies, {bool checks = true}) {
       var next = 0;
       return DirectTurnProvider(
@@ -349,8 +364,15 @@ void main() {
             if (reply is int) {
               return http.StreamedResponse(const Stream.empty(), reply);
             }
+            final sent = reply is Reply ? reply : Reply(reply as String);
             return sseResponse([
-              openRouterDelta(reply as String),
+              // Sent first here: OpenRouter sends usage after a cut-off,
+              // where it is not read yet (#524).
+              if (sent.completionTokens case final tokens?)
+                openRouterUsage(
+                    promptTokens: 10, completionTokens: tokens, cost: 0.001),
+              openRouterDelta(sent.text,
+                  finishReason: sent.cutOff ? 'length' : null),
               openRouterDone,
             ]);
           }),
@@ -572,6 +594,186 @@ void main() {
       expect(events, [const TurnEvent.narration('You wait.')]);
       expect(requests, hasLength(1));
       expect(trace.checkRolled, isFalse);
+    });
+
+    group('a check answer cut off at the output limit (#517)', () {
+      /// The start of a check answer, as a 200-token limit can leave it.
+      const partial = '{"check": {"kind": "skill", "abil';
+
+      test('the question asks for light reasoning, even with reasoning on',
+          () async {
+        await saveCampaignRows(database, campaignId, campaign: {
+          'prompt_settings': {
+            'model_settings': {'reasoning': true},
+          },
+        });
+        final provider = direct([noCheck, narrates('You wait.')]);
+
+        await play(provider, 'wait');
+
+        expect(requests, hasLength(2));
+        expect(requests[0]['reasoning'], {'effort': 'minimal'});
+        // The story follows the campaign's setting.
+        expect(requests[1].containsKey('reasoning'), isFalse);
+      });
+
+      test('is asked again with more room, and a readable retry rolls',
+          () async {
+        final provider = direct([
+          const Reply(partial, cutOff: true),
+          asks(),
+          narrates('You slip by.'),
+        ]);
+
+        final (events, trace) = await play(provider, 'slip past the guard');
+
+        expect(requests, hasLength(3));
+        expect(requests[0]['max_tokens'], checkDecisionOutputTokens);
+        expect(requests[1]['max_tokens'], checkDecisionRetryOutputTokens);
+        expect(checkDecisionRetryOutputTokens,
+            greaterThan(checkDecisionOutputTokens));
+        // The same question, to the same model.
+        expect(requests[1]['messages'], requests[0]['messages']);
+        expect(requests[1]['model'], requests[0]['model']);
+        expect(requests[1]['reasoning'], {'effort': 'minimal'});
+        expect(events, [
+          TurnEvent.stateOutcome(describeCheck(expected('turn-1'))),
+          const TurnEvent.narration('You slip by.'),
+        ]);
+        expect(trace.checkCutOff, isTrue);
+        expect(trace.checkRetried, isTrue);
+        expect(trace.checkRolled, isTrue);
+        expect(trace.checkDecisionUnreadable, isFalse);
+      });
+
+      test('a cut-off answer that can be read is used without a retry',
+          () async {
+        final provider = direct([
+          Reply(asks(), cutOff: true),
+          narrates('You slip by.'),
+        ]);
+
+        final (events, trace) = await play(provider, 'slip past the guard');
+
+        expect(requests, hasLength(2));
+        expect(events.first,
+            TurnEvent.stateOutcome(describeCheck(expected('turn-1'))));
+        expect(trace.checkCutOff, isTrue);
+        expect(trace.checkRetried, isFalse);
+        expect(trace.checkRolled, isTrue);
+      });
+
+      test('plays on with no check when the retry is cut off too', () async {
+        final provider = direct([
+          const Reply(partial, cutOff: true),
+          const Reply(partial, cutOff: true),
+          narrates('You wait.'),
+        ]);
+
+        final (events, trace) = await play(provider, 'wait');
+
+        expect(requests, hasLength(3));
+        expect(events, [const TurnEvent.narration('You wait.')]);
+        expect(trace.checkCutOff, isTrue);
+        expect(trace.checkRetried, isTrue);
+        expect(trace.checkRolled, isFalse);
+        expect(trace.checkDecisionUnreadable, isTrue);
+        // The story is saved, with no check on it.
+        final turn = database.tables['turns']!.values.single;
+        expect(turn['narration'], 'You wait.');
+        expect(turn.containsKey('rules_results'), isFalse);
+      });
+
+      test('the roll from the retry is the roll from the first answer',
+          () async {
+        // The first try reads the answer at once, then the story fails.
+        final provider = direct([
+          asks(),
+          500,
+          const Reply(partial, cutOff: true),
+          asks(),
+          narrates('You slip by.'),
+        ]);
+        final first = <TurnEvent>[];
+        await expectLater(
+            provider
+                .stream(TurnTrace('r'),
+                    campaignId: campaignId,
+                    playerInput: 'slip past the guard',
+                    turnId: 'turn-1')
+                .where((event) => event is! TurnPromptSent)
+                .forEach(first.add),
+            throwsA(isA<TurnStreamException>()));
+
+        // The same turn again, whose answer needs the retry.
+        final (events, trace) = await play(provider, 'slip past the guard');
+
+        expect(trace.checkRetried, isTrue);
+        expect(events.first, first.first);
+        expect(events.first,
+            TurnEvent.stateOutcome(describeCheck(expected('turn-1'))));
+      });
+
+      test("every check request's usage counts toward the session cost",
+          () async {
+        final provider = direct([
+          const Reply(partial, cutOff: true, completionTokens: 200),
+          Reply(asks(), completionTokens: 40),
+          Reply(narrates('You slip by.'), completionTokens: 50),
+        ]);
+
+        final (events, _) = await play(provider, 'slip past the guard');
+
+        final usage = events.whereType<TurnUsage>().toList();
+        expect(
+            [for (final used in usage) used.completionTokens], [200, 40, 50]);
+        final cost = usage.fold(const SessionCost(), (sum, u) => sum.add(u));
+        expect(cost.requests, 3);
+        expect(cost.completionTokens, 290);
+        expect(cost.cost, closeTo(0.003, 1e-9));
+      });
+
+      test('the turn event records the cut-off and the retry', () async {
+        Future<Map<String, Object?>> logged(List<Object> replies) async {
+          final records = <DiagnosticRecord>[];
+          await TurnStreamClient.withProvider(
+            direct(replies),
+            mode: ProviderMode.direct,
+            logger: DiagnosticLogger(sink: records.add),
+          )
+              .streamTurnEvents(
+                  campaignId: campaignId, playerInput: 'slip past the guard')
+              .drain<void>();
+          return records
+              .map((record) => record.fields)
+              .lastWhere((fields) => fields['event'] == 'turn_stream');
+        }
+
+        final retried = await logged([
+          const Reply(partial, cutOff: true),
+          asks(),
+          narrates('You slip by.'),
+        ]);
+        expect(retried['check_cut_off'], isTrue);
+        expect(retried['check_retried'], isTrue);
+        expect(retried['check_rolled'], isTrue);
+
+        final whole = await logged([noCheck, narrates('You wait.')]);
+        expect(whole['check_cut_off'], isFalse);
+        expect(whole['check_retried'], isFalse);
+      });
+
+      test('a 500 on the retry still fails the turn', () async {
+        final provider = direct([const Reply(partial, cutOff: true), 500]);
+
+        await expectLater(
+            play(provider, 'slip past the guard'),
+            throwsA(isA<TurnStreamException>()
+                .having((error) => error.httpStatus, 'httpStatus', 500)));
+
+        expect(requests, hasLength(2));
+        expect(database.tables['turns'] ?? const {}, isEmpty);
+      });
     });
   });
 

@@ -188,7 +188,8 @@ class DirectTurnProvider implements TurnProvider {
     }
 
     // A model that reasons first is asked to reason as little as it can,
-    // unless the campaign lets it (#481).
+    // unless the campaign lets it (#481). The check request always is
+    // (#517).
     final lightReasoning = !device.CampaignPromptSettings.fromJson(
             jsonMap((await store.campaign(campaignId))?['prompt_settings']))
         .modelSettings
@@ -205,14 +206,31 @@ class DirectTurnProvider implements TurnProvider {
             turnId: id,
             defaults: defaults,
             trace: trace,
-            complete: (messages, model) => route.client.streamChat(
-              messages: [for (final message in messages) message.toJson()],
-              model: route.model ?? model.model,
-              temperature: model.temperature,
-              maxOutputTokens: model.maxOutputTokens,
-              onUsage: recordUsage(route.model ?? model.model),
-              lightReasoning: lightReasoning,
-            ).join(),
+            complete: (messages, model) async {
+              // Kept chunk by chunk, so a reply cut off at the limit keeps
+              // what arrived (#517).
+              final text = StringBuffer();
+              try {
+                await for (final chunk in route.client.streamChat(
+                  messages: [for (final message in messages) message.toJson()],
+                  model: route.model ?? model.model,
+                  temperature: model.temperature,
+                  maxOutputTokens: model.maxOutputTokens,
+                  onUsage: recordUsage(route.model ?? model.model),
+                  // A check decision never needs reasoning, whatever the
+                  // campaign's setting (#517).
+                  lightReasoning: true,
+                )) {
+                  text.write(chunk);
+                }
+              } on InferenceException catch (error) {
+                // A cut-off is an answer, not a failed request: the engine
+                // reads it or asks again (see DeviceTurnEngine.decideCheck).
+                if (error.code != InferenceClient.truncatedCode) rethrow;
+                return (text: text.toString(), cutOff: true);
+              }
+              return (text: text.toString(), cutOff: false);
+            },
           );
           trace.model = route.model ?? trace.model;
           break;

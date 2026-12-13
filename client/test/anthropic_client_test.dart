@@ -2,6 +2,7 @@
 // is read, its errors, and turns and summaries played on it.
 import 'dart:convert';
 
+import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/anthropic_client.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/inference_client.dart';
@@ -498,6 +499,49 @@ void main() {
       expect(trace.cutOff, isTrue);
       expect((await store.listTurns(campaignId)).single['narration'],
           'Edrin nods.');
+    });
+
+    test('a cut-off check answer is asked again with more room (#517)',
+        () async {
+      await saveCampaignRows(database, campaignId, campaign: {
+        'prompt_settings': {
+          'model_settings': {'reasoning': true},
+        },
+      });
+      final client = _client(MockClient.streaming((request, body) async {
+        requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+            as Map<String, dynamic>);
+        return sseResponse(switch (requests.length) {
+          // The check answer, cut off, then whole; then the story.
+          1 => anthropicStream(['{"check": {"kind": "sk'],
+              stopReason: 'max_tokens'),
+          2 => anthropicStream(['{"check": null}']),
+          _ => anthropicStream(['{"narration": "Rain.", "proposals": []}']),
+        });
+      }));
+      final provider = DirectTurnProvider(
+        store: store,
+        sx5: Sx5Loader(sourceUrl: ''),
+        models: SingleClientModels(client),
+        narrativeChecks: true,
+      );
+
+      final (narration, usage, trace) = await play(provider, 'Look around');
+
+      expect(narration, 'Rain.');
+      expect(requests, hasLength(3));
+      expect(requests[0]['max_tokens'], checkDecisionOutputTokens);
+      expect(requests[1]['max_tokens'], checkDecisionRetryOutputTokens);
+      // Both check requests ask for light reasoning; the story follows the
+      // campaign's setting.
+      expect(requests[0]['thinking'], {'type': 'disabled'});
+      expect(requests[1]['thinking'], {'type': 'disabled'});
+      expect(requests[2].containsKey('thinking'), isFalse);
+      expect(usage, hasLength(3));
+      expect(trace.checkCutOff, isTrue);
+      expect(trace.checkRetried, isTrue);
+      expect(trace.checkRolled, isFalse);
+      expect(trace.checkDecisionUnreadable, isFalse);
     });
 
     test('a story summary is written with the Anthropic client (#475)',

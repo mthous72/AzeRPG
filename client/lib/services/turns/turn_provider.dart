@@ -206,6 +206,14 @@ class TurnTrace {
   /// then played without a check.
   bool checkDecisionUnreadable = false;
 
+  /// Whether a request on whether a check is needed was cut off at its
+  /// output limit (#517).
+  bool checkCutOff = false;
+
+  /// Whether that request was asked again with a larger output limit,
+  /// because the cut-off reply could not be read (#517).
+  bool checkRetried = false;
+
   /// The source of an opening turn (see `OpeningSource`), or null for a
   /// player's turn.
   String? opening;

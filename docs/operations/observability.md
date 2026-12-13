@@ -53,6 +53,8 @@ One per turn, in both provider modes, logged when the turn ends.
 | `move_repairs` | What the move proposals needed to be read, comma-joined: see [Repair words](#repair-words). |
 | `check_rolled` | `true` when a narrative check was rolled for the turn. Always `false` in offline mode. |
 | `check_decision_unreadable` | `true` when the model's answer on whether a check is needed could not be read. The turn is then played without a check. |
+| `check_cut_off` | `true` when a request on whether a check is needed was cut off at its output token limit (#517). A cut-off reply that can be read is used. Always `false` in offline mode. |
+| `check_retried` | `true` when that cut-off reply could not be read, so the question was asked once more with a larger output limit (#517). When the retry cannot be read either, `check_decision_unreadable` is `true` and the turn is played without a check. |
 | `mechanical_applied` | How many hit point and condition changes the engine applied. Always 0 in offline mode. |
 | `mechanical_rejected` | How many hit point and condition proposals the engine refused. The turn is saved all the same. |
 | `duration_ms` | Time from the start of the turn until it ended. |
