@@ -122,10 +122,11 @@ const _npcNames = {'npc-1': 'Edrin', 'npc-2': 'Brann', 'npc-3': 'Cora'};
 String _reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
-/// The model's replies to [shape]'s campaign: the opening, as plain text,
-/// then the player's turns 1 to 10.
+/// The model's replies to [shape]'s campaign: the opening, then the
+/// player's turns 1 to 10. Each is a JSON object: a plain reply would get a
+/// follow-up request for its updates (#694).
 List<String> _scriptedTurns(_Shape shape) => [
-      'Rain lashes the quay.',
+      _reply('Rain lashes the quay.'),
       _reply(_firstNight, [_anchorPlace, _moveToAnchor]),
       _reply('Beat 2.', [_duskFact, _ariMemoryFact]),
       _reply('Beat 3.', [

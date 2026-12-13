@@ -641,6 +641,39 @@ void main() {
           'Edrin nods.');
     });
 
+    test(
+        'a reply with no JSON object gets one follow-up for its updates '
+        '(#694)', () async {
+      final (narration, usage, trace) = await play(
+          direct((sent) => (sent['messages'] as List).length == 1
+              ? ['Edrin ', 'nods.']
+              : [
+                  '{"proposals": [{"type": "npc_state", "updates": ',
+                  '{"emotions": {"trust": 0.5}}}]}'
+                ]),
+          'ask Edrin');
+
+      expect(narration, 'Edrin nods.');
+      expect(trace.objectMissing, isTrue);
+      expect(trace.updatesRecovered, isTrue);
+      expect(trace.proposalsRead, 1);
+      expect(usage, hasLength(2));
+      expect(requests, hasLength(2));
+      // In the Messages API's form: the same cached system text, then the
+      // narration as the model's turn and the ask as the player's.
+      expect(requests[1]['system'], requests[0]['system']);
+      final messages = requests[1]['messages'] as List;
+      expect(messages.first, (requests[0]['messages'] as List).single);
+      expect(messages.skip(1), [
+        {'role': 'assistant', 'content': 'Edrin nods.'},
+        {'role': 'user', 'content': DirectTurnProvider.recoverUpdatesRequest},
+      ]);
+      // Light thinking, as the model allows.
+      expect(requests[1]['thinking'], {'type': 'disabled'});
+      expect((await store.listTurns(campaignId)).single['narration'],
+          'Edrin nods.');
+    });
+
     test('a cut-off check answer is asked again with more room (#517)',
         () async {
       await saveCampaignRows(database, campaignId, campaign: {

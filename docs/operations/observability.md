@@ -64,6 +64,8 @@ One per turn, in both provider modes, logged when the turn ends.
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (a card's greeting as written: offline mode, and direct mode before #477), `rewritten` (a card's greeting rewritten by the model, direct mode, #477), `generated` (written by the model with no greeting, direct mode) or `template` (offline mode). Kept on replay. |
 | `cut_off` | Present only, as `true`, when the provider cut the reply off at the output token limit after narration arrived: the turn kept the narration and skipped its state updates (#481). |
+| `object_missing` | Present only, as `true`, when the story reply came whole but with no JSON object, only prose, so it carried no state updates (#694). |
+| `updates_recovered` | With `object_missing`: `true` when one follow-up request recovered the updates (saved with the narration as shown), `false` when it failed or could not be read and the player was told the updates were skipped. |
 | `limit` | Present only when a provider said a free limit was reached during the turn (#448): `rate` (too many requests) or `quota` (a quota used up). |
 | `limit_provider` | With `limit`: the ID of the provider that reported it. |
 | `retry_after_s` | With `limit`: the wait the provider asked for with `Retry-After`, in seconds, or empty. |
@@ -104,7 +106,7 @@ The engine reads replies from less exact models where it can do so without guess
 | `proposal_type_normalized` | A location or move type was spelled another way, such as `Location`, `place` or `MOVE`. |
 | `proposal_fields_moved` | A location or move proposal had its fields beside `type`, or a move gave its place as the whole `updates`. |
 | `reason_dropped` | A location or move `reason` that was not text was left out, or a long one was cut. |
-| `late_object_read` | A turn-reply object on a line after longer story text was read for its proposals and hidden from the player; the text is the narration (#653). |
+| `late_object_read` | A turn-reply object, or a bare list of proposals (#694), on a line after longer story text was read for its proposals and hidden from the player; the text is the narration (#653). |
 | `late_json_removed` | JSON on a line after the story text that looked like a turn reply but could not be read, such as one cut off, was hidden from the player. Nothing in it was applied (#653). |
 
 `location_repairs`:
@@ -138,7 +140,7 @@ One each time the player changes a campaign's model settings from the play scree
 | `backup_provider` | The backup provider ID for story turns, or empty when none (#448). |
 | `temperature` | The temperature it now uses, with the default filled in. |
 | `max_output_tokens` | The maximum output tokens it now uses, with the default filled in. |
-| `reasoning` | Whether the campaign lets a reasoning model reason as it likes on story turns (#481) and story summaries (#499). `false` by default: OpenRouter is asked for `reasoning: {"effort": "minimal"}`. |
+| `reasoning` | Whether the campaign lets a reasoning model reason as it likes on story turns (#481) and story summaries (#499). `false` by default: OpenRouter is asked for `reasoning: {"effort": "minimal"}`, or `{"enabled": false}` for a Claude model whose thinking can be turned off (#694). |
 
 It has no request ID and no campaign ID.
 

@@ -1302,7 +1302,7 @@ void main() {
         await play(provider, 'wait');
 
         expect(requests, hasLength(2));
-        expect(requests[0]['reasoning'], {'effort': 'minimal'});
+        expect(requests[0]['reasoning'], {'enabled': false});
         // The story follows the campaign's setting.
         expect(requests[1].containsKey('reasoning'), isFalse);
       });
@@ -1325,7 +1325,7 @@ void main() {
         // The same question, to the same model.
         expect(requests[1]['messages'], requests[0]['messages']);
         expect(requests[1]['model'], requests[0]['model']);
-        expect(requests[1]['reasoning'], {'effort': 'minimal'});
+        expect(requests[1]['reasoning'], {'enabled': false});
         expect(events, [
           TurnEvent.stateOutcome(describeCheck(expected('turn-1'))),
           const TurnEvent.narration('You slip by.'),

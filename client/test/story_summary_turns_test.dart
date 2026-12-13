@@ -360,7 +360,7 @@ void main() {
   });
 
   group('reasoning (#499)', () {
-    test('a summary request asks OpenRouter for minimal reasoning, as turns',
+    test('a summary request asks OpenRouter for light reasoning, as turns',
         () async {
       await seed(17);
       final provider = direct();
@@ -370,7 +370,7 @@ void main() {
 
       expect(requests, hasLength(2));
       for (final body in requests) {
-        expect(body['reasoning'], {'effort': 'minimal'});
+        expect(body['reasoning'], {'enabled': false});
       }
       expect((await stored())?.summary, _summary);
     });

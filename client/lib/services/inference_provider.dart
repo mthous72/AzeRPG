@@ -64,7 +64,8 @@ enum ReasoningControl {
   /// Never asked: the request is sent as it always was.
   none,
 
-  /// OpenRouter's `reasoning: {effort: minimal}`.
+  /// OpenRouter's `reasoning: {effort: minimal}`, or `{enabled: false}`
+  /// for a Claude model whose thinking can be turned off (#694).
   openRouter,
 
   /// OpenAI's `reasoning_effort`, at the lowest value the model accepts.

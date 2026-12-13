@@ -251,6 +251,15 @@ class TurnTrace {
   /// skipped its state updates (#481).
   bool cutOff = false;
 
+  /// Whether the story reply came with no JSON object, so it carried no
+  /// state updates (#694).
+  bool objectMissing = false;
+
+  /// Whether a follow-up request recovered the updates of a reply with no
+  /// object (#694). When [objectMissing] is set and this is not, the
+  /// player was told the updates were skipped.
+  bool updatesRecovered = false;
+
   /// How many of the model's hit point and condition proposals the engine
   /// applied, and how many it refused.
   int mechanicalApplied = 0;

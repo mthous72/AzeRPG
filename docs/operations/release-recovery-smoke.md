@@ -21,7 +21,7 @@ The fake OpenRouter (`tools/fake_openrouter.py`) picks its behaviour from the AP
 | `sk-smoke-cut_early-1` | The reply stops at the output token limit before any text | `provider_truncated` | "The reply was cut off at the output token limit. Raise the campaign's max output tokens, or try again." |
 | `sk-smoke-flaky-1` | 503 on the first request for this key, then a reply | `provider_unavailable`, then none | The unavailable message; **Retry** then completes the turn. |
 | `sk-smoke-hang-1` | Part of a reply, then nothing for 60 seconds | (none, or `provider_disconnected` once it gives up) | Used for the interruption steps below. |
-| `sk-smoke-ok-1` | A normal reply: "The harbour bell rings twice, and the gate opens." | (none) | The turn completes. |
+| `sk-smoke-ok-1` | A normal reply: "The harbour bell rings twice, and the gate opens." It has no JSON object, so the app sends one follow-up for its updates (#694), which gets `{"proposals": []}` | (none; `object_missing` and `updates_recovered` in the turn event) | The turn completes, with no notice. |
 
 In every case the key, the prompt and the player's input must not appear in what the player sees or in the app's log. A failed turn is not saved.
 
