@@ -100,6 +100,13 @@ on.
   screen's connect banner and error messages.
 - **Credits and licenses** is under **Tools** in both modes (#435): the SRD 5.2.1 CC-BY and the
   font licenses require attribution, so simple mode cannot hide it.
+- **Back up everything** and **Restore from backup** are under **Tools** in both modes
+  ([#560](https://github.com/mthous72/AzeRPG/issues/560)): simple mode hides Import and Export,
+  but a lost or replaced device must not lose everything, and Android's own backup does not
+  cover Windows, Linux, or a database over 25 MB. A backup carries every campaign, every library
+  character and the settings worth keeping, never keys; it does not carry Advanced features, so
+  a restore leaves the player in the mode they are in
+  ([portable-bundle.md](../architecture/portable-bundle.md#full-backup-format-10)).
 - A campaign with no main NPC keeps its campaign facts and uses them in prompts, but no screen
   lists them: NPC state shows only that it has no main NPC. Memories of cast NPCs are likewise
   saved and prompted but not listed (#437).

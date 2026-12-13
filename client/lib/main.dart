@@ -10,6 +10,7 @@ import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
+import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/messages.dart';
 import 'services/app_build.dart';
 import 'services/app_services.dart';
@@ -115,11 +116,24 @@ class AzeRpgApp extends StatefulWidget {
   /// Runs the app with [services]. Without them, it builds the configured
   /// services on [localDatabase], which must then be given, and closes them
   /// when it is removed.
-  const AzeRpgApp({this.services, this.localDatabase, super.key})
+  const AzeRpgApp(
+      {this.services,
+      this.localDatabase,
+      this.pickBundle,
+      this.saveBundle,
+      super.key})
       : assert(services != null || localDatabase != null);
 
   final AppServices? services;
   final LocalDatabaseApi? localDatabase;
+
+  /// Chooses the file to restore from (#560); the platform file picker by
+  /// default. Tests pass one.
+  final PickBundle? pickBundle;
+
+  /// Saves a backup (#560); the platform save dialog by default. Tests pass
+  /// one.
+  final SaveBundle? saveBundle;
 
   @override
   State<AzeRpgApp> createState() => _AzeRpgAppState();
@@ -145,6 +159,11 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
     super.dispose();
   }
 
+  CampaignsPage _home() => CampaignsPage(
+      services: _services,
+      pickBundle: widget.pickBundle,
+      saveBundle: widget.saveBundle);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _services.themeChoice,
@@ -154,10 +173,10 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
           darkTheme: candlelightTheme(),
           // Follow system, storybook or candlelight, from Tools › Theme (#466).
           themeMode: _services.themeChoice.mode,
-          home: CampaignsPage(services: _services),
+          home: _home(),
           navigatorObservers: [_bookRoutes],
           routes: {
-            '/campaigns': (_) => CampaignsPage(services: _services),
+            '/campaigns': (_) => _home(),
             // The one place for providers and keys (#449). The old OpenRouter
             // page and its '/settings' route are gone: OpenRouter is a card
             // here.
@@ -168,9 +187,16 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
 }
 
 class CampaignsPage extends StatefulWidget {
-  const CampaignsPage({required this.services, super.key});
+  const CampaignsPage(
+      {required this.services, this.pickBundle, this.saveBundle, super.key});
 
   final AppServices services;
+
+  /// Passed to Restore from backup (#560); the platform picker when null.
+  final PickBundle? pickBundle;
+
+  /// Passed to Back up everything (#560); the platform dialog when null.
+  final SaveBundle? saveBundle;
 
   @override
   State<CampaignsPage> createState() => _CampaignsPageState();
@@ -333,6 +359,34 @@ class _CampaignsPageState extends State<CampaignsPage> {
         replace ? navigator.pushReplacement(route) : navigator.push(route));
   }
 
+  /// Whether a backup or restore is under way (#560): Tools disables both
+  /// until it ends.
+  bool _backupBusy = false;
+
+  Future<void> _whileBackupBusy(Future<void> Function() action) async {
+    if (_backupBusy) return;
+    setState(() => _backupBusy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  /// Tools › Back up everything (#560), in both modes.
+  void _backUp(BuildContext context) => unawaited(_whileBackupBusy(() =>
+      backUpEverything(context, services.campaignPorter,
+          save: widget.saveBundle)));
+
+  /// Tools › Restore from backup (#560), in both modes. A restored theme
+  /// applies at once.
+  void _restore(BuildContext context) => unawaited(_whileBackupBusy(() async {
+        if (await restoreFromBackup(context, services.campaignPorter,
+            pick: widget.pickBundle)) {
+          await services.themeChoice.reload();
+        }
+      }));
+
   void _openCrashReports(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CrashReportsPage(store: services.crashReports),
@@ -427,6 +481,11 @@ class _CampaignsPageState extends State<CampaignsPage> {
       'Providers',
       () => unawaited(Navigator.of(context).pushNamed('/providers'))
     );
+    // Back up and restore everything, in both modes (#560).
+    final backup = [
+      ('Back up everything', _backupBusy ? null : () => _backUp(context)),
+      ('Restore from backup', _backupBusy ? null : () => _restore(context)),
+    ];
     return ClosedBooks(
       title: appTitle,
       menu: Column(
@@ -442,12 +501,14 @@ class _CampaignsPageState extends State<CampaignsPage> {
               entries: advanced
                   ? [
                       providers,
+                      ...backup,
                       ('Crash reports', () => _openCrashReports(context)),
                       ('Turn events', () => _openTurnEvents(context)),
                       ('Credits and licenses', () => _openCredits(context)),
                     ]
                   : [
                       providers,
+                      ...backup,
                       ('Credits and licenses', () => _openCredits(context)),
                     ],
               theme: services.themeChoice.mode,
@@ -504,7 +565,8 @@ class _MenuGrid extends StatelessWidget {
 
 /// The support screens, the theme and the Advanced features switch, behind
 /// one quiet "Tools" button. Providers is here in both modes (#449); with
-/// Advanced features on the home shows it too.
+/// Advanced features on the home shows it too. Back up everything and
+/// Restore from backup are here in both modes (#560).
 class _ToolsMenu extends StatelessWidget {
   const _ToolsMenu({
     required this.entries,
@@ -514,7 +576,8 @@ class _ToolsMenu extends StatelessWidget {
     required this.onAdvancedChanged,
   });
 
-  final List<(String, VoidCallback)> entries;
+  /// Each entry's label and action; a null action disables it.
+  final List<(String, VoidCallback?)> entries;
 
   /// The chosen theme (#466).
   final ThemeMode theme;

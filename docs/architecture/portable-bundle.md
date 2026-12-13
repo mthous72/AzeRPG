@@ -2,7 +2,9 @@
 
 A campaign bundle moves campaigns kept on one device (offline and direct modes) to another, for
 example from Android to a desktop. **Resume campaign** exports one campaign, or all of them, and
-imports a bundle.
+imports a bundle. **Tools › Back up everything** writes a full backup, a bundle of the whole
+device, and **Tools › Restore from backup** imports one, in simple mode too (#560; see
+[Full backup](#full-backup-format-10)).
 
 The code is in `client/lib/services/portable/`: `campaign_bundle.dart` reads and writes the format,
 and `campaign_porter.dart` exports from and imports into the local database.
@@ -92,10 +94,50 @@ Data that belongs to the device stays there:
 - every provider's key (OpenRouter's, the paid providers', the catalog providers' and custom
   providers'), which is in secure storage, not the database;
 - diagnostic logs;
-- the default models (#510): the default campaign settings' `model_settings`, and each
-  campaign's "Don't ask for this campaign" choice (`model_defaults_dismissed:*`).
+- the default models (#510): the default campaign settings' `model_settings` (only a full backup
+  carries them, #560), and each campaign's "Don't ask for this campaign" choice
+  (`model_defaults_dismissed:*`);
+- each campaign's director mode (`director_mode:*`) and the Advanced features switch, which
+  only change what this device shows;
+- each campaign's state from before its first turn (`campaign_start_state_*`, #546). An
+  imported or restored campaign cannot undo its first turn, as one first played before #546
+  cannot. A full backup leaves it out too: it is a setting, not a snapshot, and Undo reads
+  only the setting.
 
 An import ignores any other settings a file carries.
+
+### Full backup (format 10)
+
+**Tools › Back up everything** (#560) writes one file, `azerpg-backup-<yyyy-mm-dd>.azerpg.json`,
+with everything on the device worth keeping (`CampaignPorter.backupFile`):
+
+- every campaign, sorted by ID, each exported as above (latest 25 snapshots, #552);
+- `characters`: every library character that none of those campaigns uses, sorted by ID;
+- `settings`: the default campaign settings **with** their `model_settings` (the default models),
+  the custom providers, the theme (`theme_mode`: `system`, `light` or `dark`) and the story text
+  size (`story_text_size`: one of 80, 90, 100, 110, 125, 150, 175, 200).
+
+Its `content` has `"backup": true`, and it is written as format 10. Never a key (keys are in
+secure storage, which the backup never reads) and never per-device state: the settings are only
+those listed, whatever else the device's settings table holds. The size check of an export applies:
+a backup over 64 MiB is not saved, and says so ("Everything on this device is too large to back
+up as one file that can be restored …"). A device with no campaigns still backs up its library
+characters and settings.
+
+**Tools › Restore from backup** imports the file as any bundle is imported (below): on a fresh
+install nothing clashes, so every campaign goes in as it is; a campaign already on the device
+gets the usual choice (Merge, Keep both, Replace). The library characters are added, except one
+whose ID is already on the device, which is kept as it is there. The default campaign settings
+(with the default models), the theme and the story text size are each saved only when the device
+has none of its own, as the default settings always were; custom providers are added as for any
+import. It always ends with "Add your provider keys on the Providers page." Restore also accepts
+an ordinary campaign export, and Import on Resume campaign accepts a backup.
+
+Only a backup is format 10. A campaign export holds nothing format 10 added, so it is still
+written as format 9 (`CampaignBundle.campaignsFormatVersion`) and an app from before #560 still
+imports it. An app from before #560 refuses a backup as made by a newer version, rather than
+import its campaigns and drop its characters and settings without a word. A format 9 or older
+file is never read as a backup: a `backup` or `characters` in its content is ignored.
 
 ### Verifying a bundle
 
@@ -110,8 +152,8 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 9. A file from a newer version is refused with a
-request to update the app. An older version is brought up to date before it is checked, with one
+`format_version` is the bundle format, currently 10 for a full backup and 9 for a campaign export
+(#560). A file from a newer version is refused with a request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
 | Version | Change |
@@ -125,6 +167,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 7 | Adds pin state to campaign fact rows: `pinned` and `pinned_at`, `player_unpinned` (#487). |
 | 8 | Adds `lore` to world fact rows copied from a lorebook entry: `source`, `entry`, `keys`, `character_id` (#474). |
 | 9 | Adds each campaign's own copies of its characters, `character_copies` on the campaign row (#515). |
+| 10 | The full backup (#560): `backup`, the library `characters`, and in `settings` the default models, `theme_mode` and `story_text_size`. Only a backup is written as 10. |
 
 A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
 places copied from them into a campaign travel in its `engine_state.locations`, so no format
@@ -259,7 +302,7 @@ An import runs in three steps. Nothing is written until the last one.
   a copy never points at the campaign it was copied from.
 - The default campaign settings are imported only when the device has none, and never their
   `model_settings` (#510): an export leaves them out, and an import drops them from an older
-  bundle.
+  bundle. A full backup's are restored with them (#560), still only on a device with none.
 - A campaign's `prompt_settings`, its model settings included, travel with the campaign row: Replace and Keep both bring the exported ones, and Merge keeps the device's, as it keeps every
   campaign field but its other NPCs and character copies (#553).
 

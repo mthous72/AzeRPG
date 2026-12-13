@@ -7,8 +7,9 @@ import '../local_database.dart';
 /// Off, the app shows the simple path: import your cards and play. On, it is
 /// the full app. It is one setting of this device, off until the player turns
 /// it on, kept in the local database's settings so it survives a restart. It
-/// is not part of any campaign: an exported bundle does not carry it, and
-/// deleting a campaign keeps it.
+/// is not part of any campaign: an exported bundle does not carry it, nor
+/// does a full backup (#560: a restore leaves the mode the player is in),
+/// and deleting a campaign keeps it.
 ///
 /// It changes only what the screens show. Every turn saves the same memory
 /// either way.
