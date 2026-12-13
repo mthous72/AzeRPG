@@ -77,9 +77,11 @@ class MemoryDatabase implements LocalDatabaseApi {
   @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
       String table, String campaignId) async {
+    // Only the campaign's rows are copied, as the real database reads only
+    // them: a test that counts reads (#557) sees no other campaign's.
     final rows = [
-      for (final row in await list(table))
-        if (row['campaign_id'] == campaignId) row,
+      for (final row in (tables[table] ?? const {}).values)
+        if (row['campaign_id'] == campaignId) _copy(row),
     ];
     rows.sort((a, b) =>
         ((a['sequence'] as int?) ?? 0).compareTo((b['sequence'] as int?) ?? 0));
@@ -104,6 +106,25 @@ class MemoryDatabase implements LocalDatabaseApi {
             if (row.containsKey(field)) field: row[field],
         }),
     ];
+  }
+
+  /// The batches of IDs each [campaignIdsOf] call looked up, by table, as
+  /// the real database queries them ([idBatches]).
+  final idLookups = <({String table, List<String> ids})>[];
+
+  @override
+  Future<Map<String, String>> campaignIdsOf(
+      String table, Iterable<String> ids) async {
+    final owners = <String, String>{};
+    for (final batch in idBatches(ids)) {
+      idLookups.add((table: table, ids: batch));
+      for (final id in batch) {
+        if (tables[table]?[id]?['campaign_id'] case final String campaignId) {
+          owners[id] = campaignId;
+        }
+      }
+    }
+    return owners;
   }
 
   @override

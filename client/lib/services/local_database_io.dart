@@ -555,6 +555,22 @@ class LocalDatabase implements LocalDatabaseApi {
   }
 
   @override
+  Future<Map<String, String>> campaignIdsOf(
+      String table, Iterable<String> ids) async {
+    final owners = <String, String>{};
+    for (final batch in idBatches(ids)) {
+      final rows = await database.query(table,
+          columns: ['id', 'campaign_id'],
+          where: 'id IN (${List.filled(batch.length, '?').join(', ')})',
+          whereArgs: batch);
+      for (final row in rows) {
+        owners[row['id']! as String] = row['campaign_id']! as String;
+      }
+    }
+    return owners;
+  }
+
+  @override
   Future<Map<String, CampaignActivity>> campaignActivity() async {
     final campaigns =
         await database.query('campaigns', columns: ['id', 'updated_at']);

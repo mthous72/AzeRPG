@@ -358,14 +358,33 @@ class CampaignPorter {
   /// Imports [plan] in one transaction, using [choices] (by campaign ID) for
   /// campaigns already on this device, or their suggested choice. Nothing
   /// is saved if any write fails.
+  ///
+  /// Only the device's rows the bundle names are read (#557): its
+  /// characters whole, since they are compared, and of its turns, snapshots
+  /// and journal entries only which campaign each ID is used by. No other
+  /// row of this device is read, however many campaigns it has.
   Future<ImportResult> apply(ImportPlan plan,
       {Map<String, ImportChoice> choices = const {}}) async {
-    final localCampaigns = _byId(await _database.list('campaigns'));
-    final localCharacters = _byId(await _database.list('characters'));
-    final localTurns = _byId(await _database.list('turns'));
-    final localSnapshots = _byId(await _database.list('snapshots'));
-    final localJournal =
-        _byId(await _database.list(EngineTables.journalEntries));
+    final bundled = plan.bundle.campaigns;
+    Future<Map<String, String>> owners(String table,
+            List<Map<String, dynamic>> Function(BundledCampaign) rows) =>
+        _database.campaignIdsOf(table, [
+          for (final campaign in bundled)
+            for (final row in rows(campaign)) row['id'] as String,
+        ]);
+    final turnOwners = await owners('turns', (c) => c.turns);
+    final snapshotOwners = await owners('snapshots', (c) => c.snapshots);
+    final journalOwners = await owners(
+        EngineTables.journalEntries, (c) => c.engineState.journalEntries);
+    final localCharacters = <String, Map<String, dynamic>>{
+      for (final id in {
+        for (final campaign in bundled)
+          for (final character in campaign.characters)
+            character['id'] as String,
+      })
+        if (await _database.get('characters', id) case final character?)
+          id: character,
+    };
     final cleared = <String>{};
     final rows = <LocalRow>[];
     final titles = <String>[];
@@ -380,10 +399,11 @@ class CampaignPorter {
       final campaignId = copy ? _newId() : source.id;
 
       // An ID already used by another campaign's row gets a new one, so an
-      // import never moves or overwrites another campaign's data.
-      String rowId(Map<String, Map<String, dynamic>> existing, Object? id) {
-        final current = existing[id];
-        if (copy || (current != null && current['campaign_id'] != source.id)) {
+      // import never moves or overwrites another campaign's data. [owners]
+      // is the campaign of each such ID on the device.
+      String rowId(Map<String, String> owners, Object? id) {
+        final owner = owners[id];
+        if (copy || (owner != null && owner != source.id)) {
           return _newId();
         }
         return id as String;
@@ -437,8 +457,10 @@ class CampaignPorter {
         // later story's (#553); every other field stays the device's, such
         // as its title and model settings. One that adds none keeps the
         // device's row as it is.
-        if (localCampaigns[campaignId] case final device?
-            when planned.newTurns > 0) {
+        if (planned.newTurns > 0
+                ? await _database.get('campaigns', campaignId)
+                : null
+            case final device?) {
           final merged = _mergedCampaign(
               device,
               [
@@ -475,7 +497,7 @@ class CampaignPorter {
           if (key != value) key: value,
       };
       for (final turn in source.turns.skip(firstTurn)) {
-        final id = rowId(localTurns, turn['id']);
+        final id = rowId(turnOwners, turn['id']);
         if (id != turn['id']) ids[turn['id'] as String] = id;
         rows.add((
           table: 'turns',
@@ -489,7 +511,7 @@ class CampaignPorter {
           ? const BundledEngineState()
           : source.engineState;
       for (final entry in engineState.journalEntries) {
-        final id = rowId(localJournal, entry['id']);
+        final id = rowId(journalOwners, entry['id']);
         if (id != entry['id']) ids[entry['id'] as String] = id;
       }
       Map<String, dynamic> renamed(Map<String, dynamic> row) =>
@@ -498,7 +520,7 @@ class CampaignPorter {
       // before its first turn (sequence 0, #556).
       for (final snapshot in source.snapshots) {
         if (merge && (snapshot['sequence'] as int) <= firstTurn) continue;
-        final id = rowId(localSnapshots, snapshot['id']);
+        final id = rowId(snapshotOwners, snapshot['id']);
         rows.add((
           table: 'snapshots',
           id: id,
