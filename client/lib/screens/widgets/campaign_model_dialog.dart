@@ -6,6 +6,7 @@ import '../../services/openrouter_model_catalog.dart';
 import '../../services/settings/campaign_settings_form.dart';
 import '../../theme/storybook_theme.dart';
 import 'campaign_model_fields.dart';
+import 'cards_context_note.dart';
 import 'messages.dart';
 
 /// Changes one campaign's model, temperature and maximum output tokens
@@ -25,6 +26,7 @@ class CampaignModelDialog extends StatefulWidget {
       this.router,
       this.onMakeDefaults,
       this.advanced = true,
+      this.cardTokens,
       super.key});
 
   /// The campaign's stored model settings, shown in the fields.
@@ -47,6 +49,11 @@ class CampaignModelDialog extends StatefulWidget {
   /// page (#535).
   final bool advanced;
 
+  /// The tokens the campaign's player character and primary NPC cards take
+  /// in a prompt (#531). With [router], a note says when they take more
+  /// than half the chosen story model's context. Null: no note.
+  final int? cardTokens;
+
   @override
   State<CampaignModelDialog> createState() => _CampaignModelDialogState();
 }
@@ -54,6 +61,9 @@ class CampaignModelDialog extends StatefulWidget {
 class _CampaignModelDialogState extends State<CampaignModelDialog> {
   final _form = CampaignSettingsForm();
   String? _error;
+
+  /// The story turns' provider and model, for the cards' note (#531).
+  late final _storyModel = Listenable.merge([_form.provider, _form.model]);
 
   @override
   void initState() {
@@ -109,6 +119,14 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
                   catalog: widget.catalog,
                   router: widget.router,
                   advanced: widget.advanced),
+              if ((widget.router, widget.cardTokens)
+                  case (final router?, final tokens?))
+                CardsContextNote(
+                  cardTokens: tokens,
+                  model: () =>
+                      router.turnsModelContext(_form.settings.modelSettings),
+                  changes: _storyModel,
+                ),
               const SizedBox(height: StorybookSpacing.medium),
               if (_error case final error?) ...[
                 ErrorText(error),

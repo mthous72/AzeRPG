@@ -5,6 +5,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/custom_providers.dart';
 import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/openrouter_models.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +73,7 @@ ModelRouter testRouter(
   Map<String, CampaignModelSettings> campaigns = const {},
   CampaignModelSettings? defaults,
   List<CustomProvider> Function()? customProviders,
+  OpenRouterModelList? openRouterModels,
 }) {
   final services = AppServices(
     mode: ProviderMode.direct,
@@ -91,5 +93,6 @@ ModelRouter testRouter(
     customProviders: () async => customProviders?.call() ?? const [],
     clientForCustom: services.clientForCustom,
     clientForPaid: services.clientForPaid,
+    openRouterModels: () async => openRouterModels,
   );
 }

@@ -71,6 +71,10 @@ One per turn, in both provider modes, logged when the turn ends.
 | `backup` | Present when the campaign's backup was asked for: after `limit`, or after a failure that may clear failed again when sent again (#530). What became of it: `none` (none named), `same_as_turns` (the same provider and model, not tried), `not_ready` (no key, not on this device or not set up; not tried), `narration_started` (text had already arrived, so not tried), `used` (the turn switched to it once) or `limited` (switched, and the backup reported a limit too). |
 | `backup_reason` | With `backup`: why it was asked for. `limit` (a free limit, #448) or `transient` (a failure that may clear, sent again once and failed again, #530). |
 | `backup_provider` | With `backup`: the backup's provider ID, when one is named. |
+| `context_length` | Present when the device knows the story model's context (#531): the most tokens it reads and writes in one request, from OpenRouter's kept model list, a paid provider's suggested model or the catalog. Absent for an unknown context, when the prompt is sent as built. |
+| `prompt_tokens_estimate` | With `context_length`: the story prompt's estimated tokens, with a 15% margin (about four ASCII characters a token, one for any other character). |
+| `output_tokens_lowered` | Present when the story request's output limit was lowered so the prompt fits `context_length` (#531): the limit sent, never below 1,024 (or the campaign's own, when lower). |
+| `history_budget_shrunk` | Present when the story prompt was built again with less history so it fits `context_length` (#531): the history budget used, `0` for none (the usual budget is 3,000). |
 
 The place and reply fields hold counts and fixed words only: a place's name may come from the model, so it is never logged, and neither is the narration.
 
@@ -237,6 +241,7 @@ These names are stable: tests and reports may depend on them.
 | `provider_quota_exhausted` | 429 whose body names a quota or a daily limit, or a 402/403 that names a quota (#448). | A free daily, monthly or credit quota is used up. |
 | `provider_unavailable` | 5xx, or Anthropic's `overloaded_error`. Sent again once before any narration, then the backup is tried (#530). | OpenRouter or the model's host is down. |
 | `provider_rejected` | Another 4xx. | Unknown model, or a request OpenRouter refused. |
+| `provider_context_exceeded` | The prompt and output limit do not fit the model's context (#531): a 400 or 413 whose body says so (`context_length_exceeded`, "maximum context length", "prompt is too long" and the like; the body is never shown or logged), or, when the device knows the context, a turn that could not fit even with the lowest output limit and no history, so nothing was sent. Not a limit: no backup is used. | Large character cards, or a large output limit, for a model with a small context. Choose a model with a larger context, or shorten the cards. |
 | `provider_timeout` | No response in time, or 408. Sent again once before any narration (#530). | Slow model or network. |
 | `provider_network` | The connection failed. Sent again once before any narration (#530). | DNS, TLS or connectivity. |
 | `provider_disconnected` | The connection dropped after text had been shown, or the reply stream ended without its end marker (`[DONE]` or a `finish_reason`; Anthropic's `message_stop`, #523). | Network drop mid-reply. |

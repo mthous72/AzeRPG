@@ -276,8 +276,7 @@ class AnthropicClient extends InferenceClient {
     );
 
     if (!isSuccessStatus(response.statusCode)) {
-      final text = await _requests
-          .errorBody(response, statuses: const {400, 402, 403, 429});
+      final text = await _requests.errorBody(response);
       throw _statusError(response.statusCode, text, response.headers);
     }
 

@@ -108,6 +108,17 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
     story request, once a turn in all. A rejected key, missing credit, another 4xx, a refusal, a
     cut-off and a limit are never sent again. Turn events record `transient_retries` and
     `backup_reason` (`limit` or `transient`).
+    Amended by [#531](https://github.com/mthous72/AzeRPG/issues/531): a 400 or 413 whose body
+    says the prompt does not fit the model's context is `provider_context_exceeded`, with the
+    message "This campaign's prompt is too long for `<model>` (`<N>` tokens of context).
+    Choose a model with a larger context, or shorten the character cards." It is not a limit
+    and is never sent again or sent to the backup. When the device knows the model's context
+    (OpenRouter's kept list, a paid provider's suggested model or the catalog; never asked
+    over the network for a turn), the check and story requests are estimated first, with a
+    15% margin: the output limit is lowered for that request, not below 1,024; then the story
+    prompt is built again with less history, then none; one that still cannot fit fails before
+    anything is sent. Turn events record `context_length`, `prompt_tokens_estimate`,
+    `output_tokens_lowered` and `history_budget_shrunk`. An unknown context changes nothing.
 11. **One Providers page, in both modes**
     ([#449](https://github.com/mthous72/AzeRPG/issues/449); plan
     `thoughts/shared/plans/2026-12-11-issue-449-one-providers-page-plan.md`). Testing showed
