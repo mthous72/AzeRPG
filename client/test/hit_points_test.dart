@@ -116,13 +116,65 @@ void main() {
       final down = apply([change('player', 'damage', amount: 50)]);
       expect(down.characters['player']!.state.hitPointsCurrent, 0);
       expect(down.outcomes.single.summary,
-          'Ari takes 50 damage and falls (0/10 hit points).');
+          'Ari takes 50 damage and falls unconscious (0/10 hit points).');
 
       final healed =
           apply([change('player', 'healing', amount: 50)], player: hp(3, 10));
       expect(healed.characters['player']!.state.hitPointsCurrent, 10);
       expect(
           healed.outcomes.single.summary, 'Ari recovers 7 hit points (10/10).');
+    });
+
+    test('falling to 0 hit points adds unconscious (#567)', () {
+      final down = apply([
+        change('player', 'damage', amount: 12),
+        change('player', 'condition_added', condition: 'Unconscious'),
+        change('npc', 'damage', amount: 9),
+      ], npc: hp(4, 8));
+
+      final ari = down.characters['player']!.state;
+      expect(ari.hitPointsCurrent, 0);
+      // The model's own "unconscious" for the fall is the same condition.
+      expect(ari.conditions, ['unconscious']);
+      expect(down.appliedIds, hasLength(2));
+      final added = (ari.json['audit_history'] as List).last as Map;
+      expect(added['change_type'], 'condition_added');
+      expect(added['condition'], 'unconscious');
+      expect(added['source'], engineMechanicalSource);
+      expect(down.characters['npc']!.state.conditions, ['unconscious']);
+      expect([
+        for (final outcome in down.outcomes) outcome.summary
+      ], [
+        'Ari takes 12 damage and falls unconscious (0/10 hit points).',
+        'Edrin takes 9 damage and falls unconscious (0/8 hit points).',
+      ]);
+    });
+
+    test('healing from 0 removes unconscious, whoever added it (#567)', () {
+      final woke = apply([
+        change('player', 'healing', amount: 3),
+        change('player', 'condition_removed', condition: 'unconscious'),
+      ], player: hp(0, 10, conditions: ['Unconscious', 'poisoned']));
+
+      final ari = woke.characters['player']!.state;
+      expect(ari.hitPointsCurrent, 3);
+      expect(ari.conditions, ['poisoned']);
+      expect(woke.appliedIds, hasLength(1));
+      expect(woke.missingConditions, isEmpty);
+      final removed = (ari.json['audit_history'] as List).last as Map;
+      expect(removed['change_type'], 'condition_removed');
+      expect(removed['source'], engineMechanicalSource);
+      expect(woke.outcomes.single.summary,
+          'Ari recovers 3 hit points (3/10) and is no longer unconscious.');
+    });
+
+    test('unconscious is left alone above 0 hit points (#567)', () {
+      final result = apply([
+        change('player', 'damage', amount: 2),
+        change('player', 'healing', amount: 1),
+      ], player: hp(5, 10, conditions: ['unconscious']));
+
+      expect(result.characters['player']!.state.conditions, ['unconscious']);
     });
 
     test('a change that changes nothing is neither applied nor refused', () {

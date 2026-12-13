@@ -38,6 +38,14 @@ const maxMechanicalChanges = 8;
 /// The reason recorded for a proposal that gives none.
 const defaultMechanicalReason = 'accepted turn outcome';
 
+/// The condition of a character at 0 hit points (#567): the engine adds it
+/// when damage takes a character from above 0 to 0 hit points, and removes
+/// it when healing brings them back above 0.
+const unconsciousCondition = 'unconscious';
+
+/// The source the engine records [unconsciousCondition] changes with.
+const engineMechanicalSource = 'engine';
+
 /// One character's mechanical state as a turn sees it.
 class MechanicalCharacter {
   const MechanicalCharacter({
@@ -180,6 +188,9 @@ MechanicalResult applyMechanicalProposals(
   final outcomes = <MechanicalOutcome>[];
   final rejected = <RejectedMechanicalProposal>[];
   final missing = <({String target, String condition})>[];
+  // The targets the engine woke this turn: removing their unconsciousness
+  // again is no contradiction.
+  final woken = <String>{};
   for (final proposal in turn.proposedUpdates) {
     if (proposal.type != mechanicalChangeProposal) continue;
     if (applied.length >= maxMechanicalChanges) {
@@ -189,22 +200,28 @@ MechanicalResult applyMechanicalProposals(
     try {
       final (target, change) = _read(proposal, current);
       final before = current[target]!;
-      final after = MechanicalStateEngine(env: env).apply(before.state, change);
+      var after = MechanicalStateEngine(env: env).apply(before.state, change);
       // Healing at full health, damage at 0, or a condition already so.
       final unchanged = change.condition == null
           ? after.hitPointsCurrent == before.state.hitPointsCurrent
           : (after.json['audit_history'] as List).length ==
               (before.state.json['audit_history'] as List).length;
       if (unchanged) {
-        if (change.changeType == MechanicalChangeType.conditionRemoved) {
+        if (change.changeType == MechanicalChangeType.conditionRemoved &&
+            !(woken.contains(target) &&
+                change.condition!.toLowerCase() == unconsciousCondition)) {
           missing.add((target: target, condition: change.condition!));
         }
         continue;
       }
+      final woke = _wakes(before.state, after);
+      after = _atZero(before.state, after, env);
+      if (woke) woken.add(target);
       current[target] = before.withState(after);
       changed.add(target);
       applied.add(proposal.id);
-      outcomes.add(MechanicalOutcome(target, _describe(before, after, change)));
+      outcomes.add(
+          MechanicalOutcome(target, _describe(before, after, change, woke)));
     } on _Rejection catch (rejection) {
       rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
     } on EngineValueError {
@@ -219,6 +236,45 @@ MechanicalResult applyMechanicalProposals(
     rejected: rejected,
     missingConditions: missing,
   );
+}
+
+/// The stored spelling of [unconsciousCondition] in [state], or null when
+/// the character is not unconscious.
+String? _unconscious(MechanicalState state) => state.conditions
+    .where((item) => item.toLowerCase() == unconsciousCondition)
+    .firstOrNull;
+
+/// Whether the change from [before] to [after] heals an unconscious
+/// character from 0 hit points.
+bool _wakes(MechanicalState before, MechanicalState after) =>
+    before.hitPointsCurrent == 0 &&
+    (after.hitPointsCurrent ?? 0) > 0 &&
+    _unconscious(after) != null;
+
+/// [after] with [unconsciousCondition] added when the change from [before]
+/// took the character to 0 hit points, or removed when it healed them from
+/// 0 (#567), recorded in the audit history like any other change.
+///
+/// Healing from 0 removes the condition whoever added it: at 0 hit points
+/// a character is unconscious because of their hit points, so the model's
+/// own "unconscious" for the fall is the same condition, and keeping it
+/// would leave the character down after healing.
+MechanicalState _atZero(
+    MechanicalState before, MechanicalState after, EngineEnv env) {
+  final was = before.hitPointsCurrent;
+  final now = after.hitPointsCurrent;
+  if (was == null || now == null) return after;
+  final engine = MechanicalStateEngine(env: env);
+  if (was > 0 && now == 0 && _unconscious(after) == null) {
+    return engine.addCondition(after, unconsciousCondition,
+        source: engineMechanicalSource, reason: 'fell to 0 hit points');
+  }
+  final stored = _unconscious(after);
+  if (was == 0 && now > 0 && stored != null) {
+    return engine.removeCondition(after, stored,
+        source: engineMechanicalSource, reason: 'healed from 0 hit points');
+  }
+  return after;
 }
 
 class _Rejection implements Exception {
@@ -306,17 +362,18 @@ String? _target(Map<String, MechanicalCharacter> characters, String named) {
 }
 
 String _describe(MechanicalCharacter before, MechanicalState after,
-    MechanicalChange change) {
+    MechanicalChange change, bool woke) {
   final name = before.name;
   final current = after.hitPointsCurrent;
   final maximum = after.hitPointsMaximum;
   final now = maximum == null ? '$current' : '$current/$maximum';
   return switch (change.changeType) {
     MechanicalChangeType.damage => current == 0
-        ? '$name takes ${change.amount} damage and falls (0/${maximum ?? 0} hit points).'
+        ? '$name takes ${change.amount} damage and falls unconscious (0/${maximum ?? 0} hit points).'
         : '$name takes ${change.amount} damage ($now hit points).',
     MechanicalChangeType.healing =>
-      '$name recovers ${(current ?? 0) - (before.state.hitPointsCurrent ?? 0)} hit points ($now).',
+      '$name recovers ${(current ?? 0) - (before.state.hitPointsCurrent ?? 0)} hit points ($now)'
+          '${woke ? ' and is no longer unconscious' : ''}.',
     MechanicalChangeType.conditionAdded => '$name is now ${change.condition}.',
     _ => '$name is no longer ${change.condition}.',
   };

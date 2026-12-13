@@ -3,8 +3,9 @@
 /// turn and shown after its narration.
 ///
 /// The engine finds some itself, from the state it keeps: a player
-/// character at 0 hit points who acted and was not healed, and a condition
-/// the story removed from a character who did not have it. The model may
+/// character the turn took to 0 hit points, who is unconscious until healed
+/// (once for each fall, #567), and a condition the story removed from a
+/// character who did not have it. The model may
 /// report others, such as a player's action that contradicts a world fact,
 /// with a `continuity_warning` proposal.
 ///
@@ -116,13 +117,16 @@ ContinuityResult continuityWarnings(
 }) {
   final warnings = <ContinuityWarning>[];
   final rejected = <RejectedWarning>[];
-  if (player != null && player.state.hitPointsCurrent == 0) {
-    final after = mechanics?.characters[MechanicalTarget.player]?.state;
-    if ((after?.hitPointsCurrent ?? 0) == 0) {
-      warnings.add(ContinuityWarning(
-          '${player.name} is at 0 hit points, but acted this turn.',
-          source: WarningSource.engine));
-    }
+  // Once for each fall to 0 (#567): on the turn that took the player there.
+  // The turns after it say nothing more, as the player's state keeps them
+  // unconscious until healed and the status line shows it.
+  final before = player?.state.hitPointsCurrent;
+  final after =
+      mechanics?.characters[MechanicalTarget.player]?.state.hitPointsCurrent;
+  if (player != null && before != null && before > 0 && after == 0) {
+    warnings.add(ContinuityWarning(
+        '${player.name} is at 0 hit points and unconscious until healed.',
+        source: WarningSource.engine));
   }
   for (final missing in mechanics?.missingConditions ?? const []) {
     final name = mechanics!.characters[missing.target]?.name;
