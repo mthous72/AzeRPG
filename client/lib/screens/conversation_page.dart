@@ -626,6 +626,7 @@ class _ConversationPageState extends State<ConversationPage> {
             current: current,
             catalog: widget.models,
             router: widget.providers,
+            advanced: widget.advancedFeatures,
             onMakeDefaults: defaults == null
                 ? null
                 : (models) async {
