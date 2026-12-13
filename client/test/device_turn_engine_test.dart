@@ -5,10 +5,13 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/campaign_opening.dart';
 import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
@@ -585,8 +588,9 @@ void main() {
       expect(table('turns')['t1']!['narration'], 'The quay is empty.');
     });
 
-    test('a proposal the engine refuses fails the turn and saves nothing',
+    test('an NPC update the engine refuses is dropped and the turn is saved',
         () async {
+      // A score outside -1 to 1 is refused whole, never clamped (#519).
       final refused = {
         'type': 'npc_state',
         'updates': {
@@ -595,27 +599,119 @@ void main() {
         'reason': 'Too much.',
       };
 
-      await expectLater(
-          play(
-              direct([
-                reply('Edrin nods.', [trustProposal, refused])
-              ]),
-              'ask Edrin'),
-          failsWith('model_invalid_update'));
+      final played = await play(
+          direct([
+            reply('Edrin nods.', [trustProposal, refused])
+          ]),
+          'ask Edrin',
+          turnId: 't1');
 
-      expect(table('turns'), isEmpty);
-      expect(table('snapshots'), isEmpty);
+      expect(played.narration.join(), 'Edrin nods.');
+      expect(played.outcomes, ['Applied state updates: 1']);
+      expect(played.trace.npcProposalsRejected, 1);
+      expect(played.trace.proposalEnvelopesRejected, 0);
+      final turn = table('turns')['t1']!;
+      expect(turn['narration'], 'Edrin nods.');
+      final proposed = turn['proposed_updates'] as List<dynamic>;
+      expect(proposed, hasLength(2), reason: 'both are kept as proposed');
+      // Only the good update is applied, and only it is in the history.
+      final goodId = proposed.first['id'];
+      expect(turn['applied_update_ids'], [goodId]);
+      final state =
+          await EngineStateStore(database).npcState(campaignId, npcId);
+      expect(state!.emotions, {'trust': 0.5});
+      expect([for (final update in state.updateHistory) update.id], [goodId]);
+      expect(table('snapshots'), contains('snapshot-t1'));
+    });
+
+    test('an NPC update with an unknown field is dropped and the turn is saved',
+        () async {
+      final played = await play(
+          direct([
+            reply('Edrin frowns.', [
+              {
+                'type': 'npc_state',
+                'updates': {'mood': 'grim'},
+              },
+            ])
+          ]),
+          'ask Edrin',
+          turnId: 't1');
+
+      expect(played.outcomes, isEmpty);
+      expect(played.trace.npcProposalsRejected, 1);
+      final turn = table('turns')['t1']!;
+      expect(turn['narration'], 'Edrin frowns.');
+      expect(turn['applied_update_ids'], isEmpty);
+      // Nothing was applied, so no NPC state is saved.
       expect(table(EngineTables.npcStates), isEmpty);
     });
 
-    test('a number too large to store fails the turn', () async {
-      const raw = '{"narration": "Edrin nods.", "proposals": '
-          '[{"type": "weather", "payload": {"wind": 1e999}}]}';
+    test('a proposal with a reason that is too long is dropped', () async {
+      // The envelope allows a reason of up to 1,000 characters.
+      final tooLong = {...trustProposal, 'reason': 'x' * 2000};
 
-      await expectLater(
-          play(direct([raw]), 'ask Edrin'), failsWith('model_invalid_update'));
+      final played = await play(
+          direct([
+            reply('Edrin nods.', [tooLong, trustProposal])
+          ]),
+          'ask Edrin',
+          turnId: 't1');
 
-      expect(table('turns'), isEmpty);
+      expect(played.trace.proposalEnvelopesRejected, 1);
+      expect(played.trace.npcProposalsRejected, 0);
+      final turn = table('turns')['t1']!;
+      final proposed = turn['proposed_updates'] as List<dynamic>;
+      expect(proposed.single['reason'], 'Ari was polite.');
+      expect(turn['applied_update_ids'], [proposed.single['id']]);
+      final state =
+          await EngineStateStore(database).npcState(campaignId, npcId);
+      expect(state!.updateHistory, hasLength(1));
+    });
+
+    test('a proposal with a number too large to store is dropped', () async {
+      // 1e999 reads as infinity, which cannot be stored as JSON.
+      final raw = '{"narration": "Edrin nods.", "proposals": '
+          '[{"type": "weather", "payload": {"wind": 1e999}}, '
+          '${jsonEncode(trustProposal)}]}';
+
+      final played = await play(direct([raw]), 'ask Edrin', turnId: 't1');
+
+      expect(played.trace.proposalEnvelopesRejected, 1);
+      final turn = table('turns')['t1']!;
+      expect(turn['narration'], 'Edrin nods.');
+      final proposed = turn['proposed_updates'] as List<dynamic>;
+      expect(proposed.single['type'], 'npc_state');
+      expect(turn['applied_update_ids'], [proposed.single['id']]);
+    });
+
+    test('the turn event counts the proposals that were dropped', () async {
+      final records = <DiagnosticRecord>[];
+      final client = TurnStreamClient.withProvider(
+        direct([
+          reply('Edrin nods.', [
+            trustProposal,
+            {
+              'type': 'npc_state',
+              'updates': {'mood': 'grim'},
+            },
+            {...trustProposal, 'reason': 'x' * 2000},
+          ]),
+        ]),
+        mode: ProviderMode.direct,
+        logger: DiagnosticLogger(sink: records.add),
+      );
+
+      await client
+          .streamTurnEvents(campaignId: campaignId, playerInput: 'ask Edrin')
+          .drain<void>();
+
+      final event = records
+          .map((record) => record.fields)
+          .singleWhere((fields) => fields['event'] == 'turn_stream');
+      expect(event['outcome'], 'ok');
+      expect(event['npc_proposals_rejected'], 1);
+      expect(event['proposal_envelopes_rejected'], 1);
     });
 
     test('a structured reply that cannot be read fails the turn', () async {

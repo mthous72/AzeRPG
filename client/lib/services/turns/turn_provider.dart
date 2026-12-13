@@ -155,6 +155,15 @@ class TurnTrace {
   /// How many of the model's beat proposals the engine refused.
   int beatProposalsRejected = 0;
 
+  /// How many of the model's proposals, of any type, were left out because
+  /// their envelope was malformed or held a value that cannot be stored,
+  /// such as `1e999` (#519). The turn is saved all the same.
+  int proposalEnvelopesRejected = 0;
+
+  /// How many of the model's NPC state proposals the engine refused (#519).
+  /// The turn is saved all the same.
+  int npcProposalsRejected = 0;
+
   /// How many memories, relationships and world facts the turn recorded.
   int factsRecorded = 0;
 

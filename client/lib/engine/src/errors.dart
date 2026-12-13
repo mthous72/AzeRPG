@@ -80,10 +80,3 @@ class TurnContextError extends EngineError {
 
   final String code;
 }
-
-/// The error for a model proposal that failed validation. The cause can
-/// quote model output, so it is never part of the message.
-TurnGenerationError invalidUpdate() => const TurnGenerationError(
-      'The model proposed a change that could not be applied. Try again.',
-      code: 'model_invalid_update',
-    );

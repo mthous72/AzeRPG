@@ -28,6 +28,8 @@ One per turn, in both provider modes, logged when the turn ends.
 | `chunks` | Text chunks the player was shown. |
 | `beat_advanced` | `true` when the turn finished the campaign's active beat. Always `false` in offline mode. |
 | `beat_proposals_rejected` | How many of the model's beat proposals the engine refused. The turn is saved all the same. |
+| `proposal_envelopes_rejected` | How many of the model's proposals, of any type, were left out because their envelope was malformed (such as a `reason` over 1,000 characters) or held a number that cannot be stored, such as `1e999` (#519). The turn is saved all the same. |
+| `npc_proposals_rejected` | How many of the model's NPC state proposals the engine refused, such as one with an unknown field or a score outside -1 to 1 (#519). Each is dropped whole; the others are applied. The turn is saved all the same. |
 | `facts_recorded` | How many memory, relationship and world fact proposals the engine applied. Always 0 in offline mode. |
 | `fact_proposals_rejected` | How many of the model's fact proposals the engine refused. The turn is saved all the same. |
 | `continuity_warnings` | How many continuity warnings the turn was saved with, the engine's and the model's. Always 0 in offline mode. |
@@ -250,7 +252,6 @@ These names are stable: tests and reports may depend on them.
 | `context_character_missing` | The campaign's player character or primary NPC could not be loaded. Nothing was sent. |
 | `context_sx5_unavailable` | The SX-5 framework could not be downloaded, or did not match its pinned hash. Nothing was sent. |
 | `model_invalid_output` | The reply looked like JSON but was not a valid turn. The model ignored the output contract. |
-| `model_invalid_update` | A proposed state update failed validation. |
 | `turn_failed` | A turn error without a more specific category. A bug: every failure should name one. |
 | `campaign_not_found` | The campaign is not in the local database. |
 | `campaign_invalid` | The stored campaign, a character or its engine state is not in a form the engine can read. Nothing was sent. |
@@ -316,7 +317,7 @@ There is no telemetry, so review what players and testers share: a request ID wi
 1. **Error mix.** Group the reported `category` values:
    - `provider_auth` or `provider_payment_required` mean keys or credit, usually a player-side fix.
    - `provider_unavailable`, `provider_timeout` and `provider_network` point to OpenRouter or the network. Check OpenRouter's status before changing anything.
-   - `model_invalid_output` or `model_invalid_update`: the turn's `model` field names the model. Some models follow the output contract poorly.
+   - `model_invalid_output`: the turn's `model` field names the model. Some models follow the output contract poorly. (Before #519, a proposal that failed validation failed the turn as `model_invalid_update`; it is now left out and counted in `npc_proposals_rejected` or `proposal_envelopes_rejected`.)
    - Any `client_unexpected`, `turn_failed` or crash report: a bug. Open an issue with the `request_id` or report, and `error_type`.
 2. **Rejected proposals.** High `*_rejected` counts for one model mean it handles the turn contract poorly.
 3. **Cancelled turns.** Many `cancelled` outcomes mean players are leaving mid-reply, which often follows slow responses.
