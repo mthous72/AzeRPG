@@ -618,8 +618,9 @@ class _ConversationPageState extends State<ConversationPage> {
     if (!mounted) return;
     final chosen = await showDialog<ContentLimits>(
         context: context,
-        builder: (context) =>
-            _ContentLimitsDialog(current: current ?? const ContentLimits()));
+        builder: (context) => _ContentLimitsDialog(
+            current: current ?? const ContentLimits(),
+            explicitMode: service.explicitMode));
     if (chosen == null || chosen == current || !mounted) return;
     try {
       await service.set(widget.campaignId, chosen);
@@ -1739,9 +1740,12 @@ class _PlayStyleDialogState extends State<_PlayStyleDialog> {
 
 /// Changes the campaign's content limits. Pops the limits chosen, or null.
 class _ContentLimitsDialog extends StatefulWidget {
-  const _ContentLimitsDialog({required this.current});
+  const _ContentLimitsDialog({required this.current, this.explicitMode});
 
   final ContentLimits current;
+
+  /// The Explicit mode sub-menu's 18+ confirmation (#676); null hides it.
+  final ExplicitModeStore? explicitMode;
 
   @override
   State<_ContentLimitsDialog> createState() => _ContentLimitsDialogState();
@@ -1760,6 +1764,7 @@ class _ContentLimitsDialogState extends State<_ContentLimitsDialog> {
               children: [
                 ContentLimitsEditor(
                     value: _limits,
+                    explicitMode: widget.explicitMode,
                     onChanged: (limits) => setState(() => _limits = limits)),
                 const SizedBox(height: 12),
                 const Text('Applies from the next turn.'),

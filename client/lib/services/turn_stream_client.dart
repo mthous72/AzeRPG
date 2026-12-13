@@ -9,6 +9,7 @@ import 'network_timeouts.dart';
 import 'inference_client.dart';
 import 'model_router.dart';
 import 'provider_mode.dart';
+import 'settings/explicit_mode_store.dart';
 import 'sx5/sx5_loader.dart';
 import 'turns/direct_turn_provider.dart';
 import 'turns/local_turn_store.dart';
@@ -47,6 +48,7 @@ class TurnStreamClient {
     int? offlineSeed,
     Sx5Loader? sx5Loader,
     bool narrativeChecks = false,
+    bool explicitModeAllowed = explicitModeBuild,
     NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
           switch (mode) {
@@ -62,6 +64,7 @@ class TurnStreamClient {
                           : LocalSettingsRepository(localDatabase),
                     ),
                 narrativeChecks: narrativeChecks,
+                explicitModeAllowed: explicitModeAllowed,
                 logger: logger,
               ),
             ProviderMode.offline => OfflineTurnProvider(

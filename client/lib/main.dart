@@ -319,6 +319,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           lorebookSuggester: services.lorebookSuggester,
           playStyles: true,
           contentLimits: true,
+          explicitMode: services.explicitMode,
           advancedFeatures: services.advancedFeatures.isOn,
           // The default story model, for the note when the cards are large
           // for its context (#531). Offline asks no model.

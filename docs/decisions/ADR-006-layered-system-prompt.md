@@ -113,3 +113,10 @@ exact prompt text.
 - The prompt is held in the play screen's memory only. It is never saved, cached, exported,
   logged or put in a crash report, because the engine layer can name hidden places.
 - It is shown only with the campaign's director mode on.
+
+**Note (2026-12-13, #676).** Explicit mode changes what the safety layer holds, not where it is.
+With a campaign's Explicit mode on, its content limits text is only the themes the player chose to
+avoid and the adults-only rule (`adultsOnlyRule`), which is always sent in every mode. It is still
+the protected safety layer, so campaign instructions and house rules cannot override it. With it
+off, the prompt is as before. A build without Explicit mode (`AZERPG_EXPLICIT_MODE=false`) sends
+the default limits for such a campaign. The SX-5 text says nothing about content or explicitness.
