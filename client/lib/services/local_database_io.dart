@@ -573,11 +573,21 @@ class LocalDatabase implements LocalDatabaseApi {
       for (final table in [
         EngineTables.npcStates,
         EngineTables.mechanicalStates,
-        EngineTables.campaignFacts,
       ]) {
         await txn
             .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
       }
+      // Lore is kept, and the player's pins on the facts put back (#554).
+      final liveFacts = [
+        for (final row in await txn.query(EngineTables.campaignFacts,
+            columns: ['payload'],
+            where: 'campaign_id = ?',
+            whereArgs: [campaignId]))
+          jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+      ];
+      await txn.delete(EngineTables.campaignFacts,
+          where: "campaign_id = ? AND json_extract(payload, '\$.lore') IS NULL",
+          whereArgs: [campaignId]);
       // Only places from play roll back; the rest are kept as they are.
       await txn.delete(EngineTables.locations,
           where:
@@ -587,7 +597,10 @@ class LocalDatabase implements LocalDatabaseApi {
         (EngineTables.outlines, state.outlines),
         (EngineTables.npcStates, state.npcStates),
         (EngineTables.mechanicalStates, state.mechanicalStates),
-        (EngineTables.campaignFacts, state.campaignFacts),
+        (
+          EngineTables.campaignFacts,
+          CampaignFactRows.restored(state.campaignFacts, liveFacts),
+        ),
         (EngineTables.locations, state.locations),
       ]) {
         for (final row in rows) {

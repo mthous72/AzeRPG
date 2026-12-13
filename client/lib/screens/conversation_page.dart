@@ -454,11 +454,11 @@ class _ConversationPageState extends State<ConversationPage> {
   }
 
   /// A turn that ends may have changed hit points or conditions: reloads
-  /// the Characters view once it has loaded (#514). Not awaited, so it
-  /// never delays play.
+  /// the Characters view once a load was asked for (#514), even one still
+  /// running or one that failed (#543). Not awaited, so it never delays play.
   void _refreshAfterTurn() {
     final busy = _controller.busy;
-    if (_wasBusy && !busy && (_characters?.hasLoaded ?? false)) {
+    if (_wasBusy && !busy && (_characters?.started ?? false)) {
       unawaited(_characters!.refresh());
     }
     _wasBusy = busy;
@@ -683,6 +683,49 @@ class _ConversationPageState extends State<ConversationPage> {
             directorMode: directorMode)));
   }
 
+  /// Whether the leave dialog is showing, so a second Back does not open
+  /// another (#536).
+  bool _confirmingLeave = false;
+
+  /// Asks before leaving while a turn is playing (#536): leaving disposes
+  /// the controller, which stops the turn. Keep playing, Esc and tapping
+  /// outside stay; Stop and leave cancels the turn, then leaves. A turn
+  /// that ended while the pop was blocked leaves straight away.
+  ///
+  /// The cancel is recorded at once, but stopping the stream can wait for
+  /// its next event, which a stalled connection may never send; leaving
+  /// does not wait for it.
+  Future<void> _confirmLeave() async {
+    if (_confirmingLeave) return;
+    if (_controller.canCancel) {
+      final opening = _controller.playingOpening;
+      _confirmingLeave = true;
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(opening
+              ? 'Stop the opening scene and leave?'
+              : 'Stop this turn and leave?'),
+          content: const Text('The story is still being written. Stopping '
+              'it now may lose this turn.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Stop and leave')),
+            FilledButton(
+                autofocus: true,
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Keep playing')),
+          ],
+        ),
+      );
+      _confirmingLeave = false;
+      if (!(leave ?? false) || !mounted) return;
+      if (_controller.canCancel) unawaited(_controller.cancel());
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   void _send() {
     if (_connected == false) return;
     if (_controller.send(_input.text)) {
@@ -818,8 +861,21 @@ class _ConversationPageState extends State<ConversationPage> {
     ];
   }
 
+  /// The play screen, asking before it is left while a turn is playing
+  /// (#536). Rebuilt on each notify, so canPop follows the turn.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _controller,
+        builder: (context, child) => PopScope(
+            canPop: !_controller.canCancel,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: child!),
+        child: _buildPlay(context),
+      );
+
+  Widget _buildPlay(BuildContext context) => ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
           final controller = _controller;

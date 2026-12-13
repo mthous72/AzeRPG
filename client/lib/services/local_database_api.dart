@@ -24,7 +24,8 @@ abstract interface class LocalDatabaseApi {
   /// transaction. It removes later turns, the snapshots taken after them,
   /// the journal entries of the removed turns and the stored recap, and
   /// puts back the engine state kept by the snapshot of turn [sequence]
-  /// (see [SnapshotState]).
+  /// (see [SnapshotState]). Lore and the player's pin choices are kept
+  /// ([CampaignFactRows], #554).
   Future<void> restoreCampaignTo(String campaignId, int sequence);
 
   /// Applies [changes] in one transaction: all of them, or none.
@@ -92,6 +93,8 @@ abstract final class EngineTables {
   /// `pinned_at` when pinned, `player_unpinned` when the player unpinned it
   /// (#487); from schema v9 a world fact copied from a lorebook entry has
   /// `lore`: `{source, entry, keys, character_id}` (see `FactLore`, #474).
+  /// A pin the player made also has `player_pinned` (#554); a row without
+  /// it reads as before.
   static const campaignFacts = 'campaign_facts';
 
   /// One row per place: `{id, campaign_id, location}` (see [LocationRows]).
@@ -169,6 +172,62 @@ abstract final class LocationRows {
         if (!identical(kept[index], location))
           of(row['campaign_id'] as String, kept[index]),
     ];
+  }
+}
+
+/// How a restore treats the rows of the `campaign_facts` table (#554).
+///
+/// Lore (a row with `lore`, copied from a card or lorebook) is not made by
+/// play, so a restore keeps it as it is, as it keeps places not from play;
+/// it puts back a snapshot's lore only when the campaign no longer has it.
+/// Every other fact rolls back to the snapshot's copy, so a fact play made
+/// later is removed and a pin a proposal made later is undone. The player's
+/// own pin choices on the facts that remain are kept.
+abstract final class CampaignFactRows {
+  static const _pinKeys = {
+    'pinned',
+    'pinned_at',
+    'player_pinned',
+    'player_unpinned',
+  };
+
+  /// Whether a restore deletes [row] and puts back the snapshot's copy:
+  /// it is not lore.
+  static bool rollsBack(Map<String, dynamic> row) => row['lore'] == null;
+
+  /// The rows to write after a restore has deleted the rows of [live] that
+  /// [rollsBack]: each of [snapshot]'s that rolls back, with the pin the
+  /// player chose on its [live] copy, and its lore that [live] lacks.
+  static List<Map<String, dynamic>> restored(
+      List<Map<String, dynamic>> snapshot, List<Map<String, dynamic>> live) {
+    final now = {for (final row in live) row['id']: row};
+    return [
+      for (final row in snapshot)
+        if (rollsBack(row))
+          _withPlayerPin(row, now[row['id']])
+        else if (!now.containsKey(row['id']))
+          row,
+    ];
+  }
+
+  static Map<String, dynamic> _withPlayerPin(
+      Map<String, dynamic> row, Map<String, dynamic>? live) {
+    Map<String, dynamic> pin(Map<String, Object?> state) => {
+          for (final MapEntry(:key, :value) in row.entries)
+            if (!_pinKeys.contains(key)) key: value,
+          ...state,
+        };
+    if (live?['player_unpinned'] == true) {
+      return pin({'player_unpinned': true});
+    }
+    if (live?['player_pinned'] == true && live?['pinned'] == true) {
+      return pin({
+        'pinned': true,
+        'pinned_at': live!['pinned_at'],
+        'player_pinned': true,
+      });
+    }
+    return row;
   }
 }
 

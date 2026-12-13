@@ -603,6 +603,53 @@ void main() {
       expect(prompt(), isNot(contains('- BRAM')));
     });
 
+    test('the lore of an NPC added mid-play survives a restore (#554)',
+        () async {
+      await seed(const []);
+      await database.put('characters', 'bram', {
+        ...npc('bram', 'Bram'),
+        'extensions': {
+          lorebookReviewKey: const StoredLorebookReview(
+            reviewedAt: '2026-12-12T10:00:00Z',
+            showAll: false,
+            places: [],
+            lore: [
+              CardLore(name: 'The Tidewardens', keys: ['wardens'])
+            ],
+          ).toJson(),
+        },
+      });
+      final provider = direct([
+        reply('You wait.'),
+        reply('Bram nods.', [
+          {
+            'type': 'world_fact',
+            'updates': {
+              'statement': 'The harbour closes at dusk.',
+              'visibility': 'player',
+            },
+          },
+        ]),
+      ]);
+      Future<void> turn(String id, String input) async {
+        await for (final _ in provider.stream(TurnTrace('r'),
+            campaignId: campaignId, playerInput: input, turnId: id)) {}
+      }
+
+      await turn('t1', 'wait');
+      await service(database).add(campaignId, 'bram');
+      await turn('t2', 'greet Bram');
+      final state = EngineStateStore(database);
+      expect(await state.campaignFacts(campaignId), hasLength(2));
+
+      await database.restoreCampaignTo(campaignId, 1);
+
+      final facts = await state.campaignFacts(campaignId);
+      expect([for (final fact in facts) fact.lore?.entry], ['The Tidewardens'],
+          reason: 'the lore stays; the fact from turn 2 is gone');
+      expect(facts.single.lore!.characterId, 'bram');
+    });
+
     test('changes their hit points and records their memories', () async {
       await seed([
         npc('bram', 'Bram',
