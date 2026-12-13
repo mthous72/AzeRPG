@@ -239,6 +239,26 @@ void main() {
     }
   });
 
+  test(
+      'long text before the reply is the narration, and the JSON is '
+      'never shown (#653)', () async {
+    expect(novaLateText.length, greaterThan(leadInLimit * 2));
+    final played = await play(novaLateObjectReply());
+
+    final shown = played.narration.toString();
+    expect(shown, novaLateText);
+    expect(savedTurn()['narration'], novaLateText);
+    expect(shown, isNot(contains('{')));
+    expect(shown, isNot(contains('"proposals"')));
+    final anchor = (await places())[rustyAnchor]!;
+    expect(savedTurn()[placeKey], anchor.id);
+    expect(played.outcomes, contains('New place: $rustyAnchor'));
+    expect(played.trace.replyFormat, TurnReplyFormat.textThenObject);
+    expect(played.trace.replyRepairs, TurnReplyRepair.lateObjectRead);
+    expect(played.trace.replyProblem, isNull);
+    expect(played.trace.proposalsRead, 2);
+  });
+
   test('the literal template is kept safe', () async {
     final played = await play(literalTemplateReply());
 

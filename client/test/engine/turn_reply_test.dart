@@ -1,7 +1,8 @@
 // Reading turn replies from less exact models (#407): a short lead-in
 // before the JSON is hidden, text after it is ignored, and loose proposal
-// envelopes are read. The port (`parseProviderResponse`, `NarrationStream`)
-// is unchanged.
+// envelopes are read. Turn-reply JSON on a line after longer text is never
+// shown, and its proposals are read (#653). The port
+// (`parseProviderResponse`, `NarrationStream`) is unchanged.
 import 'dart:convert';
 import 'dart:io';
 
@@ -41,6 +42,42 @@ List<List<String>> splits(String raw) {
 const leadInReply = 'Here is my reply:\n```json\n'
     '{"narration": "The door creaks.", "proposals": '
     '[{"type": "location", "updates": {"name": "The Mill"}}]}\n```';
+
+/// About 1,000 characters of story with no JSON, past [leadInLimit] (#653).
+final lateProse = [
+  for (var i = 0; i < 9; i++)
+    'The lantern sways on its hook and the orchard path glows amber; '
+        'somewhere past the gate a dog barks twice and falls quiet.',
+].join(' ');
+
+/// A second telling of the moment, with director-only proposals.
+final lateObject = jsonEncode({
+  'narration': 'The lantern sways again.',
+  'proposals': [
+    {
+      'type': 'npc_state',
+      'updates': {
+        'emotions': {'trust': 0.4}
+      },
+      'reason': 'She relaxes.',
+    },
+    {'type': 'memory', 'content': 'The dog barked twice.'},
+  ],
+});
+
+/// [lateProse], a blank line, then [lateObject], as in #653.
+final lateReply = '$lateProse\n\n$lateObject';
+
+/// [lateProse], then a block cut off part way through its proposals.
+final lateCutOffReply = '$lateProse\n\n'
+    '{"narration": "The lantern sways again.", "proposals": '
+    '[{"type": "npc_state", "updates": {"emotions": {"tru';
+
+/// [lateProse] with braces in it that open no turn reply.
+final lateBracesReply = '$lateProse\n'
+    '{She hums under her breath.}\n'
+    '"Write {"hi"} on the slate," she says.\n'
+    '{"mood": "calm"} is chalked on the door.';
 
 void main() {
   group('the same as the port', () {
@@ -202,6 +239,169 @@ void main() {
     });
   });
 
+  group('turn-reply JSON after longer text (#653)', () {
+    test('keeps the text as the narration and reads the proposals', () {
+      expect(lateProse.length, greaterThan(900));
+      final reply = readTurnReply(lateReply);
+
+      expect(reply.problem, isNull);
+      expect(reply.narration, lateProse);
+      expect(reply.narration, isNot(contains('{')));
+      expect([for (final proposal in reply.proposals) proposal['type']],
+          ['npc_state', 'memory']);
+      expect(reply.format, TurnReplyFormat.textThenObject);
+      expect(reply.repairs, {TurnReplyRepair.lateObjectRead});
+    });
+
+    test('in a fence, pretty, or with text after it', () {
+      final pretty =
+          const JsonEncoder.withIndent('  ').convert(jsonDecode(lateObject));
+      for (final raw in [
+        '$lateProse\n\n```json\n$pretty\n```',
+        '$lateProse\n  $lateObject\n',
+        '$lateProse\n$lateObject\n\nWhat next?',
+      ]) {
+        final reply = readTurnReply(raw);
+        expect(reply.narration, lateProse, reason: raw);
+        expect(reply.proposals, hasLength(2), reason: raw);
+      }
+      expect(readTurnReply('$lateProse\n$lateObject\nWhat next?').repairs, {
+        TurnReplyRepair.lateObjectRead,
+        TurnReplyRepair.textAfterRemoved,
+      });
+    });
+
+    test('an object that starts with its proposals', () {
+      final reply = readTurnReply('$lateProse\n\n{"proposals": '
+          '[{"type": "memory", "content": "x"}], "narration": "y"}');
+      expect(reply.narration, lateProse);
+      expect(reply.proposals.single['type'], 'memory');
+    });
+
+    test('a cut-off block saves only the text', () {
+      final reply = readTurnReply(lateCutOffReply);
+
+      expect(reply.problem, isNull);
+      expect(reply.narration, lateProse);
+      expect(reply.proposals, isEmpty);
+      expect(reply.format, TurnReplyFormat.plain);
+      expect(reply.repairs, {TurnReplyRepair.lateJsonRemoved});
+    });
+
+    test('a block that is not a turn reply is hidden too', () {
+      for (final block in [
+        '{"narration": 5, "proposals": []}',
+        '{"type": "npc_state", "updates": {}}',
+        '{"proposals": "none"}',
+      ]) {
+        final reply = readTurnReply('$lateProse\n$block');
+        expect(reply.problem, isNull, reason: block);
+        expect(reply.narration, lateProse, reason: block);
+        expect(reply.repairs, {TurnReplyRepair.lateJsonRemoved}, reason: block);
+      }
+    });
+
+    test('braces in the prose are not cut', () {
+      final reply = readTurnReply(lateBracesReply);
+      expect(reply.format, TurnReplyFormat.plain);
+      expect(reply.narration, lateBracesReply);
+      expect(reply.repairs, isEmpty);
+    });
+
+    test('a fence line before prose is not cut', () {
+      final raw = '$lateProse\n```\nA song, set apart.\n```';
+      expect(readTurnReply(raw).narration, raw);
+    });
+
+    test('the stream shows no JSON', () {
+      for (final raw in [lateReply, lateCutOffReply]) {
+        for (final chunks in [
+          ...splits(raw),
+          [lateProse, '\n', '\n', '{', lateObject.substring(1)],
+        ]) {
+          final stream = TurnReplyStream();
+          for (final chunk in [...chunks, null]) {
+            if (chunk == null) {
+              stream.finish();
+            } else {
+              stream.feed(chunk);
+            }
+            expect(stream.emitted, isNot(contains('{')));
+            expect(stream.emitted, isNot(contains('"proposals"')));
+            expect(stream.emitted, isNot(contains('npc_state')));
+          }
+          expect(stream.emitted, lateProse);
+          expect(stream.structured, isFalse);
+        }
+      }
+    });
+  });
+
+  group('lateObjectCut', () {
+    test('waits while a line could still open the JSON', () {
+      for (final text in [
+        'Prose.\n',
+        'Prose.\n  ',
+        'Prose.\n{',
+        'Prose.\n{ "narr',
+        'Prose.\n{"type": "npc',
+        'Prose.\n``',
+        'Prose.\n```json',
+        'Prose.\n```json\n\n',
+      ]) {
+        expect(lateObjectCut(text, complete: false), (end: 6, object: null),
+            reason: text);
+        expect(lateObjectCut(text, complete: true),
+            (end: text.length, object: null),
+            reason: text);
+      }
+    });
+
+    test('finds the JSON at the start of a line', () {
+      expect(lateObjectCut('Prose.\n\n{"narration":', complete: false),
+          (end: 6, object: 8));
+      expect(
+          lateObjectCut('Prose.\n```json\n{\n "proposals" :', complete: true),
+          (end: 6, object: 15));
+      expect(lateObjectCut('Prose.\n\t{"Proposals":', complete: true),
+          (end: 6, object: 8));
+    });
+
+    test('lets a line that opens anything else through', () {
+      for (final text in [
+        'Prose.\n{sigh}',
+        'Prose.\n{"mood": "calm"}',
+        'Prose.\n{"type": "memory"}',
+        'Prose.\n```\nsong',
+        'Prose. {"narration": "x"}',
+      ]) {
+        expect(lateObjectCut(text, complete: false),
+            (end: text.length, object: null),
+            reason: text);
+      }
+    });
+
+    test('never goes down, nor past the whole reply\'s end', () {
+      for (final raw in [
+        lateReply,
+        lateCutOffReply,
+        lateBracesReply,
+        '$lateProse\n\n```json\n$lateObject\n```',
+        'A line.\n\n``` \nAnother.\n  \n{x}\n',
+      ]) {
+        final whole = lateObjectCut(raw, complete: true).end;
+        var last = 0;
+        for (var i = 0; i <= raw.length; i++) {
+          final (:end, object: _) =
+              lateObjectCut(raw.substring(0, i), complete: false);
+          expect(end, greaterThanOrEqualTo(last), reason: '$i');
+          expect(end, lessThanOrEqualTo(whole), reason: '$i');
+          last = end;
+        }
+      }
+    });
+  });
+
   group('envelopes', () {
     List<Map<String, dynamic>> proposals(List<Map<String, dynamic>> given,
         [Set<String>? repairs]) {
@@ -296,6 +496,9 @@ void main() {
         '{"narration": "x", "Proposals": {"type": "Place", "name": "A", '
             '"reason": 1}}',
         '{"narration": "x", "proposals": null}',
+        lateReply,
+        '$lateReply\nEnjoy!',
+        lateCutOffReply,
       ]) {
         expect(TurnReplyRepair.values, containsAll(readTurnReply(raw).repairs));
       }
@@ -318,6 +521,13 @@ void main() {
       'long plain': 'The rain ${'falls ' * 100}',
       'braces in prose': 'She lets out a {sigh} and writes {"hi"}.',
       'just over the limit': '${'a' * (leadInLimit + 1)}{"narration": "x"}',
+      'long text then the object': lateReply,
+      'long text then a fenced object':
+          '$lateProse\n\n```json\n$lateObject\n```\nEnjoy!',
+      'long text then a cut-off block': lateCutOffReply,
+      'long text with braces': lateBracesReply,
+      'a short lead-in then a later object': 'Sure!\n$lateObject',
+      'plain text ending in blank lines': 'The rain falls.\n\n  \n',
     };
 
     for (final MapEntry(key: name, value: raw) in replies.entries) {
