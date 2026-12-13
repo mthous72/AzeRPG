@@ -47,6 +47,19 @@ String novaLeadInReply() =>
           'proposals': [_anchor(), _move(rustyAnchor)],
         })}\n```';
 
+/// The story text of [novaLateObjectReply]: about 1,000 characters, past
+/// the lead-in limit.
+final novaLateText = [
+  for (var i = 0; i < 8; i++)
+    'Ari pushes through the crowd at the docks, past coiled ropes and '
+        'stacked crates, toward the lamplit door of the Rusty Anchor.',
+].join(' ');
+
+/// Long story text, a blank line, then the whole reply, which tells the
+/// moment again (#653).
+String novaLateObjectReply() =>
+    '$novaLateText\n\n${_reply([_anchor(), _move(rustyAnchor)])}';
+
 /// The reply, then a line for the player.
 String novaTrailingTextReply() =>
     '${_reply([_anchor(), _move(rustyAnchor)])}$novaTrailingText';

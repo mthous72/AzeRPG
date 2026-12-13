@@ -7,6 +7,9 @@
 ///
 /// - a short lead-in before a `{"narration"` object is hidden, and the
 ///   object is read;
+/// - turn-reply JSON on a line of its own after longer text is never
+///   shown: the text is the narration, and the object's proposals are
+///   applied when it reads as a turn reply (#653);
 /// - text after the object is ignored;
 /// - a single proposal object, a `null` proposals value and a `"Proposals"`
 ///   key are read;
@@ -67,6 +70,15 @@ abstract final class TurnReplyRepair {
   /// one was cut.
   static const reasonDropped = 'reason_dropped';
 
+  /// A turn-reply object on a line after longer text was read for its
+  /// proposals and hidden; the text before it is the narration (#653).
+  static const lateObjectRead = 'late_object_read';
+
+  /// JSON on a line after the text that looked like a turn reply but could
+  /// not be read as one, such as one cut off, was hidden (#653). Nothing in
+  /// it was applied.
+  static const lateJsonRemoved = 'late_json_removed';
+
   static const values = [
     textBeforeRemoved,
     textAfterRemoved,
@@ -76,6 +88,8 @@ abstract final class TurnReplyRepair {
     proposalTypeNormalized,
     proposalFieldsMoved,
     reasonDropped,
+    lateObjectRead,
+    lateJsonRemoved,
   ];
 }
 
@@ -112,6 +126,10 @@ abstract final class TurnReplyFormat {
 
   /// The object came after a short lead-in, which was hidden.
   static const afterText = 'structured_after_text';
+
+  /// The object came on a line after longer text, which is the narration
+  /// (#653).
+  static const textThenObject = 'text_then_structured';
 
   /// No JSON object was read: the whole reply is narration.
   static const plain = 'plain';
@@ -200,8 +218,10 @@ bool? _matchesNarrationKey(String text, int start) {
 /// reads it; when that fails, the first balanced object is read and the
 /// text after it ignored. A reply the port keeps as plain text is read
 /// from a `{"narration"` object that starts within [leadInLimit]
-/// characters (see [leadInObjectStart]); with none it is plain narration,
-/// as the port has it.
+/// characters (see [leadInObjectStart]). With none, turn-reply JSON on a
+/// later line of its own is cut off with everything after it (see
+/// [lateObjectCut]) and read for its proposals when it can be; with none
+/// of that either the reply is plain narration, as the port has it.
 TurnReply readTurnReply(String raw) {
   final repairs = <String>{};
   final body = stripCodeFence(raw);
@@ -224,9 +244,7 @@ TurnReply readTurnReply(String raw) {
     return _read(decoded, TurnReplyFormat.structured, repairs);
   }
   final start = leadInObjectStart(raw, complete: true)!;
-  if (start < 0) {
-    return TurnReply(narration: raw, format: TurnReplyFormat.plain);
-  }
+  if (start < 0) return _plainReply(raw);
   repairs.add(TurnReplyRepair.textBeforeRemoved);
   final end = balancedObjectEnd(raw, start);
   if (end == null) {
@@ -242,6 +260,187 @@ TurnReply readTurnReply(String raw) {
   if (rest.startsWith('```')) rest = pyStrip(rest.substring(3));
   if (rest.isNotEmpty) repairs.add(TurnReplyRepair.textAfterRemoved);
   return _read(decoded, TurnReplyFormat.afterText, repairs);
+}
+
+/// A reply with no object at its start or in its lead-in: plain, or text
+/// with turn-reply JSON on a later line (#653).
+///
+/// The text before the JSON is the narration, not the object's own
+/// narration: [TurnReplyStream] has already shown that text, and a turn
+/// saves only the narration the player was shown.
+TurnReply _plainReply(String raw) {
+  final (:end, :object) = lateObjectCut(raw, complete: true);
+  if (object == null) {
+    return TurnReply(narration: raw, format: TurnReplyFormat.plain);
+  }
+  final narration = raw.substring(0, end);
+  if (pyStrip(narration).isEmpty) {
+    return _failed(
+        TurnReplyFormat.textThenObject, TurnReplyProblem.noNarration);
+  }
+  final objectEnd = balancedObjectEnd(raw, object);
+  Object? decoded;
+  if (objectEnd != null) {
+    try {
+      decoded = pyJsonDecode(raw.substring(object, objectEnd));
+    } on FormatException {
+      decoded = null;
+    }
+  }
+  final read = decoded == null
+      ? null
+      : _read(decoded, TurnReplyFormat.textThenObject, <String>{});
+  if (read == null || read.problem != null) {
+    // Cut off, or not a turn reply: hidden all the same, and nothing in it
+    // is applied.
+    return TurnReply(
+      narration: narration,
+      format: TurnReplyFormat.plain,
+      repairs: const {TurnReplyRepair.lateJsonRemoved},
+    );
+  }
+  var rest = pyStrip(raw.substring(objectEnd!));
+  if (rest.startsWith('```')) rest = pyStrip(rest.substring(3));
+  return TurnReply(
+    narration: narration,
+    proposals: read.proposals,
+    format: TurnReplyFormat.textThenObject,
+    repairs: {
+      ...read.repairs,
+      TurnReplyRepair.lateObjectRead,
+      if (rest.isNotEmpty) TurnReplyRepair.textAfterRemoved,
+    },
+  );
+}
+
+/// What a line may start with to open turn-reply JSON (#653): after `{`,
+/// these pieces in turn, with JSON white space before each.
+const _lateOpeners = [
+  ['"narration"', ':'],
+  ['"proposals"', ':'],
+  ['"Proposals"', ':'],
+  ['"type"', ':', '"npc_state"'],
+];
+
+/// Where a plain reply's narration ends, and where turn-reply JSON after it
+/// starts (#653).
+///
+/// The JSON counts only at the start of a line, maybe after spaces, or
+/// after a code fence line and blank lines: a `{` whose first key is
+/// `"narration"` or `"proposals"`, or a proposal starting
+/// `"type": "npc_state"` (see [_lateOpeners]). A brace inside the prose, or
+/// a line that starts with one that opens anything else, is never cut.
+///
+/// [object] is the index of that `{`, or null when there is none (yet).
+/// [end] is where the narration ends: before the JSON's line, less the
+/// white space before it, or all of [text] when there is none and
+/// [complete] is true. When [complete] is false [end] is how much can be
+/// shown so far: it holds back white space at the end and a line that may
+/// still open the JSON, never goes down as more text comes, and never
+/// passes the [end] of the whole reply.
+({int end, int? object}) lateObjectCut(String text, {required bool complete}) {
+  var line = 0;
+  while (true) {
+    final opens = _lineOpensReply(text, line, complete: complete);
+    if (opens == null) return (end: _beforeSpace(text, line), object: null);
+    if (opens >= 0) return (end: _beforeSpace(text, line), object: opens);
+    final next = text.indexOf('\n', line);
+    if (next < 0) break;
+    line = next + 1;
+  }
+  return (
+    end: complete ? text.length : _beforeSpace(text, text.length),
+    object: null,
+  );
+}
+
+/// [end] moved back over JSON white space in [text].
+int _beforeSpace(String text, int end) {
+  while (end > 0 && _isJsonSpace(text.codeUnitAt(end - 1))) {
+    end--;
+  }
+  return end;
+}
+
+const _brace = 0x7b;
+const _backtick = 0x60;
+const _newline = 0x0a;
+
+/// Whether the line starting at [line] opens turn-reply JSON: the index of
+/// its `{`, -1 when it does not, or null when [complete] is false and more
+/// text could still decide it.
+int? _lineOpensReply(String text, int line, {required bool complete}) {
+  int? undecided() => complete ? -1 : null;
+  int? opensAt(int brace) => switch (_opensReply(text, brace)) {
+        true => brace,
+        false => -1,
+        null => undecided(),
+      };
+  var i = line;
+  while (i < text.length && _isLineSpace(text.codeUnitAt(i))) {
+    i++;
+  }
+  if (i >= text.length) return undecided();
+  final first = text.codeUnitAt(i);
+  if (first == _brace) return opensAt(i);
+  if (first != _backtick) return -1;
+  // A code fence line, then maybe blank lines, then the JSON.
+  for (var k = 1; k < 3; k++) {
+    if (i + k >= text.length) return undecided();
+    if (text.codeUnitAt(i + k) != _backtick) return -1;
+  }
+  var lineEnd = text.indexOf('\n', i);
+  while (true) {
+    if (lineEnd < 0) return undecided();
+    var j = lineEnd + 1;
+    while (j < text.length &&
+        text.codeUnitAt(j) != _newline &&
+        _isJsonSpace(text.codeUnitAt(j))) {
+      j++;
+    }
+    if (j >= text.length) return undecided();
+    final unit = text.codeUnitAt(j);
+    if (unit == _newline) {
+      lineEnd = j;
+    } else {
+      return unit == _brace ? opensAt(j) : -1;
+    }
+  }
+}
+
+bool _isLineSpace(int unit) => unit == 0x20 || unit == 0x09;
+
+/// Whether `{` at [start] opens one of [_lateOpeners]: true, false, or null
+/// when [text] ends before it is known.
+bool? _opensReply(String text, int start) {
+  bool? result = false;
+  for (final pieces in _lateOpeners) {
+    switch (_piecesFollow(text, start + 1, pieces)) {
+      case true:
+        return true;
+      case null:
+        result = null;
+      case false:
+        break;
+    }
+  }
+  return result;
+}
+
+/// Whether [pieces] come in turn from [from] in [text], each after JSON
+/// white space: true, false, or null when [text] ends before it is known.
+bool? _piecesFollow(String text, int from, List<String> pieces) {
+  var i = from;
+  for (final piece in pieces) {
+    while (i < text.length && _isJsonSpace(text.codeUnitAt(i))) {
+      i++;
+    }
+    for (var k = 0; k < piece.length; k++, i++) {
+      if (i >= text.length) return null;
+      if (text.codeUnitAt(i) != piece.codeUnitAt(k)) return false;
+    }
+  }
+  return true;
 }
 
 TurnReply _failed(String format, String problem) =>
@@ -364,7 +563,10 @@ Map<String, dynamic> _envelope(
 /// [NarrationStream] streams it. A reply it calls plain is held back until
 /// [leadInObjectStart] decides: when an object starts within
 /// [leadInLimit] characters only its narration is given out, else the
-/// whole reply is.
+/// reply is given out as [lateObjectCut] allows: up to a line that opens
+/// turn-reply JSON, which is held back with everything after it, so the
+/// player never sees it (#653). White space at the end of the text so far
+/// waits for more text, as the narration leaves it out before such a line.
 class TurnReplyStream {
   final _first = NarrationStream();
   NarrationStream? _object;
@@ -373,7 +575,7 @@ class TurnReplyStream {
   /// Whether the first stream decided its format.
   var _firstDecided = false;
 
-  /// Whether the reply is plain and passes straight through.
+  /// Whether the reply is plain: given out up to any turn-reply JSON.
   var _plain = false;
 
   /// Everything given out so far.
@@ -387,7 +589,10 @@ class TurnReplyStream {
   /// empty.
   String feed(String chunk) {
     if (_object case final object?) return _out(object.feed(chunk));
-    if (_plain) return _out(chunk);
+    if (_plain) {
+      _held += chunk;
+      return _plainOut(complete: false);
+    }
     if (_first.structured) return _out(_first.feed(chunk));
     if (_firstDecided) {
       // Plain per the port, waiting on the lead-in.
@@ -409,7 +614,7 @@ class TurnReplyStream {
   /// Gives out anything held back.
   String finish() {
     if (_object case final object?) return _out(object.finish());
-    if (_plain) return '';
+    if (_plain) return _plainOut(complete: true);
     if (_firstDecided && _first.structured) return _out(_first.finish());
     return _leadIn(complete: true);
   }
@@ -419,11 +624,18 @@ class TurnReplyStream {
     if (start == null) return '';
     if (start < 0) {
       _plain = true;
-      return _out(_held);
+      return _plainOut(complete: complete);
     }
     final object = _object = NarrationStream();
     final text = object.feed(_held.substring(start));
     return _out(complete ? text + object.finish() : text);
+  }
+
+  /// What of the plain reply can be given out that has not been yet.
+  String _plainOut({required bool complete}) {
+    final (:end, object: _) = lateObjectCut(_held, complete: complete);
+    if (end <= _emitted.length) return '';
+    return _out(_held.substring(_emitted.length, end));
   }
 
   String _out(String text) {

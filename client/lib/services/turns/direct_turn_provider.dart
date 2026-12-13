@@ -358,7 +358,8 @@ class DirectTurnProvider implements TurnProvider {
     yield TurnPromptSent(prompt);
     trace.model = route.model ?? trace.model;
     final raw = StringBuffer();
-    // Hides a short lead-in before the reply's JSON (#407).
+    // Hides a short lead-in before the reply's JSON (#407), and JSON on a
+    // line after longer text (#653).
     var narration = TurnReplyStream();
     // Sent again at most once after a failure that may clear (#530), and
     // at most once on the backup, only while no narration has been shown,

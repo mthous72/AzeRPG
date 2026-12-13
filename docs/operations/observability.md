@@ -42,7 +42,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `location_contradictions` | How many proposed links pointed another way than the map's. The map is kept. |
 | `moved` | `true` when the turn changed the campaign's current place. Always `false` in offline mode. |
 | `move_proposals_rejected` | How many of the model's move proposals the engine refused. The turn is saved all the same. |
-| `reply_format` | Where the reply's JSON was: `structured` (the reply was the JSON object), `structured_after_text` (text came before it and was hidden from the player) or `plain` (no JSON object, so no proposals). Offline turns are `structured`. Empty for a replayed turn. |
+| `reply_format` | Where the reply's JSON was: `structured` (the reply was the JSON object), `structured_after_text` (a short text came before it and was hidden from the player), `text_then_structured` (longer story text came before it, on its own line: the text is the narration and the JSON was hidden, #653) or `plain` (no JSON object, so no proposals). Offline turns are `structured`. Empty for a replayed turn. |
 | `reply_repairs` | What the reply needed to be read, comma-joined, or empty: see [Repair words](#repair-words). |
 | `reply_problem` | Why the reply could not be read, or empty: `not_json` (the object does not decode), `cut_off` (it never closes), `no_narration` (no narration text), `proposals_not_a_list` or `proposal_not_an_object`. The turn then fails with `model_invalid_output`. |
 | `proposals_read` | How many proposals the reply held, of any type. |
@@ -104,6 +104,8 @@ The engine reads replies from less exact models where it can do so without guess
 | `proposal_type_normalized` | A location or move type was spelled another way, such as `Location`, `place` or `MOVE`. |
 | `proposal_fields_moved` | A location or move proposal had its fields beside `type`, or a move gave its place as the whole `updates`. |
 | `reason_dropped` | A location or move `reason` that was not text was left out, or a long one was cut. |
+| `late_object_read` | A turn-reply object on a line after longer story text was read for its proposals and hidden from the player; the text is the narration (#653). |
+| `late_json_removed` | JSON on a line after the story text that looked like a turn reply but could not be read, such as one cut off, was hidden from the player. Nothing in it was applied (#653). |
 
 `location_repairs`:
 
