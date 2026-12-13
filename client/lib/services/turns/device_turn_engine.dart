@@ -247,8 +247,13 @@ class DeviceTurnEngine {
             ]),
             pinnedFacts: pinnedFactsText(facts, names),
             hiddenPinnedFacts: hiddenPinnedFactsText(facts, names),
-            hiddenLore:
-                hiddenLoreText(facts, names, inPlay: inPlay, sticky: sticky),
+            hiddenFacts:
+                hiddenFactsText(facts, names, inPlay: inPlay, sticky: sticky),
+            // Director-only, in the protected instructions (#522).
+            npcPrivateNotes: npc == null
+                ? ''
+                : npcPrivateNotesText(
+                    campaign.primaryNpcState?.privateNotes ?? const []),
             knownFacts:
                 knownFactsText(facts, names, inPlay: inPlay, sticky: sticky),
             locations: true,

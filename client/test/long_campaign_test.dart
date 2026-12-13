@@ -15,8 +15,9 @@ import 'package:azerpg_client/engine/engine.dart'
     show
         ContextAssembly,
         estimateTokens,
-        hiddenLoreHeading,
+        hiddenFactsHeading,
         hiddenPinnedFactsHeading,
+        npcPrivateNotesHeading,
         pinnedFactsHeading,
         readStorySummary;
 import 'package:azerpg_client/services/engine_state_store.dart';
@@ -75,9 +76,12 @@ Map<String, Object?> _summary(LongCampaign campaign, LastPrompt prompt,
         'visible': _pinned(campaign, prompt, pinnedFactsHeading),
         'hidden': _pinned(campaign, prompt, hiddenPinnedFactsHeading),
       },
-      // The hidden lore the prompt sends (#474): which probes, and the
+      // The hidden facts the turn names, lore or not (#474, #522): which
+      // probes, and the tokens of the section.
+      'hidden_facts': _pinned(campaign, prompt, hiddenFactsHeading),
+      // The primary NPC's private notes (#522): which probes, and the
       // tokens of the section.
-      'hidden_lore': _pinned(campaign, prompt, hiddenLoreHeading),
+      'private_notes': _pinned(campaign, prompt, npcPrivateNotesHeading),
       // The scripted story summary requests (#475) and their size.
       'story_summaries': [
         for (final request in storySummaries) request.toJson(),
@@ -290,7 +294,7 @@ void main() {
             'layer': ContextAssembly.turnHeading,
           },
           reason: action);
-      expect(_pinnedSection(prompt, hiddenLoreHeading), contains(probe.needle),
+      expect(_pinnedSection(prompt, hiddenFactsHeading), contains(probe.needle),
           reason: action);
     }
   });

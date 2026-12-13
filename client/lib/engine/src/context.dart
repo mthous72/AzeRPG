@@ -361,8 +361,12 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// [knownFacts]; [hiddenPinnedFacts], the hidden ones (see
 /// `hiddenPinnedFactsText`), follows the facts contract in the engine's
 /// protected instructions, only with [campaignFacts], so it never reaches
-/// the player's context. [hiddenLore], the hidden lore facts this turn names
-/// (see `hiddenLoreText`, #474), follows [hiddenPinnedFacts] the same way.
+/// the player's context. [hiddenFacts], the hidden facts this turn names,
+/// lore or not (see `hiddenFactsText`, #474, #522), follows
+/// [hiddenPinnedFacts] the same way. [npcPrivateNotes], the primary NPC's
+/// private notes (see `npcPrivateNotesText`, #522), follows [hiddenFacts]
+/// in the protected instructions, only when the campaign has a primary NPC,
+/// so it never reaches the player's context either.
 /// With [continuity], the model
 /// is also asked to report contradictions (see `continuityWarnings`).
 /// [cast], the campaign's other NPCs (see `castText`), goes in the scene
@@ -424,7 +428,8 @@ LoadedCampaignContext loadCampaignContext({
   String pinnedFacts = '',
   String knownFacts = '',
   String hiddenPinnedFacts = '',
-  String hiddenLore = '',
+  String hiddenFacts = '',
+  String npcPrivateNotes = '',
   bool locations = false,
   String currentPlace = '',
   String knownPlaces = '',
@@ -483,7 +488,8 @@ LoadedCampaignContext loadCampaignContext({
       if (relationship && activeBeat) relationshipBeatContract,
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
-      if (campaignFacts && hiddenLore.isNotEmpty) hiddenLore,
+      if (campaignFacts && hiddenFacts.isNotEmpty) hiddenFacts,
+      if (primary != null && npcPrivateNotes.isNotEmpty) npcPrivateNotes,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
       if (locations && scenePlace.isNotEmpty) scenePlace,
     ].join('\n\n'),

@@ -594,7 +594,7 @@ void main() {
       final engine = promptLayers(sent[0])
           .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
           .content;
-      expect(engine, contains('$hiddenLoreHeading\n$line'));
+      expect(engine, contains('$hiddenFactsHeading\n$line'));
       for (final message in sent.skip(1)) {
         expect(message, isNot(contains('guard the channel')));
       }
@@ -611,6 +611,82 @@ void main() {
       }
       await play(provider, 'wait');
       expect(message(0), isNot(contains(line)));
+    });
+  });
+
+  group('hidden facts and private notes (#522)', () {
+    const forged = {
+      'type': 'world_fact',
+      'updates': {
+        'statement': 'Brann forged the stolen key.',
+        'visibility': 'director',
+      },
+      'reason': 'The ledger shows it.',
+    };
+    const notes = {
+      'type': 'npc_state',
+      'updates': {
+        'private_notes': ['Plans to sell\nthe key to the guild.'],
+      },
+      'reason': 'Edrin is short of coin.',
+    };
+
+    setUp(() async {
+      await database.put('characters', 'brann-c', {
+        'id': 'brann-c',
+        'name': 'Brann',
+        'role': 'npc',
+        'description': 'The smith.',
+      });
+      await saveCampaignRows(database, campaignId, campaign: {
+        'additional_npc_ids': ['brann-c'],
+      });
+    });
+
+    List<String> messages() => [
+          for (final item in requests.last['messages'] as List)
+            messageText(item),
+        ];
+
+    String turnSection() => promptLayers(messages()[0])
+        .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
+        .content;
+
+    test('reach the engine only, never the player-visible context', () async {
+      final provider = direct([
+        reply('Time passes.', [forged, notes]),
+        reply('Time passes.'),
+        reply('Brann shrugs.'),
+      ]);
+      await play(provider, 'I look around');
+      expect((await facts()).single.pinned, isFalse);
+
+      // Nothing names Brann: the fact is not sent, the notes are.
+      await play(provider, 'I wait');
+      expect(messages().join('\n'), isNot(contains('forged the stolen key')));
+      expect(
+          turnSection(),
+          contains(
+              '$npcPrivateNotesHeading\n- Plans to sell the key to the guild.'));
+
+      await play(provider, 'I ask Brann about the key');
+      final sent = messages();
+      expect(turnSection(),
+          contains('$hiddenFactsHeading\n- Brann forged the stolen key.'));
+      expect(turnSection(), contains('Plans to sell the key to the guild.'));
+      // Only in the per-turn part, never in the cached fixed text (#532).
+      final fixed = promptLayers(sent[0])
+          .where((layer) => layer.name != ContextAssembly.turnHeading)
+          .map((layer) => layer.content)
+          .join('\n');
+      expect(fixed, isNot(contains('forged the stolen key')));
+      expect(fixed, isNot(contains('Plans to sell')));
+      for (final message in sent.skip(1)) {
+        expect(message, isNot(contains('forged the stolen key')));
+        expect(message, isNot(contains('Plans to sell')));
+        expect(message, isNot(contains(hiddenFactsHeading)));
+        expect(message, isNot(contains(npcPrivateNotesHeading)));
+      }
     });
   });
 
