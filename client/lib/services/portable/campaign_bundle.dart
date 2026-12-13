@@ -18,6 +18,7 @@ import '../engine_campaign.dart'
         playStyleKey;
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
+import '../settings/default_engine_rules_store.dart';
 import '../settings/default_house_rules_store.dart';
 import '../settings/story_text_size_store.dart';
 import '../settings/theme_choice_store.dart';
@@ -77,13 +78,14 @@ class CampaignBundle {
 
   /// The settings only a [backup] carries (#560), besides the default
   /// models in its default campaign settings: the theme, the story text
-  /// size and the default house rules (#670). Like [portableSettings],
-  /// never a key and never per-device state (cached lists, conversation
-  /// history, pending turns).
+  /// size, the default house rules (#670) and the default engine rules
+  /// (#683). Like [portableSettings], never a key and never per-device
+  /// state (cached lists, conversation history, pending turns).
   static const backupSettings = {
     ThemeChoiceStore.key,
     StoryTextSizeStore.key,
     DefaultHouseRulesStore.key,
+    DefaultEngineRulesStore.key,
   };
 
   final List<BundledCampaign> campaigns;
@@ -302,6 +304,8 @@ class CampaignBundle {
         ThemeChoiceStore.key => ThemeChoiceStore.isChoice(value),
         StoryTextSizeStore.key => StoryTextSize.steps.contains(value),
         DefaultHouseRulesStore.key => value is String,
+        // The rules that differ from the 5e rules, by key.
+        DefaultEngineRulesStore.key => value is Map<String, dynamic>,
         _ => value is Map<String, dynamic>,
       };
 
