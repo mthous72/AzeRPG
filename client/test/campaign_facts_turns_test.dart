@@ -22,6 +22,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/npc_entries.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 
@@ -142,7 +143,7 @@ void main() {
       (database.tables['turns'] ?? const {}).values.toList()[index];
 
   String message(int index) =>
-      ((requests.last['messages'] as List)[index] as Map)['content'] as String;
+      messageText((requests.last['messages'] as List)[index]);
 
   Future<List<CampaignFact>> facts() => state.campaignFacts(campaignId);
 
@@ -272,7 +273,7 @@ void main() {
       expect(context, isNot(contains('false')));
       expect(context, isNot(contains('smuggles')));
       for (final item in requests.last['messages'] as List) {
-        expect((item as Map)['content'], isNot(contains('smuggles')));
+        expect(messageText(item), isNot(contains('smuggles')));
       }
     });
 
@@ -485,8 +486,7 @@ void main() {
       await play(provider, 'wave');
 
       final messages = [
-        for (final item in requests.last['messages'] as List)
-          (item as Map)['content'] as String,
+        for (final item in requests.last['messages'] as List) messageText(item),
       ];
       final scene = promptLayers(messages[1])
           .singleWhere((layer) => layer.name == PromptLayerName.scene)
@@ -498,8 +498,9 @@ void main() {
               'Known memories:\n'
               '- Edrin remembers: Ari paid the toll in silver.'));
       expect(scene, isNot(contains('smuggler')));
+      // Per-turn engine text, after the fixed text (#532).
       final engine = promptLayers(messages[0])
-          .singleWhere((layer) => layer.name == PromptLayerName.engine)
+          .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
           .content;
       expect(
           engine,
@@ -553,8 +554,7 @@ void main() {
       await play(provider, 'wave');
 
       final all = [
-        for (final item in requests.last['messages'] as List)
-          (item as Map)['content'] as String,
+        for (final item in requests.last['messages'] as List) messageText(item),
       ].join('\n');
       expect(all, isNot(contains(pinnedFactsHeading)));
       expect(all, isNot(contains(hiddenPinnedFactsHeading)));
@@ -579,7 +579,7 @@ void main() {
 
     List<String> messages() => [
           for (final item in requests.last['messages'] as List)
-            (item as Map)['content'] as String,
+            messageText(item),
         ];
 
     test('is sent to the engine only when a turn names it', () async {
@@ -590,8 +590,9 @@ void main() {
 
       await play(provider, 'I ask the wardens about the channel');
       final sent = messages();
+      // Per-turn engine text, after the fixed text (#532).
       final engine = promptLayers(sent[0])
-          .singleWhere((layer) => layer.name == PromptLayerName.engine)
+          .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
           .content;
       expect(engine, contains('$hiddenLoreHeading\n$line'));
       for (final message in sent.skip(1)) {

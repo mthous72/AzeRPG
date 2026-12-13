@@ -24,6 +24,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 
@@ -219,8 +220,7 @@ void main() {
         );
 
     String systemMessage() =>
-        ((requests.single['messages'] as List).first as Map)['content']
-            as String;
+        messageText((requests.single['messages'] as List).first);
 
     test('asks the model for a relationship arc', () async {
       await campaign(CampaignType.relationship);

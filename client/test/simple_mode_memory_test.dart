@@ -46,6 +46,7 @@ import 'support/app_storage.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const _userId = 'user-c';
 const _anchor = 'The Rusty Anchor';
@@ -244,7 +245,7 @@ class _Game {
   /// Every message of request [index], joined.
   String prompt(int index) => [
         for (final message in requests[index]['messages'] as List)
-          (message as Map)['content'] as String,
+          messageText(message),
       ].join('\n\n');
 
   /// The part of request [index] that summarises the older turns.

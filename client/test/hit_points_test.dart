@@ -25,6 +25,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -402,8 +403,7 @@ void main() {
     }
 
     String system(int request) =>
-        ((requests[request]['messages'] as List).first as Map)['content']
-            as String;
+        messageText((requests[request]['messages'] as List).first);
 
     test('names a sheet character in the mechanics block (#406)', () async {
       await database.put('characters', userId, {

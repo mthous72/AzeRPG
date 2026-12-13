@@ -26,6 +26,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 const npcId = 'npc-c';
@@ -146,7 +147,7 @@ void main() {
 
   List<String> contents() => [
         for (final message in requests.last['messages'] as List<dynamic>)
-          (message as Map<String, dynamic>)['content'] as String,
+          messageText(message),
       ];
   group('reasoning and cut-off replies (#481)', () {
     test('asks OpenRouter for minimal reasoning on every turn request',
@@ -245,6 +246,12 @@ void main() {
     List<Object?> asJson(TurnPrompt prompt) => jsonDecode(jsonEncode([
           for (final message in prompt.messages) message.toJson(),
         ])) as List<Object?>;
+    // The messages a request sent, each its role and its text: the system
+    // message's text parts (#532) joined back.
+    List<Object?> sent(Object? messages) => [
+          for (final message in messages as List)
+            {'role': (message as Map)['role'], 'content': messageText(message)},
+        ];
 
     test('a player turn reports its prompt once, before the narration',
         () async {
@@ -256,7 +263,7 @@ void main() {
       final narrated =
           played.events.indexWhere((event) => event is TurnNarration);
       expect(at, lessThan(narrated));
-      expect(asJson(played.prompts.single), requests.last['messages']);
+      expect(asJson(played.prompts.single), sent(requests.last['messages']));
       expect(played.prompts.single.messages.last.parts.last,
           'Player action: open the gate');
     });
@@ -268,7 +275,7 @@ void main() {
       expect(played.prompts, hasLength(1));
       expect(played.prompts.single.messages.last.parts.last,
           openingInstruction(userName: 'Ari', npcName: 'Edrin'));
-      expect(asJson(played.prompts.single), requests.single['messages']);
+      expect(asJson(played.prompts.single), sent(requests.single['messages']));
     });
 
     test('a rewritten card greeting reports its prompt; a replay none',
@@ -303,7 +310,7 @@ void main() {
 
       expect(requests, hasLength(2));
       expect(played.prompts, hasLength(1));
-      expect(asJson(played.prompts.single), requests[1]['messages']);
+      expect(asJson(played.prompts.single), sent(requests[1]['messages']));
     });
   });
 
@@ -337,8 +344,17 @@ void main() {
       // Every turn asks for third-person narration with no closing menu.
       expect(system, contains("Write the narration as the story's narrator."));
       // The safety layer: the boundaries, then the always-on content limits.
+      // It ends the fixed text; the engine's per-turn text follows (#532).
       expect(
-          system, endsWith('[safety]\nNo gore.\n\n${contentLimitsText(null)}'));
+          system,
+          contains('[safety]\nNo gore.\n\n${contentLimitsText(null)}\n\n'
+              '[${ContextAssembly.turnHeading}]\n'));
+      // A model that is not Anthropic's is sent plain text, with no cache
+      // marker (#532).
+      expect(messages.first['content'], isA<String>());
+      expect(jsonEncode(requests.single), isNot(contains('cache_control')));
+      expect(jsonEncode(requests.single),
+          isNot(contains(ChatMessage.cachedPrefixKey)));
       expect(system, isNot(contains('Rhyme everything.')));
       final context = contents()[1];
       expect(context, contains('[campaign]\nAsh Coast\nA storm is coming.'));

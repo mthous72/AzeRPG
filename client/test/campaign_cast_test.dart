@@ -37,6 +37,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/png_fixtures.dart';
 import 'support/sse.dart';
+import 'support/message_text.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -146,7 +147,7 @@ Future<List<String>> playTurn(TurnProvider provider, String input) async {
 /// The messages of the one request in [requests], joined.
 String promptOf(List<Map<String, dynamic>> requests) => [
       for (final message in requests.single['messages'] as List)
-        (message as Map)['content'] as String,
+        messageText(message),
     ].join('\n');
 
 void main() {

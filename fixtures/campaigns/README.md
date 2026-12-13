@@ -92,6 +92,10 @@ The replies were written by hand as a good summarizer following the request's in
 
 `baseline.json` records each request under `story_summaries` (the turn it was sent after, the last turn it covers, how many turns it covers anew, its estimated request tokens and the saved summary's tokens), and each recall question gains `story_so_far_keywords`: the question's keywords found, as whole words, in that prompt's `Story so far` layer. Probes still match their needle exactly, which a summary's own words cannot do; the keywords show a paraphrase reaching the prompt.
 
+### Prompt caching (#532)
+
+The engine text that changes from turn to turn moved from the engine layer to a `[this turn]` layer at the end of the system message, after the safety layer, so the text before it is the same on every turn and a provider can cache it. In the baseline the engine layer fell from 1,794 to 1,393 tokens, `this turn` holds 401, and the system message and every prompt grew by 3 tokens (the new heading). The probes `drowned-chapel`, `keeper-tide` and `maren-lore` are still in message 0, now in the `this turn` layer, not `engine`. Nothing left the prompt or entered it. The bundle was not rewritten: only its export time would change.
+
 ### Rewriting the baseline
 
 When a change to the engine changes the prompt on purpose, rewrite the three generated files from `client/`:
