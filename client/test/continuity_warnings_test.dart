@@ -88,15 +88,43 @@ void main() {
       expect(result.rejected, isEmpty);
     });
 
-    test('a player at 0 hit points who acts is noted', () {
-      final turn = turnWith(const []);
+    test('a player the turn takes to 0 hit points is noted (#567)', () {
+      final turn = turnWith([change('player', 'damage', amount: 12)]);
 
-      final result = continuityWarnings(turn, player: ari(hp(0, 10)));
+      final result = continuityWarnings(turn,
+          player: ari(hp(5, 10)),
+          mechanics: mechanics(turn, player: hp(5, 10)));
 
       expect(result.warnings, [
-        const ContinuityWarning('Ari is at 0 hit points, but acted this turn.',
+        const ContinuityWarning(
+            'Ari is at 0 hit points and unconscious until healed.',
             source: WarningSource.engine),
       ]);
+    });
+
+    test('a player who stays at 0 hit points is not noted again (#567)', () {
+      final down = hp(0, 10, conditions: ['unconscious']);
+      final idle = turnWith(const []);
+      final hurt = turnWith([change('player', 'damage', amount: 3)]);
+
+      expect(continuityWarnings(idle, player: ari(down)).warnings, isEmpty);
+      expect(
+          continuityWarnings(hurt,
+                  player: ari(down), mechanics: mechanics(hurt, player: down))
+              .warnings,
+          isEmpty);
+    });
+
+    test('an NPC taken to 0 hit points is not noted', () {
+      final turn = turnWith([change('npc', 'damage', amount: 20)]);
+
+      final applied = mechanics(turn);
+
+      expect(applied.characters['npc']!.state.conditions, ['unconscious']);
+      expect(
+          continuityWarnings(turn, player: ari(hp(10, 10)), mechanics: applied)
+              .warnings,
+          isEmpty);
     });
 
     test('a player healed in the same turn is not noted', () {
@@ -280,12 +308,13 @@ void main() {
     });
 
     test('saves the warnings with the turn and does not block it', () async {
-      await state.saveMechanicalState(campaignId, userId, hp(0, 12));
+      await state.saveMechanicalState(campaignId, userId, hp(5, 12));
       final provider = direct([
         reply('You cannot find a rope.', [
           warning('Ari has no rope to climb with.'),
           warning(''),
           change('npc', 'condition_removed', condition: 'blinded'),
+          change('player', 'damage', amount: 9),
         ]),
       ]);
 
@@ -294,7 +323,7 @@ void main() {
       final turns = await provider.loadTurns(campaignId);
       expect(turns.single.narration, 'You cannot find a rope.');
       expect(turns.single.warnings, [
-        'Ari is at 0 hit points, but acted this turn.',
+        'Ari is at 0 hit points and unconscious until healed.',
         'The story said Edrin is no longer blinded, '
             'but Edrin was not blinded.',
         'Ari has no rope to climb with.',
@@ -306,9 +335,61 @@ void main() {
       expect(
           [for (final outcome in outcomes) (outcome as Map)['authoritative']],
           everyElement(isFalse));
-      // A warning is not a state update.
+      // A warning is not a state update: only the damage is.
       expect(database.tables['turns']!.values.single['applied_update_ids'],
-          isEmpty);
+          hasLength(1));
+    });
+
+    test('a fall to 0 warns once, and healing wakes the player (#567)',
+        () async {
+      await state.saveMechanicalState(campaignId, userId, hp(5, 12));
+      final provider = direct([
+        reply('The bolt strikes you down.',
+            [change('player', 'damage', amount: 9)]),
+        reply('You lie still.'),
+        reply('You lie still.', [change('player', 'damage', amount: 2)]),
+        reply('Edrin bandages you and you wake.', [
+          change('player', 'healing', amount: 4),
+          change('player', 'condition_removed', condition: 'Unconscious'),
+        ]),
+      ]);
+
+      final (fall, _) = await play(provider, 'charge');
+      await play(provider, 'get up', turnId: 't2');
+      await play(provider, 'get up', turnId: 't3');
+      final ari = (await state.mechanicalState(campaignId, userId))!;
+      expect(ari.hitPointsCurrent, 0);
+      expect(ari.conditions, ['unconscious']);
+      expect(await provider.loadStatus(campaignId),
+          contains('Ari: 0/12 hit points · unconscious'));
+      expect(
+          fall,
+          contains(
+              'Ari takes 9 damage and falls unconscious (0/12 hit points).'));
+      final turns = await provider.loadTurns(campaignId);
+      expect([
+        for (final turn in turns) turn.warnings
+      ], [
+        ['Ari is at 0 hit points and unconscious until healed.'],
+        isEmpty,
+        isEmpty,
+      ]);
+
+      final (woke, _) = await play(provider, 'wake', turnId: 't4');
+
+      expect(woke,
+          ['Ari recovers 4 hit points (4/12) and is no longer unconscious.']);
+      final healed = (await state.mechanicalState(campaignId, userId))!;
+      expect(healed.hitPointsCurrent, 4);
+      expect(healed.conditions, isEmpty);
+      // The model's own removal is not a contradiction.
+      expect((await provider.loadTurns(campaignId)).last.warnings, isEmpty);
+
+      // Undo of the healing brings the condition back with the hit points.
+      await database.restoreCampaignTo(campaignId, 3);
+      final restored = (await state.mechanicalState(campaignId, userId))!;
+      expect(restored.hitPointsCurrent, 0);
+      expect(restored.conditions, ['unconscious']);
     });
 
     test('keeps a check\'s outcomes beside the warnings', () async {

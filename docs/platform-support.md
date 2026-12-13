@@ -333,7 +333,9 @@ hit points and conditions and ask for a `mechanical_change` proposal for each ch
 makes: damage or healing by a whole number of hit points, or a condition added or removed, for
 `player` or `npc`. The engine checks each proposal and applies it with `MechanicalStateEngine`, which
 records it in the character's audit history with its source and reason. Hit points stay between 0
-and the maximum, and a character at 0 is told to the model as unconscious. Conditions are free text,
+and the maximum. Damage that takes a character from above 0 to 0 hit points adds the
+`unconscious` condition, and healing from 0 removes it, whoever added it (#567); the engine
+records both in the audit history with the source `engine`. Conditions are free text,
 matched without regard to case. At most 8 changes apply in a turn.
 
 - A character's state starts as the `mechanical` section of the card the campaign plays them
@@ -368,7 +370,8 @@ has established (`client/lib/engine/src/continuity_warnings.dart`). They never b
 turn is saved as it would be without them, and the play screen shows each one after the turn's
 narration. The engine notes three contradictions itself, from the state it keeps:
 
-- The player character is at 0 hit points and acted, and the turn did not heal them.
+- The turn took the player character to 0 hit points: they are unconscious until healed. This is
+  said once for each fall (#567), not on every turn they stay at 0.
 - The story removed a condition from a character who did not have it.
 - The story put a place more than one compass point away from where the map has it, and the
   player knows both places. The map is kept.
