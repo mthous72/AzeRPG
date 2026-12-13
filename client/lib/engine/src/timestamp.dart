@@ -189,3 +189,29 @@ String normalizeTimestamp(Object? value) {
   if (value is int) return _fromNumber(value, 0);
   return _fromDouble(value.toDouble());
 }
+
+// The engine's own form, as [normalizeTimestamp] returns it.
+final _engineForm =
+    RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?Z$');
+
+/// [text] with six fraction digits, so that two keys compare as their
+/// instants do (#528). Text that is not a timestamp is its own key.
+String _sortKey(String text) {
+  var form = text;
+  if (!_engineForm.hasMatch(form)) {
+    try {
+      form = normalizeTimestamp(text);
+    } on TimestampError {
+      return text;
+    }
+  }
+  return form.length == 20 ? '${form.substring(0, 19)}.000000Z' : form;
+}
+
+/// Compares two timestamps by the instant they name, as `compareTo` does:
+/// negative when [a] is earlier (#528).
+///
+/// The engine writes a whole second without a fraction, and `Z` sorts after
+/// `.`, so comparing the text would put `…10:00:00Z` after
+/// `…10:00:00.250000Z`. Text that is not a timestamp is compared as text.
+int compareTimestamps(String a, String b) => _sortKey(a).compareTo(_sortKey(b));

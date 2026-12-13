@@ -878,6 +878,19 @@ void main() {
             place(id(6), 'C', created: '2001-01-01T00:00:01Z'),
           ]),
           id(7));
+      // A whole second is before a fraction of it (#528).
+      expect(
+          latestChangedPlaceId([
+            place(id(7), 'A', time: '2001-01-01T00:00:00.250000Z'),
+            place(id(8), 'B', time: '2001-01-01T00:00:00Z'),
+          ]),
+          id(7));
+      expect(
+          latestChangedPlaceId([
+            place(id(7), 'A', created: '2001-01-01T00:00:00.250000Z'),
+            place(id(8), 'B'),
+          ]),
+          id(7));
     });
 
     group('in the turn context', () {

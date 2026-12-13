@@ -33,6 +33,7 @@ import 'models.dart';
 import 'names_in_play.dart';
 import 'py_text.dart';
 import 'schema.dart';
+import 'timestamp.dart';
 
 /// The proposal type that records a character's memory.
 const memoryProposal = 'memory';
@@ -857,7 +858,7 @@ List<CampaignFact> sentPinnedFacts(
           _describe(fact, names, _promptLength, news: false) != null)
         fact,
   ]..sort((a, b) {
-      final byTime = a.pinnedAt!.compareTo(b.pinnedAt!);
+      final byTime = compareTimestamps(a.pinnedAt!, b.pinnedAt!);
       return byTime != 0 ? byTime : a.id.compareTo(b.id);
     });
   return pinned.length <= maxPinnedFacts
@@ -922,7 +923,7 @@ List<CampaignFact> sentHiddenLore(
       if (fact.isLore && !fact.playerVisible && !sentPinned.contains(fact.id))
         fact,
   ]..sort((a, b) {
-      final byTime = b.changedAt.compareTo(a.changedAt);
+      final byTime = compareTimestamps(b.changedAt, a.changedAt);
       return byTime != 0 ? byTime : a.id.compareTo(b.id);
     });
   final sent = <CampaignFact>[];
@@ -995,7 +996,7 @@ String knownFactsText(
               case final line?)
             (fact, line),
     ]..sort((a, b) {
-        final byTime = a.$1.changedAt.compareTo(b.$1.changedAt);
+        final byTime = compareTimestamps(a.$1.changedAt, b.$1.changedAt);
         return byTime != 0 ? byTime : a.$1.id.compareTo(b.$1.id);
       });
     final keep = _ranked(

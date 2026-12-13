@@ -479,14 +479,27 @@ class LocalDatabase implements LocalDatabaseApi {
         if (payload['campaign_id'] is String)
           'campaign_id': payload['campaign_id'],
         'payload': jsonEncode(payload),
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': updatedAtNow(),
       };
 
   static Map<String, Object?> _setting(String key, Object value) => {
         'key': key,
         'value': jsonEncode(value),
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': updatedAtNow(),
       };
+
+  /// The `updated_at` of a row written now, always with six fraction
+  /// digits. SQL sorts the column as text (`ORDER BY updated_at`,
+  /// `MAX(updated_at)`), and `toIso8601String` leaves out the microseconds
+  /// when there are none, so `.250Z` would sort after `.250001Z` (#528).
+  /// Rows written before this keep their text; they differ from a later
+  /// row by far more than a millisecond.
+  @visibleForTesting
+  static String updatedAtNow([DateTime? now]) {
+    final text = (now ?? DateTime.now()).toUtc().toIso8601String();
+    // `2026-12-09T10:00:00.250Z`: milliseconds only.
+    return text.length == 24 ? '${text.substring(0, 23)}000Z' : text;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> list(String table) async {

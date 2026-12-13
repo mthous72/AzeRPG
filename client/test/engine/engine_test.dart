@@ -211,6 +211,26 @@ void main() {
       expect(() => normalizeTimestamp('9999-12-31T23:59:59-01:00'),
           throwsA(isA<TimestampError>()));
     });
+
+    test('compare by instant, so a whole second is before its fraction (#528)',
+        () {
+      const whole = '2026-12-09T10:00:00Z';
+      const fraction = '2026-12-09T10:00:00.250000Z';
+      expect(whole.compareTo(fraction), 1, reason: 'as text it is after');
+      expect(compareTimestamps(whole, fraction), lessThan(0));
+      expect(compareTimestamps(fraction, whole), greaterThan(0));
+      expect(compareTimestamps(whole, whole), 0);
+      expect(
+          compareTimestamps('2026-12-09T09:59:59.999999Z', whole), lessThan(0));
+      // Other forms are read as the instant they name.
+      expect(compareTimestamps('2026-12-09T11:00:00+01:00', whole), 0);
+      expect(compareTimestamps('2026-12-09T10:00:00.25Z', fraction), 0);
+      // Text that is not a timestamp is compared as text.
+      expect(compareTimestamps('soon', 'later'), greaterThan(0));
+      final sorted = [fraction, whole, '2026-12-09T10:00:00.000001Z']
+        ..sort(compareTimestamps);
+      expect(sorted, [whole, '2026-12-09T10:00:00.000001Z', fraction]);
+    });
   });
 
   group('prompt', () {
