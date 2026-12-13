@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../engine/engine.dart' show maxCampaignNpcs;
 import '../campaign_prompt_settings.dart';
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../custom_providers.dart';
@@ -359,6 +360,7 @@ class CampaignPorter {
   /// is saved if any write fails.
   Future<ImportResult> apply(ImportPlan plan,
       {Map<String, ImportChoice> choices = const {}}) async {
+    final localCampaigns = _byId(await _database.list('campaigns'));
     final localCharacters = _byId(await _database.list('characters'));
     final localTurns = _byId(await _database.list('turns'));
     final localSnapshots = _byId(await _database.list('snapshots'));
@@ -416,9 +418,37 @@ class CampaignPorter {
         ));
       }
 
+      // The campaign's own copies of its characters (#515) in the file,
+      // under the IDs its characters are imported with.
+      String importedId(Object? id) => characterIds['$id'] ?? '$id';
+      final importedCopies = <String, Map<String, dynamic>>{
+        if (source.campaign[characterCopiesKey] case final Map copies)
+          for (final MapEntry(:key, :value) in copies.entries)
+            if (value is Map)
+              importedId(key): {
+                ...Map<String, dynamic>.from(value),
+                'id': importedId(key)
+              }
+      };
       final merge = choice == ImportChoice.merge;
       final firstTurn = merge ? planned.localTurns : 0;
-      if (!merge) {
+      if (merge) {
+        // A merge that adds turns takes the file's cast and copies, the
+        // later story's (#553); every other field stays the device's, such
+        // as its title and model settings. One that adds none keeps the
+        // device's row as it is.
+        if (localCampaigns[campaignId] case final device?
+            when planned.newTurns > 0) {
+          final merged = _mergedCampaign(
+              device,
+              [
+                for (final id in additionalNpcIds(source.campaign))
+                  characterIds[id] ?? id,
+              ],
+              importedCopies);
+          rows.add((table: 'campaigns', id: campaignId, payload: merged));
+        }
+      } else {
         final campaign = {
           ...source.campaign,
           'id': campaignId,
@@ -431,17 +461,8 @@ class CampaignPorter {
               for (final id in others) characterIds[id] ?? id,
             ],
           if (copy) 'title': '${source.title} (imported)',
-          // The campaign's own copies of its characters (#515), under the
-          // IDs its characters are imported with.
-          if (source.campaign[characterCopiesKey] case final Map copies)
-            characterCopiesKey: {
-              for (final MapEntry(:key, :value) in copies.entries)
-                if (value is Map)
-                  characterIds[key] ?? key: {
-                    ...Map<String, dynamic>.from(value),
-                    'id': characterIds[key] ?? key
-                  }
-            },
+          if (source.campaign[characterCopiesKey] is Map)
+            characterCopiesKey: importedCopies,
         };
         rows.add((table: 'campaigns', id: campaignId, payload: campaign));
         if (choice == ImportChoice.replace) cleared.add(campaignId);
@@ -553,6 +574,35 @@ class CampaignPorter {
       settingsImported: settingsImported,
       customProvidersAdded: [for (final provider in added) provider.name],
     );
+  }
+
+  /// The device's campaign row [device] after a merge that adds turns
+  /// (#553). Its other NPCs are the file's [fileNpcs], then any only the
+  /// device lists, up to [maxCampaignNpcs]: over the limit, the file's come
+  /// first. An NPC removed on the other device stays, since a removal
+  /// cannot be told from one never added. Its copies are the file's
+  /// [fileCopies], and the device's for the characters the file has none
+  /// for. Every other field is the device's.
+  static Map<String, dynamic> _mergedCampaign(Map<String, dynamic> device,
+      List<String> fileNpcs, Map<String, Map<String, dynamic>> fileCopies) {
+    final main = {device['user_character_id'], device['primary_npc_id']};
+    final npcs = <String>[];
+    for (final id in [...fileNpcs, ...additionalNpcIds(device)]) {
+      if (npcs.length >= maxCampaignNpcs) break;
+      if (!main.contains(id) && !npcs.contains(id)) npcs.add(id);
+    }
+    final copies = {
+      if (device[characterCopiesKey] case final Map saved)
+        for (final MapEntry(:key, :value) in saved.entries)
+          if (value is Map) '$key': value,
+      ...fileCopies,
+    };
+    return {
+      ...device,
+      if (npcs.isNotEmpty || device.containsKey(additionalNpcIdsKey))
+        additionalNpcIdsKey: npcs,
+      if (copies.isNotEmpty) characterCopiesKey: copies,
+    };
   }
 
   /// The device's custom providers (#447).
