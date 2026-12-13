@@ -106,6 +106,11 @@ on.
 - A bare `flutter build ... --release` now plays in `direct` mode and needs an OpenRouter key to
   play; the offline test build needs `--dart-define=AZERPG_PROVIDER_MODE=offline` (or
   `tools/check.ps1 -Release -ProviderMode offline`) (#438).
+- Simple mode hides the always-visible character status row above the story (#431), but the
+  Characters panel (#514) shows the full sheet in both modes, hit points and conditions included
+  (#545). The row was clutter on every turn; the panel opens only when the player asks for their
+  sheet, and a sheet without hit points would look broken. A narrative campaign's sheet already
+  leaves out current hit points and conditions (#544).
 
 ## Follow-up work
 

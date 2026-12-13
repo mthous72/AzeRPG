@@ -43,6 +43,7 @@ class AnthropicClient extends InferenceClient {
     double temperature = defaultTemperature,
     int maxOutputTokens = defaultMaxOutputTokens,
     Duration? timeout,
+    LightReasoningRejections? lightReasoningRejections,
   }) =>
       AnthropicClient._(
         provider: provider,
@@ -53,6 +54,7 @@ class AnthropicClient extends InferenceClient {
         temperature: temperature,
         maxOutputTokens: maxOutputTokens,
         timeout: timeout,
+        lightReasoningRejections: lightReasoningRejections,
       );
 
   AnthropicClient._({
@@ -64,6 +66,7 @@ class AnthropicClient extends InferenceClient {
     required super.temperature,
     required super.maxOutputTokens,
     super.timeout,
+    super.lightReasoningRejections,
   })  : _readStoredKey = readKey,
         _http = httpClient,
         _ownsHttp = ownsHttpClient;
@@ -72,8 +75,8 @@ class AnthropicClient extends InferenceClient {
   final http.Client _http;
   final bool _ownsHttp;
 
-  late final ProviderRequests _requests =
-      ProviderRequests(provider, timeout: timeout);
+  late final ProviderRequests _requests = ProviderRequests(provider,
+      timeout: timeout, rejections: lightReasoningRejections);
 
   @override
   void close() {
