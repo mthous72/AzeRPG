@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart'
-    show cleanHouseRules, estimateTokens, maxHouseRulesLength;
+    show EngineRules, cleanHouseRules, estimateTokens, maxHouseRulesLength;
+import 'engine_rules_editor.dart';
 
 /// The House rules box (#670): the player's own rules for a campaign,
 /// which replace the play style's rules wherever they conflict. Shows
@@ -55,12 +56,21 @@ class HouseRulesField extends StatelessWidget {
       );
 }
 
-/// Changes a campaign's house rules during play. Pops the rules typed, or
-/// null when cancelled.
+/// What the House rules dialog saves: the house rules text, and the
+/// engine rules, null for a campaign that has none to change.
+typedef HouseRulesChoice = ({String text, EngineRules? engineRules});
+
+/// Changes a campaign's house rules during play, and with [engineRules],
+/// a D&D 5e campaign's engine rules too (#670). Pops a [HouseRulesChoice],
+/// or null when cancelled.
 class HouseRulesDialog extends StatefulWidget {
-  const HouseRulesDialog({required this.current, super.key});
+  const HouseRulesDialog({required this.current, this.engineRules, super.key});
 
   final String current;
+
+  /// The campaign's engine rules, or null to show none, as for a Story (no
+  /// dice) campaign.
+  final EngineRules? engineRules;
 
   @override
   State<HouseRulesDialog> createState() => _HouseRulesDialogState();
@@ -68,6 +78,7 @@ class HouseRulesDialog extends StatefulWidget {
 
 class _HouseRulesDialogState extends State<HouseRulesDialog> {
   late final _rules = TextEditingController(text: widget.current);
+  late EngineRules? _engineRules = widget.engineRules;
 
   @override
   void dispose() {
@@ -85,9 +96,16 @@ class _HouseRulesDialogState extends State<HouseRulesDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 HouseRulesField(controller: _rules),
+                if (_engineRules case final rules?) ...[
+                  const SizedBox(height: 12),
+                  EngineRulesEditor(
+                      rules: rules,
+                      onChanged: (rules) =>
+                          setState(() => _engineRules = rules)),
+                ],
                 const SizedBox(height: 12),
                 const Text('Applies from the next turn. Undo puts back the '
-                    'house rules a turn was played under.'),
+                    'rules a turn was played under.'),
               ]),
         ),
         actions: [
@@ -96,8 +114,10 @@ class _HouseRulesDialogState extends State<HouseRulesDialog> {
               child: const Text('Cancel')),
           TextButton(
               key: const Key('house-rules-save'),
-              onPressed: () =>
-                  Navigator.of(context).pop(cleanHouseRules(_rules.text)),
+              onPressed: () => Navigator.of(context).pop<HouseRulesChoice>((
+                    text: cleanHouseRules(_rules.text),
+                    engineRules: _engineRules,
+                  )),
               child: const Text('Save')),
         ],
       );

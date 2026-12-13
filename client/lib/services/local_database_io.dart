@@ -638,8 +638,8 @@ class LocalDatabase implements LocalDatabaseApi {
               : jsonDecode(kept.single['payload']! as String)
                   as Map<String, dynamic>,
           campaignId);
-      // The house rules put back (#670), read before the latest snapshot
-      // is removed.
+      // The house rules and engine rules put back (#670), read before the
+      // latest snapshot is removed.
       final campaign = await _restoredCampaign(txn, campaignId, state);
       for (final table in ['turns', 'snapshots']) {
         await txn.delete(table,
@@ -729,10 +729,11 @@ class LocalDatabase implements LocalDatabaseApi {
 
   /// The campaign row a restore to [state] writes back, or null when it
   /// stays as it is (see [SnapshotState.campaignAfterRestore], #670). Only
-  /// the latest snapshot's house rules are read, not its whole state.
+  /// the latest snapshot's house rules and engine rules are read, not its
+  /// whole state.
   static Future<Map<String, dynamic>?> _restoredCampaign(
       Transaction txn, String campaignId, SnapshotState state) async {
-    if (state.houseRules == null) return null;
+    if (state.houseRules == null && state.engineRules == null) return null;
     final rows = await txn.query('campaigns',
         columns: ['payload'],
         where: 'id = ?',
@@ -743,6 +744,7 @@ class LocalDatabase implements LocalDatabaseApi {
         columns: [
           "json_type(payload, '\$.state') AS state_type",
           "json_extract(payload, '\$.state.house_rules') AS house_rules",
+          "json_extract(payload, '\$.state.engine_rules') AS engine_rules",
         ],
         where: 'campaign_id = ?',
         whereArgs: [campaignId],
@@ -750,11 +752,16 @@ class LocalDatabase implements LocalDatabaseApi {
         limit: 1);
     return state.campaignAfterRestore(
         jsonDecode(rows.single['payload']! as String) as Map<String, dynamic>,
-        latestHouseRules: latest.isEmpty
+        latestState: latest.isEmpty || latest.single['state_type'] != 'object'
             ? null
-            : SnapshotState.houseRulesIn(latest.single['state_type'] == 'object'
-                ? {'house_rules': latest.single['house_rules']}
-                : null));
+            : {
+                'house_rules': latest.single['house_rules'],
+                // An object is extracted as its JSON text.
+                'engine_rules': switch (latest.single['engine_rules']) {
+                  final String text => jsonDecode(text),
+                  _ => null,
+                },
+              });
   }
 
   /// The campaign's [CampaignStartState], when it was saved before its

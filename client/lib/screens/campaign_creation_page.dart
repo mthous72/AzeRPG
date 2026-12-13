@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
-    show CampaignType, RelationshipBand, maxCampaignNpcs;
+    show CampaignType, EngineRules, RelationshipBand, maxCampaignNpcs;
 import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/campaign_title.dart';
 import '../services/campaigns/content_limits_service.dart';
@@ -25,6 +25,7 @@ import 'widgets/campaign_type_choice.dart';
 import 'widgets/cards_context_note.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
+import 'widgets/engine_rules_editor.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/relationship_start_choice.dart';
@@ -149,6 +150,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   String _campaignType = CampaignType.adventure;
   String _playStyle = PlayStyle.rules;
 
+  /// The D&D 5e campaign's engine rules (#670), with Advanced features on;
+  /// the 5e rules unless the player changed them. A Story (no dice)
+  /// campaign stores none.
+  EngineRules _engineRules = EngineRules.standard;
+
   /// Where a relationship campaign's relationship starts (#648), with
   /// Advanced features on: Strangers unless the player chose otherwise.
   String _relationshipStart = RelationshipBand.uncertain;
@@ -183,6 +189,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _npcs.isNotEmpty ||
       _campaignType != CampaignType.adventure ||
       _playStyle != PlayStyle.rules ||
+      !_engineRules.isStandard ||
       _relationshipStart != RelationshipBand.uncertain ||
       _feeling != null ||
       _limits != null ||
@@ -276,6 +283,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         openingGreeting: _npcGreeting(greeting),
         openingUserGreeting: _userGreeting(greeting),
         houseRules: _houseRules.text,
+        engineRules: _playStyle == PlayStyle.rules && !_engineRules.isStandard
+            ? _engineRules.toJson()
+            : null,
         relationshipStart: _campaignType == CampaignType.relationship
             ? _relationshipStart
             : RelationshipBand.uncertain,
@@ -603,6 +613,23 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             ),
           if (widget.playStyles)
             HouseRulesField(controller: _houseRules, enabled: !_saving),
+          // Story (no dice) rolls nothing, so has no engine rules (#670).
+          // Closed at first, like Content limits, so the page stays short.
+          if (widget.playStyles && _playStyle == PlayStyle.rules)
+            ExpansionTile(
+              key: const Key('engine-rules-section'),
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Engine rules'),
+              subtitle: Text(_engineRules.isStandard
+                  ? 'The 5e rules as written'
+                  : 'Changed'),
+              children: [
+                EngineRulesEditor(
+                    rules: _engineRules,
+                    enabled: !_saving,
+                    onChanged: (rules) => setState(() => _engineRules = rules)),
+              ],
+            ),
           if (widget.contentLimits)
             ExpansionTile(
               key: const Key('content-limits-section'),

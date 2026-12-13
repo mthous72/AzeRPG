@@ -8,6 +8,7 @@ import '../../engine/engine.dart'
     show
         CampaignType,
         ContentLimits,
+        EngineRules,
         PlayStyle,
         RelationshipBand,
         cleanHouseRules,
@@ -160,6 +161,7 @@ class LocalCampaignStore implements CampaignStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    Map<String, dynamic>? engineRules,
     String relationshipStart = RelationshipBand.uncertain,
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
@@ -200,6 +202,9 @@ class LocalCampaignStore implements CampaignStore {
         contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
       if (cleanHouseRules(houseRules) case final rules when rules.isNotEmpty)
         houseRulesKey: rules,
+      if (EngineRules.fromJson(engineRules) case final rules
+          when !rules.isStandard)
+        engineRulesKey: rules.toJson(),
       // One card's greeting opens the campaign: the player's card wins.
       if (openingUserGreeting != null && openingUserGreeting >= 0)
         openingUserGreetingKey: openingUserGreeting

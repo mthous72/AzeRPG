@@ -232,6 +232,14 @@ format version: a build from before house rules ignores them. A backup also carr
 house rules in the `default_house_rules` setting (a string), restored like the theme only where the
 device has none.
 
+A campaign's `engine_rules` (#670, part 2), when present, must be an object: the D&D 5e engine rules
+that differ from the defaults, such as `{"armor_stealth_disadvantage": false, "dc_adjustment": 2}`.
+A campaign on the default rules has no key. Within it, unknown keys and values of the wrong type are
+ignored and `dc_adjustment` is kept within -5 to +5. A snapshot's `state` may hold them in
+`engine_rules` likewise, left out for the defaults. A turn's `rule_check` outcome payload may list
+the engine rules that changed its check in `house_rules` (strings). All were added without a new
+format version: a build from before engine rules ignores them.
+
 A campaign's `prompt_settings.model_settings` may name a `provider` and per-task choices
 (`tasks.outline`, `tasks.characters`, each `{provider, model}`) since #446, and so may the default
 settings. They were added the same way: an export without `provider` is an OpenRouter campaign,

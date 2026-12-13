@@ -127,7 +127,9 @@ abstract interface class CampaignStore {
   /// content limits (see `ContentLimits`).
   ///
   /// [houseRules], when not empty, are stored as the campaign's house rules
-  /// (#670, see `houseRulesKey`).
+  /// (#670, see `houseRulesKey`). [engineRules], the JSON of the
+  /// campaign's D&D 5e engine rules (see `EngineRules`), are stored when
+  /// they differ from the standard ones.
   ///
   /// [openingGreeting], when given, is the index of the primary NPC card's
   /// greeting that opens the campaign (see `cardGreetings`).
@@ -158,6 +160,7 @@ abstract interface class CampaignStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
   });
 

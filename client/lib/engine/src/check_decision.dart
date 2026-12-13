@@ -11,6 +11,7 @@ import 'ability_generation.dart';
 import 'check_advantage.dart';
 import 'check_stats.dart';
 import 'context.dart';
+import 'engine_rules.dart';
 import 'house_rules.dart';
 import 'models.dart';
 import 'py_json.dart';
@@ -64,8 +65,24 @@ const checkDecisionInstructions =
     '"kind" is "ability", "skill" or "saving_throw".\n'
     '"ability" is "strength", "dexterity", "constitution", "intelligence", "wisdom" or "charisma".\n'
     '"difficulty" is "easy", "moderate", "hard" or "very_hard".\n'
-    'Add "advantage": "advantage" or "disadvantage" only when the situation clearly helps or hinders the action. The engine applies conditions and armor itself.\n'
+    '$situationalAdvantageInstruction\n'
     'The engine sets the target number from the difficulty and rolls the dice. Never state a roll or a result.';
+
+/// The line of [checkDecisionInstructions] that lets the model ask for
+/// advantage or disadvantage (#571).
+const situationalAdvantageInstruction =
+    'Add "advantage": "advantage" or "disadvantage" only when the situation clearly helps or hinders the action. The engine applies conditions and armor itself.';
+
+/// [checkDecisionInstructions] under the campaign's engine [rules] (#670):
+/// without [situationalAdvantageInstruction] when they give the situation
+/// no advantage, so the model is not asked for what is not used. Under
+/// the standard rules, exactly [checkDecisionInstructions].
+String checkDecisionInstructionsFor(
+        EngineRules rules) =>
+    rules.situationalAdvantage
+        ? checkDecisionInstructions
+        : checkDecisionInstructions.replaceFirst(
+            '$situationalAdvantageInstruction\n', '');
 
 /// A check the model asked for.
 class CheckDecision {
@@ -111,11 +128,15 @@ class CheckDecision {
 /// follow the instructions in the system message, so a rule such as "no
 /// rolls in social scenes" is kept when deciding. Empty, the system
 /// message is as before.
+///
+/// [rules], the campaign's engine rules (#670), choose the instructions
+/// (see [checkDecisionInstructionsFor]).
 List<ChatMessage> checkDecisionMessages({
   required String playerInput,
   String sceneContext = '',
   String lastNarration = '',
   String houseRules = '',
+  EngineRules rules = EngineRules.standard,
 }) {
   final before = lastNarration.length > _sceneSoFarLimit
       ? cutTextStart(lastNarration, _sceneSoFarLimit)
@@ -125,8 +146,8 @@ List<ChatMessage> checkDecisionMessages({
     if (pyStrip(before).isNotEmpty) 'What just happened:\n$before',
   ].join('\n\n');
   return [
-    ChatMessage(
-        'system', withHouseRules(checkDecisionInstructions, houseRules)),
+    ChatMessage('system',
+        withHouseRules(checkDecisionInstructionsFor(rules), houseRules)),
     if (context.isNotEmpty) ChatMessage('user', context),
     ChatMessage('user', 'Player action: $playerInput'),
   ];
@@ -225,11 +246,16 @@ CheckDecisionReply parseCheckDecision(String raw) {
 /// penalties it gives, such as exhaustion's, are added to the other
 /// modifier (#571).
 ///
+/// The campaign's engine [rules] (#670) may turn those sources off, and
+/// add [EngineRules.dcAdjustment] to the target number, which stays at
+/// least 1.
+///
 /// With [seed] the roll is always the same, so a turn that is tried again
 /// does not roll again.
 NarrativeCheckRequest checkRequest(
   CheckDecision decision, {
   CheckStats stats = CheckStats.none,
+  EngineRules rules = EngineRules.standard,
   int? seed,
   EngineEnv env = const EngineEnv(),
 }) {
@@ -249,7 +275,7 @@ NarrativeCheckRequest checkRequest(
       proficient = stats.savingThrowProficiencies.contains(ability);
       total = stats.save(ability);
   }
-  final effects = checkAdvantageOf(decision, stats: stats);
+  final effects = checkAdvantageOf(decision, stats: stats, rules: rules);
   final proficiencyBonus = stats.proficiencyBonus;
   final addsProficiency = proficient && proficiencyBonus != null;
   final score = stats.score(ability);
@@ -265,7 +291,7 @@ NarrativeCheckRequest checkRequest(
     'ability': ability,
     'skill_or_save': decision.skill,
     'ability_score': score,
-    'dc': checkDifficulties[decision.difficulty],
+    'dc': checkDc(decision.difficulty, rules),
     'seed': seed,
     if (addsProficiency) ...{
       'proficient': true,
@@ -276,18 +302,29 @@ NarrativeCheckRequest checkRequest(
   }, env);
 }
 
+/// The target number of a check of [difficulty], a key of
+/// [checkDifficulties], under the campaign's engine [rules] (#670): with
+/// their [EngineRules.dcAdjustment] added, and at least 1.
+int checkDc(String difficulty, [EngineRules rules = EngineRules.standard]) {
+  final dc = checkDifficulties[difficulty]!;
+  return rules.dcAdjustment == 0 ? dc : (dc + rules.dcAdjustment).clamp(1, 100);
+}
+
 /// The advantage and disadvantage of [decision]'s check for a character
 /// with [stats] (see `checkAdvantage`, #571): from the character's
-/// conditions and worn armor, and the model's own call.
+/// conditions and worn armor, and the model's own call, under the
+/// campaign's engine [rules] (#670).
 CheckAdvantage checkAdvantageOf(
   CheckDecision decision, {
   CheckStats stats = CheckStats.none,
+  EngineRules rules = EngineRules.standard,
 }) =>
     checkAdvantage(
       kind: decision.kind,
       skill: decision.skill,
       requested: decision.advantage,
       stats: stats,
+      rules: rules,
     );
 
 /// A seed for the check of turn [turnId]: the same for the same turn, so
@@ -310,7 +347,9 @@ String _capital(String text) =>
 /// advantage or disadvantage ([advantage], #571), the dice, each modifier
 /// that counted, the total against the target, and the outcome. Each of
 /// [advantage]'s penalties is shown on its own, with its reason, and the
-/// rest of the other modifier as `other`.
+/// rest of the other modifier as `other`. The campaign's engine rules that
+/// changed the check (#670) follow the outcome, such as `House rule: no
+/// armor disadvantage.`
 String describeCheck(RuleCheckResult result,
     {CheckAdvantage advantage = CheckAdvantage.none}) {
   final roll = result.breakdown;
@@ -335,8 +374,12 @@ String describeCheck(RuleCheckResult result,
     for (final penalty in advantage.penalties)
       '${penalty.reason}: ${_signed(penalty.amount)}',
   ].join(', ');
-  return '$what: $parts = ${roll.total} against ${roll.dc}. '
+  final outcome = '$what: $parts = ${roll.total} against ${roll.dc}. '
       '${roll.success ? 'Success' : 'Failure'}.';
+  return switch (advantage.houseRulesDescription) {
+    final rules? => '$outcome $rules',
+    null => outcome,
+  };
 }
 
 /// What a turn's prompt tells the model about [result], rolled with

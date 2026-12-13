@@ -639,22 +639,30 @@ class _ConversationPageState extends State<ConversationPage> {
     }
   }
 
-  /// Lets the player change the campaign's house rules (#670). They apply
-  /// from the next turn, so nothing is reloaded.
+  /// Lets the player change the campaign's house rules (#670), and a D&D
+  /// 5e campaign's engine rules. They apply from the next turn, so nothing
+  /// is reloaded.
   Future<void> _changeHouseRules(HouseRulesService service) async {
-    final String current;
+    final CampaignHouseRules current;
     try {
-      current = await service.load(widget.campaignId);
+      current = await service.loadAll(widget.campaignId);
     } catch (_) {
       return;
     }
     if (!mounted) return;
-    final chosen = await showDialog<String>(
+    final chosen = await showDialog<HouseRulesChoice>(
         context: context,
-        builder: (context) => HouseRulesDialog(current: current));
-    if (chosen == null || chosen == current || !mounted) return;
+        builder: (context) => HouseRulesDialog(
+            current: current.text, engineRules: current.engineRules));
+    if (chosen == null || !mounted) return;
     try {
-      await service.set(widget.campaignId, chosen);
+      if (chosen.text != current.text) {
+        await service.set(widget.campaignId, chosen.text);
+      }
+      if (chosen.engineRules case final rules?
+          when rules != current.engineRules) {
+        await service.setEngineRules(widget.campaignId, rules);
+      }
     } on HouseRulesException catch (error) {
       if (mounted) context.showMessage(error.message);
     }

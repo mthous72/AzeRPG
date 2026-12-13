@@ -1,0 +1,137 @@
+/// A campaign's engine rules (#670, part 2): the D&D 5e rules the engine
+/// computes itself for a check, which house rules text cannot change, each
+/// with a setting whose default is the SRD 5.2.1 rule.
+///
+/// - [EngineRules.conditionDisadvantage]: poisoned and frightened give
+///   disadvantage on ability checks (#571).
+/// - [EngineRules.armorStealthDisadvantage]: worn armor whose rules say so
+///   gives disadvantage on Dexterity (Stealth) checks (#571).
+/// - [EngineRules.exhaustionPenalty]: exhaustion takes 2 per level from
+///   every d20 test (#571).
+/// - [EngineRules.situationalAdvantage]: the model may say the situation
+///   gives a check advantage or disadvantage (#571).
+/// - [EngineRules.dcAdjustment]: added to every check's target number, from
+///   [minDcAdjustment] to [maxDcAdjustment].
+///
+/// The default, [EngineRules.standard], plays exactly as before engine
+/// rules: a campaign stores them only when they differ from it. A check
+/// made under a changed rule says so (see `CheckAdvantage.houseRules`).
+///
+/// The backend has no engine rules (ADR-009), so this has no parity
+/// fixtures.
+library;
+
+/// The lowest [EngineRules.dcAdjustment].
+const minDcAdjustment = -5;
+
+/// The highest [EngineRules.dcAdjustment].
+const maxDcAdjustment = 5;
+
+/// A campaign's engine rules. See the library comment.
+class EngineRules {
+  const EngineRules({
+    this.conditionDisadvantage = true,
+    this.armorStealthDisadvantage = true,
+    this.exhaustionPenalty = true,
+    this.situationalAdvantage = true,
+    this.dcAdjustment = 0,
+  });
+
+  /// The rules as written: every rule on, and no change to the target.
+  static const standard = EngineRules();
+
+  /// The rules [json] holds, as [toJson] writes them. A key that is
+  /// missing, unknown or of the wrong type keeps the default, and a
+  /// [dcAdjustment] out of range is brought into it; anything that is not
+  /// a map is [standard]. So any stored value reads.
+  factory EngineRules.fromJson(Object? json) {
+    if (json is! Map) return standard;
+    bool flag(String key) => switch (json[key]) {
+          final bool value => value,
+          _ => true,
+        };
+    final dc = json[_dcAdjustment];
+    return EngineRules(
+      conditionDisadvantage: flag(_conditions),
+      armorStealthDisadvantage: flag(_armor),
+      exhaustionPenalty: flag(_exhaustion),
+      situationalAdvantage: flag(_situation),
+      dcAdjustment: dc is num && dc.isFinite
+          ? dc.round().clamp(minDcAdjustment, maxDcAdjustment)
+          : 0,
+    );
+  }
+
+  static const _conditions = 'condition_disadvantage';
+  static const _armor = 'armor_stealth_disadvantage';
+  static const _exhaustion = 'exhaustion_penalty';
+  static const _situation = 'situational_advantage';
+  static const _dcAdjustment = 'dc_adjustment';
+
+  /// Whether poisoned and frightened give disadvantage on ability checks.
+  final bool conditionDisadvantage;
+
+  /// Whether armor with stealth disadvantage gives it on Dexterity
+  /// (Stealth) checks.
+  final bool armorStealthDisadvantage;
+
+  /// Whether exhaustion takes 2 per level from every check.
+  final bool exhaustionPenalty;
+
+  /// Whether the model may give a check advantage or disadvantage for the
+  /// situation.
+  final bool situationalAdvantage;
+
+  /// What is added to every check's target number: negative is easier.
+  final int dcAdjustment;
+
+  /// Whether these are the rules as written.
+  bool get isStandard => this == standard;
+
+  /// The rules that differ from [standard], by key; empty for [standard].
+  Map<String, dynamic> toJson() => {
+        if (!conditionDisadvantage) _conditions: false,
+        if (!armorStealthDisadvantage) _armor: false,
+        if (!exhaustionPenalty) _exhaustion: false,
+        if (!situationalAdvantage) _situation: false,
+        if (dcAdjustment != 0) _dcAdjustment: dcAdjustment,
+      };
+
+  EngineRules copyWith({
+    bool? conditionDisadvantage,
+    bool? armorStealthDisadvantage,
+    bool? exhaustionPenalty,
+    bool? situationalAdvantage,
+    int? dcAdjustment,
+  }) =>
+      EngineRules(
+        conditionDisadvantage:
+            conditionDisadvantage ?? this.conditionDisadvantage,
+        armorStealthDisadvantage:
+            armorStealthDisadvantage ?? this.armorStealthDisadvantage,
+        exhaustionPenalty: exhaustionPenalty ?? this.exhaustionPenalty,
+        situationalAdvantage: situationalAdvantage ?? this.situationalAdvantage,
+        dcAdjustment: (dcAdjustment ?? this.dcAdjustment)
+            .clamp(minDcAdjustment, maxDcAdjustment),
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is EngineRules &&
+      other.conditionDisadvantage == conditionDisadvantage &&
+      other.armorStealthDisadvantage == armorStealthDisadvantage &&
+      other.exhaustionPenalty == exhaustionPenalty &&
+      other.situationalAdvantage == situationalAdvantage &&
+      other.dcAdjustment == dcAdjustment;
+
+  @override
+  int get hashCode => Object.hash(
+      conditionDisadvantage,
+      armorStealthDisadvantage,
+      exhaustionPenalty,
+      situationalAdvantage,
+      dcAdjustment);
+
+  @override
+  String toString() => 'EngineRules(${toJson()})';
+}

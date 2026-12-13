@@ -2,11 +2,17 @@ import '../engine/engine.dart'
     show
         EngineValueError,
         Location,
+        EngineRules,
         LocationSource,
         cleanHouseRules,
         withoutMissingReferences;
 import 'diagnostic_logger.dart';
-import 'engine_campaign.dart' show campaignHouseRules, campaignWithHouseRules;
+import 'engine_campaign.dart'
+    show
+        campaignEngineRules,
+        campaignHouseRules,
+        campaignWithEngineRules,
+        campaignWithHouseRules;
 
 /// What every local database offers: the app's database, and the
 /// in-memory one the tests use.
@@ -316,9 +322,9 @@ abstract final class CampaignFactRows {
 /// outline in play does change, as turns finish its beats, and a newer
 /// draft does not stop that: so it is kept as well.
 ///
-/// The campaign's house rules (#670) are kept too, so Undo and a restore
-/// put back the house rules the removed turns were played under (see
-/// [campaignAfterRestore]).
+/// The campaign's house rules and engine rules (#670) are kept too, so
+/// Undo and a restore put back the rules the removed turns were played
+/// under (see [campaignAfterRestore]).
 class SnapshotState {
   const SnapshotState({
     this.outline,
@@ -328,6 +334,7 @@ class SnapshotState {
     this.campaignFacts = const [],
     this.locations = const [],
     this.houseRules,
+    this.engineRules,
   });
 
   /// The state in [snapshot]'s `state`. A snapshot with none, as every
@@ -355,6 +362,7 @@ class SnapshotState {
       campaignFacts: rows(state['campaign_facts']),
       locations: rows(state['locations']),
       houseRules: houseRulesIn(state),
+      engineRules: engineRulesIn(state),
     );
   }
 
@@ -363,6 +371,12 @@ class SnapshotState {
   /// [state] is not a snapshot's state, which says nothing about them.
   static String? houseRulesIn(Object? state) =>
       state is Map ? cleanHouseRules(state['house_rules']) : null;
+
+  /// The engine rules kept in a snapshot's [state]: the standard ones in
+  /// one taken before engine rules (#670) or when the campaign played by
+  /// them, and null when [state] is not a snapshot's state.
+  static EngineRules? engineRulesIn(Object? state) =>
+      state is Map ? EngineRules.fromJson(state['engine_rules']) : null;
 
   /// The state of [snapshot] that a restore of campaign [campaignId] puts
   /// back (#556): [SnapshotState.of] without any row of another campaign,
@@ -397,6 +411,7 @@ class SnapshotState {
       campaignFacts: rows(EngineTables.campaignFacts, state.campaignFacts),
       locations: rows(EngineTables.locations, state.locations),
       houseRules: state.houseRules,
+      engineRules: state.engineRules,
     );
     for (final MapEntry(key: table, value: count) in skipped.entries) {
       logger.event(snapshotRowsSkippedEvent, {'table': table, 'count': count},
@@ -439,11 +454,16 @@ class SnapshotState {
   /// the snapshot holds no state.
   final String? houseRules;
 
+  /// The campaign's engine rules (#670); null when the snapshot holds no
+  /// state.
+  final EngineRules? engineRules;
+
   /// The version of [outline], or 0 when there is none.
   int get outlineVersion => outline?['version'] as int? ?? 0;
 
-  /// The value of a snapshot's `state`. Empty house rules are left out, so
-  /// a campaign with none keeps snapshots as before #670.
+  /// The value of a snapshot's `state`. Empty house rules and the standard
+  /// engine rules are left out, so a campaign with neither keeps snapshots
+  /// as before #670.
   Map<String, dynamic> toJson() => {
         'outline': outline,
         'approved_outline': approvedOutline,
@@ -453,25 +473,43 @@ class SnapshotState {
         'locations': locations,
         if (houseRules case final rules? when rules.isNotEmpty)
           'house_rules': rules,
+        if (engineRules case final rules? when !rules.isStandard)
+          'engine_rules': rules.toJson(),
       };
 
   /// The [campaign] row a restore to this state writes back, or null when
-  /// it stays as it is (#670): with the house rules this state kept.
+  /// it stays as it is (#670): with the house rules and engine rules this
+  /// state kept.
   ///
-  /// [latestHouseRules] are those of the campaign's latest snapshot, the
-  /// one taken with its last turn, before the restore removes it. When the
-  /// campaign's house rules differ from them, the player changed them after
-  /// the last turn, and the change has not been played yet: it is kept, so
-  /// Regenerate plays the turn again under it. A state with no house rules
-  /// recorded (null) changes nothing.
+  /// [latestState] is the `state` of the campaign's latest snapshot, the
+  /// one taken with its last turn, before the restore removes it, or a map
+  /// of just its `house_rules` and `engine_rules`; null when there is none.
+  /// When the campaign's house rules differ from those it kept, the player
+  /// changed them after the last turn, and the change has not been played
+  /// yet: it is kept, so Regenerate plays the turn again under it. The
+  /// engine rules are put back the same way, each on its own. A state with
+  /// no rules recorded (null) changes nothing.
   Map<String, dynamic>? campaignAfterRestore(Map<String, dynamic>? campaign,
-      {required String? latestHouseRules}) {
-    final restored = houseRules;
-    if (campaign == null || restored == null) return null;
-    final current = campaignHouseRules(campaign);
-    if (latestHouseRules != null && current != latestHouseRules) return null;
-    if (current == restored) return null;
-    return campaignWithHouseRules(campaign, restored);
+      {required Object? latestState}) {
+    if (campaign == null) return null;
+    var row = campaign;
+    final restoredText = houseRules;
+    final latestText = houseRulesIn(latestState);
+    final currentText = campaignHouseRules(campaign);
+    if (restoredText != null &&
+        (latestText == null || currentText == latestText) &&
+        currentText != restoredText) {
+      row = campaignWithHouseRules(row, restoredText);
+    }
+    final restoredEngine = engineRules;
+    final latestEngine = engineRulesIn(latestState);
+    final currentEngine = campaignEngineRules(campaign);
+    if (restoredEngine != null &&
+        (latestEngine == null || currentEngine == latestEngine) &&
+        currentEngine != restoredEngine) {
+      row = campaignWithEngineRules(row, restoredEngine);
+    }
+    return identical(row, campaign) ? null : row;
   }
 }
 

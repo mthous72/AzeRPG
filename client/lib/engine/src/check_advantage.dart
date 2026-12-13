@@ -30,11 +30,16 @@
 /// disadvantage cancel to a normal roll; several of one kind still give one.
 /// A penalty counts whatever the roll.
 ///
+/// A campaign's engine rules (#670, see [EngineRules]) may turn each
+/// source off, and change the target number. A check they changed says
+/// so (see [CheckAdvantage.houseRules]).
+///
 /// The backend has no counterpart (ADR-009), so this has no parity
 /// fixtures.
 library;
 
 import 'check_stats.dart';
+import 'engine_rules.dart';
 import 'models.dart';
 import 'py_text.dart';
 
@@ -89,10 +94,14 @@ class AdvantageSource {
   final String reason;
 }
 
-/// The advantage and disadvantage of one check, with their sources, and
-/// the penalties the character's state adds to it.
+/// The advantage and disadvantage of one check, with their sources, the
+/// penalties the character's state adds to it, and the campaign's engine
+/// rules that changed it (#670).
 class CheckAdvantage {
-  const CheckAdvantage([this.sources = const [], this.penalties = const []]);
+  const CheckAdvantage(
+      [this.sources = const [],
+      this.penalties = const [],
+      this.houseRules = const []]);
 
   /// Nothing gives the check advantage or disadvantage.
   static const none = CheckAdvantage();
@@ -103,6 +112,7 @@ class CheckAdvantage {
     if (payload is! Map) return none;
     final sources = payload['advantage_sources'];
     final penalties = payload['penalties'];
+    final rules = payload['house_rules'];
     return CheckAdvantage([
       if (sources is List)
         for (final source in sources)
@@ -124,16 +134,33 @@ class CheckAdvantage {
               (penalty['amount'] as int).abs() <= 100)
             CheckPenalty(
                 pyStrip(penalty['reason'] as String), penalty['amount'] as int),
+    ], [
+      if (rules is List)
+        for (final rule in rules.take(_maxHouseRules))
+          if (rule is String &&
+              pyStrip(rule).isNotEmpty &&
+              pyStrip(rule).length <= _maxHouseRuleLength)
+            pyStrip(rule),
     ]);
   }
+
+  static const _maxHouseRules = 10;
+  static const _maxHouseRuleLength = 100;
 
   final List<AdvantageSource> sources;
 
   /// What the character's state adds to the check, each on its own.
   final List<CheckPenalty> penalties;
 
-  /// Whether nothing gives the check advantage, disadvantage or a penalty.
-  bool get isEmpty => sources.isEmpty && penalties.isEmpty;
+  /// Each of the campaign's engine rules (#670) that changed this check
+  /// from the rules as written, as the player is shown it, such as `no
+  /// armor disadvantage` or `DC +2`. Empty when none did.
+  final List<String> houseRules;
+
+  /// Whether nothing gives the check advantage, disadvantage or a penalty,
+  /// and no engine rule changed it.
+  bool get isEmpty =>
+      sources.isEmpty && penalties.isEmpty && houseRules.isEmpty;
 
   /// What [penalties] add up to.
   int get penaltyTotal =>
@@ -172,6 +199,15 @@ class CheckAdvantage {
             for (final penalty in penalties)
               {'reason': penalty.reason, 'amount': penalty.amount},
           ],
+        if (houseRules.isNotEmpty) 'house_rules': houseRules,
+      };
+
+  /// The engine rules that changed the check, for the player, such as
+  /// `House rule: no armor disadvantage.`; null when none did.
+  String? get houseRulesDescription => switch (houseRules) {
+        [] => null,
+        [final rule] => 'House rule: $rule.',
+        _ => 'House rules: ${houseRules.join('; ')}.',
       };
 
   /// How the check was rolled, for the player, such as `with disadvantage
@@ -193,15 +229,24 @@ class CheckAdvantage {
 /// [CheckKind.values]), naming [skill] for a skill check, for a character
 /// with [stats], when the model asked for [requested] (one of
 /// [AdvantageState.values]). See the library comment for the rules.
+///
+/// [rules] are the campaign's engine rules (#670): a source they turn off
+/// gives nothing, and the check names each rule that changed it, in
+/// [CheckAdvantage.houseRules]. A rule that changed nothing this time,
+/// such as no armor disadvantage for a check that is not Stealth, is not
+/// named. A change to the target number always is.
 CheckAdvantage checkAdvantage({
   required String kind,
   String? skill,
   String requested = AdvantageState.normal,
   CheckStats stats = CheckStats.none,
+  EngineRules rules = EngineRules.standard,
 }) {
   final save = kind == CheckKind.savingThrow;
   final sources = <AdvantageSource>[];
+  final changed = <String>[];
   var exhaustion = 0;
+  var conditionsIgnored = false;
   void disadvantage(String reason) {
     if (sources.any((source) => source.reason == reason)) return;
     sources.add(AdvantageSource(AdvantageState.disadvantage, reason));
@@ -211,7 +256,12 @@ CheckAdvantage checkAdvantage({
     final named = pyStrip(condition);
     final key = named.toLowerCase();
     if (_poisoned.hasMatch(key) || _frightened.hasMatch(key)) {
-      if (!save) disadvantage(named);
+      if (save) continue;
+      if (rules.conditionDisadvantage) {
+        disadvantage(named);
+      } else {
+        conditionsIgnored = true;
+      }
     } else if (_exhaustion.hasMatch(key)) {
       final number = _number.firstMatch(key)?.group(0);
       final level = number == null
@@ -222,21 +272,57 @@ CheckAdvantage checkAdvantage({
       if (level > exhaustion) exhaustion = level;
     }
   }
+  if (conditionsIgnored) changed.add(noConditionDisadvantageRule);
   final armor = stats.stealthArmor;
   if (kind == CheckKind.skill &&
       skill != null &&
       skillKey(skill) == 'stealth' &&
       armor != null) {
-    disadvantage(armor);
+    if (rules.armorStealthDisadvantage) {
+      disadvantage(armor);
+    } else {
+      changed.add(noArmorDisadvantageRule);
+    }
+  }
+  if (exhaustion > maxExhaustionLevel) exhaustion = maxExhaustionLevel;
+  if (exhaustion > 0 && !rules.exhaustionPenalty) {
+    changed.add(noExhaustionPenaltyRule);
+    exhaustion = 0;
   }
   if (requested == AdvantageState.advantage ||
       requested == AdvantageState.disadvantage) {
-    sources.add(AdvantageSource(requested, situationAdvantageSource));
+    if (rules.situationalAdvantage) {
+      sources.add(AdvantageSource(requested, situationAdvantageSource));
+    } else {
+      changed.add('no $requested from the situation');
+    }
   }
-  if (exhaustion > maxExhaustionLevel) exhaustion = maxExhaustionLevel;
-  return CheckAdvantage(List.unmodifiable(sources), [
-    if (exhaustion > 0)
-      CheckPenalty(
-          'exhaustion $exhaustion', -exhaustionPenaltyPerLevel * exhaustion),
-  ]);
+  if (rules.dcAdjustment != 0) {
+    changed.add(dcAdjustmentRule(rules.dcAdjustment));
+  }
+  return CheckAdvantage(
+      List.unmodifiable(sources),
+      [
+        if (exhaustion > 0)
+          CheckPenalty('exhaustion $exhaustion',
+              -exhaustionPenaltyPerLevel * exhaustion),
+      ],
+      List.unmodifiable(changed));
 }
+
+/// How a check names the engine rule that took away its disadvantage from
+/// conditions (#670).
+const noConditionDisadvantageRule = 'no disadvantage from conditions';
+
+/// How a check names the engine rule that took away its armor's
+/// disadvantage (#670).
+const noArmorDisadvantageRule = 'no armor disadvantage';
+
+/// How a check names the engine rule that took away its exhaustion
+/// penalty (#670).
+const noExhaustionPenaltyRule = 'no exhaustion penalty';
+
+/// How a check names the engine rule that changed its target number by
+/// [adjustment] (#670), such as `DC +2`.
+String dcAdjustmentRule(int adjustment) =>
+    'DC ${adjustment < 0 ? '$adjustment' : '+$adjustment'}';

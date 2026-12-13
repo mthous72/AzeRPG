@@ -13,6 +13,7 @@ import '../engine_campaign.dart'
         additionalNpcIdsKey,
         campaignTypeKey,
         contentLimitsKey,
+        engineRulesKey,
         houseRulesKey,
         playStyleKey;
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
@@ -690,6 +691,11 @@ class BundledCampaign {
     // A campaign with no house rules (#670) plays its style as written.
     if (campaign[houseRulesKey] case final rules? when rules is! String) {
       problem('its house rules are not readable.');
+    }
+    // A campaign with no engine rules (#670) plays by the standard ones.
+    // Within them, an unknown key or value is ignored when they are read.
+    if (campaign[engineRulesKey] case final rules? when rules is! Map) {
+      problem('its engine rules are not readable.');
     }
     // Each of the campaign's other NPCs is one of its characters, an NPC,
     // and neither of the two above.

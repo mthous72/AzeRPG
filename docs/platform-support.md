@@ -335,6 +335,8 @@ shown on its own (`exhaustion 2: -4`). The check decision may also add `"advanta
 "advantage"` or `"disadvantage"` for the situation; any other value is ignored. Any advantage and
 any disadvantage cancel. The roll shown to the player says why (`Dexterity (Stealth) check with
 disadvantage (Chain Mail): ...`), and the turn's `rule_check` outcome keeps the sources and penalties.
+A D&D 5e campaign's engine rules (#670, see House rules below) can turn each of these off and move
+every target number.
 
 Each direct turn also keeps the two characters' hit points and conditions
 (`client/lib/engine/src/turn_mechanics.dart`). The engine instructions give both characters' current
@@ -552,6 +554,42 @@ row's `house_rules`, at most 2,000 characters. They work with every play style: 
 
 They are not the campaign's **Instructions** (`custom_instructions`), which stay general guidance in
 the campaign layer.
+
+#### Engine rules (D&D 5e)
+
+Text cannot change what the engine computes itself, so a D&D 5e campaign also has **Engine rules**
+(#670, `client/lib/engine/src/engine_rules.dart`), each defaulting to the 5e rule. They are the rules
+the engine applies to a check today (#565, #571):
+
+| Rule | Default | Off or changed |
+|---|---|---|
+| Conditions give disadvantage | on: poisoned or frightened gives disadvantage on ability checks | no disadvantage from conditions |
+| Armor hinders Stealth | on: armor with stealth disadvantage gives it on Dexterity (Stealth) | no armor disadvantage |
+| Exhaustion penalty | on: -2 per level on every check and saving throw | no exhaustion penalty |
+| Advantage from the situation | on: the check decision may ask for advantage or disadvantage | the request leaves that line out, and any call is ignored |
+| Check difficulty | as written: easy 10, moderate 15, hard 20, very hard 25 | -5 to +5 added to every target number |
+
+- **Stored** in the campaign row's `engine_rules`, holding only the rules that differ from the
+  default (`{"armor_stealth_disadvantage": false}`); a campaign on the 5e rules has no key. Unknown
+  keys and values of the wrong type are ignored and the difficulty is kept within -5 to +5, so any
+  stored value reads.
+- **Shown**: a check made under a changed rule says so after its outcome, naming only the rules that
+  changed that check: `Dexterity (Stealth) check: d20 9, ability +2 = 11 against 17. Failure. House
+  rules: no armor disadvantage; DC +2.` The narrator's `[rules result]` carries the same line, and
+  the turn's `rule_check` outcome keeps them in `house_rules`, so a loaded turn shows them again.
+- **Where**: under the House rules box on the new campaign page (Advanced features on) and in the
+  play screen's **House rules** dialog, for the D&D 5e play style only: Story (no dice) rolls
+  nothing. A change applies from the next turn.
+- **Carried**: exports, imports and backups carry them; restore points keep them with the house
+  rules text, so Undo and a restore put them back, each on its own, and a change not yet played is
+  kept.
+- **Default** engine rules change nothing: the check-decision request, the check and its line are
+  exactly as before.
+
+Not settings yet: the 0 hit point rule (#567; death saves, #568, will bring the 0 hit point
+options), the target numbers per difficulty (the difficulty change covers them), and rules the
+engine does not compute, such as natural 20s and 1s, which are no part of a check in 5e. Later 5e
+features add their own options here, such as rests (#569) and levelling (#572).
 
 ### Outlines on the device
 

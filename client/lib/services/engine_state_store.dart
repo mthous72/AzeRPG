@@ -1,5 +1,5 @@
 import '../engine/engine.dart';
-import 'engine_campaign.dart' show campaignHouseRules;
+import 'engine_campaign.dart' show campaignEngineRules, campaignHouseRules;
 import 'local_database.dart';
 
 /// A campaign's saved story summary (#475): the summary of its turns up to
@@ -341,6 +341,7 @@ class EngineStateStore {
       return [for (final id in byId.keys.toList()..sort()) byId[id]!];
     }
 
+    final campaign = await _database.get('campaigns', campaignId);
     final outlines = await rows(EngineTables.outlines);
     outlines
         .sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
@@ -361,9 +362,9 @@ class EngineStateStore {
         for (final row in await rows(EngineTables.locations))
           if (LocationRows.rollsBack(row)) row,
       ],
-      // The house rules the turn was played under (#670).
-      houseRules:
-          campaignHouseRules(await _database.get('campaigns', campaignId)),
+      // The house rules and engine rules the turn was played under (#670).
+      houseRules: campaignHouseRules(campaign),
+      engineRules: campaignEngineRules(campaign),
     );
   }
 }
