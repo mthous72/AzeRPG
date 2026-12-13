@@ -1,15 +1,19 @@
 #!/bin/sh
 # Runs the quality gate before a push, in place of GitHub Actions (#250).
 # Install once per clone:   git config core.hooksPath tools/git-hooks
-# The gate is skipped when the same commit already passed it. Otherwise check.ps1 waits
-# while another gate runs on this computer (#645).
-skip=1
+# check.ps1 is given the commits being pushed (#592). The gate is skipped when every one of
+# their trees already passed it. A pushed commit that is HEAD runs the gate; any other one
+# that has not passed fails the push. The gate waits while another gate runs on this
+# computer (#645).
+# Each line on stdin: <local ref> <local sha> <remote ref> <remote sha>.
+shas=
 while read -r _ local_sha _ _; do
-    case "$local_sha" in *[!0]*) skip=0 ;; esac
+    # An all-zero local sha deletes a remote branch; there is nothing to check.
+    case "$local_sha" in *[!0]*) shas="$shas${shas:+,}$local_sha" ;; esac
 done
 # Nothing to push, or only deleting branches.
-[ "$skip" = 1 ] && exit 0
+[ -z "$shas" ] && exit 0
 
 root=$(git rev-parse --show-toplevel)
 if command -v pwsh >/dev/null 2>&1; then ps=pwsh; else ps=powershell; fi
-exec "$ps" -NoProfile -ExecutionPolicy Bypass -File "$root/tools/check.ps1" -FromHook
+exec "$ps" -NoProfile -ExecutionPolicy Bypass -File "$root/tools/check.ps1" -FromHook -PushedCommits "$shas"
