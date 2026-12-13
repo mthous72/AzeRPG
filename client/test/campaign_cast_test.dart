@@ -651,6 +651,28 @@ void main() {
       expect(facts.single.lore!.characterId, 'bram');
     });
 
+    test('Undo after a removal leaves the NPC removed (#551)', () async {
+      await seed([npc('bram', 'Bram')]);
+      final provider = direct([reply('You wait.'), reply('Bram nods.')]);
+      Future<void> turn(String id, String input) async {
+        await for (final _ in provider.stream(TurnTrace('r'),
+            campaignId: campaignId, playerInput: input, turnId: id)) {}
+      }
+
+      await turn('t1', 'wait');
+      await turn('t2', 'greet Bram');
+      await service(database).remove(campaignId, 'bram');
+
+      // A removal is not a turn: Undo restores the turn's state only.
+      final store = LocalTurnStore(database, recapLabel: 'R');
+      expect((await store.undoLastTurn(campaignId))!['id'], 't2');
+
+      expect(
+          (await database.get('campaigns', campaignId))![additionalNpcIdsKey],
+          isEmpty);
+      expect(await database.get('characters', 'bram'), isNotNull);
+    });
+
     test('changes their hit points and records their memories', () async {
       await seed([
         npc('bram', 'Bram',
@@ -1164,9 +1186,75 @@ void main() {
       expect(await names(database), ['Cora']);
       expect(find.byKey(Key('cast-member-${(await ids(database)).single}')),
           findsOneWidget);
-      // Edit shows in simple mode too (#515); Remove stays advanced-only.
+      // Edit (#515) and Remove (#551) show in simple mode too.
       expect(find.byTooltip('Edit Cora'), findsOneWidget);
-      expect(find.byTooltip('Remove Cora'), findsNothing);
+      expect(find.byTooltip('Remove Cora'), findsOneWidget);
+    });
+
+    /// Taps Remove on [name] and answers the confirm with [answer].
+    Future<void> remove(WidgetTester tester, String name, String answer) async {
+      final button = find.byTooltip('Remove $name');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Remove $name?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, answer));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('removes an NPC after the confirm (#551)', (tester) async {
+      final database = (await tester.runAsync(
+          () => seeded(others: [npc('bram', 'Bram')], narrative: true)))!;
+      await open(tester, database);
+      await addCard(tester, 'Cora');
+      final cora = (await ids(database)).last;
+
+      // Keep leaves the NPC.
+      await remove(tester, 'Cora', 'Keep');
+      expect(find.text('Remove Cora?'), findsNothing);
+      expect(find.byKey(Key('cast-member-$cora')), findsOneWidget);
+      expect(await names(database), ['Bram', 'Cora']);
+
+      // Remove takes them off the list; the character stays on the device.
+      await remove(tester, 'Cora', 'Remove');
+      expect(find.byKey(Key('cast-member-$cora')), findsNothing);
+      expect(find.text('Cora'), findsNothing);
+      expect(find.byKey(const Key('cast-member-bram')), findsOneWidget);
+      expect(await names(database), ['Bram']);
+      expect((await database.get('characters', cora))!['name'], 'Cora');
+      expect(await nextPrompt(tester, database), isNot(contains('- Cora:')));
+    });
+
+    testWidgets('the main NPC is not listed, so it cannot be removed (#551)',
+        (tester) async {
+      final database = (await tester.runAsync(
+          () => seeded(others: [npc('bram', 'Bram')], narrative: true)))!;
+      await open(tester, database);
+
+      expect(find.byTooltip('Remove Bram'), findsOneWidget);
+      expect(find.byTooltip('Remove Edrin'), findsNothing);
+      expect(find.byTooltip(RegExp('^Remove ')), findsOneWidget);
+    });
+
+    testWidgets('at the limit, removing one enables Add NPC card (#551)',
+        (tester) async {
+      const note = 'A campaign can have at most $maxCampaignNpcs NPCs.';
+      final database = (await tester.runAsync(() => seeded(others: [
+            for (var i = 0; i < maxCampaignNpcs - 1; i++) npc('n$i', 'Npc $i'),
+          ], narrative: true)))!;
+      await open(tester, database);
+      expect(add(tester).onPressed, isNull);
+      expect(find.text(note), findsOneWidget);
+
+      await remove(tester, 'Npc 0', 'Remove');
+
+      expect(add(tester).onPressed, isNotNull);
+      expect(find.text(note), findsNothing);
+      expect(await ids(database), hasLength(maxCampaignNpcs - 2));
+      await addCard(tester, 'Cora');
+      expect(await names(database), contains('Cora'));
+      expect(add(tester).onPressed, isNull);
     });
 
     testWidgets('the next turn\'s prompt includes it', (tester) async {
