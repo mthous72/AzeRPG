@@ -84,7 +84,17 @@ class ConversationController extends ChangeNotifier {
   bool _cancelRequested = false;
   int _runVersion = 0;
   bool _disposed = false;
+
+  /// Set while [retry] waits for a stopped turn to end (#526).
+  bool _settling = false;
+
+  /// The turn being played, or a stopped one that may still be ending.
+  /// Cleared when a turn ends by itself.
   StreamSubscription<TurnEvent>? _subscription;
+
+  /// Completed to close the running turn's model request: on Stop and on
+  /// dispose (#526).
+  Completer<void>? _abort;
   StreamSubscription<StorySummaryUsage>? _summaryUsage;
 
   List<ConversationMessage> get messages => List.unmodifiable(_messages);
@@ -174,8 +184,10 @@ class ConversationController extends ChangeNotifier {
 
   bool get canCancel => busy && _turnId != null && !_loadingHistory;
 
-  /// Whether the error banner's Retry has something to retry.
-  bool get canRetry => _status == TurnStatus.offline || _lastInput != null;
+  /// Whether the error banner's Retry has something to retry. Not while a
+  /// stopped turn is still ending (#526).
+  bool get canRetry =>
+      !_settling && (_status == TurnStatus.offline || _lastInput != null);
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -344,12 +356,38 @@ class ConversationController extends ChangeNotifier {
   /// Plays the last turn again with the same turn ID, so one that reached the
   /// server is recovered rather than played twice. An empty last input is
   /// the campaign's opening.
-  void retry() {
+  ///
+  /// A stopped turn may still be saving: Retry waits for it to end first
+  /// ([canRetry] is false meanwhile), so the retry replays a turn it saved
+  /// rather than saving the same ID again (#526).
+  Future<void> retry() async {
     final input = _lastInput;
-    if (input == null || busy || _status == TurnStatus.offline) {
+    if (input == null || _settling || busy || _status == TurnStatus.offline) {
       return;
     }
+    final stopped = _subscription;
+    if (stopped != null) {
+      _settling = true;
+      _notify();
+      try {
+        // It may end with an error; the retry runs either way.
+        await stopped.cancel();
+      } catch (_) {
+      } finally {
+        _settling = false;
+      }
+      if (identical(_subscription, stopped)) _subscription = null;
+      _notify();
+      if (_disposed || busy || _lastInput != input) return;
+    }
     unawaited(_play(input));
+  }
+
+  /// Closes the running turn's model request, if any (#526).
+  void _abortRequest() {
+    final abort = _abort;
+    _abort = null;
+    if (abort != null && !abort.isCompleted) abort.complete();
   }
 
   Future<void> _play(String input) async {
@@ -373,12 +411,22 @@ class ConversationController extends ChangeNotifier {
     }
     var partial = '';
     var finished = false;
-    _subscription = _client
+    final abort = Completer<void>();
+    _abort = abort;
+    late final StreamSubscription<TurnEvent> subscription;
+    // Ended by itself: there is nothing left to wait for or abort.
+    void ended() {
+      if (identical(_abort, abort)) _abort = null;
+      if (identical(_subscription, subscription)) _subscription = null;
+    }
+
+    subscription = _subscription = _client
         .streamTurnEvents(
             campaignId: campaignId,
             playerInput: input,
             turnId: _turnId,
-            opening: input.isEmpty)
+            opening: input.isEmpty,
+            abortTrigger: abort.future)
         .timeout(silenceTimeout)
         .listen((event) {
       if (_disposed) return;
@@ -419,6 +467,7 @@ class ConversationController extends ChangeNotifier {
       _notify();
     }, onError: (Object error) {
       finished = true;
+      ended();
       if (_disposed || run != _runVersion) return;
       final failure = error is TurnStreamException ? error : null;
       _status =
@@ -433,6 +482,7 @@ class ConversationController extends ChangeNotifier {
       _errorMessage = message;
       _notify();
     }, onDone: () async {
+      ended();
       if (finished || _disposed || run != _runVersion) return;
       _partial = '';
       _notify();
@@ -444,15 +494,21 @@ class ConversationController extends ChangeNotifier {
     }, cancelOnError: true);
   }
 
-  /// Stops the turn being played. It may still have been saved; Retry or
-  /// reload finds out.
+  /// Stops the turn being played, and closes its model request at once,
+  /// even during the check request or a silent reasoning phase (#526). It
+  /// may still have been saved; Retry or reload finds out.
   Future<void> cancel() async {
     _cancelRequested = true;
     _runVersion++;
     _status = TurnStatus.cancelled;
     _errorMessage = 'Turn cancelled. Retry or reload to check its saved state.';
     _notify();
-    await _subscription?.cancel();
+    _abortRequest();
+    try {
+      await _subscription?.cancel();
+    } catch (_) {
+      // The stopped turn ends with the abort's error (#526): not shown.
+    }
   }
 
   /// Hides the error. When a turn that failed, timed out or was cancelled is
@@ -482,7 +538,9 @@ class ConversationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_subscription?.cancel());
+    _abortRequest();
+    // It may end with the abort's error (#526).
+    _subscription?.cancel().ignore();
     unawaited(_summaryUsage?.cancel());
     super.dispose();
   }

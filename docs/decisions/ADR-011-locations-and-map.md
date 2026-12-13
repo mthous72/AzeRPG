@@ -140,6 +140,9 @@ coordinates.
   the change does not fit the map.
 - A turn that changes a place from another source keeps that source, so a snapshot restore does
   not undo a reveal, a visit or an alias it added.
+- Campaign facts follow the same rule (#554): a restore keeps lore from cards and lorebooks and
+  the player's own pins and unpins (`player_pinned`, `player_unpinned`), and rolls back the other
+  facts, with the pins proposals made (`CampaignFactRows`).
 - Outline scenes name their places (#352). When an outline is generated, each scene's place is
   matched by name or alias to a stored place, visible or hidden, which is left unchanged.
   Otherwise a new place is made with source `play`, no `source_turn_id`, `director` visibility

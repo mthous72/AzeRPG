@@ -17,7 +17,9 @@ enum HttpFailure {
 /// exception type and messages.
 ///
 /// Only network failures ([http.ClientException]) count as unreachable unless
-/// [anyError] is set, in which case every other error does too.
+/// [anyError] is set, in which case every other error does too. A request
+/// stopped by its abort trigger ([http.RequestAbortedException]) is not a
+/// failure: it is rethrown for the caller (#526).
 Future<T> sendWithTimeout<T>(
   Future<T> Function() request, {
   required Duration timeout,
@@ -28,6 +30,8 @@ Future<T> sendWithTimeout<T>(
     return await request().timeout(timeout);
   } on TimeoutException {
     throw onFailure(HttpFailure.timeout);
+  } on http.RequestAbortedException {
+    rethrow;
   } on http.ClientException {
     throw onFailure(HttpFailure.unreachable);
   } catch (error) {

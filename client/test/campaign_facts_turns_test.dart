@@ -639,6 +639,99 @@ void main() {
     expect((kept.single.record as Relationship).value, 0.5);
   });
 
+  group('a restore and pins (#554)', () {
+    const pinnedMemory = {
+      'type': 'memory',
+      'updates': {
+        'character': 'Edrin',
+        'content': 'Ari swore to find the lost bell.',
+        'visibility': 'player',
+        'importance': 0.95,
+      },
+    };
+
+    Future<CampaignFact> fact(String id) async =>
+        (await facts()).singleWhere((fact) => fact.id == id);
+
+    test("keeps the player's pins and unpins", () async {
+      final provider = direct([
+        reply('One.', [pinnedMemory, dusk]),
+        reply('Two.'),
+      ]);
+      await play(provider, 'one');
+      await play(provider, 'two');
+      final memory = (await facts()).singleWhere((f) => f.record is Memory);
+      final world = (await facts()).singleWhere((f) => f.record is WorldFact);
+      expect(memory.pinned, isTrue, reason: 'pinned by its importance');
+      expect(world.pinned, isFalse);
+      final service = NpcStateService(database);
+      await service.setPinned(campaignId, memory.id, pinned: false);
+      await service.setPinned(campaignId, world.id, pinned: true);
+      final pinnedAt = (await fact(world.id)).pinnedAt;
+
+      // The latest snapshot, then an earlier one that still has both.
+      for (final sequence in [2, 1]) {
+        await database.restoreCampaignTo(campaignId, sequence);
+        final unpinned = await fact(memory.id);
+        expect(unpinned.pinned, isFalse, reason: 'restore to $sequence');
+        expect(unpinned.playerUnpinned, isTrue);
+        final pinned = await fact(world.id);
+        expect(pinned.pinned, isTrue, reason: 'restore to $sequence');
+        expect(pinned.playerPinned, isTrue);
+        expect(pinned.pinnedAt, pinnedAt);
+      }
+    });
+
+    test('rolls back a later pin the model made, and later facts', () async {
+      final provider = direct([
+        reply('One.', [trust]),
+        reply('Two.', [
+          {
+            'type': 'relationship',
+            'updates': {
+              'from': 'Edrin',
+              'to': 'Ari',
+              'value': 0.9,
+              'visibility': 'player',
+              'pinned': true,
+            },
+          },
+          dusk,
+        ]),
+      ]);
+      await play(provider, 'one');
+      await play(provider, 'two');
+      final relationship =
+          (await facts()).singleWhere((f) => f.record is Relationship);
+      expect(relationship.pinned, isTrue);
+      expect(relationship.playerPinned, isFalse);
+      expect(await facts(), hasLength(2));
+
+      await database.restoreCampaignTo(campaignId, 1);
+
+      final kept = (await facts()).single;
+      expect(kept.id, relationship.id);
+      expect(kept.pinned, isFalse);
+      expect((kept.record as Relationship).value, 0.5);
+    });
+
+    test('removes a later fact even when the player pinned it', () async {
+      final provider = direct([
+        reply('One.', [trust]),
+        reply('Two.', [dusk]),
+      ]);
+      await play(provider, 'one');
+      await play(provider, 'two');
+      final world = (await facts()).singleWhere((f) => f.record is WorldFact);
+      await NpcStateService(database)
+          .setPinned(campaignId, world.id, pinned: true);
+
+      await database.restoreCampaignTo(campaignId, 1);
+
+      expect((await facts()).single.record, isA<Relationship>());
+    });
+  });
+
   group('the NPC state screen', () {
     test('shows the facts that belong to the NPC', () async {
       await play(

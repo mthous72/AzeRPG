@@ -121,6 +121,7 @@ class TurnStreamClient {
     required String playerInput,
     String? turnId,
     bool opening = false,
+    Future<void>? abortTrigger,
   }) async* {
     final trace = TurnTrace(newRequestId());
     final attempt = turnId == null
@@ -138,7 +139,8 @@ class TurnStreamClient {
           campaignId: campaignId,
           playerInput: playerInput,
           turnId: turnId,
-          opening: opening)) {
+          opening: opening,
+          abortTrigger: abortTrigger)) {
         if (event is TurnActivity) {
           trace.activity++;
         } else {
@@ -149,7 +151,8 @@ class TurnStreamClient {
       }
       outcome = 'ok';
     } on TurnStreamException catch (error) {
-      outcome = 'error';
+      // A request stopped by [abortTrigger] is a cancelled turn (#526).
+      outcome = error.code == turnAbortedCode ? 'cancelled' : 'error';
       category = error.code;
       trace.httpStatus ??= error.httpStatus;
       rethrow;

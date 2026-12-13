@@ -398,6 +398,14 @@ class InferenceClient {
   /// waits no longer than this for it.
   static const usageAfterCutOffWait = Duration(seconds: 5);
 
+  /// The code of the [InferenceException] a request ends with when its
+  /// abort trigger completed: the player pressed Stop or left (#526).
+  static const abortedCode = 'provider_aborted';
+
+  /// The error for a request its caller stopped (#526).
+  static const aborted =
+      InferenceException('The request was stopped', code: abortedCode);
+
   /// The error for a reply cut off at the output token limit.
   static const truncated = InferenceException(
       'The reply was cut off at the output token limit',
@@ -421,6 +429,11 @@ class InferenceClient {
   /// ends with neither throws `provider_disconnected` (#523). After a cut-off
   /// or a refusal the stream is read for up to [usageAfterCutOffWait] more,
   /// for its usage only, before the error is thrown (#524).
+  ///
+  /// When [abortTrigger] completes, the HTTP request is closed at once,
+  /// whether it is waiting for headers or reading the reply, and the stream
+  /// ends with [aborted] (#526). Cancelling the subscription alone takes
+  /// effect only at the next reply text.
   Stream<String> streamChat({
     required List<Map<String, String>> messages,
     String? model,
@@ -429,6 +442,7 @@ class InferenceClient {
     void Function(InferenceUsage usage)? onUsage,
     bool lightReasoning = false,
     void Function()? onActivity,
+    Future<void>? abortTrigger,
   }) async* {
     final key = await _readKey();
     final chosen = model ?? this.model;
@@ -436,7 +450,8 @@ class InferenceClient {
       model: chosen,
       lightReasoning: lightReasoning,
       send: (reasoning) => _httpClient.send(
-        http.Request('POST', Uri.parse('$baseUrl/chat/completions'))
+        http.AbortableRequest('POST', Uri.parse('$baseUrl/chat/completions'),
+            abortTrigger: abortTrigger)
           ..headers.addAll(_headers(key))
           ..body = jsonEncode({
             ..._chatBody(
@@ -599,6 +614,8 @@ class InferenceClient {
       }
     } on InferenceException {
       rethrow;
+    } on http.RequestAbortedException {
+      throw aborted;
     } on FormatException {
       throw malformed;
     } on TimeoutException {
@@ -789,10 +806,12 @@ class ProviderRequests {
   }
 
   /// Sends a streamed request with [timeout], as an [InferenceException]
-  /// when it gets no response.
+  /// when it gets no response. A request its abort trigger stopped throws
+  /// [InferenceClient.aborted], never a network error (#526).
   Future<http.StreamedResponse> open(
-          Future<http.StreamedResponse> Function() send) =>
-      sendWithTimeout(
+      Future<http.StreamedResponse> Function() send) async {
+    try {
+      return await sendWithTimeout(
         send,
         timeout: timeout,
         anyError: true,
@@ -801,6 +820,10 @@ class ProviderRequests {
           HttpFailure.unreachable => RequestFailure.unreachable,
         })),
       );
+    } on http.RequestAbortedException {
+      throw InferenceClient.aborted;
+    }
+  }
 
   /// The error for an HTTP error [status]: [InferenceException.forStatus],
   /// worded for a paid account when [provider] is one.
