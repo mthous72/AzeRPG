@@ -55,23 +55,6 @@ class _FailingProvider extends FakeTurnProvider {
   }
 }
 
-/// Every turn plays a partial reply, then stays open without ending.
-///
-/// A cancelled turn ends only when its stream does: in direct mode, when
-/// the next part of the reply arrives or the client's idle timeout ends it.
-/// [streams] holds each turn's stream so a test can end it that way.
-class _HangingProvider extends FakeTurnProvider {
-  final streams = <StreamController<TurnEvent>>[];
-
-  @override
-  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
-    final source = StreamController<TurnEvent>();
-    streams.add(source);
-    yield const TurnEvent.narration('partial');
-    yield* source.stream;
-  }
-}
-
 /// Plays a partial reply, then waits for [gate] before saving the turn, as
 /// a direct-mode turn saves after its reply (#509).
 class _GatedProvider extends FakeTurnProvider {
@@ -640,7 +623,7 @@ void main() {
     });
 
     testWidgets('a cancelled turn gives the action back', (tester) async {
-      final provider = _HangingProvider();
+      final provider = HangingProvider.partial();
       await openPage(tester, provider);
       await tester.enterText(find.byType(TextField), 'look');
       await tester.tap(find.byTooltip('Send'));
@@ -791,7 +774,7 @@ void main() {
 
       test('a cancelled turn ended by the idle timeout gives the action back',
           () async {
-        final provider = _HangingProvider();
+        final provider = HangingProvider.partial();
         final conversation = controller(provider);
         await conversation.reload();
         conversation.send('look');

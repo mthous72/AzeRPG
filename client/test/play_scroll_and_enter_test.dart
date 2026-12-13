@@ -27,16 +27,6 @@ List<TurnRecord> _longTurns(int count) => [
             narration: 'Narration $i. ${_filler * 3}'),
     ];
 
-/// Each turn's events come from [events], which the test adds to and closes.
-class _StreamProvider extends FakeTurnProvider {
-  _StreamProvider({super.turns});
-
-  StreamController<TurnEvent> events = StreamController<TurnEvent>();
-
-  @override
-  Stream<TurnEvent> play(String playerInput, String? turnId) => events.stream;
-}
-
 /// Each turn narrates "You <action>." and is saved.
 class _SavingProvider extends FakeTurnProvider {
   _SavingProvider({super.turns});
@@ -116,7 +106,7 @@ void main() {
 
     testWidgets('"Thinking…" and streaming text stay in view at the bottom',
         (tester) async {
-      final provider = _StreamProvider(turns: _longTurns(40));
+      final provider = HangingProvider(turns: _longTurns(40));
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), 'look around');
       await tester.tap(find.byTooltip('Send'));
@@ -145,7 +135,7 @@ void main() {
         'scrolled up during a stream, the text stays put and the '
         'jump button shows', (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: _longTurns(40));
+      final provider = HangingProvider(turns: _longTurns(40));
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), 'look around');
       await tester.tap(find.byTooltip('Send'));
@@ -193,7 +183,7 @@ void main() {
     });
 
     testWidgets('scrolling back to the bottom follows again', (tester) async {
-      final provider = _StreamProvider(turns: _longTurns(40));
+      final provider = HangingProvider(turns: _longTurns(40));
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), 'look around');
       await tester.tap(find.byTooltip('Send'));
@@ -278,7 +268,7 @@ void main() {
     });
 
     testWidgets('the opening welcome is followed', (tester) async {
-      final provider = _StreamProvider();
+      final provider = HangingProvider();
       await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
           campaignId: 'campaign',
@@ -386,7 +376,7 @@ void main() {
 
     testWidgets('Enter does nothing while the Send button is disabled',
         (tester) async {
-      final provider = _StreamProvider();
+      final provider = HangingProvider();
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), 'first');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);

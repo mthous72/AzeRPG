@@ -1,7 +1,6 @@
 // The theme setting (#466): one setting of this device, Follow system by
 // default, under Tools › Theme on the home. Storybook is always light,
 // Candlelight always dark.
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
@@ -18,42 +17,6 @@ import 'support/advanced_features.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
-
-/// A database whose settings cannot be read.
-class _UnreadableDatabase extends MemoryDatabase {
-  @override
-  Future<T?> getSetting<T>(String key) async =>
-      throw StateError('settings table is gone');
-}
-
-/// A database whose settings cannot be saved, as a full disk would.
-class _FullDatabase extends MemoryDatabase {
-  @override
-  Future<void> putSetting(String key, Object value) async =>
-      throw StateError('disk full');
-}
-
-/// A database that counts its settings reads.
-class _CountingDatabase extends MemoryDatabase {
-  var reads = 0;
-
-  @override
-  Future<T?> getSetting<T>(String key) {
-    reads++;
-    return super.getSetting<T>(key);
-  }
-}
-
-/// A database whose settings reads wait for [release].
-class _SlowDatabase extends MemoryDatabase {
-  final release = Completer<void>();
-
-  @override
-  Future<T?> getSetting<T>(String key) async {
-    await release.future;
-    return super.getSetting<T>(key);
-  }
-}
 
 void main() {
   group('ThemeChoiceStore', () {
@@ -106,7 +69,7 @@ void main() {
     }
 
     test('an unreadable setting follows the system without failing', () async {
-      final store = ThemeChoiceStore(_UnreadableDatabase());
+      final store = ThemeChoiceStore(UnreadableSettingsDatabase());
 
       await expectLater(store.load(), completes);
 
@@ -141,7 +104,7 @@ void main() {
     });
 
     test('a choice made before the saved one loads wins', () async {
-      final database = _SlowDatabase()
+      final database = GatedSettingsDatabase()
         ..settings[ThemeChoiceStore.key] = 'light';
       final store = ThemeChoiceStore(database);
       final loading = store.load();
@@ -155,7 +118,7 @@ void main() {
     });
 
     test('reads the database once however often it is loaded', () async {
-      final database = _CountingDatabase();
+      final database = CountingSettingsDatabase();
       final store = ThemeChoiceStore(database);
 
       final first = store.load();
@@ -355,7 +318,7 @@ void main() {
     });
 
     testWidgets('a failed save says so and keeps the choice', (tester) async {
-      await pumpApp(tester, _FullDatabase());
+      await pumpApp(tester, UnwritableSettingsDatabase());
 
       await pick(tester, ThemeMode.dark);
 

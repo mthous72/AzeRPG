@@ -2,7 +2,6 @@
 // labelled with the player character's name, the opening with no action,
 // check lines, and nothing the play screen does not show (ADR-006). From
 // the Resume campaign rows and the play screen's More menu, in both modes.
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -309,13 +308,13 @@ void main() {
       saved.clear();
     });
 
-    Future<_HangingProvider> open(WidgetTester tester,
+    Future<HangingProvider> open(WidgetTester tester,
         {required bool advanced, required Size size}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.runAsync(() => _seedStory(db, 'c1'));
-      final provider = _HangingProvider(turns: [
+      final provider = HangingProvider(turns: [
         const TurnRecord(id: 't2', playerInput: 'act 2', narration: 'story 2'),
       ]);
       await tester.pumpWidget(MaterialApp(
@@ -402,14 +401,4 @@ void main() {
       });
     }
   });
-}
-
-/// Plays each turn as a stream that never ends, so the turn stays playing.
-class _HangingProvider extends FakeTurnProvider {
-  _HangingProvider({super.turns});
-
-  final _never = StreamController<TurnEvent>();
-
-  @override
-  Stream<TurnEvent> play(String playerInput, String? turnId) => _never.stream;
 }

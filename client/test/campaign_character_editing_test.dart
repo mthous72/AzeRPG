@@ -2,7 +2,6 @@
 // (#515): the same editor as character creation, over the open view; saving
 // changes only this campaign's copy, never the device's saved character; the
 // typed text is kept; Edit is disabled while a turn plays.
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart' show characterSheetKey;
@@ -43,16 +42,6 @@ CampaignCastService castOn(MemoryDatabase db) => CampaignCastService(db,
       characters: LocalCharacterRepository(db),
     ));
 
-/// Plays each turn as a stream that ends only when [end] completes.
-class _HangingProvider extends FakeTurnProvider {
-  final end = Completer<void>();
-
-  @override
-  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
-    await end.future;
-  }
-}
-
 /// Pumps frames for a second and a half: not pumpAndSettle, which does not
 /// return while a turn's bar animates.
 Future<void> _pumpFrames(WidgetTester tester) async {
@@ -71,13 +60,13 @@ void main() {
         await listNpcs(db, ['bram']);
       });
 
-  Future<_HangingProvider> pumpPlay(WidgetTester tester,
+  Future<HangingProvider> pumpPlay(WidgetTester tester,
       {required Size size, bool advanced = true, bool cast = true}) async {
     await seed(tester);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final provider = _HangingProvider();
+    final provider = HangingProvider.gated();
     await tester.pumpWidget(MaterialApp(
       theme: storybookTheme(),
       home: ConversationPage(

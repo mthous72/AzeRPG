@@ -11,17 +11,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
-/// Each turn's events come from [events], which the test adds to and
-/// closes. Set [turns] to the saved turn before closing.
-class _StreamProvider extends FakeTurnProvider {
-  _StreamProvider({super.turns});
-
-  StreamController<TurnEvent> events = StreamController<TurnEvent>();
-
-  @override
-  Stream<TurnEvent> play(String playerInput, String? turnId) => events.stream;
-}
-
 const _played = TurnRecord(
     id: 't1',
     playerInput: 'climb the rope',
@@ -69,7 +58,7 @@ List<String> _spoken(WidgetTester tester) => [
 /// Returns the announcements made, and the live region, while it streamed.
 /// The streaming card is labelled, and is no live region.
 Future<({List<CapturedAccessibilityAnnouncement> said, List<String> live})>
-    _streamTurn(WidgetTester tester, _StreamProvider provider) async {
+    _streamTurn(WidgetTester tester, HangingProvider provider) async {
   await _send(tester, 'look');
   provider.events.add(const TurnActivity());
   await tester.pumpAndSettle();
@@ -143,7 +132,7 @@ void main() {
 
   testWidgets('the opening welcome is labelled', (tester) async {
     final semantics = tester.ensureSemantics();
-    final provider = _StreamProvider();
+    final provider = HangingProvider();
     await _pumpPlay(tester, provider, playOpening: true);
     provider.events.add(const TurnActivity());
     await tester.pumpAndSettle();
@@ -160,7 +149,7 @@ void main() {
         'the finished narration is put in the live region once, '
         'chunks never', (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: [_played]);
+      final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
       expect(_liveRegion(tester), isEmpty);
 
@@ -184,7 +173,7 @@ void main() {
 
     testWidgets('a failed turn is put in the live region', (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: [_played]);
+      final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
       await _send(tester, 'look');
       provider.events.add(const TurnEvent.narration('The hall'));
@@ -202,7 +191,7 @@ void main() {
     _onWindows('the finished narration is announced once, chunks never',
         (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: [_played]);
+      final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
       tester.takeAnnouncements();
 
@@ -222,7 +211,7 @@ void main() {
     _onWindows('a turn that ends with no narration announces nothing',
         (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: [_played]);
+      final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
       tester.takeAnnouncements();
       await _send(tester, 'wait');
@@ -234,7 +223,7 @@ void main() {
 
     _onWindows('a failed turn is announced with its message', (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: [_played]);
+      final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
       tester.takeAnnouncements();
       await _send(tester, 'look');
@@ -250,7 +239,7 @@ void main() {
 
     _onWindows('a timed-out turn is announced', (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: [_played]);
+      final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
       tester.takeAnnouncements();
       await _send(tester, 'look');
@@ -264,7 +253,7 @@ void main() {
 
     _onWindows('a cancelled turn is announced', (tester) async {
       final semantics = tester.ensureSemantics();
-      final provider = _StreamProvider(turns: [_played]);
+      final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
       tester.takeAnnouncements();
       await _send(tester, 'look');

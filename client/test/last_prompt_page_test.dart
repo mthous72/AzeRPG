@@ -126,7 +126,7 @@ void main() {
 
     testWidgets('is under More on a narrow window, enabled while a turn plays',
         (tester) async {
-      final provider = _HangingProvider();
+      final provider = HangingProvider();
       await _pumpPlay(tester, size: _phone, provider: provider);
       expect(find.byTooltip('Last prompt'), findsNothing);
       await tester.enterText(find.byType(TextField), 'look');
@@ -137,7 +137,7 @@ void main() {
       final item = find.widgetWithText(MenuItemButton, 'Last prompt');
       expect(item, findsOneWidget);
       expect(tester.widget<MenuItemButton>(item).onPressed, isNotNull);
-      await provider.never.close();
+      await provider.events.close();
       await tester.pumpAndSettle();
     });
 
@@ -268,12 +268,4 @@ void main() {
       expect(find.text('1. system'), findsOneWidget);
     });
   });
-}
-
-/// A provider whose turn waits until [never] is closed.
-class _HangingProvider extends FakeTurnProvider {
-  final never = StreamController<TurnEvent>();
-
-  @override
-  Stream<TurnEvent> play(String playerInput, String? turnId) => never.stream;
 }
