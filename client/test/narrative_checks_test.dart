@@ -541,17 +541,9 @@ void main() {
     test('a turn tried again rolls the same dice', () async {
       final provider = direct([
         asks(),
-        jsonEncode({
-          'narration': 'You slip by.',
-          'proposals': [
-            {
-              'type': 'npc_state',
-              'updates': {
-                'emotions': {'trust': 9},
-              },
-            },
-          ],
-        }),
+        // A reply that never closes cannot be read, so the turn fails.
+        // (A refused proposal no longer fails a turn: #519.)
+        '{"narration": "You slip by.", "proposals": [',
         asks(),
         narrates('You slip by.'),
       ]);
