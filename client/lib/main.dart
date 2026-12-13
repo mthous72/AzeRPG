@@ -323,6 +323,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           characterGenerator: services.characterGenerator,
           cardRepairer: services.cardRepairer,
           lorebookSuggester: services.lorebookSuggester,
+          relationshipSuggester: services.relationshipSuggester,
           playStyles: true,
           contentLimits: true,
           explicitMode: services.explicitMode,
