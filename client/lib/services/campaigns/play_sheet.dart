@@ -58,8 +58,9 @@ const narrativeSheetNote = 'This campaign is played without game mechanics, '
     'so hit points and conditions are not tracked.';
 
 /// [character]'s sheet for the Characters view. HP and conditions come from
-/// the story (unless [narrative]); every other number from the sheet's
-/// derived stats, or, without them, from the story or card state.
+/// the story; a [narrative] sheet shows only the HP maximum and no
+/// conditions (#544). Every other number comes from the sheet's derived
+/// stats, or, without them, from the story or card state.
 PlaySheet playSheetOf(PlayCharacter character,
     {SrdRules? rules, bool narrative = false}) {
   final sheet = character.sheet;
@@ -86,8 +87,15 @@ PlaySheet playSheetOf(PlayCharacter character,
 
   // Vitals.
   final vitals = <String>[];
-  final hp = _hitPoints(character, story);
-  if (hp != null) vitals.add('Hit points: $hp');
+  if (narrative) {
+    // Current HP is not tracked, so only the build's maximum shows (#544).
+    final maximum = character.stats?.hitPointsMaximum ??
+        character.cardState?.hitPointsMaximum;
+    if (maximum != null) vitals.add('Hit point maximum: $maximum');
+  } else {
+    final hp = _hitPoints(character, story);
+    if (hp != null) vitals.add('Hit points: $hp');
+  }
   final armorClass = stats?.armorClass ?? state?.armorClass;
   if (armorClass != null) vitals.add('Armor class $armorClass');
   final speed = stats?.speed ?? state?.speed;
