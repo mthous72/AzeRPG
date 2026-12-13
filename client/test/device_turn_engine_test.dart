@@ -685,6 +685,45 @@ void main() {
       expect(turn['applied_update_ids'], [proposed.single['id']]);
     });
 
+    test('a row the engine works out that cannot be stored fails the turn',
+        () async {
+      // The last-resort guard in save (#519). A NaN already in the NPC
+      // state is carried into the state row when a proposal is applied, and
+      // JSON cannot hold it.
+      final campaign = Campaign.validate({
+        'id': campaignId,
+        'title': 'Ash Coast',
+        'user_character_id': userId,
+        'primary_npc_id': npcId,
+        'primary_npc_state': {
+          'character_id': npcId,
+          'emotions': {'fear': double.nan},
+        },
+      });
+
+      await expectLater(
+          DeviceTurnEngine(store).save(
+            campaign: campaign,
+            existing: const [],
+            id: 't1',
+            playerInput: 'ask Edrin',
+            raw: reply('Edrin nods.', [
+              {
+                'type': 'npc_state',
+                'updates': {
+                  'goals': ['Keep the gate shut']
+                },
+              },
+            ]),
+            shown: 'Edrin nods.',
+            trace: TurnTrace('r'),
+          ),
+          failsWith(DeviceTurnEngine.turnInvalid));
+
+      expect(table('turns'), isEmpty);
+      expect(table(EngineTables.npcStates), isEmpty);
+    });
+
     test('the turn event counts the proposals that were dropped', () async {
       final records = <DiagnosticRecord>[];
       final client = TurnStreamClient.withProvider(

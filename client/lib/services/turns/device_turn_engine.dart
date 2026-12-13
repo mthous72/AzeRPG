@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import '../../engine/engine.dart';
@@ -457,7 +458,9 @@ class DeviceTurnEngine {
   ///
   /// Throws a [TurnStreamException] and saves nothing when the reply cannot
   /// be read or its narration is not what was shown (`model_invalid_output`),
-  /// or the turn is not acceptable ([turnInvalid]).
+  /// or the turn is not acceptable ([turnInvalid]). That includes a turn
+  /// whose rows hold a value that cannot be stored as JSON, such as an
+  /// infinity from the engine's own sums.
   Future<SavedTurn> save({
     required Campaign campaign,
     required List<Map<String, dynamic>> existing,
@@ -580,6 +583,17 @@ class DeviceTurnEngine {
       if (opening != null) openingKey: opening,
       if (move.placeId case final id?) placeKey: id,
     };
+    try {
+      // A last-resort guard: proposals that cannot be stored are already
+      // left out in buildTurn (#519), but the rows the engine works out
+      // itself, such as positions, mechanics and the outline, are checked
+      // here so a NaN or infinity fails the turn cleanly instead of in the
+      // middle of the database write.
+      jsonEncode([engineTurn, for (final row in engineRows) row.payload]);
+    } on JsonUnsupportedObjectError {
+      throw TurnStreamException('This turn could not be played.',
+          requestId: trace.requestId, code: turnInvalid);
+    }
     await _store.saveTurn(
       campaignId: campaign.id,
       existing: existing,
