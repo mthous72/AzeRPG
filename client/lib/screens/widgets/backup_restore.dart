@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/portable/campaign_bundle.dart';
 import '../../services/portable/campaign_porter.dart';
+import '../../services/portable/safety_copies.dart';
 import '../resume_campaign_page.dart' show ImportConflictDialog;
+import '../safety_copies_page.dart' show confirmWithoutSafetyCopy;
 import 'messages.dart';
 import 'save_file.dart';
 
@@ -73,9 +75,10 @@ Future<void> backUpEverything(BuildContext context, CampaignPorter porter,
 /// [pick] when given (tests), and imports everything in it. A campaign
 /// already on this device gets the import's choice (merge, replace, keep
 /// both); on a fresh install nothing clashes. Any campaign export restores
-/// too. Returns whether anything was restored.
+/// too. With [safetyCopies], a campaign the restore replaces is copied
+/// first (#562). Returns whether anything was restored.
 Future<bool> restoreFromBackup(BuildContext context, CampaignPorter porter,
-    {PickBundle? pick}) async {
+    {PickBundle? pick, SafetyCopies? safetyCopies}) async {
   ImportPlan? plan;
   try {
     final file = await (pick ?? _pickFile)();
@@ -102,9 +105,33 @@ Future<bool> restoreFromBackup(BuildContext context, CampaignPorter porter,
       : await showDialog<Map<String, ImportChoice>>(
           context: context, builder: (_) => ImportConflictDialog(plan: plan!));
   if (choices == null || !context.mounted) return false;
+  var copied = false;
+  if (safetyCopies != null) {
+    try {
+      copied = await safetyCopies.keepBeforeImport(plan, choices);
+    } on SafetyCopyException catch (error) {
+      if (!context.mounted ||
+          !await confirmWithoutSafetyCopy(context,
+              action: 'Restore', reason: error.message)) {
+        return false;
+      }
+    } catch (_) {
+      if (context.mounted) {
+        context.showMessage(
+            'The restore failed and nothing was changed. Try again.');
+      }
+      return false;
+    }
+    if (!context.mounted) return false;
+  }
   try {
     final result = await porter.apply(plan, choices: choices);
-    if (context.mounted) context.showMessage(restoredMessage(result));
+    if (context.mounted) {
+      context.showMessage([
+        restoredMessage(result),
+        if (copied) SafetyCopies.whereMessage,
+      ].join(' '));
+    }
     return true;
   } catch (_) {
     if (context.mounted) {
