@@ -58,12 +58,9 @@ String withHouseRules(String instructions, String rules) =>
 /// Every line break Python's `splitlines` knows.
 final _lineBreaks = RegExp('\r\n|[\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]');
 
-/// Whitespace, including what [_lineBreaks] does not split on.
-final _spaces = RegExp(r'[\s\x1f]+');
-
 /// A leading list marker or several, `-`, `*` or `•`, each followed by a
 /// space: `-5 to hit` keeps its sign.
 final _marker = RegExp(r'^(?:[-*•]\s+)+');
 
 String _item(String line) =>
-    pyStrip(line.replaceAll(_spaces, ' ')).replaceFirst(_marker, '').trim();
+    pyPromptLine(line, maxHouseRulesLength).replaceFirst(_marker, '');

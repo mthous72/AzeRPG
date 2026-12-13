@@ -121,7 +121,7 @@ class StoryTurn {
       jsonEncode({
         'turn': turn.sequence,
         'title': turn.title,
-        'summary': _cut(turn.summary, length),
+        'summary': pyPromptLine(turn.summary, length),
       }),
   ];
   // As a JSON list: brackets, and a comma between items.
@@ -145,7 +145,7 @@ class StoryTurn {
 }
 
 /// [text] cut from the end to [length] characters.
-String _cut(String text, int length) =>
+String _cutProposedDescription(String text, int length) =>
     pyLen(text) <= length ? text : '${pySlice(text, 0, length - 3)}...';
 
 /// One place a story-map reply proposes.
@@ -264,7 +264,8 @@ Object? _field(String key, Object? value, Map<dynamic, dynamic> place) =>
           when BuildingType.values.contains(value) &&
               place['kind'] == LocationKind.building =>
         value,
-      'description' when value is String => _cut(value, _descriptionLength),
+      'description' when value is String =>
+        _cutProposedDescription(value, _descriptionLength),
       'parent' when value is String && pyStrip(value).isNotEmpty => value,
       'links' when value is List => [
           for (final link in value)

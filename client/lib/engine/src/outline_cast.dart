@@ -111,7 +111,7 @@ Map<String, dynamic>? outlineCardJson(Map<String, dynamic>? row) {
   if (row == null) return null;
   final rawName = row['name'];
   if (rawName is! String) return null;
-  final name = _cut(rawName, _nameLength);
+  final name = pyPromptLine(rawName, _nameLength);
   if (name.isEmpty) return null;
 
   final card = <String, dynamic>{};
@@ -120,7 +120,7 @@ Map<String, dynamic>? outlineCardJson(Map<String, dynamic>? row) {
     if (key == 'name') {
       card[key] = name;
     } else if (key == 'description' && value is String) {
-      final description = _cut(value, maxOutlineCardDescriptionLength);
+      final description = pyPromptLine(value, maxOutlineCardDescriptionLength);
       if (description.isNotEmpty) card[key] = description;
     } else if (key == _extensionsKey && value is Map) {
       final extensions = _prune({
@@ -254,19 +254,11 @@ void _shortenDescription(Map<String, dynamic> card) {
       return;
     }
     final over = jsonEncode(card).length - maxOutlineCardLength;
-    final length = description.length - over;
+    final length = pyLen(description) - over;
     if (length <= 1) {
       card.remove('description');
       return;
     }
-    card['description'] = _cut(description, length);
+    card['description'] = pyPromptLine(description, length);
   }
-}
-
-/// [text] on one line, cut to [length] with an ellipsis.
-String _cut(String text, int length) {
-  final line = pyStrip(text.replaceAll(RegExp(r'\s+'), ' '));
-  return line.length <= length
-      ? line
-      : '${pyStrip(cutText(line, length - 1))}…';
 }

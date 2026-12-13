@@ -1,4 +1,4 @@
-import '../../engine/engine.dart' show cutText, readReplyObject;
+import '../../engine/engine.dart' show pyPromptLine, readReplyObject;
 import '../card_import/lorebook_reader.dart';
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
@@ -92,9 +92,7 @@ const lorebookSuggestInstructions =
     '{"entries": [{"index": <n>, "choice": "place", "lore" or "skip"}]}. '
     'List every entry once.';
 
-final _spaces = RegExp(r'\s+');
-
-String _line(String value) => value.trim().replaceAll(_spaces, ' ');
+String _line(String value) => pyPromptLine(value, value.length);
 
 /// The user message: [characterName], then one line per entry:
 /// `<index>. <name> (keywords: a, b): <content>`, each flattened to one
@@ -106,10 +104,7 @@ String lorebookSuggestMessage(
     'Entries:',
   ];
   for (final entry in entries.take(maxLorebookEntries)) {
-    var content = _line(entry.content);
-    if (content.length > maxSuggestContentLength) {
-      content = cutText(content, maxSuggestContentLength).trimRight();
-    }
+    final content = pyPromptLine(entry.content, maxSuggestContentLength);
     final keys = entry.keys.map(_line).where((key) => key.isNotEmpty);
     lines.add([
       '${entry.index}. ${_line(entry.name)}',

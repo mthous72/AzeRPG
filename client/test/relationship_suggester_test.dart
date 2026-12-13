@@ -167,7 +167,7 @@ void main() {
       expect(
           message,
           contains(
-              'Description: ${'x' * maxRelationshipSuggestFieldLength}\n'));
+              'Description: ${'x' * (maxRelationshipSuggestFieldLength - 3)}...\n'));
     });
   });
 
