@@ -278,14 +278,24 @@ class TurnTrace {
   /// The wait the provider asked for with `Retry-After`, in seconds.
   int? retryAfterSeconds;
 
-  /// What became of the campaign's backup after [limit]: `none`,
-  /// `same_as_turns`, `not_ready`, `narration_started` (not used, as text
-  /// had arrived), `used`, or `limited` (used, and it reported a limit
-  /// too). Null when no limit was reached.
+  /// What became of the campaign's backup after [limit], or after a
+  /// failure that may clear failed again (#530): `none`, `same_as_turns`,
+  /// `not_ready`, `narration_started` (not used, as text had arrived),
+  /// `used`, or `limited` (used, and it reported a limit too). Null when
+  /// the backup was not asked for.
   String? backup;
 
   /// The backup's provider ID, when the campaign names one.
   String? backupProvider;
+
+  /// Why the backup was asked for (#530): `limit` (a free limit, #448) or
+  /// `transient` (a failure that may clear, which failed again when sent
+  /// again). Null when it was not.
+  String? backupReason;
+
+  /// How many times a request of the turn was sent again after a failure
+  /// that may clear, before any narration was shown (#530): 0 or 1.
+  int transientRetries = 0;
 
   /// Where the reply's JSON was found (a `TurnReplyFormat` word), or null
   /// when no reply was read, as for a replayed turn (#407).

@@ -74,6 +74,20 @@ class InferenceException implements Exception {
   /// or a quota used up (#448).
   bool get isLimit => limit != null;
 
+  /// Whether sending the request again may well succeed (#530): a 5xx
+  /// (Anthropic's overload included), a 408 or a timeout, a network
+  /// failure, or a stream that dropped before it ended. Never a limit, a
+  /// rejected key, missing credit, another 4xx, a refusal or a cut-off.
+  bool get isTransient => transientCodes.contains(code);
+
+  /// The [code]s of the failures [isTransient] names (#530).
+  static const transientCodes = {
+    'provider_unavailable',
+    'provider_timeout',
+    'provider_network',
+    'provider_disconnected',
+  };
+
   /// This error with the catalog's free [limits] in its message, when it
   /// is a free limit; otherwise this error unchanged.
   InferenceException withLimits(ProviderLimits limits) =>
@@ -128,7 +142,9 @@ class InferenceException implements Exception {
         ),
       _ => ('$provider request failed', 'provider_rejected'),
     };
-    return InferenceException(message, code: code, httpStatus: status);
+    // The wait is kept for a resend after a 5xx or 408 (#530).
+    return InferenceException(message,
+        code: code, httpStatus: status, retryAfter: retryAfter);
   }
 
   /// The error when [provider] (a name) says the player's paid account has

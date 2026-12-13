@@ -16,6 +16,7 @@ import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -574,16 +575,25 @@ void main() {
       expect(database.tables['turns'], hasLength(1));
     });
 
-    test('fails the turn when the question cannot be asked', () async {
-      final provider = direct([500]);
+    test('a 500 is retried once, then fails (#530)', () {
+      fakeAsync((async) {
+        final provider = direct([500, 500]);
+        Object? failure;
+        play(provider, 'slip past the guard')
+            .then<void>((_) {}, onError: (Object error) => failure = error);
+        async.flushMicrotasks();
 
-      await expectLater(
-          play(provider, 'slip past the guard'),
-          throwsA(isA<TurnStreamException>()
-              .having((error) => error.httpStatus, 'httpStatus', 500)));
+        expect(requests, hasLength(1));
+        async.elapse(DirectTurnProvider.transientRetryWait);
+        async.flushMicrotasks();
 
-      expect(requests, hasLength(1));
-      expect(database.tables['turns'] ?? const {}, isEmpty);
+        expect(
+            failure,
+            isA<TurnStreamException>()
+                .having((error) => error.httpStatus, 'httpStatus', 500));
+        expect(requests, hasLength(2));
+        expect(database.tables['turns'] ?? const {}, isEmpty);
+      });
     });
 
     test('asks nothing when checks are off', () async {
@@ -686,10 +696,11 @@ void main() {
 
       test('the roll from the retry is the roll from the first answer',
           () async {
-        // The first try reads the answer at once, then the story fails.
+        // The first try reads the answer at once, then the story fails
+        // with an error that is not retried (#530).
         final provider = direct([
           asks(),
-          500,
+          400,
           const Reply(partial, cutOff: true),
           asks(),
           narrates('You slip by.'),
@@ -763,13 +774,14 @@ void main() {
         expect(whole['check_retried'], isFalse);
       });
 
-      test('a 500 on the retry still fails the turn', () async {
-        final provider = direct([const Reply(partial, cutOff: true), 500]);
+      // A 5xx is sent again first (#530; see transient_retry_test).
+      test('a 400 on the retry still fails the turn', () async {
+        final provider = direct([const Reply(partial, cutOff: true), 400]);
 
         await expectLater(
             play(provider, 'slip past the guard'),
             throwsA(isA<TurnStreamException>()
-                .having((error) => error.httpStatus, 'httpStatus', 500)));
+                .having((error) => error.httpStatus, 'httpStatus', 400)));
 
         expect(requests, hasLength(2));
         expect(database.tables['turns'] ?? const {}, isEmpty);
