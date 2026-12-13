@@ -166,6 +166,15 @@ are applied, and a proposal whose envelope is malformed or holds a number that c
 stored, such as `1e999`, is dropped. The player is not told; the `turn_stream` event counts
 the drops. A reply in plain text is still accepted as narration with no proposals.
 
+An NPC state proposal's `memory` is added to the primary NPC's memories and kept there. The
+prompt's character layer lists the ones whose visibility is `player` under `NPC memories:`, at
+most 8 (`maxNpcMemoriesInPrompt`, #518), picked as known facts are: first those whose text names
+another NPC or a known place in play in the action or the last two turns, then those named so on
+one of the last three turns, then the newest (`npcMemoryLines` in
+`client/lib/engine/src/campaign_facts.dart`). They are listed oldest first, each on one line and
+cut to 300 characters. A memory whose visibility is `director` is never sent. Every memory stays
+stored, and the NPC state screen and the relationship milestones still read all of them.
+
 When the campaign's approved outline has an active beat, the engine instructions also ask the
 model to say when the turn's narration finishes that beat: a `beat_transition` proposal with the
 status `completed`, `skipped` or `invalidated` and a reason. The engine checks the proposal and
@@ -787,7 +796,9 @@ and direct mode, and reads the local database each time it opens
 
 - It shows the NPC's goals, knowledge, emotions and relationships, and the memories,
   relationship records and world facts whose visibility is `player`. These are the same parts
-  of the state a direct turn's prompt gives the model as public.
+  of the state a direct turn's prompt gives the model as public, though the prompt lists at most
+  8 of the memories (see [Turns on the device](#turns-on-the-device)) and the screen lists them
+  all.
 - It also shows the campaign facts that belong to the NPC (see
   [Turns on the device](#turns-on-the-device)): its memories, its relationships, named after the
   other character, and the campaign's world facts, with the same rules for what only director
