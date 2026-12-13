@@ -275,7 +275,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         }
       },
       'Could not suggest fixes',
-      hint: 'Check your OpenRouter key and try again.',
+      // The provider is chosen for character cards (#446) and resolved by
+      // the repairer, so the hint cannot name it (#541).
+      hint: 'Check your provider and its key, then try again.',
     );
   }
 

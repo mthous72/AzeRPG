@@ -196,7 +196,7 @@ class CampaignModelFields extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: const Text('Let the model reason before each turn'),
             subtitle: const Text('Slower and uses more of the output '
-                'limit. Only some models reason, and only OpenRouter is '
+                'limit. Only some models reason, and only some providers are '
                 'asked.'),
             value: reasoning,
             onChanged: (value) => form.reasoning.value = value,

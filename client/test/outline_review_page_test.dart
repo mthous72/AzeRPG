@@ -11,6 +11,7 @@ import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
@@ -676,6 +677,8 @@ void main() {
       await open(tester, outlines: direct);
       expect(text(tester, 'outline-mode-note'),
           contains('A model writes the outline'));
+      expect(text(tester, 'outline-mode-note'),
+          contains('with your OpenRouter key'));
       for (final key in ['outline-scenes', 'outline-beats']) {
         await tester.tap(find.byKey(Key(key)));
         await tester.pumpAndSettle();
@@ -710,6 +713,43 @@ void main() {
       expect(find.textContaining('Edrin offers a way in.'), findsOneWidget);
       expect(find.textContaining('Edrin lies.'), findsNothing);
       expect(find.textContaining('The guard is bribed.'), findsNothing);
+    });
+
+    testWidgets('direct mode: the note names the outline\'s provider (#541)',
+        (tester) async {
+      final direct = OutlineService(
+        database: database,
+        mode: ProviderMode.direct,
+        models: SingleClientModels(InferenceClient(
+          provider: const InferenceProvider(
+              id: 'groq',
+              name: 'Groq',
+              baseUrl: 'https://api.groq.com/openai/v1'),
+          readKey: () async => 'gsk-test',
+          httpClient: MockClient((_) async => throw StateError('not sent')),
+        )),
+      );
+      await tester.runAsync(() async {});
+      await open(tester, outlines: direct);
+
+      final note = text(tester, 'outline-mode-note');
+      expect(note, contains('one act at a time with your Groq key.'));
+      expect(note, isNot(contains('OpenRouter')));
+    });
+
+    testWidgets(
+        'direct mode: a provider that cannot be resolved is "your '
+        'provider" (#541)', (tester) async {
+      final direct = OutlineService(
+        database: database,
+        mode: ProviderMode.direct,
+        models: _UnresolvedModels(),
+      );
+      await tester.runAsync(() async {});
+      await open(tester, outlines: direct);
+
+      expect(text(tester, 'outline-mode-note'),
+          contains("one act at a time with your provider's key."));
     });
 
     testWidgets('direct mode: the act being written is shown (#412)',
@@ -1064,4 +1104,21 @@ void main() {
       expect(find.byTooltip('Campaign outline'), findsNothing);
     });
   });
+}
+
+/// Models whose provider cannot be resolved, as for a custom provider that
+/// is no longer on the device.
+class _UnresolvedModels implements TaskModels {
+  @override
+  Future<TaskModel> forCampaign(String campaignId, ModelTask task) async =>
+      throw const InferenceException(
+          'This campaign uses a custom provider '
+          'that is not on this device.',
+          code: InferenceException.unknownProvider);
+
+  @override
+  Future<TaskModel> forDefaults(ModelTask task) => forCampaign('', task);
+
+  @override
+  Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
 }

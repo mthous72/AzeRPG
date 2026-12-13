@@ -64,6 +64,9 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
   String? _working;
   String? _error;
 
+  /// The provider that writes the outline, when it is known (#541).
+  String? _providerName;
+
   bool get _direct => widget.outlines.mode == ProviderMode.direct;
 
   @override
@@ -84,10 +87,13 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       final data = await widget.outlines.load(widget.campaignId);
       final director =
           await widget.outlines.directorMode.isOn(widget.campaignId);
+      final providerName =
+          await widget.outlines.providerName(widget.campaignId);
       if (!mounted) return;
       setState(() {
         _data = data;
         _director = director;
+        _providerName = providerName;
         _error = null;
       });
     } catch (error) {
@@ -487,7 +493,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         Text(
             _direct
                 ? 'A model writes the outline one act at a time with your '
-                    'OpenRouter key. A large outline can take a minute or more.'
+                    '${_providerName ?? 'provider\'s'} key. A large outline '
+                    'can take a minute or more.'
                 : 'Offline mode makes a template outline with no network. Its '
                     'text does not reflect your brief; edit the beats to make '
                     'it yours.',

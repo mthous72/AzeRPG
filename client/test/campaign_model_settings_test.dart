@@ -707,6 +707,15 @@ void main() {
       final toggle = find.byKey(const Key('campaign-model-reasoning'));
       await tester.ensureVisible(toggle);
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      // Anthropic and xAI are asked too, not only OpenRouter (#541).
+      final subtitle = find.descendant(
+          of: toggle,
+          matching: find.textContaining('only some providers are asked'));
+      expect(subtitle, findsOneWidget);
+      expect(
+          find.descendant(
+              of: toggle, matching: find.textContaining('OpenRouter')),
+          findsNothing);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       await save(tester);

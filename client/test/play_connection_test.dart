@@ -145,6 +145,18 @@ void main() {
     expect(find.byKey(const Key('offline-notice')), findsOneWidget);
     expect(
         find.textContaining('placeholder text, not a story'), findsOneWidget);
+    // Release builds can play through any provider (#541).
+    final notice = find.byKey(const Key('offline-notice'));
+    expect(
+        find.descendant(
+            of: notice,
+            matching:
+                find.textContaining('play through the provider you choose')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: notice, matching: find.textContaining('OpenRouter')),
+        findsNothing);
     expect(find.byKey(_banner), findsNothing);
     expect(sendEnabled(tester), isTrue);
   });

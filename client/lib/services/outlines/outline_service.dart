@@ -120,6 +120,20 @@ class OutlineService {
   final ProviderMode mode;
   final EngineEnv env;
 
+  /// The name of the provider that writes [campaignId]'s outline (#446),
+  /// for the review page to name it (#541). Null in offline mode, and when
+  /// the provider cannot be resolved: generating then says why.
+  Future<String?> providerName(String campaignId) async {
+    final models = _models;
+    if (mode != ProviderMode.direct || models == null) return null;
+    try {
+      final task = await models.forCampaign(campaignId, ModelTask.outline);
+      return task.client.provider.name;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Generates an outline for [campaignId] from [parameters] (the fields
   /// of the engine's `OutlineParameters`: `mode`, `brief`, the three
   /// counts and `constraints`) and saves it as the campaign's next outline
