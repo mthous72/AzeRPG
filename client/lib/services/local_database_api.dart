@@ -25,6 +25,13 @@ abstract interface class LocalDatabaseApi {
   Future<List<Map<String, dynamic>>> listCampaignFields(
       String table, String campaignId, List<String> fields);
 
+  /// The campaign of each row of [table] whose ID is one of [ids], by row
+  /// ID (#557). An ID with no row is left out. Only each row's ID and
+  /// campaign are read, never its payload, in queries of at most
+  /// [maxIdsPerQuery] IDs ([idBatches]). [table] is one with a campaign
+  /// column: `turns`, `snapshots`, `recaps` or one of [EngineTables].
+  Future<Map<String, String>> campaignIdsOf(String table, Iterable<String> ids);
+
   /// Each stored campaign's play activity, by campaign ID (#547), read with
   /// one grouped query per table, not one per campaign.
   ///
@@ -63,6 +70,25 @@ void checkFieldNames(List<String> fields) {
       throw ArgumentError.value(field, 'fields', 'is not a field name');
     }
   }
+}
+
+/// The most IDs one query of [LocalDatabaseApi.campaignIdsOf] names
+/// (#557): well under SQLite's limit on a statement's parameters, which
+/// is 999 before SQLite 3.32.
+const maxIdsPerQuery = 500;
+
+/// [ids] without repeats, in their order, in batches of at most
+/// [maxIdsPerQuery].
+List<List<String>> idBatches(Iterable<String> ids) {
+  final unique = ids.toSet().toList();
+  return [
+    for (var start = 0; start < unique.length; start += maxIdsPerQuery)
+      unique.sublist(
+          start,
+          start + maxIdsPerQuery < unique.length
+              ? start + maxIdsPerQuery
+              : unique.length),
+  ];
 }
 
 /// A campaign's play activity (#547): when it was last played, and how
