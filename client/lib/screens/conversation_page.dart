@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -182,6 +183,9 @@ class _ConversationPageState extends State<ConversationPage> {
   static const double _inputShare = 0.25;
 
   final _input = TextEditingController();
+
+  /// The story list, so sending an action can show the newest text (#533).
+  final _messageList = GlobalKey<_MessageListState>();
   late final ConversationController _controller = ConversationController(
     campaignId: widget.campaignId,
     streamClient: widget.streamClient,
@@ -680,7 +684,11 @@ class _ConversationPageState extends State<ConversationPage> {
 
   void _send() {
     if (_connected == false) return;
-    if (_controller.send(_input.text)) _input.clear();
+    if (_controller.send(_input.text)) {
+      _input.clear();
+      // Even from higher up, the player sees their action and the reply.
+      _messageList.currentState?.followLatest();
+    }
   }
 
   /// Dismisses the turn error; a dropped turn's action comes back in the
@@ -909,6 +917,7 @@ class _ConversationPageState extends State<ConversationPage> {
                                       child: StoryTextScale(
                                           percent: _textPercent,
                                           child: _MessageList(
+                                              key: _messageList,
                                               controller: controller,
                                               showWarnings: advanced))),
                                   _CappedRows(
@@ -1057,8 +1066,15 @@ class _CappedRows extends StatelessWidget {
 }
 
 /// The conversation so far, with the narration of the turn being played.
-class _MessageList extends StatelessWidget {
-  const _MessageList({required this.controller, this.showWarnings = true});
+///
+/// It follows the newest text while the player is at the bottom (#533):
+/// it opens there, and stays there as narration streams in, messages are
+/// added or the keyboard opens. Scrolling up stops following, so the
+/// player's place stays put; scrolling back to the bottom, Jump to latest
+/// or sending an action ([followLatest]) resumes it.
+class _MessageList extends StatefulWidget {
+  const _MessageList(
+      {required this.controller, this.showWarnings = true, super.key});
 
   final ConversationController controller;
 
@@ -1066,8 +1082,109 @@ class _MessageList extends StatelessWidget {
   final bool showWarnings;
 
   @override
+  State<_MessageList> createState() => _MessageListState();
+}
+
+class _MessageListState extends State<_MessageList> {
+  /// How close to the bottom, in pixels, still counts as at the bottom.
+  static const double _bottomSlack = 24;
+
+  /// Jumps one follow may take before it gives up. Each jump lays out more
+  /// of the list, so the end is reached in a few.
+  static const int _maxJumps = 50;
+
+  final _scroll = ScrollController();
+
+  /// Whether the list keeps the newest text in view.
+  bool _following = true;
+
+  /// Whether a follow is waiting for the end of the frame.
+  bool _followScheduled = false;
+
+  /// Whether the player is more than about a screen above the newest text,
+  /// which shows Jump to latest.
+  bool _showJump = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls to the newest text and follows it again: on Jump to latest, and
+  /// when the player sends an action, even from higher up (#533).
+  void followLatest() {
+    _following = true;
+    _scheduleFollow();
+  }
+
+  /// After the frame, jumps to the end of the list, and again after each
+  /// frame until the end stops moving. One jump is not enough: the list
+  /// builds its items lazily and only estimates how long it is until the
+  /// last ones are laid out.
+  void _scheduleFollow([int jumps = 0]) {
+    if (_followScheduled || jumps >= _maxJumps) return;
+    _followScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _followScheduled = false;
+      if (!mounted || !_following || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.pixels == position.maxScrollExtent) return;
+      position.jumpTo(position.maxScrollExtent);
+      _scheduleFollow(jumps + 1);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Whether [metrics] is at the bottom of the list.
+  static bool _atBottom(ScrollMetrics metrics) =>
+      metrics.maxScrollExtent - metrics.pixels <= _bottomSlack;
+
+  /// Shows Jump to latest when the player is more than about one screen
+  /// above the newest text.
+  void _updateJump(ScrollMetrics metrics) {
+    final show =
+        metrics.maxScrollExtent - metrics.pixels > metrics.viewportDimension;
+    if (show == _showJump) return;
+    // A scroll can end during layout; the button waits for the frame's end.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && show != _showJump) setState(() => _showJump = show);
+      });
+    } else {
+      setState(() => _showJump = show);
+    }
+  }
+
+  /// A scroll by the player, or a jump, decides whether to follow: at the
+  /// bottom it follows, above it the list stays put.
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollUpdateNotification ||
+        notification is ScrollEndNotification) {
+      _following = _atBottom(notification.metrics);
+      _updateJump(notification.metrics);
+    }
+    return false;
+  }
+
+  /// The list's size changed: it grew, or the keyboard opened. A follow
+  /// keeps the newest text in view.
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth != 0) return false;
+    if (_following) {
+      _scheduleFollow();
+    } else {
+      _updateJump(notification.metrics);
+    }
+    return false;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final messages = showWarnings
+    final controller = widget.controller;
+    final messages = widget.showWarnings
         ? controller.messages
         : [
             for (final message in controller.messages)
@@ -1080,16 +1197,22 @@ class _MessageList extends StatelessWidget {
     final card = streaming || thinking;
     final opening = controller.playingOpening;
     if (messages.isEmpty && !card) {
+      // Nothing to keep a place in: the first text is followed.
+      _following = true;
+      _showJump = false;
       return Center(
           child: opening
               ? const _OpeningWelcome()
               : const Text('What do you do?'));
     }
+    // New text, a new message or the streaming card: keep it in view.
+    if (_following) _scheduleFollow();
     final welcome = opening && card ? 1 : 0;
     // The player can select and copy the conversation: drag on desktop,
     // long-press on mobile (#461).
-    return SelectionArea(
+    final list = SelectionArea(
         child: ListView.builder(
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
       itemCount: messages.length + welcome + (card ? 1 : 0),
       itemBuilder: (context, index) {
@@ -1125,6 +1248,28 @@ class _MessageList extends StatelessWidget {
         );
       },
     ));
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onMetrics,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: Stack(children: [
+          Positioned.fill(child: list),
+          if (_showJump)
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: IconButton.filled(
+                key: const Key('jump-to-latest'),
+                tooltip: 'Jump to latest',
+                onPressed: followLatest,
+                // The label is the button's name for screen readers.
+                icon: const Icon(Icons.arrow_downward,
+                    semanticLabel: 'Jump to latest'),
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 }
 
@@ -1464,6 +1609,27 @@ class _Composer extends StatelessWidget {
   final double maxInputHeight;
   final Widget? textSizeButton;
 
+  /// Enter and numpad Enter send; Shift+Enter falls through, so the
+  /// platform adds a new line (#534). Enter on blank text, or while the
+  /// field is disabled, does nothing, and adds no new line either. While an
+  /// input method is composing, Enter falls through and confirms the text.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.enter &&
+        key != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyUpEvent ||
+        HardwareKeyboard.instance.isShiftPressed ||
+        input.value.composing.isValid) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent && enabled && input.text.trim().isNotEmpty) {
+      onSend();
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
       child: Padding(
@@ -1478,16 +1644,24 @@ class _Composer extends StatelessWidget {
               constraints: BoxConstraints(maxHeight: maxInputHeight),
               child: StoryTextScale(
                 percent: textPercent,
-                child: TextField(
-                    controller: input,
-                    enabled: enabled,
-                    minLines: 1,
-                    maxLines: 4,
-                    onSubmitted: (_) => onSend(),
-                    decoration: const InputDecoration(
-                        hintText: 'Describe an action or dialogue',
-                        hintMaxLines: 1,
-                        border: OutlineInputBorder())),
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: _onKey,
+                  // The keyboard shows Send in place of a new line (#534).
+                  child: TextField(
+                      controller: input,
+                      enabled: enabled,
+                      minLines: 1,
+                      maxLines: 4,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => onSend(),
+                      decoration: const InputDecoration(
+                          hintText: 'Describe an action or dialogue',
+                          hintMaxLines: 1,
+                          border: OutlineInputBorder())),
+                ),
               ),
             )),
             const SizedBox(width: 8),
