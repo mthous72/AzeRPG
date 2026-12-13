@@ -228,4 +228,20 @@ void main() {
     expect(b.speciesSkill, 'stealth');
     expect(b.problems, isEmpty);
   });
+
+  test('isDirty: a change counts, an untouched sheet does not (#537)', () {
+    final fresh = builder();
+    expect(fresh.isDirty, isFalse);
+    fresh.setClass('fighter');
+    expect(fresh.isDirty, isTrue);
+
+    final reopened =
+        builder(initial: CharacterSheet.validate(fighter().sheet.json));
+    expect(reopened.isDirty, isFalse);
+    reopened.setSpecies('elf');
+    expect(reopened.isDirty, isTrue);
+    reopened.setSpecies('human');
+    reopened.setSkillfulSkill('stealth');
+    expect(reopened.isDirty, isFalse);
+  });
 }

@@ -271,4 +271,96 @@ void main() {
       expect(find.text('Open'), findsOneWidget);
     });
   });
+
+  group('leaving with unsaved choices (#537)', () {
+    const discardTitle = 'Discard unsaved changes?';
+
+    /// Opens creation over a first route. Creating replaces it with a
+    /// stand-in for play, as the app does.
+    Future<void> open(WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => CampaignCreationPage(
+                      campaignStore: _CreationStore(),
+                      onCreated: (campaign) => Navigator.of(context)
+                          .pushReplacement(MaterialPageRoute(
+                              builder: (_) =>
+                                  Text('Playing ${campaign.title}'))),
+                    ))),
+            child: const Text('Open'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    final premise = find.widgetWithText(TextField, 'Premise');
+
+    testWidgets('Back with a premise asks; Keep editing keeps it',
+        (tester) async {
+      await open(tester);
+      await tester.enterText(premise, 'A lighthouse at the end of the world');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(discardTitle), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignCreationPage), findsOneWidget);
+      expect(find.text('A lighthouse at the end of the world'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text(discardTitle), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignCreationPage), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('a character chosen counts as a change', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('Set up').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
+      await tester.tap(find.text('Attach character'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ari'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(discardTitle), findsOneWidget);
+    });
+
+    testWidgets('nothing chosen leaves without asking', (tester) async {
+      await open(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(discardTitle), findsNothing);
+      expect(find.byType(CampaignCreationPage), findsNothing);
+    });
+
+    testWidgets('Create and play leaves without asking', (tester) async {
+      await open(tester);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
+      for (final name in ['Ari', 'Mara']) {
+        await tester.tap(find.text('Set up').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
+        await tester.tap(find.text('Attach character'));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Create and play'));
+      await tester.tap(find.text('Create and play'));
+      await tester.pumpAndSettle();
+      expect(find.text(discardTitle), findsNothing);
+      expect(find.byType(CampaignCreationPage), findsNothing);
+      expect(find.text('Playing Adventure'), findsOneWidget);
+    });
+  });
 }

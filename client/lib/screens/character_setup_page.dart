@@ -21,6 +21,7 @@ import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
 import 'character_sheet_builder_page.dart';
 import 'widgets/card_import_review.dart';
+import 'widgets/discard_changes_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
 
@@ -532,25 +533,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
   }
 
-  /// Asks before leaving with unsaved edits.
+  /// Asks before leaving with unsaved edits, with the shared dialog (#537).
   Future<void> _confirmLeave() async {
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard unsaved changes?'),
-        content:
-            const Text('Your edits to this character have not been saved.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep editing')),
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Discard')),
-        ],
-      ),
-    );
-    if ((discard ?? false) && mounted) {
+    final discard = await confirmDiscardChanges(context, 'this character');
+    if (discard && mounted) {
       _editor.undo();
       Navigator.of(context).pop();
     }
