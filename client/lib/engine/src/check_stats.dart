@@ -1,0 +1,146 @@
+/// A character's numbers for checks (#565): ability scores, proficiency
+/// bonus, and skill and saving throw totals, all from one current
+/// mechanical state.
+///
+/// The state is the character's current one in a campaign (see
+/// `campaignMechanicalState`, #515): the campaign card's sheet values, which
+/// a level-up or an override changes at once, with the hit points and
+/// conditions the story left. A fifth edition sheet (#406) writes its skill
+/// and saving throw totals into that state, overrides included (see
+/// `sheetMechanical`), so Expertise, Jack of All Trades and any other bonus
+/// the player typed in count.
+///
+/// Meant as the one source of these numbers, for the check the engine rolls
+/// and for what a turn's prompt says the character can do (#566).
+library;
+
+import 'ability_generation.dart';
+import 'character_sheet.dart';
+import 'models.dart';
+
+/// The ability score used for a character with no scores recorded.
+const defaultAbilityScore = 10;
+
+/// The ability each skill of the SRD 5.2.1 rules uses, by skill key (see
+/// [skillKey]). The same as the bundled rules data's skills.
+const skillAbilities = <String, String>{
+  'acrobatics': 'dexterity',
+  'animal-handling': 'wisdom',
+  'arcana': 'intelligence',
+  'athletics': 'strength',
+  'deception': 'charisma',
+  'history': 'intelligence',
+  'insight': 'wisdom',
+  'intimidation': 'charisma',
+  'investigation': 'intelligence',
+  'medicine': 'wisdom',
+  'nature': 'intelligence',
+  'perception': 'wisdom',
+  'performance': 'charisma',
+  'persuasion': 'charisma',
+  'religion': 'intelligence',
+  'sleight-of-hand': 'dexterity',
+  'stealth': 'dexterity',
+  'survival': 'wisdom',
+};
+
+const _abilityAbbreviations = {
+  'str': 'strength',
+  'dex': 'dexterity',
+  'con': 'constitution',
+  'int': 'intelligence',
+  'wis': 'wisdom',
+  'cha': 'charisma',
+};
+
+/// [name] as a skill key of the SRD data: lower case, with runs of spaces,
+/// hyphens and underscores made one hyphen (`Sleight of Hand` is
+/// `sleight-of-hand`).
+String skillKey(String name) =>
+    name.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '-');
+
+/// [name] as an ability key (`Dexterity` and `DEX` are `dexterity`).
+String abilityKey(String name) {
+  final key = name.trim().toLowerCase();
+  return _abilityAbbreviations[key] ?? key;
+}
+
+/// A character's numbers for checks. See the library comment.
+class CheckStats {
+  const CheckStats._({
+    required this.abilityScores,
+    required this.proficiencyBonus,
+    required this.skills,
+    required this.savingThrows,
+    required this.skillProficiencies,
+    required this.savingThrowProficiencies,
+  });
+
+  /// No numbers: every score is [defaultAbilityScore] and nothing adds.
+  static const none = CheckStats._(
+    abilityScores: null,
+    proficiencyBonus: null,
+    skills: {},
+    savingThrows: {},
+    skillProficiencies: {},
+    savingThrowProficiencies: {},
+  );
+
+  /// The numbers of [state], a character's current mechanical state, with
+  /// the proficiencies [sheet] marks, when the character has a fifth edition
+  /// sheet. Skill and saving throw names are matched as [skillKey] and
+  /// [abilityKey] make them.
+  factory CheckStats.of(MechanicalState state, {CharacterSheet? sheet}) =>
+      CheckStats._(
+        abilityScores: state.abilityScores,
+        proficiencyBonus: state.proficiencyBonus,
+        skills: {
+          for (final MapEntry(:key, :value) in state.skills.entries)
+            skillKey(key): value,
+        },
+        savingThrows: {
+          for (final MapEntry(:key, :value) in state.savingThrows.entries)
+            abilityKey(key): value,
+        },
+        skillProficiencies: {
+          for (final skill in sheet?.skillProficiencies ?? const <String>[])
+            skillKey(skill),
+        },
+        savingThrowProficiencies: {
+          for (final ability
+              in sheet?.savingThrowProficiencies ?? const <String>[])
+            abilityKey(ability),
+        },
+      );
+
+  /// The character's scores, or null when none are recorded.
+  final AbilityScores? abilityScores;
+
+  /// The character's proficiency bonus, or null when none is recorded.
+  final int? proficiencyBonus;
+
+  /// Skill totals by skill key: modifier, proficiency and any override.
+  final Map<String, int> skills;
+
+  /// Saving throw totals by ability key, likewise.
+  final Map<String, int> savingThrows;
+
+  /// The skill keys the sheet marks proficient; empty without a sheet.
+  final Set<String> skillProficiencies;
+
+  /// The abilities whose saving throws the sheet marks proficient.
+  final Set<String> savingThrowProficiencies;
+
+  /// The score of [ability], or [defaultAbilityScore] when none is recorded.
+  int score(String ability) =>
+      abilityScores?.json[abilityKey(ability)] as int? ?? defaultAbilityScore;
+
+  /// The modifier of [ability]'s [score].
+  int modifier(String ability) => abilityModifier(score(ability));
+
+  /// The total of the skill [name], or null when the state has none.
+  int? skill(String name) => skills[skillKey(name)];
+
+  /// The total of [ability]'s saving throw, or null when the state has none.
+  int? save(String ability) => savingThrows[abilityKey(ability)];
+}

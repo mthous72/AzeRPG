@@ -180,8 +180,9 @@ void main() {
         'charisma': 10,
       });
 
-      final request =
-          checkRequest(parseCheckDecision(asks()).decision!, scores: scores);
+      final request = checkRequest(parseCheckDecision(asks()).decision!,
+          stats: CheckStats.of(
+              MechanicalState.validate({'ability_scores': scores.json})));
 
       expect(request.abilityScore, 16);
       expect(
@@ -281,11 +282,15 @@ void main() {
         'athletics',
       ],
     );
+    // Its proficiencies and bonus, without the totals a card stores.
+    final bare = CheckStats.of(
+        MechanicalState.validate({'proficiency_bonus': 3}),
+        sheet: sheet);
     CheckDecision decide(String reply) => parseCheckDecision(reply).decision!;
 
     test('a proficient skill adds the proficiency bonus', () {
-      final request = checkRequest(decide(asks(skill: 'Stealth')),
-          seed: 4, sheet: sheet, proficiencyBonus: 3);
+      final request =
+          checkRequest(decide(asks(skill: 'Stealth')), seed: 4, stats: bare);
       expect(request.proficient, isTrue);
       expect(request.proficiencyBonus, 3);
       final result = const NarrativeCheckEngine().resolve(request);
@@ -297,8 +302,7 @@ void main() {
       expect(skillKey('Sleight of Hand'), 'sleight-of-hand');
       expect(skillKey(' animal_handling '), 'animal-handling');
       expect(
-          checkRequest(decide(asks(skill: 'Sleight of Hand')),
-                  sheet: sheet, proficiencyBonus: 3)
+          checkRequest(decide(asks(skill: 'Sleight of Hand')), stats: bare)
               .proficient,
           isTrue);
     });
@@ -306,33 +310,167 @@ void main() {
     test('a skill it lacks and an ability check add nothing', () {
       final arcana = checkRequest(
           decide(asks(ability: 'intelligence', skill: 'Arcana')),
-          sheet: sheet,
-          proficiencyBonus: 3);
+          stats: bare);
       expect(arcana.proficient, isFalse);
       expect(arcana.proficiencyBonus, 0);
-      final ability = checkRequest(decide(asks(kind: 'ability', skill: null)),
-          sheet: sheet, proficiencyBonus: 3);
+      final ability =
+          checkRequest(decide(asks(kind: 'ability', skill: null)), stats: bare);
       expect(ability.proficient, isFalse);
     });
 
     test('a saving throw of the class adds the bonus', () {
       final dex = checkRequest(decide(asks(kind: 'saving_throw', skill: null)),
-          sheet: sheet, proficiencyBonus: 3);
+          stats: bare);
       expect(dex.proficient, isTrue);
       expect(dex.proficiencyBonus, 3);
       final wis = checkRequest(
           decide(asks(kind: 'saving_throw', ability: 'wisdom', skill: null)),
-          sheet: sheet,
-          proficiencyBonus: 3);
+          stats: bare);
       expect(wis.proficient, isFalse);
     });
 
     test('without a sheet the request is as before', () {
       final decision = decide(asks());
       expect(checkRequest(decision, seed: 4).json,
-          checkRequest(decision, seed: 4, proficiencyBonus: 3).json);
-      expect(checkRequest(decision, seed: 4, sheet: sheet).json,
+          checkRequest(decision, seed: 4, stats: CheckStats.none).json);
+      expect(
+          checkRequest(decision,
+              seed: 4,
+              stats: CheckStats.of(
+                  MechanicalState.validate({'proficiency_bonus': 3}))).json,
           checkRequest(decision, seed: 4).json);
+    });
+  });
+
+  group('the sheet\'s totals (#565)', () {
+    // A level 1 rogue: DEX 14 (+2), proficiency +2, proficient in Stealth,
+    // and Stealth overridden to +7 when asked (Expertise and more).
+    CharacterSheet rogue({Map<String, int> overrides = const {}}) => srd.sheet(
+          cls: 'rogue',
+          background: 'criminal',
+          base: const [10, 12, 13, 15, 8, 14],
+          bonuses: const {'dexterity': 2, 'intelligence': 1},
+          skills: const [
+            'stealth',
+            'sleight-of-hand',
+            'acrobatics',
+            'deception',
+            'insight',
+            'perception',
+          ],
+          overrides: overrides,
+        );
+    CheckStats statsOf(CharacterSheet sheet) => CheckStats.of(
+        MechanicalState.validate(
+            sheetMechanical(deriveSheet(sheet, srd.loadSrdRules()), {})),
+        sheet: sheet);
+    CheckDecision decide(String reply) => parseCheckDecision(reply).decision!;
+    int bonus(NarrativeCheckRequest request) {
+      final roll = const NarrativeCheckEngine().resolve(request).breakdown;
+      return roll.total - roll.selectedRoll;
+    }
+
+    test('a Stealth check adds the overridden total', () {
+      final sheet = rogue(overrides: const {'skills.stealth': 7});
+      final stats = statsOf(sheet);
+      expect(stats.score('dexterity'), 14);
+      expect(stats.proficiencyBonus, 2);
+      expect(sheet.skillProficiencies, contains('stealth'));
+
+      final request =
+          checkRequest(decide(asks(skill: 'Stealth')), seed: 4, stats: stats);
+
+      expect(bonus(request), 7);
+      expect(request.abilityScore, 14);
+      expect(request.proficient, isTrue);
+      expect(request.proficiencyBonus, 2);
+      expect(request.otherModifier, 3);
+      expect(
+          describeCheck(const NarrativeCheckEngine().resolve(request)),
+          allOf(contains('ability +2'), contains('proficiency +2'),
+              contains('other +3')));
+    });
+
+    test('without an override the total is the derived one', () {
+      final request =
+          checkRequest(decide(asks(skill: 'stealth')), stats: statsOf(rogue()));
+      expect(bonus(request), 4);
+      expect(request.otherModifier, 0);
+    });
+
+    test('a skill uses its own ability, not the one the model named', () {
+      final stats = statsOf(rogue(overrides: const {'skills.stealth': 7}));
+      final request = checkRequest(
+          decide(asks(ability: 'strength', skill: 'Stealth')),
+          stats: stats);
+      expect(request.ability, 'dexterity');
+      expect(request.abilityScore, 14);
+      expect(bonus(request), 7);
+      // Persuasion is Charisma's, whatever the model said.
+      final persuasion = checkRequest(
+          decide(asks(ability: 'dexterity', skill: 'Persuasion')),
+          stats: stats);
+      expect(persuasion.ability, 'charisma');
+      expect(bonus(persuasion), stats.skill('persuasion'));
+    });
+
+    test('a skill the rules do not have keeps the named ability', () {
+      final request = checkRequest(
+          decide(asks(ability: 'intelligence', skill: 'Lockpicking')),
+          stats: statsOf(rogue()));
+      expect(request.ability, 'intelligence');
+      expect(bonus(request), abilityModifier(16));
+    });
+
+    test('a saving throw adds its overridden total', () {
+      final stats = statsOf(rogue(overrides: const {
+        'saving_throws.dexterity': 9,
+        'saving_throws.wisdom': 1,
+      }));
+      final dex = checkRequest(decide(asks(kind: 'saving_throw', skill: null)),
+          stats: stats);
+      expect(bonus(dex), 9);
+      expect(dex.proficient, isTrue);
+      // Not proficient: +1 over a modifier of -1.
+      final wis = checkRequest(
+          decide(asks(kind: 'saving_throw', ability: 'wisdom', skill: null)),
+          stats: stats);
+      expect(wis.proficient, isFalse);
+      expect(bonus(wis), 1);
+      expect(wis.otherModifier, 2);
+    });
+
+    test('an ability check adds the named ability\'s modifier alone', () {
+      final request = checkRequest(
+          decide(asks(kind: 'ability', ability: 'dexterity', skill: 'Stealth')),
+          stats: statsOf(rogue(overrides: const {'skills.stealth': 7})));
+      expect(request.ability, 'dexterity');
+      expect(bonus(request), 2);
+      expect(request.proficient, isFalse);
+    });
+
+    test('a card without a sheet uses its own totals', () {
+      final stats = CheckStats.of(MechanicalState.validate({
+        'ability_scores': srd.scores([10, 16, 10, 10, 10, 10]),
+        'proficiency_bonus': 2,
+        'skills': {'Sleight of Hand': 8},
+        'saving_throws': {'DEX': 6},
+      }));
+      final sleight =
+          checkRequest(decide(asks(skill: 'sleight_of_hand')), stats: stats);
+      expect(bonus(sleight), 8);
+      expect(sleight.proficient, isFalse);
+      expect(sleight.otherModifier, 5);
+      expect(
+          bonus(checkRequest(decide(asks(kind: 'saving_throw', skill: null)),
+              stats: stats)),
+          6);
+    });
+
+    test('the skill abilities are the bundled rules\'', () {
+      expect(skillAbilities, {
+        for (final skill in srd.loadSrdRules().skills) skill.key: skill.ability
+      });
     });
   });
 
@@ -433,6 +571,93 @@ void main() {
       final result = rolled(seed: checkSeed('turn-1'), proficiency: 3);
       expect(events.first, TurnEvent.stateOutcome(describeCheck(result)));
       expect(describeCheck(result), contains('proficiency +3'));
+    });
+
+    /// The user character's card: [sheet] (see `srd.sheetJson`) and the
+    /// `mechanical` state the card editor writes from it.
+    Future<void> saveSheetCard(Map<String, dynamic> sheet) async {
+      final derived =
+          deriveSheet(CharacterSheet.validate(sheet), srd.loadSrdRules());
+      final card = (await database.get('characters', userId))!;
+      await database.put('characters', userId, {
+        ...card,
+        'mechanical': sheetMechanical(
+            derived,
+            Map<String, dynamic>.from(
+                (card['mechanical'] as Map?) ?? const {})),
+        'extensions': {characterSheetKey: sheet},
+      });
+    }
+
+    // A rogue with DEX 14, proficient in Stealth.
+    Map<String, dynamic> rogue(
+            {int level = 1,
+            Map<String, int> improvements = const {},
+            Map<String, int> overrides = const {}}) =>
+        srd.sheetJson(
+          cls: 'rogue',
+          subclass: level >= 3 ? 'thief' : null,
+          level: level,
+          background: 'criminal',
+          base: const [10, 12, 13, 15, 8, 14],
+          bonuses: const {'dexterity': 2, 'intelligence': 1},
+          improvements: improvements,
+          skills: const [
+            'stealth',
+            'sleight-of-hand',
+            'acrobatics',
+            'deception',
+            'insight',
+            'perception',
+          ],
+          overrides: overrides,
+        );
+
+    test('a Stealth check adds the sheet\'s Stealth total (#565)', () async {
+      await saveSheetCard(rogue(overrides: {'skills.stealth': 7}));
+      final provider = direct([
+        asks(ability: 'strength', skill: 'stealth'),
+        narrates('You slip by.'),
+      ]);
+
+      final (events, _) = await play(provider, 'slip past the guard');
+
+      // DEX 14 (+2), proficiency +2, and the rest of the +7 as other.
+      final result = rolled(
+          seed: checkSeed('turn-1'), score: 14, proficiency: 2, other: 3);
+      expect(result.breakdown.total - result.breakdown.selectedRoll, 7);
+      expect(events.first, TurnEvent.stateOutcome(describeCheck(result)));
+    });
+
+    test(
+        'a level-up on the card is used, and the story\'s hit points kept '
+        '(#565)', () async {
+      await saveSheetCard(rogue(level: 4));
+      // The story hurt and poisoned the character at level 4.
+      final card = (await database.get('characters', userId))!;
+      final level4 = MechanicalState.validate(card['mechanical']);
+      await EngineStateStore(database).saveMechanicalState(
+          campaignId,
+          userId,
+          level4.copyWith({
+            'hit_points_current': 5,
+            'conditions': ['poisoned'],
+          }));
+      expect(level4.proficiencyBonus, 2);
+      // Then the player raised the card to level 5, with DEX 16.
+      await saveSheetCard(rogue(level: 5, improvements: {'dexterity': 2}));
+      final provider = direct([asks(), narrates('You slip by.')]);
+
+      final (events, _) = await play(provider, 'slip past the guard');
+
+      // DEX 16 (+3) and the level 5 bonus, +3.
+      final result =
+          rolled(seed: checkSeed('turn-1'), score: 16, proficiency: 3);
+      expect(events.first, TurnEvent.stateOutcome(describeCheck(result)));
+      final story = (await EngineStateStore(database)
+          .mechanicalState(campaignId, userId))!;
+      expect(story.hitPointsCurrent, 5);
+      expect(story.conditions, ['poisoned']);
     });
 
     test('rolls the check the model asks for, before the narration', () async {
