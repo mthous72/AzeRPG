@@ -101,6 +101,42 @@ void main() {
       expect(blank.hasText, isFalse);
       expect(blank.namesAny(['flood']), isFalse);
       expect(NamesInPlay.none.namesAny(['flood']), isFalse);
+      expect(blank.compiledNameCount, 0);
+    });
+
+    test('give the same answers with their patterns compiled once (#588)', () {
+      const text = 'At the Silver-Gate, Ælfric asks the WARDENS about '
+          "the flood and Brann's forge.";
+      final inPlay = NamesInPlay.find(text, []);
+      const asked = [
+        'The Wardens',
+        'wardens',
+        'Warden',
+        'The Silver Gate',
+        'silver gate',
+        'Ælfric',
+        'Elfric',
+        "Brann's Forge",
+        'forge',
+        'The',
+        ' -- ',
+        'flood',
+        'The Great Flood',
+        'bay keeper',
+      ];
+      // As namesAny answered before its patterns were kept: one fresh
+      // pattern per name per call.
+      bool fresh(List<String> names) =>
+          names.any((name) => namePattern(name)?.hasMatch(text) ?? false);
+      for (var round = 0; round < 3; round++) {
+        for (final name in asked) {
+          expect(inPlay.namesAny([name]), fresh([name]), reason: name);
+        }
+        expect(inPlay.namesAny(asked), fresh(asked));
+        expect(inPlay.namesAny(const ['Warden', 'Elfric']), isFalse);
+      }
+      // Each name is compiled once, however often it is asked about.
+      expect(inPlay.compiledNameCount, asked.toSet().length);
     });
   });
 

@@ -198,6 +198,8 @@ class DeviceTurnEngine {
         final inPlay = NamesInPlay.find(
             _windowText(opening ? '' : playerInput, history), playNames);
         final sticky = NamesInPlay.find(_stickyText(history), playNames);
+        // Computed once for the four fact sections below (#588).
+        final sentPinned = sentPinnedFacts(facts, names);
         final current = latestPlaceId(existing);
         final focus = places == null
             ? null
@@ -245,13 +247,15 @@ class DeviceTurnEngine {
               ])
                 storyDetailsOf(await _store.character(campaign.id, id)),
             ]),
-            pinnedFacts: pinnedFactsText(facts, names),
-            hiddenPinnedFacts: hiddenPinnedFactsText(facts, names),
+            pinnedFacts: pinnedFactsText(facts, names, sentPinned: sentPinned),
+            hiddenPinnedFacts:
+                hiddenPinnedFactsText(facts, names, sentPinned: sentPinned),
             // The primary NPC is never a name in play (see _playNames), so
             // hidden facts about them have a tier of their own (#658).
             hiddenFacts: hiddenFactsText(facts, names,
                 inPlay: inPlay,
                 sticky: sticky,
+                sentPinned: sentPinned,
                 primaryNpc: npc == null
                     ? NamesInPlay.none
                     : NamesInPlay.of(
@@ -261,8 +265,8 @@ class DeviceTurnEngine {
                 ? ''
                 : npcPrivateNotesText(
                     campaign.primaryNpcState?.privateNotes ?? const []),
-            knownFacts:
-                knownFactsText(facts, names, inPlay: inPlay, sticky: sticky),
+            knownFacts: knownFactsText(facts, names,
+                inPlay: inPlay, sticky: sticky, sentPinned: sentPinned),
             locations: true,
             currentPlace: currentPlaceText(places, current),
             knownPlaces: knownPlacesText(places, focusId: focus),

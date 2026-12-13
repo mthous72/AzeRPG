@@ -873,6 +873,10 @@ String? _describe(CampaignFact fact, Map<String, String> names, int length,
 /// The pinned facts a prompt sends (#487): of the pinned facts [names] can
 /// describe, the [maxPinnedFacts] most recently pinned (by `pinnedAt`, then
 /// ID), oldest first. Hidden ones count toward the budget too.
+///
+/// A prompt build computes this once and passes it, as `sentPinned`, to
+/// [pinnedFactsText], [hiddenPinnedFactsText], [hiddenFactsText] and
+/// [knownFactsText] (#588); each computes it itself when it is not given.
 List<CampaignFact> sentPinnedFacts(
     List<CampaignFact> facts, Map<String, String> names) {
   final pinned = [
@@ -902,25 +906,33 @@ const hiddenPinnedFactsHeading =
 
 /// The player-visible facts of [sentPinnedFacts], for the scene context:
 /// [pinnedFactsHeading] and one line each, or '' when there are none.
-String pinnedFactsText(List<CampaignFact> facts, Map<String, String> names) =>
-    _pinnedText(pinnedFactsHeading, facts, names, visible: true);
+/// [sentPinned] is [sentPinnedFacts] of [facts] and [names], if the caller
+/// has it.
+String pinnedFactsText(List<CampaignFact> facts, Map<String, String> names,
+        {List<CampaignFact>? sentPinned}) =>
+    _pinnedText(
+        pinnedFactsHeading, sentPinned ?? sentPinnedFacts(facts, names), names,
+        visible: true);
 
 /// The hidden facts of [sentPinnedFacts], for the engine's protected
 /// instructions: [hiddenPinnedFactsHeading] and one line each, or '' when
-/// there are none.
+/// there are none. [sentPinned] is as for [pinnedFactsText].
 String hiddenPinnedFactsText(
-        List<CampaignFact> facts, Map<String, String> names) =>
-    _pinnedText(hiddenPinnedFactsHeading, facts, names, visible: false);
+        List<CampaignFact> facts, Map<String, String> names,
+        {List<CampaignFact>? sentPinned}) =>
+    _pinnedText(hiddenPinnedFactsHeading,
+        sentPinned ?? sentPinnedFacts(facts, names), names,
+        visible: false);
 
-/// The facts of [sentPinnedFacts] whose [CampaignFact.playerVisible] is
-/// [visible], under [heading]. Each line is on one line and cut to
-/// [_promptLength] characters, so stored text cannot add lines or headings
-/// to the prompt.
+/// The facts of [sent], the [sentPinnedFacts], whose
+/// [CampaignFact.playerVisible] is [visible], under [heading]. Each line is
+/// on one line and cut to [_promptLength] characters, so stored text cannot
+/// add lines or headings to the prompt.
 String _pinnedText(
-    String heading, List<CampaignFact> facts, Map<String, String> names,
+    String heading, List<CampaignFact> sent, Map<String, String> names,
     {required bool visible}) {
   final lines = [
-    for (final fact in sentPinnedFacts(facts, names))
+    for (final fact in sent)
       if (fact.playerVisible == visible)
         if (_describe(fact, names, _promptLength, news: false) case final line?)
           '- ${_flat(line, _promptLength)}',
@@ -940,21 +952,22 @@ String _pinnedText(
 /// Hidden pinned facts the prompt already sends ([sentPinnedFacts]) are
 /// left out, and so is a fact naming a character that is gone. Any other
 /// hidden fact the turn does not name, in play or sticky, is not sent
-/// (#472).
+/// (#472). [sentPinned] is as for [pinnedFactsText].
 List<CampaignFact> sentHiddenFacts(
   List<CampaignFact> facts,
   Map<String, String> names, {
   NamesInPlay inPlay = NamesInPlay.none,
   NamesInPlay sticky = NamesInPlay.none,
   NamesInPlay primaryNpc = NamesInPlay.none,
+  List<CampaignFact>? sentPinned,
 }) {
-  final sentPinned = {
-    for (final fact in sentPinnedFacts(facts, names)) fact.id,
+  final pinnedIds = {
+    for (final fact in sentPinned ?? sentPinnedFacts(facts, names)) fact.id,
   };
   final hidden = [
     for (final fact in facts)
       if (!fact.playerVisible &&
-          !sentPinned.contains(fact.id) &&
+          !pinnedIds.contains(fact.id) &&
           _describe(fact, names, _promptLength, news: false) != null)
         fact,
   ]..sort((a, b) {
@@ -997,17 +1010,22 @@ const hiddenFactsHeading =
 
 /// The facts of [sentHiddenFacts], for the engine's protected instructions:
 /// [hiddenFactsHeading] and one line each, on one line and cut to
-/// [_promptLength] characters, or '' when there are none.
+/// [_promptLength] characters, or '' when there are none. [sentPinned] is
+/// as for [pinnedFactsText].
 String hiddenFactsText(
   List<CampaignFact> facts,
   Map<String, String> names, {
   NamesInPlay inPlay = NamesInPlay.none,
   NamesInPlay sticky = NamesInPlay.none,
   NamesInPlay primaryNpc = NamesInPlay.none,
+  List<CampaignFact>? sentPinned,
 }) {
   final lines = [
     for (final fact in sentHiddenFacts(facts, names,
-        inPlay: inPlay, sticky: sticky, primaryNpc: primaryNpc))
+        inPlay: inPlay,
+        sticky: sticky,
+        primaryNpc: primaryNpc,
+        sentPinned: sentPinned))
       if (_describe(fact, names, _promptLength, news: false) case final line?)
         '- ${_flat(line, _promptLength)}',
   ];
@@ -1059,22 +1077,23 @@ String npcPrivateNotesText(List<String> notes) {
 /// Characters are named from [names]; a fact naming a character that is
 /// gone is left out. Each fact is on one line and cut to [_promptLength]
 /// characters, so stored text cannot add lines or headings to the prompt
-/// (#521).
+/// (#521). [sentPinned] is as for [pinnedFactsText].
 String knownFactsText(
   List<CampaignFact> facts,
   Map<String, String> names, {
   NamesInPlay inPlay = NamesInPlay.none,
   NamesInPlay sticky = NamesInPlay.none,
+  List<CampaignFact>? sentPinned,
 }) {
-  final sentPinned = {
-    for (final fact in sentPinnedFacts(facts, names)) fact.id,
+  final pinnedIds = {
+    for (final fact in sentPinned ?? sentPinnedFacts(facts, names)) fact.id,
   };
   List<String> lines(String kind) {
     final visible = [
       for (final fact in facts)
         if (fact.kind == kind &&
             fact.playerVisible &&
-            !sentPinned.contains(fact.id))
+            !pinnedIds.contains(fact.id))
           if (_describe(fact, names, _promptLength, news: false)
               case final line?)
             (fact, line),

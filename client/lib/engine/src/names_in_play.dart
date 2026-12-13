@@ -47,7 +47,8 @@ RegExp? namePattern(String name) {
 
 /// The names a turn's prompt counts as in play (#472).
 class NamesInPlay {
-  const NamesInPlay._(this.characterIds, this._patterns, [this._text = '']);
+  const NamesInPlay._(this.characterIds, this._patterns,
+      [this._text = '', this._namePatterns = const {}]);
 
   /// Nothing in play: facts are picked by recency alone.
   static const none = NamesInPlay._({}, []);
@@ -69,7 +70,7 @@ class NamesInPlay {
       patterns.addAll(own);
       if (candidate.characterId case final id?) characterIds.add(id);
     }
-    return NamesInPlay._(characterIds, patterns, text);
+    return NamesInPlay._(characterIds, patterns, text, <String, RegExp?>{});
   }
 
   /// All of [names] in play, by ID, name and alias, with no text scanned,
@@ -98,6 +99,15 @@ class NamesInPlay {
   /// The text scanned, or '' for [none].
   final String _text;
 
+  /// The [namePattern] of each name [namesAny] was asked about, compiled
+  /// once and kept for later calls (#588): one prompt asks about each lore
+  /// fact's names several times. Empty, and never written, with no text.
+  final Map<String, RegExp?> _namePatterns;
+
+  /// How many names [namesAny] has compiled a pattern for. For tests
+  /// (#588).
+  int get compiledNameCount => _namePatterns.length;
+
   /// Whether no candidate was found.
   bool get isEmpty => characterIds.isEmpty && _patterns.isEmpty;
 
@@ -109,11 +119,12 @@ class NamesInPlay {
 
   /// Whether the scanned text names any of [names], as [namePattern] finds
   /// them: whole words, in any case. Used for a lore fact's own entry name
-  /// and keywords (#474).
+  /// and keywords (#474). Each name's pattern is compiled only once.
   bool namesAny(Iterable<String> names) {
     if (_text.isEmpty) return false;
     for (final name in names) {
-      if (namePattern(name)?.hasMatch(_text) ?? false) return true;
+      final pattern = _namePatterns.putIfAbsent(name, () => namePattern(name));
+      if (pattern?.hasMatch(_text) ?? false) return true;
     }
     return false;
   }

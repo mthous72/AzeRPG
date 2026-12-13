@@ -1970,6 +1970,93 @@ void main() {
       expect(text, isNot(contains('Entry 0')));
     });
   });
+
+  group('a prompt with a large lorebook (#588)', () {
+    const lorebook = 300;
+    final imported = _imported([
+      for (var i = 0; i < lorebook; i++)
+        _lore('Entry $i', keys: ['key $i', 'shared key']),
+    ]).facts;
+    // Half the entries visible, and a few of each pinned.
+    CampaignFact pinnedEvery37th(int i, CampaignFact fact) => i % 37 == 0
+        ? fact.pinnedByPlayer(
+            '2009-01-01T00:00:${(i % 60).toString().padLeft(2, '0')}Z')
+        : fact;
+    final facts = [
+      for (final (i, fact) in imported.indexed)
+        pinnedEvery37th(i, i % 2 == 0 ? _visible(fact) : fact),
+    ];
+    const window = 'I ask about entry 4, key 7 and key 120.';
+
+    test('compiles each lore name once for all its sections', () {
+      final inPlay = NamesInPlay.find(window, const []);
+      final sticky = NamesInPlay.find('The shared key is lost.', const []);
+      final sentPinned = sentPinnedFacts(facts, names);
+      final sections = [
+        hiddenFactsText(facts, names,
+            inPlay: inPlay, sticky: sticky, sentPinned: sentPinned),
+        knownFactsText(facts, names,
+            inPlay: inPlay, sticky: sticky, sentPinned: sentPinned),
+      ];
+      final loreNames = {
+        for (final fact in facts) ...fact.lore!.names,
+      };
+      expect(inPlay.compiledNameCount, greaterThan(0));
+      expect(inPlay.compiledNameCount, lessThanOrEqualTo(loreNames.length));
+      expect(sticky.compiledNameCount, lessThanOrEqualTo(loreNames.length));
+
+      // Built again with the same names in play, nothing more is compiled
+      // and the text is the same.
+      final compiled = inPlay.compiledNameCount;
+      expect([
+        hiddenFactsText(facts, names,
+            inPlay: inPlay, sticky: sticky, sentPinned: sentPinned),
+        knownFactsText(facts, names,
+            inPlay: inPlay, sticky: sticky, sentPinned: sentPinned),
+      ], sections);
+      expect(inPlay.compiledNameCount, compiled);
+
+      // And the same as with fresh names in play, and the pinned facts
+      // worked out by each section itself.
+      expect(sections, [
+        hiddenFactsText(facts, names,
+            inPlay: NamesInPlay.find(window, const []),
+            sticky: NamesInPlay.find('The shared key is lost.', const [])),
+        knownFactsText(facts, names,
+            inPlay: NamesInPlay.find(window, const []),
+            sticky: NamesInPlay.find('The shared key is lost.', const [])),
+      ]);
+      expect(sections.join(), contains('Entry 4'));
+    });
+
+    test('sends the same pinned facts when they are worked out once', () {
+      final sentPinned = sentPinnedFacts(facts, names);
+      expect(sentPinned, isNotEmpty);
+      final inPlay = NamesInPlay.find(window, const []);
+      expect(pinnedFactsText(facts, names, sentPinned: sentPinned),
+          pinnedFactsText(facts, names));
+      expect(hiddenPinnedFactsText(facts, names, sentPinned: sentPinned),
+          hiddenPinnedFactsText(facts, names));
+      expect(
+          sentHiddenFacts(facts, names, inPlay: inPlay, sentPinned: sentPinned),
+          sentHiddenFacts(facts, names, inPlay: inPlay));
+      expect(knownFactsText(facts, names, sentPinned: sentPinned),
+          knownFactsText(facts, names));
+    });
+
+    test('uses the pinned facts it is given, not its own', () {
+      // Given none, no section works them out again: none is pinned.
+      final inPlay = NamesInPlay.find(window, const []);
+      expect(pinnedFactsText(facts, names, sentPinned: const []), '');
+      expect(hiddenPinnedFactsText(facts, names, sentPinned: const []), '');
+      final unpinned = [
+        for (final fact in facts)
+          if (fact.pinned) fact.unpinnedByPlayer() else fact,
+      ];
+      expect(knownFactsText(facts, names, inPlay: inPlay, sentPinned: const []),
+          knownFactsText(unpinned, names, inPlay: inPlay));
+    });
+  });
 }
 
 /// [fact] as if recorded at [time].
