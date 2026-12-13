@@ -98,6 +98,16 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
     backup, if it is ready (`ModelRouter.readiness`) and is not the same provider and model.
     Never a second switch, never after narration began. Turn events record the limit, the
     providers' IDs and what became of the backup. Older apps ignore `backup` (format unchanged).
+    Amended by [#530](https://github.com/mthous72/AzeRPG/issues/530): a failure that may clear
+    (a 5xx, Anthropic's overload included; a 408 or a timeout; a network failure; a stream that
+    drops) before any narration was shown is sent again once, with the same turn ID, after about
+    2 seconds or the provider's `Retry-After` when it is 10 seconds or less (longer fails the
+    turn). If that fails the same way, the turn switches to the backup by the same rules, with
+    the notice "`<Provider>` is unavailable right now, so this turn is played with `<Backup>`.";
+    without a backup it fails with the usual message. It applies to the check request and the
+    story request, once a turn in all. A rejected key, missing credit, another 4xx, a refusal, a
+    cut-off and a limit are never sent again. Turn events record `transient_retries` and
+    `backup_reason` (`limit` or `transient`).
 11. **One Providers page, in both modes**
     ([#449](https://github.com/mthous72/AzeRPG/issues/449); plan
     `thoughts/shared/plans/2026-12-11-issue-449-one-providers-page-plan.md`). Testing showed

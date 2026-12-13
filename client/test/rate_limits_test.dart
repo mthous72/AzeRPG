@@ -595,15 +595,16 @@ void main() {
       expect((await lastTurnEvent())['backup'], 'narration_started');
     });
 
+    // A 5xx is sent again, then switches (#530; see transient_retry_test).
     test('other failures never switch', () async {
-      replies['api.groq.com'] = () => _status(503, 'down');
+      replies['api.groq.com'] = () => _status(401, 'bad key');
       await choose(
           const CampaignModelSettings(provider: 'groq', backup: ModelChoice()));
 
       final (_, error) = await play();
 
       expect(sent, hasLength(1));
-      expect(error!.code, 'provider_unavailable');
+      expect(error!.code, 'provider_auth');
       final event = await lastTurnEvent();
       expect(event.containsKey('backup'), isFalse);
       expect(event['provider'], 'groq');

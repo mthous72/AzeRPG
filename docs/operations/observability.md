@@ -67,8 +67,10 @@ One per turn, in both provider modes, logged when the turn ends.
 | `limit` | Present only when a provider said a free limit was reached during the turn (#448): `rate` (too many requests) or `quota` (a quota used up). |
 | `limit_provider` | With `limit`: the ID of the provider that reported it. |
 | `retry_after_s` | With `limit`: the wait the provider asked for with `Retry-After`, in seconds, or empty. |
-| `backup` | With `limit`: what became of the campaign's backup. `none` (none named), `same_as_turns` (the same provider and model, not tried), `not_ready` (no key, not on this device or not set up; not tried), `narration_started` (text had already arrived, so not tried), `used` (the turn switched to it once) or `limited` (switched, and the backup reported a limit too). |
-| `backup_provider` | With `limit`: the backup's provider ID, when one is named. |
+| `transient_retries` | How many times a request of the turn was sent again after a failure that may clear (a 5xx, a 408 or timeout, `provider_network` or `provider_disconnected`) before any narration was shown (#530): 0 or 1, once a turn for the check and story requests together. Always 0 in offline mode. |
+| `backup` | Present when the campaign's backup was asked for: after `limit`, or after a failure that may clear failed again when sent again (#530). What became of it: `none` (none named), `same_as_turns` (the same provider and model, not tried), `not_ready` (no key, not on this device or not set up; not tried), `narration_started` (text had already arrived, so not tried), `used` (the turn switched to it once) or `limited` (switched, and the backup reported a limit too). |
+| `backup_reason` | With `backup`: why it was asked for. `limit` (a free limit, #448) or `transient` (a failure that may clear, sent again once and failed again, #530). |
+| `backup_provider` | With `backup`: the backup's provider ID, when one is named. |
 
 The place and reply fields hold counts and fixed words only: a place's name may come from the model, so it is never logged, and neither is the narration.
 
@@ -233,10 +235,10 @@ These names are stable: tests and reports may depend on them.
 | `provider_payment_required` | 402, or Anthropic's 400 whose body says the credit balance is too low (#508). | No credit left on the key's account. |
 | `provider_rate_limited` | 429, or a 403 or in-stream error that names a rate limit (#448). | Too many requests for the key or model: a free per-minute limit. |
 | `provider_quota_exhausted` | 429 whose body names a quota or a daily limit, or a 402/403 that names a quota (#448). | A free daily, monthly or credit quota is used up. |
-| `provider_unavailable` | 5xx. | OpenRouter or the model's host is down. |
+| `provider_unavailable` | 5xx, or Anthropic's `overloaded_error`. Sent again once before any narration, then the backup is tried (#530). | OpenRouter or the model's host is down. |
 | `provider_rejected` | Another 4xx. | Unknown model, or a request OpenRouter refused. |
-| `provider_timeout` | No response in time, or 408. | Slow model or network. |
-| `provider_network` | The connection failed. | DNS, TLS or connectivity. |
+| `provider_timeout` | No response in time, or 408. Sent again once before any narration (#530). | Slow model or network. |
+| `provider_network` | The connection failed. Sent again once before any narration (#530). | DNS, TLS or connectivity. |
 | `provider_disconnected` | The connection dropped after text had been shown, or the reply stream ended without its end marker (`[DONE]` or a `finish_reason`; Anthropic's `message_stop`, #523). | Network drop mid-reply. |
 | `provider_malformed_stream` | The stream was not valid server-sent events JSON. | Proxy or upstream fault. |
 | `provider_malformed_response` | A non-streaming reply was not JSON. | Proxy or upstream fault. |

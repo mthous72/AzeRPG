@@ -74,6 +74,22 @@ says "`<Provider>`'s rate limit was reached" or "Your `<Provider>` quota or spen
 up. Add credit or raise the limit on `<Provider>`'s site, or choose another provider."; a paid
 provider can be a campaign's backup (#448) like any other.
 
+A turn that fails before any narration was shown, on an error that may clear (#530), is sent
+again once with the same turn ID, so nothing is saved twice: a 5xx (`provider_unavailable`,
+Anthropic's `overloaded_error` included), a 408 or a timeout (`provider_timeout`), a network
+failure (`provider_network`) or a stream that drops (`provider_disconnected`). The turn waits
+about 2 seconds first (`DirectTurnProvider.transientRetryWait`), or the provider's `Retry-After`
+when it is 10 seconds or less (`transientRetryAfterLimit`); a longer `Retry-After` fails the turn
+as before. The wait counts as activity, so the 45-second silence limit does not end the turn,
+and **Stop** ends it at once (`turn_aborted`, never sent again). If the second try fails the same
+way and the campaign has a backup that can play, the turn switches to it with "`<Provider>` is
+unavailable right now, so this turn is played with `<Backup>`."; otherwise it fails with the
+usual message. Once narration has been shown the turn fails as before: sending again would show
+it twice. A rejected key (401/403), missing credit (402), another 4xx, a refusal, a cut-off and a
+free limit (which keeps its own switch, #448) are never sent again. It is one retry a turn, for
+the check request and the story request together; story summaries back off on their own (#500),
+and outline and map requests are not retried.
+
 ### Default models (#510)
 
 In `direct` mode, **Tools › Providers** starts its list with **Default models**: "New campaigns
@@ -290,8 +306,9 @@ the narration follows it (#527).
 The check is saved on the turn (`rules_results` and `outcomes`), and the conversation shows it
 between the action and the narration whenever the campaign is opened. An answer that cannot be
 read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
-would for the narration request (a 5xx, a timeout, a refusal or a missing key; a free limit
-switches to the backup as for the narration). A reply cut off at the output limit is an answer,
+would for the narration request (a refusal or a missing key; a free limit switches to the backup
+as for the narration). A 5xx, a timeout, a network failure or a dropped stream is sent again
+once first, then switches to the backup or fails, as for the narration (#530). A reply cut off at the output limit is an answer,
 not a failed request (#517): when what arrived can be read, it is used; when it cannot, the
 question is asked once more on the same provider and model with up to 1,000 output tokens
 (`checkDecisionRetryOutputTokens`), and if that cannot be read either the turn goes on with no
