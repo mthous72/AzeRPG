@@ -4,6 +4,7 @@
 /// can be moved or deleted without breaking another.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
@@ -17,6 +18,43 @@ import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'memory_database.dart';
+
+/// Simulates a missing settings table.
+class UnreadableSettingsDatabase extends MemoryDatabase {
+  @override
+  Future<T?> getSetting<T>(String key) async =>
+      throw StateError('settings table is gone');
+}
+
+/// Simulates a full disk during a settings write.
+class UnwritableSettingsDatabase extends MemoryDatabase {
+  @override
+  Future<void> putSetting(String key, Object value) async =>
+      throw StateError('disk full');
+}
+
+class CountingSettingsDatabase extends MemoryDatabase {
+  int reads = 0;
+
+  @override
+  Future<T?> getSetting<T>(String key) {
+    reads++;
+    return super.getSetting<T>(key);
+  }
+}
+
+/// Settings reads wait for [release].
+class GatedSettingsDatabase extends MemoryDatabase {
+  final release = Completer<void>();
+
+  @override
+  Future<T?> getSetting<T>(String key) async {
+    await release.future;
+    return super.getSetting<T>(key);
+  }
+}
 
 /// Settings kept in memory, round-tripped through JSON as SQLite stores them.
 class MemorySettingsRepository implements SettingsRepository {
@@ -328,6 +366,52 @@ class FakeTurnProvider implements TurnProvider {
   /// The events of one turn. Plays nothing by default.
   Stream<TurnEvent> play(String playerInput, String? turnId) =>
       const Stream.empty();
+}
+
+enum _HangingMode { controller, gated, partial }
+
+/// Lets tests keep a turn in progress and control how it ends.
+class HangingProvider extends FakeTurnProvider {
+  /// Uses [events] directly so tests can push events or replace the controller.
+  HangingProvider({super.turns}) : _mode = _HangingMode.controller;
+
+  /// Waits silently until the test completes [end].
+  HangingProvider.gated({super.turns}) : _mode = _HangingMode.gated;
+
+  /// Sends partial narration and then listens to a new controller each turn.
+  HangingProvider.partial({super.turns}) : _mode = _HangingMode.partial;
+
+  final _HangingMode _mode;
+  late StreamController<TurnEvent> events = StreamController<TurnEvent>();
+  late final end = Completer<void>();
+  final streams = <StreamController<TurnEvent>>[];
+
+  @override
+  Stream<TurnEvent> play(String playerInput, String? turnId) => switch (_mode) {
+        _HangingMode.controller => events.stream,
+        _HangingMode.gated => _waitForEnd(),
+        _HangingMode.partial => _playPartial(),
+      };
+
+  Stream<TurnEvent> _waitForEnd() async* {
+    await end.future;
+  }
+
+  Stream<TurnEvent> _playPartial() async* {
+    final source = StreamController<TurnEvent>();
+    streams.add(source);
+    yield const TurnEvent.narration('partial');
+    yield* source.stream;
+  }
+}
+
+/// History loads as usual, but the recap fails.
+class RecapFailingProvider extends FakeTurnProvider {
+  RecapFailingProvider({super.turns});
+
+  @override
+  Future<String> loadRecap(String campaignId) async =>
+      throw const TurnStreamException('Unable to load the recap');
 }
 
 /// A turn provider whose first turn disconnects after a partial reply and

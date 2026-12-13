@@ -27,22 +27,6 @@ Future<List<SseEvent>> _parse(List<String> chunks) =>
         .transform(const SseParser())
         .toList();
 
-/// History loads, but the recap fails.
-class _RecapFailingProvider extends FakeTurnProvider {
-  _RecapFailingProvider()
-      : super(turns: [
-          const TurnRecord(
-              id: 't1', playerInput: 'look', narration: 'A quiet road.'),
-          // A turn saved without narration must not block the page.
-          TurnRecord.fromJson(
-              {'id': 't2', 'player_input': 'wait', 'narration': null}),
-        ]);
-
-  @override
-  Future<String> loadRecap(String campaignId) async =>
-      throw const TurnStreamException('Unable to load the recap');
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useIsolatedAppStorage();
@@ -200,7 +184,13 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'c',
-        streamClient: _RecapFailingProvider().client,
+        streamClient: RecapFailingProvider(turns: [
+          const TurnRecord(
+              id: 't1', playerInput: 'look', narration: 'A quiet road.'),
+          // A turn saved without narration must not block the page.
+          TurnRecord.fromJson(
+              {'id': 't2', 'player_input': 'wait', 'narration': null}),
+        ]).client,
         cache: SecureStorageCacheStore(MemoryStorage()),
       ),
     ));

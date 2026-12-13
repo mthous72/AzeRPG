@@ -1,7 +1,6 @@
 // Advanced features (#430, ADR-013): one setting of this device, off by
 // default, under Tools on the home. Off, the app is the simple path (import
 // your cards and play); on, it is the full app.
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
@@ -19,42 +18,6 @@ import 'support/advanced_features.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
-
-/// A database whose settings cannot be read.
-class _UnreadableDatabase extends MemoryDatabase {
-  @override
-  Future<T?> getSetting<T>(String key) async =>
-      throw StateError('settings table is gone');
-}
-
-/// A database whose settings cannot be saved, as a full disk would.
-class _FullDatabase extends MemoryDatabase {
-  @override
-  Future<void> putSetting(String key, Object value) async =>
-      throw StateError('disk full');
-}
-
-/// A database that counts its settings reads.
-class _CountingDatabase extends MemoryDatabase {
-  var reads = 0;
-
-  @override
-  Future<T?> getSetting<T>(String key) {
-    reads++;
-    return super.getSetting<T>(key);
-  }
-}
-
-/// A database whose settings reads wait for [release].
-class _SlowDatabase extends MemoryDatabase {
-  final release = Completer<void>();
-
-  @override
-  Future<T?> getSetting<T>(String key) async {
-    await release.future;
-    return super.getSetting<T>(key);
-  }
-}
 
 void main() {
   group('AdvancedFeaturesStore', () {
@@ -106,7 +69,7 @@ void main() {
     }
 
     test('an unreadable setting loads as off without failing', () async {
-      final store = AdvancedFeaturesStore(_UnreadableDatabase());
+      final store = AdvancedFeaturesStore(UnreadableSettingsDatabase());
 
       await expectLater(store.load(), completes);
 
@@ -139,7 +102,7 @@ void main() {
     });
 
     test('a choice made before the saved value loads wins', () async {
-      final database = _SlowDatabase()
+      final database = GatedSettingsDatabase()
         ..settings[AdvancedFeaturesStore.key] = false;
       final store = AdvancedFeaturesStore(database);
       final loading = store.load();
@@ -153,7 +116,7 @@ void main() {
     });
 
     test('reads the database once however often it is loaded', () async {
-      final database = _CountingDatabase();
+      final database = CountingSettingsDatabase();
       final store = AdvancedFeaturesStore(database);
 
       final first = store.load();
@@ -284,7 +247,7 @@ void main() {
     });
 
     testWidgets('a failed save says so and keeps the choice', (tester) async {
-      await pumpApp(tester, _FullDatabase());
+      await pumpApp(tester, UnwritableSettingsDatabase());
 
       await openTools(tester);
       await tester.tap(item);

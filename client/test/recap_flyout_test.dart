@@ -2,20 +2,12 @@ import 'package:azerpg_client/screens/widgets/recap_flyout.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/conversation/conversation_controller.dart';
 import 'package:azerpg_client/services/local_cache.dart';
-import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/recap.dart';
-
-/// The recap fails to load, so only the notice is set.
-class _RecapFailingProvider extends FakeTurnProvider {
-  @override
-  Future<String> loadRecap(String campaignId) async =>
-      throw const TurnStreamException('Unable to load the recap');
-}
 
 void main() {
   const recapKey = Key('recap');
@@ -111,7 +103,7 @@ void main() {
   });
 
   testWidgets('shows only the notice when the recap failed', (tester) async {
-    await pump(tester, _RecapFailingProvider());
+    await pump(tester, RecapFailingProvider());
 
     expect(button(tester).onPressed, isNotNull);
     expect(

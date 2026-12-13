@@ -11,7 +11,6 @@ import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/journal/journal_service.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/places/places_service.dart';
-import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -314,7 +313,7 @@ void main() {
           await giveSheet(db, 'user-$_id', wizardSheet());
         });
 
-    Future<_HangingProvider> pumpPlay(WidgetTester tester,
+    Future<HangingProvider> pumpPlay(WidgetTester tester,
         {required Size size,
         bool service = true,
         bool advanced = true,
@@ -323,7 +322,7 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final provider = _HangingProvider();
+      final provider = HangingProvider.gated();
       await tester.pumpWidget(MaterialApp(
         theme: storybookTheme(),
         home: ConversationPage(
@@ -463,7 +462,7 @@ void main() {
 
     /// Ends the turn and lets the play screen's reload after it finish,
     /// which saves the history through the cache in real time.
-    Future<void> endTurn(WidgetTester tester, _HangingProvider provider) async {
+    Future<void> endTurn(WidgetTester tester, HangingProvider provider) async {
       provider.end.complete();
       await _pumpFrames(tester);
       await tester.runAsync(
@@ -559,16 +558,6 @@ void main() {
       expect(find.byTooltip('Map'), findsOneWidget);
     });
   });
-}
-
-/// Plays each turn as a stream that ends only when [end] completes.
-class _HangingProvider extends FakeTurnProvider {
-  final end = Completer<void>();
-
-  @override
-  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
-    await end.future;
-  }
 }
 
 /// Reads the characters, then waits on a gate of its own before returning
