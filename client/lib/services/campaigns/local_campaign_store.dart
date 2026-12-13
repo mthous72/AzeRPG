@@ -176,7 +176,8 @@ class LocalCampaignStore implements CampaignStore {
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async {
-    final rows = await _snapshotStore.listForCampaign(campaignId);
+    // The light listing: restore still reads the full snapshot (#550).
+    final rows = await _snapshotStore.listEntries(campaignId);
     return rows.map(CampaignSnapshot.fromJson).toList();
   }
 

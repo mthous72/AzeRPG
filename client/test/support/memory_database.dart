@@ -46,6 +46,19 @@ class MemoryDatabase implements LocalDatabaseApi {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listCampaignFields(
+      String table, String campaignId, List<String> fields) async {
+    checkFieldNames(fields);
+    return [
+      for (final row in await listCampaignItems(table, campaignId))
+        {
+          for (final field in fields)
+            if (row.containsKey(field)) field: row[field],
+        },
+    ];
+  }
+
+  @override
   Future<void> putSetting(String key, Object value) async =>
       settings[key] = _copy(value);
 
