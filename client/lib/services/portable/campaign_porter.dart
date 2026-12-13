@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../campaign_prompt_settings.dart';
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../custom_providers.dart';
+import '../conversation/conversation_cache.dart';
 import '../engine_campaign.dart';
 import '../ids.dart';
 import '../engine_state_store.dart';
@@ -451,6 +452,12 @@ class CampaignPorter {
     await _database.applyChanges(LocalChanges(
       clearedCampaigns: cleared,
       rows: rows,
+      // A replaced campaign's old history and pending turn go with its
+      // turns; its preferences stay. A merge keeps them (#555).
+      deletedSettings: {
+        for (final campaignId in cleared)
+          ...ConversationCache.playKeys(campaignId),
+      },
       settings: settings,
     ));
     return ImportResult(
