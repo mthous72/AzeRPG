@@ -333,6 +333,30 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     if (deleted && mounted) await _load();
   }
 
+  /// Asks for a new title for [campaign] and saves it (#547).
+  Future<void> _rename(CampaignSummary campaign) async {
+    final title = await showDialog<String>(
+        context: context,
+        builder: (_) => RenameCampaignDialog(title: campaign.title));
+    if (title == null || title == campaign.title || !mounted) return;
+    final renamed = await _whileWorking(() async {
+      try {
+        await widget.campaignStore.renameCampaign(campaign.id, title);
+        if (mounted) _show('Renamed to "$title".');
+        return true;
+      } on CampaignApiException catch (error) {
+        if (mounted) _show(error.message);
+      } catch (_) {
+        if (mounted) {
+          _show('Could not rename "${campaign.title}". Nothing was changed. '
+              'Try again.');
+        }
+      }
+      return false;
+    });
+    if (renamed && mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final advanced = widget.advancedFeatures;
@@ -395,68 +419,82 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
           title: Text(campaign.title),
           // The actions go under the title, not beside it: beside it, on a
           // phone with every action shown, they left the title one letter
-          // wide (#483).
-          subtitle: Wrap(children: [
-            if (portable)
+          // wide (#483). Above them, when it was last played, its turns and
+          // its cast (#547).
+          subtitle:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (campaignDetails(campaign, DateTime.now()) case final details?)
+              Text(details, key: Key('campaign-details-${campaign.id}')),
+            Wrap(children: [
+              // In both modes (#547).
               IconButton(
-                  tooltip: 'Export ${campaign.title}',
-                  icon: const Icon(Icons.save_alt),
-                  onPressed: idle ? () => _export([campaign]) : null),
-            if (widget.outlines case final outlines?
-                when widget.advancedFeatures)
-              IconButton(
-                  tooltip: 'Outline of ${campaign.title}',
-                  icon: const Icon(Icons.account_tree_outlined),
-                  onPressed: idle
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                              builder: (_) => OutlineReviewPage(
-                                  campaignId: campaign.id, outlines: outlines)))
-                      : null),
-            if (widget.journal case final journal? when widget.advancedFeatures)
-              IconButton(
-                  tooltip: 'Journal of ${campaign.title}',
-                  icon: const Icon(Icons.menu_book_outlined),
-                  onPressed: idle
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                              builder: (_) => JournalPage(
-                                  campaignId: campaign.id, journal: journal)))
-                      : null),
-            if (widget.advancedFeatures)
-              IconButton(
-                  tooltip: 'Restore snapshot',
-                  icon: const Icon(Icons.history),
-                  onPressed: idle
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                              builder: (_) => SnapshotRestorePage(
-                                  campaignId: campaign.id,
-                                  campaignStore: widget.campaignStore)))
-                      : null),
-            // In both modes (#515): it opens the campaign's characters
-            // without starting play.
-            if ((widget.characters, widget.cast)
-                case (final characters?, final cast?))
-              IconButton(
-                  key: Key('edit-characters-${campaign.id}'),
-                  tooltip: 'Edit characters of ${campaign.title}',
-                  icon: const Icon(Icons.manage_accounts_outlined),
-                  onPressed: idle
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                              builder: (_) => CampaignCharactersPage(
-                                  campaignId: campaign.id,
-                                  title: campaign.title,
-                                  characters: characters,
-                                  cast: cast,
-                                  advancedFeatures: widget.advancedFeatures)))
-                      : null),
-            if (widget.deleter != null)
-              IconButton(
-                  tooltip: 'Delete ${campaign.title}',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: idle ? () => _delete(campaign) : null),
+                  key: Key('rename-${campaign.id}'),
+                  tooltip: 'Rename ${campaign.title}',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: idle ? () => _rename(campaign) : null),
+              if (portable)
+                IconButton(
+                    tooltip: 'Export ${campaign.title}',
+                    icon: const Icon(Icons.save_alt),
+                    onPressed: idle ? () => _export([campaign]) : null),
+              if (widget.outlines case final outlines?
+                  when widget.advancedFeatures)
+                IconButton(
+                    tooltip: 'Outline of ${campaign.title}',
+                    icon: const Icon(Icons.account_tree_outlined),
+                    onPressed: idle
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => OutlineReviewPage(
+                                    campaignId: campaign.id,
+                                    outlines: outlines)))
+                        : null),
+              if (widget.journal case final journal?
+                  when widget.advancedFeatures)
+                IconButton(
+                    tooltip: 'Journal of ${campaign.title}',
+                    icon: const Icon(Icons.menu_book_outlined),
+                    onPressed: idle
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => JournalPage(
+                                    campaignId: campaign.id, journal: journal)))
+                        : null),
+              if (widget.advancedFeatures)
+                IconButton(
+                    tooltip: 'Restore snapshot',
+                    icon: const Icon(Icons.history),
+                    onPressed: idle
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => SnapshotRestorePage(
+                                    campaignId: campaign.id,
+                                    campaignStore: widget.campaignStore)))
+                        : null),
+              // In both modes (#515): it opens the campaign's characters
+              // without starting play.
+              if ((widget.characters, widget.cast)
+                  case (final characters?, final cast?))
+                IconButton(
+                    key: Key('edit-characters-${campaign.id}'),
+                    tooltip: 'Edit characters of ${campaign.title}',
+                    icon: const Icon(Icons.manage_accounts_outlined),
+                    onPressed: idle
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => CampaignCharactersPage(
+                                    campaignId: campaign.id,
+                                    title: campaign.title,
+                                    characters: characters,
+                                    cast: cast,
+                                    advancedFeatures: widget.advancedFeatures)))
+                        : null),
+              if (widget.deleter != null)
+                IconButton(
+                    tooltip: 'Delete ${campaign.title}',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: idle ? () => _delete(campaign) : null),
+            ]),
           ]),
           // Not ListTile(enabled: false), which would grey the title: the
           // disabled buttons show the page is busy (#539).
@@ -486,6 +524,104 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               defaultModels: widget.defaultModels,
               playOpening: true,
               advancedFeatures: widget.advancedFeatures)));
+}
+
+/// [campaign]'s row details (#547): when it was last played, its turns
+/// and its cast, as "Last played today · 12 turns · Ari, Edrin". Each part
+/// is left out when unknown; null when all are. [now] is the current time.
+String? campaignDetails(CampaignSummary campaign, DateTime now) {
+  final turns = campaign.turnCount;
+  final parts = [
+    if (campaign.lastPlayed case final played?)
+      'Last played ${lastPlayedText(played, now)}',
+    if (turns != null) '$turns ${turns == 1 ? 'turn' : 'turns'}',
+    if (campaign.cast.isNotEmpty) campaign.cast.join(', '),
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// [played] relative to [now], by local calendar day (#547): "today",
+/// "yesterday", "3 days ago" within a week, else "on 4 Dec 2026".
+String lastPlayedText(DateTime played, DateTime now) {
+  final local = played.toLocal();
+  final day = DateTime.utc(local.year, local.month, local.day);
+  final nowLocal = now.toLocal();
+  final today = DateTime.utc(nowLocal.year, nowLocal.month, nowLocal.day);
+  final days = today.difference(day).inDays;
+  return switch (days) {
+    <= 0 => 'today',
+    1 => 'yesterday',
+    < 7 => '$days days ago',
+    _ => 'on ${local.day} ${_months[local.month - 1]} ${local.year}',
+  };
+}
+
+/// Asks for a campaign's new title (#547). Pops the trimmed title, or null
+/// when cancelled. A blank title cannot be saved.
+class RenameCampaignDialog extends StatefulWidget {
+  const RenameCampaignDialog({required this.title, super.key});
+
+  /// The current title.
+  final String title;
+
+  @override
+  State<RenameCampaignDialog> createState() => _RenameCampaignDialogState();
+}
+
+class _RenameCampaignDialogState extends State<RenameCampaignDialog> {
+  late final _controller = TextEditingController(text: widget.title);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String get _title => _controller.text.trim();
+
+  void _save() {
+    if (_title.isNotEmpty) Navigator.of(context).pop(_title);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Rename campaign'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const Key('rename-title'),
+              controller: _controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                  labelText: 'Title',
+                  errorText: _title.isEmpty ? 'Enter a title.' : null),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: StorybookSpacing.small),
+            Text(
+                'The story model sees the title: it opens the campaign '
+                'details sent with each turn.',
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel')),
+          FilledButton(
+              key: const Key('rename-save'),
+              onPressed: _title.isEmpty ? null : _save,
+              child: const Text('Rename')),
+        ],
+      );
 }
 
 /// Asks whether to delete a campaign for good. Pops true to delete.
