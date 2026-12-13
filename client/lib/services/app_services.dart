@@ -202,6 +202,9 @@ class AppServices {
     customProviders: customProviders.load,
     clientForCustom: clientForCustom,
     clientForPaid: clientForPaid,
+    // Each model's context, for fitting a turn's prompt (#531): the kept
+    // list only, never fetched for a turn.
+    openRouterModels: () async => modelCatalog?.cached(),
   );
 
   /// [modelRouter] in direct mode; null in offline mode, which asks no

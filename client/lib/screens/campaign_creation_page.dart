@@ -12,11 +12,14 @@ import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
+import '../services/context_fit.dart' show cardTokensOf;
+import '../services/model_router.dart' show ModelContext;
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/campaign_type_choice.dart';
+import 'widgets/cards_context_note.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/play_style_choice.dart';
@@ -45,6 +48,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.advancedFeatures = true,
       this.pickFile,
       this.lorebookSuggester,
+      this.storyModel,
       super.key});
 
   final CampaignStore campaignStore;
@@ -77,6 +81,12 @@ class CampaignCreationPage extends StatefulWidget {
   /// Passed to each [CharacterSetupPage]; null ticks no lorebook places
   /// (#356), as in offline mode.
   final LorebookSuggester? lorebookSuggester;
+
+  /// Finds the story model a new campaign plays with (the default models),
+  /// with its name and context, without asking the network (#531). With
+  /// it, a note says when the player character's and main NPC's cards take
+  /// more than half that context. Null, as in offline mode: no note.
+  final Future<ModelContext?> Function()? storyModel;
 
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
@@ -157,6 +167,17 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   SavedCharacter? get _mainNpc => widget.advancedFeatures
       ? _characters[CharacterRole.npc]
       : _npcs.firstOrNull;
+
+  /// The note when the chosen cards are large for the story model (#531),
+  /// or null when no card is chosen or there is no [storyModel].
+  Widget? _cardsNote() {
+    final model = widget.storyModel;
+    final user = _characters[CharacterRole.user];
+    final npc = _mainNpc;
+    if (model == null || (user == null && npc == null)) return null;
+    return CardsContextNote(
+        cardTokens: cardTokensOf([user?.json, npc?.json]), model: model);
+  }
 
   /// The greetings the cards offer to open with (#477).
   List<OpeningGreetingChoice> get _greetingChoices => openingGreetingChoices(
@@ -436,6 +457,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           const Text(
               'A new campaign can start with up to $maxCampaignNpcs NPCs.'),
         if (_greetingChoice() case final choice?) choice,
+        if (_cardsNote() case final note?) note,
         const SizedBox(height: StorybookSpacing.medium),
         if (_error case final error?) ErrorText(error),
         FilledButton(
@@ -510,6 +532,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                       _characters.containsKey(role) ? 'Change' : 'Set up')),
             ),
           if (_greetingChoice() case final choice?) choice,
+          if (_cardsNote() case final note?) note,
           if (_error case final error?) ErrorText(error),
           FilledButton(
               onPressed: _saving || _characters.length != 2 ? null : _create,

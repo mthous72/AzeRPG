@@ -631,10 +631,17 @@ class _ConversationPageState extends State<ConversationPage> {
   /// turn, so nothing is reloaded.
   Future<void> _changeModel(CampaignModelSettingsService service) async {
     final CampaignModelSettings current;
+    int? cardTokens;
     try {
       current = await service.load(widget.campaignId);
     } catch (_) {
       return;
+    }
+    try {
+      // For the note when the cards are large for the model (#531).
+      cardTokens = await service.cardTokens(widget.campaignId);
+    } catch (_) {
+      // No note.
     }
     if (!mounted) return;
     final defaults = widget.defaultModels;
@@ -645,6 +652,7 @@ class _ConversationPageState extends State<ConversationPage> {
             catalog: widget.models,
             router: widget.providers,
             advanced: widget.advancedFeatures,
+            cardTokens: cardTokens,
             onMakeDefaults: defaults == null
                 ? null
                 : (models) async {

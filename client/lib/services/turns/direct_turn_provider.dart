@@ -6,6 +6,7 @@ import '../../engine/engine.dart';
 import '../crash/turn_events.dart' show storySummaryEvent;
 import '../diagnostic_logger.dart';
 import '../campaign_prompt_settings.dart' as device show CampaignPromptSettings;
+import '../context_fit.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
 import '../local_recap.dart';
@@ -89,6 +90,16 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// stays due, and is asked for again after 1, 2, 4, then 8 turns (#500): a
 /// saved one resets the wait. What each request used is reported on [storySummaryUsage], and each is logged as a
 /// `story_summary` event.
+///
+/// When the device knows the model's context (#531), the check request and
+/// the story prompt are estimated first (see `estimatePromptTokens`). One
+/// whose prompt and output limit do not fit is sent with a lower output
+/// limit, not below [minFittedOutputTokens]; a story prompt that still does
+/// not fit is built again with less history, then none. One that cannot fit
+/// even so fails before anything is sent, with
+/// [InferenceException.contextExceeded]. [TurnTrace] records what was
+/// shrunk. With an unknown context the request is sent as built, and a
+/// provider's own context error gets the same message.
 class DirectTurnProvider implements TurnProvider {
   /// [models] picks each campaign's provider and model (#446). Without it,
   /// every campaign plays through [openRouter], as before #446.
@@ -238,6 +249,9 @@ class DirectTurnProvider implements TurnProvider {
             jsonMap((await store.campaign(campaignId))?['prompt_settings']))
         .modelSettings
         .reasoning;
+    // The model the last request asked for, for its error's message
+    // (#531).
+    String? asked;
     TurnCheck? check;
     if (narrativeChecks && !opening) {
       // Asked again at most once, on the backup (see [_switchOrFail]).
@@ -251,15 +265,20 @@ class DirectTurnProvider implements TurnProvider {
             defaults: defaults,
             trace: trace,
             complete: (messages, model) async {
+              final checkModel = route.model ?? model.model;
+              asked = checkModel;
+              // Fitted to the model's context, when it is known (#531).
+              final outputTokens = await _fitCheck(
+                  route.task, checkModel, messages, model.maxOutputTokens);
               // Kept chunk by chunk, so a reply cut off at the limit keeps
               // what arrived (#517).
               final text = StringBuffer();
               try {
                 await for (final chunk in route.client.streamChat(
                   messages: [for (final message in messages) message.toJson()],
-                  model: route.model ?? model.model,
+                  model: checkModel,
                   temperature: model.temperature,
-                  maxOutputTokens: model.maxOutputTokens,
+                  maxOutputTokens: outputTokens,
                   onUsage: recordUsage(route.model ?? model.model),
                   // A check decision never needs reasoning, whatever the
                   // campaign's setting (#517).
@@ -300,6 +319,7 @@ class DirectTurnProvider implements TurnProvider {
               models: models,
               campaignId: campaignId,
               trace: trace,
+              model: asked,
               narrationStarted: false);
           if (failure != null) throw failure;
           yield TurnEvent.stateOutcome(route.notice);
@@ -311,17 +331,26 @@ class DirectTurnProvider implements TurnProvider {
       // Shown before the narration that follows from it.
       if (check != null) yield TurnEvent.stateOutcome(check.summary);
     }
-    final prompt = await engine.prompt(
-      campaign: campaign,
-      existing: existing,
-      playerInput: playerInput,
-      sx5Instructions: sx5.instructions,
-      defaults: defaults,
-      trace: trace,
-      check: check?.result,
-      opening: opening,
-      openingGreeting: openingParts,
-    );
+    Future<DeviceTurnPrompt> build(int historyBudget) => engine.prompt(
+          campaign: campaign,
+          existing: existing,
+          playerInput: playerInput,
+          sx5Instructions: sx5.instructions,
+          defaults: defaults,
+          trace: trace,
+          check: check?.result,
+          opening: opening,
+          openingGreeting: openingParts,
+          historyBudget: historyBudget,
+        );
+    // Fitted to the model's context, when it is known (#531): a null
+    // [lowered] keeps the campaign's output limit.
+    final built = await build(historyTokenBudget);
+    final (prompt, lowered) = await _fitStory(built, build,
+        task: route.task,
+        model: route.model ?? built.model?.model ?? task.defaultModel,
+        requested: built.model?.maxOutputTokens ?? client.maxOutputTokens,
+        trace: trace);
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);
@@ -334,11 +363,12 @@ class DirectTurnProvider implements TurnProvider {
     // so none is shown twice (see [_transientWait] and [_switchOrFail]).
     while (true) {
       try {
+        asked = route.model ?? prompt.model?.model ?? task.defaultModel;
         await for (final chunk in route.client.streamChat(
           messages: [for (final message in prompt.messages) message.toJson()],
           model: route.model ?? prompt.model?.model,
           temperature: prompt.model?.temperature,
-          maxOutputTokens: prompt.model?.maxOutputTokens,
+          maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
           onUsage: recordUsage(
               route.model ?? prompt.model?.model ?? task.defaultModel),
           lightReasoning: lightReasoning,
@@ -390,6 +420,7 @@ class DirectTurnProvider implements TurnProvider {
             models: models,
             campaignId: campaignId,
             trace: trace,
+            model: asked,
             narrationStarted: error.isTransient ? shown : raw.isNotEmpty);
         if (failure != null) throw failure;
         raw.clear();
@@ -617,6 +648,78 @@ class DirectTurnProvider implements TurnProvider {
     }
   }
 
+  /// The output limit for the check request's [messages] to [model] (#531):
+  /// [requested], lowered when the device knows [model]'s context and the
+  /// two do not fit (see [fitOutputTokens]). Throws
+  /// [InferenceException.contextExceeded] when they cannot fit, so nothing
+  /// is sent.
+  static Future<int> _fitCheck(TaskModel task, String model,
+      List<ChatMessage> messages, int requested) async {
+    final limit = (await task.contextOf(model))?.contextLength;
+    if (limit == null) return requested;
+    final fitted = fitOutputTokens(
+        promptTokens: estimatePromptTokens(messages),
+        requested: requested,
+        contextLength: limit);
+    if (fitted == null) throw InferenceException.contextTooLong();
+    return fitted;
+  }
+
+  /// [prompt], to [model] with [requested] output tokens, fitted to the
+  /// model's context when the device knows it (#531), and the output limit
+  /// it was lowered to (null when it was not).
+  ///
+  /// When the two do not fit, the output limit is lowered first (see
+  /// [fitOutputTokens]). When that is not enough, the prompt is built again
+  /// with [build] and less history, then with none. A prompt that cannot
+  /// fit even so fails the turn before anything is sent. [trace] records
+  /// the context, the estimate and what was shrunk.
+  static Future<(DeviceTurnPrompt, int?)> _fitStory(
+    DeviceTurnPrompt prompt,
+    Future<DeviceTurnPrompt> Function(int historyBudget) build, {
+    required TaskModel task,
+    required String model,
+    required int requested,
+    required TurnTrace trace,
+  }) async {
+    final known = await task.contextOf(model);
+    final limit = known?.contextLength;
+    if (known == null || limit == null) return (prompt, null);
+    var tokens = estimatePromptTokens(prompt.messages);
+    var fitted = fitOutputTokens(
+        promptTokens: tokens, requested: requested, contextLength: limit);
+    if (fitted == null && prompt.historyTokens > 0) {
+      var budget = shrunkHistoryBudget(
+          historyTokens: prompt.historyTokens,
+          promptTokens: tokens,
+          outputTokens: min(requested, minFittedOutputTokens),
+          contextLength: limit);
+      while (true) {
+        prompt = await build(budget);
+        tokens = estimatePromptTokens(prompt.messages);
+        fitted = fitOutputTokens(
+            promptTokens: tokens, requested: requested, contextLength: limit);
+        trace.historyBudgetShrunk = budget;
+        if (fitted != null || budget == 0) break;
+        budget = 0;
+      }
+    }
+    trace
+      ..contextLength = limit
+      ..promptTokensEstimate = tokens;
+    if (fitted == null) {
+      throw TurnStreamException(
+          InferenceException.contextTooLong(
+                  model: known.name, contextLength: limit)
+              .message,
+          requestId: trace.requestId,
+          code: InferenceException.contextExceeded);
+    }
+    if (fitted >= requested) return (prompt, null);
+    trace.outputTokensLowered = fitted;
+    return (prompt, fitted);
+  }
+
   /// What a request of the turn that failed with [error] leads to: null
   /// when the turn has switched to the campaign's backup and the request
   /// is to be sent again, otherwise the error the turn fails with.
@@ -626,16 +729,18 @@ class DirectTurnProvider implements TurnProvider {
   /// turn, only before any narration arrived ([narrationStarted]) and only
   /// to a backup that can play now and is not the provider and model that
   /// failed. [trace] records the limit, what became of the backup and why
-  /// it was asked for.
+  /// it was asked for. A prompt too long for [model], the model the request
+  /// asked for, names it and its context (#531).
   static Future<TurnStreamException?> _switchOrFail(
     InferenceException error, {
     required _Route route,
     required TaskModels models,
     required String campaignId,
     required TurnTrace trace,
+    required String? model,
     required bool narrationStarted,
   }) async {
-    final explained = await route.task.explain(error);
+    final explained = await route.task.explain(error, model: model);
     TurnStreamException fail(String message) => TurnStreamException(message,
         requestId: trace.requestId,
         code: error.code,
@@ -644,7 +749,7 @@ class DirectTurnProvider implements TurnProvider {
     // narration was shown it fails as before, with no word of the backup.
     final transient =
         error.isTransient && trace.transientRetries > 0 && !narrationStarted;
-    if (!error.isLimit && !transient) return fail(error.message);
+    if (!error.isLimit && !transient) return fail(explained.message);
     if (route.switchedFrom case final first?) {
       final why = switch (route.reason) {
         _SwitchReason.limit => 'reached its free limit',
