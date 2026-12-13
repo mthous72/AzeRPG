@@ -1732,6 +1732,143 @@ void main() {
     });
   });
 
+  group('the prompt with hidden facts about the primary NPC (#658)', () {
+    final brann = [const PlayName('Brann', characterId: 'brann')];
+    final edrinNpc =
+        NamesInPlay.of([const PlayName('Edrin', characterId: 'npc')]);
+
+    List<String> sentTexts(List<CampaignFact> facts,
+            {NamesInPlay inPlay = NamesInPlay.none,
+            NamesInPlay sticky = NamesInPlay.none}) =>
+        [
+          for (final fact in sentHiddenFacts(facts, _castNames,
+              inPlay: inPlay, sticky: sticky, primaryNpc: edrinNpc))
+            switch (fact.record) {
+              final Memory memory => memory.content,
+              final WorldFact worldFact => worldFact.statement,
+              final Relationship relationship => relationship.label,
+              _ => '',
+            },
+        ];
+
+    test('sends one that names no one else when nothing names it', () {
+      final facts = _oneByOne([
+        remember({
+          'character': 'Edrin',
+          'content': 'He lied to Ari about his brother.'
+        }),
+        relate({
+          'from': 'Edrin',
+          'to': 'Ari',
+          'value': -0.4,
+          'label': 'resents in secret',
+        }),
+        establish({'statement': "Edrin's brother Tomas is the smuggler."}),
+        remember({'character': 'Cora', 'content': 'She saw the theft.'}),
+      ]);
+      expect([for (final fact in facts) fact.playerVisible],
+          everyElement(isFalse));
+
+      final text = hiddenFactsText(facts, _castNames, primaryNpc: edrinNpc);
+      expect(text, startsWith('$hiddenFactsHeading\n'));
+      expect(text,
+          contains('- Edrin remembers: He lied to Ari about his brother.'));
+      expect(text, contains('resents in secret'));
+      expect(text, contains("Edrin's brother Tomas is the smuggler."));
+      // A hidden fact about someone else the turn does not name is not.
+      expect(text, isNot(contains('She saw the theft.')));
+      // Without the primary NPC, as before #658.
+      expect(hiddenFactsText(facts, _castNames), '');
+      expect(knownFactsText(facts, _castNames), '');
+    });
+
+    test('leaves out hidden lore that names them, which keeps its keywords',
+        () {
+      final facts = _imported([
+        _lore("Edrin's Past", keys: ['pirate'], content: 'Edrin was a pirate.'),
+      ]).facts;
+      expect(facts.single.playerVisible, isFalse);
+      expect(sentHiddenFacts(facts, _castNames, primaryNpc: edrinNpc), isEmpty);
+    });
+
+    test('come after the facts the turn names, in play then sticky', () {
+      final facts = _oneByOne([
+        remember({'character': 'Edrin', 'content': 'He took the bribe.'}),
+        establish({'statement': 'Cora hid the ledger.'}),
+        establish({'statement': 'Brann forged the stolen key.'}),
+      ]);
+      expect(
+          sentTexts(facts,
+              inPlay: NamesInPlay.find('I ask Brann.', brann),
+              sticky: NamesInPlay.find('Cora', const [
+                PlayName('Cora', characterId: 'cora'),
+              ])),
+          [
+            'Brann forged the stolen key.',
+            'Cora hid the ledger.',
+            'He took the bribe.',
+          ]);
+    });
+
+    test('keep a reserved share of the cap, the newest', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < 3; i++)
+          remember({'character': 'Edrin', 'content': 'Edrin secret $i.'}),
+        for (var i = 0; i < maxHiddenFactsInPrompt + 2; i++)
+          establish({'statement': 'Brann secret $i.'}),
+      ]);
+      final sent = sentTexts(facts, inPlay: NamesInPlay.find('Brann', brann));
+      const named = maxHiddenFactsInPrompt - reservedPrimaryNpcHiddenFacts;
+      expect(sent, hasLength(maxHiddenFactsInPrompt));
+      expect(sent, [
+        for (var i = maxHiddenFactsInPrompt + 1;
+            i > maxHiddenFactsInPrompt + 1 - named;
+            i--)
+          'Brann secret $i.',
+        'Edrin secret 2.',
+        'Edrin secret 1.',
+      ]);
+    });
+
+    test('take the room the named facts leave, the newest', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < maxHiddenFactsInPrompt + 2; i++)
+          remember({'character': 'Edrin', 'content': 'Edrin secret $i.'}),
+        establish({'statement': 'Brann forged the stolen key.'}),
+      ]);
+      final sent = sentTexts(facts, inPlay: NamesInPlay.find('Brann', brann));
+      expect(sent, [
+        'Brann forged the stolen key.',
+        for (var i = maxHiddenFactsInPrompt + 1; i > 2; i--) 'Edrin secret $i.',
+      ]);
+    });
+
+    test('leave the whole cap to the named facts when none is left', () {
+      final facts = _oneByOne([
+        for (var i = 0; i < maxHiddenFactsInPrompt + 2; i++)
+          establish({'statement': 'Brann secret $i.'}),
+        // About the primary NPC, but named by the turn: not reserved for.
+        establish({'statement': 'Edrin and Brann split the take.'}),
+      ]);
+      final sent = sentTexts(facts, inPlay: NamesInPlay.find('Brann', brann));
+      expect(sent, hasLength(maxHiddenFactsInPrompt));
+      expect(sent.first, 'Edrin and Brann split the take.');
+      expect(sent.skip(1), everyElement(startsWith('Brann secret')));
+    });
+
+    test('does not send a hidden pinned fact about them twice', () {
+      final facts = _oneByOne([
+        establish({'statement': 'Edrin is the villain.', 'pinned': true}),
+        remember({'character': 'Edrin', 'content': 'He hides a blade.'}),
+      ]);
+      expect(facts.first.pinned, isTrue);
+      expect(hiddenPinnedFactsText(facts, _castNames),
+          contains('Edrin is the villain.'));
+      expect(hiddenFactsText(facts, _castNames, primaryNpc: edrinNpc),
+          '$hiddenFactsHeading\n- Edrin remembers: He hides a blade.');
+    });
+  });
+
   group("the primary NPC's private notes (#522)", () {
     test('are sent flattened and cut, the newest at most', () {
       final notes = [

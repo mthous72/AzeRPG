@@ -362,8 +362,8 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// `hiddenPinnedFactsText`), follows the facts contract in the engine's
 /// protected instructions, only with [campaignFacts], so it never reaches
 /// the player's context. [hiddenFacts], the hidden facts this turn names,
-/// lore or not (see `hiddenFactsText`, #474, #522), follows
-/// [hiddenPinnedFacts] the same way. [npcPrivateNotes], the primary NPC's
+/// lore or not, then those about the primary NPC (see `hiddenFactsText`,
+/// #474, #522, #658), follows [hiddenPinnedFacts] the same way. [npcPrivateNotes], the primary NPC's
 /// private notes (see `npcPrivateNotesText`, #522), follows [hiddenFacts]
 /// in the protected instructions, only when the campaign has a primary NPC,
 /// so it never reaches the player's context either.
