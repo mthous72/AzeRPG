@@ -39,6 +39,7 @@ class OfflineTurnProvider implements TurnProvider {
     required String playerInput,
     String? turnId,
     bool opening = false,
+    Future<void>? abortTrigger,
   }) async* {
     final store = _store;
     if (store == null) {

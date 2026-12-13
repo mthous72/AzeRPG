@@ -56,7 +56,8 @@ class _Scripted implements TurnProvider {
           {required String campaignId,
           required String playerInput,
           String? turnId,
-          bool opening = false}) =>
+          bool opening = false,
+          Future<void>? abortTrigger}) =>
       turns[_next++](trace);
 
   @override

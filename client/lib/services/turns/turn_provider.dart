@@ -141,6 +141,11 @@ final class TurnActivity extends TurnEvent {
   String toString() => 'TurnActivity()';
 }
 
+/// The [TurnStreamException.code] of a turn whose model request was closed
+/// because the player pressed Stop or left (#526). The turn was cancelled,
+/// not failed: it is logged as `cancelled` and never shown as an error.
+const turnAbortedCode = 'turn_aborted';
+
 class TurnStreamException implements Exception {
   const TurnStreamException(this.message,
       {this.requestId, this.code = 'turn_failed', this.httpStatus});
@@ -367,12 +372,17 @@ abstract interface class TurnProvider {
   /// With [opening], plays the campaign's opening turn instead of
   /// [playerInput], which is then ignored. A campaign that already has turns
   /// gets none: nothing is played or saved.
+  ///
+  /// When [abortTrigger] completes, the turn's model request is closed at
+  /// once and the turn ends with a [TurnStreamException] coded
+  /// [turnAbortedCode] (#526). A provider with no request ignores it.
   Stream<TurnEvent> stream(
     TurnTrace trace, {
     required String campaignId,
     required String playerInput,
     String? turnId,
     bool opening = false,
+    Future<void>? abortTrigger,
   });
 
   Future<List<TurnRecord>> loadTurns(String campaignId);

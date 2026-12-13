@@ -56,6 +56,12 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// sends a [TurnActivity] after each [TurnActivity.interval] with no other
 /// event (#520), so the play screen does not take it for silence.
 ///
+/// When the turn's abort trigger completes (the player pressed Stop or
+/// left), its request is closed at once, whether it is the check request or
+/// a reply still reasoning, and the turn ends with [turnAbortedCode]
+/// (#526): no backup is tried. Some providers still bill for what the model
+/// generates after the disconnect.
+///
 /// When the campaign's provider reports a free limit (#448) before any
 /// narration has arrived, the turn switches once to the campaign's backup,
 /// if it names one that can play, and sends the failed request again
@@ -121,6 +127,7 @@ class DirectTurnProvider implements TurnProvider {
     required String playerInput,
     String? turnId,
     bool opening = false,
+    Future<void>? abortTrigger,
   }) {
     final activity = _ActivitySignal();
     return activity.mergeInto(_play(trace,
@@ -128,7 +135,8 @@ class DirectTurnProvider implements TurnProvider {
         playerInput: playerInput,
         turnId: turnId,
         opening: opening,
-        activity: activity));
+        activity: activity,
+        abortTrigger: abortTrigger));
   }
 
   /// The turn's own events. Activity from its requests goes to [activity],
@@ -141,6 +149,7 @@ class DirectTurnProvider implements TurnProvider {
     required String? turnId,
     required bool opening,
     required _ActivitySignal activity,
+    required Future<void>? abortTrigger,
   }) async* {
     final store = _store;
     if (store == null) {
@@ -246,6 +255,7 @@ class DirectTurnProvider implements TurnProvider {
                   // campaign's setting (#517).
                   lightReasoning: true,
                   onActivity: activity.mark,
+                  abortTrigger: abortTrigger,
                 )) {
                   text.write(chunk);
                   // Its text is never shown, so it counts as activity.
@@ -263,6 +273,7 @@ class DirectTurnProvider implements TurnProvider {
           trace.model = route.model ?? trace.model;
           break;
         } on InferenceException catch (error) {
+          if (error.code == InferenceClient.abortedCode) throw _aborted(trace);
           for (final used in takeUsage()) {
             yield used;
           }
@@ -313,6 +324,7 @@ class DirectTurnProvider implements TurnProvider {
               route.model ?? prompt.model?.model ?? task.defaultModel),
           lightReasoning: lightReasoning,
           onActivity: activity.mark,
+          abortTrigger: abortTrigger,
         )) {
           raw.write(chunk);
           final text = narration.feed(chunk);
@@ -326,6 +338,7 @@ class DirectTurnProvider implements TurnProvider {
         }
         break;
       } on InferenceException catch (error) {
+        if (error.code == InferenceClient.abortedCode) throw _aborted(trace);
         for (final used in takeUsage()) {
           yield used;
         }
@@ -512,6 +525,12 @@ class DirectTurnProvider implements TurnProvider {
     );
     return done.future;
   }
+
+  /// The error a turn whose request was stopped ends with (#526). Never
+  /// shown: the play screen has already marked the turn cancelled.
+  static TurnStreamException _aborted(TurnTrace trace) =>
+      TurnStreamException('The turn was stopped',
+          requestId: trace.requestId, code: turnAbortedCode);
 
   /// What the player is told when a reply was cut off at the output token
   /// limit and kept (#481).

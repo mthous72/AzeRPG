@@ -19,7 +19,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `provider_mode` | `direct` or `offline`. |
 | `model` | The model the turn asked for, in direct mode. Empty offline and for a replayed turn. |
 | `provider` | The provider ID the turn played on, in direct mode: the campaign's, or its backup's after a switch (#448). Never a key. |
-| `outcome` | `ok`, `error`, `timeout` (the stream went quiet for longer than the idle timeout) or `cancelled` (the page stopped listening: the player pressed Cancel, left, or the page's own time limit ran out). |
+| `outcome` | `ok`, `error`, `timeout` (the stream went quiet for longer than the idle timeout) or `cancelled` (the page stopped listening: the player pressed Cancel, left, or the page's own time limit ran out; `category` is `turn_aborted` when Stop closed a running request, #526). |
 | `category` | Empty when `outcome` is `ok`; see [Categories](#categories). |
 | `http_status` | OpenRouter's status in direct mode, if one arrived. |
 | `attempt` | 1 for the first try of a turn; 2 or more when the player retried the same turn in this session. |
@@ -269,6 +269,7 @@ These names are stable: tests and reports may depend on them.
 | Category | Meaning |
 |---|---|
 | `stream_idle_timeout` | Nothing arrived for longer than the idle timeout. |
+| `turn_aborted` | With `outcome` `cancelled`: the player pressed Stop, or left, while a direct turn's request was running, and the request was closed (#526). Not an error. |
 | `direct_not_configured` | Direct mode has no OpenRouter client. |
 | `storage_unavailable` | There is no local database. |
 | `client_unexpected` | Anything else: a bug. `error_type` names the exception. |

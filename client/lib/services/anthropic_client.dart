@@ -255,6 +255,7 @@ class AnthropicClient extends InferenceClient {
     void Function(InferenceUsage usage)? onUsage,
     bool lightReasoning = false,
     void Function()? onActivity,
+    Future<void>? abortTrigger,
   }) async* {
     final key = await _readKey();
     final chosen = model ?? this.model;
@@ -267,7 +268,8 @@ class AnthropicClient extends InferenceClient {
       model: chosen,
       lightReasoning: lightReasoning,
       send: (reasoning) => _http.send(
-        http.Request('POST', Uri.parse('$baseUrl/messages'))
+        http.AbortableRequest('POST', Uri.parse('$baseUrl/messages'),
+            abortTrigger: abortTrigger)
           ..headers.addAll(_headers(key))
           ..body = jsonEncode({...body, 'stream': true, ...reasoning}),
       ),
@@ -373,6 +375,9 @@ class AnthropicClient extends InferenceClient {
           code: 'provider_disconnected');
     } on InferenceException {
       rethrow;
+    } on http.RequestAbortedException {
+      // Stopped by the caller (#526).
+      throw InferenceClient.aborted;
     } on FormatException {
       throw malformed;
     } on TimeoutException {

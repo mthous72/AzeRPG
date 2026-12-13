@@ -33,7 +33,8 @@ class _ScriptedProvider implements TurnProvider {
       {required String campaignId,
       required String playerInput,
       String? turnId,
-      bool opening = false}) async* {
+      bool opening = false,
+      Future<void>? abortTrigger}) async* {
     for (final event in events) {
       yield event;
     }
