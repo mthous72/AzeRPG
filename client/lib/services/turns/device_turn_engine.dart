@@ -926,7 +926,9 @@ class DeviceTurnEngine {
   }
 
   /// [character]'s mechanical state in [campaignId] (see [_mechanicalState]),
-  /// with the identity its card's fifth edition sheet gives, if any (#406).
+  /// with the identity its card's fifth edition sheet gives, if any (#406),
+  /// and a summary of that sheet from the same current state (#566): the
+  /// numbers [_checkStats] gives, with its spells, slots and items.
   Future<MechanicalCharacter> _mechanicalCharacter(
       String campaignId, Character character) async {
     final state = await _mechanicalState(campaignId, character.id);
@@ -937,6 +939,7 @@ class DeviceTurnEngine {
       name: character.name,
       state: state,
       identity: sheet == null ? null : sheetIdentity(sheet),
+      sheet: sheet == null ? null : sheetSummary(state, sheet),
     );
   }
 

@@ -53,6 +53,7 @@ class MechanicalCharacter {
     required this.name,
     required this.state,
     this.identity,
+    this.sheet,
   });
 
   final String characterId;
@@ -63,14 +64,28 @@ class MechanicalCharacter {
   /// sheet (#406), such as `level 3 elf wizard (Evoker)`; null without one.
   final String? identity;
 
-  MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
-      characterId: characterId, name: name, state: state, identity: identity);
+  /// A compact summary of the character's fifth edition sheet (see
+  /// `sheetSummary`, #566), such as `AC 12; spells Fire Bolt; 10 GP;
+  /// carries Spellbook`; null without a sheet.
+  final String? sheet;
 
-  /// [summary], after [identity] when there is one.
+  MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
+      characterId: characterId,
+      name: name,
+      state: state,
+      identity: identity,
+      sheet: sheet);
+
+  /// [summary], after [identity] when there is one, then [sheet] on a line
+  /// of its own when there is one.
   String get _line {
     final who = identity?.trim() ?? '';
-    return who.isEmpty ? summary : '$who; $summary';
+    final line = who.isEmpty ? summary : '$who; $summary';
+    final sheet = this.sheet?.trim() ?? '';
+    return sheet.isEmpty ? line : '$line\n  Sheet: $sheet';
   }
+
+  bool get _hasSheet => sheet?.trim().isNotEmpty ?? false;
 
   /// The character's hit points and conditions in a few words, such as
   /// `7 of 10 hit points; poisoned`, or `no hit points recorded`.
@@ -117,8 +132,19 @@ String mechanicsInstructions({
       '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
       '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
-      'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.';
+      'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
+      '${[
+    player,
+    if (npc != null) npc,
+    ...others
+  ].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction' : ''}';
 }
+
+/// Added to [mechanicsInstructions] when a character has a Sheet line
+/// (#566): what the line is for.
+const sheetSummaryInstruction =
+    'A Sheet line is what that character has now: a spell, spell slot or item it does not list is one they do not have. '
+    'When the player\'s action uses one, keep the narration true to the sheet and add a "continuity_warning" proposal.';
 
 /// A mechanical proposal the engine did not apply, and why.
 class RejectedMechanicalProposal {
