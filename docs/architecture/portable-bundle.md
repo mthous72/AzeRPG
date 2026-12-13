@@ -307,6 +307,8 @@ An import runs in three steps. Nothing is written until the last one.
 
 ### Rules that protect the device's data
 
+- Before a Replace, the replaced campaigns are kept as a safety copy (#562): see "Safety copies"
+  below.
 - A character whose ID is already on the device with different content is imported under a new
   ID. Only Replace overwrites it.
 - A turn or snapshot ID that another campaign on the device already uses is given a new ID.
@@ -322,6 +324,29 @@ An import runs in three steps. Nothing is written until the last one.
   bundle. A full backup's are restored with them (#560), still only on a device with none.
 - A campaign's `prompt_settings`, its model settings included, travel with the campaign row: Replace and Keep both bring the exported ones, and Merge keeps the device's, as it keeps every
   campaign field but its other NPCs and character copies (#553).
+
+## Safety copies
+
+Before a campaign is deleted, restored to a snapshot, or replaced by an import, a safety copy of
+it is kept (#562; `SafetyCopies`, `lib/services/portable/safety_copies.dart`), so **Safety
+copies** in the campaign list can bring it back.
+
+- A copy is a campaign bundle made by `CampaignPorter.exportFile`, so it holds everything an
+  export holds, by construction. It has every snapshot when the file fits the import limit, and
+  the latest 25 otherwise. With it goes the campaign's state from before its first turn (#546,
+  `CampaignStartState`), which an export leaves out. A copy that cannot be decoded is never kept.
+- It is kept in the device database as settings: `safety_copies` lists the copies, and
+  `safety_copy_<id>` holds each one. No export, backup or other file reads those keys, so a copy
+  never leaves the device.
+- A delete's copy is saved in the same transaction as the delete. A restore's and an import's
+  are saved just before it; one left by a failed action is harmless.
+- Copies are kept for 7 days, at most 10, and at most 200 MB together; past any limit the oldest
+  go first, the newest is always kept.
+- **Bring back** imports the copy: a campaign not on the device is added with its own IDs; one
+  that is (after a restore or a replace) is replaced, after a safety copy of it is kept. The copy
+  brought back is then deleted.
+- When a copy cannot be made (a campaign too large to export, or one missing a character),
+  nothing is changed, and the player is asked whether to go on without one.
 
 ## Platforms
 

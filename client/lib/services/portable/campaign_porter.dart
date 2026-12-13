@@ -191,11 +191,17 @@ class CampaignPorter {
   /// their characters, turns, latest snapshots ([exportedSnapshots]),
   /// recaps and engine state and the default campaign settings.
   ///
+  /// With [allSnapshots], every snapshot goes in, not only the latest
+  /// [exportedSnapshots]: a safety copy (#562) uses it when the file is
+  /// still small enough.
+  ///
   /// Throws a [BundleException] when one is not on this device, or when the
   /// file would be larger than the import accepts (#552): a file the import
   /// would refuse is never returned, so it is never saved.
-  Future<CampaignExport> exportFile(List<String> campaignIds) async {
-    final (bundle, leftOut) = await _bundle(campaignIds);
+  Future<CampaignExport> exportFile(List<String> campaignIds,
+      {bool allSnapshots = false}) async {
+    final (bundle, leftOut) =
+        await _bundle(campaignIds, allSnapshots: allSnapshots);
     final bytes = bundle.encode(databaseSchema: databaseSchema);
     if (bytes.length > _maxBytes) {
       final one = campaignIds.length == 1;
@@ -253,9 +259,10 @@ class CampaignPorter {
   }
 
   /// The bundle of [campaignIds], and how many snapshots it left out. With
-  /// [backup], the full backup of [backupFile].
+  /// [backup], the full backup of [backupFile]; with [allSnapshots], none
+  /// is left out.
   Future<(CampaignBundle, int)> _bundle(List<String> campaignIds,
-      {bool backup = false}) async {
+      {bool backup = false, bool allSnapshots = false}) async {
     var leftOut = 0;
     final campaigns = _byId(await _database.list('campaigns'));
     final characters = _byId(await _database.list('characters'));
@@ -291,7 +298,7 @@ class CampaignPorter {
           additionalNpcIdsKey: others,
         if (copies.isNotEmpty) characterCopiesKey: copies
       }..removeWhere((key, _) => key == characterCopiesKey && copies.isEmpty);
-      final (snapshots, older) = await _latestSnapshots(id);
+      final (snapshots, older) = await _latestSnapshots(id, all: allSnapshots);
       leftOut += older;
       final recaps = await _database.listCampaignItems('recaps', id);
       bundled.add(BundledCampaign(
@@ -371,13 +378,13 @@ class CampaignPorter {
   /// Campaign [campaignId]'s latest [exportedSnapshots] snapshots in
   /// sequence order, and how many older ones it has (#552). Only the
   /// snapshots exported are read whole: the older ones' engine state stays
-  /// in the database.
-  Future<(List<Map<String, dynamic>>, int)> _latestSnapshots(
-      String campaignId) async {
+  /// in the database. With [all], every snapshot, and none older.
+  Future<(List<Map<String, dynamic>>, int)> _latestSnapshots(String campaignId,
+      {bool all = false}) async {
     final entries = await _database
         .listCampaignFields('snapshots', campaignId, const ['id', 'sequence'])
       ..sort(_bySequence);
-    final older = entries.length > exportedSnapshots
+    final older = !all && entries.length > exportedSnapshots
         ? entries.length - exportedSnapshots
         : 0;
     final snapshots = <Map<String, dynamic>>[];

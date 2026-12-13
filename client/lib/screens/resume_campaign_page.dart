@@ -21,6 +21,7 @@ import '../services/outlines/outline_service.dart';
 import '../services/places/places_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
+import '../services/portable/safety_copies.dart';
 import '../services/portable/story_exporter.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
@@ -32,6 +33,7 @@ import 'campaign_characters_page.dart';
 import 'conversation_page.dart';
 import 'journal_page.dart';
 import 'outline_review_page.dart';
+import 'safety_copies_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/backup_restore.dart' show restoredMessage;
 import 'widgets/messages.dart';
@@ -47,6 +49,7 @@ class ResumeCampaignPage extends StatefulWidget {
       required this.cache,
       this.porter,
       this.deleter,
+      this.safetyCopies,
       this.outlines,
       this.npcState,
       this.journal,
@@ -79,6 +82,11 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Deletes campaigns. Null hides Delete.
   final CampaignDeleter? deleter;
+
+  /// The safety copies kept before a delete, a snapshot restore or a
+  /// Replace import (#562), in both modes. Null keeps none before a restore
+  /// or an import, and hides Safety copies.
+  final SafetyCopies? safetyCopies;
 
   /// Opens a campaign's outline. Null hides it.
   final OutlineService? outlines;
@@ -290,6 +298,26 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         : await showDialog<Map<String, ImportChoice>>(
             context: context, builder: (_) => ImportConflictDialog(plan: plan));
     if (choices == null || !mounted) return;
+    // A replaced campaign is copied first (#562).
+    var copied = false;
+    if (widget.safetyCopies case final safety?) {
+      try {
+        copied =
+            await _whileWorking(() => safety.keepBeforeImport(plan, choices));
+      } on SafetyCopyException catch (error) {
+        if (!mounted ||
+            !await confirmWithoutSafetyCopy(context,
+                action: 'Import', reason: error.message)) {
+          return;
+        }
+      } catch (_) {
+        if (mounted) {
+          _show('The import failed and nothing was changed. Try again.');
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
     final imported = await _whileWorking(() async {
       try {
         final result = await porter.apply(plan, choices: choices);
@@ -308,6 +336,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   '${result.customProvidersAdded.join(', ')}. Keys are not '
                   'exported: add any key on the Providers page.',
             if (result.explicitModeMessage case final message?) message,
+            if (copied) SafetyCopies.whereMessage,
           ].join(' '));
         }
         return true;
@@ -328,23 +357,57 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         context: context,
         builder: (_) => DeleteCampaignDialog(
             title: campaign.title,
-            canExport: widget.porter != null && widget.advancedFeatures));
+            canExport: widget.porter != null && widget.advancedFeatures,
+            keepsCopy: deleter.keepsSafetyCopies));
     if (confirmed != true || !mounted) return;
-    final deleted = await _whileWorking(() async {
-      try {
-        await deleter.delete(campaign.id);
-        await _campaignList.forget(campaign.id);
-        if (mounted) _show('Deleted "${campaign.title}".');
-        return true;
-      } catch (_) {
-        if (mounted) {
-          _show('Could not delete "${campaign.title}". Nothing was changed. '
-              'Try again.');
-        }
-        return false;
+    // With safety copies, a copy is kept first (#562). One that cannot be
+    // made deletes nothing: the player chooses, with nothing working.
+    var deleted = await _deleteOnce(deleter, campaign);
+    if (deleted case final SafetyCopyException error) {
+      if (!mounted ||
+          !await confirmWithoutSafetyCopy(context,
+              action: 'Delete', reason: error.message) ||
+          !mounted) {
+        return;
       }
-    });
-    if (deleted && mounted) await _load();
+      deleted = await _deleteOnce(deleter, campaign, withoutCopy: true);
+    }
+    if (deleted == true && mounted) await _load();
+  }
+
+  /// Deletes [campaign] with [deleter] and says so. Returns whether it was
+  /// deleted, or the [SafetyCopyException] when no copy could be kept.
+  Future<Object> _deleteOnce(CampaignDeleter deleter, CampaignSummary campaign,
+          {bool withoutCopy = false}) =>
+      _whileWorking(() async {
+        try {
+          await deleter.delete(campaign.id, withoutCopy: withoutCopy);
+          await _campaignList.forget(campaign.id);
+          if (mounted) {
+            _show([
+              'Deleted "${campaign.title}".',
+              if (deleter.keepsSafetyCopies && !withoutCopy)
+                SafetyCopies.whereMessage,
+            ].join(' '));
+          }
+          return true;
+        } on SafetyCopyException catch (error) {
+          return error;
+        } catch (_) {
+          if (mounted) {
+            _show('Could not delete "${campaign.title}". Nothing was '
+                'changed. Try again.');
+          }
+          return false;
+        }
+      });
+
+  /// Opens the safety copies (#562); the list is reloaded after, since a
+  /// copy may have been brought back.
+  Future<void> _openSafetyCopies(SafetyCopies safety) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => SafetyCopiesPage(safetyCopies: safety)));
+    if (mounted) await _load();
   }
 
   /// Asks for a new title for [campaign] and saves it (#547).
@@ -392,6 +455,12 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               tooltip: 'Export all campaigns',
               icon: const Icon(Icons.save_alt)),
         ],
+        if (widget.safetyCopies case final safety?)
+          IconButton(
+              key: const Key('safety-copies'),
+              onPressed: idle ? () => _openSafetyCopies(safety) : null,
+              tooltip: 'Safety copies',
+              icon: const Icon(Icons.restore_from_trash_outlined)),
         IconButton(
             onPressed: idle ? _load : null,
             tooltip: 'Refresh campaigns',
@@ -493,7 +562,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                             MaterialPageRoute<void>(
                                 builder: (_) => SnapshotRestorePage(
                                     campaignId: campaign.id,
-                                    campaignStore: widget.campaignStore)))
+                                    campaignStore: widget.campaignStore,
+                                    safetyCopies: widget.safetyCopies)))
                         : null),
               // In both modes (#515): it opens the campaign's characters
               // without starting play.
@@ -659,12 +729,18 @@ class _RenameCampaignDialogState extends State<RenameCampaignDialog> {
 /// Asks whether to delete a campaign for good. Pops true to delete.
 class DeleteCampaignDialog extends StatelessWidget {
   const DeleteCampaignDialog(
-      {required this.title, required this.canExport, super.key});
+      {required this.title,
+      required this.canExport,
+      this.keepsCopy = false,
+      super.key});
 
   final String title;
 
   /// Whether to suggest exporting first.
   final bool canExport;
+
+  /// Whether a safety copy is kept (#562), which can bring it back.
+  final bool keepsCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -673,9 +749,14 @@ class DeleteCampaignDialog extends StatelessWidget {
       title: Text('Delete "$title"?'),
       content: Text([
         'This deletes the campaign and its turns, snapshots, journal, '
-            'outline and places from this device. It cannot be undone.',
+            'outline and places from this device.',
+        if (keepsCopy)
+          'A safety copy is kept for 7 days: Safety copies on this page '
+              'brings it back.'
+        else
+          'It cannot be undone.',
         'Its characters stay on this device.',
-        if (canExport) 'To keep a copy, export it first.',
+        if (canExport && !keepsCopy) 'To keep a copy, export it first.',
       ].join(' ')),
       actions: [
         TextButton(

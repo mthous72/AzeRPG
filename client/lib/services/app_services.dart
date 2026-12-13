@@ -33,6 +33,7 @@ import 'outlines/outline_service.dart';
 import 'places/places_service.dart';
 import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
+import 'portable/safety_copies.dart';
 import 'portable/story_exporter.dart';
 import 'provider_catalog.dart';
 import 'provider_mode.dart';
@@ -342,7 +343,13 @@ class AppServices {
   late final StoryExporter storyExporter = StoryExporter(database);
 
   /// Deletes campaigns from this device.
-  late final CampaignDeleter campaignDeleter = CampaignDeleter(database);
+  /// Safety copies kept before a delete, a snapshot restore or a Replace
+  /// import (#562), on this device only.
+  late final SafetyCopies safetyCopies =
+      SafetyCopies(database, porter: campaignPorter);
+
+  late final CampaignDeleter campaignDeleter =
+      CampaignDeleter(database, safetyCopies: safetyCopies);
 
   late final TurnStreamClient turnStream = TurnStreamClient(
     narrativeChecks: true,

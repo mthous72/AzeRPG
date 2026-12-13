@@ -97,6 +97,7 @@ These go in the protected part of the prompt, which campaign instructions can't 
 
 - Everything stays on your device. There is no AzeRPG account or server.
 - **Tools › Back up everything** saves every campaign, character and setting worth keeping in one file, and **Restore from backup** brings it back, on any platform. Keys are never in it (#560).
+- Deleting a campaign, restoring a snapshot or replacing one by an import keeps a safety copy on this device for 7 days; **Safety copies** in the campaign list brings it back (#562).
 - Export the story as Markdown, rename campaigns, and (Advanced) export or import single campaigns and restore earlier snapshots.
 
 **Look and accessibility**

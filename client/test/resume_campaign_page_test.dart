@@ -898,9 +898,9 @@ class _WaitingDeleter extends CampaignDeleter {
   final Future<void> _go;
 
   @override
-  Future<void> delete(String campaignId) async {
+  Future<void> delete(String campaignId, {bool withoutCopy = false}) async {
     await _go;
-    await super.delete(campaignId);
+    await super.delete(campaignId, withoutCopy: withoutCopy);
   }
 }
 

@@ -42,8 +42,8 @@
 2. Tap a campaign to play it from where you left off.
 3. To change a character's card or sheet without playing, choose the campaign's **Edit
    characters**, then **Edit** on the character (#515). Only this campaign changes.
-4. To remove one, choose its **Delete**. It asks first, and once confirmed the deletion is
-   permanent (see below).
+4. To remove one, choose its **Delete**. It asks first, and a safety copy is kept for 7 days
+   (see below and "Bring back a campaign").
 
 ## Undo or regenerate the latest turn (both modes)
 
@@ -83,7 +83,23 @@ It uses the journal and **Restore snapshot**, which show with Advanced features 
 4. Edit is disabled while a turn plays, and the typed action is kept.
 
 In both modes, a campaign's row in the campaign list (**Continue**, or **Resume campaign** with
-Advanced features on) has **Edit characters** (#515) and **Delete**. It asks first, and once confirmed the deletion is
-permanent: the campaign, its turns, snapshots, journal, outline and places leave the device, and
-its characters stay. With Advanced features on, where export is available, the confirmation
-suggests exporting the campaign first to keep a copy.
+Advanced features on) has **Edit characters** (#515) and **Delete**. It asks first; once
+confirmed, the campaign, its turns, snapshots, journal, outline and places leave the device, and
+its characters stay. A safety copy is kept for 7 days (#562), so the deletion can be undone.
+
+## Bring back a campaign (both modes)
+
+Before a campaign is deleted, restored to a snapshot, or replaced by an import (**Replace**, from
+**Import campaigns** or **Tools › Restore from backup**), AzeRPG keeps a safety copy of it on this
+device (#562).
+
+1. In the campaign list, choose **Safety copies** (the bin-with-arrow icon). It lists the copies,
+   newest first, with why each was kept, when, and how many turns it has.
+2. Choose **Bring back** on one, and confirm. The campaign is put back as it was, with its turns,
+   restore points, journal, places, house rules, engine rules and content limits. If it is on the
+   device now (after a restore or a replace), that campaign is replaced, and a safety copy of it
+   is kept first, so this can be undone too.
+3. Copies are kept for 7 days, at most the newest 10. They never leave the device: they are not
+   in exports or backups.
+4. If a copy cannot be made (for example, a campaign too large to export), nothing changes and
+   AzeRPG asks whether to go on without one.

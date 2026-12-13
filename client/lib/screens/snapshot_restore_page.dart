@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_store.dart';
+import '../services/portable/safety_copies.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'safety_copies_page.dart' show confirmWithoutSafetyCopy;
 
 /// The longest action a bookmark quotes, in characters (#550).
 const snapshotActionLength = 80;
@@ -28,11 +30,15 @@ class SnapshotRestorePage extends StatefulWidget {
   const SnapshotRestorePage({
     required this.campaignId,
     required this.campaignStore,
+    this.safetyCopies,
     super.key,
   });
 
   final String campaignId;
   final CampaignStore campaignStore;
+
+  /// Keeps a safety copy before each restore (#562). Null keeps none.
+  final SafetyCopies? safetyCopies;
 
   @override
   State<SnapshotRestorePage> createState() => _SnapshotRestorePageState();
@@ -76,13 +82,31 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
       _message = null;
     });
     try {
+      // The later turns go: a safety copy keeps them first (#562).
+      var copied = false;
+      if (widget.safetyCopies case final safety?) {
+        try {
+          await safety.keep([widget.campaignId], SafetyCopyReason.restore);
+          copied = true;
+        } on SafetyCopyException catch (error) {
+          if (!mounted ||
+              !await confirmWithoutSafetyCopy(context,
+                  action: 'Restore', reason: error.message)) {
+            if (mounted) setState(() => _message = 'Nothing was restored.');
+            return;
+          }
+        }
+      }
       await widget.campaignStore.restoreSnapshot(
         campaignId: widget.campaignId,
         snapshotId: snapshot.id,
       );
       if (mounted) {
         setState(() {
-          _message = 'Restored to ${_point(snapshot)}.';
+          _message = [
+            'Restored to ${_point(snapshot)}.',
+            if (copied) SafetyCopies.whereMessage,
+          ].join(' ');
           // Snapshots after the restored turn are gone; reload the list.
           _snapshots = widget.campaignStore.listSnapshots(widget.campaignId);
         });

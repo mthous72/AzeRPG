@@ -403,7 +403,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
   /// applies at once.
   void _restore(BuildContext context) => unawaited(_whileBackupBusy(() async {
         if (await restoreFromBackup(context, services.campaignPorter,
-            pick: widget.pickBundle)) {
+            pick: widget.pickBundle, safetyCopies: services.safetyCopies)) {
           await services.themeChoice.reload();
         }
       }));
@@ -428,6 +428,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         streamClient: services.turnStream,
         porter: services.campaignPorter,
         deleter: services.campaignDeleter,
+        safetyCopies: services.safetyCopies,
         outlines: services.outlineService,
         npcState: services.npcStateService,
         journal: services.journalService,
