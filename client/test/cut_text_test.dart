@@ -190,7 +190,8 @@ void main() {
 
   group('engine prompt text', () {
     test('a check\'s skill name is cut whole', () {
-      final reply = parseCheckDecision('{"check": {"kind": "skill", '
+      // A saving throw's name is kept as written; a skill must be 5e's.
+      final reply = parseCheckDecision('{"check": {"kind": "saving_throw", '
           '"ability": "dexterity", "difficulty": "moderate", '
           '"skill": "${'s' * 99}$emoji", "reason": "x"}}');
       expect(reply.readable, isTrue);

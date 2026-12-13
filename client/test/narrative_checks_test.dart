@@ -68,7 +68,7 @@ String narrates(String narration) =>
 
 RuleCheckResult rolled({
   String kind = 'skill',
-  String? skill = 'stealth',
+  String? skill = 'Stealth',
   int score = 10,
   int dc = 15,
   int seed = 1,
@@ -104,7 +104,7 @@ void main() {
 
       expect(decision.kind, CheckKind.skill);
       expect(decision.ability, 'dexterity');
-      expect(decision.skill, 'stealth');
+      expect(decision.skill, 'Stealth');
       expect(decision.difficulty, 'moderate');
       expect(decision.reason, 'The guard is watching.');
 
@@ -118,7 +118,10 @@ void main() {
       expect(bare.skill, isNull);
       expect(bare.reason, isEmpty);
       expect(parseCheckDecision(asks(skill: '  ')).decision!.skill, isNull);
-      expect(parseCheckDecision(asks(skill: 'x' * 300)).decision!.skill,
+      expect(
+          parseCheckDecision(asks(kind: 'saving_throw', skill: 'x' * 300))
+              .decision!
+              .skill,
           hasLength(100));
     });
 
@@ -233,7 +236,7 @@ void main() {
       final roll = plain.breakdown;
       expect(
           describeCheck(plain),
-          'Dexterity (stealth) check: d20 ${roll.selectedRoll} = ${roll.total} '
+          'Dexterity (Stealth) check: d20 ${roll.selectedRoll} = ${roll.total} '
           'against 15. ${roll.success ? 'Success' : 'Failure'}.');
 
       final modified = rolled(
@@ -441,12 +444,19 @@ void main() {
     });
 
     test('an ability check adds the named ability\'s modifier alone', () {
+      final stats = statsOf(rogue(overrides: const {'skills.stealth': 7}));
       final request = checkRequest(
-          decide(asks(kind: 'ability', ability: 'dexterity', skill: 'Stealth')),
-          stats: statsOf(rogue(overrides: const {'skills.stealth': 7})));
+          decide(asks(kind: 'ability', ability: 'dexterity', skill: null)),
+          stats: stats);
       expect(request.ability, 'dexterity');
       expect(bonus(request), 2);
       expect(request.proficient, isFalse);
+      // Naming a skill of that ability makes it the skill check (#686).
+      final stealth = checkRequest(
+          decide(asks(kind: 'ability', ability: 'dexterity', skill: 'Stealth')),
+          stats: stats);
+      expect(bonus(stealth), 7);
+      expect(stealth.proficient, isTrue);
     });
 
     test('a card without a sheet uses its own totals', () {
@@ -471,6 +481,136 @@ void main() {
       expect(skillAbilities, {
         for (final skill in srd.loadSrdRules().skills) skill.key: skill.ability
       });
+    });
+  });
+
+  group('the skill a check names (#686)', () {
+    // A level 1 fighter: STR 17 (+3), CHA 8 (-1), proficiency +2,
+    // proficient in Athletics and Intimidation.
+    CharacterSheet fighter({Map<String, int> overrides = const {}}) =>
+        srd.sheet(overrides: overrides);
+    CheckStats statsOf(CharacterSheet sheet) => CheckStats.of(
+        MechanicalState.validate(
+            sheetMechanical(deriveSheet(sheet, srd.loadSrdRules()), {})),
+        sheet: sheet);
+    CheckDecision decide(String reply) => parseCheckDecision(reply).decision!;
+    String line(NarrativeCheckRequest request) =>
+        describeCheck(const NarrativeCheckEngine().resolve(request));
+
+    test('is shown by its SRD name, whatever case or separator', () {
+      for (final (named, name) in [
+        ('stealth', 'Stealth'),
+        ('Stealth', 'Stealth'),
+        ('STEALTH', 'Stealth'),
+        ('sleight_of_hand', 'Sleight of Hand'),
+        ('sleight-of-hand', 'Sleight of Hand'),
+        ('Sleight of Hand', 'Sleight of Hand'),
+      ]) {
+        final decision = decide(asks(skill: named));
+        expect(decision.skill, name, reason: named);
+        expect(line(checkRequest(decision, seed: 4)),
+            startsWith('Dexterity ($name) check: '),
+            reason: named);
+      }
+      expect(skillNames.keys, unorderedEquals(skillAbilities.keys));
+      for (final MapEntry(:key, :value) in skillNames.entries) {
+        expect(skillKey(value), key);
+      }
+    });
+
+    test('an ability check of the skill\'s ability is that skill check', () {
+      final stats = statsOf(fighter());
+      final decision = decide(
+          asks(kind: 'ability', ability: 'strength', skill: 'athletics'));
+      expect(decision.kind, CheckKind.skill);
+      expect(decision.ability, 'strength');
+      expect(decision.skill, 'Athletics');
+
+      final request = checkRequest(decision, seed: 4, stats: stats);
+      expect(request.checkKind, CheckKind.skill);
+      expect(request.proficient, isTrue);
+      expect(request.proficiencyBonus, 2);
+      expect(request.otherModifier, 0);
+      expect(
+          line(request),
+          allOf(startsWith('Strength (Athletics) check: '),
+              contains('ability +3'), contains('proficiency +2')));
+    });
+
+    test(
+        'an ability check of another ability keeps it and adds the skill\'s '
+        'proficiency (the variant rule)', () {
+      // Intimidation is Charisma's; the fighter is proficient in it.
+      final decision = decide(
+          asks(kind: 'ability', ability: 'strength', skill: 'intimidation'));
+      expect(decision.kind, CheckKind.ability);
+      expect(decision.ability, 'strength');
+      expect(decision.skill, 'Intimidation');
+
+      final request =
+          checkRequest(decision, seed: 4, stats: statsOf(fighter()));
+      expect(request.ability, 'strength');
+      expect(request.abilityScore, 17);
+      expect(request.proficient, isTrue);
+      expect(request.proficiencyBonus, 2);
+      // The Charisma modifier in the skill's total is not added.
+      expect(request.otherModifier, 0);
+      expect(
+          line(request),
+          allOf(
+              startsWith('Strength (Intimidation) check: '),
+              contains('ability +3'),
+              contains('proficiency +2'),
+              isNot(contains('other'))));
+
+      // A bonus beyond ability and proficiency, such as Expertise, counts.
+      final expert = checkRequest(decision,
+          stats: statsOf(fighter(overrides: const {'skills.intimidation': 4})));
+      expect(expert.proficient, isTrue);
+      expect(expert.otherModifier, 3);
+
+      // Without the proficiency, the named ability alone.
+      final untrained = checkRequest(
+          decide(asks(kind: 'ability', ability: 'strength', skill: 'arcana')),
+          stats: statsOf(fighter()));
+      expect(untrained.proficient, isFalse);
+      expect(untrained.otherModifier, 0);
+    });
+
+    test('a skill that is not a 5e skill rolls a plain ability check', () {
+      final stats = statsOf(fighter());
+      for (final kind in [CheckKind.skill, CheckKind.ability]) {
+        final decision = decide(asks(kind: kind, skill: 'sailing'));
+        expect(decision.kind, CheckKind.ability);
+        expect(decision.ability, 'dexterity');
+        expect(decision.skill, isNull);
+        final request = checkRequest(decision, seed: 4, stats: stats);
+        expect(request.skillOrSave, isNull);
+        expect(request.proficient, isFalse);
+        expect(request.otherModifier, 0);
+        final shown = line(request);
+        expect(shown, startsWith('Dexterity check: '));
+        expect(shown, isNot(contains('sailing')));
+      }
+    });
+
+    test('a saved turn keeps the check line it was rolled with', () {
+      // Rolled before #686, with the skill as the model wrote it.
+      final old = rolled(skill: 'sleight_of_hand');
+      final record = TurnRecord.fromJson({
+        'id': 't1',
+        'narration': 'Done.',
+        'rules_results': [old.json],
+      });
+      expect(record.checks.single,
+          startsWith('Dexterity (sleight_of_hand) check: '));
+      final unknown = rolled(skill: 'sailing');
+      expect(
+          TurnRecord.fromJson({
+            'id': 't2',
+            'rules_results': [unknown.json],
+          }).checks.single,
+          startsWith('Dexterity (sailing) check: '));
     });
   });
 
@@ -684,7 +824,7 @@ void main() {
       expect(result.breakdown.rolls, hasLength(1));
       expect(
           describeCheck(result, advantage: advantage),
-          startsWith('Dexterity (stealth) check with advantage (the situation) '
+          startsWith('Dexterity (Stealth) check with advantage (the situation) '
               'and disadvantage (poisoned, frightened), which cancel: d20 '));
     });
 
