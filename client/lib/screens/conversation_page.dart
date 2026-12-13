@@ -54,6 +54,7 @@ class ConversationPage extends StatefulWidget {
   const ConversationPage(
       {required this.campaignId,
       required this.streamClient,
+      this.title,
       required this.cache,
       this.outlines,
       this.npcState,
@@ -77,6 +78,11 @@ class ConversationPage extends StatefulWidget {
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
+
+  /// The campaign's name in the app bar (#549), on one line and cut short
+  /// on a narrow window so the icons keep their room. Screen readers hear
+  /// it in full as the screen's heading. Null shows "Play".
+  final String? title;
 
   /// Opens the campaign's other NPCs. Null when campaigns are not kept on
   /// this device, which hides it. With [characters], it also gives each
@@ -920,7 +926,11 @@ class _ConversationPageState extends State<ConversationPage> {
             final advanced = widget.advancedFeatures;
             return Scaffold(
               appBar: AppBar(
-                  title: const Text('Play'),
+                  title: Text(widget.title ?? 'Play',
+                      key: const Key('play-title'),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis),
                   actions:
                       _appBarActions(controller, compact: compact, wide: wide)),
               // Always a Row whose first child is the story's Column, so
