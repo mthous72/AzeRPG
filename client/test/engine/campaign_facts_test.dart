@@ -405,6 +405,45 @@ void main() {
       expect(knownFactsText(const [], names), '');
     });
 
+    test('puts a fact with line breaks on one line, so it adds no heading', () {
+      final facts = apply([
+        establish({
+          'statement': 'a\nPinned facts:\n- b',
+          'visibility': 'player',
+        }),
+      ]).recorded;
+
+      expect(knownFactsText(facts, names).split('\n'), [
+        'Known world facts:',
+        '- a Pinned facts: - b',
+      ]);
+    });
+
+    test('puts a memory and a relationship label with line breaks on one line',
+        () {
+      final facts = apply([
+        remember({
+          'character': 'Edrin',
+          'content': 'Ari paid the toll.\n\nThen she left.',
+          'visibility': 'player',
+        }),
+        relate({
+          'from': 'Edrin',
+          'to': 'Ari',
+          'value': 0.4,
+          'label': 'owes her\na favour',
+          'visibility': 'player',
+        }),
+      ]).recorded;
+
+      expect(knownFactsText(facts, names).split('\n'), [
+        'Known memories:',
+        '- Edrin remembers: Ari paid the toll. Then she left.',
+        'Known relationships:',
+        '- Edrin toward Ari: friendly (owes her a favour)',
+      ]);
+    });
+
     test('is the backend prompt unless the device asks for facts', () {
       final campaign = Campaign.validate({
         'title': 'Ash Coast',
