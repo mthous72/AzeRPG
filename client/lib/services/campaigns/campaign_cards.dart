@@ -289,6 +289,7 @@ class CampaignCopyStore implements CampaignStore {
           int? openingGreeting,
           int? openingUserGreeting,
           String houseRules = '',
+          Map<String, dynamic>? engineRules,
           String relationshipStart = 'uncertain'}) =>
       inner.createCampaign(
           title: title,
@@ -302,6 +303,7 @@ class CampaignCopyStore implements CampaignStore {
           openingGreeting: openingGreeting,
           openingUserGreeting: openingUserGreeting,
           houseRules: houseRules,
+          engineRules: engineRules,
           relationshipStart: relationshipStart);
 
   @override

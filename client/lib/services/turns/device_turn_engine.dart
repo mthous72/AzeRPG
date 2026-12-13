@@ -398,6 +398,9 @@ class DeviceTurnEngine {
     final beat = position?.beat;
     final settings = effectiveModelSettings(campaign, defaults: defaults);
     trace.model = settings.model;
+    // The device's own settings: house rules and engine rules (#670).
+    final row = await _store.campaign(campaign.id);
+    final rules = campaignEngineRules(row);
     final messages = checkDecisionMessages(
       playerInput: playerInput,
       sceneContext: [
@@ -406,8 +409,8 @@ class DeviceTurnEngine {
         if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
       ].join('\n'),
       lastNarration: existing.isEmpty ? '' : _text(existing.last['narration']),
-      houseRules: houseRulesText(
-          campaignHouseRules(await _store.campaign(campaign.id))),
+      houseRules: houseRulesText(campaignHouseRules(row)),
+      rules: rules,
     );
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
@@ -431,11 +434,11 @@ class DeviceTurnEngine {
     trace.checkDecisionUnreadable = !reply.readable;
     final decision = reply.decision;
     if (decision == null) return null;
-    final request =
-        checkRequest(decision, stats: stats, seed: checkSeed(turnId), env: env);
+    final request = checkRequest(decision,
+        stats: stats, rules: rules, seed: checkSeed(turnId), env: env);
     trace.checkRolled = true;
     return TurnCheck(request, NarrativeCheckEngine(env: env).resolve(request),
-        advantage: checkAdvantageOf(decision, stats: stats));
+        advantage: checkAdvantageOf(decision, stats: stats, rules: rules));
   }
 
   /// Saves the turn [id] of [campaign] from the model's whole reply, [raw],
@@ -563,8 +566,9 @@ class DeviceTurnEngine {
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
         for (final outcome in turn.outcomes)
-          // What gave the check advantage, disadvantage or a penalty (#571), so the
-          // saved turn shows it as it was shown in play.
+          // What gave the check advantage, disadvantage or a penalty (#571),
+          // and the engine rules that changed it (#670), so the saved turn
+          // shows it as it was shown in play.
           if (outcome.kind == ruleCheckOutcomeKind &&
               check != null &&
               !check.advantage.isEmpty)

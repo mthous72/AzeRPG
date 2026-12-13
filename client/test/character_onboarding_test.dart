@@ -37,6 +37,7 @@ class _CreationStore extends FakeCharacterStore {
     int? openingGreeting,
     int? openingUserGreeting,
     String houseRules = '',
+    Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
   }) async {
     expect(userCharacterId, 'player-id');

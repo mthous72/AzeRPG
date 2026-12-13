@@ -103,6 +103,27 @@ Map<String, dynamic> campaignWithHouseRules(
   };
 }
 
+/// The key of a campaign row that holds its engine rules (#670, see
+/// [EngineRules]) as `EngineRules.toJson` writes them: only the rules that
+/// differ from the standard ones. Like [playStyleKey], it is the device's
+/// own. A campaign with the standard rules has no key.
+const engineRulesKey = 'engine_rules';
+
+/// [campaign]'s engine rules; [EngineRules.standard] when it has none, the
+/// row is null, or the value cannot be read (see `EngineRules.fromJson`).
+EngineRules campaignEngineRules(Map<String, dynamic>? campaign) =>
+    EngineRules.fromJson(campaign?[engineRulesKey]);
+
+/// [campaign] with [rules] as its engine rules; with the standard ones,
+/// the key is removed, so the row is as one made before engine rules.
+Map<String, dynamic> campaignWithEngineRules(
+        Map<String, dynamic> campaign, EngineRules rules) =>
+    {
+      for (final entry in campaign.entries)
+        if (entry.key != engineRulesKey) entry.key: entry.value,
+      if (!rules.isStandard) engineRulesKey: rules.toJson(),
+    };
+
 /// The key of a campaign row that holds its type (see [CampaignType]).
 /// Like [playStyleKey], it is the device's own.
 const campaignTypeKey = 'campaign_type';
