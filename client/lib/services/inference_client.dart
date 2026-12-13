@@ -385,6 +385,11 @@ class InferenceClient {
   /// provider's model declined to write it (#508).
   static const refusedCode = 'provider_refused';
 
+  /// How long a stream is still read after a reply is cut off or refused,
+  /// for the usage a provider sends in a later chunk (#524). The turn
+  /// waits no longer than this for it.
+  static const usageAfterCutOffWait = Duration(seconds: 5);
+
   /// The error for a reply cut off at the output token limit.
   static const truncated = InferenceException(
       'The reply was cut off at the output token limit',
@@ -403,6 +408,11 @@ class InferenceClient {
   /// without sending reply text (#520): a reasoning chunk, or a keep-alive
   /// comment such as OpenRouter's `: OPENROUTER PROCESSING`. The reasoning
   /// itself is never given out.
+  ///
+  /// A reply is complete with `[DONE]` or a `finish_reason`; a stream that
+  /// ends with neither throws `provider_disconnected` (#523). After a cut-off
+  /// or a refusal the stream is read for up to [usageAfterCutOffWait] more,
+  /// for its usage only, before the error is thrown (#524).
   Stream<String> streamChat({
     required List<Map<String, String>> messages,
     String? model,
@@ -445,6 +455,8 @@ class InferenceClient {
       '$_name returned malformed streaming data',
       code: 'provider_malformed_stream',
     );
+    final disconnected = InferenceException('$_name stream disconnected',
+        code: 'provider_disconnected');
     // A provider whose every chunk carries the usage so far (#508): only
     // the last is reported, once, so tokens are not counted twice.
     InferenceUsage? runningUsage;
@@ -454,18 +466,81 @@ class InferenceClient {
       if (usage != null) onUsage?.call(usage);
     }
 
+    void readUsage(Map<String, dynamic> chunk) {
+      if (onUsage == null) return;
+      final usage = InferenceUsage.fromJson(chunk['usage'],
+          readCost: provider.reportsCost);
+      if (usage == null) return;
+      if (provider.cumulativeUsage) {
+        runningUsage = usage;
+      } else {
+        onUsage(usage);
+      }
+    }
+
+    // A gap longer than [timeout] with no bytes ends the stream, so a
+    // stalled reply cannot leave the caller waiting forever. The timeout
+    // sits before the parser, so the parser stops with the error instead
+    // of waiting on the stalled connection.
+    //
+    // The bytes pass through [bytes], so the connection can be stopped at
+    // once (#524): the parser, cancelled alone, would hold it until its
+    // next bytes arrive.
+    StreamSubscription<List<int>>? reading;
+    final bytes = StreamController<List<int>>();
+    bytes
+      ..onListen = () {
+        reading = response.stream
+            .timeout(timeout)
+            .listen(bytes.add, onError: bytes.addError, onDone: bytes.close);
+      }
+      ..onPause = (() => reading?.pause())
+      ..onResume = (() => reading?.resume())
+      ..onCancel = (() => reading?.cancel());
+    void stopReading() {
+      reading?.cancel().ignore();
+      if (!bytes.isClosed) bytes.close().ignore();
+    }
+
+    final events = StreamIterator(bytes.stream
+        .transform(SseParser(onComment: (_) => onActivity?.call())));
+    // How the reply ended, decided once the loop stops (#523, #524).
+    var sawDone = false;
+    var sawFinish = false;
+    InferenceException? cutOff;
+    Timer? usageWait;
+    // Whether the stream has nothing left to cancel: it ended or failed.
+    var closed = false;
     try {
-      // A gap longer than [timeout] with no bytes ends the stream, so a
-      // stalled reply cannot leave the caller waiting forever. The timeout
-      // sits before the parser, so the parser stops with the error instead
-      // of waiting on the stalled connection.
-      await for (final event in response.stream
-          .timeout(timeout)
-          .transform(SseParser(onComment: (_) => onActivity?.call()))) {
-        final payload = event.data.trim();
+      while (true) {
+        final bool more;
+        try {
+          more = await events.moveNext();
+        } catch (_) {
+          closed = true;
+          // After a cut-off, a failed stream only ends the wait for usage.
+          if (cutOff == null) rethrow;
+          break;
+        }
+        if (!more) {
+          closed = true;
+          break;
+        }
+        final payload = events.current.data.trim();
         if (payload == '[DONE]') {
-          reportRunningUsage();
-          return;
+          sawDone = true;
+          break;
+        }
+        if (cutOff != null) {
+          // After a cut-off only usage is read: text that follows is never
+          // given out, and anything unreadable ends the wait (#524).
+          try {
+            final decoded = jsonDecode(payload);
+            if (decoded is Map<String, dynamic>) readUsage(decoded);
+          } on FormatException {
+            break;
+          }
+          continue;
         }
         final decoded = jsonDecode(payload);
         if (decoded is! Map<String, dynamic>) throw malformed;
@@ -482,17 +557,7 @@ class InferenceClient {
         }
         final choices = decoded['choices'];
         if (choices != null && choices is! List) throw malformed;
-        if (onUsage != null) {
-          final usage = InferenceUsage.fromJson(decoded['usage'],
-              readCost: provider.reportsCost);
-          if (usage != null) {
-            if (provider.cumulativeUsage) {
-              runningUsage = usage;
-            } else {
-              onUsage(usage);
-            }
-          }
-        }
+        readUsage(decoded);
         // The final chunk can carry only usage, with no choices.
         if (choices == null || (choices as List).isEmpty) continue;
         final firstChoice = choices.first;
@@ -511,17 +576,19 @@ class InferenceClient {
         final finish = firstChoice is Map<String, dynamic>
             ? firstChoice['finish_reason']
             : null;
+        if (finish != null) sawFinish = true;
         if (finish == 'length') {
-          reportRunningUsage();
-          throw truncated;
-        }
-        if (provider.reportsRefusals &&
+          cutOff = truncated;
+        } else if (provider.reportsRefusals &&
             (finish == 'content_filter' || _refuses(delta))) {
-          reportRunningUsage();
-          throw _requests.refused();
+          cutOff = _requests.refused();
+        }
+        if (cutOff != null) {
+          // Stopping the connection ends the pending read, so a stream that
+          // stays open holds the reply no longer than the wait (#524).
+          usageWait = Timer(usageAfterCutOffWait, stopReading);
         }
       }
-      reportRunningUsage();
     } on InferenceException {
       rethrow;
     } on FormatException {
@@ -530,9 +597,20 @@ class InferenceClient {
       throw InferenceException('$_name stopped responding',
           code: 'provider_timeout');
     } catch (_) {
-      throw InferenceException('$_name stream disconnected',
-          code: 'provider_disconnected');
+      throw disconnected;
+    } finally {
+      usageWait?.cancel();
+      // As `await for` does, a stream left early is cancelled; the
+      // connection is stopped first, so the cancel need not wait on it.
+      stopReading();
+      if (!closed) await events.cancel();
     }
+    // Every way a reply ends is decided here (#523, #524).
+    reportRunningUsage();
+    if (cutOff case final error?) throw error;
+    // A reply is complete only with [DONE] or a finish_reason: some
+    // providers send no [DONE], but every one sends a finish_reason.
+    if (!sawDone && !sawFinish) throw disconnected;
   }
 
   /// Whether a stream chunk's [delta] carries reasoning (#520): OpenRouter's

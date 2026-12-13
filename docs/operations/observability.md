@@ -237,7 +237,7 @@ These names are stable: tests and reports may depend on them.
 | `provider_rejected` | Another 4xx. | Unknown model, or a request OpenRouter refused. |
 | `provider_timeout` | No response in time, or 408. | Slow model or network. |
 | `provider_network` | The connection failed. | DNS, TLS or connectivity. |
-| `provider_disconnected` | The connection dropped after text had been shown. | Network drop mid-reply. |
+| `provider_disconnected` | The connection dropped after text had been shown, or the reply stream ended without its end marker (`[DONE]` or a `finish_reason`; Anthropic's `message_stop`, #523). | Network drop mid-reply. |
 | `provider_malformed_stream` | The stream was not valid server-sent events JSON. | Proxy or upstream fault. |
 | `provider_malformed_response` | A non-streaming reply was not JSON. | Proxy or upstream fault. |
 | `provider_empty_stream` | The stream ended with no text. | Upstream fault. |
