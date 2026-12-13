@@ -45,6 +45,19 @@
 4. To remove one, choose its **Delete**. It asks first, and once confirmed the deletion is
    permanent (see below).
 
+## Undo or regenerate the latest turn (both modes)
+
+1. When no turn is playing, the latest reply has **Regenerate** and **Undo** under it (#546).
+2. **Regenerate** plays your action again for a new reply, without asking. A check the action
+   needed is rolled again.
+3. **Undo** asks first. The reply is removed, its effects are rolled back, and your action goes
+   back in the box to change and send again. Changes made since that turn, such as hit points
+   edited in Characters, are rolled back too; places, lore and the facts you pinned or unpinned
+   are kept.
+4. The opening scene can be undone and regenerated as well. The first turn of a campaign
+   started before this feature, or imported from a file, cannot: use **Restore snapshot** for
+   older turns.
+
 ## Recover a campaign (Advanced features on)
 
 It uses the journal and **Restore snapshot**, which show with Advanced features on.

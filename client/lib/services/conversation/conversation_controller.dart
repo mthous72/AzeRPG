@@ -25,7 +25,8 @@ enum TurnStatus {
 
 /// The state of one campaign's conversation and the turn being played:
 /// loading history, sending a turn, retrying it with the same ID after a
-/// failure or restart, and cancelling it.
+/// failure or restart, cancelling it, and undoing or regenerating the
+/// latest turn (#546).
 class ConversationController extends ChangeNotifier {
   ConversationController({
     required this.campaignId,
@@ -87,6 +88,13 @@ class ConversationController extends ChangeNotifier {
 
   /// Set while [retry] waits for a stopped turn to end (#526).
   bool _settling = false;
+
+  /// Whether the latest turn has a restore point before it, as of the last
+  /// load (#546).
+  bool _undoable = false;
+
+  /// Set while [undo] restores the campaign (#546).
+  bool _undoing = false;
 
   /// The turn being played, or a stopped one that may still be ending.
   /// Cleared when a turn ends by itself.
@@ -160,6 +168,7 @@ class ConversationController extends ChangeNotifier {
 
   bool get busy =>
       _loadingHistory ||
+      _undoing ||
       _status == TurnStatus.connecting ||
       _status == TurnStatus.streaming;
 
@@ -188,6 +197,17 @@ class ConversationController extends ChangeNotifier {
   /// stopped turn is still ending (#526).
   bool get canRetry =>
       !_settling && (_status == TurnStatus.offline || _lastInput != null);
+
+  /// Whether the latest narration offers Undo and Regenerate (#546): the
+  /// latest turn has a restore point before it, no turn is running,
+  /// stopping or waiting to be retried, and the history loaded from the
+  /// device.
+  bool get canUndo =>
+      _undoable &&
+      !busy &&
+      !_settling &&
+      _turnId == null &&
+      _status != TurnStatus.offline;
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -243,6 +263,14 @@ class ConversationController extends ChangeNotifier {
       } catch (_) {
         status = const [];
       }
+      // Extra as well: without it, Undo and Regenerate are not offered.
+      bool undoable;
+      try {
+        undoable =
+            turns.isNotEmpty && await _client.canUndoLastTurn(campaignId);
+      } catch (_) {
+        undoable = false;
+      }
       if (_disposed) return false;
       _messages
         ..clear()
@@ -251,6 +279,7 @@ class ConversationController extends ChangeNotifier {
       _scene = scene;
       _place = place;
       _characterStatus = status;
+      _undoable = undoable;
       _recapNotice = recap == null
           ? 'The recap could not be loaded. You can keep playing.'
           : null;
@@ -292,6 +321,7 @@ class ConversationController extends ChangeNotifier {
       return dropped;
     } catch (error) {
       _turnCount = null;
+      _undoable = false;
       final cached = await _cache.readHistory();
       if (cached != null) {
         _messages
@@ -381,6 +411,46 @@ class ConversationController extends ChangeNotifier {
       if (_disposed || busy || _lastInput != input) return;
     }
     unawaited(_play(input));
+  }
+
+  /// Undoes the latest turn (#546): the campaign is restored to the
+  /// snapshot before it, so the turn and what it changed are gone, and the
+  /// history, recap, scene, place and status are loaded again. Returns the
+  /// undone turn's action for the page to put back in the field, empty for
+  /// the opening scene, or null when nothing was undone. A failure is shown
+  /// as the error and changes nothing.
+  Future<String?> undo() async {
+    if (!canUndo) return null;
+    _undoing = true;
+    _errorMessage = null;
+    _notify();
+    TurnRecord? undone;
+    try {
+      undone = await _client.undoLastTurn(campaignId);
+    } catch (error) {
+      _undoing = false;
+      if (_disposed) return null;
+      _errorMessage = describeFailure('Undo failed', error);
+      _notify();
+      return null;
+    }
+    // Cleared without a notice: [_reload] marks the history loading at
+    // once, so play stays busy until it is loaded.
+    _undoing = false;
+    if (_disposed) return null;
+    // The restore dropped the cached history and pending turn (#555).
+    await _reload();
+    return undone?.playerInput;
+  }
+
+  /// Plays the latest turn again (#546): [undo], then the same action as a
+  /// new turn with a new ID, or the opening scene again. The check, if the
+  /// action needs one, is decided and rolled again. Returns whether the new
+  /// turn started.
+  Future<bool> regenerate() async {
+    final action = await undo();
+    if (action == null || _disposed) return false;
+    return action.isEmpty ? startOpening() : send(action);
   }
 
   /// Closes the running turn's model request, if any (#526).

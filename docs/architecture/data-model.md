@@ -53,8 +53,8 @@ outline sets it at (#352), or is null; an ID that names no stored place reads as
 Deleting a campaign (#413, `CampaignDeleter` in
 `client/lib/services/campaigns/campaign_deleter.dart`) removes its `campaigns` row, its rows in
 every table with a `campaign_id` (`turns`, `snapshots`, `recaps` and the engine tables) and its
-per-campaign settings (`campaign_history_<id>`, `campaign_pending_<id>` and
-`director_mode:<id>`) in one `applyChanges` transaction: all of it, or, if that fails, none.
+per-campaign settings (`campaign_history_<id>`, `campaign_pending_<id>`,
+`director_mode:<id>` and `campaign_start_state_<id>`) in one `applyChanges` transaction: all of it, or, if that fails, none.
 Its characters are kept, because other campaigns may use them; its own copies of them
 (`character_copies`, #515) go with its campaign row.
 
@@ -101,6 +101,19 @@ so the places still fit together. A snapshot taken before v6 has no `locations`:
 removes the places from play and keeps the rest. Migrating from v5 adds the empty `locations`
 table. A hand edit (#351) takes the places it removes, or makes the player's, out of every
 snapshot of the campaign, so no restore undoes it.
+
+Saving a campaign's first turn also saves the engine state from before it, in the setting
+`campaign_start_state_<id>` (#546, `CampaignStartState`): `{turn_id, created_at, state}`, with
+`state` as a snapshot's and `turn_id` the first turn's ID. A restore to sequence 0, which has no
+snapshot, puts that state back when `turn_id` names the campaign's current first turn; otherwise
+it clears the engine state as before. It is a setting rather than a sequence-0 row of `snapshots`
+because the portable bundle requires every snapshot to belong to a turn, so it is not exported:
+an imported campaign, like one whose first turn was played before #546, cannot undo its first
+turn. It needs no schema change.
+
+Undo on the play screen (#546) restores to the snapshot before the latest turn (or to the start
+state for the first turn), then rebuilds the recap from the turns left. Regenerate is Undo, then
+the same action played again with a new turn ID; a check is decided and rolled again.
 
 A snapshot does not keep the story summary. A restore keeps it when its `through_sequence` is at
 or before the restore point and deletes it otherwise; the next due turn writes a new one. Its

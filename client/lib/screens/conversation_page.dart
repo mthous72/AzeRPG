@@ -27,6 +27,7 @@ import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
+import '../theme/storybook_theme.dart';
 import 'campaign_cast_page.dart';
 import 'campaign_character_editing.dart';
 import 'journal_page.dart';
@@ -769,6 +770,56 @@ class _ConversationPageState extends State<ConversationPage> {
     }
   }
 
+  /// Undoes the latest turn after the player confirms (#546). Its action
+  /// comes back in the field, unless the player has started typing
+  /// something else, as after a dismissed failure (#509).
+  Future<void> _undo() async {
+    // The opening scene is the only turn with no action of the player's.
+    final opening = !_controller.messages.any((message) => message.isPlayer);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(opening ? 'Undo the opening scene?' : 'Undo this turn?'),
+        content: Text(opening
+            ? 'The opening scene is removed. Changes made since the story '
+                'began, such as hit points edited in Characters, are undone '
+                'too. Places, lore and the facts you pinned are kept.'
+            : 'The reply is removed and your action goes back in the box. '
+                'Changes made since the turn before it, such as hit points '
+                'edited in Characters, are undone too. Places, lore and the '
+                'facts you pinned are kept.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel')),
+          FilledButton(
+              key: const Key('confirm-undo'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Undo')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final action = await _controller.undo();
+    if (!mounted ||
+        action == null ||
+        action.isEmpty ||
+        _input.text.trim().isNotEmpty) {
+      return;
+    }
+    _input.value = TextEditingValue(
+        text: action,
+        selection: TextSelection.collapsed(offset: action.length));
+  }
+
+  /// Plays the latest turn again, with no confirmation (#546).
+  Future<void> _regenerate() async {
+    if (_connected == false) return;
+    if (await _controller.regenerate() && mounted) {
+      _messageList.currentState?.followLatest();
+    }
+  }
+
   /// Dismisses the turn error; a dropped turn's action comes back in the
   /// field, unless the player has started typing something else (#509).
   Future<void> _dismissError() async {
@@ -1029,7 +1080,11 @@ class _ConversationPageState extends State<ConversationPage> {
                                           child: _MessageList(
                                               key: _messageList,
                                               controller: controller,
-                                              showWarnings: advanced))),
+                                              showWarnings: advanced,
+                                              onUndo: _undo,
+                                              onRegenerate: _connected == false
+                                                  ? null
+                                                  : _regenerate))),
                                   _CappedRows(
                                       maxHeight: box.maxHeight *
                                           (compact
@@ -1184,12 +1239,22 @@ class _CappedRows extends StatelessWidget {
 /// or sending an action ([followLatest]) resumes it.
 class _MessageList extends StatefulWidget {
   const _MessageList(
-      {required this.controller, this.showWarnings = true, super.key});
+      {required this.controller,
+      this.showWarnings = true,
+      this.onUndo,
+      this.onRegenerate,
+      super.key});
 
   final ConversationController controller;
 
   /// Continuity warnings are shown only with Advanced features on (#431).
   final bool showWarnings;
+
+  /// Undo and Regenerate, shown under the latest narration when the
+  /// controller can undo it (#546). Regenerate is disabled when null, such
+  /// as while no key is saved.
+  final VoidCallback? onUndo;
+  final VoidCallback? onRegenerate;
 
   @override
   State<_MessageList> createState() => _MessageListState();
@@ -1431,6 +1496,11 @@ class _MessageListState extends State<_MessageList> {
     // New text, a new message or the streaming card: keep it in view.
     if (_following) _scheduleFollow();
     final welcome = opening && card ? 1 : 0;
+    // Undo and Regenerate go under the latest narration only (#546).
+    final undoAt = controller.canUndo && widget.onUndo != null
+        ? messages.lastIndexWhere((message) =>
+            !message.isPlayer && !message.isCheck && !message.isWarning)
+        : -1;
     // The player can select and copy the conversation: drag on desktop,
     // long-press on mobile (#461).
     final list = SelectionArea(
@@ -1467,7 +1537,7 @@ class _MessageListState extends State<_MessageList> {
               speaker: 'Warning',
               key: const Key('continuity-warning'));
         }
-        return Align(
+        final bubble = Align(
           alignment:
               message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
           child: _Spoken(message.isPlayer ? 'You' : 'Narrator', message.text,
@@ -1477,6 +1547,13 @@ class _MessageListState extends State<_MessageList> {
                 child: Text(message.text),
               ))),
         );
+        if (index != undoAt) return bubble;
+        // Outside the narration's Semantics, which hides its children.
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          bubble,
+          _TurnActions(
+              onUndo: widget.onUndo!, onRegenerate: widget.onRegenerate),
+        ]);
       },
     ));
     return _withAnnouncement(NotificationListener<ScrollMetricsNotification>(
@@ -1502,6 +1579,36 @@ class _MessageListState extends State<_MessageList> {
       ),
     ));
   }
+}
+
+/// Regenerate and Undo, under the latest narration (#546). Not part of the
+/// selectable story text.
+class _TurnActions extends StatelessWidget {
+  const _TurnActions({required this.onUndo, required this.onRegenerate});
+
+  final VoidCallback onUndo;
+
+  /// Null disables Regenerate, as while no key is saved.
+  final VoidCallback? onRegenerate;
+
+  @override
+  Widget build(BuildContext context) => SelectionContainer.disabled(
+        child: Padding(
+          padding: const EdgeInsets.only(left: StorybookSpacing.small),
+          child: Wrap(spacing: StorybookSpacing.small, children: [
+            TextButton.icon(
+                key: const Key('regenerate-turn'),
+                onPressed: onRegenerate,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Regenerate')),
+            TextButton.icon(
+                key: const Key('undo-turn'),
+                onPressed: onUndo,
+                icon: const Icon(Icons.undo),
+                label: const Text('Undo')),
+          ]),
+        ),
+      );
 }
 
 /// [child], read by a screen reader as "[speaker]: [text]" (#538).

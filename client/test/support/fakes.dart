@@ -290,6 +290,26 @@ class FakeTurnProvider implements TurnProvider {
   @override
   Future<List<String>> loadStatus(String campaignId) async => status;
 
+  /// Whether the latest of [turns] can be undone (#546). Off by default,
+  /// so Undo and Regenerate show only in tests that ask for them.
+  bool undoable = false;
+
+  /// How many turns were undone (#546).
+  int undos = 0;
+
+  @override
+  Future<bool> canUndoLastTurn(String campaignId) async =>
+      undoable && turns.isNotEmpty;
+
+  /// Removes the latest of [turns], as a restore to the snapshot before it
+  /// would.
+  @override
+  Future<TurnRecord?> undoLastTurn(String campaignId) async {
+    if (!await canUndoLastTurn(campaignId)) return null;
+    undos++;
+    return turns.removeLast();
+  }
+
   @override
   Stream<TurnEvent> stream(
     TurnTrace trace, {

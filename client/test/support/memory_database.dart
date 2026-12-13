@@ -21,6 +21,9 @@ class MemoryDatabase implements LocalDatabaseApi {
   /// Makes the next [applyChanges] fail, as a full disk would.
   bool failNextChanges = false;
 
+  /// Makes the next [restoreCampaignTo] fail before it changes anything.
+  bool failNextRestore = false;
+
   static T _copy<T>(T value) => jsonDecode(jsonEncode(value)) as T;
 
   @override
@@ -105,12 +108,25 @@ class MemoryDatabase implements LocalDatabaseApi {
 
   @override
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {
+    if (failNextRestore) {
+      failNextRestore = false;
+      throw StateError('disk full');
+    }
     bool inCampaign(Map<String, dynamic> row) =>
         row['campaign_id'] == campaignId;
     final kept = (tables['snapshots'] ?? const {})
         .values
         .where((row) => inCampaign(row) && row['sequence'] == sequence);
-    final state = SnapshotState.of(kept.isEmpty ? null : _copy(kept.first));
+    final state = SnapshotState.of(kept.isNotEmpty
+        ? _copy(kept.first)
+        : sequence == 0
+            ? CampaignStartState.matching(
+                _copy(settings[CampaignStartState.key(campaignId)]),
+                (tables['turns'] ?? const {})
+                    .values
+                    .where((row) => inCampaign(row) && row['sequence'] == 1)
+                    .firstOrNull?['id'])
+            : null);
     for (final table in ['turns', 'snapshots']) {
       tables[table]?.removeWhere(
           (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence);

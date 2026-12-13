@@ -78,6 +78,9 @@ class LocalTurnStore {
   /// same transaction, and the snapshot keeps the campaign's engine state
   /// as it is after them. [engineTurn] holds what else the engine recorded
   /// for the turn, such as its proposals; it is kept on the turn.
+  ///
+  /// The campaign's first turn also saves the state from before it, its
+  /// [CampaignStartState] (#546), which Undo of that turn restores.
   Future<void> saveTurn({
     required String campaignId,
     required List<Map<String, dynamic>> existing,
@@ -100,6 +103,8 @@ class LocalTurnStore {
         label: recapLabel, seed: recapSeed);
     final state =
         await engineState.snapshotState(campaignId, pending: engineRows);
+    final before =
+        sequence == 1 ? await engineState.snapshotState(campaignId) : null;
     await _database.applyChanges(LocalChanges(rows: [
       ...engineRows,
       (table: 'turns', id: id, payload: {...turn, 'recap': recap}),
@@ -120,7 +125,59 @@ class LocalTurnStore {
         payload: LocalRecapRepository.payload(
             campaignId, StoredRecap(summary: recap, throughSequence: sequence)),
       ),
-    ]));
+    ], settings: {
+      if (before != null)
+        CampaignStartState.key(campaignId):
+            CampaignStartState.value(firstTurnId: id, state: before),
+    }));
+  }
+
+  /// The latest turn of [campaignId] and the sequence Undo restores to,
+  /// the one before it, when there is a state to restore there (#546): its
+  /// snapshot, or before the first turn the [CampaignStartState] saved
+  /// with it. Otherwise null, as for the first turn of a campaign played
+  /// before #546. Reads only the fields it needs (#550).
+  Future<({Map<String, dynamic> turn, int before})?> _undoPoint(
+      String campaignId) async {
+    final turns = await _database.listCampaignFields(
+        'turns', campaignId, const ['id', 'sequence', 'player_input']);
+    if (turns.isEmpty) return null;
+    final turn = turns.last;
+    final sequence = turn['sequence'];
+    if (sequence is! int || sequence < 1) return null;
+    if (sequence == 1) {
+      final start = await _database
+          .getSetting<Object>(CampaignStartState.key(campaignId));
+      if (CampaignStartState.matching(start, turn['id']) == null) return null;
+    } else {
+      final snapshots = await _database
+          .listCampaignFields('snapshots', campaignId, const ['sequence']);
+      if (!snapshots.any((snapshot) => snapshot['sequence'] == sequence - 1)) {
+        return null;
+      }
+    }
+    return (turn: turn, before: sequence - 1);
+  }
+
+  /// Whether the latest turn of [campaignId] can be undone (#546).
+  Future<bool> canUndoLastTurn(String campaignId) async =>
+      await _undoPoint(campaignId) != null;
+
+  /// Undoes the latest turn of [campaignId] (#546): restores the campaign
+  /// to the snapshot before it, which removes the turn and puts back the
+  /// state from before it (see [LocalDatabaseApi.restoreCampaignTo]), then
+  /// rebuilds the recap from the turns that remain. Returns the undone
+  /// turn's `id`, `sequence` and `player_input` (empty for the opening),
+  /// or null when there is nothing to undo.
+  Future<Map<String, dynamic>?> undoLastTurn(String campaignId) async {
+    final point = await _undoPoint(campaignId);
+    if (point == null) return null;
+    await _database.restoreCampaignTo(campaignId, point.before);
+    // The restore removed the recap; the next turn would rebuild it, but
+    // the player should see a current one now.
+    final remaining = await listTurns(campaignId);
+    if (remaining.isNotEmpty) await _storeRecap(campaignId, remaining);
+    return point.turn;
   }
 
   /// The stored recap when it covers the latest turn; otherwise one built
