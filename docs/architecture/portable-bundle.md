@@ -212,9 +212,13 @@ An import runs in three steps. Nothing is written until the last one.
    - an ID and a title;
    - both characters, each with a name and its expected role;
    - turns numbered 1 to *n*, each belonging to the campaign;
-   - snapshots and a recap only of turns the campaign has;
+   - snapshots and a recap only of turns the campaign has, at most one snapshot per turn; a
+     snapshot of sequence 0 holds the state from before the first turn (#546);
    - engine state whose rows belong to the campaign and hold models the engine can read, with
-     journal entries only of turns the campaign has.
+     journal entries only of turns the campaign has;
+   - in each snapshot, a `state` checked with the same reader as the engine state (#556): every
+     row belongs to the campaign and is readable. A snapshot with no `state`, from before
+     database schema v4, holds none.
 
    A file with any problem is refused, and the first problems are named.
 2. **Plan.** Each campaign is compared with this device. A campaign already here needs a choice:
@@ -247,6 +251,9 @@ An import runs in three steps. Nothing is written until the last one.
   ID. Only Replace overwrites it.
 - A turn or snapshot ID that another campaign on the device already uses is given a new ID.
 - A journal entry ID that another campaign on the device already uses is given a new ID.
+- A restore skips any row in the snapshot's state that belongs to another campaign, and logs
+  only its table and count (`snapshot_rows_skipped`, #556). An import refuses such a snapshot,
+  so only a damaged database can hold one.
 - Engine state names its campaign, its characters and its turns. Whenever an import gives one of
   those a new ID, the engine state and the state kept in each snapshot are rewritten to match, so
   a copy never points at the campaign it was copied from.

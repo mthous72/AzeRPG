@@ -124,16 +124,18 @@ class MemoryDatabase implements LocalDatabaseApi {
     final kept = (tables['snapshots'] ?? const {})
         .values
         .where((row) => inCampaign(row) && row['sequence'] == sequence);
-    final state = SnapshotState.of(kept.isNotEmpty
-        ? _copy(kept.first)
-        : sequence == 0
-            ? CampaignStartState.matching(
-                _copy(settings[CampaignStartState.key(campaignId)]),
-                (tables['turns'] ?? const {})
-                    .values
-                    .where((row) => inCampaign(row) && row['sequence'] == 1)
-                    .firstOrNull?['id'])
-            : null);
+    final state = SnapshotState.restoring(
+        kept.isNotEmpty
+            ? _copy(kept.first)
+            : sequence == 0
+                ? CampaignStartState.matching(
+                    _copy(settings[CampaignStartState.key(campaignId)]),
+                    (tables['turns'] ?? const {})
+                        .values
+                        .where((row) => inCampaign(row) && row['sequence'] == 1)
+                        .firstOrNull?['id'])
+                : null,
+        campaignId);
     for (final table in ['turns', 'snapshots']) {
       tables[table]?.removeWhere(
           (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence);
