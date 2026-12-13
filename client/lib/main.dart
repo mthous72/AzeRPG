@@ -23,6 +23,7 @@ import 'services/provider_catalog.dart';
 import 'services/providers_controller.dart';
 import 'services/settings/director_mode_store.dart';
 import 'services/provider_mode.dart';
+import 'services/secure_key_store.dart';
 import 'theme/book_transitions.dart';
 import 'theme/closed_books.dart';
 import 'theme/open_book.dart';
@@ -119,6 +120,7 @@ class AzeRpgApp extends StatefulWidget {
   const AzeRpgApp(
       {this.services,
       this.localDatabase,
+      this.keyStore,
       this.pickBundle,
       this.saveBundle,
       super.key})
@@ -126,6 +128,11 @@ class AzeRpgApp extends StatefulWidget {
 
   final AppServices? services;
   final LocalDatabaseApi? localDatabase;
+
+  /// Where the configured services keep provider keys; the platform's secure
+  /// storage by default. Tests pass one (#595). Unused when [services] is
+  /// given.
+  final SecureKeyStore? keyStore;
 
   /// Chooses the file to restore from (#560); the platform file picker by
   /// default. Tests pass one.
@@ -141,7 +148,8 @@ class AzeRpgApp extends StatefulWidget {
 
 class _AzeRpgAppState extends State<AzeRpgApp> {
   late final AppServices _services = widget.services ??
-      AppServices.configured(database: widget.localDatabase!);
+      AppServices.configured(
+          database: widget.localDatabase!, keyStore: widget.keyStore);
 
   /// Tells the book transitions which screens open from the menu (#338).
   final _bookRoutes = BookRouteObserver();

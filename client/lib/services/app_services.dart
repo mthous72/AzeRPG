@@ -58,11 +58,14 @@ class AppServices {
         httpClient = httpClient ?? http.Client();
 
   /// The services for the mode this build resolves to (see
-  /// [ProviderMode.resolve]).
-  factory AppServices.configured({required LocalDatabaseApi database}) =>
+  /// [ProviderMode.resolve]). Keys live in the platform's secure storage
+  /// unless a [keyStore] is given; tests pass one (#595).
+  factory AppServices.configured(
+          {required LocalDatabaseApi database, SecureKeyStore? keyStore}) =>
       AppServices(
         mode: configuredMode,
         database: database,
+        keyStore: keyStore,
       );
 
   final ProviderMode mode;

@@ -25,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import 'campaign_portability_test.dart'
     show character, seedCampaign, seedEngineState;
 import 'support/advanced_features.dart';
+import 'support/fakes.dart';
 import 'support/memory_database.dart';
 
 const _ollama = CustomProvider(
@@ -348,6 +349,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(AzeRpgApp(
+        keyStore: InMemorySecureKeyStore(),
         localDatabase: database,
         pickBundle: () async => picked,
         saveBundle: (name, bytes) async {

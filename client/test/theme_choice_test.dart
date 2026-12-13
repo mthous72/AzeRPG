@@ -214,7 +214,8 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(AzeRpgApp(localDatabase: database));
+      await tester.pumpWidget(AzeRpgApp(
+          keyStore: InMemorySecureKeyStore(), localDatabase: database));
       await tester.pumpAndSettle();
     }
 
