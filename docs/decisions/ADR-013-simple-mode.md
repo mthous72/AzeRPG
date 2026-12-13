@@ -111,6 +111,12 @@ on.
   (#545). The row was clutter on every turn; the panel opens only when the player asks for their
   sheet, and a sheet without hit points would look broken. A narrative campaign's sheet already
   leaves out current hit points and conditions (#544).
+- Removing an NPC from Campaign NPCs (#551) keeps the character on the device and what the
+  campaign recorded about them, but leaves the lore and places their card brought (a full
+  "remove and forget" is out of scope); lore reaches the prompt only when the story names its
+  keys, so a removed NPC mostly goes quiet. A removal is not a turn: Undo (#546) restores turn
+  state and leaves the campaign's NPC list as it is, so it neither brings the NPC back nor
+  removes one added since.
 
 ## Follow-up work
 
@@ -132,7 +138,9 @@ on.
   above Advanced features); Continue keeps tap to play and Delete (done).
 - [#436](https://github.com/mthous72/AzeRPG/issues/436): the cast during play: Campaign NPCs
   lists the NPCs and adds NPC cards with the import-only step, up to 6 counting the main NPC;
-  Edit, Remove and saved NPCs stay behind Advanced (done).
+  saved NPCs stay behind Advanced (done). Edit shows in both modes since #515, and Remove since
+  [#551](https://github.com/mthous72/AzeRPG/issues/551), so a card added by mistake can be taken
+  back; the main NPC is not in the list and still cannot be removed.
 - [#437](https://github.com/mthous72/AzeRPG/issues/437): memory while its screens are hidden:
   proved by `client/test/simple_mode_memory_test.dart`; every memory row is written by the turn's
   save, and no screen writes on open (done).
