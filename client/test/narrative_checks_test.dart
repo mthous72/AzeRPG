@@ -455,11 +455,17 @@ void main() {
       expect(requests[0]['max_tokens'], checkDecisionOutputTokens);
       expect(requests[0]['temperature'], 0);
 
-      // The narration's prompt ends with the engine's result.
-      expect(messages(1).last['role'], 'system');
-      expect(messages(1).last['content'], checkResultInstruction(result));
-      expect(messages(1)[messages(1).length - 2]['content'],
-          'Player action: slip past the guard');
+      // The narration's prompt is one system message, then one user
+      // message (#527). The engine's result ends the system message, after
+      // the protected layers, and the action ends the user message.
+      expect([for (final message in messages(1)) message['role']],
+          ['system', 'user']);
+      final system = messages(1).first['content'] as String;
+      expect(system, endsWith('\n\n${checkResultInstruction(result)}'));
+      expect(system.indexOf('[rules result]'),
+          greaterThan(system.indexOf('[safety]')));
+      expect(messages(1).last['content'],
+          endsWith('\n\nPlayer action: slip past the guard'));
     });
 
     test('records the check on the turn, and shows it when loaded', () async {
@@ -486,7 +492,9 @@ void main() {
       expect(events, [const TurnEvent.narration('You wait.')]);
       expect(trace.checkRolled, isFalse);
       expect(trace.checkDecisionUnreadable, isFalse);
-      expect(messages(1).last['role'], 'user');
+      expect([for (final message in messages(1)) message['role']],
+          ['system', 'user']);
+      expect(messages(1).first['content'], isNot(contains('[rules result]')));
       final turn = database.tables['turns']!.values.single;
       expect(turn.containsKey('rules_results'), isFalse);
       expect((await provider.loadTurns(campaignId)).single.checks, isEmpty);

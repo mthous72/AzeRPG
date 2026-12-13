@@ -92,9 +92,10 @@ void main() {
       expect(narration, 'Edrin raises the gate.');
       expect(headers.single['Authorization'], 'Bearer sk-direct');
       final messages = bodies.single['messages'] as List<dynamic>;
-      expect([for (final m in messages) m['role']], ['system', 'user', 'user']);
+      // One system message, then one user message (#527).
+      expect([for (final m in messages) m['role']], ['system', 'user']);
       expect(messages[1]['content'], contains('Primary NPC: Edrin'));
-      expect(messages.last['content'], contains('Player action: ask Edrin'));
+      expect(messages.last['content'], endsWith('Player action: ask Edrin'));
       final saved = await turns.loadTurns(campaignId);
       expect(saved.single.narration, 'Edrin raises the gate.');
       expect(await turns.loadRecap(campaignId), contains('1 turn'));

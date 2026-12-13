@@ -126,7 +126,8 @@ Direct and offline turns run through the campaign engine on the device
 A direct turn sends the engine's prompt. The protected layers (engine instructions with the
 output contract, SX-5, rules, and the campaign's content boundaries) are the system message. The
 campaign, the two characters with what the player may know of the NPC's state, and the active
-scene and beat are user content, followed by the earlier turns and the player's action. The
+scene and beat are user content, followed by the earlier turns and the player's action, all in
+one user message (#527). The
 scene and beat are where the campaign is in its approved outline (see
 [Outlines on the device](#outlines-on-the-device)); a campaign with no approved outline has no
 scene layer.
@@ -284,7 +285,8 @@ tried again gets the same roll.
 
 The player sees the roll before the narration, for example
 `Dexterity (stealth) check: d20 12, ability +2 = 14 against 15. Failure.` The narration prompt
-ends with the result as a system message that says it is final, so the narration follows it.
+ends its system message with the result, after the protected layers, saying it is final, so
+the narration follows it (#527).
 The check is saved on the turn (`rules_results` and `outcomes`), and the conversation shows it
 between the action and the narration whenever the campaign is opened. An answer that cannot be
 read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
