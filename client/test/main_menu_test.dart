@@ -24,7 +24,6 @@ const _mainActions = [
   'New campaign',
   'Resume campaign',
   'Campaign settings',
-  'Providers',
 ];
 
 const _tools = [
@@ -190,8 +189,8 @@ void main() {
       for (final label in _tools) {
         expect(_menuItem(label), findsNothing);
       }
-      // The home keeps a Providers button with Advanced features on (#449).
-      expect(find.byKey(const Key('home-providers')), findsOneWidget);
+      // Providers is one entry, under Tools, not also a home button (#704).
+      expect(find.byKey(const Key('home-providers')), findsNothing);
 
       await tester.tap(find.text('Tools'));
       await tester.pumpAndSettle();
@@ -475,8 +474,8 @@ void main() {
       for (final label in _tools) {
         expect(_menuItem(label), findsOneWidget, reason: label);
       }
-      // Providers is on the home and in Tools.
-      expect(find.text('Providers'), findsNWidgets(2));
+      // Providers is in Tools only (#704).
+      expect(find.text('Providers'), findsOneWidget);
 
       await tester.tap(find.text('Advanced features'));
       await tester.pumpAndSettle();
