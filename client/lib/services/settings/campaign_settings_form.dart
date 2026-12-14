@@ -42,6 +42,13 @@ class CampaignSettingsForm extends ChangeNotifier {
   /// The backup's model; blank is the provider's default.
   final backupModel = TextEditingController();
 
+  /// The fallback provider for story turns a model refuses (#699); null
+  /// for none.
+  final nsfwFallbackProvider = ValueNotifier<String?>(null);
+
+  /// The fallback's model; blank is the provider's default.
+  final nsfwFallbackModel = TextEditingController();
+
   /// Whether the model may reason as it likes on story turns (#481).
   final reasoning = ValueNotifier<bool>(false);
 
@@ -74,10 +81,16 @@ class CampaignSettingsForm extends ChangeNotifier {
         maxOutputTokens,
         ...taskModels.values,
         backupModel,
+        nsfwFallbackModel,
       ];
 
-  List<ValueNotifier<Object?>> get _notifiers =>
-      [provider, ...taskProviders.values, backupProvider, reasoning];
+  List<ValueNotifier<Object?>> get _notifiers => [
+        provider,
+        ...taskProviders.values,
+        backupProvider,
+        nsfwFallbackProvider,
+        reasoning,
+      ];
 
   /// Notifies on every edit to any field (#537).
   late final Listenable edits =
@@ -112,6 +125,8 @@ class CampaignSettingsForm extends ChangeNotifier {
     }
     backupProvider.value = settings.modelSettings.backup?.provider;
     backupModel.text = settings.modelSettings.backup?.model ?? '';
+    nsfwFallbackProvider.value = settings.modelSettings.nsfwFallback?.provider;
+    nsfwFallbackModel.text = settings.modelSettings.nsfwFallback?.model ?? '';
     reasoning.value = settings.modelSettings.reasoning;
     notifyListeners();
   }
@@ -142,6 +157,12 @@ class CampaignSettingsForm extends ChangeNotifier {
           backup: switch (backupProvider.value) {
             final backup? => ModelChoice(
                 provider: backup, model: _blankToNull(backupModel.text)),
+            null => null,
+          },
+          nsfwFallback: switch (nsfwFallbackProvider.value) {
+            final fallback? => ModelChoice(
+                provider: fallback,
+                model: _blankToNull(nsfwFallbackModel.text)),
             null => null,
           },
           reasoning: reasoning.value,
@@ -218,6 +239,7 @@ class CampaignSettingsForm extends ChangeNotifier {
     }
     provider.dispose();
     backupProvider.dispose();
+    nsfwFallbackProvider.dispose();
     reasoning.dispose();
     for (final notifier in taskProviders.values) {
       notifier.dispose();

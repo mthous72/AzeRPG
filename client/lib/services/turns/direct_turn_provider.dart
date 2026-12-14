@@ -4,6 +4,7 @@ import 'dart:math';
 
 import '../../engine/engine.dart';
 import '../crash/turn_events.dart' show storySummaryEvent;
+import '../engine_campaign.dart' show campaignContentLimits;
 import '../diagnostic_logger.dart';
 import '../campaign_prompt_settings.dart' as device show CampaignPromptSettings;
 import '../context_fit.dart';
@@ -381,6 +382,11 @@ class DirectTurnProvider implements TurnProvider {
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);
     trace.model = route.model ?? trace.model;
+    // In Explicit mode a refusal in plain prose is read as one (#699).
+    final explicit = campaignContentLimits(await store.campaign(campaignId),
+                explicitModeAllowed: explicitModeAllowed)
+            ?.explicitMode ??
+        false;
     final raw = StringBuffer();
     // Hides a short lead-in before the reply's JSON (#407), and JSON on a
     // line after longer text (#653).
@@ -414,6 +420,13 @@ class DirectTurnProvider implements TurnProvider {
             // around the narration, still shows the model is working.
             activity.mark();
           }
+        }
+        if (explicit && looksLikeRefusal(_narrationOf(raw.toString()))) {
+          // Declined in plain prose (#699): treated as a refusal the
+          // provider flagged.
+          throw InferenceException(
+              '${route.client.provider.name} declined to write this reply.',
+              code: InferenceClient.refusedCode);
         }
         break;
       } on InferenceException catch (error) {
@@ -453,6 +466,12 @@ class DirectTurnProvider implements TurnProvider {
             model: asked,
             narrationStarted: error.isTransient ? shown : raw.isNotEmpty);
         if (failure != null) throw failure;
+        // A refused reply that showed text is discarded before the replay
+        // (#699).
+        if (route.reason == _SwitchReason.refused &&
+            narration.emitted.isNotEmpty) {
+          yield const TurnEvent.restart();
+        }
         raw.clear();
         narration = TurnReplyStream();
         trace.model = route.model;
@@ -870,11 +889,24 @@ class DirectTurnProvider implements TurnProvider {
     required String? model,
     required bool narrationStarted,
   }) async {
-    final explained = await route.task.explain(error, model: model);
+    // A refusal has nothing to add to its message (#699).
+    final explained = error.code == InferenceClient.refusedCode
+        ? error
+        : await route.task.explain(error, model: model);
     TurnStreamException fail(String message) => TurnStreamException(message,
         requestId: trace.requestId,
         code: error.code,
         httpStatus: error.httpStatus);
+    if (error.code == InferenceClient.refusedCode) {
+      return _switchForRefusal(error,
+          explained: explained,
+          route: route,
+          models: models,
+          campaignId: campaignId,
+          trace: trace,
+          model: model,
+          fail: fail);
+    }
     // Sent again once already, and failed the same way (#530). After
     // narration was shown it fails as before, with no word of the backup.
     final transient =
@@ -884,6 +916,7 @@ class DirectTurnProvider implements TurnProvider {
       final why = switch (route.reason) {
         _SwitchReason.limit => 'reached its free limit',
         _SwitchReason.transient => 'was unavailable',
+        _SwitchReason.refused => 'declined the turn',
       };
       // The backup failed too: no second switch.
       if (error.isLimit) {
@@ -937,6 +970,64 @@ class DirectTurnProvider implements TurnProvider {
       case BackupState.same || BackupState.none:
         return fail(explained.message);
     }
+  }
+
+  /// What a refusal leads to (#699): the turn is played again once on the
+  /// campaign's fallback for refusals, even after narration was shown (the
+  /// caller discards it), or fails with the providers that declined named.
+  static Future<TurnStreamException?> _switchForRefusal(
+    InferenceException error, {
+    required InferenceException explained,
+    required _Route route,
+    required TaskModels models,
+    required String campaignId,
+    required TurnTrace trace,
+    required String? model,
+    required TurnStreamException Function(String) fail,
+  }) async {
+    final name = route.client.provider.name;
+    trace
+      ..refusedProvider ??= route.client.provider.id
+      ..refusedModel ??= model ?? route.task.modelOrDefault
+      ..backupReason = _SwitchReason.refused.name;
+    if (route.refusalSwitched) {
+      return fail('$name declined this turn too. Try rewording your action, '
+          'or choose another model.');
+    }
+    TurnBackup fallback;
+    try {
+      fallback = await models.nsfwFallbackFor(campaignId);
+    } catch (_) {
+      fallback = TurnBackup.none;
+    }
+    trace
+      ..backup = fallback.state.word
+      ..backupProvider = fallback.providerId;
+    switch (fallback.state) {
+      case BackupState.ready:
+        route
+          ..switchedFrom = name
+          ..reason = _SwitchReason.refused
+          ..refusalSwitched = true
+          ..task = fallback.task!;
+        trace.backup = 'used';
+        return null;
+      case BackupState.notReady:
+        return fail('$name declined this turn. The fallback for refusals, '
+            '${fallback.providerName ?? fallback.providerId}, cannot play now '
+            '(no key saved, or not on this device), so it was not tried.');
+      case BackupState.same || BackupState.none:
+        return fail('$name declined this turn. Try rewording your action, '
+            'choose another model, or set a fallback for refusals in the '
+            "campaign's model settings.");
+    }
+  }
+
+  /// The narration a reply [raw] would show, read as the play screen reads
+  /// it.
+  static String _narrationOf(String raw) {
+    final stream = TurnReplyStream();
+    return stream.feed(raw) + stream.finish();
   }
 
   @override
@@ -1055,6 +1146,10 @@ enum _SwitchReason {
 
   /// A failure that may clear, which failed again when sent again (#530).
   transient,
+
+  /// The model refused the turn (#699): it is played again on the
+  /// campaign's fallback for refusals.
+  refused,
 }
 
 /// The provider and model a turn plays with: the campaign's, until a free
@@ -1072,6 +1167,10 @@ class _Route {
   /// Why the turn switched, once [switchedFrom] is set.
   _SwitchReason reason = _SwitchReason.limit;
 
+  /// Whether the turn was played again after a refusal (#699): at most
+  /// once, whatever else it switched for.
+  bool refusalSwitched = false;
+
   InferenceClient get client => task.client;
 
   /// The model every request asks for after the switch; null before it,
@@ -1082,6 +1181,8 @@ class _Route {
   String get notice => switch (reason) {
         _SwitchReason.limit => "$switchedFrom's free limit was reached, so "
             'this turn is played with ${client.provider.name}.',
+        _SwitchReason.refused => '$switchedFrom declined this turn, so it is '
+            'played with ${client.provider.name}.',
         _SwitchReason.transient => '$switchedFrom is unavailable right now, '
             'so this turn is played with ${client.provider.name}.',
       };

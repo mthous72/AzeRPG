@@ -167,6 +167,11 @@ abstract interface class TaskModels {
   /// and can play now. Asked only after the turns' provider reports a free
   /// limit, so a turn that needs no backup reads no backup key.
   Future<TurnBackup> backupFor(String campaignId);
+
+  /// The fallback for [campaignId]'s story turns that a model refused
+  /// (#699): whether one is named and can play now. Asked only after a
+  /// refusal.
+  Future<TurnBackup> nsfwFallbackFor(String campaignId);
 }
 
 /// One client for every task and campaign, with the campaign's own model:
@@ -187,6 +192,10 @@ class SingleClientModels implements TaskModels {
 
   @override
   Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
+
+  @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async =>
+      TurnBackup.none;
 }
 
 /// A provider the model picker offers.
@@ -397,8 +406,18 @@ class ModelRouter implements TaskModels {
   /// The backup [settings] name for story turns, and whether it can play:
   /// never the turns' own provider and model, and only when it is ready
   /// ([readiness]) and resolves to a client.
-  Future<TurnBackup> backupOf(CampaignModelSettings settings) async {
-    final backup = settings.backup;
+  Future<TurnBackup> backupOf(CampaignModelSettings settings) =>
+      _fallbackOf(settings, settings.backup);
+
+  @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async => _fallbackOf(
+      await _campaignSettings(campaignId) ?? const CampaignModelSettings(),
+      (await _campaignSettings(campaignId))?.nsfwFallback);
+
+  /// [backup], a backup or fallback [settings] name for story turns, and
+  /// whether it can play (see [backupOf]).
+  Future<TurnBackup> _fallbackOf(
+      CampaignModelSettings settings, ModelChoice? backup) async {
     if (backup == null) return TurnBackup.none;
     final id = backup.provider;
     final name = await providerName(id);

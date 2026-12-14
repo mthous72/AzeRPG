@@ -85,7 +85,12 @@ and **Stop** ends it at once (`turn_aborted`, never sent again). If the second t
 way and the campaign has a backup that can play, the turn switches to it with "`<Provider>` is
 unavailable right now, so this turn is played with `<Backup>`."; otherwise it fails with the
 usual message. Once narration has been shown the turn fails as before: sending again would show
-it twice. A rejected key (401/403), missing credit (402), another 4xx, a refusal, a cut-off and a
+it twice.
+A campaign can also name a **fallback when a model refuses** (#699, under Advanced in the model
+settings, none by default). When Explicit mode is on and the story model declines the turn, the
+refused text is removed and the turn is played with that fallback: "`<Provider>` declined this
+turn, so it is played with `<Fallback>`." It is separate from the backup, which stays for limits
+and outages. If the fallback declines too, or none is set, the turn fails and says so. A rejected key (401/403), missing credit (402), another 4xx, a refusal, a cut-off and a
 free limit (which keeps its own switch, #448) are never sent again. It is one retry a turn, for
 the check request and the story request together; story summaries back off on their own (#500),
 and outline and map requests are not retried.

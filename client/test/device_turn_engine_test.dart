@@ -142,6 +142,7 @@ void main() {
         case TurnPromptSent(:final prompt):
           played.prompts.add(prompt);
         case TurnActivity():
+        case TurnRestart():
           break;
       }
     }

@@ -138,6 +138,7 @@ class CampaignModelSettings {
     this.provider = openRouterProviderId,
     this.tasks = const {},
     this.backup,
+    this.nsfwFallback,
     this.reasoning = false,
   });
 
@@ -156,6 +157,7 @@ class CampaignModelSettings {
               task: choice,
       },
       backup: ModelChoice.tryParse(json['backup']),
+      nsfwFallback: ModelChoice.tryParse(json['nsfw_fallback']),
       reasoning: json['reasoning'] == true,
     );
   }
@@ -174,6 +176,11 @@ class CampaignModelSettings {
   /// The backup for story turns (#448), or null for none. Older apps ignore
   /// it and play on [provider] alone.
   final ModelChoice? backup;
+
+  /// The fallback for story turns a model refuses (#699), or null for none:
+  /// used once, and only for a refusal, never for a free limit or an outage
+  /// (that is [backup]'s). Older apps ignore it.
+  final ModelChoice? nsfwFallback;
 
   /// Whether a model that reasons before it answers may reason as it
   /// likes on story turns (#481). Off by default: it is asked to reason as
@@ -194,6 +201,7 @@ class CampaignModelSettings {
     String? provider,
     Map<ModelTask, ModelChoice>? tasks,
     Object? backup = _keep,
+    Object? nsfwFallback = _keep,
     bool? reasoning,
   }) =>
       CampaignModelSettings(
@@ -203,6 +211,9 @@ class CampaignModelSettings {
         provider: provider ?? this.provider,
         tasks: tasks ?? this.tasks,
         backup: identical(backup, _keep) ? this.backup : backup as ModelChoice?,
+        nsfwFallback: identical(nsfwFallback, _keep)
+            ? this.nsfwFallback
+            : nsfwFallback as ModelChoice?,
         reasoning: reasoning ?? this.reasoning,
       );
 
@@ -220,6 +231,7 @@ class CampaignModelSettings {
         temperature: temperature,
         maxOutputTokens: maxOutputTokens,
         backup: backup,
+        nsfwFallback: nsfwFallback,
         reasoning: reasoning,
       );
 
@@ -245,6 +257,8 @@ class CampaignModelSettings {
               if (tasks[task] case final choice?) task.name: choice.toJson(),
           },
         if (backup case final backup?) 'backup': backup.toJson(),
+        if (nsfwFallback case final fallback?)
+          'nsfw_fallback': fallback.toJson(),
         if (reasoning) 'reasoning': true,
       };
 }

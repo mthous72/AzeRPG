@@ -19,6 +19,7 @@ sealed class TurnEvent {
 
   const factory TurnEvent.narration(String text) = TurnNarration;
   const factory TurnEvent.stateOutcome(String summary) = TurnStateOutcome;
+  const factory TurnEvent.restart() = TurnRestart;
 }
 
 /// A piece of the turn's narration.
@@ -36,6 +37,22 @@ final class TurnNarration extends TurnEvent {
 
   @override
   String toString() => 'TurnNarration($text)';
+}
+
+/// The narration shown so far for this turn is discarded: the model
+/// refused it and the turn is played again on the campaign's fallback
+/// (#699). The play screen clears what it showed; nothing is saved.
+final class TurnRestart extends TurnEvent {
+  const TurnRestart();
+
+  @override
+  bool operator ==(Object other) => other is TurnRestart;
+
+  @override
+  int get hashCode => (TurnRestart).hashCode;
+
+  @override
+  String toString() => 'TurnRestart()';
 }
 
 /// The state changes a turn made, summarized for the player.
@@ -313,6 +330,11 @@ class TurnTrace {
   /// `transient` (a failure that may clear, which failed again when sent
   /// again). Null when it was not.
   String? backupReason;
+
+  /// The provider ID and model that refused the turn (#699), when one did.
+  /// Never a key.
+  String? refusedProvider;
+  String? refusedModel;
 
   /// How many times a request of the turn was sent again after a failure
   /// that may clear, before any narration was shown (#530): 0 or 1.

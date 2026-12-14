@@ -97,6 +97,10 @@ class _Models implements TaskModels {
       forCampaign(_campaignId, task);
 
   @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async =>
+      TurnBackup.none;
+
+  @override
   Future<TurnBackup> backupFor(String campaignId) async {
     backupAsked++;
     final client = backup;

@@ -81,6 +81,7 @@ class CampaignModelSettingsService {
       'provider': settings.provider,
       'previous_provider': previous.provider,
       'backup_provider': settings.backup?.provider,
+      'nsfw_fallback_provider': settings.nsfwFallback?.provider,
       'temperature': settings.temperature ?? defaultTemperature,
       'max_output_tokens': settings.maxOutputTokens ?? defaultMaxOutputTokens,
       'reasoning': settings.reasoning,
@@ -105,6 +106,7 @@ class CampaignModelSettingsService {
           provider: device.modelSettings.provider,
           tasks: device.modelSettings.tasks,
           backup: device.modelSettings.backup,
+          nsfwFallback: device.modelSettings.nsfwFallback,
           reasoning: device.modelSettings.reasoning,
         );
   }
@@ -116,6 +118,7 @@ class CampaignModelSettingsService {
       a.provider == b.provider &&
       _sameTasks(a.tasks, b.tasks) &&
       a.backup == b.backup &&
+      a.nsfwFallback == b.nsfwFallback &&
       a.reasoning == b.reasoning;
 
   static bool _sameTasks(

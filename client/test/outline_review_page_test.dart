@@ -1120,5 +1120,9 @@ class _UnresolvedModels implements TaskModels {
   Future<TaskModel> forDefaults(ModelTask task) => forCampaign('', task);
 
   @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async =>
+      TurnBackup.none;
+
+  @override
   Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
 }

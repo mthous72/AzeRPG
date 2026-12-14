@@ -736,6 +736,10 @@ class _PlaytestModels implements TaskModels {
   @override
   Future<TurnBackup> backupFor(String campaignId) =>
       _router.backupOf(_settings);
+
+  @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async =>
+      TurnBackup.none;
 }
 
 /// One attempt at a turn or question: who played it (#494).
