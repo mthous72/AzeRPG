@@ -46,6 +46,7 @@ import 'widgets/play_style_choice.dart';
 import 'widgets/recap_flyout.dart';
 import 'widgets/save_file.dart';
 import 'widgets/story_text_size.dart';
+import 'widgets/confirm_dialog.dart';
 
 export '../services/conversation/conversation_cache.dart'
     show ConversationMessage;
@@ -816,28 +817,20 @@ class _ConversationPageState extends State<ConversationPage> {
   Future<void> _undo() async {
     // The opening scene is the only turn with no action of the player's.
     final opening = !_controller.messages.any((message) => message.isPlayer);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(opening ? 'Undo the opening scene?' : 'Undo this turn?'),
-        content: Text(opening
-            ? 'The opening scene is removed. Changes made since the story '
-                'began, such as hit points edited in Characters, are undone '
-                'too. Places, lore and the facts you pinned are kept.'
-            : 'The reply is removed and your action goes back in the box. '
-                'Changes made since the turn before it, such as hit points '
-                'edited in Characters, are undone too. Places, lore and the '
-                'facts you pinned are kept.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
-          FilledButton(
-              key: const Key('confirm-undo'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Undo')),
-        ],
-      ),
+    final confirmed = await confirm(
+      context,
+      title: opening ? 'Undo the opening scene?' : 'Undo this turn?',
+      message: opening
+          ? 'The opening scene is removed. Changes made since the story '
+              'began, such as hit points edited in Characters, are undone '
+              'too. Places, lore and the facts you pinned are kept.'
+          : 'The reply is removed and your action goes back in the box. '
+              'Changes made since the turn before it, such as hit points '
+              'edited in Characters, are undone too. Places, lore and the '
+              'facts you pinned are kept.',
+      confirmLabel: 'Undo',
+      confirmKey: const Key('confirm-undo'),
+      filledConfirm: true,
     );
     if (confirmed != true || !mounted) return;
     final action = await _controller.undo();

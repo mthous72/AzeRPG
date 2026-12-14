@@ -7,6 +7,7 @@ import '../services/crash/turn_events.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/messages.dart';
+import 'widgets/confirm_dialog.dart';
 
 /// The latest turn events kept on the device, newest first, to read, copy
 /// or clear (#310). Nothing on this screen sends them anywhere.
@@ -40,20 +41,12 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
   }
 
   Future<void> _clear() async {
-    final clear = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear turn events?'),
-        content: const Text('Every turn event on this device is removed.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep')),
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Clear')),
-        ],
-      ),
+    final clear = await confirm(
+      context,
+      title: 'Clear turn events?',
+      message: 'Every turn event on this device is removed.',
+      confirmLabel: 'Clear',
+      cancelLabel: 'Keep',
     );
     if (clear != true || !mounted) return;
     await widget.store.clear();

@@ -7,6 +7,7 @@ import '../../services/openrouter_models.dart';
 import '../../theme/storybook_theme.dart';
 import 'messages.dart';
 import 'model_picker.dart';
+import 'picker_dialog.dart';
 
 /// A provider and one of its models (#446): the provider, from those with a
 /// saved key, then its model. OpenRouter's models are chosen from its
@@ -338,7 +339,7 @@ String modelDetails(ModelOption model) => [
 
 /// The searchable list of a provider's models. Pops the chosen model's ID,
 /// an empty string for the provider's default, or null when cancelled.
-class ProviderModelDialog extends StatefulWidget {
+class ProviderModelDialog extends StatelessWidget {
   const ProviderModelDialog({
     required this.list,
     required this.selected,
@@ -351,114 +352,39 @@ class ProviderModelDialog extends StatefulWidget {
   final String? selected;
 
   @override
-  State<ProviderModelDialog> createState() => _ProviderModelDialogState();
-}
-
-class _ProviderModelDialogState extends State<ProviderModelDialog> {
-  final _query = TextEditingController();
-
-  @override
-  void dispose() {
-    _query.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final query = _query.text.trim().toLowerCase();
-    final matches = [
-      for (final model in widget.list.models)
-        if (query.isEmpty ||
-            model.id.toLowerCase().contains(query) ||
-            model.name.toLowerCase().contains(query))
-          model,
-    ];
-    final theme = Theme.of(context);
-    final fallback =
-        widget.list.models.isEmpty ? null : widget.list.models.first;
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              StorybookSpacing.page,
-              StorybookSpacing.page,
-              StorybookSpacing.page,
-              StorybookSpacing.small),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Flexible(
-                child: CustomScrollView(
-                  shrinkWrap: true,
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Choose a model',
-                              style: theme.textTheme.titleLarge),
-                          const SizedBox(height: StorybookSpacing.medium),
-                          TextField(
-                            key: const Key('provider-model-search'),
-                            controller: _query,
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Search models',
-                              prefixIcon: Icon(Icons.search),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${widget.list.models.length} models. Free '
-                            'limits change: check the provider.',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    SliverList.builder(
-                      itemCount: matches.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return ListTile(
-                            title: const Text('Use the default model'),
-                            subtitle: Text(fallback?.id ?? ''),
-                            selected: widget.selected == null,
-                            onTap: () => Navigator.of(context).pop(''),
-                          );
-                        }
-                        final model = matches[index - 1];
-                        return ListTile(
-                          key: Key('provider-model-${model.id}'),
-                          title: Text(model.name),
-                          subtitle: Text('${model.id}\n${modelDetails(model)}'),
-                          isThreeLine: true,
-                          selected: model.id == widget.selected,
-                          onTap: () => Navigator.of(context).pop(model.id),
-                        );
-                      },
-                    ),
-                    if (matches.isEmpty)
-                      const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(StorybookSpacing.small),
-                          child: Text('No models match the search.'),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-              ),
-            ],
-          ),
-        ),
+    final fallback = list.models.isEmpty ? null : list.models.first;
+    return SearchablePickerDialog<ModelOption>(
+      title: 'Choose a model',
+      searchKey: const Key('provider-model-search'),
+      search: (text) {
+        final query = text.trim().toLowerCase();
+        return [
+          for (final model in list.models)
+            if (query.isEmpty ||
+                model.id.toLowerCase().contains(query) ||
+                model.name.toLowerCase().contains(query))
+              model,
+        ];
+      },
+      note: Text(
+        '${list.models.length} models. Free limits change: check the '
+        'provider.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      leadingRow: (context) => ListTile(
+        title: const Text('Use the default model'),
+        subtitle: Text(fallback?.id ?? ''),
+        selected: selected == null,
+        onTap: () => Navigator.of(context).pop(''),
+      ),
+      tileBuilder: (context, model) => ListTile(
+        key: Key('provider-model-${model.id}'),
+        title: Text(model.name),
+        subtitle: Text('${model.id}\n${modelDetails(model)}'),
+        isThreeLine: true,
+        selected: model.id == selected,
+        onTap: () => Navigator.of(context).pop(model.id),
       ),
     );
   }

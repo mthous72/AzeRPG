@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../theme/storybook_theme.dart';
+import 'picker_dialog.dart';
 
 /// The model IDs in a custom provider's "Model IDs" box: one per line or
 /// comma, trimmed, blanks dropped.
@@ -74,114 +74,58 @@ class _ServerModelsDialogState extends State<ServerModelsDialog> {
       for (final id in _all)
         if (query.isEmpty || id.toLowerCase().contains(query)) id,
     ];
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            StorybookSpacing.page,
-            StorybookSpacing.page,
-            StorybookSpacing.page,
-            StorybookSpacing.small,
+    return PickerDialogFrame(
+      title: 'Choose models',
+      searchKey: const Key('server-models-search'),
+      query: _query,
+      onQueryChanged: () => setState(() {}),
+      note: Text(
+        '${widget.serverModels.length} models on the '
+        'server, ${_ticked.length} chosen. Tap the star '
+        'to make a model the default.',
+        key: const Key('server-models-count'),
+        style: theme.textTheme.bodySmall,
+      ),
+      itemCount: matches.length,
+      itemBuilder: (context, index) {
+        final id = matches[index];
+        final ticked = _ticked.contains(id);
+        final isDefault = id == _default;
+        return CheckboxListTile(
+          key: ValueKey('server-model-$id'),
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(id),
+          subtitle: widget.serverModels.contains(id)
+              ? null
+              : const Text('Not on the server'),
+          value: ticked,
+          onChanged: (on) => _toggle(id, on ?? false),
+          secondary: ticked
+              ? IconButton(
+                  key: ValueKey('server-model-default-$id'),
+                  tooltip: isDefault ? 'Default model' : 'Make $id the default',
+                  icon: Icon(isDefault ? Icons.star : Icons.star_border),
+                  onPressed: () => setState(() => _default = id),
+                )
+              : null,
+        );
+      },
+      noMatches: matches.isEmpty,
+      footer: Wrap(
+        alignment: WrapAlignment.end,
+        children: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // The heading and search scroll with the list, so the picker
-              // fits a phone at large text (#340).
-              Flexible(
-                child: CustomScrollView(
-                  shrinkWrap: true,
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Choose models',
-                            style: theme.textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: StorybookSpacing.medium),
-                          TextField(
-                            key: const Key('server-models-search'),
-                            controller: _query,
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Search models',
-                              prefixIcon: Icon(Icons.search),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${widget.serverModels.length} models on the '
-                            'server, ${_ticked.length} chosen. Tap the star '
-                            'to make a model the default.',
-                            key: const Key('server-models-count'),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    SliverList.builder(
-                      itemCount: matches.length,
-                      itemBuilder: (context, index) {
-                        final id = matches[index];
-                        final ticked = _ticked.contains(id);
-                        final isDefault = id == _default;
-                        return CheckboxListTile(
-                          key: ValueKey('server-model-$id'),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(id),
-                          subtitle: widget.serverModels.contains(id)
-                              ? null
-                              : const Text('Not on the server'),
-                          value: ticked,
-                          onChanged: (on) => _toggle(id, on ?? false),
-                          secondary: ticked
-                              ? IconButton(
-                                  key: ValueKey('server-model-default-$id'),
-                                  tooltip: isDefault
-                                      ? 'Default model'
-                                      : 'Make $id the default',
-                                  icon: Icon(
-                                    isDefault ? Icons.star : Icons.star_border,
-                                  ),
-                                  onPressed: () =>
-                                      setState(() => _default = id),
-                                )
-                              : null,
-                        );
-                      },
-                    ),
-                    if (matches.isEmpty)
-                      const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(StorybookSpacing.small),
-                          child: Text('No models match the search.'),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Wrap(
-                alignment: WrapAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    key: const Key('server-models-apply'),
-                    onPressed: _ticked.isEmpty
-                        ? null
-                        : () => Navigator.of(context).pop(_result),
-                    child: const Text('Use these models'),
-                  ),
-                ],
-              ),
-            ],
+          FilledButton(
+            key: const Key('server-models-apply'),
+            onPressed: _ticked.isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_result),
+            child: const Text('Use these models'),
           ),
-        ),
+        ],
       ),
     );
   }

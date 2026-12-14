@@ -13,6 +13,7 @@ import '../../engine/engine.dart'
         PlaceFields,
         PlaceRouteFields;
 import 'place_labels.dart';
+import 'confirm_dialog.dart';
 
 /// What the place dialog gives back: the place's fields, and for a new
 /// place the route it starts with, if any.
@@ -417,42 +418,25 @@ Future<Location?> pickPlaceToMerge(BuildContext context,
     ),
   );
   if (picked == null || !context.mounted) return null;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('Merge ${picked.name} into ${into.name}?'),
-      content: Text("${picked.name}'s turns and routes move to ${into.name}, "
-          'and ${picked.name} becomes another name for it.'),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel')),
-        FilledButton(
-            key: const Key('merge-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Merge')),
-      ],
-    ),
+  final confirmed = await confirm(
+    context,
+    title: 'Merge ${picked.name} into ${into.name}?',
+    message: "${picked.name}'s turns and routes move to ${into.name}, "
+        'and ${picked.name} becomes another name for it.',
+    confirmLabel: 'Merge',
+    confirmKey: const Key('merge-confirm'),
+    filledConfirm: true,
   );
-  return (confirmed ?? false) ? picked : null;
+  return confirmed ? picked : null;
 }
 
 /// Asks to confirm removing [place]. True when the player confirmed.
-Future<bool> confirmRemovePlace(BuildContext context, Location place) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove ${place.name}?'),
-        content: const Text('Turns played there keep their text.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep')),
-          TextButton(
-              key: const Key('remove-confirm'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Remove')),
-        ],
-      ),
-    ) ??
-    false;
+Future<bool> confirmRemovePlace(BuildContext context, Location place) =>
+    confirm(
+      context,
+      title: 'Remove ${place.name}?',
+      message: 'Turns played there keep their text.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep',
+      confirmKey: const Key('remove-confirm'),
+    );

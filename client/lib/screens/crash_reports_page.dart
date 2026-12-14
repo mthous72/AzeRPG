@@ -5,6 +5,7 @@ import '../services/crash/crash_reports.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/messages.dart';
+import 'widgets/confirm_dialog.dart';
 
 /// The crash reports kept on the device, newest first, to read, copy or
 /// clear. Nothing on this screen sends them anywhere.
@@ -38,20 +39,12 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
   }
 
   Future<void> _clear() async {
-    final clear = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear crash reports?'),
-        content: const Text('Every crash report on this device is removed.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep')),
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Clear')),
-        ],
-      ),
+    final clear = await confirm(
+      context,
+      title: 'Clear crash reports?',
+      message: 'Every crash report on this device is removed.',
+      confirmLabel: 'Clear',
+      cancelLabel: 'Keep',
     );
     if (clear != true || !mounted) return;
     await widget.store.clear();

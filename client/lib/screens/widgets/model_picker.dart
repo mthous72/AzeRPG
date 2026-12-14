@@ -6,6 +6,7 @@ import '../../services/openrouter_model_catalog.dart';
 import '../../services/openrouter_models.dart';
 import '../../theme/storybook_theme.dart';
 import 'messages.dart';
+import 'picker_dialog.dart';
 
 const _noKeyMessage =
     'Save an OpenRouter key on the Providers page to choose from its models.';
@@ -191,15 +192,8 @@ class ModelPickerDialog extends StatefulWidget {
 
 class _ModelPickerDialogState extends State<ModelPickerDialog> {
   late OpenRouterModelList _list = widget.list;
-  final _query = TextEditingController();
   bool _refreshing = false;
   String? _error;
-
-  @override
-  void dispose() {
-    _query.dispose();
-    super.dispose();
-  }
 
   Future<void> _refresh() async {
     setState(() {
@@ -219,111 +213,48 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final matches = _list.search(_query.text);
     final theme = Theme.of(context);
     final fetched =
         _list.fetchedAt.toLocal().toIso8601String().substring(0, 10);
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              StorybookSpacing.page,
-              StorybookSpacing.page,
-              StorybookSpacing.page,
-              StorybookSpacing.small),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SearchablePickerDialog<OpenRouterModel>(
+      title: 'Choose a model',
+      searchKey: const Key('model-search'),
+      search: _list.search,
+      note: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Wraps, so Refresh drops below the note when the two do not fit
+          // on one line.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // The heading, search and note scroll with the list, so the
-              // picker fits a phone at large text (#340); the list stays
-              // lazy.
-              Flexible(
-                child: CustomScrollView(
-                  shrinkWrap: true,
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Choose a model',
-                              style: theme.textTheme.titleLarge),
-                          const SizedBox(height: StorybookSpacing.medium),
-                          TextField(
-                            key: const Key('model-search'),
-                            controller: _query,
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Search models',
-                              prefixIcon: Icon(Icons.search),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          // Wraps, so Refresh drops below the note when the
-                          // two do not fit on one line.
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                '${_list.models.length} models, updated '
-                                '$fetched. Prices are per million tokens.',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                              TextButton.icon(
-                                onPressed: _refreshing ? null : _refresh,
-                                icon: const Icon(Icons.refresh),
-                                label: Text(_refreshing
-                                    ? 'Refreshing...'
-                                    : 'Refresh list'),
-                              ),
-                            ],
-                          ),
-                          if (_error case final error?) ErrorText(error),
-                        ],
-                      ),
-                    ),
-                    SliverList.builder(
-                      itemCount: matches.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return ListTile(
-                            title: const Text('Use the default model'),
-                            subtitle: const Text(defaultModel),
-                            selected: widget.selected == null,
-                            onTap: () => Navigator.of(context).pop(''),
-                          );
-                        }
-                        final model = matches[index - 1];
-                        return _ModelTile(
-                          model: model,
-                          selected: model.id == widget.selected,
-                          expensive: model.isExpensive(
-                              outputTokens: widget.outputTokens),
-                          onTap: () => Navigator.of(context).pop(model.id),
-                        );
-                      },
-                    ),
-                    if (matches.isEmpty)
-                      const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(StorybookSpacing.small),
-                          child: Text('No models match the search.'),
-                        ),
-                      ),
-                  ],
-                ),
+              Text(
+                '${_list.models.length} models, updated '
+                '$fetched. Prices are per million tokens.',
+                style: theme.textTheme.bodySmall,
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
+              TextButton.icon(
+                onPressed: _refreshing ? null : _refresh,
+                icon: const Icon(Icons.refresh),
+                label: Text(_refreshing ? 'Refreshing...' : 'Refresh list'),
               ),
             ],
           ),
-        ),
+          if (_error case final error?) ErrorText(error),
+        ],
+      ),
+      leadingRow: (context) => ListTile(
+        title: const Text('Use the default model'),
+        subtitle: const Text(defaultModel),
+        selected: widget.selected == null,
+        onTap: () => Navigator.of(context).pop(''),
+      ),
+      tileBuilder: (context, model) => _ModelTile(
+        model: model,
+        selected: model.id == widget.selected,
+        expensive: model.isExpensive(outputTokens: widget.outputTokens),
+        onTap: () => Navigator.of(context).pop(model.id),
       ),
     );
   }

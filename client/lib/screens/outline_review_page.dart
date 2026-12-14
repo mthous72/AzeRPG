@@ -8,6 +8,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
+import 'widgets/confirm_dialog.dart';
 
 /// A campaign's outline, for the player to review: its acts, scenes and
 /// beats, with what the player may know of each. The player can edit a
@@ -206,22 +207,14 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
   Future<void> _approve(OutlineDraft outline) async {
     final inPlay = _data?.approvedVersion;
     if (inPlay != null && inPlay != outline.version) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Replace the outline in play?'),
-          content: Text('The campaign is being played by version $inPlay. '
-              'Approving version ${outline.version} replaces it, and play '
-              'continues from the first beat of the new outline.'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Approve')),
-          ],
-        ),
+      final confirmed = await confirm(
+        context,
+        title: 'Replace the outline in play?',
+        message: 'The campaign is being played by version $inPlay. '
+            'Approving version ${outline.version} replaces it, and play '
+            'continues from the first beat of the new outline.',
+        confirmLabel: 'Approve',
+        filledConfirm: true,
       );
       if (confirmed != true || !mounted) return;
     }

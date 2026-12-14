@@ -11,6 +11,7 @@ import '../theme/storybook_theme.dart';
 import 'campaign_character_editing.dart';
 import 'character_setup_page.dart';
 import 'widgets/messages.dart';
+import 'widgets/confirm_dialog.dart';
 
 /// A campaign's other NPCs, besides its primary NPC.
 ///
@@ -175,24 +176,16 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
   }
 
   Future<void> _remove(CastNpc member) async {
-    final remove = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove ${member.name}?'),
-        content: Text('${member.name} leaves this campaign\'s story. The '
-            'character stays on this device, and what the campaign recorded '
-            'about them is kept in case they join again.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep')),
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Remove')),
-        ],
-      ),
+    final remove = await confirm(
+      context,
+      title: 'Remove ${member.name}?',
+      message: '${member.name} leaves this campaign\'s story. The '
+          'character stays on this device, and what the campaign recorded '
+          'about them is kept in case they join again.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep',
     );
-    if ((remove ?? false) && mounted) {
+    if (remove && mounted) {
       await _change(() => widget.cast.remove(widget.campaignId, member.id));
     }
   }

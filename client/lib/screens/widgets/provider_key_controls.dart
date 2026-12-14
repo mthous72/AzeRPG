@@ -8,6 +8,7 @@ import '../../services/rate_limits.dart' show plainWording;
 import '../../theme/storybook_theme.dart';
 import 'messages.dart';
 import 'story_provider_widgets.dart';
+import 'confirm_dialog.dart';
 
 /// A provider's key field and its buttons. [onSave], [onTest] and
 /// [onRemove] act on [controller] for the provider with [id]; [onRemoved]
@@ -69,22 +70,14 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
   }
 
   Future<void> _remove() async {
-    final remove = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove the $_name key?'),
-        content: const Text('The key is deleted from this device. You can '
-            'paste it again later.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep')),
-          TextButton(
-              key: const Key('provider-remove-confirm'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Remove')),
-        ],
-      ),
+    final remove = await confirm(
+      context,
+      title: 'Remove the $_name key?',
+      message: 'The key is deleted from this device. You can '
+          'paste it again later.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep',
+      confirmKey: const Key('provider-remove-confirm'),
     );
     if (remove != true || !mounted) return;
     if (await widget.onRemove()) {
