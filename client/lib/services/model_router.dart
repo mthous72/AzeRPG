@@ -389,6 +389,19 @@ class ModelRouter implements TaskModels {
             ? ModelChoice(provider: settings.provider)
             : settings.turns);
     final separate = own != null || task == ModelTask.characters;
+    return _resolveChoice(choice, separate);
+  }
+
+  /// For generation outside the turn engine, include the selected story model.
+  Future<TaskModel> storyGenerator(String? campaignId) async {
+    final settings = campaignId == null
+        ? await _defaultSettings()
+        : await _campaignSettings(campaignId);
+    return _resolveChoice(
+        (settings ?? const CampaignModelSettings()).turns, true);
+  }
+
+  Future<TaskModel> _resolveChoice(ModelChoice choice, bool separate) async {
     final (client, fallback) = await _client(choice.provider);
     return TaskModel(
       client: client,
