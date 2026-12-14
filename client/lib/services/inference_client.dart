@@ -540,30 +540,44 @@ class InferenceClient {
   }) async* {
     final key = await _readKey();
     final chosen = model ?? this.model;
-    final response = await _requests.sendWithLightReasoning(
-      model: chosen,
-      lightReasoning: lightReasoning,
-      send: (reasoning) => _httpClient.send(
-        http.AbortableRequest('POST', Uri.parse('$baseUrl/chat/completions'),
-            abortTrigger: abortTrigger)
-          ..headers.addAll(_headers(key))
-          ..body = jsonEncode({
-            ..._chatBody(
-              model: chosen,
-              messages: messages,
-              temperature: temperature ?? this.temperature,
-              maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
-            ),
-            'stream': true,
-            ...reasoning,
-            // Asks for the request's tokens (and OpenRouter's cost) in the
-            // last chunk, in the form this provider understands.
-            ..._usageRequest,
-          }),
-      ),
-    );
+    Future<http.StreamedResponse> request() => _requests.sendWithLightReasoning(
+          model: chosen,
+          lightReasoning: lightReasoning,
+          send: (reasoning) => _httpClient.send(
+            http.AbortableRequest(
+                'POST', Uri.parse('$baseUrl/chat/completions'),
+                abortTrigger: abortTrigger)
+              ..headers.addAll(_headers(key))
+              ..body = jsonEncode({
+                ..._chatBody(
+                  model: chosen,
+                  messages: messages,
+                  temperature: temperature ?? this.temperature,
+                  maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
+                ),
+                'stream': true,
+                ...reasoning,
+                // Asks for the request's tokens (and OpenRouter's cost) in the
+                // last chunk, in the form this provider understands.
+                ..._usageRequest,
+              }),
+          ),
+        );
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
+    var response = await request();
+    bool failed() => response.statusCode < 200 || response.statusCode >= 300;
+    if (failed()) {
+      final body = await _requests.errorBody(response);
+      if (lightReasoning &&
+          _requests.offRefused(chosen, response.statusCode, body)) {
+        // A model that must reason: asked again for the lowest effort (#705).
+        response = await request();
+      } else {
+        throw _requests.statusError(response.statusCode,
+            body: body, headers: response.headers);
+      }
+    }
+    if (failed()) {
       throw _requests.statusError(response.statusCode,
           body: await _requests.errorBody(response), headers: response.headers);
     }
@@ -917,8 +931,10 @@ class ProviderRequests {
   /// A provider other than OpenRouter that answers 400 to a request that
   /// carried those fields is asked once more without them, and [model] is
   /// remembered so later requests skip them (#508, #525): a model the bundled
-  /// table does not know, or a newer one, still plays. Nothing else is
-  /// retried.
+  /// table does not know, or a newer one, still plays. OpenRouter answers
+  /// 400 to a model that must reason when reasoning is turned off: it is
+  /// asked once more for the lowest effort, and [model] is remembered so
+  /// later requests ask for that (#705). Nothing else is retried.
   Future<http.StreamedResponse> sendWithLightReasoning({
     required String model,
     required bool lightReasoning,
@@ -926,13 +942,18 @@ class ProviderRequests {
             Map<String, Object> reasoning)
         send,
   }) async {
-    final fields = lightReasoning && !_rejections.contains(provider.id, model)
-        ? lightReasoningFields(provider.reasoning, model)
+    final rejected = _rejections.contains(provider.id, model);
+    final routed = provider.reasoning == ReasoningControl.openRouter;
+    // OpenRouter is asked to turn reasoning off; a model that refuses is
+    // asked for the lowest effort from then on (#705). Any other provider
+    // that rejects the fields is sent none.
+    final fields = lightReasoning && (routed || !rejected)
+        ? lightReasoningFields(provider.reasoning, model, offRefused: rejected)
         : const <String, Object>{};
     final response = await open(() => send(fields));
-    if (response.statusCode != 400 ||
-        fields.isEmpty ||
-        provider.reasoning == ReasoningControl.openRouter) {
+    // OpenRouter's 400 is read by the caller, which asks again if it is
+    // about reasoning (see [offRefused]).
+    if (response.statusCode != 400 || fields.isEmpty || routed) {
       return response;
     }
     try {
@@ -942,6 +963,22 @@ class ProviderRequests {
     }
     _rejections.add(provider.id, model);
     return open(() => send(const {}));
+  }
+
+  /// Whether [body], the answer to a request that turned reasoning off, says
+  /// [model] must reason (#705). OpenRouter only. It is then remembered, so
+  /// the request is sent again, and later ones, with the lowest effort
+  /// (`lightReasoningFields`' `offRefused`). Any other 400, such as a prompt
+  /// too long for the model, is not.
+  bool offRefused(String model, int status, String body) {
+    if (provider.reasoning != ReasoningControl.openRouter ||
+        status != 400 ||
+        _rejections.contains(provider.id, model) ||
+        !body.toLowerCase().contains('reasoning')) {
+      return false;
+    }
+    _rejections.add(provider.id, model);
+    return true;
   }
 
   /// Sends a streamed request with [timeout], as an [InferenceException]

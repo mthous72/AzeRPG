@@ -17,11 +17,15 @@ import 'inference_provider.dart';
 
 /// The body fields that ask for light reasoning with [control] for
 /// [model]; empty when nothing should be sent.
-Map<String, Object> lightReasoningFields(
-        ReasoningControl control, String model) =>
+///
+/// [offRefused] is for OpenRouter only: the model refused reasoning turned
+/// off (#705), so it is asked for the lowest effort instead.
+Map<String, Object> lightReasoningFields(ReasoningControl control, String model,
+        {bool offRefused = false}) =>
     switch (control) {
       ReasoningControl.none => const {},
-      ReasoningControl.openRouter => openRouterLightReasoning(model),
+      ReasoningControl.openRouter =>
+        openRouterLightReasoning(model, offRefused: offRefused),
       ReasoningControl.openAiEffort => switch (openAiLightestEffort(model)) {
           final effort? => {'reasoning_effort': effort},
           null => const {},
@@ -33,30 +37,25 @@ Map<String, Object> lightReasoningFields(
       ReasoningControl.anthropicThinking => anthropicLightThinking(model),
     };
 
-/// OpenRouter's light-reasoning field for [model].
+/// OpenRouter's light-reasoning field for [model] (#705).
 ///
-/// A Claude model whose thinking can be turned off (see
-/// [anthropicLightThinking]) gets `enabled: false` (#694): OpenRouter
-/// turns any `effort` into a thinking budget for a Claude model, so
-/// "minimal" turned thinking on, and Claude Haiku 5.5 then often replied
-/// with plain prose and no JSON object. Every other model gets "minimal",
-/// not "none": a model that must reason refuses "none" (OpenRouter's
-/// reasoning tokens guide).
-Map<String, Object> openRouterLightReasoning(String model) {
-  final id = model.trim().toLowerCase();
-  if (id.startsWith('anthropic/')) {
-    // OpenRouter writes versions with dots, Anthropic with hyphens.
-    final thinking = anthropicLightThinking(id.replaceAll('.', '-'));
-    if (thinking['thinking'] case {'type': 'disabled'}) {
-      return const {
-        'reasoning': {'enabled': false},
-      };
-    }
-  }
-  return const {
-    'reasoning': {'effort': 'minimal'},
-  };
-}
+/// Reasoning is turned off for every model: `minimal` still left some
+/// models reasoning for thousands of tokens, which use up the output limit
+/// (DeepSeek V4 Pro 0813 returned nothing on 9 of 12 story replies), and
+/// OpenRouter turns any `effort` into a thinking budget for a Claude model
+/// (#694). A model that must reason answers 400 ("Reasoning is mandatory")
+/// to that; the client then asks again with [offRefused], which is the
+/// lowest effort, not "none", and remembers the model
+/// (`ProviderRequests.sendWithLightReasoning`).
+Map<String, Object> openRouterLightReasoning(String model,
+        {bool offRefused = false}) =>
+    offRefused
+        ? const {
+            'reasoning': {'effort': 'minimal'},
+          }
+        : const {
+            'reasoning': {'enabled': false},
+          };
 
 /// [model] lower-case and without any `provider/` prefix.
 String _bare(String model) {

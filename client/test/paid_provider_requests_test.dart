@@ -368,6 +368,55 @@ void main() {
           reason: 'the model is remembered');
     });
 
+    test('OpenRouter: a model that must reason is asked for minimal (#705)',
+        () async {
+      final sent = <_Sent>[];
+      final client = _client(
+          InferenceProvider.openRouter,
+          _recording(sent, [
+            () => http.StreamedResponse(
+                Stream.value(utf8
+                    .encode('{"error":{"message":"Reasoning is mandatory"}}')),
+                400),
+            () => sseResponse([_delta(content: 'Hi'), openRouterDone]),
+            () => sseResponse([_delta(content: 'Again'), openRouterDone]),
+          ]),
+          model: 'deepseek/deepseek-r1-0528');
+
+      final first = await client
+          .streamChat(messages: _messages, lightReasoning: true)
+          .join();
+      await client
+          .streamChat(messages: _messages, lightReasoning: true)
+          .drain();
+
+      expect(first, 'Hi');
+      expect(sent, hasLength(3));
+      expect(_body(sent[0])['reasoning'], {'enabled': false});
+      expect(_body(sent[1])['reasoning'], {'effort': 'minimal'});
+      expect(_body(sent[2])['reasoning'], {'effort': 'minimal'},
+          reason: 'the model is remembered');
+    });
+
+    test('OpenRouter: a 400 to minimal is not retried again', () async {
+      final sent = <_Sent>[];
+      final client = _client(
+          InferenceProvider.openRouter,
+          _recording(sent, [
+            () => http.StreamedResponse(
+                Stream.value(utf8.encode('reasoning is mandatory')), 400),
+            () => http.StreamedResponse(
+                Stream.value(utf8.encode('reasoning is mandatory')), 400),
+          ]),
+          model: 'some/model');
+      await expectLater(
+          client
+              .streamChat(messages: _messages, lightReasoning: true)
+              .drain<void>(),
+          throwsA(isA<InferenceException>()));
+      expect(sent, hasLength(2));
+    });
+
     test('a 400 without reasoning fields is not retried', () async {
       final sent = <_Sent>[];
       await expectLater(
@@ -462,7 +511,8 @@ void main() {
       });
     });
 
-    test('OpenRouter never retries', () async {
+    test('OpenRouter never retries a 400 that is not about reasoning',
+        () async {
       final sent = <_Sent>[];
       await expectLater(
           OpenRouterClient(
