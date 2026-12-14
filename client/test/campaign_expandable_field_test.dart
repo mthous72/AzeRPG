@@ -21,25 +21,26 @@ void main() {
             body: CampaignExpandableField(
       controller: controller,
       label: 'Premise',
+      id: 'premise',
       expand: (text) {
         calls++;
         expect(text, 'Original');
         return reply.future;
       },
     ))));
-    await tester.tap(find.byKey(const Key('campaign-expand-Premise')));
+    await tester.tap(find.byKey(const Key('campaign-expand-premise')));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     reply.complete('Expanded');
     await tester.pumpAndSettle();
     expect(controller.text, 'Expanded');
-    await tester.tap(find.byKey(const Key('campaign-undo-Premise')));
+    await tester.tap(find.byKey(const Key('campaign-undo-premise')));
     await tester.pump();
     expect(controller.text, 'Original');
-    await tester.tap(find.byKey(const Key('campaign-clear-Premise')));
+    await tester.tap(find.byKey(const Key('campaign-clear-premise')));
     await tester.pump();
     expect(controller.text, '');
-    await tester.tap(find.byKey(const Key('campaign-undo-Premise')));
+    await tester.tap(find.byKey(const Key('campaign-undo-premise')));
     await tester.pump();
     expect(controller.text, 'Original');
     expect(calls, 1);
@@ -55,22 +56,23 @@ void main() {
             body: CampaignExpandableField(
       controller: controller,
       label: 'Title',
+      id: 'title',
       expand: (_) => reply.future,
     ))));
-    await tester.tap(find.byKey(const Key('campaign-expand-Title')));
+    await tester.tap(find.byKey(const Key('campaign-expand-title')));
     reply.completeError(Exception('failed'));
     await tester.pumpAndSettle();
     expect(
         find.text('Could not expand this field. Try again.'), findsOneWidget);
     expect(controller.text, 'Kept');
     reply = Completer<String>();
-    await tester.tap(find.byKey(const Key('campaign-expand-Title')));
+    await tester.tap(find.byKey(const Key('campaign-expand-title')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('campaign-clear-Title')));
+    await tester.tap(find.byKey(const Key('campaign-clear-title')));
     reply.complete('Too late');
     await tester.pumpAndSettle();
     expect(controller.text, '');
-    await tester.tap(find.byKey(const Key('campaign-undo-Title')));
+    await tester.tap(find.byKey(const Key('campaign-undo-title')));
     await tester.pump();
     expect(controller.text, 'Kept');
   });

@@ -12,6 +12,7 @@ class CampaignExpandableField extends StatefulWidget {
     required this.controller,
     required this.label,
     required this.expand,
+    required this.id,
     this.enabled = true,
     this.minLines = 1,
     this.maxLines = 5,
@@ -21,6 +22,7 @@ class CampaignExpandableField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final Future<String> Function(String currentText)? expand;
+  final String id;
   final bool enabled;
   final int minLines;
   final int maxLines;
@@ -36,15 +38,22 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
   bool _busy = false;
   int _request = 0;
   bool _writing = false;
+  String _lastWrittenText = '';
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_fieldChanged);
+    _lastWrittenText = widget.controller.text;
   }
 
   void _fieldChanged() {
-    if (_writing || _undo == null || !mounted) return;
+    if (_writing ||
+        _undo == null ||
+        !mounted ||
+        widget.controller.text == _lastWrittenText) {
+      return;
+    }
     setState(() => _undo = null);
   }
 
@@ -58,6 +67,10 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
       _busy = false;
       _undo = null;
       _error = null;
+      _lastWrittenText = widget.controller.text;
+    } else if (oldWidget.enabled && !widget.enabled) {
+      _request++;
+      _busy = false;
     }
   }
 
@@ -70,6 +83,7 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
   void _write(TextEditingValue value) {
     _writing = true;
     widget.controller.value = value;
+    _lastWrittenText = value.text;
     _writing = false;
   }
 
@@ -114,8 +128,8 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
   }
 
   void _clear() {
-    if (widget.controller.text.isEmpty) return;
     _request++;
+    if (widget.controller.text.isEmpty) return;
     setState(() {
       _busy = false;
       _error = null;
@@ -142,9 +156,9 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
-            key: Key('campaign-field-${widget.label}'),
+            key: Key('campaign-field-${widget.id}'),
             controller: widget.controller,
-            enabled: widget.enabled,
+            enabled: widget.enabled && !_busy,
             minLines: widget.minLines,
             maxLines: widget.maxLines,
             decoration:
@@ -156,38 +170,44 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
             children: [
               Semantics(
                 button: true,
+                excludeSemantics: true,
                 label: 'Expand ${widget.label}',
                 child: TextButton(
-                  key: Key('campaign-expand-${widget.label}'),
+                  key: Key('campaign-expand-${widget.id}'),
                   onPressed: widget.enabled && !_busy && widget.expand != null
                       ? _expand
                       : null,
                   child: _busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, semanticsLabel: 'Expanding'))
-                      : Text('Expand ${widget.label}'),
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          const SizedBox(width: 8),
+                          const Text('Expand'),
+                        ])
+                      : const Text('Expand'),
                 ),
               ),
               Semantics(
                 button: true,
+                excludeSemantics: true,
                 label: 'Clear ${widget.label}',
                 child: TextButton(
-                  key: Key('campaign-clear-${widget.label}'),
+                  key: Key('campaign-clear-${widget.id}'),
                   onPressed: widget.enabled ? _clear : null,
-                  child: Text('Clear ${widget.label}'),
+                  child: const Text('Clear'),
                 ),
               ),
               if (_undo != null)
                 Semantics(
                   button: true,
+                  excludeSemantics: true,
                   label: 'Undo ${widget.label}',
                   child: TextButton(
-                    key: Key('campaign-undo-${widget.label}'),
+                    key: Key('campaign-undo-${widget.id}'),
                     onPressed: widget.enabled ? _restore : null,
-                    child: Text('Undo ${widget.label}'),
+                    child: const Text('Undo'),
                   ),
                 ),
             ],
