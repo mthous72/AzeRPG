@@ -40,6 +40,9 @@ void main() {
     await tester.tap(find.byKey(const Key('campaign-clear-premise')));
     await tester.pump();
     expect(controller.text, '');
+    await tester.tap(find.byKey(const Key('campaign-clear-premise')));
+    await tester.pump();
+    expect(find.byKey(const Key('campaign-undo-premise')), findsOneWidget);
     await tester.tap(find.byKey(const Key('campaign-undo-premise')));
     await tester.pump();
     expect(controller.text, 'Original');
@@ -153,5 +156,120 @@ void main() {
             isButton: true,
             hasEnabledState: true));
     semantics.dispose();
+  });
+
+  testWidgets('busy and undo semantics expose state and actions',
+      (tester) async {
+    final controller = TextEditingController(text: 'text');
+    addTearDown(controller.dispose);
+    final reply = Completer<String>();
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CampaignExpandableField(
+          controller: controller,
+          label: 'Premise',
+          id: 'premise',
+          expand: (_) => reply.future,
+        ),
+      ),
+    ));
+    await tester.tap(find.byKey(const Key('campaign-expand-premise')));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Expanding Premise'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Expanding Premise')),
+      matchesSemantics(
+        hasTapAction: false,
+        isEnabled: false,
+        isButton: true,
+        hasEnabledState: true,
+      ),
+    );
+    reply.complete('expanded');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Undo Premise')),
+      matchesSemantics(
+        hasTapAction: true,
+        isEnabled: true,
+        isButton: true,
+        hasEnabledState: true,
+      ),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('swapping controllers detaches the old controller',
+      (tester) async {
+    final first = TextEditingController(text: 'first');
+    final second = TextEditingController(text: 'second');
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    var current = first;
+    await tester.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (context, setState) => Scaffold(
+          body: Column(
+            children: [
+              CampaignExpandableField(
+                controller: current,
+                label: 'Premise',
+                id: 'premise',
+                expand: (_) async => 'expanded',
+              ),
+              TextButton(
+                onPressed: () => setState(() => current = second),
+                child: const Text('swap'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('swap'));
+    await tester.pump();
+    expect(find.byKey(const Key('campaign-field-premise')), findsOneWidget);
+    expect(second.text, 'second');
+    first.text = 'changed old';
+    await tester.pump();
+    expect(second.text, 'second');
+  });
+
+  testWidgets('disabling while busy cancels the pending expansion',
+      (tester) async {
+    final controller = TextEditingController(text: 'original');
+    final reply = Completer<String>();
+    addTearDown(controller.dispose);
+    var enabled = true;
+    await tester.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (context, setState) => Scaffold(
+          body: Column(
+            children: [
+              CampaignExpandableField(
+                controller: controller,
+                label: 'Premise',
+                id: 'premise',
+                enabled: enabled,
+                expand: (_) => reply.future,
+              ),
+              TextButton(
+                onPressed: () => setState(() => enabled = false),
+                child: const Text('disable'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.byKey(const Key('campaign-expand-premise')));
+    await tester.pump();
+    await tester.tap(find.text('disable'));
+    await tester.pump();
+    reply.complete('must not apply');
+    await tester.pumpAndSettle();
+    expect(controller.text, 'original');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

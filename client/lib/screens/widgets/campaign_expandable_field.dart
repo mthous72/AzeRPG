@@ -179,7 +179,7 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
               Semantics(
                 button: true,
                 enabled: widget.enabled && !_busy && widget.expand != null,
-                label: 'Expand ${widget.label}',
+                label: '${_busy ? 'Expanding' : 'Expand'} ${widget.label}',
                 onTap: widget.enabled && !_busy && widget.expand != null
                     ? _expand
                     : null,
