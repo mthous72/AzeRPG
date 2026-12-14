@@ -20,6 +20,7 @@ import 'support/app_storage.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/png_fixtures.dart';
+import 'support/settle.dart';
 
 /// The import-only character step, with Advanced features off (#433).
 void main() {
@@ -192,11 +193,7 @@ void main() {
     Future<void> useCharacter(WidgetTester tester) async {
       await tester.tap(find.text('Use this character'));
       await tester.pump();
-      for (var i = 0; i < 100 && !popped; i++) {
-        await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 20)));
-        await tester.pump();
-      }
+      await waitFor(tester, () => popped, reason: 'the page to close');
       await tester.pumpAndSettle();
     }
 

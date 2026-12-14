@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/settle.dart';
 
 const _turnTitle = 'Stop this turn and leave?';
 const _openingTitle = 'Stop the opening scene and leave?';
@@ -56,14 +57,6 @@ class _LiveProvider extends FakeTurnProvider {
   }
 }
 
-/// Lets the turn and the reload after it finish.
-Future<void> _settle(WidgetTester tester) async {
-  await tester.pumpAndSettle();
-  await tester.runAsync(
-      () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-  await tester.pumpAndSettle();
-}
-
 /// Opens the play screen on top of a home page, so leaving it goes back.
 Future<void> _open(WidgetTester tester, _LiveProvider provider,
     {bool playOpening = false}) async {
@@ -84,7 +77,9 @@ Future<void> _open(WidgetTester tester, _LiveProvider provider,
     ),
   ));
   await tester.tap(find.text('Open play'));
-  await _settle(tester);
+  // An opening holds the stream open, so the page is busy by design.
+  await settle(tester,
+      until: playOpening ? () => provider.openings.isNotEmpty : null);
 }
 
 /// Sends "look" and lets the turn start streaming.
@@ -101,7 +96,7 @@ Future<void> _startTurn(WidgetTester tester, _LiveProvider provider) async {
 /// instead of narrating it, and the turn is not saved.
 Future<void> _stalledStops(WidgetTester tester, _LiveProvider provider) async {
   provider.live!.add('more.');
-  await _settle(tester);
+  await settle(tester);
   expect(provider.cancelled, isTrue);
   expect(provider.turns, isEmpty);
 }
@@ -161,7 +156,7 @@ void main() {
 
     provider.live!.add('around.');
     await provider.live!.close();
-    await _settle(tester);
+    await settle(tester);
     expect(provider.cancelled, isFalse);
     expect(provider.turns.single.narration, 'You look around.');
     expect(find.text('You look around.'), findsOneWidget);
@@ -195,7 +190,7 @@ void main() {
 
     provider.live!.add('around.');
     await provider.live!.close();
-    await _settle(tester);
+    await settle(tester);
     expect(provider.turns.single.narration, 'You look around.');
   });
 
@@ -206,7 +201,7 @@ void main() {
 
     await _back(tester);
     await tester.tap(find.text('Stop and leave'));
-    await _settle(tester);
+    await settle(tester);
     // It leaves at once, even with the stream stalled.
     expect(find.text(_turnTitle), findsNothing);
     expect(find.byType(ConversationPage), findsNothing);
@@ -263,7 +258,7 @@ void main() {
       await tester.pumpAndSettle();
       provider.live!.add('you over.');
       await provider.live!.close();
-      await _settle(tester);
+      await settle(tester);
       expect(provider.cancelled, isFalse);
       expect(provider.turns.single.narration, 'Edrin waves you over.');
       expect(find.text('Edrin waves you over.'), findsOneWidget);
@@ -277,7 +272,7 @@ void main() {
 
       await _back(tester);
       await tester.tap(find.text('Stop and leave'));
-      await _settle(tester);
+      await settle(tester);
       expect(find.byType(ConversationPage), findsNothing);
       await _stalledStops(tester, provider);
     });

@@ -18,6 +18,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/recap.dart';
+import 'support/settle.dart';
 
 const campaignId = 'c';
 
@@ -359,9 +360,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'walk to the mill');
       await tester.tap(find.byTooltip('Send'));
-      await tester.pumpAndSettle();
-      await tester.runAsync(
-          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await waitForFinder(tester, find.text('Place: The Mill'));
       await tester.pumpAndSettle();
 
       expect(place(tester), 'Place: The Mill');

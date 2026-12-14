@@ -22,6 +22,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/settle.dart';
 
 const _campaignId = 'c';
 
@@ -176,12 +177,7 @@ class _Game {
   }
 
   /// Waits, in real time, until [done] holds.
-  static Future<void> until(bool Function() done) async {
-    for (var i = 0; i < 500 && !done(); i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 2));
-    }
-    expect(done(), isTrue, reason: 'timed out waiting');
-  }
+  static Future<void> until(bool Function() done) => waitUntil(done);
 
   /// The turns saved, as stored.
   Map<String, dynamic> get savedTurns =>

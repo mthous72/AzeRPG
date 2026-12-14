@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 const _campaignId = 'c';
 const _sentinel = 'SENTINEL-drowned-chapel';
@@ -83,11 +84,13 @@ Future<void> _pumpPlay(WidgetTester tester,
 Future<void> _playTurn(WidgetTester tester, [String action = 'look']) async {
   await tester.enterText(find.byType(TextField), action);
   await tester.tap(find.byTooltip('Send'));
-  await tester.pumpAndSettle();
-  // The end of a turn reloads the campaign, which needs real time.
-  await tester.runAsync(
-      () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-  await tester.pumpAndSettle();
+  // Send is still enabled for a moment after the tap, so the idle check
+  // alone could pass before the turn starts: wait for its end status.
+  await settle(tester,
+      until: () => find
+          .textContaining(RegExp('Status: (completed|failed)'))
+          .evaluate()
+          .isNotEmpty);
 }
 
 Future<void> _openMore(WidgetTester tester) async {

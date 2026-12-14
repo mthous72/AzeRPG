@@ -15,6 +15,7 @@ import 'package:azerpg_client/services/provider_mode.dart';
 
 import 'support/fakes.dart';
 import 'support/recap.dart';
+import 'support/settle.dart';
 
 /// Plays each turn from [controller]; once [saved] is set, the turn is in
 /// the history under the ID it was played with.
@@ -231,10 +232,7 @@ void main() {
     provider.controller.add(' opens.');
     provider.saved = true;
     await provider.controller.close();
-    await tester.pumpAndSettle();
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pump();
+    await settle(tester);
     expect(find.text('open the door'), findsOneWidget);
     expect(find.text('The door opens.'), findsOneWidget);
   });
@@ -285,17 +283,16 @@ void main() {
     await tester.enterText(find.byType(TextField), 'look');
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await waitForFinder(tester, find.textContaining('Disconnected'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Disconnected'), findsOneWidget);
     expect(find.textContaining('req-1'), findsOneWidget);
     expect(find.text('partial'), findsNothing);
     await tester.tap(find.text('Retry'));
     await tester.pump();
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pumpAndSettle();
+    await waitFor(tester, () => provider.turnIds.length == 2,
+        reason: 'the retry to start a second turn');
+    await settle(tester);
     expect(provider.turnIds.length, 2);
     expect(provider.turnIds[0], provider.turnIds[1]);
     expect(find.text('Recovered'), findsOneWidget);
@@ -360,8 +357,7 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
     provider.controller.addError(TimeoutException('idle timeout'));
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await waitForFinder(tester, find.text('Status: timed out'));
     await tester.pumpAndSettle();
     expect(find.text('Status: timed out'), findsOneWidget);
     expect(
@@ -517,10 +513,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'walk to the mill');
       await tester.tap(find.byTooltip('Send'));
-      await tester.pumpAndSettle();
-      await tester.runAsync(
-          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pumpAndSettle();
+      await settle(tester);
 
       await openRecap(tester);
       expect(tester.widget<Text>(find.byKey(const Key('recap'))).data,
@@ -541,13 +534,6 @@ void main() {
   });
 
   group('Dismiss on a failed turn (#509)', () {
-    Future<void> settlePage(WidgetTester tester) async {
-      await tester.pumpAndSettle();
-      await tester.runAsync(
-          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pumpAndSettle();
-    }
-
     Future<void> openPage(WidgetTester tester, FakeTurnProvider provider,
         {MemoryStorage? storage, bool playOpening = false}) async {
       await tester.pumpWidget(MaterialApp(
@@ -558,18 +544,18 @@ void main() {
           playOpening: playOpening,
         ),
       ));
-      await settlePage(tester);
+      await settle(tester);
     }
 
     Future<void> sendAction(WidgetTester tester, String action) async {
       await tester.enterText(find.byType(TextField), action);
       await tester.tap(find.byTooltip('Send'));
-      await settlePage(tester);
+      await settle(tester);
     }
 
     Future<void> dismiss(WidgetTester tester) async {
       await tester.tap(find.text('Dismiss'));
-      await settlePage(tester);
+      await settle(tester);
     }
 
     TextField field(WidgetTester tester) =>
@@ -630,7 +616,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.tap(find.text('Cancel'));
-      await settlePage(tester);
+      await settle(tester);
       expect(find.text('Status: cancelled'), findsOneWidget);
 
       // Dismiss waits for the stopped turn to end before checking whether
@@ -639,7 +625,7 @@ void main() {
       expect(find.textContaining('Turn cancelled'), findsNothing);
       expect(field(tester).enabled, false);
       await provider.streams.single.close();
-      await settlePage(tester);
+      await settle(tester);
 
       expect(field(tester).enabled, true);
       expect(field(tester).controller!.text, 'look');

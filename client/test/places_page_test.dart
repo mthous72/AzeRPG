@@ -31,6 +31,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/story_map_reply.dart';
+import 'support/settle.dart';
 
 const campaignId = 'c';
 
@@ -524,12 +525,23 @@ void main() {
         pump(tester, PlacesPage(campaignId: campaignId, places: service));
 
     /// Taps [finder] in real time: the action started by the request goes
-    /// on outside fake time.
-    Future<void> tapReal(WidgetTester tester, Finder finder) async {
+    /// on outside fake time. Waits until [until] holds; by default the
+    /// request was answered and the progress bar is gone.
+    Future<void> tapReal(WidgetTester tester, Finder finder,
+        {bool Function()? until}) async {
       await tester.runAsync(() async {
         await tester.tap(finder);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
       });
+      await waitFor(
+          tester,
+          until ??
+              () =>
+                  requests.isNotEmpty &&
+                  find
+                      .byKey(const Key('story-map-progress'))
+                      .evaluate()
+                      .isEmpty,
+          reason: 'the story map request to finish');
       await tester.pumpAndSettle();
     }
 
@@ -560,7 +572,9 @@ void main() {
 
       await tester.tap(find.byKey(const Key('story-map-item-7')));
       await tester.pumpAndSettle();
-      await tapReal(tester, find.byKey(const Key('story-map-keep')));
+      await tapReal(tester, find.byKey(const Key('story-map-keep')),
+          until: () =>
+              find.text('Added 7 places to the map.').evaluate().isNotEmpty);
 
       expect(find.text('Added 7 places to the map.'), findsOneWidget);
       final kept = {
@@ -582,7 +596,14 @@ void main() {
       await openDirect(tester, direct());
 
       await build(tester);
-      await tapReal(tester, find.text('Cancel'));
+      await tester.tap(find.text('Cancel'));
+      await settle(tester,
+          until: () =>
+              tester
+                  .widget<IconButton>(
+                      find.byKey(const Key('places-build-from-story')))
+                  .onPressed !=
+              null);
 
       expect(find.text('Places in the story so far'), findsNothing);
       expect(await state.locations(campaignId), isEmpty);

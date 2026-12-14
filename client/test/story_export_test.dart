@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'campaign_portability_test.dart' show seedCampaign, seedEngineState;
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 // This file uses MemoryDatabase only. Call useIsolatedAppStorage() here if
 // a test ever opens LocalDatabase.
@@ -376,12 +377,9 @@ void main() {
         } else {
           await tester.tap(find.byTooltip('Export story'));
         }
-        await tester.runAsync(() async {
-          // The export reads the database outside the fake clock.
-          for (var i = 0; i < 20 && saved.isEmpty; i++) {
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-          }
-        });
+        // The export reads the database outside the fake clock.
+        await waitFor(tester, () => saved.isNotEmpty,
+            reason: 'the export to be saved');
         await tester.pumpAndSettle();
 
         final (file, bytes) = saved.single;
