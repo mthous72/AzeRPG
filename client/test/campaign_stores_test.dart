@@ -5,18 +5,53 @@ import 'package:azerpg_client/services/json_http.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/local_repositories.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 const _card = '{"name": "Mara", "description": "A cartographer.", '
     '"role": "user"}';
+
+class _MemoryCharacters implements CharacterRepository {
+  final rows = <Map<String, dynamic>>[];
+
+  @override
+  Future<void> save(Map<String, dynamic> character) async =>
+      rows.add(character);
+
+  @override
+  Future<List<Map<String, dynamic>>> list() async => rows;
+}
 
 void main() {
   useIsolatedAppStorage(perTest: true);
 
   group('choosing a store', () {
+    test('promotes an NPC-only card in the campaign copy (#717)', () async {
+      final database = MemoryDatabase();
+      final client = LocalCampaignStore.fromDatabase(database);
+      final npc = await client.saveCharacter(
+          character: {'name': 'Mara', 'role': 'npc', 'description': 'A guide.'},
+          expectedRole: 'npc');
+
+      final campaign = await client.createCampaign(
+          title: 'Mara',
+          premise: '',
+          userCharacterId: npc.json['id'] as String);
+      final row = await database.get('campaigns', campaign.id);
+      final copies = row!['character_copies'] as Map;
+      final copy = copies[npc.json['id']] as Map;
+      expect(copy['role'], 'user');
+      expect(row.containsKey('primary_npc_id'), isFalse);
+      final card =
+          await CampaignCards(database).card(campaign.id, npc.json['id']);
+      expect(card?['role'], 'user');
+    });
+
     test('a campaign repository alone keeps every call local', () async {
       final campaigns = MemoryCampaignRepository();
       final client = LocalCampaignStore(
@@ -33,6 +68,20 @@ void main() {
 
       expect(card.name, 'Mara');
       expect(campaigns.saved, hasLength(1));
+    });
+
+    test('promotes an NPC-only card without a database', () async {
+      final campaigns = MemoryCampaignRepository();
+      final characters = _MemoryCharacters()
+        ..rows.add({'id': 'npc', 'name': 'Mara', 'role': 'npc'});
+      final client =
+          LocalCampaignStore(campaigns: campaigns, characters: characters);
+
+      await client.createCampaign(
+          title: 'Mara', premise: '', userCharacterId: 'npc');
+
+      final copies = campaigns.saved.single['character_copies'] as Map;
+      expect((copies['npc'] as Map)['role'], 'user');
     });
 
     test('the chosen opening greeting is stored only when given', () async {

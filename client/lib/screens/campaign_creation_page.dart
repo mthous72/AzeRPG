@@ -35,6 +35,21 @@ import 'widgets/messages.dart';
 export '../services/characters/character_card.dart' show CharacterRole;
 export 'character_setup_page.dart';
 
+/// Maps the selected opening greeting to the campaign fields. A promoted
+/// NPC-only card is the player card, so its greeting uses the user field.
+({int? openingGreeting, int? openingUserGreeting}) campaignGreetingArguments({
+  required bool hasPlayer,
+  OpeningGreetingChoice? choice,
+}) =>
+    (
+      openingGreeting:
+          hasPlayer && choice != null && !choice.fromUser ? choice.index : null,
+      openingUserGreeting:
+          choice != null && (hasPlayer ? choice.fromUser : true)
+              ? choice.index
+              : null,
+    );
+
 /// Creates a campaign and opens it.
 ///
 /// With [advancedFeatures] on, the player sets the title, premise, type,
@@ -324,6 +339,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     // is promoted to that sole story character; no primary NPC is stored, so
     // the narrator supplies everyone else (#717).
     final sole = user ?? npc;
+    final hasBothCharacters = user != null && npc != null;
+    final campaignType =
+        hasBothCharacters ? _campaignType : CampaignType.adventure;
+    final greetingArguments =
+        campaignGreetingArguments(hasPlayer: user != null, choice: greeting);
     try {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
@@ -332,9 +352,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         primaryNpcId: user == null ? null : npc?.id,
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
-        campaignType: _campaignType,
-        openingGreeting: _npcGreeting(greeting),
-        openingUserGreeting: _userGreeting(greeting),
+        campaignType: campaignType,
+        openingGreeting: greetingArguments.openingGreeting,
+        openingUserGreeting: greetingArguments.openingUserGreeting,
         houseRules: _houseRules.text,
         engineRules: _playStyle == PlayStyle.rules && !_engineRules.isStandard
             ? _engineRules.toJson()
@@ -684,6 +704,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               child: CampaignTypeChoice(
                   value: _campaignType,
                   enabled: !_saving,
+                  allowRelationship: _characters.length == 2,
                   // A relationship is usually played as a story alone, so
                   // choosing one also picks Narrative; the player can
                   // still change the play style.
@@ -696,7 +717,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                         }
                       })),
             ),
-          if (widget.playStyles && _campaignType == CampaignType.relationship)
+          if (widget.playStyles &&
+              _campaignType == CampaignType.relationship &&
+              _characters.length == 2)
             Padding(
               padding: const EdgeInsets.only(top: StorybookSpacing.medium),
               child: RelationshipStartChoice(
@@ -751,6 +774,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             ),
         ],
         right: [
+          if (_characters[CharacterRole.user] == null &&
+              _characters[CharacterRole.npc] != null)
+            const Padding(
+              padding: EdgeInsets.only(bottom: StorybookSpacing.medium),
+              child: Text(
+                  'With only a main NPC, this card becomes your character; '
+                  'the narrator writes everyone else.'),
+            ),
           for (final role in CharacterRole.values)
             ListTile(
               title: Text(role.label),
