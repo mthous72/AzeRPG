@@ -174,7 +174,10 @@ class LocalCampaignStore implements CampaignStore {
     }
     final promptSettings = await _defaults?.forNewCampaign();
     final id = newLocalId();
-    final type = CampaignType.values.contains(campaignType)
+    // A relationship is with the primary NPC, so a campaign without one is
+    // an adventure whatever it was asked to be (#729).
+    final type = CampaignType.values.contains(campaignType) &&
+            (campaignType != CampaignType.relationship || primaryNpcId != null)
         ? campaignType
         : CampaignType.adventure;
     // Where the relationship starts (#648): only a relationship with a

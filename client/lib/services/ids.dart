@@ -22,7 +22,18 @@ String newRequestId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
     '${_random.nextInt(1 << 32).toRadixString(36)}';
 
+var _lastLocalId = 0;
+
 /// The ID of a campaign or character kept only on this device: the time it
 /// was made, in microseconds.
-String newLocalId([DateTime? at]) =>
-    (at ?? DateTime.now()).microsecondsSinceEpoch.toString();
+///
+/// With no [at], the ID is also greater than every ID this app made before,
+/// because some clocks (Windows') step in whole milliseconds, so two IDs
+/// made in the same step would be equal and the second card or campaign
+/// would overwrite the first. With [at], the ID is exactly that time.
+String newLocalId([DateTime? at]) {
+  if (at != null) return at.microsecondsSinceEpoch.toString();
+  final now = DateTime.now().microsecondsSinceEpoch;
+  _lastLocalId = now > _lastLocalId ? now : _lastLocalId + 1;
+  return _lastLocalId.toString();
+}
