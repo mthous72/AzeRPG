@@ -139,16 +139,28 @@ void main() {
       () async {
     final fields = {
       CampaignField.campaignType: 'adventure',
-      CampaignField.premise: 'a' * 5000
+      CampaignField.premise: 'a' * 5000,
+      CampaignField.title: 'b' * 4000,
     };
     final result = await generator().fillEmpty(cards: cards, fields: fields);
     expect(result.containsKey(CampaignField.relationshipStart), isFalse);
     final request = jsonDecode(requests.single.body);
     final context = jsonDecode(request['messages'].last['content']);
     expect(context['fields_to_write'],
-        ['title', 'story_tone', 'world_rules', 'play_style']);
+        ['story_tone', 'world_rules', 'play_style']);
+    expect(context['truncated_fields'], ['premise']);
     expect(context['fields']['premise'], 'a' * 4000);
     expect(fields[CampaignField.premise], hasLength(5000));
+  });
+
+  test('selected relationship keeps its start despite a conflicting model type',
+      () async {
+    reply = jsonEncode({...answer, 'campaign_type': 'adventure'});
+    final result = await generator().fillEmpty(cards: cards, fields: const {
+      CampaignField.campaignType: 'relationship',
+    });
+    expect(result.containsKey(CampaignField.campaignType), isFalse);
+    expect(result[CampaignField.relationshipStart], 'wary');
   });
 
   test('generated adventure discards relationship start', () async {

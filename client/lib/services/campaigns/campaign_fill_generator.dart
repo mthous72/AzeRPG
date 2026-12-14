@@ -64,7 +64,13 @@ class CampaignFillGenerator {
       Map<CampaignField, String> fields) async {
     if (targets.isEmpty) return const {};
     final player = cards.where((card) => card['role'] == 'user').firstOrNull;
+    const fieldLimit = 4000;
+    final truncated = [
+      for (final entry in fields.entries)
+        if (entry.value.trim().length > fieldLimit) entry.key.key,
+    ];
     final context = jsonEncode({
+      if (truncated.isNotEmpty) 'truncated_fields': truncated,
       'fields_to_write': [for (final field in targets) field.key],
       'cards': [
         for (final card in cards)
@@ -77,7 +83,7 @@ class CampaignFillGenerator {
       'fields': {
         for (final entry in fields.entries)
           if (entry.value.trim().isNotEmpty)
-            entry.key.key: cutText(entry.value.trim(), 4000)
+            entry.key.key: cutText(entry.value.trim(), fieldLimit)
       },
     });
     final schema = jsonEncode({
