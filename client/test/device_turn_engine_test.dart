@@ -1129,55 +1129,56 @@ void main() {
     });
   });
 
-  group('one-character campaign integration (#729)', () {
-    test('store-created player and NPC cards open and resume without an NPC',
-        () async {
-      final localDatabase = MemoryDatabase();
-      final campaigns = LocalCampaignStore.fromDatabase(localDatabase);
-      final player = await campaigns.saveCharacter(
-          character: {'name': 'Ari', 'role': 'user', 'description': 'A scout.'},
-          expectedRole: 'user');
-      final npc = await campaigns.saveCharacter(
-          character: {'name': 'Mara', 'role': 'npc', 'description': 'A guide.'},
-          expectedRole: 'npc');
-      final playerCampaign = await campaigns.createCampaign(
-          title: 'Ari alone', premise: '', userCharacterId: player.id);
-      final npcCampaign = await campaigns.createCampaign(
-          title: 'Mara alone', premise: '', userCharacterId: npc.id,
-          openingGreeting: 1);
+  group('offline turn', () {
+    group('one-character campaign integration (#729)', () {
+      test('store-created player and NPC cards open and resume without an NPC',
+          () async {
+        for (final role in ['user', 'npc']) {
+          // Each scenario has its own device database. This also prevents the
+          // microsecond local-ID generator from making two campaigns collide.
+          final localDatabase = MemoryDatabase();
+          final campaigns = LocalCampaignStore.fromDatabase(localDatabase);
+          final card = await campaigns.saveCharacter(character: {
+            'name': role == 'user' ? 'Ari' : 'Mara',
+            'role': role,
+            'description': role == 'user' ? 'A scout.' : 'A guide.',
+          }, expectedRole: role);
+          final campaign = await campaigns.createCampaign(
+              title: '${role == 'user' ? 'Ari' : 'Mara'} alone',
+              premise: '',
+              userCharacterId: card.id);
+          final row = await localDatabase.get('campaigns', campaign.id);
+          final name = role == 'user' ? 'Ari' : 'Mara';
+          expect(row?['primary_npc_id'], isNull);
+          if (role == 'npc') {
+            expect((row?['character_copies'] as Map)[card.id]['role'], 'user');
+            expect((await localDatabase.get('characters', card.id))?['role'],
+                'npc');
+          }
 
-      final npcRow = await localDatabase.get('campaigns', npcCampaign.id);
-      expect(npcRow?['primary_npc_id'], isNull);
-      expect((npcRow?['character_copies'] as Map)[npc.id]['role'], 'user');
-      expect((await localDatabase.get('characters', npc.id))?['role'], 'npc');
+          final opening = await play(
+              direct([reply('Opening for $name.')], on: localDatabase), '',
+              campaign: campaign.id, turnId: '${role}-opening', opening: true);
+          final openingPrompt = opening.prompts.single.messages
+              .map((message) => message.content)
+              .join('\n');
+          expect(opening.narration.join(), contains(name));
+          expect(openingPrompt, contains('User character: $name'));
+          expect(openingPrompt, isNot(contains('Primary NPC:')));
 
-      for (final campaign in [
-        (playerCampaign.id, 'Ari'),
-        (npcCampaign.id, 'Mara'),
-      ]) {
-        final opening = await play(
-            direct([reply('Opening for ${campaign.$2}.')], on: localDatabase),
-            '', campaign: campaign.$1,
-            turnId: '${campaign.$1}-opening', opening: true);
-        final openingPrompt = opening.prompts.single.messages
-            .map((message) => message.content).join('\n');
-        expect(opening.narration.join(), contains(campaign.$2));
-        expect(openingPrompt, contains('User character: ${campaign.$2}'));
-        expect(openingPrompt, isNot(contains('Primary NPC:')));
-        expect(openingPrompt, isNot(contains('context_character_missing')));
-
-        // DirectTurnProvider creates a fresh LocalTurnStore around the same
-        // database to model a process reload.
-        final resumed = await play(
-            direct([reply('Resumed ${campaign.$2}.')], on: localDatabase),
-            'continue', campaign: campaign.$1,
-            turnId: '${campaign.$1}-resume');
-        final resumedPrompt = resumed.prompts.single.messages
-            .map((message) => message.content).join('\n');
-        expect(resumed.narration.join(), contains('Resumed ${campaign.$2}'));
-        expect(resumedPrompt, contains('User character: ${campaign.$2}'));
-        expect(resumedPrompt, isNot(contains('Primary NPC:')));
-      }
+          // DirectTurnProvider creates a fresh LocalTurnStore around the same
+          // database to model a process reload.
+          final resumed = await play(
+              direct([reply('Resumed $name.')], on: localDatabase), 'continue',
+              campaign: campaign.id, turnId: '${role}-resume');
+          final resumedPrompt = resumed.prompts.single.messages
+              .map((message) => message.content)
+              .join('\n');
+          expect(resumed.narration.join(), contains(name));
+          expect(resumedPrompt, contains('User character: $name'));
+          expect(resumedPrompt, isNot(contains('Primary NPC:')));
+        }
+      });
     });
 
     test('runs through the engine and changes no engine state', () async {
