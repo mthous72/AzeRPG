@@ -112,7 +112,8 @@ void main() {
       expect(server.turnIds, ['turn-9']);
     });
 
-    test('offline, the cached history is shown', () async {
+    test('offline, no messages are shown and the load error is named',
+        () async {
       final online = controller();
       await online.reload();
       online.send('look');
@@ -123,8 +124,8 @@ void main() {
       await offline.reload();
 
       expect(offline.status, TurnStatus.offline);
-      expect(
-          offline.messages.map((m) => m.text), ['look', 'Narration for look']);
+      expect(offline.messages, isEmpty);
+      expect(offline.errorMessage, isNot(contains('Showing saved history')));
       expect(offline.canSend, isFalse);
       expect(offline.canRetry, isTrue);
     });

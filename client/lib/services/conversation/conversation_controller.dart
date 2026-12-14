@@ -308,11 +308,6 @@ class ConversationController extends ChangeNotifier {
             : 'A previous turn was interrupted. Retry to recover it.';
       }
       _notify();
-      await _cache.saveHistory(ConversationHistory(
-        messages: List.of(_messages),
-        recap: _recap,
-        pending: (turnId: _turnId, input: _lastInput),
-      ));
       if (_turnId == null) {
         await _cache.savePending((turnId: _turnId, input: _lastInput));
       }
@@ -322,20 +317,11 @@ class ConversationController extends ChangeNotifier {
     } catch (error) {
       _turnCount = null;
       _undoable = false;
-      final cached = await _cache.readHistory();
-      if (cached != null) {
-        _messages
-          ..clear()
-          ..addAll(cached.messages);
-        _recap = cached.recap;
-        _turnId ??= cached.pending.turnId;
-        _lastInput ??= cached.pending.input;
-      }
       _loadingHistory = false;
       _status = TurnStatus.offline;
       final reason = playerMessage(error) ??
           'Unable to load this campaign from the device';
-      _errorMessage = '$reason. Showing saved history.';
+      _errorMessage = '$reason.';
       _notify();
       return false;
     }

@@ -49,9 +49,6 @@ Future<void> _leavePending(
   final cache = ConversationCache(DatabaseCacheStore(database), _campaignId);
   final turn = (turnId: turnId, input: 'Open the door');
   await cache.savePending(turn);
-  await cache.saveHistory(
-    ConversationHistory(messages: const [], recap: '', pending: turn),
-  );
   await DirectorModeStore(database).set(_campaignId, on: true);
   await database.putSetting(
     DefaultModelsService.dismissedKey(_campaignId),
@@ -116,7 +113,7 @@ void main() {
     expect(
       CampaignSettingKeys.clearedBy(CampaignKeyOperation.restore, _campaignId),
       {
-        ConversationCache.historyKey(_campaignId),
+        CampaignSettingKeys.history.of(_campaignId),
         ConversationCache.pendingKey(_campaignId),
       },
     );

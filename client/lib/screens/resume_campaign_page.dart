@@ -167,7 +167,6 @@ class ResumeCampaignPage extends StatefulWidget {
 
 class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
   LocalCacheStore get _cache => widget.cache;
-  late final _campaignList = CampaignListCache(_cache);
   List<CampaignSummary> _campaigns = [];
   bool _loading = true;
   bool _offline = false;
@@ -183,9 +182,6 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     setState(() => _loading = true);
     try {
       final campaigns = await widget.campaignStore.listCampaigns();
-      try {
-        await _campaignList.save(campaigns);
-      } catch (_) {/* Server data remains available. */}
       if (mounted) {
         setState(() {
           _campaigns = campaigns;
@@ -193,13 +189,9 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         });
       }
     } catch (_) {
-      var saved = const <CampaignSummary>[];
-      try {
-        saved = await _campaignList.load();
-      } catch (_) {/* Nothing saved to show. */}
       if (mounted) {
         setState(() {
-          _campaigns = saved;
+          _campaigns = const [];
           _offline = true;
         });
       }
@@ -382,7 +374,6 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
       _whileWorking(() async {
         try {
           await deleter.delete(campaign.id, withoutCopy: withoutCopy);
-          await _campaignList.forget(campaign.id);
           if (mounted) {
             _show([
               'Deleted "${campaign.title}".',

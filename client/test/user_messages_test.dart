@@ -59,10 +59,8 @@ void main() {
 
     for (final mode in [ProviderMode.offline, ProviderMode.direct]) {
       test('names the device in ${mode.name} mode', () async {
-        expect(
-            await errorFor(StateError('locked'), mode),
-            'Unable to load this campaign from the device. '
-            'Showing saved history.');
+        expect(await errorFor(StateError('locked'), mode),
+            'Unable to load this campaign from the device.');
       });
     }
 
@@ -71,7 +69,7 @@ void main() {
           await errorFor(
               const TurnStreamException('Offline storage is not available'),
               ProviderMode.offline),
-          'Offline storage is not available. Showing saved history.');
+          'Offline storage is not available.');
     });
   });
 }

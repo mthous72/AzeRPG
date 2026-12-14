@@ -62,11 +62,15 @@ const npcProposal = {
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
-/// A campaign store whose list cannot be loaded, so the saved list shows.
-class _UnreachableStore extends FakeCampaignStore {
+/// A campaign store that lists one campaign.
+class _ListedStore extends FakeCampaignStore {
+  _ListedStore(this.id);
+
+  final String id;
+
   @override
   Future<List<CampaignSummary>> listCampaigns() async =>
-      throw const CampaignApiException('offline');
+      [CampaignSummary(id: id, title: 'Ash Coast')];
 }
 
 void main() {
@@ -823,14 +827,11 @@ void main() {
 
     Future<void> openList(WidgetTester tester,
         {JournalService? journal}) async {
-      final storage = MemoryStorage();
-      storage.values['campaign_list'] =
-          '[{"id":"$campaignId","title":"Ash Coast"}]';
       await tester.pumpWidget(MaterialApp(
           home: ResumeCampaignPage(
-        campaignStore: _UnreachableStore(),
+        campaignStore: _ListedStore(campaignId),
         streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(storage),
+        cache: SecureStorageCacheStore(MemoryStorage()),
         journal: journal,
       )));
       await tester.pumpAndSettle();
