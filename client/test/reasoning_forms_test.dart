@@ -71,11 +71,14 @@ void main() {
     });
   });
 
-  test('OpenRouter: thinking off for a Claude model that allows it (#694)', () {
+  test('OpenRouter: reasoning off for every model, minimal once refused (#705)',
+      () {
     for (final model in [
       'anthropic/claude-haiku-5.5',
-      'Anthropic/Claude-Haiku-5.5',
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-opus-5.5',
+      'deepseek/deepseek-v4-pro-0813',
+      'openai/gpt-5-mini',
+      'anything',
     ]) {
       expect(
           openRouterLightReasoning(model),
@@ -83,19 +86,8 @@ void main() {
             'reasoning': {'enabled': false}
           },
           reason: model);
-    }
-    for (final model in [
-      // Thinking cannot be turned off: the lowest effort.
-      'anthropic/claude-opus-5.5',
-      'anthropic/claude-sonnet-5.5',
-      'anthropic/claude-fable-1',
-      // Not Claude, or not Anthropic's.
-      'deepseek/deepseek-v4-flash-0731',
-      'openai/gpt-5-mini',
-      'claude-haiku-5-5',
-    ]) {
       expect(
-          openRouterLightReasoning(model),
+          openRouterLightReasoning(model, offRefused: true),
           {
             'reasoning': {'effort': 'minimal'}
           },
@@ -107,7 +99,7 @@ void main() {
     expect(
         lightReasoningFields(ReasoningControl.none, 'gpt-5.4-mini'), isEmpty);
     expect(lightReasoningFields(ReasoningControl.openRouter, 'anything'), {
-      'reasoning': {'effort': 'minimal'}
+      'reasoning': {'enabled': false}
     });
     expect(lightReasoningFields(ReasoningControl.openAiEffort, 'gpt-5.4-mini'),
         {'reasoning_effort': 'none'});
