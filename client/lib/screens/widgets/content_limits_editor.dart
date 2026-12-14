@@ -73,6 +73,9 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
               enabled: enabled,
               onChanged: (on) =>
                   widget.onChanged(limits.copyWith(explicitMode: on)),
+              heat: limits.heat,
+              onHeatChanged: (heat) =>
+                  widget.onChanged(limits.copyWith(heat: heat)),
             ),
           if (explicit) ...[
             const Text('Explicit mode is on',

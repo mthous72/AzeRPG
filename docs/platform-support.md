@@ -514,7 +514,14 @@ adults only. Are you 18 or older?"; the answer is a device setting (`explicit_mo
 never exported or backed up, and Cancel leaves the switch off. While it is on, Content limits shows
 "Explicit mode is on" in place of the romance, explicitness and limit-handling choices, and the
 safety layer holds only the themes to avoid and the adults-only rule: no romance, explicitness or
-limit-handling text. The adults-only rule is always sent; nothing removes it. The sub-menu says in
+limit-handling text. The adults-only rule is always sent; nothing removes it. While it is on, the sub-menu also has a **Heat** selector (#698): *sensual*
+(desire and touch, direct but not graphic), *explicit* (graphic, plain words; the default) or
+*intense* (as explicit, with coarse language and dirty talk in dialogue and longer scenes). It is
+stored as `heat` in `content_limits`, only while Explicit mode is on and not the default, so older
+limits and builds read unchanged. Its text, which asks for intimate scenes to be written in full
+with no cutting away, no disclaimers and each character in their own voice, goes in the safety
+layer of story turns only, after the themes and before the adults-only rule, which still ends it;
+outlines and story maps do not get it. The sub-menu says in
 one line that the model provider's own policies and filters still apply; a refused reply is shown
 as any provider error. A change applies from the next turn, and restoring a restore point leaves
 it as it is (the setting is in the campaign row, not the engine state a restore point keeps).

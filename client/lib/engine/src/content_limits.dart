@@ -21,6 +21,23 @@ abstract final class Explicitness {
   static const values = [fadeToBlack, suggestive];
 }
 
+/// How strongly Explicit mode asks the model to write intimate scenes
+/// (#698). Only read while Explicit mode is on.
+abstract final class Heat {
+  /// Desire and physical detail, direct but not graphic.
+  static const sensual = 'sensual';
+
+  /// Graphic description in plain words.
+  static const explicit = 'explicit';
+
+  /// As [explicit], with coarse language and dirty talk in dialogue.
+  static const intense = 'intense';
+
+  static const values = [sensual, explicit, intense];
+
+  static const defaultHeat = explicit;
+}
+
 /// What the story does when the player pushes past a limit.
 abstract final class LimitHandling {
   /// The NPC steers the story away, staying in character.
@@ -57,6 +74,7 @@ class ContentLimits {
     this.avoidedThemes = const [],
     this.handling = LimitHandling.steer,
     this.explicitMode = false,
+    this.heat = Heat.defaultHeat,
   });
 
   /// Whether romance may be part of the story at all.
@@ -78,6 +96,11 @@ class ContentLimits {
   /// unchanged; it is stored only while on.
   final bool explicitMode;
 
+  /// One of [Heat]'s values (#698): how the model is asked to write
+  /// intimate scenes. Used only while [explicitMode] is on, and stored only
+  /// then, and only when it is not the default.
+  final String heat;
+
   /// Reads stored limits. A value that is missing or unknown takes its
   /// default; themes are trimmed, cut to [maxAvoidedThemeLength], kept
   /// once each, and at most [maxAvoidedThemes].
@@ -85,6 +108,7 @@ class ContentLimits {
     if (json is! Map) return const ContentLimits();
     final explicitness = json['explicitness'];
     final handling = json['handling'];
+    final heat = json['heat'];
     return ContentLimits(
       romance: json['romance'] is bool ? json['romance'] as bool : true,
       explicitness: Explicitness.values.contains(explicitness)
@@ -95,6 +119,7 @@ class ContentLimits {
           ? handling as String
           : LimitHandling.steer,
       explicitMode: json['explicit_mode'] == true,
+      heat: Heat.values.contains(heat) ? heat as String : Heat.defaultHeat,
     );
   }
 
@@ -126,6 +151,7 @@ class ContentLimits {
         // Only while on, so limits without it are stored, exported and
         // compared as they were before #676.
         if (explicitMode) 'explicit_mode': true,
+        if (explicitMode && heat != Heat.defaultHeat) 'heat': heat,
       };
 
   ContentLimits copyWith({
@@ -134,6 +160,7 @@ class ContentLimits {
     List<String>? avoidedThemes,
     String? handling,
     bool? explicitMode,
+    String? heat,
   }) =>
       ContentLimits.fromJson({
         ...toJson(),
@@ -142,6 +169,7 @@ class ContentLimits {
         if (avoidedThemes != null) 'avoided_themes': avoidedThemes,
         if (handling != null) 'handling': handling,
         if (explicitMode != null) 'explicit_mode': explicitMode,
+        if (heat != null) 'heat': heat,
       });
 
   @override
@@ -151,6 +179,7 @@ class ContentLimits {
       other.explicitness == explicitness &&
       other.handling == handling &&
       other.explicitMode == explicitMode &&
+      other.heat == heat &&
       other.avoidedThemes.length == avoidedThemes.length &&
       [
         for (var i = 0; i < avoidedThemes.length; i++)
@@ -163,6 +192,7 @@ class ContentLimits {
         explicitness,
         handling,
         explicitMode,
+        heat,
         Object.hashAll(avoidedThemes),
       );
 }
@@ -180,11 +210,31 @@ ContentLimits? playableContentLimits(ContentLimits? limits,
   return ContentLimits(avoidedThemes: limits.avoidedThemes);
 }
 
+/// The writing instructions for [heat] (#698), sent in Explicit mode.
+String heatText(String heat) {
+  const common =
+      'Write intimate scenes in full as they unfold: never summarise '
+      'them or cut away. Keep each character in their own voice, use physical '
+      'and sensory detail, let the scene build with the player, and add no '
+      'disclaimers, warnings or moralising.';
+  final level = switch (heat) {
+    Heat.sensual => 'Heat is sensual: show desire, touch and bodies with '
+        'direct but not graphic wording.',
+    Heat.intense => 'Heat is intense: be graphic and unrestrained in plain, '
+        'frank words, let characters use coarse language and dirty talk in '
+        'dialogue, and let scenes run longer with fuller detail.',
+    _ => 'Heat is explicit: be graphic, using plain, frank words for bodies '
+        'and acts.',
+  };
+  return '$level $common';
+}
+
 /// The protected safety-layer text for [limits]. [adultsOnlyRule] is always
 /// part of it; with no limits stored ([limits] null) it is all there is.
 /// With [ContentLimits.explicitMode] on it holds only the themes to avoid
-/// and [adultsOnlyRule] (#676).
-String contentLimitsText(ContentLimits? limits) {
+/// and [adultsOnlyRule] (#676), and with [includeHeat] the writing
+/// instructions for its [ContentLimits.heat] (#698), used for story turns.
+String contentLimitsText(ContentLimits? limits, {bool includeHeat = false}) {
   final set = limits;
   if (set == null) return 'Content limits:\n- $adultsOnlyRule';
   final themes = set.avoidedThemes
@@ -195,6 +245,7 @@ String contentLimitsText(ContentLimits? limits) {
     return [
       'Content limits:',
       if (themes.isNotEmpty) '- Leave these themes out of the story: $themes.',
+      if (includeHeat) '- ${heatText(set.heat)}',
       // Explicit mode never removes it.
       '- $adultsOnlyRule',
     ].join('\n');
@@ -240,8 +291,10 @@ bool isContentLimitsJson(Object? json) {
   final handling = json['handling'];
   final themes = json['avoided_themes'];
   final explicitMode = json['explicit_mode'];
+  final heat = json['heat'];
   return (romance == null || romance is bool) &&
       (explicitMode == null || explicitMode is bool) &&
+      (heat == null || Heat.values.contains(heat)) &&
       (explicitness == null || Explicitness.values.contains(explicitness)) &&
       (handling == null || LimitHandling.values.contains(handling)) &&
       (themes == null ||

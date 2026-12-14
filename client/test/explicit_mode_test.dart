@@ -78,6 +78,51 @@ void main() {
     });
   });
 
+  group('heat (#698)', () {
+    test('defaults, round-trips and is stored only when it matters', () {
+      expect(const ContentLimits().heat, Heat.explicit);
+      expect(explicit.toJson(), isNot(contains('heat')));
+      final intense = explicit.copyWith(heat: Heat.intense);
+      expect(intense.toJson()['heat'], Heat.intense);
+      expect(ContentLimits.fromJson(intense.toJson()), intense);
+      expect(intense == explicit, isFalse);
+      // Not stored while Explicit mode is off.
+      expect(intense.copyWith(explicitMode: false).toJson(),
+          isNot(contains('heat')));
+      expect(
+          ContentLimits.fromJson({'explicit_mode': true, 'heat': 'lava'}).heat,
+          Heat.explicit);
+      expect(isContentLimitsJson(intense.toJson()), isTrue);
+      expect(isContentLimitsJson({'heat': 'lava'}), isFalse);
+    });
+
+    test('each level adds its text before the adults-only rule', () {
+      final texts = <String>{};
+      for (final heat in Heat.values) {
+        final text =
+            contentLimitsText(explicit.copyWith(heat: heat), includeHeat: true);
+        expect(text, contains(heatText(heat)));
+        expect(text, endsWith('- $adultsOnlyRule'));
+        texts.add(heatText(heat));
+      }
+      expect(texts, hasLength(3));
+    });
+
+    test('is not sent without includeHeat or outside Explicit mode', () {
+      expect(contentLimitsText(explicit), isNot(contains('Heat is')));
+      final off = explicit.copyWith(explicitMode: false);
+      expect(contentLimitsText(off, includeHeat: true),
+          isNot(contains('Heat is')));
+    });
+
+    test('a build without Explicit mode drops it', () {
+      final played = playableContentLimits(
+          explicit.copyWith(heat: Heat.intense),
+          explicitModeAllowed: false)!;
+      expect(played.heat, Heat.explicit);
+    });
+  });
+
   group('the limits text in Explicit mode', () {
     test('always holds the adults-only rule and the avoided themes', () {
       final text = contentLimitsText(explicit);
@@ -172,7 +217,11 @@ void main() {
       expect(system, contains(adultsOnlyRule));
       expect(system, contains('spiders; drowning'));
       // Still the protected safety layer, last in the fixed text (ADR-006).
-      expect(system, endsWith('[safety]\n${contentLimitsText(explicit)}'));
+      expect(
+          system,
+          endsWith(
+              '[safety]\n${contentLimitsText(explicit, includeHeat: true)}'));
+      expect(system, contains(heatText(Heat.explicit)));
       for (final phrase in limitPhrases) {
         expect(system, isNot(contains(phrase)));
       }

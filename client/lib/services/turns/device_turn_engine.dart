@@ -290,8 +290,10 @@ class DeviceTurnEngine {
             inPlay: inPlay,
             sticky: sticky,
             houseRules: houseRulesText(campaignHouseRules(row)),
-            contentLimits: contentLimitsText(campaignContentLimits(row,
-                explicitModeAllowed: explicitModeAllowed)),
+            contentLimits: contentLimitsText(
+                campaignContentLimits(row,
+                    explicitModeAllowed: explicitModeAllowed),
+                includeHeat: true),
             env: env,
           );
         } on TurnContextError catch (error) {

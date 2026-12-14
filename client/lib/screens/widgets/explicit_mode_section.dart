@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../engine/src/content_limits.dart' show Heat;
 import '../../services/settings/explicit_mode_store.dart';
 
 /// The Explicit mode sub-menu of Content limits (#676): one switch, off by
@@ -15,6 +16,8 @@ class ExplicitModeSection extends StatefulWidget {
     required this.store,
     required this.value,
     required this.onChanged,
+    this.heat = Heat.defaultHeat,
+    this.onHeatChanged,
     this.enabled = true,
     super.key,
   });
@@ -25,6 +28,11 @@ class ExplicitModeSection extends StatefulWidget {
   /// Whether the campaign has Explicit mode on.
   final bool value;
   final ValueChanged<bool> onChanged;
+
+  /// The campaign's heat level (#698), one of [Heat]'s values, and its
+  /// change handler. With no handler the selector is not shown.
+  final String heat;
+  final ValueChanged<String>? onHeatChanged;
   final bool enabled;
 
   /// The line about what the app cannot control.
@@ -95,6 +103,23 @@ class _ExplicitModeSectionState extends State<ExplicitModeSection> {
             value: widget.value,
             onChanged: widget.enabled && !_asking ? _turn : null,
           ),
+          if (widget.value && widget.onHeatChanged != null) ...[
+            const Text('Heat'),
+            const SizedBox(height: 4),
+            SegmentedButton<String>(
+              key: const Key('content-limits-heat'),
+              segments: const [
+                ButtonSegment(value: Heat.sensual, label: Text('Sensual')),
+                ButtonSegment(value: Heat.explicit, label: Text('Explicit')),
+                ButtonSegment(value: Heat.intense, label: Text('Intense')),
+              ],
+              selected: {widget.heat},
+              onSelectionChanged: widget.enabled
+                  ? (selection) => widget.onHeatChanged!(selection.single)
+                  : null,
+            ),
+            const SizedBox(height: 8),
+          ],
           Text(ExplicitModeSection.providerNote,
               style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
