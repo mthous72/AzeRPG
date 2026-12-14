@@ -296,6 +296,10 @@ void main() {
   group('screens', () {
     testWidgets('the new campaign page offers the play style when it can',
         (tester) async {
+      // Tall, so the page's lazily built list shows the play style (#718).
+      tester.view.physicalSize = const Size(1400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
           home: CampaignCreationPage(
               campaignStore: FakeCampaignStore(),

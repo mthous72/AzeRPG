@@ -290,7 +290,9 @@ class CampaignCopyStore implements CampaignStore {
           int? openingUserGreeting,
           String houseRules = '',
           Map<String, dynamic>? engineRules,
-          String relationshipStart = 'uncertain'}) =>
+          String relationshipStart = 'uncertain',
+          String storyTone = '',
+          String worldRules = ''}) =>
       inner.createCampaign(
           title: title,
           premise: premise,
@@ -304,7 +306,9 @@ class CampaignCopyStore implements CampaignStore {
           openingUserGreeting: openingUserGreeting,
           houseRules: houseRules,
           engineRules: engineRules,
-          relationshipStart: relationshipStart);
+          relationshipStart: relationshipStart,
+          storyTone: storyTone,
+          worldRules: worldRules);
 
   @override
   Future<CharacterCard> previewCharacter(

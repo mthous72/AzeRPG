@@ -42,6 +42,8 @@ class _GreetingStore extends FakeCharacterStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   }) async {
     created = true;
     this.openingGreeting = openingGreeting;

@@ -143,6 +143,10 @@ abstract interface class CampaignStore {
   /// `seedRelationshipStart`). It is ignored for an adventure or a
   /// campaign with no primary NPC.
   ///
+  /// [storyTone] and [worldRules], when not blank, are the campaign's
+  /// opening story and tone and world rules (#718), stored in its prompt
+  /// settings over the default settings; a blank one keeps the default's.
+  ///
   /// [primaryNpcId] may be null: a simple-mode campaign may have no primary
   /// NPC (#432). [additionalNpcIds] are the campaign's other NPCs, saved
   /// with it (see `additionalNpcIdsKey`). They need a primary NPC, and there
@@ -162,6 +166,8 @@ abstract interface class CampaignStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   });
 
   /// Reads a character card. [content] is Base64 for `png` and text for

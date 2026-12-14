@@ -102,6 +102,8 @@ class _CreationStore extends FakeCharacterStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   }) async {
     calls.add({
       'campaignType': campaignType,

@@ -38,6 +38,8 @@ class _CreationStore extends FakeCharacterStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   }) async {
     createdUser = userCharacterId;
     createdPrimary = primaryNpcId;
@@ -126,6 +128,10 @@ void main() {
       'explains NPC-only campaigns and hides Relationship until both cards',
       (tester) async {
     final client = _CreationStore();
+    // Tall, so the page's lazily built list shows the type choice (#718).
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: CampaignCreationPage(
         campaignStore: client,
@@ -253,7 +259,7 @@ void main() {
 
     testWidgets('a wide window shows the details left, the cast right',
         (tester) async {
-      useSize(tester, const Size(1280, 800));
+      useSize(tester, const Size(1280, 1400));
       await tester.pumpWidget(creation());
       await tester.pumpAndSettle();
 
