@@ -216,16 +216,11 @@ class LocalCampaignStore implements CampaignStore {
     // The seeded score is the primary NPC's state, kept in the database.
     final seedRow =
         seeded == null ? null : EngineStateStore.npcStateRow(id, seeded);
-    if (cardPlaces == null || database == null) {
-      await _campaigns.save(payload);
-      if (seedRow != null && database != null) {
-        await database.put(seedRow.table, seedRow.id, seedRow.payload);
-      }
-      return CampaignSummary.fromJson(payload);
-    }
-    // The places (#356) and lore (#474) kept with the characters are
-    // written with the campaign, so it never exists without them.
-    final userCard = await database.get('characters', userCharacterId);
+    final userCard = database == null
+        ? (await _characters?.list() ?? const [])
+            .where((row) => row['id'] == userCharacterId)
+            .firstOrNull
+        : await database.get('characters', userCharacterId);
     final Map<String, dynamic> campaignPayload =
         primaryNpcId == null && userCard?['role'] == CharacterRole.npc.wire
             ? {
@@ -238,6 +233,15 @@ class LocalCampaignStore implements CampaignStore {
                 }
               }
             : payload;
+    if (cardPlaces == null || database == null) {
+      await _campaigns.save(campaignPayload);
+      if (seedRow != null && database != null) {
+        await database.put(seedRow.table, seedRow.id, seedRow.payload);
+      }
+      return CampaignSummary.fromJson(payload);
+    }
+    // The places (#356) and lore (#474) kept with the characters are
+    // written with the campaign, so it never exists without them.
     final places = await cardPlaces.rowsFor(
         id,
         [

@@ -5,6 +5,7 @@ import 'package:azerpg_client/services/json_http.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 
 import 'support/app_storage.dart';
@@ -34,6 +35,9 @@ void main() {
       final copy = copies[npc.json['id']] as Map;
       expect(copy['role'], 'user');
       expect(row.containsKey('primary_npc_id'), isFalse);
+      final card =
+          await CampaignCards(database).card(campaign.id, npc.json['id']);
+      expect(card?['role'], 'user');
     });
 
     test('a campaign repository alone keeps every call local', () async {

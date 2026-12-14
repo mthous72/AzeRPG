@@ -325,9 +325,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     // the narrator supplies everyone else (#717).
     final sole = user ?? npc;
     final hasBothCharacters = user != null && npc != null;
-    final campaignType = hasBothCharacters
-        ? _campaignType
-        : CampaignType.adventure;
+    final campaignType =
+        hasBothCharacters ? _campaignType : CampaignType.adventure;
     try {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
@@ -338,9 +337,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         contentLimits: _limits?.toJson(),
         campaignType: campaignType,
         openingGreeting: user == null ? null : _npcGreeting(greeting),
-        openingUserGreeting: user == null
-            ? _npcGreeting(greeting)
-            : _userGreeting(greeting),
+        openingUserGreeting:
+            user == null ? _npcGreeting(greeting) : _userGreeting(greeting),
         houseRules: _houseRules.text,
         engineRules: _playStyle == PlayStyle.rules && !_engineRules.isStandard
             ? _engineRules.toJson()
@@ -690,6 +688,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               child: CampaignTypeChoice(
                   value: _campaignType,
                   enabled: !_saving,
+                  allowRelationship: _characters.length == 2,
                   // A relationship is usually played as a story alone, so
                   // choosing one also picks Narrative; the player can
                   // still change the play style.
