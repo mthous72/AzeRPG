@@ -17,6 +17,7 @@ import '../../engine/engine.dart'
 import '../engine_state_store.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
+import '../campaign_prompt_settings.dart' show CampaignPromptSettings;
 import '../local_database.dart';
 import '../places/card_places_copier.dart';
 import '../settings/default_prompt_settings_store.dart';
@@ -163,6 +164,8 @@ class LocalCampaignStore implements CampaignStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = RelationshipBand.uncertain,
+    String storyTone = '',
+    String worldRules = '',
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
@@ -172,7 +175,18 @@ class LocalCampaignStore implements CampaignStore {
       throw const CampaignApiException(
           'A new campaign can start with up to $maxCampaignNpcs NPCs.');
     }
-    final promptSettings = await _defaults?.forNewCampaign();
+    var promptSettings = await _defaults?.forNewCampaign();
+    // The opening story and tone and world rules the player wrote (#718)
+    // go over the default settings; a blank one keeps the default's text.
+    final tone = storyTone.trim();
+    final rules = worldRules.trim();
+    if (tone.isNotEmpty || rules.isNotEmpty) {
+      promptSettings = {
+        ...(promptSettings ?? const CampaignPromptSettings().toJson()),
+        if (tone.isNotEmpty) 'story_tone': tone,
+        if (rules.isNotEmpty) 'world_rules': rules,
+      };
+    }
     final id = newLocalId();
     // A relationship is with the primary NPC, so a campaign without one is
     // an adventure whatever it was asked to be (#729).

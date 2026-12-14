@@ -8,6 +8,8 @@ import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart';
+import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
@@ -119,6 +121,75 @@ void main() {
 
       expect(campaigns.saved.single['opening_user_greeting'], 1);
       expect(campaigns.saved.single.containsKey('opening_greeting'), isFalse);
+    });
+
+    test(
+        'the opening story and tone and world rules go in the prompt settings '
+        '(#718)', () async {
+      final database = MemoryDatabase();
+      final settings = LocalSettingsRepository(database);
+      await DefaultPromptSettingsStore(settings).save(
+          const CampaignPromptSettings(
+              storyTone: 'Default tone',
+              worldRules: 'Default rules',
+              customInstructions: 'Be brief',
+              modelSettings:
+                  CampaignModelSettings(model: 'm1', temperature: 0.4)));
+      final client = LocalCampaignStore.fromDatabase(database);
+
+      final both = await client.createCampaign(
+          title: 'Both',
+          premise: '',
+          userCharacterId: 'u',
+          storyTone: '  Grim  ',
+          worldRules: ' No magic ');
+      final toneOnly = await client.createCampaign(
+          title: 'Tone',
+          premise: '',
+          userCharacterId: 'u',
+          storyTone: 'Hopeful');
+      final blank = await client.createCampaign(
+          title: 'Blank',
+          premise: '',
+          userCharacterId: 'u',
+          storyTone: ' ',
+          worldRules: '');
+
+      Map<String, dynamic> promptOf(CampaignSummary campaign) =>
+          (database.tables['campaigns']![campaign.id]!['prompt_settings']
+                  as Map)
+              .cast<String, dynamic>();
+      expect(promptOf(both)['story_tone'], 'Grim');
+      expect(promptOf(both)['world_rules'], 'No magic');
+      expect(promptOf(both)['custom_instructions'], 'Be brief');
+      expect(promptOf(both)['model_settings'],
+          const CampaignModelSettings(model: 'm1', temperature: 0.4).toJson());
+      expect(promptOf(toneOnly)['story_tone'], 'Hopeful');
+      expect(promptOf(toneOnly)['world_rules'], 'Default rules');
+      expect(promptOf(blank)['story_tone'], 'Default tone');
+      expect(promptOf(blank)['world_rules'], 'Default rules');
+    });
+
+    test(
+        'without defaults the opening text is stored over the engine defaults '
+        '(#718)', () async {
+      final database = MemoryDatabase();
+      final client = LocalCampaignStore.fromDatabase(database);
+
+      final campaign = await client.createCampaign(
+          title: 'Plain',
+          premise: '',
+          userCharacterId: 'u',
+          worldRules: 'Rules');
+      final blank = await client.createCampaign(
+          title: 'Blank', premise: '', userCharacterId: 'u');
+
+      final prompt =
+          database.tables['campaigns']![campaign.id]!['prompt_settings'] as Map;
+      expect(prompt['world_rules'], 'Rules');
+      expect(prompt['story_tone'], '');
+      expect(
+          database.tables['campaigns']![blank.id]!['prompt_settings'], isNull);
     });
 
     test('the NPCs are stored only when given (#432)', () async {

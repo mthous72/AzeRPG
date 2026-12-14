@@ -47,6 +47,8 @@ class _RecordingStore extends LocalCampaignStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   }) {
     calls.add({
       'title': title,
@@ -60,6 +62,8 @@ class _RecordingStore extends LocalCampaignStore {
       'openingGreeting': openingGreeting,
       'openingUserGreeting': openingUserGreeting,
       'relationshipStart': relationshipStart,
+      'storyTone': storyTone,
+      'worldRules': worldRules,
     });
     return super.createCampaign(
       title: title,
@@ -73,6 +77,8 @@ class _RecordingStore extends LocalCampaignStore {
       openingGreeting: openingGreeting,
       openingUserGreeting: openingUserGreeting,
       relationshipStart: relationshipStart,
+      storyTone: storyTone,
+      worldRules: worldRules,
     );
   }
 }

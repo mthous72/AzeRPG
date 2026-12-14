@@ -550,6 +550,8 @@ class FakeCampaignStore implements CampaignStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   }) =>
       throw UnimplementedError();
 

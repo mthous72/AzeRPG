@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
     show CampaignType, EngineRules, RelationshipBand, maxCampaignNpcs;
+import '../services/campaigns/campaign_fill_generator.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/campaign_title.dart';
 import '../services/campaigns/content_limits_service.dart';
@@ -22,6 +23,8 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
+import 'widgets/campaign_expandable_field.dart';
+import 'widgets/campaign_fill_review.dart';
 import 'widgets/campaign_type_choice.dart';
 import 'widgets/cards_context_note.dart';
 import 'widgets/content_limits_editor.dart';
@@ -78,6 +81,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.storyModel,
       this.defaultHouseRules,
       this.defaultEngineRules,
+      this.fillGenerator,
       super.key});
 
   final CampaignStore campaignStore;
@@ -137,6 +141,11 @@ class CampaignCreationPage extends StatefulWidget {
   /// Advanced features off: the 5e rules.
   final Future<EngineRules> Function()? defaultEngineRules;
 
+  /// Expands a field and fills in the rest from the cards (#718), on a tap
+  /// only, never on Create. Null, as in offline mode: no Expand and no Fill
+  /// in the rest; Clear still shows.
+  final CampaignFillGenerator? fillGenerator;
+
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
 }
@@ -144,6 +153,11 @@ class CampaignCreationPage extends StatefulWidget {
 class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final _title = TextEditingController();
   final _premise = TextEditingController();
+
+  /// The campaign's opening story and tone and world rules (#718), stored in
+  /// its prompt settings at Create.
+  final _storyTone = TextEditingController();
+  final _worldRules = TextEditingController();
 
   /// The campaign's house rules (#670), with Advanced features on only.
   final _houseRules = TextEditingController();
@@ -197,6 +211,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   final Map<CharacterRole, SavedCharacter> _characters = {};
   String _campaignType = CampaignType.adventure;
+
+  /// Whether the player chose the type or the relationship start themselves
+  /// (#718): the defaults count as empty, so Fill in the rest may suggest
+  /// them, and a choice is never replaced.
+  bool _typeChosen = false;
+  bool _startChosen = false;
   String _playStyle = PlayStyle.rules;
 
   /// The D&D 5e campaign's engine rules (#670), with Advanced features on;
@@ -240,12 +260,15 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final List<SavedCharacter> _npcs = [];
 
   /// The text fields, for rebuilding the leave check as they change.
-  late final _typed = Listenable.merge([_title, _premise, _houseRules]);
+  late final _typed = Listenable.merge(
+      [_title, _premise, _storyTone, _worldRules, _houseRules]);
 
   /// Whether any choice differs from how the page opened (#537).
   bool get _isDirty =>
       _title.text.isNotEmpty ||
       _premise.text.isNotEmpty ||
+      _storyTone.text.isNotEmpty ||
+      _worldRules.text.isNotEmpty ||
       _houseRules.text != _defaultHouseRules ||
       _characters.isNotEmpty ||
       _npcs.isNotEmpty ||
@@ -268,7 +291,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   void dispose() {
     _title.dispose();
     _premise.dispose();
+    _storyTone.dispose();
+    _worldRules.dispose();
     _houseRules.dispose();
+    for (final controller in _suggestions.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -323,6 +351,433 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     return choices.contains(_greeting) ? _greeting : choices.first;
   }
 
+  // ---- Expand and Fill in the rest (#718) ----
+
+  /// The suggestions "Fill in the rest" made, by field, for the review.
+  /// Nothing reaches the form until Accept, and nothing is saved before
+  /// Create.
+  final Map<CampaignField, TextEditingController> _suggestions = {};
+  String? _suggestedType;
+  String? _suggestedStart;
+  bool _filling = false;
+  String? _fillMessage;
+
+  /// Counts the reviews, so a reply that comes after Discard or Accept is
+  /// dropped.
+  int _fillGeneration = 0;
+
+  /// Counts each suggestion's regenerates (by [CampaignField], or `'type'`),
+  /// so a reply that comes after a Clear or a newer request is dropped.
+  final Map<Object, int> _regenerateTokens = {};
+  final Set<Object> _regenerating = {};
+
+  static const _typeKey = 'type';
+
+  TextEditingController _controllerOf(CampaignField field) => switch (field) {
+        CampaignField.title => _title,
+        CampaignField.premise => _premise,
+        CampaignField.storyTone => _storyTone,
+        CampaignField.worldRules => _worldRules,
+        _ => throw ArgumentError.value(field, 'field', 'Not a text field'),
+      };
+
+  /// The text fields the page shows: story and tone and world rules come
+  /// with the other advanced choices.
+  bool _showsField(CampaignField field) => switch (field) {
+        CampaignField.title || CampaignField.premise => true,
+        CampaignField.storyTone ||
+        CampaignField.worldRules =>
+          widget.playStyles,
+        _ => false,
+      };
+
+  /// The cards the model reads. A lone NPC card is promoted to the player's
+  /// on Create (#717), so it is sent as the player's.
+  List<Map<String, dynamic>> _fillCards() {
+    final user = _characters[CharacterRole.user];
+    final npc = _characters[CharacterRole.npc];
+    return [
+      if (user != null) {...user.json, 'role': 'user'},
+      if (npc != null) {...npc.json, 'role': user == null ? 'user' : 'npc'},
+    ];
+  }
+
+  /// The form as the model must treat it: any non-empty value is the
+  /// player's. The type counts only once chosen; with fewer than two
+  /// characters (or no type choice) it is fixed to an adventure, so a
+  /// relationship and its start are never requested. The play style is
+  /// outside Fill in the rest, so it is always sent as it stands.
+  Map<CampaignField, String> _fillFields(
+      {Map<CampaignField, String> override = const {}}) {
+    final both = _characters.length == 2;
+    return {
+      CampaignField.title: _title.text,
+      CampaignField.premise: _premise.text,
+      CampaignField.storyTone: _storyTone.text,
+      CampaignField.worldRules: _worldRules.text,
+      if (!widget.playStyles || !both)
+        CampaignField.campaignType: CampaignType.adventure
+      else if (_typeChosen)
+        CampaignField.campaignType: _campaignType,
+      if (_startChosen) CampaignField.relationshipStart: _relationshipStart,
+      CampaignField.playStyle: _playStyle,
+      ...override,
+    };
+  }
+
+  Future<String> Function(String)? _expander(CampaignField field) {
+    final generator = widget.fillGenerator;
+    if (generator == null) return null;
+    return (text) => generator.suggest(field,
+        cards: _fillCards(), fields: _fillFields(override: {field: text}));
+  }
+
+  Widget _expandable(CampaignField field, String id, String label,
+          {int minLines = 1, int maxLines = 5}) =>
+      CampaignExpandableField(
+          controller: _controllerOf(field),
+          label: label,
+          id: id,
+          expand: _expander(field),
+          enabled: !_saving,
+          minLines: minLines,
+          maxLines: maxLines);
+
+  String _fillFailure(Object error) => error is FormatException
+      ? 'The model sent a suggestion that could not be used. Try again.'
+      : describeFailure('Could not fill in the rest', error);
+
+  bool get _canFill =>
+      widget.fillGenerator != null &&
+      !_saving &&
+      !_filling &&
+      _characters.isNotEmpty;
+
+  /// Disposes [controller] once the frame that stops using it is done.
+  void _disposeLater(TextEditingController controller) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+  }
+
+  /// Whether Fill in the rest has anything to ask for, as the generator
+  /// decides it: a blank field, or a start that is not for an adventure.
+  bool _hasFillTargets(Map<CampaignField, String> fields) {
+    final adventure =
+        fields[CampaignField.campaignType]?.trim() == CampaignType.adventure;
+    return CampaignField.values.any((field) =>
+        !campaignFieldHasPlayerText(fields[field] ?? '') &&
+        !(adventure && field == CampaignField.relationshipStart));
+  }
+
+  Future<void> _fill() async {
+    final generator = widget.fillGenerator;
+    if (generator == null || !_canFill) return;
+    final generation = _fillGeneration;
+    final fields = _fillFields();
+    final cards = _fillCards();
+    final hasTargets = _hasFillTargets(fields);
+    setState(() {
+      _filling = true;
+      _fillMessage = null;
+    });
+    try {
+      final result = await generator.fillEmpty(cards: cards, fields: fields);
+      if (!mounted || generation != _fillGeneration) return;
+      setState(() {
+        _addSuggestions(result);
+        if (_hasReview) return;
+        _fillMessage = result.isEmpty && !hasTargets
+            ? 'Nothing to fill in. Every field has text.'
+            : 'No usable suggestions came back. Try again.';
+      });
+    } catch (error) {
+      if (!mounted || generation != _fillGeneration) return;
+      setState(() => _fillMessage = _fillFailure(error));
+    } finally {
+      if (mounted && generation == _fillGeneration) {
+        setState(() => _filling = false);
+      }
+    }
+  }
+
+  bool get _hasReview =>
+      _suggestions.isNotEmpty ||
+      _suggestedType != null ||
+      _suggestedStart != null;
+
+  /// Adds the model's [result] to the review. A suggestion for something the
+  /// player filled meanwhile, or already suggested, is skipped.
+  void _addSuggestions(Map<CampaignField, String> result) {
+    final both = _characters.length == 2;
+    for (final MapEntry(key: field, value: value) in result.entries) {
+      switch (field) {
+        case CampaignField.title ||
+              CampaignField.premise ||
+              CampaignField.storyTone ||
+              CampaignField.worldRules:
+          if (_showsField(field) &&
+              !_suggestions.containsKey(field) &&
+              _controllerOf(field).text.trim().isEmpty) {
+            _suggestions[field] = TextEditingController(text: value);
+          }
+        case CampaignField.campaignType:
+          // Never over the player's choice, and a relationship needs both
+          // characters.
+          if (widget.playStyles &&
+              !_typeChosen &&
+              _suggestedType == null &&
+              (value != CampaignType.relationship || both)) {
+            _suggestedType = value;
+          }
+        case CampaignField.relationshipStart || CampaignField.playStyle:
+          break;
+      }
+    }
+    final type = _suggestedType ?? (_typeChosen ? _campaignType : null);
+    if (type == CampaignType.relationship &&
+        both &&
+        !_startChosen &&
+        _suggestedStart == null) {
+      _suggestedStart = result[CampaignField.relationshipStart];
+      if (_suggestedType != null) {
+        _suggestedStart ??= RelationshipBand.uncertain;
+      }
+    }
+  }
+
+  /// Starts a regenerate of [key]; returns its token.
+  int _beginRegenerate(Object key) {
+    final token = (_regenerateTokens[key] ?? 0) + 1;
+    _regenerateTokens[key] = token;
+    _regenerating.add(key);
+    _fillMessage = null;
+    return token;
+  }
+
+  bool _current(Object key, int token, int generation) =>
+      mounted &&
+      generation == _fillGeneration &&
+      _regenerateTokens[key] == token;
+
+  Future<void> _regenerate(CampaignField field) async {
+    final generator = widget.fillGenerator;
+    final controller = _suggestions[field];
+    if (generator == null || controller == null) return;
+    final generation = _fillGeneration;
+    late final int token;
+    setState(() => token = _beginRegenerate(field));
+    try {
+      final text = await generator.suggest(field,
+          cards: _fillCards(), fields: _fillFields());
+      if (!_current(field, token, generation)) return;
+      setState(() => controller.text = text);
+    } catch (error) {
+      if (!_current(field, token, generation)) return;
+      setState(() => _fillMessage = _fillFailure(error));
+    } finally {
+      if (_current(field, token, generation)) {
+        setState(() => _regenerating.remove(field));
+      }
+    }
+  }
+
+  void _clearSuggestion(CampaignField field) {
+    final controller = _suggestions.remove(field);
+    if (controller == null) return;
+    setState(() {
+      _regenerateTokens[field] = (_regenerateTokens[field] ?? 0) + 1;
+      _regenerating.remove(field);
+    });
+    _disposeLater(controller);
+  }
+
+  /// The type and start in the review: the suggested type, or else the
+  /// player's own with only the start suggested.
+  FillTypeSuggestion? get _typeSuggestion {
+    final type =
+        _suggestedType ?? (_suggestedStart == null ? null : _campaignType);
+    if (type == null) return null;
+    return FillTypeSuggestion(
+        type: type,
+        start: _suggestedStart ?? RelationshipBand.uncertain,
+        typeEditable: _suggestedType != null,
+        busy: _regenerating.contains(_typeKey));
+  }
+
+  /// Regenerates the type, then for a relationship its start. A start that
+  /// fails keeps the previous one.
+  Future<void> _regenerateType() async {
+    final generator = widget.fillGenerator;
+    if (generator == null || _typeSuggestion == null) return;
+    final generation = _fillGeneration;
+    final typeSuggested = _suggestedType != null;
+    late final int token;
+    setState(() => token = _beginRegenerate(_typeKey));
+    try {
+      final type = typeSuggested
+          ? await generator.suggest(CampaignField.campaignType,
+              cards: _fillCards(), fields: _fillFields())
+          : _campaignType;
+      if (!_current(_typeKey, token, generation)) return;
+      if (type == CampaignType.relationship && _characters.length != 2) {
+        setState(() => _fillMessage =
+            'A relationship needs both characters. Keeping what you have.');
+        return;
+      }
+      String? start;
+      if (type == CampaignType.relationship) {
+        try {
+          start = await generator.suggest(CampaignField.relationshipStart,
+              cards: _fillCards(),
+              fields: _fillFields(override: {
+                CampaignField.campaignType: CampaignType.relationship
+              }));
+        } catch (_) {
+          start = null;
+        }
+        if (!_current(_typeKey, token, generation)) return;
+      }
+      setState(() {
+        if (typeSuggested) _suggestedType = type;
+        _suggestedStart = type != CampaignType.relationship
+            ? null
+            : start ?? _suggestedStart ?? RelationshipBand.uncertain;
+      });
+    } catch (error) {
+      if (!_current(_typeKey, token, generation)) return;
+      setState(() => _fillMessage = _fillFailure(error));
+    } finally {
+      if (_current(_typeKey, token, generation)) {
+        setState(() => _regenerating.remove(_typeKey));
+      }
+    }
+  }
+
+  void _clearType() => setState(() {
+        _suggestedType = null;
+        _suggestedStart = null;
+        _regenerateTokens[_typeKey] = (_regenerateTokens[_typeKey] ?? 0) + 1;
+        _regenerating.remove(_typeKey);
+      });
+
+  /// Ends the review: later replies are dropped.
+  void _endReview() {
+    _fillGeneration++;
+    for (final controller in _suggestions.values) {
+      _disposeLater(controller);
+    }
+    _suggestions.clear();
+    _suggestedType = null;
+    _suggestedStart = null;
+    _regenerating.clear();
+    _filling = false;
+    _fillMessage = null;
+  }
+
+  void _discard() => setState(_endReview);
+
+  /// Copies the suggestions into the form, each only where the player still
+  /// has nothing: their own text and choices are never replaced. Nothing is
+  /// saved until Create. An accepted type fills the form like a chosen one
+  /// (a relationship is played as Narrative) but is not marked as the
+  /// player's choice.
+  void _accept() => setState(() {
+        for (final MapEntry(key: field, value: suggestion)
+            in _suggestions.entries) {
+          final controller = _controllerOf(field);
+          final text = suggestion.text.trim();
+          if (controller.text.trim().isEmpty && text.isNotEmpty) {
+            controller.text = text;
+          }
+        }
+        final both = _characters.length == 2;
+        final start = _suggestedStart;
+        if (_suggestedType case final type? when !_typeChosen) {
+          if (type == CampaignType.relationship && both) {
+            _campaignType = type;
+            _playStyle = PlayStyle.narrative;
+            if (!_startChosen) {
+              _relationshipStart = start ?? RelationshipBand.uncertain;
+            }
+          } else if (type == CampaignType.adventure) {
+            _campaignType = type;
+            _relationshipStart = RelationshipBand.uncertain;
+          }
+        } else if (start != null &&
+            !_startChosen &&
+            _campaignType == CampaignType.relationship &&
+            both) {
+          _relationshipStart = start;
+        }
+        _endReview();
+      });
+
+  Widget _fillButton() => Padding(
+        padding: const EdgeInsets.only(top: StorybookSpacing.small),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            button: true,
+            enabled: _canFill,
+            label: 'Fill in the rest',
+            onTap: _canFill ? _fill : null,
+            child: ExcludeSemantics(
+              child: FilledButton.tonal(
+                key: const Key('campaign-fill-rest'),
+                onPressed: _canFill ? _fill : null,
+                child: _filling
+                    ? const Row(mainAxisSize: MainAxisSize.min, children: [
+                        SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2)),
+                        SizedBox(width: 8),
+                        Text('Filling in…'),
+                      ])
+                    : const Text('Fill in the rest'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _fillReview() {
+    const labels = {
+      CampaignField.title: ('title', 'Campaign title', 1, 2),
+      CampaignField.premise: ('premise', 'Premise', 1, 4),
+      CampaignField.storyTone: ('story-tone', 'Story and tone', 1, 3),
+      CampaignField.worldRules: ('world-rules', 'World rules', 1, 4),
+    };
+    final byId = {for (final field in labels.keys) labels[field]!.$1: field};
+    return CampaignFillReview(
+      enabled: !_saving,
+      texts: [
+        for (final field in labels.keys)
+          if (_suggestions[field] case final controller?)
+            FillTextSuggestion(
+                id: labels[field]!.$1,
+                label: labels[field]!.$2,
+                controller: controller,
+                busy: _regenerating.contains(field),
+                minLines: labels[field]!.$3,
+                maxLines: labels[field]!.$4),
+      ],
+      type: _typeSuggestion,
+      onRegenerate: (id) => unawaited(_regenerate(byId[id]!)),
+      onClear: (id) => _clearSuggestion(byId[id]!),
+      onTypeChanged: (type) => setState(() {
+        _suggestedType = type;
+        _suggestedStart = type == CampaignType.relationship
+            ? _suggestedStart ?? RelationshipBand.uncertain
+            : null;
+      }),
+      onStartChanged: (band) => setState(() => _suggestedStart = band),
+      onRegenerateType: () => unawaited(_regenerateType()),
+      onClearType: _clearType,
+      onAccept: _accept,
+      onDiscard: _discard,
+    );
+  }
+
   Future<void> _create() async {
     if (_title.text.trim().isEmpty) {
       setState(() => _error = 'Enter a campaign title.');
@@ -362,6 +817,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         relationshipStart: _campaignType == CampaignType.relationship
             ? _relationshipStart
             : RelationshipBand.uncertain,
+        storyTone: _storyTone.text.trim(),
+        worldRules: _worldRules.text.trim(),
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -691,13 +1148,15 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         // The campaign's details on the left page; its cast and Create on
         // the right. On one page the cast follows the details.
         left: [
-          TextField(
-              controller: _title,
-              decoration: const InputDecoration(labelText: 'Campaign title')),
-          TextField(
-              controller: _premise,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Premise')),
+          _expandable(CampaignField.title, 'title', 'Campaign title',
+              maxLines: 1),
+          _expandable(CampaignField.premise, 'premise', 'Premise', maxLines: 4),
+          if (widget.playStyles)
+            _expandable(CampaignField.storyTone, 'story-tone', 'Story and tone',
+                maxLines: 3),
+          if (widget.playStyles)
+            _expandable(CampaignField.worldRules, 'world-rules', 'World rules',
+                maxLines: 4),
           if (widget.playStyles)
             Padding(
               padding: const EdgeInsets.only(top: StorybookSpacing.medium),
@@ -709,6 +1168,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                   // choosing one also picks Narrative; the player can
                   // still change the play style.
                   onChanged: (type) => setState(() {
+                        _typeChosen = true;
                         _campaignType = type;
                         if (type == CampaignType.relationship) {
                           _playStyle = PlayStyle.narrative;
@@ -725,9 +1185,18 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               child: RelationshipStartChoice(
                   value: _relationshipStart,
                   enabled: !_saving,
-                  onChanged: (band) => setState(() =>
-                      _relationshipStart = band ?? RelationshipBand.uncertain)),
+                  onChanged: (band) => setState(() {
+                        _startChosen = true;
+                        _relationshipStart = band ?? RelationshipBand.uncertain;
+                      })),
             ),
+          if (widget.fillGenerator != null) _fillButton(),
+          if (_fillMessage case final message?)
+            Padding(
+              padding: const EdgeInsets.only(top: StorybookSpacing.small),
+              child: ErrorText(message),
+            ),
+          if (_hasReview) _fillReview(),
           if (widget.playStyles)
             Padding(
               padding:
