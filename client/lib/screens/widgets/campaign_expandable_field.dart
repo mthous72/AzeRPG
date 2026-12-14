@@ -129,10 +129,18 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
 
   void _clear() {
     _request++;
-    if (widget.controller.text.isEmpty) return;
+    if (widget.controller.text.isEmpty) {
+      setState(() {
+        _busy = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _busy = false;
       _error = null;
+      // This widget intentionally keeps one undo step. Clear after Expand
+      // restores the expanded value, then the player may expand again.
       _undo = widget.controller.value;
       _write(const TextEditingValue());
     });
@@ -170,44 +178,56 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
             children: [
               Semantics(
                 button: true,
-                excludeSemantics: true,
+                enabled: widget.enabled && !_busy && widget.expand != null,
                 label: 'Expand ${widget.label}',
-                child: TextButton(
-                  key: Key('campaign-expand-${widget.id}'),
-                  onPressed: widget.enabled && !_busy && widget.expand != null
-                      ? _expand
-                      : null,
-                  child: _busy
-                      ? Row(mainAxisSize: MainAxisSize.min, children: [
-                          const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2)),
-                          const SizedBox(width: 8),
-                          const Text('Expand'),
-                        ])
-                      : const Text('Expand'),
+                onTap: widget.enabled && !_busy && widget.expand != null
+                    ? _expand
+                    : null,
+                child: ExcludeSemantics(
+                  child: TextButton(
+                    key: Key('campaign-expand-${widget.id}'),
+                    onPressed: widget.enabled && !_busy && widget.expand != null
+                        ? _expand
+                        : null,
+                    child: _busy
+                        ? Row(mainAxisSize: MainAxisSize.min, children: [
+                            const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2)),
+                            const SizedBox(width: 8),
+                            const Text('Expand'),
+                          ])
+                        : const Text('Expand'),
+                  ),
                 ),
               ),
               Semantics(
                 button: true,
-                excludeSemantics: true,
+                enabled: widget.enabled,
                 label: 'Clear ${widget.label}',
-                child: TextButton(
-                  key: Key('campaign-clear-${widget.id}'),
-                  onPressed: widget.enabled ? _clear : null,
-                  child: const Text('Clear'),
+                onTap: widget.enabled ? _clear : null,
+                child: ExcludeSemantics(
+                  child: TextButton(
+                    key: Key('campaign-clear-${widget.id}'),
+                    onPressed: widget.enabled ? _clear : null,
+                    child: const Text('Clear'),
+                  ),
                 ),
               ),
               if (_undo != null)
                 Semantics(
                   button: true,
-                  excludeSemantics: true,
+                  enabled: widget.enabled,
                   label: 'Undo ${widget.label}',
-                  child: TextButton(
-                    key: Key('campaign-undo-${widget.id}'),
-                    onPressed: widget.enabled ? _restore : null,
-                    child: const Text('Undo'),
+                  onTap: widget.enabled ? _restore : null,
+                  child: ExcludeSemantics(
+                    child: TextButton(
+                      key: Key('campaign-undo-${widget.id}'),
+                      onPressed: widget.enabled ? _restore : null,
+                      child: const Text('Undo'),
+                    ),
                   ),
                 ),
             ],
