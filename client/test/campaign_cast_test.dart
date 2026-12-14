@@ -894,6 +894,45 @@ void main() {
       expect(find.textContaining('The primary NPC, Edrin,'), findsOneWidget);
     });
 
+    testWidgets('Add NPC searches the saved NPCs (#561)', (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      await database.put('characters', 'cora', npc('cora', 'Cora'));
+      await database.put('characters', 'bram', npc('bram', 'Bram'));
+      await open(tester, database);
+
+      await tester.tap(find.byKey(const Key('cast-add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cast-candidate-cora')), findsOneWidget);
+      expect(find.byKey(const Key('cast-candidate-bram')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('cast-search')), 'COR');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cast-candidate-bram')), findsNothing);
+      expect(find.byKey(const Key('cast-new')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('cast-search')), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No saved NPCs match the search.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('cast-search')), 'cora');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cast-candidate-cora')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cast-member-cora')), findsOneWidget);
+    });
+
+    testWidgets('Add NPC still offers a new NPC (#561)', (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      await open(tester, database);
+
+      await tester.tap(find.byKey(const Key('cast-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cast-new')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CharacterSetupPage), findsOneWidget);
+    });
+
     testWidgets('a campaign with no main NPC says so (#432)', (tester) async {
       final database = (await tester.runAsync(seededAlone))!;
 

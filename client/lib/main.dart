@@ -6,6 +6,7 @@ import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/conversation_page.dart';
 import 'screens/credits_page.dart';
+import 'screens/character_library_page.dart';
 import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
@@ -414,6 +415,14 @@ class _CampaignsPageState extends State<CampaignsPage> {
     ));
   }
 
+  /// Tools › Characters (#561), in both modes.
+  void _openCharacters(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CharacterLibraryPage(
+          library: services.characterLibrary, saveFile: widget.saveBundle),
+    ));
+  }
+
   void _openTurnEvents(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => TurnEventsPage(store: services.turnEvents),
@@ -498,6 +507,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
       'Providers',
       () => unawaited(Navigator.of(context).pushNamed('/providers'))
     );
+    // The saved characters, in both modes (#561).
+    final characters = ('Characters', () => _openCharacters(context));
     // Back up and restore everything, in both modes (#560).
     final backup = [
       ('Back up everything', _backupBusy ? null : () => _backUp(context)),
@@ -518,6 +529,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
               entries: advanced
                   ? [
                       providers,
+                      characters,
                       ...backup,
                       ('Crash reports', () => _openCrashReports(context)),
                       ('Turn events', () => _openTurnEvents(context)),
@@ -525,6 +537,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                     ]
                   : [
                       providers,
+                      characters,
                       ...backup,
                       ('Credits and licenses', () => _openCredits(context)),
                     ],

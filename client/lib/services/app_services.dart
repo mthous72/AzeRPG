@@ -11,6 +11,7 @@ import 'campaigns/house_rules_service.dart';
 import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
+import 'characters/character_library_service.dart';
 import 'character_generator.dart';
 import 'crash/crash_reports.dart';
 import 'custom_providers.dart';
@@ -338,6 +339,10 @@ class AppServices {
 
   /// Exports and imports campaigns.
   late final CampaignPorter campaignPorter = CampaignPorter(database);
+
+  /// The characters saved on this device: list, delete, export (#561).
+  late final CharacterLibraryService characterLibrary =
+      CharacterLibraryService(database);
 
   /// Exports each campaign's story as Markdown (#548).
   late final StoryExporter storyExporter = StoryExporter(database);

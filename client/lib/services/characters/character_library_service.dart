@@ -1,0 +1,135 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../card_import/local_card_parser.dart';
+import '../engine_campaign.dart' show additionalNpcIds;
+import '../json_coerce.dart';
+import '../local_database_api.dart';
+import 'character_card.dart';
+
+/// A character cannot be deleted because campaigns still use it. [message]
+/// is shown to the player.
+class CharacterInUse implements Exception {
+  const CharacterInUse(this.titles);
+
+  /// The titles of the campaigns that use the character.
+  final List<String> titles;
+
+  String get message => characterInUseMessage(titles);
+
+  @override
+  String toString() => message;
+}
+
+/// The sentence that says which campaigns use a character.
+String characterInUseMessage(List<String> titles) =>
+    'In use by ${titles.join(', ')}. Remove it from '
+    '${titles.length == 1 ? 'that campaign' : 'those campaigns'} first.';
+
+/// A saved character and the campaigns that use it.
+class LibraryCharacter {
+  const LibraryCharacter(this.character, this.usedBy);
+
+  final SavedCharacter character;
+
+  /// Titles of the campaigns that reference the character, sorted.
+  final List<String> usedBy;
+
+  String get id => character.id;
+
+  /// The name, or "Unnamed character" for a row with none.
+  String get name {
+    final name = jsonText(character.json['name']).trim();
+    return name.isEmpty ? unnamedCharacter : name;
+  }
+
+  bool get inUse => usedBy.isNotEmpty;
+}
+
+/// Lists, deletes and exports the characters saved on this device (#561).
+class CharacterLibraryService {
+  const CharacterLibraryService(this._database);
+
+  final LocalDatabaseApi _database;
+
+  /// Every saved character, by lower-case name then ID.
+  Future<List<LibraryCharacter>> list() async {
+    final used = await _usedBy();
+    final characters = [
+      for (final row in await _database.list('characters'))
+        if (row['id'] case final String id when id.isNotEmpty)
+          LibraryCharacter(
+              SavedCharacter(row),
+              (used[id] ?? const <String>{}).toList()
+                ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))),
+    ]..sort((a, b) {
+        final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        return byName != 0 ? byName : a.id.compareTo(b.id);
+      });
+    return characters;
+  }
+
+  /// Deletes the character [id] from this device. Throws a [CharacterInUse]
+  /// when a campaign uses it. A missing row is not an error.
+  Future<void> delete(String id) async {
+    final titles = ((await _usedBy())[id] ?? const <String>{}).toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    if (titles.isNotEmpty) throw CharacterInUse(titles);
+    await _database.applyChanges(LocalChanges(deletedRows: [
+      (table: 'characters', id: id),
+    ]));
+  }
+
+  /// Campaign titles by the ID of each character they reference as the
+  /// player, the primary NPC or another NPC.
+  Future<Map<String, Set<String>>> _usedBy() async {
+    final used = <String, Set<String>>{};
+    for (final campaign in await _database.list('campaigns')) {
+      final title = jsonText(campaign['title']).trim();
+      final label = title.isEmpty ? 'an untitled campaign' : title;
+      for (final id in [
+        campaign['user_character_id'],
+        campaign['primary_npc_id'],
+        ...additionalNpcIds(campaign),
+      ]) {
+        if (id is String && id.isNotEmpty) {
+          (used[id] ??= <String>{}).add(label);
+        }
+      }
+    }
+    return used;
+  }
+
+  /// [character] as a flat card the importer reads back (#561): its fields
+  /// with its extensions at the top level, and no ID or provenance. An
+  /// extension named like a card field is left out, as it would be
+  /// misread.
+  static Map<String, dynamic> cardJson(Map<String, dynamic> character) {
+    const fields = [
+      'name',
+      'role',
+      'description',
+      'aliases',
+      'goals',
+      'personality',
+    ];
+    final extensions = character['extensions'];
+    return {
+      for (final field in fields) field: character[field],
+      if (character['mechanical'] != null)
+        'mechanical': character['mechanical'],
+      if (extensions is Map)
+        for (final entry in extensions.entries)
+          if (entry.key is String &&
+              !LocalCardParser.knownKeys.contains(entry.key) &&
+              entry.key != 'id' &&
+              entry.key != 'provenance')
+            entry.key as String: entry.value,
+    };
+  }
+
+  /// [cardJson] as pretty-printed UTF-8.
+  static Uint8List cardJsonBytes(Map<String, dynamic> character) =>
+      Uint8List.fromList(utf8.encode(
+          const JsonEncoder.withIndent('  ').convert(cardJson(character))));
+}

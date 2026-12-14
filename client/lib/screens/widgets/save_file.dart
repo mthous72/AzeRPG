@@ -11,14 +11,16 @@ import '../../services/portable/story_exporter.dart';
 typedef SaveBundle = Future<bool> Function(String fileName, Uint8List bytes);
 
 /// A file name from [title]: letters, digits and dashes, then [extension],
-/// a campaign export's by default (a story's is `.md`, #548).
+/// a campaign export's by default (a story's is `.md`, #548). An empty slug
+/// becomes [fallback].
 String fileNameFor(String title,
-    {String extension = CampaignBundle.fileExtension}) {
+    {String extension = CampaignBundle.fileExtension,
+    String fallback = 'campaign'}) {
   final slug = title
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
-  return '${slug.isEmpty ? 'campaign' : slug}$extension';
+  return '${slug.isEmpty ? fallback : slug}$extension';
 }
 
 /// Saves [bytes] as [fileName] with [save] when given, else with the

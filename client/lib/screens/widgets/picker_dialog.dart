@@ -16,10 +16,18 @@ class PickerDialogFrame extends StatelessWidget {
     required this.itemBuilder,
     required this.noMatches,
     required this.footer,
+    this.searchLabel = 'Search models',
+    this.noMatchesText = 'No models match the search.',
     super.key,
   });
 
   final String title;
+
+  /// The search field's label.
+  final String searchLabel;
+
+  /// Shown when the search left nothing.
+  final String noMatchesText;
 
   /// Names the search field for tests.
   final Key searchKey;
@@ -64,9 +72,9 @@ class PickerDialogFrame extends StatelessWidget {
                             key: searchKey,
                             controller: query,
                             onChanged: (_) => onQueryChanged(),
-                            decoration: const InputDecoration(
-                              labelText: 'Search models',
-                              prefixIcon: Icon(Icons.search),
+                            decoration: InputDecoration(
+                              labelText: searchLabel,
+                              prefixIcon: const Icon(Icons.search),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -79,10 +87,10 @@ class PickerDialogFrame extends StatelessWidget {
                       itemBuilder: itemBuilder,
                     ),
                     if (noMatches)
-                      const SliverToBoxAdapter(
+                      SliverToBoxAdapter(
                         child: Padding(
-                          padding: EdgeInsets.all(StorybookSpacing.small),
-                          child: Text('No models match the search.'),
+                          padding: const EdgeInsets.all(StorybookSpacing.small),
+                          child: Text(noMatchesText),
                         ),
                       ),
                   ],
@@ -110,10 +118,14 @@ class SearchablePickerDialog<T> extends StatefulWidget {
     required this.tileBuilder,
     required this.note,
     this.leadingRow,
+    this.searchLabel = 'Search models',
+    this.noMatchesText = 'No models match the search.',
     super.key,
   });
 
   final String title;
+  final String searchLabel;
+  final String noMatchesText;
   final Key searchKey;
   final List<T> Function(String query) search;
   final Widget Function(BuildContext context, T item) tileBuilder;
@@ -142,6 +154,8 @@ class _SearchablePickerDialogState<T> extends State<SearchablePickerDialog<T>> {
     return PickerDialogFrame(
       title: widget.title,
       searchKey: widget.searchKey,
+      searchLabel: widget.searchLabel,
+      noMatchesText: widget.noMatchesText,
       query: _query,
       onQueryChanged: () => setState(() {}),
       note: widget.note,
