@@ -1130,6 +1130,50 @@ void main() {
   });
 
   group('offline turn', () {
+    test('player-only and NPC-only campaigns play and resume (#729)', () async {
+      await saveCampaignRows(database, 'player-only', campaign: {
+        'user_character_id': 'user-player-only',
+      });
+      await database.put('characters', 'npc-only', {
+        'id': 'npc-only',
+        'name': 'Mara',
+        'role': 'npc',
+        'description': 'A guide.',
+      });
+      await database.put('campaigns', 'npc-only-campaign', {
+        'id': 'npc-only-campaign',
+        'title': 'Mara',
+        'premise': '',
+        'user_character_id': 'npc-only',
+        'character_copies': {
+          'npc-only': {
+            'id': 'npc-only',
+            'name': 'Mara',
+            'role': 'user',
+            'description': 'A guide.',
+          },
+        },
+      });
+
+      for (final campaign in ['player-only', 'npc-only-campaign']) {
+        final opening = await play(
+          OfflineTurnProvider(store: store),
+          '',
+          campaign: campaign,
+          opening: true,
+        );
+        expect(opening.narration, isNotEmpty);
+        final resumed = await play(
+          direct([reply('The story continues.')], on: database),
+          'continue',
+          campaign: campaign,
+          turnId: '$campaign-resume',
+        );
+        expect(resumed.narration.join(), contains('story continues'));
+      }
+      expect(contents().join('\n'), isNot(contains('Primary NPC:')));
+    });
+
     test('runs through the engine and changes no engine state', () async {
       final played = await play(
           OfflineTurnProvider(store: store, seed: 3), 'look around',
