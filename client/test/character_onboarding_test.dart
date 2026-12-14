@@ -55,6 +55,23 @@ class _CreationStore extends FakeCharacterStore {
 }
 
 void main() {
+  test('maps NPC-only and two-card greeting selections', () {
+    const npcGreeting = (index: 1, fromUser: false);
+    const playerGreeting = (index: 0, fromUser: true);
+    expect(
+      campaignGreetingArguments(hasPlayer: false, choice: npcGreeting),
+      (openingGreeting: null, openingUserGreeting: 1),
+    );
+    expect(
+      campaignGreetingArguments(hasPlayer: true, choice: npcGreeting),
+      (openingGreeting: 1, openingUserGreeting: null),
+    );
+    expect(
+      campaignGreetingArguments(hasPlayer: true, choice: playerGreeting),
+      (openingGreeting: null, openingUserGreeting: 0),
+    );
+  });
+
   testWidgets('creates a campaign with only the player character',
       (tester) async {
     final client = _CreationStore();
@@ -127,6 +144,12 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Relationship'), findsNothing);
+    await tester.tap(find.text('Set up').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
+    expect(find.text('Relationship'), findsOneWidget);
   });
   for (final scenario in ['invalid', 'mismatch', 'skip', 'repair']) {
     testWidgets('import review handles $scenario', (tester) async {

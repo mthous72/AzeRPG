@@ -35,6 +35,21 @@ import 'widgets/messages.dart';
 export '../services/characters/character_card.dart' show CharacterRole;
 export 'character_setup_page.dart';
 
+/// Maps the selected opening greeting to the campaign fields. A promoted
+/// NPC-only card is the player card, so its greeting uses the user field.
+({int? openingGreeting, int? openingUserGreeting}) campaignGreetingArguments({
+  required bool hasPlayer,
+  OpeningGreetingChoice? choice,
+}) =>
+    (
+      openingGreeting:
+          hasPlayer && choice != null && !choice.fromUser ? choice.index : null,
+      openingUserGreeting:
+          choice != null && (hasPlayer ? choice.fromUser : true)
+              ? choice.index
+              : null,
+    );
+
 /// Creates a campaign and opens it.
 ///
 /// With [advancedFeatures] on, the player sets the title, premise, type,
@@ -327,6 +342,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final hasBothCharacters = user != null && npc != null;
     final campaignType =
         hasBothCharacters ? _campaignType : CampaignType.adventure;
+    final greetingArguments =
+        campaignGreetingArguments(hasPlayer: user != null, choice: greeting);
     try {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
@@ -336,9 +353,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
         campaignType: campaignType,
-        openingGreeting: user == null ? null : _npcGreeting(greeting),
-        openingUserGreeting:
-            user == null ? _npcGreeting(greeting) : _userGreeting(greeting),
+        openingGreeting: greetingArguments.openingGreeting,
+        openingUserGreeting: greetingArguments.openingUserGreeting,
         houseRules: _houseRules.text,
         engineRules: _playStyle == PlayStyle.rules && !_engineRules.isStandard
             ? _engineRules.toJson()
