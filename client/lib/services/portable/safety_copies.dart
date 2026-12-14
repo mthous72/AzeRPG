@@ -1,3 +1,4 @@
+import '../campaign_setting_keys.dart';
 import 'dart:convert';
 
 import '../ids.dart';
@@ -189,11 +190,14 @@ class SafetyCopies {
     } on BundleException catch (error) {
       throw SafetyCopyException(error.message);
     }
+    // Stored per campaign as `start_states` (the one carried key today),
+    // so copies already stored still load.
+    final carried = CampaignSettingKeys.carriedBySafetyCopy;
     final startStates = <String, Object>{
       for (final id in campaignIds)
-        if (await _database.getSetting<Object>(CampaignStartState.key(id))
-            case final state?)
-          id: state,
+        for (final key in carried)
+          if (await _database.getSetting<Object>(key.of(id)) case final state?)
+            id: state,
     };
     final copy = SafetyCopy(
       id: _newId(),
@@ -263,7 +267,9 @@ class SafetyCopies {
     await _database.applyChanges(_indexChanges(kept, dropped: const [], added: {
       if (startStates is Map)
         for (final MapEntry(:key, :value) in startStates.entries)
-          if (value != null) CampaignStartState.key('$key'): value as Object,
+          if (value != null)
+            for (final carried in CampaignSettingKeys.carriedBySafetyCopy)
+              carried.of('$key'): value as Object,
     }, deleted: {
       copyKey(id)
     }));

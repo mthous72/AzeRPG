@@ -1,3 +1,4 @@
+import '../campaign_setting_keys.dart';
 import 'dart:convert';
 
 import '../local_cache.dart';
@@ -61,17 +62,12 @@ class ConversationCache {
   final String campaignId;
 
   /// The settings key that holds [campaignId]'s conversation history.
-  static String historyKey(String campaignId) => 'campaign_history_$campaignId';
+  static String historyKey(String campaignId) =>
+      CampaignSettingKeys.history.of(campaignId);
 
   /// The settings key that holds [campaignId]'s pending turn.
-  static String pendingKey(String campaignId) => 'campaign_pending_$campaignId';
-
-  /// The settings keys of [campaignId]'s play on this device: its history
-  /// and pending turn. A snapshot restore and a Replace import delete them,
-  /// so an old turn is not offered again; the player's preferences for the
-  /// campaign are kept (#555).
-  static Set<String> playKeys(String campaignId) =>
-      {historyKey(campaignId), pendingKey(campaignId)};
+  static String pendingKey(String campaignId) =>
+      CampaignSettingKeys.pending.of(campaignId);
 
   String get _historyKey => historyKey(campaignId);
   String get _pendingKey => pendingKey(campaignId);

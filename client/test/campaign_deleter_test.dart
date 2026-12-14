@@ -1,11 +1,9 @@
 // Deleting a campaign removes all of it, or, when that fails, none of it
 // (#413). Every test runs against the device database and against the test
 // double, so the two cannot drift apart.
+import 'package:azerpg_client/services/campaign_setting_keys.dart';
 import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
-import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/local_database.dart';
-import 'package:azerpg_client/services/campaigns/default_models_service.dart';
-import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign, seedEngineState;
@@ -15,10 +13,7 @@ import 'support/memory_database.dart';
 const _campaignTables = ['turns', 'snapshots', 'recaps', ...EngineTables.all];
 
 List<String> _settingKeys(String id) => [
-      ConversationCache.historyKey(id),
-      ConversationCache.pendingKey(id),
-      DirectorModeStore.key(id),
-      DefaultModelsService.dismissedKey(id),
+      for (final key in CampaignSettingKeys.all) key.of(id),
     ];
 
 void main() {
@@ -38,11 +33,9 @@ void main() {
       Future<void> seed(String id) async {
         await seedCampaign(database, id, title: 'Campaign $id');
         await seedEngineState(database, id);
-        await database.putSetting(ConversationCache.historyKey(id), '[]');
-        await database.putSetting(ConversationCache.pendingKey(id), '{}');
-        await database.putSetting(DirectorModeStore.key(id), true);
-        await database.putSetting(
-            DefaultModelsService.dismissedKey(id), '{"provider":"xai"}');
+        for (final key in _settingKeys(id)) {
+          await database.putSetting(key, '{"seeded":"$key"}');
+        }
       }
 
       /// Expects every row and setting of campaign [id] to be stored.

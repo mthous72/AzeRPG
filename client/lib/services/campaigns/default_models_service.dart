@@ -1,3 +1,4 @@
+import '../campaign_setting_keys.dart';
 import '../local_database_api.dart';
 import '../model_router.dart';
 import '../openrouter_model_catalog.dart';
@@ -61,7 +62,7 @@ class DefaultModelsService {
   /// The settings key that holds the default models' fingerprint when the
   /// player chose "Don't ask for this campaign" for [campaignId].
   static String dismissedKey(String campaignId) =>
-      'model_defaults_dismissed:$campaignId';
+      CampaignSettingKeys.defaultsDismissed.of(campaignId);
 
   /// The differences between [campaignId]'s model choices and the default
   /// models, or null for no notice: no defaults are saved or they cannot be
