@@ -364,14 +364,17 @@ class ModelRouter implements TaskModels {
           task);
 
   @override
-  Future<TaskModel> forDefaults(ModelTask task) async {
+  Future<TaskModel> forDefaults(ModelTask task) async =>
+      resolve(await _readDefaults(), task);
+
+  Future<CampaignModelSettings> _readDefaults() async {
     CampaignModelSettings? settings;
     try {
       settings = await _defaultSettings();
     } catch (_) {
       // Unreadable defaults: a new campaign would use the engine's too.
     }
-    return resolve(settings ?? const CampaignModelSettings(), task);
+    return settings ?? const CampaignModelSettings();
   }
 
   /// The client and model [task] uses with [settings].
@@ -395,7 +398,7 @@ class ModelRouter implements TaskModels {
   /// For generation outside the turn engine, include the selected story model.
   Future<TaskModel> storyGenerator(String? campaignId) async {
     final settings = campaignId == null
-        ? await _defaultSettings()
+        ? await _readDefaults()
         : await _campaignSettings(campaignId);
     return _resolveChoice(
         (settings ?? const CampaignModelSettings()).turns, true);

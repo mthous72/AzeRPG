@@ -72,6 +72,7 @@ ModelRouter testRouter(
   http.Client? httpClient,
   Map<String, CampaignModelSettings> campaigns = const {},
   CampaignModelSettings? defaults,
+  Future<CampaignModelSettings?> Function()? readDefaults,
   List<CustomProvider> Function()? customProviders,
   OpenRouterModelList? openRouterModels,
 }) {
@@ -89,7 +90,7 @@ ModelRouter testRouter(
     openRouter: services.clientFor(InferenceProvider.openRouter),
     clientForCatalog: services.clientForCatalog,
     campaignSettings: (id) async => campaigns[id],
-    defaultSettings: () async => defaults,
+    defaultSettings: readDefaults ?? (() async => defaults),
     customProviders: () async => customProviders?.call() ?? const [],
     clientForCustom: services.clientForCustom,
     clientForPaid: services.clientForPaid,

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:azerpg_client/services/app_services.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_fill_generator.dart';
 import 'package:azerpg_client/services/inference_client.dart';
@@ -8,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 import 'support/model_router.dart';
 
 void main() {
@@ -115,6 +118,62 @@ void main() {
         'Islands');
     expect(requests.length, 1);
   });
+  test('mixed replies preserve valid suggestions in one call', () async {
+    reply = jsonEncode({
+      ...answer,
+      'relationship_start': 'friendly',
+      'story_tone': ' ',
+      'play_style': 42
+    });
+    final result = await generator().fillEmpty(cards: cards, fields: const {});
+    expect(result, {
+      CampaignField.title: answer['title'],
+      CampaignField.premise: answer['premise'],
+      CampaignField.campaignType: 'relationship',
+      CampaignField.worldRules: answer['world_rules'],
+    });
+    expect(requests.length, 1);
+  });
+
+  test('adventure omits relationship start and bounds prompt context',
+      () async {
+    final fields = {
+      CampaignField.campaignType: 'adventure',
+      CampaignField.premise: 'a' * 5000
+    };
+    final result = await generator().fillEmpty(cards: cards, fields: fields);
+    expect(result.containsKey(CampaignField.relationshipStart), isFalse);
+    final request = jsonDecode(requests.single.body);
+    final context = jsonDecode(request['messages'].last['content']);
+    expect(context['fields_to_write'],
+        ['title', 'story_tone', 'world_rules', 'play_style']);
+    expect(context['fields']['premise'], 'a' * 4000);
+    expect(fields[CampaignField.premise], hasLength(5000));
+  });
+
+  test('generated adventure discards relationship start', () async {
+    reply = jsonEncode({...answer, 'campaign_type': 'adventure'});
+    final result = await generator().fillEmpty(cards: cards, fields: const {});
+    expect(result[CampaignField.campaignType], 'adventure');
+    expect(result.containsKey(CampaignField.relationshipStart), isFalse);
+  });
+
+  test('unreadable defaults fall back to the engine story choice', () async {
+    final router = testRouter(keys,
+        readDefaults: () async => throw StateError('unreadable'));
+    final task = await router.storyGenerator(null);
+    final fallback = await router.forDefaults(ModelTask.turns);
+    expect(task.client, same(fallback.client));
+    expect(task.modelOrDefault, fallback.defaultModel);
+  });
+
+  test('offline services expose no campaign generator', () {
+    final services = AppServices(
+        mode: ProviderMode.offline, database: MemoryDatabase(), keyStore: keys);
+    addTearDown(services.close);
+    expect(services.campaignFillGenerator(), isNull);
+  });
+
   for (final bad in [
     'invalid json',
     '[]',
