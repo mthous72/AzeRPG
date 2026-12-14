@@ -36,6 +36,9 @@ class LocalCardParser {
 
   /// Keys mapped onto the character. Every other key of a JSON card is kept
   /// in `extensions` as it is.
+  /// The top-level keys a card is read from; any other becomes an extension.
+  static Set<String> get knownKeys => _knownKeys;
+
   static const _knownKeys = {
     ..._nameKeys,
     ..._roleKeys,

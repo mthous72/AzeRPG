@@ -1,0 +1,222 @@
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../services/characters/character_card_png.dart';
+import '../services/characters/character_library_service.dart';
+import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
+import 'widgets/confirm_dialog.dart';
+import 'widgets/messages.dart';
+import 'widgets/save_file.dart';
+
+/// The characters saved on this device (#561): search them, delete one no
+/// campaign uses, and export one as a JSON or PNG card.
+class CharacterLibraryPage extends StatefulWidget {
+  const CharacterLibraryPage({required this.library, this.saveFile, super.key});
+
+  final CharacterLibraryService library;
+
+  /// Saves an exported card; null uses the platform's save dialog. Tests
+  /// pass their own.
+  final SaveBundle? saveFile;
+
+  @override
+  State<CharacterLibraryPage> createState() => _CharacterLibraryPageState();
+}
+
+enum _ExportFormat { json, png }
+
+class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
+  final _search = TextEditingController();
+  List<LibraryCharacter>? _characters;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final characters = await widget.library.list();
+      if (!mounted) return;
+      setState(() {
+        _characters = characters;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _characters = null;
+        _error = describeFailure('The characters could not be loaded', error);
+      });
+    }
+  }
+
+  Future<void> _delete(LibraryCharacter character) async {
+    final delete = await confirm(
+      context,
+      title: 'Delete ${character.name}?',
+      message: 'This removes the character from this device. A full backup '
+          'made earlier still has it.',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Keep',
+    );
+    if (!delete || !mounted) return;
+    try {
+      await widget.library.delete(character.id);
+    } on CharacterInUse catch (error) {
+      if (mounted) context.showMessage(error.message);
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(describeFailure('Could not delete', error));
+      }
+    }
+    if (mounted) await _load();
+  }
+
+  Future<void> _export(LibraryCharacter character, _ExportFormat format) async {
+    try {
+      final card = CharacterLibraryService.cardJson(character.character.json);
+      final (extension, Uint8List bytes) = switch (format) {
+        _ExportFormat.json => (
+            '.json',
+            CharacterLibraryService.cardJsonBytes(character.character.json)
+          ),
+        _ExportFormat.png => ('.png', cardPng(card)),
+      };
+      final saved = await saveFile(
+          fileNameFor(character.name,
+              extension: extension, fallback: 'character'),
+          bytes,
+          dialogTitle: 'Export character',
+          save: widget.saveFile);
+      if (saved && mounted) context.showMessage('Exported ${character.name}.');
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(describeFailure('Could not export', error));
+      }
+    }
+  }
+
+  static String _roleLabel(LibraryCharacter character) =>
+      switch (character.character.role) {
+        'user' => 'Player character',
+        'npc' => 'NPC',
+        _ => 'Character',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final characters = _characters;
+    final query = _search.text.trim().toLowerCase();
+    final shown = characters == null
+        ? const <LibraryCharacter>[]
+        : [
+            for (final character in characters)
+              if (query.isEmpty || character.name.toLowerCase().contains(query))
+                character,
+          ];
+    return OpenBook.pages(
+      title: 'Characters',
+      actions: [
+        IconButton(
+            onPressed: _load,
+            tooltip: 'Reload characters',
+            icon: const Icon(Icons.refresh)),
+      ],
+      left: [
+        const Text('The characters saved on this device. Delete one no '
+            'campaign uses, or export one as a card to import again.'),
+        const SizedBox(height: StorybookSpacing.medium),
+        TextField(
+          key: const Key('library-search'),
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Search characters',
+            prefixIcon: Icon(Icons.search),
+          ),
+        ),
+        const SizedBox(height: StorybookSpacing.page),
+      ],
+      right: characters == null
+          ? [
+              if (_error == null)
+                const Center(child: CircularProgressIndicator())
+              else ...[
+                ErrorText(_error!, key: const Key('library-error')),
+                const SizedBox(height: StorybookSpacing.medium),
+                FilledButton(onPressed: _load, child: const Text('Try again')),
+              ],
+            ]
+          : [
+              if (characters.isEmpty)
+                const Text('No saved characters yet.',
+                    key: Key('library-empty'))
+              else if (shown.isEmpty)
+                const Text('No characters match the search.',
+                    key: Key('library-no-match')),
+              for (final character in shown) _tile(character),
+            ],
+    );
+  }
+
+  Widget _tile(LibraryCharacter character) {
+    final description =
+        character.character.json['description']?.toString().trim() ?? '';
+    final lines = [
+      _roleLabel(character),
+      if (description.isNotEmpty) description.split('\n').first,
+    ].join(' · ');
+    return ListTile(
+      key: Key('library-${character.id}'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(character.name),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(lines, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (character.inUse)
+            Text('In use: ${character.usedBy.join(', ')}',
+                key: Key('library-in-use-${character.id}')),
+        ],
+      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        PopupMenuButton<_ExportFormat>(
+          key: Key('library-export-${character.id}'),
+          tooltip: 'Export ${character.name}',
+          icon: const Icon(Icons.file_download_outlined),
+          onSelected: (format) => _export(character, format),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+                key: Key('library-export-json-${character.id}'),
+                value: _ExportFormat.json,
+                child: const Text('Export as JSON')),
+            PopupMenuItem(
+                key: Key('library-export-png-${character.id}'),
+                value: _ExportFormat.png,
+                child: const Text('Export as PNG card')),
+          ],
+        ),
+        IconButton(
+          key: Key('library-delete-${character.id}'),
+          tooltip: character.inUse
+              ? characterInUseMessage(character.usedBy)
+              : 'Delete ${character.name}',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: character.inUse ? null : () => _delete(character),
+        ),
+      ]),
+    );
+  }
+}

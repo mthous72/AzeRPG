@@ -28,6 +28,7 @@ const _mainActions = [
 
 const _tools = [
   'Providers',
+  'Characters',
   'Crash reports',
   'Turn events',
   'Credits and licenses',
@@ -37,6 +38,7 @@ const _simpleActions = ['New campaign', 'Continue'];
 
 const _simpleTools = [
   'Providers',
+  'Characters',
   'Credits and licenses',
   'Theme',
   'Advanced features',

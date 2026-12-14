@@ -217,6 +217,13 @@ void main() {
       expect(fileNameFor('!!', extension: '.md'), 'campaign.md');
     });
 
+    test('the fallback names a file with no usable title (#561)', () {
+      expect(fileNameFor('!!', extension: '.json', fallback: 'character'),
+          'character.json');
+      expect(fileNameFor('Mara', extension: '.png', fallback: 'character'),
+          'mara.png');
+    });
+
     test('a campaign export keeps its name', () {
       expect(fileNameFor('Marsh Lights'),
           'marsh-lights${CampaignBundle.fileExtension}');

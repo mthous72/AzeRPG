@@ -12,6 +12,7 @@ import 'campaign_character_editing.dart';
 import 'character_setup_page.dart';
 import 'widgets/messages.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/picker_dialog.dart';
 
 /// A campaign's other NPCs, besides its primary NPC.
 ///
@@ -101,21 +102,31 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
   Future<void> _add(CampaignCast view) async {
     final choice = await showDialog<Object>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Add an NPC'),
-        children: [
-          for (final candidate in view.candidates)
-            SimpleDialogOption(
-              key: Key('cast-candidate-${candidate.json['id']}'),
-              onPressed: () => Navigator.of(context).pop(candidate),
-              child: Text('${candidate.json['name']}'),
-            ),
-          SimpleDialogOption(
-            key: const Key('cast-new'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Create a new NPC'),
-          ),
-        ],
+      builder: (context) => SearchablePickerDialog<SavedCharacter>(
+        title: 'Add an NPC',
+        searchKey: const Key('cast-search'),
+        searchLabel: 'Search saved NPCs',
+        noMatchesText: 'No saved NPCs match the search.',
+        note: const Text('Saved NPCs not already in this campaign.'),
+        search: (query) {
+          final needle = query.trim().toLowerCase();
+          return [
+            for (final candidate in view.candidates)
+              if (needle.isEmpty ||
+                  candidate.name.toLowerCase().contains(needle))
+                candidate,
+          ];
+        },
+        leadingRow: (context) => ListTile(
+          key: const Key('cast-new'),
+          title: const Text('Create a new NPC'),
+          onTap: () => Navigator.of(context).pop(true),
+        ),
+        tileBuilder: (context, candidate) => ListTile(
+          key: Key('cast-candidate-${candidate.json['id']}'),
+          title: Text(candidate.name),
+          onTap: () => Navigator.of(context).pop(candidate),
+        ),
       ),
     );
     if (!mounted || choice == null) return;
