@@ -218,13 +218,13 @@ void main() {
     expect(provider.openings.where((opening) => opening), hasLength(1));
   });
 
-  testWidgets('with only the cached history, no opening is played',
+  testWidgets('when the campaign cannot be loaded, no opening is played',
       (tester) async {
     final provider = _OpeningProvider(offline: true);
     await open(tester, provider);
 
     expect(provider.turnIds, isEmpty);
-    expect(find.textContaining('Showing saved history'), findsOneWidget);
+    expect(find.text('offline.'), findsOneWidget);
   });
 
   testWidgets('an opening interrupted by a restart can be retried',

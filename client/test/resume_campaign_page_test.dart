@@ -32,7 +32,6 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
-import 'support/recap.dart';
 
 class OfflineCampaignApi extends FakeCampaignStore {
   OfflineCampaignApi();
@@ -44,44 +43,29 @@ class OfflineCampaignApi extends FakeCampaignStore {
 }
 
 void main() {
-  testWidgets('opens a cached campaign and history while offline',
-      (tester) async {
-    final storage = MemoryStorage();
-    storage.values['campaign_list'] =
-        '[{"id":"campaign","title":"Saved campaign"}]';
-    storage.values['campaign_history_campaign'] =
-        '{"messages":[{"text":"Saved narration","player":false}],"recap":"Recap: Earlier"}';
+  testWidgets('offline, the list is empty and says so', (tester) async {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),
       streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(storage),
+      cache: SecureStorageCacheStore(MemoryStorage()),
     )));
     await tester.pumpAndSettle();
     expect(
         find.text(
             'Could not load campaigns from this device — showing the last saved list'),
         findsOneWidget);
-    await tester.tap(find.text('Saved campaign'));
-    await tester.pumpAndSettle();
-    expect(find.text('Saved narration'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
-    // The recap is not inline: it is in the fly-out (#419).
-    expect(find.byKey(const Key('recap')), findsNothing);
-    await openRecap(tester);
-    expect(find.text('Recap: Earlier'), findsOneWidget);
+    expect(find.text('Saved campaign'), findsNothing);
   });
 
   testWidgets('passes Advanced features on to the play screen (#430)',
       (tester) async {
-    final storage = MemoryStorage();
-    storage.values['campaign_list'] =
-        '[{"id":"campaign","title":"Saved campaign"}]';
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
-      campaignStore: OfflineCampaignApi(),
+      campaignStore: _ListedCampaigns(
+          const [CampaignSummary(id: 'campaign', title: 'Saved campaign')]),
       streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(storage),
+      cache: SecureStorageCacheStore(MemoryStorage()),
       advancedFeatures: false,
     )));
     await tester.pumpAndSettle();
@@ -98,15 +82,12 @@ void main() {
 
   testWidgets('a local-mode load failure is not called offline',
       (tester) async {
-    final storage = MemoryStorage();
-    storage.values['campaign_list'] =
-        '[{"id":"campaign","title":"Saved campaign"}]';
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),
       streamClient:
           RecoveryProvider(offline: true, mode: ProviderMode.offline).client,
-      cache: SecureStorageCacheStore(storage),
+      cache: SecureStorageCacheStore(MemoryStorage()),
     )));
     await tester.pumpAndSettle();
     expect(find.textContaining('Offline'), findsNothing);
@@ -114,19 +95,16 @@ void main() {
         find.text('Could not load campaigns from this device — showing '
             'the last saved list'),
         findsOneWidget);
-    expect(find.text('Saved campaign'), findsOneWidget);
   });
 
   testWidgets('opens snapshot restore for the selected campaign',
       (tester) async {
-    final storage = MemoryStorage();
-    storage.values['campaign_list'] =
-        '[{"id":"campaign-7","title":"Saved campaign"}]';
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
-      campaignStore: OfflineCampaignApi(),
+      campaignStore: _ListedCampaigns(
+          const [CampaignSummary(id: 'campaign-7', title: 'Saved campaign')]),
       streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(storage),
+      cache: SecureStorageCacheStore(MemoryStorage()),
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Restore snapshot'));
@@ -175,14 +153,12 @@ void main() {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final storage = MemoryStorage();
-      storage.values['campaign_list'] =
-          '[{"id":"$campaignId","title":"Resumed campaign"}]';
       await tester.pumpWidget(MaterialApp(
           home: ResumeCampaignPage(
-        campaignStore: OfflineCampaignApi(),
+        campaignStore: _ListedCampaigns(
+            const [CampaignSummary(id: campaignId, title: 'Resumed campaign')]),
         streamClient: FakeTurnProvider().client,
-        cache: SecureStorageCacheStore(storage),
+        cache: SecureStorageCacheStore(MemoryStorage()),
         modelSettings: campaigns,
         characters: characters,
         directorMode: directorMode,
@@ -253,21 +229,17 @@ void main() {
     testWidgets('a wide window shows the intro left, the campaigns right',
         (tester) async {
       useSize(tester, const Size(1280, 800));
-      final storage = MemoryStorage();
-      storage.values['campaign_list'] =
-          '[{"id":"campaign","title":"Saved campaign"}]';
       await tester.pumpWidget(MaterialApp(
           home: ResumeCampaignPage(
-        campaignStore: OfflineCampaignApi(),
+        campaignStore: _ListedCampaigns(
+            const [CampaignSummary(id: 'campaign', title: 'Saved campaign')]),
         streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(storage),
+        cache: SecureStorageCacheStore(MemoryStorage()),
         porter: CampaignPorter(MemoryDatabase()),
       )));
       await tester.pumpAndSettle();
 
       expect(on(page0, find.text(_intro)), findsOneWidget);
-      expect(on(page0, find.textContaining('showing the last saved list')),
-          findsOneWidget);
       expect(on(page1, find.text('Saved campaign')), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
       expect(find.text('Resume campaign'), findsOneWidget);
@@ -658,20 +630,6 @@ void main() {
       await tester.tap(find.text('Ash Road'));
       await tester.pumpAndSettle();
       expect(find.byType(ConversationPage), findsOneWidget);
-    });
-
-    testWidgets('the cached list forgets the campaign', (tester) async {
-      await seed(tester);
-      final storage = MemoryStorage();
-      await open(tester, cache: SecureStorageCacheStore(storage));
-      expect(storage.values['campaign_list'], contains('"c1"'));
-
-      await tapDelete(tester);
-      await tester.tap(find.byKey(const Key('delete-confirm')));
-      await tester.pumpAndSettle();
-
-      expect(storage.values['campaign_list'], isNot(contains('"c1"')));
-      expect(storage.values['campaign_list'], contains('"c2"'));
     });
   });
 

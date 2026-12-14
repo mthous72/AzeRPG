@@ -40,19 +40,6 @@ class ConversationMessage {
 /// action, so it can be retried with the same ID after a restart.
 typedef PendingTurn = ({String? turnId, String? input});
 
-/// What is shown when the campaign server cannot be reached.
-class ConversationHistory {
-  const ConversationHistory({
-    required this.messages,
-    required this.recap,
-    this.pending = (turnId: null, input: null),
-  });
-
-  final List<ConversationMessage> messages;
-  final String recap;
-  final PendingTurn pending;
-}
-
 /// One campaign's conversation history and pending turn, kept in the
 /// [LocalCacheStore] so play can recover offline and after a restart.
 class ConversationCache {
@@ -61,15 +48,10 @@ class ConversationCache {
   final LocalCacheStore _store;
   final String campaignId;
 
-  /// The settings key that holds [campaignId]'s conversation history.
-  static String historyKey(String campaignId) =>
-      CampaignSettingKeys.history.of(campaignId);
-
   /// The settings key that holds [campaignId]'s pending turn.
   static String pendingKey(String campaignId) =>
       CampaignSettingKeys.pending.of(campaignId);
 
-  String get _historyKey => historyKey(campaignId);
   String get _pendingKey => pendingKey(campaignId);
 
   /// The pending turn, or null when there is none or it cannot be read.
@@ -90,36 +72,6 @@ class ConversationCache {
   /// Saves [pending]; false when it could not be saved.
   Future<bool> savePending(PendingTurn pending) =>
       _write(_pendingKey, {'turnId': pending.turnId, 'input': pending.input});
-
-  /// The cached history, or null when there is none or it cannot be read.
-  Future<ConversationHistory?> readHistory() async {
-    try {
-      final raw = await _store.read(_historyKey);
-      if (raw == null) return null;
-      final cached = jsonDecode(raw) as Map<String, dynamic>;
-      return ConversationHistory(
-        messages: [
-          for (final item in cached['messages'] as List<dynamic>)
-            ConversationMessage.fromJson(item as Map<String, dynamic>),
-        ],
-        recap: cached['recap'] as String? ?? '',
-        pending: (
-          turnId: cached['pendingTurnId'] as String?,
-          input: cached['pendingInput'] as String?,
-        ),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Saves [history]; false when it could not be saved.
-  Future<bool> saveHistory(ConversationHistory history) => _write(_historyKey, {
-        'messages': [for (final m in history.messages) m.toJson()],
-        'recap': history.recap,
-        'pendingInput': history.pending.input,
-        'pendingTurnId': history.pending.turnId,
-      });
 
   Future<bool> _write(String key, Map<String, Object?> value) async {
     try {

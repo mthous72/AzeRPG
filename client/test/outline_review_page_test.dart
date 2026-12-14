@@ -40,11 +40,15 @@ const parameters = <String, dynamic>{
   'beats_per_scene': 2,
 };
 
-/// A campaign store whose list cannot be loaded, so the saved list shows.
-class _UnreachableStore extends FakeCampaignStore {
+/// A campaign store that lists one campaign.
+class _ListedStore extends FakeCampaignStore {
+  _ListedStore(this.id);
+
+  final String id;
+
   @override
   Future<List<CampaignSummary>> listCampaigns() async =>
-      throw const CampaignApiException('offline');
+      [CampaignSummary(id: id, title: 'Ash Coast')];
 }
 
 /// An outline service whose loads can be held back or made to fail.
@@ -1024,14 +1028,11 @@ void main() {
   group('from the campaign list', () {
     Future<void> openList(WidgetTester tester,
         {OutlineService? outlines}) async {
-      final storage = MemoryStorage();
-      storage.values['campaign_list'] =
-          '[{"id":"$campaignId","title":"Ash Coast"}]';
       await tester.pumpWidget(MaterialApp(
           home: ResumeCampaignPage(
-        campaignStore: _UnreachableStore(),
+        campaignStore: _ListedStore(campaignId),
         streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(storage),
+        cache: SecureStorageCacheStore(MemoryStorage()),
         outlines: outlines,
       )));
       await tester.pumpAndSettle();

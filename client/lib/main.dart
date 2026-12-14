@@ -17,7 +17,6 @@ import 'services/app_build.dart';
 import 'services/app_services.dart';
 import 'services/bundled_licenses.dart';
 import 'services/crash/crash_reports.dart';
-import 'services/local_cache.dart';
 import 'services/local_database.dart';
 import 'services/model_router.dart';
 import 'services/provider_catalog.dart';
@@ -337,7 +336,6 @@ class _CampaignsPageState extends State<CampaignsPage> {
           // for its context (#531). Offline asks no model.
           storyModel: services.directModels == null ? null : _defaultStoryModel,
           onCreated: (campaign) {
-            unawaited(CampaignListCache(services.cache).remember(campaign));
             // One page turn from creation to play, not a close and an open.
             _openConversation(context, campaign.id,
                 title: campaign.title, replace: true);

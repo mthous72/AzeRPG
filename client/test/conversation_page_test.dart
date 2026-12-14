@@ -301,25 +301,18 @@ void main() {
     expect(find.text('Recovered'), findsOneWidget);
   });
 
-  testWidgets('loads cached history read-only while offline', (tester) async {
-    final storage = MemoryStorage();
-    storage.values['campaign_history_campaign'] =
-        '{"messages":[{"text":"Saved turn","player":false}],"recap":"Recap: Saved recap"}';
+  testWidgets('shows no messages, read-only, when loading fails offline',
+      (tester) async {
     final provider = RecoveryProvider(offline: true);
     await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
       campaignId: 'campaign',
       streamClient: provider.client,
-      cache: SecureStorageCacheStore(storage),
+      cache: SecureStorageCacheStore(MemoryStorage()),
     )));
     await tester.pumpAndSettle();
-    expect(find.text('Saved turn'), findsOneWidget);
-    // The recap is not inline: it is in the fly-out (#419).
-    expect(find.byKey(const Key('recap')), findsNothing);
-    await openRecap(tester);
-    expect(find.text('Recap: Saved recap'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('close-recap')));
-    await tester.pumpAndSettle();
+    expect(find.text('offline.'), findsOneWidget);
+    expect(find.textContaining('Showing saved history'), findsNothing);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
     provider.offline = false;
     await tester.tap(find.text('Retry'));
@@ -611,9 +604,6 @@ void main() {
       final pending = jsonDecode(storage.values['campaign_pending_campaign']!)
           as Map<String, dynamic>;
       expect(pending['turnId'], isNull);
-      final history = jsonDecode(storage.values['campaign_history_campaign']!)
-          as Map<String, dynamic>;
-      expect(history['pendingTurnId'], isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -676,22 +666,13 @@ void main() {
     });
 
     testWidgets('offline, it only hides the message', (tester) async {
-      final storage = MemoryStorage();
-      storage.values['campaign_history_campaign'] = jsonEncode({
-        'messages': [
-          {'text': 'Saved turn', 'player': false}
-        ],
-        'recap': '',
-        'pendingTurnId': 'pending-turn',
-        'pendingInput': 'look',
-      });
       final provider = RecoveryProvider(offline: true);
-      await openPage(tester, provider, storage: storage);
-      expect(find.textContaining('Showing saved history'), findsOneWidget);
+      await openPage(tester, provider);
+      expect(find.text('offline.'), findsOneWidget);
       expect(field(tester).enabled, false);
 
       await dismiss(tester);
-      expect(find.textContaining('Showing saved history'), findsNothing);
+      expect(find.text('offline.'), findsNothing);
       expect(field(tester).enabled, false);
       expect(field(tester).controller!.text, isEmpty);
       expect(provider.turnIds, isEmpty);

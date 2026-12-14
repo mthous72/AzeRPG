@@ -8,9 +8,9 @@ import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/widgets/backup_restore.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/default_models_service.dart';
+import 'package:azerpg_client/services/campaign_setting_keys.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/custom_providers.dart';
-import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
@@ -132,9 +132,9 @@ void main() {
       final phone = await _phone();
       const secret = 'sk-or-v1-never-in-a-file';
       final perDevice = {
-        ConversationCache.historyKey('c1'): {'messages': secret},
+        CampaignSettingKeys.history.of('c1'): {'messages': secret},
         ConversationCache.pendingKey('c1'): {'turnId': 't', 'input': secret},
-        CampaignListCache.key: {'campaigns': secret},
+        'campaign_list': {'campaigns': secret},
         AdvancedFeaturesStore.key: true,
         DirectorModeStore.key('c1'): true,
         DefaultModelsService.dismissedKey('c1'): secret,
