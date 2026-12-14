@@ -38,7 +38,7 @@ export 'character_setup_page.dart';
 /// Creates a campaign and opens it.
 ///
 /// With [advancedFeatures] on, the player sets the title, premise, type,
-/// play style, content limits, both characters and the opening greeting.
+/// play style, content limits, either character and the opening greeting.
 /// Off, a campaign is made from cards (#432): the player imports their
 /// character and any number of NPCs, up to `maxCampaignNpcs`, and plays.
 /// The first NPC is the main NPC and the others join the cast; with none,
@@ -318,12 +318,18 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _error = null;
     });
     final greeting = _chosenGreeting;
+    final user = _characters[CharacterRole.user];
+    final npc = _characters[CharacterRole.npc];
+    // The campaign schema has one required character slot. A lone NPC card
+    // is promoted to that sole story character; no primary NPC is stored, so
+    // the narrator supplies everyone else (#717).
+    final sole = user ?? npc;
     try {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
         premise: _premise.text.trim(),
-        userCharacterId: _characters[CharacterRole.user]!.id,
-        primaryNpcId: _characters[CharacterRole.npc]!.id,
+        userCharacterId: sole!.id,
+        primaryNpcId: user == null ? null : npc?.id,
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
         campaignType: _campaignType,
@@ -759,7 +765,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           if (_cardsNote() case final note?) note,
           if (_error case final error?) ErrorText(error),
           FilledButton(
-              onPressed: _saving || _characters.length != 2 ? null : _create,
+              onPressed: _saving || _characters.isEmpty ? null : _create,
               child: Text(_saving ? 'Creating…' : 'Create and play')),
         ],
       );

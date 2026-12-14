@@ -20,7 +20,7 @@ import '../json_coerce.dart';
 import '../local_database.dart';
 import '../places/card_places_copier.dart';
 import '../settings/default_prompt_settings_store.dart';
-import 'campaign_cards.dart' show campaignCardCopy;
+import 'campaign_cards.dart' show campaignCardCopy, characterCopiesKey;
 import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept in the local database, for the
@@ -225,7 +225,19 @@ class LocalCampaignStore implements CampaignStore {
     }
     // The places (#356) and lore (#474) kept with the characters are
     // written with the campaign, so it never exists without them.
-    final user = await database.get('characters', userCharacterId);
+    final userCard = await database.get('characters', userCharacterId);
+    final Map<String, dynamic> campaignPayload =
+        primaryNpcId == null && userCard?['role'] == CharacterRole.npc.wire
+            ? {
+                ...payload,
+                characterCopiesKey: {
+                  userCharacterId: {
+                    ...userCard!,
+                    'role': CharacterRole.user.wire
+                  }
+                }
+              }
+            : payload;
     final places = await cardPlaces.rowsFor(
         id,
         [
@@ -233,14 +245,14 @@ class LocalCampaignStore implements CampaignStore {
           if (primaryNpcId != null) primaryNpcId,
           ...additionalNpcIds,
         ],
-        userName: jsonText(user?['name']),
+        userName: jsonText(userCard?['name']),
         newCampaign: true);
     await database.applyChanges(LocalChanges(rows: [
-      (table: 'campaigns', id: id, payload: payload),
+      (table: 'campaigns', id: id, payload: campaignPayload),
       if (seedRow != null) seedRow,
       ...places,
     ]));
-    return CampaignSummary.fromJson(payload);
+    return CampaignSummary.fromJson(campaignPayload);
   }
 
   @override

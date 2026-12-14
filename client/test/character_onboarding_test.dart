@@ -11,8 +11,7 @@ import 'package:azerpg_client/theme/storybook_theme.dart';
 
 import 'support/fakes.dart';
 
-/// Saves each character under an ID for its slot, and creates the campaign
-/// only from those two.
+/// Saves each character under an ID for its slot and records campaign input.
 class _CreationStore extends FakeCharacterStore {
   @override
   Future<SavedCharacter> saveCharacter({
@@ -40,14 +39,17 @@ class _CreationStore extends FakeCharacterStore {
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
   }) async {
-    expect(userCharacterId, 'player-id');
-    expect(primaryNpcId, 'npc-id');
+    createdUser = userCharacterId;
+    createdPrimary = primaryNpcId;
     return CampaignSummary(id: 'campaign-id', title: title);
   }
+
+  String? createdUser;
+  String? createdPrimary;
 }
 
 void main() {
-  testWidgets('requires both characters before creating a campaign',
+  testWidgets('creates a campaign with only the player character',
       (tester) async {
     final client = _CreationStore();
     CampaignSummary? created;
@@ -62,17 +64,39 @@ void main() {
         isNull);
     await tester.enterText(
         find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
-    for (final name in ['Ari', 'Mara']) {
-      await tester.tap(find.text('Set up').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
-      await tester.tap(find.text('Attach character'));
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(find.text('Set up').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Create and play'));
     await tester.tap(find.text('Create and play'));
     await tester.pumpAndSettle();
     expect(created?.id, 'campaign-id');
+    expect(client.createdUser, 'player-id');
+    expect(client.createdPrimary, isNull);
+  });
+
+  testWidgets('creates a campaign with only the NPC character',
+      (tester) async {
+    final client = _CreationStore();
+    CampaignSummary? created;
+    await tester.pumpWidget(MaterialApp(
+        home: CampaignCreationPage(
+            campaignStore: client, onCreated: (value) => created = value)));
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
+    await tester.tap(find.text('Set up').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create and play'));
+    await tester.tap(find.text('Create and play'));
+    await tester.pumpAndSettle();
+    expect(created?.id, 'campaign-id');
+    expect(client.createdUser, 'npc-id');
+    expect(client.createdPrimary, isNull);
   });
   for (final scenario in ['invalid', 'mismatch', 'skip', 'repair']) {
     testWidgets('import review handles $scenario', (tester) async {
