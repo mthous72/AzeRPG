@@ -27,19 +27,19 @@ void main() {
         return reply.future;
       },
     ))));
-    await tester.tap(find.text('Expand'));
+    await tester.tap(find.byKey(const Key('campaign-expand-Premise')));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     reply.complete('Expanded');
     await tester.pumpAndSettle();
     expect(controller.text, 'Expanded');
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.byKey(const Key('campaign-undo-Premise')));
     await tester.pump();
     expect(controller.text, 'Original');
-    await tester.tap(find.text('Clear'));
+    await tester.tap(find.byKey(const Key('campaign-clear-Premise')));
     await tester.pump();
     expect(controller.text, '');
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.byKey(const Key('campaign-undo-Premise')));
     await tester.pump();
     expect(controller.text, 'Original');
     expect(calls, 1);
@@ -57,20 +57,20 @@ void main() {
       label: 'Title',
       expand: (_) => reply.future,
     ))));
-    await tester.tap(find.text('Expand'));
+    await tester.tap(find.byKey(const Key('campaign-expand-Title')));
     reply.completeError(Exception('failed'));
     await tester.pumpAndSettle();
     expect(
         find.text('Could not expand this field. Try again.'), findsOneWidget);
     expect(controller.text, 'Kept');
     reply = Completer<String>();
-    await tester.tap(find.text('Expand'));
+    await tester.tap(find.byKey(const Key('campaign-expand-Title')));
     await tester.pump();
-    await tester.tap(find.text('Clear'));
+    await tester.tap(find.byKey(const Key('campaign-clear-Title')));
     reply.complete('Too late');
     await tester.pumpAndSettle();
     expect(controller.text, '');
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.byKey(const Key('campaign-undo-Title')));
     await tester.pump();
     expect(controller.text, 'Kept');
   });
