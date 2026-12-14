@@ -21,6 +21,7 @@ import 'engine/srd_support.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 const _id = 'c';
 
@@ -446,9 +447,8 @@ void main() {
       await tester.pumpAndSettle();
       // The play screen's reload after the turn saves the history through
       // the cache, which needs real time to finish.
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)));
-      await tester.pumpAndSettle();
+      await waitForFinder(tester, find.text('Hit points: 3/10'));
+      await settle(tester);
 
       expect(find.text('Hit points: 3/10'), findsOneWidget);
       expect(view, findsOneWidget);
@@ -465,8 +465,7 @@ void main() {
     Future<void> endTurn(WidgetTester tester, HangingProvider provider) async {
       provider.end.complete();
       await _pumpFrames(tester);
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await waitFor(tester, pageIdle, reason: 'the page to be idle');
       await _pumpFrames(tester);
     }
 

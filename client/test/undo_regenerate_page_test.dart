@@ -24,6 +24,7 @@ import 'engine/srd_support.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 /// Saves each turn it plays, with a reply that names the attempt, so a
 /// regenerated turn reads differently. [hold] keeps the next turn running
@@ -80,8 +81,7 @@ Future<void> _settle(WidgetTester tester) async {
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await waitFor(tester, pageIdle, reason: 'the page to be idle');
   }
   await tester.pumpAndSettle();
 }

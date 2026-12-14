@@ -14,6 +14,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/settle.dart';
 
 CharacterCard card({List<Map<String, dynamic>> diagnostics = const []}) =>
     CharacterCard.fromJson({
@@ -381,8 +382,9 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const Key('suggest-fixes')));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
       });
+      await waitForFinder(
+          tester, find.textContaining('Could not suggest fixes'));
       await tester.pumpAndSettle();
 
       expect(

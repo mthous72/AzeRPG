@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/app_storage.dart';
 import 'support/campaign_rows.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 const _id = 'c';
 const _npc = 'npc-$_id';
@@ -102,10 +103,7 @@ Future<ConversationController> _open(LocalDatabaseApi database,
 
 /// Waits until [controller]'s turn and the reload after it are done.
 Future<void> _idle(ConversationController controller) async {
-  for (var i = 0; i < 500 && controller.busy; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  expect(controller.busy, isFalse, reason: 'the turn ended');
+  await waitUntil(() => !controller.busy, reason: 'the turn to end');
 }
 
 /// Turn IDs t1, t2, … in the order asked for.

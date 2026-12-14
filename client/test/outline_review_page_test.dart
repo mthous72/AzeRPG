@@ -29,6 +29,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/settle.dart';
 
 const campaignId = 'c';
 
@@ -694,8 +695,8 @@ void main() {
         await tester.enterText(
             find.byKey(const Key('outline-brief')), 'Reach the harbour.');
         await tester.tap(find.text('Generate outline'));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
       });
+      await waitForFinder(tester, find.textContaining('could not be used'));
       await tester.pumpAndSettle();
 
       expect(
@@ -707,8 +708,8 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.text('Generate outline'));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
       });
+      await waitForFinder(tester, find.text('The Harbour Gate'));
       await tester.pumpAndSettle();
 
       expect(
@@ -811,9 +812,9 @@ void main() {
         await tester.enterText(
             find.byKey(const Key('outline-brief')), 'Reach the harbour.');
         await tester.tap(find.text('Generate outline'));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
       });
-      await tester.pump();
+      await waitFor(tester, () => calls == 2, reason: 'act 2 to be requested');
+      await waitForFinder(tester, find.text('Writing act 2 of 2…'));
 
       expect(calls, 2);
       expect(find.text('Writing act 2 of 2…'), findsOneWidget);
@@ -821,8 +822,9 @@ void main() {
 
       await tester.runAsync(() async {
         gate.complete();
-        await Future<void>.delayed(const Duration(milliseconds: 200));
       });
+      await waitForFinder(
+          tester, find.text('Outline version 1 is ready to review.'));
       await tester.pumpAndSettle();
 
       expect(

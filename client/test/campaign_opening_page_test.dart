@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/settle.dart';
 
 const _opening = 'Edrin waves you over.';
 const _welcome = Key('opening-welcome');
@@ -68,14 +69,6 @@ void main() {
     storage = MemoryStorage();
     keyStore = InMemorySecureKeyStore();
   });
-
-  /// Lets the turn and the reload after it finish.
-  Future<void> settle(WidgetTester tester) async {
-    await tester.pumpAndSettle();
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pumpAndSettle();
-  }
 
   /// Opens the play screen. '/providers' stands in for the Providers page:
   /// it saves [keyOnProviders], if given, and closes.
@@ -221,7 +214,11 @@ void main() {
   testWidgets('when the campaign cannot be loaded, no opening is played',
       (tester) async {
     final provider = _OpeningProvider(offline: true);
-    await open(tester, provider);
+    // Offline, Send stays disabled, so wait for the notice instead.
+    await open(tester, provider, wait: false);
+    await settle(tester,
+        until: () =>
+            find.textContaining('Showing saved history').evaluate().isNotEmpty);
 
     expect(provider.turnIds, isEmpty);
     expect(find.text('offline.'), findsOneWidget);

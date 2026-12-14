@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/advanced_features.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 const _storageError = 'Secure key storage is not available on this device';
 
@@ -64,25 +65,25 @@ void main() {
   /// Lets the Providers page's load finish: it waits on futures that
   /// complete outside the fake clock.
   Future<void> waitForPage(WidgetTester tester) async {
-    for (var turn = 0;
-        turn < 20 &&
-            find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
-        turn++) {
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)));
-      await tester.pump();
-    }
+    await waitFor(
+        tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+        reason: 'the Providers page to load');
     await settle(tester);
   }
 
   Future<void> tapNewCampaign(WidgetTester tester) async {
     await tester.tap(find.text('New campaign'));
-    // Checking the provider may read the catalog: let real time through.
-    for (var turn = 0; turn < 5; turn++) {
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)));
-      await tester.pump();
-    }
+    // Checking the provider may read the catalog in real time: wait for
+    // the key step or the creation page, whichever it opens.
+    await waitFor(
+        tester,
+        () =>
+            find
+                .byType(ProvidersPage, skipOffstage: false)
+                .evaluate()
+                .isNotEmpty ||
+            find.byType(CampaignCreationPage).evaluate().isNotEmpty,
+        reason: 'the Providers or creation page to open');
     await settle(tester);
     await waitForPage(tester);
   }

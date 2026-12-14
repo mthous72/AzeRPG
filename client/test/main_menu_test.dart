@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/advanced_features.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 const _mainActions = [
   'New campaign',
@@ -75,13 +76,9 @@ Future<void> _waitForProviders(WidgetTester tester) async {
   for (var frame = 0; frame < 10; frame++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
-  for (var turn = 0;
-      turn < 20 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
-      turn++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-    await tester.pump();
-  }
+  await waitFor(
+      tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      reason: 'the Providers page to load');
   await tester.pumpAndSettle();
 }
 

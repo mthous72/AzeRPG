@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/settle.dart';
 
 const _played = TurnRecord(
     id: 't1',
@@ -83,16 +84,8 @@ Future<({List<CapturedAccessibilityAnnouncement> said, List<String> live})>
   ];
   await provider.events.close();
   provider.events = StreamController<TurnEvent>();
-  await _settle(tester);
+  await settle(tester);
   return (said: said, live: live);
-}
-
-/// Lets the turn and the reload after it finish.
-Future<void> _settle(WidgetTester tester) async {
-  await tester.pumpAndSettle();
-  await tester.runAsync(
-      () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-  await tester.pumpAndSettle();
 }
 
 /// A widget test run as on Windows, where announcements are sent.
@@ -140,7 +133,7 @@ void main() {
         find.bySemanticsLabel('Welcome: Your story begins…'), findsOneWidget);
     expect(_liveRegion(tester), isEmpty);
     await provider.events.close();
-    await _settle(tester);
+    await settle(tester);
     semantics.dispose();
   });
 

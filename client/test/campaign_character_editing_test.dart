@@ -31,6 +31,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/message_text.dart';
+import 'support/settle.dart';
 
 const _id = 'c';
 const _user = 'user-c';
@@ -205,8 +206,9 @@ void main() {
       await tester.pumpAndSettle();
       // The reload after the turn saves the history through the cache,
       // which needs real time to finish.
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await waitFor(tester,
+          () => tester.widget<IconButton>(edit(_user)).onPressed != null,
+          reason: 'Edit to be enabled again');
       await tester.pumpAndSettle();
       expect(tester.widget<IconButton>(edit(_user)).onPressed, isNotNull);
     });
