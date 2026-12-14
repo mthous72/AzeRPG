@@ -9,6 +9,7 @@ import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
+import 'support/memory_database.dart';
 
 const _card = '{"name": "Mara", "description": "A cartographer.", '
     '"role": "user"}';
@@ -17,6 +18,24 @@ void main() {
   useIsolatedAppStorage(perTest: true);
 
   group('choosing a store', () {
+    test('promotes an NPC-only card in the campaign copy (#717)', () async {
+      final database = MemoryDatabase();
+      final client = LocalCampaignStore.fromDatabase(database);
+      final npc = await client.saveCharacter(
+          character: {'name': 'Mara', 'role': 'npc', 'description': 'A guide.'},
+          expectedRole: 'npc');
+
+      final campaign = await client.createCampaign(
+          title: 'Mara',
+          premise: '',
+          userCharacterId: npc.json['id'] as String);
+      final row = await database.get('campaigns', campaign.id);
+      final copies = row!['character_copies'] as Map;
+      final copy = copies[npc.json['id']] as Map;
+      expect(copy['role'], 'user');
+      expect(row.containsKey('primary_npc_id'), isFalse);
+    });
+
     test('a campaign repository alone keeps every call local', () async {
       final campaigns = MemoryCampaignRepository();
       final client = LocalCampaignStore(

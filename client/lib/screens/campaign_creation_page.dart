@@ -324,6 +324,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     // is promoted to that sole story character; no primary NPC is stored, so
     // the narrator supplies everyone else (#717).
     final sole = user ?? npc;
+    final hasBothCharacters = user != null && npc != null;
+    final campaignType = hasBothCharacters
+        ? _campaignType
+        : CampaignType.adventure;
     try {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
@@ -332,9 +336,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         primaryNpcId: user == null ? null : npc?.id,
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
-        campaignType: _campaignType,
-        openingGreeting: _npcGreeting(greeting),
-        openingUserGreeting: _userGreeting(greeting),
+        campaignType: campaignType,
+        openingGreeting: user == null ? null : _npcGreeting(greeting),
+        openingUserGreeting: user == null
+            ? _npcGreeting(greeting)
+            : _userGreeting(greeting),
         houseRules: _houseRules.text,
         engineRules: _playStyle == PlayStyle.rules && !_engineRules.isStandard
             ? _engineRules.toJson()
@@ -696,7 +702,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                         }
                       })),
             ),
-          if (widget.playStyles && _campaignType == CampaignType.relationship)
+          if (widget.playStyles &&
+              _campaignType == CampaignType.relationship &&
+              _characters.length == 2)
             Padding(
               padding: const EdgeInsets.only(top: StorybookSpacing.medium),
               child: RelationshipStartChoice(
@@ -751,6 +759,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             ),
         ],
         right: [
+          if (_characters[CharacterRole.user] == null &&
+              _characters[CharacterRole.npc] != null)
+            const Padding(
+              padding: EdgeInsets.only(bottom: StorybookSpacing.medium),
+              child: Text(
+                  'With only a main NPC, this card becomes your character; '
+                  'the narrator writes everyone else.'),
+            ),
           for (final role in CharacterRole.values)
             ListTile(
               title: Text(role.label),
