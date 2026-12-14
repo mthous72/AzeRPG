@@ -149,6 +149,7 @@ void main() {
         case TurnUsage():
         case TurnPromptSent():
         case TurnActivity():
+        case TurnRestart():
           break;
       }
     }

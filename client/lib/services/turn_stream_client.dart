@@ -23,6 +23,7 @@ export 'turns/turn_provider.dart'
         TurnNarration,
         TurnPromptSent,
         TurnRecord,
+        TurnRestart,
         TurnStateOutcome,
         StorySummaryUsage,
         TurnStreamException,
@@ -253,6 +254,11 @@ class TurnStreamClient {
             'backup': trace.backup,
             'backup_reason': trace.backupReason,
             'backup_provider': trace.backupProvider,
+          },
+          // A model refused the turn (#699).
+          if (trace.refusedProvider != null) ...{
+            'refused_provider': trace.refusedProvider,
+            'refused_model': trace.refusedModel,
           },
         },
         level: outcome == 'ok' ? 'info' : 'warning',

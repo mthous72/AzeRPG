@@ -65,6 +65,10 @@ class _Models implements TaskModels {
   Future<TaskModel> forDefaults(ModelTask task) async => _model;
 
   @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async =>
+      TurnBackup.none;
+
+  @override
   Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
 }
 

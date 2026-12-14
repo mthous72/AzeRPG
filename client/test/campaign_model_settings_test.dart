@@ -214,6 +214,43 @@ void main() {
     });
   });
 
+  group('fallback for refusals (#699)', () {
+    test('is stored under nsfw_fallback, only when set', () {
+      const none = CampaignModelSettings();
+      expect(none.toJson(), isNot(contains('nsfw_fallback')));
+      const set = CampaignModelSettings(
+          nsfwFallback: ModelChoice(provider: 'spicy', model: 'spicy-1'));
+      expect(set.toJson()['nsfw_fallback'],
+          {'provider': 'spicy', 'model': 'spicy-1'});
+      expect(CampaignModelSettings.fromJson(set.toJson()).nsfwFallback,
+          const ModelChoice(provider: 'spicy', model: 'spicy-1'));
+      expect(
+          CampaignModelSettings.fromJson({'nsfw_fallback': 'junk'})
+              .nsfwFallback,
+          isNull);
+    });
+
+    test('copyWith keeps it, replaces it, or clears it', () {
+      const set =
+          CampaignModelSettings(nsfwFallback: ModelChoice(provider: 'spicy'));
+      expect(set.copyWith(reasoning: true).nsfwFallback,
+          const ModelChoice(provider: 'spicy'));
+      expect(
+          set
+              .copyWith(nsfwFallback: const ModelChoice(provider: 'other'))
+              .nsfwFallback,
+          const ModelChoice(provider: 'other'));
+      expect(set.copyWith(nsfwFallback: null).nsfwFallback, isNull);
+    });
+
+    test('withModelsOf keeps this one\'s fallback', () {
+      final merged = const CampaignModelSettings(
+              nsfwFallback: ModelChoice(provider: 'spicy'))
+          .withModelsOf(const CampaignModelSettings(model: 'x'));
+      expect(merged.nsfwFallback, const ModelChoice(provider: 'spicy'));
+    });
+  });
+
   group('model choices (#510)', () {
     const settings = CampaignModelSettings(
       model: 'grok-4.3',

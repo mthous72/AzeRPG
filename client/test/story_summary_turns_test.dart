@@ -65,6 +65,10 @@ class _WithBackup implements TaskModels {
       TaskModel(client: primary, defaultModel: 'main/model');
 
   @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async =>
+      TurnBackup.none;
+
+  @override
   Future<TurnBackup> backupFor(String campaignId) async =>
       TurnBackup(BackupState.ready,
           providerId: 'backup',

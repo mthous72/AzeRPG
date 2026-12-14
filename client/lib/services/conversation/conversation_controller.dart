@@ -528,6 +528,9 @@ class ConversationController extends ChangeNotifier {
           partial += text;
         case TurnStateOutcome(:final summary):
           _stateOutcomes.add(summary);
+        case TurnRestart():
+          // A refused reply is discarded; the turn plays again (#699).
+          partial = '';
         case TurnUsage():
         case TurnPromptSent():
           break;

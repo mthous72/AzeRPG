@@ -70,6 +70,28 @@ void main() {
     await pumpEventQueue();
   }
 
+  test('a restart discards the narration shown so far (#699)', () async {
+    final events = StreamController<TurnEvent>();
+    final conversation = controller(_Scripted([() => events.stream]).client);
+    await conversation.reload();
+
+    conversation.send('look');
+    events.add(const TurnEvent.narration("I'm sorry, but I can't"));
+    await pumpEventQueue();
+    expect(conversation.partial, contains("I'm sorry"));
+
+    events.add(const TurnEvent.restart());
+    await pumpEventQueue();
+    expect(conversation.partial, isEmpty);
+
+    events.add(const TurnEvent.narration('Rain falls.'));
+    await pumpEventQueue();
+    expect(conversation.partial, 'Rain falls.');
+
+    await events.close();
+    await settle(conversation);
+  });
+
   test('holds the prompt a turn sent, and the next turn replaces it', () async {
     final first = _prompt('look');
     final second = _prompt('wait');

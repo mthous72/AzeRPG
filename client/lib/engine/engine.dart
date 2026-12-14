@@ -17,6 +17,7 @@ export 'src/campaign_facts.dart';
 export 'src/campaign_type.dart';
 export 'src/character_sheet.dart';
 export 'src/content_limits.dart';
+export 'src/refusal_check.dart';
 export 'src/check_advantage.dart';
 export 'src/check_decision.dart';
 export 'src/check_stats.dart';
