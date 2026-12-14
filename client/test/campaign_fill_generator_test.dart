@@ -69,8 +69,10 @@ void main() {
       'one card fills all seven fields with the chosen default provider and model',
       () async {
     final result = await generator().fillEmpty(cards: cards, fields: const {});
-    expect(result,
-        {for (final field in CampaignField.values) field: answer[field.key]});
+    expect(result, {
+      for (final field in CampaignField.newCampaignFields)
+        field: answer[field.key]
+    });
     expect(result.length, 7);
     final request = requests.single;
     expect(request.url.host, 'api.groq.com');
@@ -82,7 +84,9 @@ void main() {
   });
   test('only blank fields are returned even when the model proposes overwrites',
       () async {
-    final fields = {for (final field in CampaignField.values) field: 'kept'};
+    final fields = {
+      for (final field in CampaignField.newCampaignFields) field: 'kept'
+    };
     expect(await generator().fillEmpty(cards: cards, fields: fields), isEmpty);
     expect(requests, isEmpty);
     fields[CampaignField.premise] = '  ';
@@ -208,5 +212,85 @@ void main() {
     await expectLater(generator().fillEmpty(cards: cards, fields: const {}),
         throwsA(isA<InferenceException>()));
     expect(requests, isEmpty);
+  });
+
+  group('campaign settings fields (#719)', () {
+    test('the default fillEmpty scope never requests custom instructions',
+        () async {
+      reply = jsonEncode({...answer, 'custom_instructions': 'Be brief'});
+      final result =
+          await generator().fillEmpty(cards: cards, fields: const {});
+      expect(result.containsKey(CampaignField.customInstructions), isFalse);
+      final sent = jsonDecode(
+              jsonDecode(requests.single.body)['messages'].last['content'])
+          as Map<String, dynamic>;
+      expect(sent['fields_to_write'], isNot(contains('custom_instructions')));
+    });
+
+    test('fillEmpty with the settings scope requests only the blank ones',
+        () async {
+      reply = jsonEncode({
+        'story_tone': 'ignored',
+        'world_rules': 'Tides rise',
+        'custom_instructions': 'Be brief',
+      });
+      final result = await generator().fillEmpty(
+          cards: cards,
+          scope: CampaignField.settingsFields,
+          fields: const {CampaignField.storyTone: 'Mine'});
+      expect(result, {
+        CampaignField.worldRules: 'Tides rise',
+        CampaignField.customInstructions: 'Be brief',
+      });
+      final sent = jsonDecode(
+              jsonDecode(requests.single.body)['messages'].last['content'])
+          as Map<String, dynamic>;
+      expect(sent['fields_to_write'], ['world_rules', 'custom_instructions']);
+    });
+
+    test('regenerate omits the targets from fields and flags truncated others',
+        () async {
+      reply = jsonEncode({
+        'story_tone': 'New tone',
+        'world_rules': 'New rules',
+        'custom_instructions': 'New style',
+      });
+      final result = await generator().regenerate(
+          targets: CampaignField.settingsFields,
+          cards: cards,
+          fields: {
+            CampaignField.storyTone: 'old tone',
+            CampaignField.worldRules: 'old rules',
+            CampaignField.customInstructions: 'old style',
+            CampaignField.premise: 'p' * 4100,
+          });
+      expect(result.length, 3);
+      final body = requests.single.body;
+      expect(body, isNot(contains('old tone')));
+      expect(body, isNot(contains('old rules')));
+      expect(body, isNot(contains('old style')));
+      final sent = jsonDecode(jsonDecode(body)['messages'].last['content'])
+          as Map<String, dynamic>;
+      expect(sent['fields_to_write'],
+          ['story_tone', 'world_rules', 'custom_instructions']);
+      expect(sent['truncated_fields'], ['premise']);
+    });
+
+    test('suggest works for custom instructions', () async {
+      reply = '{"custom_instructions":"Favor NPC reactions"}';
+      expect(
+          await generator().suggest(CampaignField.customInstructions,
+              cards: cards, fields: const {}),
+          'Favor NPC reactions');
+    });
+
+    test('the prompt describes custom instructions', () async {
+      await generator()
+          .suggest(CampaignField.playStyle, cards: cards, fields: const {});
+      final system = jsonDecode(requests.single.body)['messages']
+          .first['content'] as String;
+      expect(system, contains('Custom instructions are short style'));
+      expect(system, contains('never override safety'));
+    });
   });
 }

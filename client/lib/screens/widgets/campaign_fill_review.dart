@@ -51,19 +51,28 @@ class FillTypeSuggestion {
 class CampaignFillReview extends StatelessWidget {
   const CampaignFillReview({
     required this.texts,
-    required this.type,
     required this.onRegenerate,
     required this.onClear,
-    required this.onTypeChanged,
-    required this.onStartChanged,
-    required this.onRegenerateType,
-    required this.onClearType,
     required this.onAccept,
     required this.onDiscard,
+    this.type,
+    this.onTypeChanged = _ignoreString,
+    this.onStartChanged = _ignoreString,
+    this.onRegenerateType = _ignore,
+    this.onClearType = _ignore,
+    this.intro = defaultIntro,
     this.enabled = true,
     super.key,
   });
 
+  static const defaultIntro =
+      'Nothing is applied until you press Accept. Your own text is never replaced.';
+
+  static void _ignore() {}
+  static void _ignoreString(String _) {}
+
+  /// The line under the title; the settings page says Accept replaces text.
+  final String intro;
   final List<FillTextSuggestion> texts;
   final FillTypeSuggestion? type;
   final bool enabled;
@@ -197,8 +206,7 @@ class CampaignFillReview extends StatelessWidget {
             children: [
               Text('Suggestions',
                   style: Theme.of(context).textTheme.titleSmall),
-              const Text('Nothing is applied until you press Accept. Your own '
-                  'text is never replaced.'),
+              Text(intro),
               for (final suggestion in texts) _text(suggestion),
               if (type case final suggestion?) _typeBlock(context, suggestion),
               const SizedBox(height: StorybookSpacing.small),

@@ -253,6 +253,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
             services.advancedFeatures.isOn ? services.defaultEngineRules : null,
         models: services.modelCatalog,
         providers: services.directModels,
+        fillGenerator: services.campaignFillGenerator(),
+        library: services.characterLibrary,
       ),
     ));
   }
