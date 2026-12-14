@@ -4,6 +4,7 @@ import 'campaign_prompt_settings.dart';
 import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/campaign_characters_service.dart';
 import 'campaigns/campaign_deleter.dart';
+import 'campaigns/campaign_fill_generator.dart';
 import 'campaigns/campaign_model_settings_service.dart';
 import 'campaigns/content_limits_service.dart';
 import 'campaigns/default_models_service.dart';
@@ -239,6 +240,14 @@ class AppServices {
   /// model.
   ModelRouter? get directModels =>
       mode == ProviderMode.direct ? modelRouter : null;
+
+  /// Use the device defaults before a campaign exists.
+  CampaignFillGenerator? campaignFillGenerator({String? campaignId}) {
+    final models = directModels;
+    return models == null
+        ? null
+        : CampaignFillGenerator(models, campaignId: campaignId);
+  }
 
   /// OpenRouter's model list for the model picker, kept in [cache]. Null in
   /// offline mode, which makes no network requests.
