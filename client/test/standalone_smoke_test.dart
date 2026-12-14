@@ -26,7 +26,8 @@ void main() {
     for (final removed in ['Play', 'Characters', 'Journal', 'Review outline']) {
       expect(find.text(removed), findsNothing);
     }
-    expect(find.text('Providers'), findsOneWidget);
+    // Providers lives under Tools, not on the home (#704).
+    expect(find.text('Providers'), findsNothing);
     expect(find.text('OpenRouter settings'), findsNothing);
   });
 }

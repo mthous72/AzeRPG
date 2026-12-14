@@ -491,12 +491,6 @@ class _CampaignsPageState extends State<CampaignsPage> {
           icon: const Icon(Icons.tune),
           label: const Text('Campaign settings'),
         ),
-        OutlinedButton.icon(
-          key: const Key('home-providers'),
-          onPressed: () => Navigator.of(context).pushNamed('/providers'),
-          icon: const Icon(Icons.key_outlined),
-          label: const Text('Providers'),
-        ),
       ],
     ];
     // The one place for providers and keys, in both modes (#449).

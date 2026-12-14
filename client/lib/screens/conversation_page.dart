@@ -1851,7 +1851,7 @@ class _ConnectBanner extends StatelessWidget {
           TextButton(
               key: const Key('connect-openrouter-providers'),
               onPressed: onOpenProviders,
-              child: const Text('Providers')),
+              child: const Text('Open Providers')),
         ],
       );
 }
@@ -1893,12 +1893,12 @@ class _ProviderKeyBanner extends StatelessWidget {
           TextButton(
               key: const Key('connect-provider-page'),
               onPressed: onOpenProviders,
-              child: const Text('Providers')),
+              child: const Text('Open Providers')),
           if (onChooseModel case final choose?)
             TextButton(
                 key: const Key('connect-provider-choose'),
                 onPressed: choose,
-                child: const Text('Choose another provider')),
+                child: const Text("Change this campaign's provider")),
         ],
       );
 }
