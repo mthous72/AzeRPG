@@ -6,6 +6,7 @@ import '../../services/custom_providers.dart';
 import '../../services/providers_controller.dart';
 import '../../theme/storybook_theme.dart';
 import 'messages.dart';
+import 'server_models_dialog.dart';
 import 'story_provider_widgets.dart';
 
 /// The custom providers on the Providers page (#447): a heading, the "Add a
@@ -293,23 +294,23 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      if (result.error case final error?) {
-        _error = error;
-        return;
-      }
-      final current = [
-        for (final line in _models.text.split(RegExp(r'[\n,]')))
-          if (line.trim().isNotEmpty) line.trim(),
-      ];
-      final merged = [
-        ...current,
-        for (final id in result.models)
-          if (!current.contains(id)) id,
-      ];
-      _models.text = merged.join('\n');
-      _fetched = 'The server listed ${result.models.length} '
-          '${result.models.length == 1 ? 'model' : 'models'}. Remove any '
-          'you do not want; the first is the default.';
+      _error = result.error;
+    });
+    // An empty list comes back as an error, so models is never empty here.
+    if (result.error != null) return;
+    final chosen = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => ServerModelsDialog(
+        serverModels: result.models,
+        current: parseModelIds(_models.text),
+      ),
+    );
+    if (!mounted || chosen == null) return;
+    setState(() {
+      _models.text = chosen.join('\n');
+      _fetched = 'Chose ${chosen.length} of ${result.models.length} '
+          '${result.models.length == 1 ? 'model' : 'models'} from the '
+          'server. The first is the default.';
     });
   }
 
@@ -455,7 +456,7 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
                 key: const Key('custom-fetch-models'),
                 onPressed: _busy || url.error != null ? null : _fetchModels,
                 icon: const Icon(Icons.download),
-                label: const Text('Get models from the server'),
+                label: const Text('Choose models from the server'),
               ),
               if (_fetched case final fetched?)
                 Padding(
