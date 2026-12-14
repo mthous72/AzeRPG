@@ -238,7 +238,7 @@ class LocalCampaignStore implements CampaignStore {
       if (seedRow != null && database != null) {
         await database.put(seedRow.table, seedRow.id, seedRow.payload);
       }
-      return CampaignSummary.fromJson(payload);
+      return CampaignSummary.fromJson(campaignPayload);
     }
     // The places (#356) and lore (#474) kept with the characters are
     // written with the campaign, so it never exists without them.

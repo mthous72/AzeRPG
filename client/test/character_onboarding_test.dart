@@ -104,6 +104,30 @@ void main() {
     expect(client.createdPrimary, isNull);
     expect(client.createdType, 'adventure');
   });
+
+  testWidgets(
+      'explains NPC-only campaigns and hides Relationship until both cards',
+      (tester) async {
+    final client = _CreationStore();
+    await tester.pumpWidget(MaterialApp(
+      home: CampaignCreationPage(
+        campaignStore: client,
+        onCreated: (_) {},
+        playStyles: true,
+      ),
+    ));
+    await tester.tap(find.text('Set up').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('With only a main NPC, this card becomes your character; '
+          'the narrator writes everyone else.'),
+      findsOneWidget,
+    );
+    expect(find.text('Relationship'), findsNothing);
+  });
   for (final scenario in ['invalid', 'mismatch', 'skip', 'repair']) {
     testWidgets('import review handles $scenario', (tester) async {
       final role = scenario == 'mismatch' ? 'npc' : 'user';

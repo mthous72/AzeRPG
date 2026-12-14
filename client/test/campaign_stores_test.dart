@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/local_repositories.dart';
 
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
@@ -14,6 +15,17 @@ import 'support/memory_database.dart';
 
 const _card = '{"name": "Mara", "description": "A cartographer.", '
     '"role": "user"}';
+
+class _MemoryCharacters implements CharacterRepository {
+  final rows = <Map<String, dynamic>>[];
+
+  @override
+  Future<void> save(Map<String, dynamic> character) async =>
+      rows.add(character);
+
+  @override
+  Future<List<Map<String, dynamic>>> list() async => rows;
+}
 
 void main() {
   useIsolatedAppStorage(perTest: true);
@@ -56,6 +68,20 @@ void main() {
 
       expect(card.name, 'Mara');
       expect(campaigns.saved, hasLength(1));
+    });
+
+    test('promotes an NPC-only card without a database', () async {
+      final campaigns = MemoryCampaignRepository();
+      final characters = _MemoryCharacters()
+        ..rows.add({'id': 'npc', 'name': 'Mara', 'role': 'npc'});
+      final client =
+          LocalCampaignStore(campaigns: campaigns, characters: characters);
+
+      await client.createCampaign(
+          title: 'Mara', premise: '', userCharacterId: 'npc');
+
+      final copies = campaigns.saved.single['character_copies'] as Map;
+      expect((copies['npc'] as Map)['role'], 'user');
     });
 
     test('the chosen opening greeting is stored only when given', () async {
