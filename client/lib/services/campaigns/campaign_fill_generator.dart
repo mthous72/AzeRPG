@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../engine/engine.dart'
     show CampaignType, PlayStyle, RelationshipBand, cutText, readReplyObject;
 import '../characters/relationship_suggester.dart';
+import 'campaign_field_text.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
 
@@ -47,7 +48,7 @@ class CampaignFillGenerator {
         fields[CampaignField.campaignType]?.trim() == CampaignType.adventure;
     final targets = [
       for (final field in CampaignField.values)
-        if ((fields[field] ?? '').trim().isEmpty &&
+        if (!campaignFieldHasPlayerText(fields[field] ?? '') &&
             !(adventure && field == CampaignField.relationshipStart))
           field,
     ];
