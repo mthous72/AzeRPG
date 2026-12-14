@@ -463,7 +463,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   bool _hasFillTargets(Map<CampaignField, String> fields) {
     final adventure =
         fields[CampaignField.campaignType]?.trim() == CampaignType.adventure;
-    return CampaignField.values.any((field) =>
+    return CampaignField.newCampaignFields.any((field) =>
         !campaignFieldHasPlayerText(fields[field] ?? '') &&
         !(adventure && field == CampaignField.relationshipStart));
   }
@@ -528,7 +528,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               (value != CampaignType.relationship || both)) {
             _suggestedType = value;
           }
-        case CampaignField.relationshipStart || CampaignField.playStyle:
+        case CampaignField.relationshipStart ||
+              CampaignField.playStyle ||
+              CampaignField.customInstructions:
           break;
       }
     }

@@ -55,9 +55,19 @@ class CampaignSettingsForm extends ChangeNotifier {
   /// Story and world text from before the last randomize, for Undo.
   ({String storyTone, String worldRules})? _beforeRandomize;
 
+  /// The three fill fields from before the last fill, for Undo (#719).
+  ({
+    String storyTone,
+    String worldRules,
+    String customInstructions
+  })? _beforeFill;
+
   /// The label of the temperature field, with its range.
   static final temperatureLabel =
       'Temperature (${_plain(minTemperature)}–${_plain(maxTemperature)})';
+
+  /// Whether the last fill can be undone.
+  bool get canUndoFill => _beforeFill != null;
 
   /// Whether the last randomize can be undone.
   bool get canUndoRandomize => _beforeRandomize != null;
@@ -193,6 +203,38 @@ class CampaignSettingsForm extends ChangeNotifier {
     return null;
   }
 
+  /// Writes the non-null values (#719), keeping all three fields' text for
+  /// [undoFill]. Drops the randomize undo, which would now be stale.
+  void applyFill({
+    String? storyTone,
+    String? worldRules,
+    String? customInstructions,
+  }) {
+    _beforeFill = (
+      storyTone: this.storyTone.text,
+      worldRules: this.worldRules.text,
+      customInstructions: this.customInstructions.text,
+    );
+    _beforeRandomize = null;
+    if (storyTone != null) this.storyTone.text = storyTone;
+    if (worldRules != null) this.worldRules.text = worldRules;
+    if (customInstructions != null) {
+      this.customInstructions.text = customInstructions;
+    }
+    notifyListeners();
+  }
+
+  /// Restores the three fields from before the last fill.
+  void undoFill() {
+    final before = _beforeFill;
+    if (before == null) return;
+    storyTone.text = before.storyTone;
+    worldRules.text = before.worldRules;
+    customInstructions.text = before.customInstructions;
+    _beforeFill = null;
+    notifyListeners();
+  }
+
   /// Puts [result] in the story and world fields, keeping what was there
   /// for [undoRandomize].
   void applyRandomized(RandomizedSettings result) {
@@ -200,6 +242,7 @@ class CampaignSettingsForm extends ChangeNotifier {
       storyTone: storyTone.text,
       worldRules: worldRules.text,
     );
+    _beforeFill = null;
     storyTone.text = result.storyTone;
     worldRules.text = result.worldRules;
     notifyListeners();

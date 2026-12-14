@@ -16,6 +16,8 @@ class CampaignExpandableField extends StatefulWidget {
     this.enabled = true,
     this.minLines = 1,
     this.maxLines = 5,
+    this.hintText,
+    this.showExpand = true,
     super.key,
   });
 
@@ -26,6 +28,12 @@ class CampaignExpandableField extends StatefulWidget {
   final bool enabled;
   final int minLines;
   final int maxLines;
+
+  /// Hint shown while the field is empty.
+  final String? hintText;
+
+  /// False hides Expand; Clear and Undo stay (#719).
+  final bool showExpand;
 
   @override
   State<CampaignExpandableField> createState() =>
@@ -169,40 +177,44 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
             enabled: widget.enabled && !_busy,
             minLines: widget.minLines,
             maxLines: widget.maxLines,
-            decoration:
-                InputDecoration(labelText: widget.label, errorText: _error),
+            decoration: InputDecoration(
+                labelText: widget.label,
+                hintText: widget.hintText,
+                errorText: _error),
           ),
           Wrap(
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Semantics(
-                button: true,
-                enabled: widget.enabled && !_busy && widget.expand != null,
-                label: '${_busy ? 'Expanding' : 'Expand'} ${widget.label}',
-                onTap: widget.enabled && !_busy && widget.expand != null
-                    ? _expand
-                    : null,
-                child: ExcludeSemantics(
-                  child: TextButton(
-                    key: Key('campaign-expand-${widget.id}'),
-                    onPressed: widget.enabled && !_busy && widget.expand != null
-                        ? _expand
-                        : null,
-                    child: _busy
-                        ? Row(mainAxisSize: MainAxisSize.min, children: [
-                            const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2)),
-                            const SizedBox(width: 8),
-                            const Text('Expand'),
-                          ])
-                        : const Text('Expand'),
+              if (widget.showExpand)
+                Semantics(
+                  button: true,
+                  enabled: widget.enabled && !_busy && widget.expand != null,
+                  label: '${_busy ? 'Expanding' : 'Expand'} ${widget.label}',
+                  onTap: widget.enabled && !_busy && widget.expand != null
+                      ? _expand
+                      : null,
+                  child: ExcludeSemantics(
+                    child: TextButton(
+                      key: Key('campaign-expand-${widget.id}'),
+                      onPressed:
+                          widget.enabled && !_busy && widget.expand != null
+                              ? _expand
+                              : null,
+                      child: _busy
+                          ? Row(mainAxisSize: MainAxisSize.min, children: [
+                              const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2)),
+                              const SizedBox(width: 8),
+                              const Text('Expand'),
+                            ])
+                          : const Text('Expand'),
+                    ),
                   ),
                 ),
-              ),
               Semantics(
                 button: true,
                 enabled: widget.enabled,

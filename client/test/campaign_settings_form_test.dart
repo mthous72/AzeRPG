@@ -163,4 +163,47 @@ void main() {
       expect(await store.forNewCampaign(), isNull);
     });
   });
+
+  group('fill (#719)', () {
+    late CampaignSettingsForm form;
+    setUp(() => form = CampaignSettingsForm());
+    tearDown(() => form.dispose());
+
+    test('applyFill writes the given values and undoFill restores all three',
+        () {
+      form.storyTone.text = 'Mine';
+      form.worldRules.text = 'My rules';
+      form.customInstructions.text = 'My style';
+      form.markSaved();
+
+      form.applyFill(storyTone: 'New tone', customInstructions: 'New style');
+      expect(form.storyTone.text, 'New tone');
+      expect(form.worldRules.text, 'My rules');
+      expect(form.customInstructions.text, 'New style');
+      expect(form.canUndoFill, isTrue);
+      expect(form.isDirty, isTrue);
+
+      form.undoFill();
+      expect(form.storyTone.text, 'Mine');
+      expect(form.worldRules.text, 'My rules');
+      expect(form.customInstructions.text, 'My style');
+      expect(form.canUndoFill, isFalse);
+      expect(form.isDirty, isFalse);
+    });
+
+    test('applyFill drops the randomize undo and randomize drops the fill undo',
+        () {
+      form.applyRandomized(RandomizedSettings(
+          seed: 1, sections: const {}, storyTone: 'a', worldRules: 'b'));
+      expect(form.canUndoRandomize, isTrue);
+      form.applyFill(storyTone: 'x');
+      expect(form.canUndoRandomize, isFalse);
+      expect(form.canUndoFill, isTrue);
+      form.applyRandomized(RandomizedSettings(
+          seed: 2, sections: const {}, storyTone: 'c', worldRules: 'd'));
+      expect(form.canUndoFill, isFalse);
+      form.undoFill();
+      expect(form.storyTone.text, 'c');
+    });
+  });
 }

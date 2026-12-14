@@ -10,10 +10,16 @@ import 'engine_rules_editor.dart';
 /// counts (#589), and stops at [maxHouseRulesLength] characters.
 class HouseRulesField extends StatelessWidget {
   const HouseRulesField(
-      {required this.controller, this.enabled = true, super.key});
+      {required this.controller,
+      this.enabled = true,
+      this.clearable = false,
+      super.key});
 
   final TextEditingController controller;
   final bool enabled;
+
+  /// Shows a Clear button that empties the box (#719).
+  final bool clearable;
 
   /// What the field says about [text]: empty, or about how many tokens.
   static String sizeText(String text) {
@@ -52,6 +58,12 @@ class HouseRulesField extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+          if (clearable)
+            TextButton(
+              key: const Key('house-rules-clear'),
+              onPressed: enabled ? controller.clear : null,
+              child: const Text('Clear'),
+            ),
         ],
       );
 }

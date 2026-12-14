@@ -272,4 +272,41 @@ void main() {
     expect(controller.text, 'original');
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  testWidgets('showExpand false hides Expand but keeps Clear and Undo',
+      (tester) async {
+    final controller = TextEditingController(text: 'Original');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: CampaignExpandableField(
+      controller: controller,
+      label: 'Boundaries',
+      id: 'b',
+      expand: null,
+      showExpand: false,
+    ))));
+    expect(find.byKey(const Key('campaign-expand-b')), findsNothing);
+    await tester.tap(find.byKey(const Key('campaign-clear-b')));
+    await tester.pump();
+    expect(controller.text, isEmpty);
+    await tester.tap(find.byKey(const Key('campaign-undo-b')));
+    await tester.pump();
+    expect(controller.text, 'Original');
+  });
+
+  testWidgets('hintText is shown', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: CampaignExpandableField(
+      controller: controller,
+      label: 'Premise',
+      id: 'premise',
+      expand: null,
+      hintText: 'A hint here',
+    ))));
+    expect(find.text('A hint here'), findsOneWidget);
+  });
 }
