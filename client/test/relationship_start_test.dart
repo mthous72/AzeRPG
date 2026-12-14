@@ -151,6 +151,8 @@ void main() {
       await open(tester);
       expect(find.byType(RelationshipStartChoice), findsNothing);
 
+      await attach(tester, 'Ari');
+      await attach(tester, 'Edrin');
       await tap(tester, find.text('Relationship'));
 
       expect(find.text('Where the relationship starts'), findsOneWidget);
@@ -243,7 +245,11 @@ void main() {
     test('is read from a campaign row, Strangers when there is none', () {
       Map<String, dynamic> row(Object? start,
               [String type = CampaignType.relationship]) =>
-          {campaignTypeKey: type, relationshipStartKey: start};
+          {
+            campaignTypeKey: type,
+            relationshipStartKey: start,
+            'primary_npc_id': 'n',
+          };
 
       expect(campaignRelationshipStart(row(RelationshipBand.close)),
           RelationshipBand.close);
@@ -255,6 +261,14 @@ void main() {
               row(RelationshipBand.close, CampaignType.adventure)),
           RelationshipBand.uncertain);
       expect(campaignRelationshipStart(null), RelationshipBand.uncertain);
+      // A relationship is with the primary NPC (#729): with none, the band
+      // is not read.
+      expect(
+          campaignRelationshipStart({
+            campaignTypeKey: CampaignType.relationship,
+            relationshipStartKey: RelationshipBand.close,
+          }),
+          RelationshipBand.uncertain);
     });
   });
 

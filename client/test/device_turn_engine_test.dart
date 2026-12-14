@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
+import 'package:azerpg_client/services/engine_campaign.dart'
+    show campaignTypeOf;
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -1126,6 +1128,176 @@ void main() {
     test('missing settings are the defaults', () {
       expect(CampaignPromptSettings.validate(enginePromptSettings(null)).json,
           CampaignPromptSettings.validate(const <String, dynamic>{}).json);
+    });
+  });
+
+  group('one-character campaigns (#729)', () {
+    late MemoryDatabase local;
+    late LocalCampaignStore campaigns;
+
+    setUp(() {
+      local = MemoryDatabase();
+      campaigns = LocalCampaignStore.fromDatabase(local);
+    });
+
+    /// Saves one card through the store, as the creation page does, and
+    /// starts a campaign with only that card. [greeting] is the stored
+    /// opening greeting: the page stores the choice of a lone NPC card as
+    /// the player's own, because that card is the player's.
+    Future<String> start({
+      required bool npc,
+      Map<String, dynamic> extensions = const {},
+      int? greeting,
+      String type = CampaignType.adventure,
+    }) async {
+      final role = npc ? 'npc' : 'user';
+      final name = npc ? 'Mara' : 'Ari';
+      final card = await campaigns.saveCharacter(character: {
+        'name': name,
+        'role': role,
+        'description': 'A guide.',
+        if (extensions.isNotEmpty) 'extensions': extensions,
+      }, expectedRole: role);
+      final campaign = await campaigns.createCampaign(
+          title: '$name alone',
+          premise: '',
+          userCharacterId: card.id,
+          campaignType: type,
+          openingUserGreeting: greeting);
+      return campaign.id;
+    }
+
+    Future<Map<String, dynamic>> row(String id) async =>
+        (await local.get('campaigns', id))!;
+
+    for (final npc in [false, true]) {
+      final name = npc ? 'Mara' : 'Ari';
+      final kind = npc ? 'an NPC-only' : 'a player-only';
+
+      test('$kind campaign opens and resumes with no NPC', () async {
+        final id = await start(npc: npc);
+        final stored = await row(id);
+        expect(stored.containsKey('primary_npc_id'), isFalse);
+        if (npc) {
+          // The campaign plays its own copy, as the player; the saved card
+          // stays an NPC in the library.
+          expect((stored['character_copies'] as Map).values.single['role'],
+              'user');
+          final library =
+              await local.get('characters', stored['user_character_id']);
+          expect(library!['role'], 'npc');
+        } else {
+          expect(stored.containsKey('character_copies'), isFalse);
+        }
+
+        final opening = await play(
+            direct([reply('The tide turns for $name.')], on: local), '',
+            campaign: id, turnId: 'opening', opening: true);
+        expect(requests, hasLength(1));
+        final openingPrompt = contents().join('\n');
+        expect(openingPrompt, contains('User character: $name'));
+        expect(openingPrompt, isNot(contains('Primary NPC:')));
+        expect(opening.narration.join(), 'The tide turns for $name.');
+        expect(opening.trace.opening, OpeningSource.generated);
+        final saved = (await local.get('turns', 'opening'))!;
+        expect(saved['narration'], 'The tide turns for $name.');
+        expect(saved['sequence'], 1);
+
+        // A new provider and turn store over the same database: what a
+        // restart does. The turn reads the campaign back from storage.
+        final resumed = await play(
+            direct([reply('The night is quiet.')], on: local), 'I wait',
+            campaign: id, turnId: 'resume');
+        expect(requests, hasLength(2));
+        final resumedPrompt = contents().join('\n');
+        expect(resumedPrompt, contains('User character: $name'));
+        expect(resumedPrompt, isNot(contains('Primary NPC:')));
+        expect(resumedPrompt, contains('The tide turns for $name.'));
+        expect(contents().last, endsWith('Player action: I wait'));
+        expect(resumed.narration.join(), 'The night is quiet.');
+        expect((await local.get('turns', 'resume'))!['sequence'], 2);
+      });
+
+      test('the chosen alternate greeting opens $kind campaign, macros filled',
+          () async {
+        final id = await start(npc: npc, greeting: 1, extensions: {
+          'first_mes': 'First.',
+          'alternate_greetings': ['{{char}} greets {{user}}.'],
+        });
+
+        await play(direct([reply('Opening.')], on: local), '',
+            campaign: id, turnId: 'opening', opening: true);
+
+        // The card is the player's, so `{{char}}` is its own name and
+        // `{{user}}` is whoever the player meets; no NPC is named.
+        final instruction = rewriteGreetingInstruction(
+            userName: name,
+            npcName: null,
+            greeting: '$name greets you.',
+            fromUser: true);
+        expect(contents().last, endsWith('\n\n$instruction'));
+      });
+
+      test('$kind campaign with no chosen greeting opens from the first',
+          () async {
+        final id = await start(npc: npc, extensions: {
+          'first_mes': 'Hello {{user}}, I am {{char}}.',
+          'alternate_greetings': ['Other.'],
+        });
+
+        await play(direct([reply('Opening.')], on: local), '',
+            campaign: id, turnId: 'opening', opening: true);
+
+        final instruction = rewriteGreetingInstruction(
+            userName: name,
+            npcName: null,
+            greeting: 'Hello you, I am $name.',
+            fromUser: true);
+        expect(contents().last, endsWith('\n\n$instruction'));
+      });
+
+      test('$kind campaign is an adventure even when asked for a relationship',
+          () async {
+        final id = await start(npc: npc, type: CampaignType.relationship);
+
+        final stored = await row(id);
+        expect(stored['campaign_type'], CampaignType.adventure);
+        expect(stored.containsKey('relationship_start'), isFalse);
+      });
+
+      test('$kind campaign saved as a relationship plays as an adventure',
+          () async {
+        final id = await start(npc: npc);
+        // A row from before the guard, or written by another build.
+        await local.put('campaigns', id,
+            {...await row(id), 'campaign_type': CampaignType.relationship});
+
+        await play(direct([reply('Opening.')], on: local), '',
+            campaign: id, turnId: 'opening', opening: true);
+
+        expect(
+            contents().join('\n'), isNot(contains(relationshipInstructions)));
+      });
+    }
+
+    test('a campaign with a primary NPC still plays as a relationship',
+        () async {
+      await saveCampaignRows(database, 'pair',
+          campaign: {'campaign_type': CampaignType.relationship});
+
+      await play(direct([reply('Opening.')]), '',
+          campaign: 'pair', turnId: 'opening', opening: true);
+
+      expect(contents().join('\n'), contains(relationshipInstructions));
+    });
+
+    test('the type is a relationship only with a primary NPC', () {
+      const relationship = {'campaign_type': CampaignType.relationship};
+      expect(campaignTypeOf(relationship), CampaignType.adventure);
+      expect(campaignTypeOf({...relationship, 'primary_npc_id': ''}),
+          CampaignType.adventure);
+      expect(campaignTypeOf({...relationship, 'primary_npc_id': 'npc'}),
+          CampaignType.relationship);
     });
   });
 
