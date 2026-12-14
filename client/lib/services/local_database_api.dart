@@ -6,6 +6,7 @@ import '../engine/engine.dart'
         LocationSource,
         cleanHouseRules,
         withoutMissingReferences;
+import 'campaign_setting_keys.dart';
 import 'diagnostic_logger.dart';
 import 'engine_campaign.dart'
     show
@@ -63,7 +64,7 @@ abstract interface class LocalDatabaseApi {
   /// (see [SnapshotState]). Lore and the player's pin choices are kept
   /// ([CampaignFactRows], #554). The cached history and pending turn are
   /// deleted, and the player's preferences kept
-  /// (`ConversationCache.playKeys`, #555).
+  /// (`CampaignSettingKeys`, #555, #583).
   ///
   /// With [sequence] 0 and no snapshot there, the state is the campaign's
   /// [CampaignStartState], when it was saved before the campaign's current
@@ -526,7 +527,8 @@ class SnapshotState {
 /// of a campaign replaced by an import, is not used.
 abstract final class CampaignStartState {
   /// The setting's key for [campaignId].
-  static String key(String campaignId) => 'campaign_start_state_$campaignId';
+  static String key(String campaignId) =>
+      CampaignSettingKeys.startState.of(campaignId);
 
   /// The setting's value: [state], saved before the turn [firstTurnId].
   static Map<String, dynamic> value({

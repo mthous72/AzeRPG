@@ -6,8 +6,8 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'campaign_setting_keys.dart';
 import '../engine/engine.dart' show LocationSource, pinnedOnUpgrade;
-import 'conversation/conversation_cache.dart';
 import 'local_database_api.dart';
 
 /// The versioned local persistence boundary used by standalone builds.
@@ -721,7 +721,8 @@ class LocalDatabase implements LocalDatabaseApi {
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       // The history and pending turn described the removed turns (#555).
-      for (final key in ConversationCache.playKeys(campaignId)) {
+      for (final key in CampaignSettingKeys.clearedBy(
+          CampaignKeyOperation.restore, campaignId)) {
         await txn.delete('settings', where: 'key = ?', whereArgs: [key]);
       }
     });

@@ -2,6 +2,7 @@
 // history and pending turn, so reopening it does not offer an old action
 // again; director mode and the player's other preferences are kept. A
 // Merge import is unchanged (#555).
+import 'package:azerpg_client/services/campaign_setting_keys.dart';
 import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
 import 'package:azerpg_client/services/campaigns/default_models_service.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
@@ -108,13 +109,20 @@ void main() {
   final storage = useIsolatedAppStorage(perTest: true, prefix: 'azerpg-555-');
 
   test('the deleter and the restore clear the same play keys', () {
-    expect(ConversationCache.playKeys(_campaignId), {
-      ConversationCache.historyKey(_campaignId),
-      ConversationCache.pendingKey(_campaignId),
-    });
     expect(
       CampaignDeleter.changesFor(_campaignId).deletedSettings,
-      containsAll(ConversationCache.playKeys(_campaignId)),
+      CampaignSettingKeys.clearedBy(CampaignKeyOperation.delete, _campaignId),
+    );
+    expect(
+      CampaignSettingKeys.clearedBy(CampaignKeyOperation.restore, _campaignId),
+      {
+        ConversationCache.historyKey(_campaignId),
+        ConversationCache.pendingKey(_campaignId),
+      },
+    );
+    expect(
+      CampaignSettingKeys.clearedBy(CampaignKeyOperation.replace, _campaignId),
+      CampaignSettingKeys.clearedBy(CampaignKeyOperation.restore, _campaignId),
     );
   });
 
@@ -155,7 +163,10 @@ void main() {
 
           await database.restoreCampaignTo(_campaignId, 1);
 
-          for (final key in ConversationCache.playKeys(_campaignId)) {
+          for (final key in CampaignSettingKeys.clearedBy(
+            CampaignKeyOperation.restore,
+            _campaignId,
+          )) {
             expect(await database.getSetting<String>(key), isNull, reason: key);
           }
           await _expectPreferencesKept(database);
@@ -178,7 +189,10 @@ void main() {
 
           await _import(database, ImportChoice.replace);
 
-          for (final key in ConversationCache.playKeys(_campaignId)) {
+          for (final key in CampaignSettingKeys.clearedBy(
+            CampaignKeyOperation.replace,
+            _campaignId,
+          )) {
             expect(await database.getSetting<String>(key), isNull, reason: key);
           }
           await _expectPreferencesKept(database);

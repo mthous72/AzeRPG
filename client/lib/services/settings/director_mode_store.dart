@@ -1,3 +1,4 @@
+import '../campaign_setting_keys.dart';
 import '../local_database.dart';
 
 /// Each campaign's director mode: whether this device shows the campaign's
@@ -19,7 +20,8 @@ class DirectorModeStore {
   final LocalDatabaseApi _database;
 
   /// The settings key that holds [campaignId]'s director mode.
-  static String key(String campaignId) => 'director_mode:$campaignId';
+  static String key(String campaignId) =>
+      CampaignSettingKeys.directorMode.of(campaignId);
 
   /// Whether director mode is on for [campaignId]. Off when it was never
   /// set, or when what is stored is not a yes or a no.

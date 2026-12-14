@@ -1,8 +1,6 @@
-import '../conversation/conversation_cache.dart';
+import '../campaign_setting_keys.dart';
 import '../local_database.dart';
 import '../portable/safety_copies.dart';
-import '../settings/director_mode_store.dart';
-import 'default_models_service.dart';
 
 /// Deletes a campaign from this device for good (#413): its row, turns,
 /// snapshots, recap, engine state and the settings kept for it, such as its
@@ -43,11 +41,7 @@ class CampaignDeleter {
   static LocalChanges changesFor(String campaignId) => LocalChanges(
         clearedCampaigns: {campaignId},
         deletedRows: [(table: 'campaigns', id: campaignId)],
-        deletedSettings: {
-          ...ConversationCache.playKeys(campaignId),
-          DirectorModeStore.key(campaignId),
-          DefaultModelsService.dismissedKey(campaignId),
-          CampaignStartState.key(campaignId),
-        },
+        deletedSettings: CampaignSettingKeys.clearedBy(
+            CampaignKeyOperation.delete, campaignId),
       );
 }
