@@ -9,6 +9,7 @@ import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
 import '../services/characters/lorebook_review.dart';
 import '../theme/storybook_theme.dart';
+import 'widgets/confirm_dialog.dart';
 
 /// One part of the form for a [CharacterCardEditor]: the form itself, or
 /// the card's diagnostics, source and preserved data. Character setup puts
@@ -136,24 +137,15 @@ class _EditorForm extends StatelessWidget {
   }
 
   Future<void> _confirmRemoveSheet(BuildContext context) async {
-    final remove = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove the character sheet?'),
-        content:
-            const Text("The numbers stay; the sheet's choices are removed."),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep the sheet')),
-          TextButton(
-              key: const Key('confirm-remove-sheet'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Remove')),
-        ],
-      ),
+    final remove = await confirm(
+      context,
+      title: 'Remove the character sheet?',
+      message: "The numbers stay; the sheet's choices are removed.",
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep the sheet',
+      confirmKey: const Key('confirm-remove-sheet'),
     );
-    if (remove ?? false) editor.removeSheet();
+    if (remove) editor.removeSheet();
   }
 
   List<Widget> _sheetSection(BuildContext context) {

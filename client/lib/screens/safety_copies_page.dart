@@ -4,28 +4,21 @@ import '../services/portable/campaign_bundle.dart';
 import '../services/portable/safety_copies.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'widgets/confirm_dialog.dart';
 
 /// Asks whether to go on with [action] without a safety copy (#562), after
 /// one could not be made for [reason]. Returns true to go on.
 Future<bool> confirmWithoutSafetyCopy(BuildContext context,
     {required String action, required String reason}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('No safety copy'),
-      content: Text('A safety copy could not be kept: $reason Without one, '
-          'this cannot be undone. $action anyway?'),
-      actions: [
-        TextButton(
-            key: const Key('no-copy-cancel'),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel')),
-        FilledButton(
-            key: const Key('no-copy-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action)),
-      ],
-    ),
+  final confirmed = await confirm(
+    context,
+    title: 'No safety copy',
+    message: 'A safety copy could not be kept: $reason Without one, '
+        'this cannot be undone. $action anyway?',
+    confirmLabel: action,
+    confirmKey: const Key('no-copy-confirm'),
+    cancelKey: const Key('no-copy-cancel'),
+    filledConfirm: true,
   );
   return confirmed == true;
 }
@@ -47,24 +40,16 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
   bool _working = false;
 
   Future<void> _bringBack(SafetyCopy copy) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Bring back this copy?'),
-        content: Text('${copy.title} will be as it was '
-            '${_when(context, copy.createdAt)}. A campaign of it that is on '
-            'this device now is replaced, and a safety copy of it is kept '
-            'first.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
-          FilledButton(
-              key: const Key('bring-back-confirm'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Bring back')),
-        ],
-      ),
+    final confirmed = await confirm(
+      context,
+      title: 'Bring back this copy?',
+      message: '${copy.title} will be as it was '
+          '${_when(context, copy.createdAt)}. A campaign of it that is on '
+          'this device now is replaced, and a safety copy of it is kept '
+          'first.',
+      confirmLabel: 'Bring back',
+      confirmKey: const Key('bring-back-confirm'),
+      filledConfirm: true,
     );
     if (confirmed != true || !mounted || _working) return;
     setState(() {

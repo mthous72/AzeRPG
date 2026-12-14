@@ -6,6 +6,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'safety_copies_page.dart' show confirmWithoutSafetyCopy;
+import 'widgets/confirm_dialog.dart';
 
 /// The longest action a bookmark quotes, in characters (#550).
 const snapshotActionLength = 80;
@@ -56,25 +57,13 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   }
 
   Future<void> _restore(CampaignSnapshot snapshot) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore snapshot?'),
-        content: Text(
-          'This will replace the current campaign state with the state '
-          '${snapshot.hasTurn ? 'at ' : ''}${_point(snapshot)}.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
+    final confirmed = await confirm(
+      context,
+      title: 'Restore snapshot?',
+      message: 'This will replace the current campaign state with the state '
+          "${snapshot.hasTurn ? 'at ' : ''}${_point(snapshot)}.",
+      confirmLabel: 'Restore',
+      filledConfirm: true,
     );
     if (!mounted || confirmed != true || _isRestoring) return;
     setState(() {

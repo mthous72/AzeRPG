@@ -24,6 +24,7 @@ import 'widgets/card_import_review.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
+import 'widgets/confirm_dialog.dart';
 
 /// Creates, imports or generates the character for one campaign slot, lets
 /// the player edit it, and returns the saved character when it is attached.
@@ -203,23 +204,15 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// The description is kept or used by both generators, so it is not lost.
   Future<bool> _confirmReplace() async {
     if (!_editor.hasEditsExcept({CardField.description})) return true;
-    final replace = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Replace this character?'),
-        content: const Text(
-            'A new character replaces the fields you have edited. Your description is kept.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep editing')),
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Replace')),
-        ],
-      ),
+    final replace = await confirm(
+      context,
+      title: 'Replace this character?',
+      message: 'A new character replaces the fields you have edited. '
+          'Your description is kept.',
+      confirmLabel: 'Replace',
+      cancelLabel: 'Keep editing',
     );
-    return (replace ?? false) && mounted;
+    return replace && mounted;
   }
 
   /// Runs [action] with the page busy. If it throws, says that [failure]

@@ -8,6 +8,7 @@ import '../../theme/storybook_theme.dart';
 import 'messages.dart';
 import 'server_models_dialog.dart';
 import 'story_provider_widgets.dart';
+import 'confirm_dialog.dart';
 
 /// The custom providers on the Providers page (#447): a heading, the "Add a
 /// custom provider" button and one tile per provider.
@@ -96,23 +97,15 @@ class CustomProviderTile extends StatelessWidget {
   }
 
   Future<void> _remove(BuildContext context) async {
-    final remove = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove ${provider.name}?'),
-        content: const Text('Its address, models and key are deleted from '
-            'this device. Campaigns that use it will ask you to choose '
-            'another provider before their next turn.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep')),
-          TextButton(
-              key: const Key('custom-remove-confirm'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Remove')),
-        ],
-      ),
+    final remove = await confirm(
+      context,
+      title: 'Remove ${provider.name}?',
+      message: 'Its address, models and key are deleted from '
+          'this device. Campaigns that use it will ask you to choose '
+          'another provider before their next turn.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep',
+      confirmKey: const Key('custom-remove-confirm'),
     );
     if (remove != true || !context.mounted) return;
     if (await controller.removeCustom(provider) && context.mounted) {
