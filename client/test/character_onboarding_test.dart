@@ -150,6 +150,12 @@ void main() {
     await tester.tap(find.text('Attach character'));
     await tester.pumpAndSettle();
     expect(find.text('Relationship'), findsOneWidget);
+    // With a player card the note no longer applies.
+    expect(
+      find.text('With only a main NPC, this card becomes your character; '
+          'the narrator writes everyone else.'),
+      findsNothing,
+    );
   });
   for (final scenario in ['invalid', 'mismatch', 'skip', 'repair']) {
     testWidgets('import review handles $scenario', (tester) async {
