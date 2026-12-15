@@ -1,5 +1,6 @@
 // The play screen follows the newest text while the player is at the bottom
-// (#533), and Enter in the action box sends (#534).
+// (#533), holds a streaming reply in place and ends the turn with its action
+// at the top (#755), and Enter in the action box sends (#534).
 import 'dart:async';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settle.dart';
 
 /// Long enough that each turn takes several lines.
 const _filler = 'The rain runs off the slate roofs and the lanterns gutter '
@@ -40,6 +42,24 @@ class _SavingProvider extends FakeTurnProvider {
           id: turnId!,
           playerInput: playerInput,
           narration: 'You $playerInput.'),
+    ];
+  }
+}
+
+/// Each turn is saved with a reply several screens long, and can be undone,
+/// so Regenerate shows (#546).
+class _LongReplyProvider extends FakeTurnProvider {
+  _LongReplyProvider({super.turns}) {
+    undoable = true;
+  }
+
+  @override
+  Stream<TurnEvent> play(String playerInput, String? turnId) async* {
+    final narration = 'Reply ${turnIds.length}. ${_filler * 12}';
+    yield TurnEvent.narration(narration);
+    turns = [
+      ...turns,
+      TurnRecord(id: turnId!, playerInput: playerInput, narration: narration),
     ];
   }
 }
@@ -78,6 +98,37 @@ bool _endInView(WidgetTester tester, Finder finder) {
   return rect.bottom > view.top && rect.bottom <= view.bottom + 0.5;
 }
 
+/// Whether [finder]'s text starts at the top of the story list's view: the
+/// card's margin and padding below it (#755).
+bool _atTop(WidgetTester tester, Finder finder) {
+  if (finder.evaluate().isEmpty) return false;
+  final view = tester.getRect(find.byType(ListView));
+  final top = tester.getRect(finder.last).top - view.top;
+  return top >= 0 && top <= 24;
+}
+
+/// Lets a turn end: the reload after it needs real time between frames
+/// (as in the Undo tests).
+Future<void> _finishTurn(WidgetTester tester) async {
+  for (var round = 0; round < 3; round++) {
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await waitFor(tester, pageIdle, reason: 'the page to be idle');
+  }
+  await tester.pumpAndSettle();
+}
+
+/// Saves the turn [provider] is playing, as the app does before the stream
+/// ends, so the reload after it shows the action.
+void _saveTurn(HangingProvider provider, String input, String narration) {
+  provider.turns = [
+    ...provider.turns,
+    TurnRecord(
+        id: provider.turnIds.last!, playerInput: input, narration: narration),
+  ];
+}
+
 /// The newest of the [count] long turns whose narration is in view.
 Finder _aTurnInView(WidgetTester tester, int count) {
   for (var i = count - 1; i >= 0; i--) {
@@ -104,8 +155,9 @@ void main() {
       expect(find.byTooltip('Jump to latest'), findsNothing);
     });
 
-    testWidgets('"Thinking…" and streaming text stay in view at the bottom',
-        (tester) async {
+    testWidgets(
+        '"Thinking…" is followed, the reply grows in place, and the turn '
+        'ends with its action at the top (#755)', (tester) async {
       final provider = HangingProvider(turns: _longTurns(40));
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), 'look around');
@@ -116,19 +168,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(_inView(tester, find.text('Thinking…')), isTrue);
 
-      var streamed = '';
-      for (var i = 0; i < 8; i++) {
-        final chunk = 'Chunk $i. $_filler';
+      var streamed = 'Chunk 0. ${_filler * 3}';
+      provider.events.add(TurnEvent.narration(streamed));
+      await tester.pumpAndSettle();
+      final pixels = _position(tester).pixels;
+      final start = tester.getTopLeft(find.text(streamed)).dy;
+      expect(start, lessThan(tester.getRect(find.byType(ListView)).bottom),
+          reason: 'the reply starts in view');
+      for (var i = 1; i < 8; i++) {
+        final chunk = 'Chunk $i. ${_filler * 3}';
         streamed += chunk;
         provider.events.add(TurnEvent.narration(chunk));
         await tester.pumpAndSettle();
-        expect(_endInView(tester, find.text(streamed)), isTrue,
-            reason: 'after chunk $i');
-        final position = _position(tester);
-        expect(position.pixels, position.maxScrollExtent);
+        expect(_position(tester).pixels, pixels, reason: 'after chunk $i');
+        expect(tester.getTopLeft(find.text(streamed)).dy, start);
       }
+
+      _saveTurn(provider, 'look around', streamed);
       await provider.events.close();
-      await tester.pumpAndSettle();
+      await _finishTurn(tester);
+      expect(_atTop(tester, find.text('look around')), isTrue);
+      expect(_inView(tester, find.textContaining('Chunk 7.')), isFalse,
+          reason: 'the reply is longer than the view');
+      expect(tester.getTopLeft(find.textContaining('Chunk 0.')).dy,
+          lessThan(tester.getRect(find.byType(ListView)).bottom));
+      expect(find.byTooltip('Jump to latest'), findsOneWidget);
     });
 
     testWidgets(
@@ -267,7 +331,7 @@ void main() {
           isTrue);
     });
 
-    testWidgets('the opening welcome is followed', (tester) async {
+    testWidgets('the opening is read from its start (#755)', (tester) async {
       final provider = HangingProvider();
       await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
@@ -279,15 +343,83 @@ void main() {
       ));
       await tester.pump();
       await tester.pump();
-      provider.events.add(TurnEvent.narration('Once. ${_filler * 30}'));
+      final opening = 'Once. ${_filler * 30}';
+      provider.events.add(TurnEvent.narration(opening));
       await tester.pumpAndSettle();
       expect(_inView(tester, find.textContaining('Once.')), isFalse,
           reason: 'taller than the view');
-      final position = _position(tester);
-      expect(position.pixels, position.maxScrollExtent);
-      expect(position.pixels, greaterThan(0));
-      await provider.events.close();
+      final pixels = _position(tester).pixels;
+      provider.events.add(TurnEvent.narration(' More. ${_filler * 5}'));
       await tester.pumpAndSettle();
+      expect(_position(tester).pixels, pixels);
+
+      _saveTurn(provider, '', '$opening More. ${_filler * 5}');
+      await provider.events.close();
+      await _finishTurn(tester);
+      expect(_atTop(tester, find.textContaining('Once.')), isTrue);
+    });
+
+    testWidgets('a scroll of the player\'s during the turn keeps their place',
+        (tester) async {
+      final provider = HangingProvider(turns: _longTurns(40));
+      await _pumpPlay(tester, provider);
+      await tester.enterText(find.byType(TextField), 'look around');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      final reply = 'Chunk 0. ${_filler * 12}';
+      provider.events.add(TurnEvent.narration(reply));
+      await tester.pumpAndSettle();
+
+      await _scrollUp(tester, 800);
+      final anchor = _aTurnInView(tester, 40);
+      final top = tester.getTopLeft(anchor.last).dy;
+
+      _saveTurn(provider, 'look around', reply);
+      await provider.events.close();
+      await _finishTurn(tester);
+      expect(tester.getTopLeft(anchor.last).dy, top);
+      expect(_atTop(tester, find.text('look around')), isFalse);
+    });
+
+    testWidgets('a failed turn does not jump', (tester) async {
+      final provider = HangingProvider(turns: _longTurns(40));
+      await _pumpPlay(tester, provider);
+      await tester.enterText(find.byType(TextField), 'look around');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      provider.events.add(TurnEvent.narration('Chunk 0. ${_filler * 12}'));
+      await tester.pumpAndSettle();
+      final anchor = _aTurnInView(tester, 40);
+      final top = tester.getTopLeft(anchor.last).dy;
+
+      provider.events
+          .addError(const TurnStreamException('The turn stream disconnected'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('disconnected'), findsOneWidget);
+      expect(tester.getTopLeft(anchor.last).dy, top);
+    });
+
+    testWidgets('Regenerate ends with the same action at the top (#755)',
+        (tester) async {
+      await _pumpPlay(tester, _LongReplyProvider(turns: _longTurns(40)));
+      await tester.tap(find.byKey(const Key('regenerate-turn')));
+      await _finishTurn(tester);
+
+      expect(find.textContaining('Narration 39.'), findsNothing);
+      expect(_atTop(tester, find.text('Action 39.')), isTrue);
+      expect(_inView(tester, find.textContaining('Reply 1.')), isFalse,
+          reason: 'the reply is longer than the view');
+    });
+
+    testWidgets('an action of only notes ends with its reply at the top',
+        (tester) async {
+      final provider = _LongReplyProvider(turns: _longTurns(40));
+      await _pumpPlay(tester, provider);
+      await tester.enterText(find.byType(TextField), '(skip to morning)');
+      await tester.tap(find.byTooltip('Send'));
+      await _finishTurn(tester);
+
+      expect(_atTop(tester, find.textContaining('Reply 1.')), isTrue);
     });
   });
 
