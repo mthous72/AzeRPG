@@ -636,6 +636,7 @@ class Schema {
     this.before,
     this.after,
     this.checks = const [],
+    this.omittedWhenNull = const {},
   });
 
   final String name;
@@ -655,6 +656,11 @@ class Schema {
 
   /// The names of the backend's validators that [before] and [after] port.
   final List<String> checks;
+
+  /// Fields left out of the normal form while they are null: fields the
+  /// device added after the backend's schema was frozen, so a model that
+  /// does not use them keeps the backend's shape (#568).
+  final Set<String> omittedWhenNull;
 
   late final Set<String> _names = {for (final field in fields) field.name};
 
@@ -726,6 +732,9 @@ class Schema {
     if (problem != null) {
       _add(issues, 'value_error', loc, 'Value error, $problem');
       return null;
+    }
+    for (final name in omittedWhenNull) {
+      if (result[name] == null) result.remove(name);
     }
     return result;
   }

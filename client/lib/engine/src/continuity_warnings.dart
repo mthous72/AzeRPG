@@ -13,6 +13,7 @@
 /// here), so this has no parity fixtures.
 library;
 
+import 'death_saves.dart';
 import 'models.dart';
 import 'py_text.dart';
 import 'schema.dart';
@@ -124,11 +125,22 @@ ContinuityResult continuityWarnings(
   // The turns after it say nothing more, as the player's state keeps them
   // unconscious until healed and the status line shows it.
   final before = player?.state.hitPointsCurrent;
-  final after =
-      mechanics?.characters[MechanicalTarget.player]?.state.hitPointsCurrent;
-  if (player != null && before != null && before > 0 && after == 0) {
+  final afterState = mechanics?.characters[MechanicalTarget.player]?.state;
+  final after = afterState?.hitPointsCurrent;
+  // Once for a death (#568), from a death save or damage; a fall that kills
+  // warns of the death alone.
+  final died = player != null &&
+      afterState != null &&
+      !isDead(player.state) &&
+      isDead(afterState);
+  if (died) {
+    warnings.add(ContinuityWarning('${player.name} has died.',
+        source: WarningSource.engine));
+  } else if (player != null && before != null && before > 0 && after == 0) {
     warnings.add(ContinuityWarning(
-        '${player.name} is at 0 hit points and unconscious until healed.',
+        afterState!.deathSaveFailures != null
+            ? '${player.name} is at 0 hit points and dying.'
+            : '${player.name} is at 0 hit points and unconscious until healed.',
         source: WarningSource.engine));
   }
   for (final missing in mechanics?.missingConditions ?? const []) {

@@ -96,8 +96,7 @@ void main() {
           mechanics: mechanics(turn, player: hp(5, 10)));
 
       expect(result.warnings, [
-        const ContinuityWarning(
-            'Ari is at 0 hit points and unconscious until healed.',
+        const ContinuityWarning('Ari is at 0 hit points and dying.',
             source: WarningSource.engine),
       ]);
     });
@@ -333,7 +332,7 @@ void main() {
       final turns = await provider.loadTurns(campaignId);
       expect(turns.single.narration, 'You cannot find a rope.');
       expect(turns.single.warnings, [
-        'Ari is at 0 hit points and unconscious until healed.',
+        'Ari is at 0 hit points and dying.',
         'The story said Edrin is no longer blinded, '
             'but Edrin was not blinded.',
         'Ari has no rope to climb with.',
@@ -365,33 +364,45 @@ void main() {
       ]);
 
       final (fall, _) = await play(provider, 'charge');
-      await play(provider, 'get up', turnId: 't2');
-      await play(provider, 'get up', turnId: 't3');
+      // Ari is dying (#568): turn t2's death save rolls 5, a failure; t3's
+      // rolls 13, a success, and its damage at 0 is a second failure.
+      final (second, _) = await play(provider, 'get up', turnId: 't2');
+      final (third, _) = await play(provider, 'get up', turnId: 't3');
+      expect(second, ['Death save: 5, a failure (0 successes, 1 failure).']);
+      expect(third, [
+        'Death save: 13, a success (1 success, 1 failure).',
+        'Ari takes 2 damage while dying: a failed death save (2 failures).',
+      ]);
       final ari = (await state.mechanicalState(campaignId, userId))!;
       expect(ari.hitPointsCurrent, 0);
       expect(ari.conditions, ['unconscious']);
+      expect((ari.deathSaveSuccesses, ari.deathSaveFailures), (1, 2));
       expect(await provider.loadStatus(campaignId),
           contains('Ari: 0/12 hit points · unconscious'));
       expect(
           fall,
-          contains(
-              'Ari takes 9 damage and falls unconscious (0/12 hit points).'));
+          contains('Ari takes 9 damage and falls unconscious '
+              '(0/12 hit points), dying.'));
       final turns = await provider.loadTurns(campaignId);
       expect([
         for (final turn in turns) turn.warnings
       ], [
-        ['Ari is at 0 hit points and unconscious until healed.'],
+        ['Ari is at 0 hit points and dying.'],
         isEmpty,
         isEmpty,
       ]);
 
-      final (woke, _) = await play(provider, 'wake', turnId: 't4');
+      // Turn t5's save rolls 12, a success; then the healing wakes Ari.
+      final (woke, _) = await play(provider, 'wake', turnId: 't5');
 
-      expect(woke,
-          ['Ari recovers 4 hit points (4/12) and is no longer unconscious.']);
+      expect(woke, [
+        'Death save: 12, a success (2 successes, 2 failures).',
+        'Ari recovers 4 hit points (4/12) and is no longer unconscious.',
+      ]);
       final healed = (await state.mechanicalState(campaignId, userId))!;
       expect(healed.hitPointsCurrent, 4);
       expect(healed.conditions, isEmpty);
+      expect(healed.deathSaveFailures, isNull);
       // The model's own removal is not a contradiction.
       expect((await provider.loadTurns(campaignId)).last.warnings, isEmpty);
 
