@@ -156,10 +156,12 @@ class LorebookImporter {
         name: name.isEmpty ? _stem(fileName) : name, read: read);
   }
 
+  /// A file name's last extension, such as `.json`.
+  static final _extension = RegExp(r'(?<=.)\.[^.]*$');
+
   static String _stem(String fileName) {
     final base = fileName.split(RegExp(r'[\\/]')).last;
-    final dot = base.lastIndexOf('.');
-    final stem = (dot > 0 ? base.substring(0, dot) : base).trim();
+    final stem = base.replaceFirst(_extension, '').trim();
     return stem.isEmpty ? 'Lorebook' : stem;
   }
 
