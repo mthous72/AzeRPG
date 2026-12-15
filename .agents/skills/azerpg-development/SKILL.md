@@ -28,14 +28,15 @@ before acting. Respect any additional instructions in the request.
 - `/implement_plan 694` — Find the agreed plan in the conversation, issue links,
   or repository, including an open plan PR. If no plan exists or versions
   conflict materially, ask which plan to use. Check it against current code,
-  implement it, validate locally, audit the criteria, and open or update a
-  linked draft PR. Report evidence and blockers.
+  implement it, run the local gate (`tools/check.ps1`, see Workflow step 5),
+  audit the criteria, and open or update a linked draft PR. Report evidence and blockers.
 - `/ship_ticket 694` — Run the complete workflow. Reuse existing work or
-  develop a plan and implement it in the same run. Monitor CI, investigate
-  failures, fix relevant problems and rerun checks on the latest commit.
-  Mark the PR ready for review only after every criterion has evidence,
-  local validation passes, and all required checks pass. Report missing checks
-  or external blockers explicitly. Merge only with explicit authorization.
+  develop a plan and implement it in the same run. Run the local gate
+  (`tools/check.ps1`), investigate failures, fix relevant problems and rerun it
+  on the latest commit. GitHub Actions is disabled for this repository, so CI
+  does not run; the local gate is the check. Mark the PR ready for review only
+  after every criterion has evidence and the local gate passes. Report the gate
+  result and any external blockers explicitly. Merge only with explicit authorization.
 
 ## Workflow
 
@@ -43,9 +44,9 @@ before acting. Respect any additional instructions in the request.
 2. Audit whether the issue is one coherent deliverable. If it combines architecture, runtime behavior, platform validation, migration, or UX with separate testable outcomes, decompose it into child issues before coding. Each child issue must have explicit in-scope and out-of-scope criteria, dependencies, and an observable completion test. Revise the parent issue to describe only the remaining deliverable.
 3. Work out the outcome, interfaces, data flow, error handling, security and compatibility implications, and tests. Share material assumptions briefly and proceed with reasonable defaults. Ask only when an essential decision cannot be inferred, or before an action that requires separate authorization.
 4. Implement the smallest coherent change that satisfies the issue, including appropriate tests and documentation. Reuse existing behavior and preserve unrelated changes.
-5. Run the relevant unit, integration, UI, formatting, lint, type, migration, and security checks as applicable. Investigate failures, fix task-related problems, and rerun affected checks. Report checks that cannot run and why.
+5. Run the relevant unit, integration, UI, formatting, lint, type, migration, and security checks as applicable. Investigate failures, fix task-related problems, and rerun affected checks. Report checks that cannot run and why. Run the quality gate from the repository root with `pwsh tools/check.ps1` (format, analyze, tests). GitHub Actions is disabled, so this is the only check; the pre-push hook runs it on `git push`, and only one gate runs at a time.
 6. Review the finished diff against every acceptance criterion. Do not call a foundation, scaffold, or partial vertical slice complete when runtime wiring, platform validation, or recovery behavior is still absent. Mark each criterion implemented, partially implemented, deferred, or blocked with evidence.
-7. Check the current base branch and existing pull requests. Create or use an appropriate issue branch without discarding user work. Commit only the intended files, push the branch, and open a draft pull request linked to the issue. Describe the outcome, validation, and remaining limitations for reviewers. If a prerequisite or permission blocks a step, complete the remaining independent work and report the specific blocker.
+7. Check the current base branch and existing pull requests. Create or use an appropriate issue branch without discarding user work. Commit only the intended files, push the branch, and open a draft pull request linked to the issue. Describe the outcome, validation, and remaining limitations for reviewers. If a prerequisite or permission blocks a step, complete the remaining independent work and report the specific blocker. Do the work in its own git worktree under `AzeRPG.worktrees/`, branched from the latest base, not in the main checkout. If the issue names an integration branch (for example `dev/epic-714`), branch from it and set the PR base to it instead of `main`.
 8. Report the pull request, what changed, evidence from checks, and outstanding work. Do not merge, close issues manually, or start another issue unless the user authorizes that action.
 
 When the user requests only a review, plan, or another narrower outcome, stop at that requested outcome. If a change needs explicit authorization due to applicable policy or a genuinely irreversible action, prepare the work for review before asking.
