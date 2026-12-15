@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,10 +14,17 @@ import '../../../theme/storybook_theme.dart';
 /// The conversation so far, with the narration of the turn being played.
 ///
 /// It follows the newest text while the player is at the bottom (#533):
-/// it opens there, and stays there as narration streams in, messages are
-/// added or the keyboard opens. Scrolling up stops following, so the
-/// player's place stays put; scrolling back to the bottom, Jump to latest
-/// or sending an action ([followLatest]) resumes it.
+/// it opens there, and stays there as messages are added or the keyboard
+/// opens. Scrolling up stops following, so the player's place stays put;
+/// scrolling back to the bottom, Jump to latest or sending an action
+/// ([followLatest]) resumes it.
+///
+/// A reply is read from its start (#755): sending shows "Thinking…", but
+/// once the reply's first words arrive the list stops following and the
+/// text grows in place. When the turn completes, the list jumps so the
+/// player's action, or the start of the opening scene, is at the top. A
+/// scroll by the player or Jump to latest during the turn cancels that
+/// jump; a turn that fails or is cancelled has none.
 class PlayMessageList extends StatefulWidget {
   const PlayMessageList(
       {required this.controller,
@@ -74,6 +82,20 @@ class PlayMessageListState extends State<PlayMessageList> {
   /// Counts the announcements, so the same text twice is still a change.
   int _announcements = 0;
 
+  /// Whether the turn being played ends with the jump to its action
+  /// (#755). Set when a turn starts, and on a new list, whose first turn
+  /// may already be starting; cleared by a scroll of the player's or Jump
+  /// to latest.
+  bool _revealPending = true;
+
+  /// Whether the reply's first words have arrived and the list stopped
+  /// following for the rest of the turn (#755).
+  bool _holding = false;
+
+  /// The item the end-of-turn jump shows at the top: the latest turn's
+  /// action, or the first item after it (#755).
+  final _revealKey = GlobalKey(debugLabel: 'latest-turn');
+
   @override
   void initState() {
     super.initState();
@@ -111,13 +133,34 @@ class PlayMessageListState extends State<PlayMessageList> {
   /// Tells a screen reader that a turn ended, once (#538): its narration
   /// when it finished, its error when it failed, timed out or was
   /// cancelled. Streaming chunks are never announced.
+  ///
+  /// It also keeps the reply in place while it streams, and jumps to the
+  /// turn's action when it completes (#755).
   void _onController() {
     final controller = widget.controller;
+    // The reply's first words: stop following, so it is read from its
+    // start. Until then "Thinking…" is followed.
+    if (_revealPending &&
+        !_holding &&
+        controller.busy &&
+        controller.partial.isNotEmpty) {
+      _holding = true;
+      // A follow already on its way, as the one sending starts, reaches
+      // the end first, then stops ([_scheduleFollow]).
+      if (!_followScheduled) _following = false;
+    }
     final status = controller.status;
     final was = _status;
     _status = status;
     if (status == was) return;
     switch (status) {
+      case TurnStatus.connecting:
+        // A turn starts: its end jumps to its action, unless the player
+        // scrolls first. After streaming, it is the turn's own reload.
+        if (was != TurnStatus.streaming) {
+          _revealPending = true;
+          _holding = false;
+        }
       case TurnStatus.streaming:
         _narrationsBefore = _narrations(controller).length;
       case TurnStatus.completed:
@@ -127,17 +170,57 @@ class PlayMessageListState extends State<PlayMessageList> {
         if (before != null && narrations.length > before) {
           _announce(roleplayPlainText(narrations.last.text));
         }
+        if (_revealPending) _scheduleReveal();
+        _revealPending = false;
+        _holding = false;
       case TurnStatus.failed:
       case TurnStatus.timedOut:
       case TurnStatus.cancelled:
         _narrationsBefore = null;
+        _revealPending = false;
+        _holding = false;
         final error = controller.errorMessage;
         if (error != null && error.isNotEmpty) _announce(error);
       case TurnStatus.ready:
-      case TurnStatus.connecting:
       case TurnStatus.offline:
         break;
     }
+  }
+
+  /// After the frame, scrolls so the latest turn's action is at the top of
+  /// the view (#755), as far as the list can scroll. The action is usually
+  /// in view, where the reply began. When a reply came all at once and the
+  /// list followed it to its end, the action is above the view and not
+  /// built: the list steps up a screen at a time until it is.
+  void _scheduleReveal([int tries = 0]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final target = _revealKey.currentContext;
+      if (target == null) {
+        if (tries >= _maxJumps) return;
+        final position = _scroll.position;
+        if (position.pixels <= position.minScrollExtent) return;
+        position.jumpTo((position.pixels - position.viewportDimension)
+            .clamp(position.minScrollExtent, position.maxScrollExtent));
+        _scheduleReveal(tries + 1);
+        return;
+      }
+      _following = false;
+      unawaited(Scrollable.ensureVisible(target, alignment: 0));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// The index of the item the end-of-turn jump shows (#755): the latest
+  /// action, or, when it shows nothing (only notes, #745) or there is
+  /// none (the opening scene), the first message after it. -1 when there
+  /// is no such message.
+  static int _revealIndex(List<ConversationMessage> messages) {
+    final action = messages.lastIndexWhere((message) => message.isPlayer);
+    if (action >= 0 && withoutDirectives(messages[action].text).isNotEmpty) {
+      return action;
+    }
+    return action + 1 < messages.length ? action + 1 : -1;
   }
 
   /// Says [text]. On Android it goes in a hidden live region instead:
@@ -180,10 +263,21 @@ class PlayMessageListState extends State<PlayMessageList> {
       ]);
 
   /// Scrolls to the newest text and follows it again: on Jump to latest, and
-  /// when the player sends an action, even from higher up (#533).
+  /// when the player sends an action, even from higher up (#533). A sent
+  /// action shows "Thinking…" this way; the reply is then held in place
+  /// (#755).
   void followLatest() {
     _following = true;
     _scheduleFollow();
+  }
+
+  /// Jump to latest: the player asked for the newest text, so it is
+  /// followed for the rest of the turn, with no jump back at its end
+  /// (#755).
+  void _jumpToLatest() {
+    _revealPending = false;
+    _holding = false;
+    followLatest();
   }
 
   /// After the frame, jumps to the end of the list, and again after each
@@ -197,7 +291,11 @@ class PlayMessageListState extends State<PlayMessageList> {
       _followScheduled = false;
       if (!mounted || !_following || !_scroll.hasClients) return;
       final position = _scroll.position;
-      if (position.pixels == position.maxScrollExtent) return;
+      if (position.pixels == position.maxScrollExtent) {
+        // At the end: a reply being read from its start is held here.
+        if (_holding) _following = false;
+        return;
+      }
       position.jumpTo(position.maxScrollExtent);
       _scheduleFollow(jumps + 1);
     });
@@ -227,8 +325,17 @@ class PlayMessageListState extends State<PlayMessageList> {
 
   /// A scroll by the player, or a jump, decides whether to follow: at the
   /// bottom it follows, above it the list stays put.
+  ///
+  /// A scroll of the player's own during a turn keeps their place: the
+  /// turn ends with no jump (#755). The list's own jumps leave the scroll
+  /// direction idle, so they are not counted.
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0) return false;
+    if (notification is UserScrollNotification &&
+        notification.direction != ScrollDirection.idle) {
+      _revealPending = false;
+      _holding = false;
+    }
     if (notification is ScrollUpdateNotification ||
         notification is ScrollEndNotification) {
       _following = _atBottom(notification.metrics);
@@ -276,11 +383,66 @@ class PlayMessageListState extends State<PlayMessageList> {
     // New text, a new message or the streaming card: keep it in view.
     if (_following) _scheduleFollow();
     final welcome = opening && card ? 1 : 0;
+    // The end-of-turn jump shows this item at the top (#755).
+    final revealAt = _revealIndex(messages);
     // Undo and Regenerate go under the latest narration only (#546).
     final undoAt = controller.canUndo && widget.onUndo != null
         ? messages.lastIndexWhere((message) =>
             !message.isPlayer && !message.isCheck && !message.isWarning)
         : -1;
+    Widget item(int index) {
+      if (welcome == 1 && index == messages.length) {
+        return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Center(child: OpeningWelcome()));
+      }
+      if (index == messages.length + welcome) {
+        // Not a live region: chunks are not read out one by one; the
+        // finished turn is announced once (#538).
+        return Card(
+            child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: streaming
+              ? Spoken('Narrator', roleplayPlainText(controller.partial),
+                  child: StoryText(controller.partial))
+              : const ThinkingLine(),
+        ));
+      }
+      final message = messages[index];
+      if (message.isCheck) {
+        return StoryNotice(message.text,
+            icon: Icons.casino_outlined, speaker: 'Check');
+      }
+      if (message.isWarning) {
+        return StoryNotice(message.text,
+            icon: Icons.warning_amber_outlined,
+            speaker: 'Warning',
+            key: const Key('continuity-warning'));
+      }
+      // The player's notes to the narrator are hidden; an action that
+      // was only notes shows nothing (#745). The stored text keeps them.
+      final shown =
+          message.isPlayer ? withoutDirectives(message.text) : message.text;
+      if (shown.isEmpty) return const SizedBox.shrink();
+      final bubble = Align(
+        alignment:
+            message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
+        child: Spoken(
+            message.isPlayer ? 'You' : 'Narrator', roleplayPlainText(shown),
+            child: Card(
+                child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: StoryText(shown),
+            ))),
+      );
+      if (index != undoAt) return bubble;
+      // Outside the narration's Semantics, which hides its children.
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        bubble,
+        TurnActions(onUndo: widget.onUndo!, onRegenerate: widget.onRegenerate),
+      ]);
+    }
+
     // The player can select and copy the conversation: drag on desktop,
     // long-press on mobile (#461).
     final list = SelectionArea(
@@ -288,59 +450,9 @@ class PlayMessageListState extends State<PlayMessageList> {
       controller: _scroll,
       padding: const EdgeInsets.all(16),
       itemCount: messages.length + welcome + (card ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (welcome == 1 && index == messages.length) {
-          return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Center(child: OpeningWelcome()));
-        }
-        if (index == messages.length + welcome) {
-          // Not a live region: chunks are not read out one by one; the
-          // finished turn is announced once (#538).
-          return Card(
-              child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: streaming
-                ? Spoken('Narrator', roleplayPlainText(controller.partial),
-                    child: StoryText(controller.partial))
-                : const ThinkingLine(),
-          ));
-        }
-        final message = messages[index];
-        if (message.isCheck) {
-          return StoryNotice(message.text,
-              icon: Icons.casino_outlined, speaker: 'Check');
-        }
-        if (message.isWarning) {
-          return StoryNotice(message.text,
-              icon: Icons.warning_amber_outlined,
-              speaker: 'Warning',
-              key: const Key('continuity-warning'));
-        }
-        // The player's notes to the narrator are hidden; an action that
-        // was only notes shows nothing (#745). The stored text keeps them.
-        final shown =
-            message.isPlayer ? withoutDirectives(message.text) : message.text;
-        if (shown.isEmpty) return const SizedBox.shrink();
-        final bubble = Align(
-          alignment:
-              message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
-          child: Spoken(
-              message.isPlayer ? 'You' : 'Narrator', roleplayPlainText(shown),
-              child: Card(
-                  child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: StoryText(shown),
-              ))),
-        );
-        if (index != undoAt) return bubble;
-        // Outside the narration's Semantics, which hides its children.
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          bubble,
-          TurnActions(
-              onUndo: widget.onUndo!, onRegenerate: widget.onRegenerate),
-        ]);
-      },
+      itemBuilder: (context, index) => index == revealAt
+          ? KeyedSubtree(key: _revealKey, child: item(index))
+          : item(index),
     ));
     return _withAnnouncement(NotificationListener<ScrollMetricsNotification>(
       onNotification: _onMetrics,
@@ -355,7 +467,7 @@ class PlayMessageListState extends State<PlayMessageList> {
               child: IconButton.filled(
                 key: const Key('jump-to-latest'),
                 tooltip: 'Jump to latest',
-                onPressed: followLatest,
+                onPressed: _jumpToLatest,
                 // The label is the button's name for screen readers.
                 icon: const Icon(Icons.arrow_downward,
                     semanticLabel: 'Jump to latest'),
