@@ -89,9 +89,11 @@ void main() {
         theme: storybookTheme(),
         home: ResumeCampaignPage(
           pickBundle: () async => picked,
+          play: PlayServices(
+            streamClient: RecoveryProvider(offline: true).client,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+          ),
           campaignStore: _DeviceCampaigns(device),
-          streamClient: RecoveryProvider(offline: true).client,
-          cache: SecureStorageCacheStore(MemoryStorage()),
           porter: CampaignPorter(device),
           deleter:
               CampaignDeleter(device, safetyCopies: safety ? copies : null),

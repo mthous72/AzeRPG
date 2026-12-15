@@ -3,36 +3,18 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../services/campaigns/campaign_cast_service.dart';
-import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_deleter.dart';
-import '../services/campaigns/campaign_model_settings_service.dart';
-import '../services/campaigns/content_limits_service.dart';
-import '../services/campaigns/default_models_service.dart';
-import '../services/campaigns/house_rules_service.dart';
-import '../services/campaigns/play_style_service.dart';
 import '../services/campaigns/campaign_store.dart';
-import '../services/journal/journal_service.dart';
-import '../services/local_cache.dart';
-import '../services/model_router.dart';
-import '../services/npc_state/npc_state_service.dart';
-import '../services/openrouter_model_catalog.dart';
-import '../services/outlines/outline_service.dart';
-import '../services/places/places_service.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
 import '../services/portable/safety_copies.dart';
 import '../services/portable/story_exporter.dart';
-import '../services/secure_key_store.dart';
-import '../services/settings/director_mode_store.dart';
-import '../services/settings/story_text_size_store.dart';
-import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'campaign_characters_page.dart';
-import 'conversation_page.dart';
 import 'journal_page.dart';
 import 'outline_review_page.dart';
+import 'play_services.dart';
 import 'safety_copies_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/backup_restore.dart' show restoredMessage;
@@ -40,42 +22,30 @@ import 'widgets/messages.dart';
 import 'widgets/play_style_choice.dart' show playStyleLabel;
 import 'widgets/save_file.dart';
 
+export 'play_services.dart' show PlayServices;
 export 'widgets/save_file.dart' show SaveBundle, fileNameFor;
 
 class ResumeCampaignPage extends StatefulWidget {
   const ResumeCampaignPage(
       {required this.campaignStore,
-      required this.streamClient,
-      required this.cache,
+      required this.play,
       this.porter,
       this.deleter,
       this.safetyCopies,
-      this.outlines,
-      this.npcState,
-      this.journal,
-      this.places,
-      this.cast,
-      this.characters,
-      this.playStyle,
-      this.contentLimits,
-      this.houseRules,
-      this.modelSettings,
-      this.models,
-      this.providers,
-      this.keyStore,
-      this.textSize,
-      this.directorMode,
-      this.defaultModels,
-      this.story,
       this.pickBundle,
       this.saveBundle,
-      this.advancedFeatures = true,
       super.key});
   final CampaignStore campaignStore;
-  final TurnStreamClient streamClient;
 
-  /// Where the campaign list and conversations are cached.
-  final LocalCacheStore cache;
+  /// Opens a campaign for play (#573). Its cache keeps the campaign list
+  /// too. Its outline, journal, cast and characters services, story
+  /// exporter and advanced features also serve this page: each campaign's
+  /// Outline, Journal, Edit characters (#515) and Export story (#548), each
+  /// hidden when its service is null. With advanced features off (#430,
+  /// ADR-013), the page is titled Continue and hides Import, Export all,
+  /// and each campaign's Export, Outline, Journal and Restore snapshot,
+  /// keeping tap to play, Edit characters, Export story and Delete (#435).
+  final PlayServices play;
 
   /// Exports and imports campaigns. Null hides both.
   final CampaignPorter? porter;
@@ -88,85 +58,19 @@ class ResumeCampaignPage extends StatefulWidget {
   /// or an import, and hides Safety copies.
   final SafetyCopies? safetyCopies;
 
-  /// Opens a campaign's outline. Null hides it.
-  final OutlineService? outlines;
-
-  /// Passed to the conversation, which shows the primary NPC's state.
-  final NpcStateService? npcState;
-
-  /// Opens a campaign's journal, here and from the conversation. Null
-  /// when the journal is not kept on this device, which hides it.
-  final JournalService? journal;
-
-  /// Passed to the play screen, which opens the campaign's places.
-  final PlacesService? places;
-
-  /// Passed to the conversation, which opens the campaign's other NPCs.
-  /// With [characters], each campaign also has Edit characters (#515).
-  final CampaignCastService? cast;
-
-  /// Passed to the play screen, which shows the campaign's characters'
-  /// sheets (#514). With [cast], each campaign has Edit characters (#515).
-  final CampaignCharactersService? characters;
-
-  /// Passed to the play screen, where the campaign's play style changes.
-  final PlayStyleService? playStyle;
-
-  /// Passed to the play screen, where the campaign's content limits change.
-  final ContentLimitsService? contentLimits;
-
-  /// Passed to the play screen: changes a campaign's house rules (#670).
-  final HouseRulesService? houseRules;
-
-  /// Passed to the play screen, where the campaign's model changes.
-  final CampaignModelSettingsService? modelSettings;
-
-  /// Passed to the play screen, for choosing the model from OpenRouter's
-  /// list.
-  final OpenRouterModelCatalog? models;
-
-  /// Passed to [ConversationPage]: the campaign's provider choices (#446).
-  final ModelRouter? providers;
-
-  /// Passed to the play screen, which checks an OpenRouter key is saved.
-  final SecureKeyStore? keyStore;
-
-  /// Passed to the play screen, where the story text size changes (#418).
-  final StoryTextSizeStore? textSize;
-
-  /// Passed to the play screen: each campaign's director mode, for Last
-  /// prompt (#471).
-  final DirectorModeStore? directorMode;
-
-  /// Passed to the play screen, which says when the campaign's models
-  /// differ from the default models (#510).
-  final DefaultModelsService? defaultModels;
-
-  /// Exports each campaign's story as Markdown (#548), here and from the
-  /// play screen, in both modes. Null hides Export story.
-  final StoryExporter? story;
-
   /// Chooses a file to import; the platform file picker by default.
   final Future<PlatformFile?> Function()? pickBundle;
 
-  /// Saves an export, and a story export here and from the play screen
-  /// (#548); the platform save dialog by default.
+  /// Saves an export and a story export from this page (#548); the
+  /// platform save dialog by default. The play screen saves with the
+  /// [play] services' own.
   final SaveBundle? saveBundle;
-
-  /// Whether the advanced features are shown (#430, ADR-013). The full app
-  /// by default. Simple mode passes false, which titles the page Continue
-  /// and hides Import, Export all, and each campaign's Export, Outline,
-  /// Journal and Restore snapshot, keeping tap to play, Edit characters
-  /// (#515), Export story (#548) and Delete (#435).
-  /// Passed to the play screen.
-  final bool advancedFeatures;
 
   @override
   State<ResumeCampaignPage> createState() => _ResumeCampaignPageState();
 }
 
 class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
-  LocalCacheStore get _cache => widget.cache;
   List<CampaignSummary> _campaigns = [];
   bool _loading = true;
   bool _offline = false;
@@ -349,7 +253,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         context: context,
         builder: (_) => DeleteCampaignDialog(
             title: campaign.title,
-            canExport: widget.porter != null && widget.advancedFeatures,
+            canExport: widget.porter != null && widget.play.advancedFeatures,
             keepsCopy: deleter.keepsSafetyCopies));
     if (confirmed != true || !mounted) return;
     // With safety copies, a copy is kept first (#562). One that cannot be
@@ -427,7 +331,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
 
   @override
   Widget build(BuildContext context) {
-    final advanced = widget.advancedFeatures;
+    final advanced = widget.play.advancedFeatures;
     // Simple mode hides export and import (#435).
     final portable = widget.porter != null && advanced;
     final idle = !_loading && !_working;
@@ -498,7 +402,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
           subtitle:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (campaignDetails(campaign, DateTime.now(),
-                    playStyle: widget.advancedFeatures)
+                    playStyle: widget.play.advancedFeatures)
                 case final details?)
               Text(details, key: Key('campaign-details-${campaign.id}')),
             Wrap(children: [
@@ -509,7 +413,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: idle ? () => _rename(campaign) : null),
               // In both modes (#548).
-              if (widget.story case final story?)
+              if (widget.play.story case final story?)
                 IconButton(
                     key: Key('export-story-${campaign.id}'),
                     tooltip: 'Export story of ${campaign.title}',
@@ -521,8 +425,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                     tooltip: 'Export ${campaign.title}',
                     icon: const Icon(Icons.save_alt),
                     onPressed: idle ? () => _export([campaign]) : null),
-              if (widget.outlines case final outlines?
-                  when widget.advancedFeatures)
+              if (widget.play.outlines case final outlines?
+                  when widget.play.advancedFeatures)
                 IconButton(
                     tooltip: 'Outline of ${campaign.title}',
                     icon: const Icon(Icons.account_tree_outlined),
@@ -533,8 +437,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                                     campaignId: campaign.id,
                                     outlines: outlines)))
                         : null),
-              if (widget.journal case final journal?
-                  when widget.advancedFeatures)
+              if (widget.play.journal case final journal?
+                  when widget.play.advancedFeatures)
                 IconButton(
                     tooltip: 'Journal of ${campaign.title}',
                     icon: const Icon(Icons.menu_book_outlined),
@@ -544,7 +448,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                                 builder: (_) => JournalPage(
                                     campaignId: campaign.id, journal: journal)))
                         : null),
-              if (widget.advancedFeatures)
+              if (widget.play.advancedFeatures)
                 IconButton(
                     tooltip: 'Restore snapshot',
                     icon: const Icon(Icons.history),
@@ -558,7 +462,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                         : null),
               // In both modes (#515): it opens the campaign's characters
               // without starting play.
-              if ((widget.characters, widget.cast)
+              if ((widget.play.characters, widget.play.cast)
                   case (final characters?, final cast?))
                 IconButton(
                     key: Key('edit-characters-${campaign.id}'),
@@ -572,7 +476,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                                     title: campaign.title,
                                     characters: characters,
                                     cast: cast,
-                                    advancedFeatures: widget.advancedFeatures)))
+                                    advancedFeatures:
+                                        widget.play.advancedFeatures)))
                         : null),
               if (widget.deleter != null)
                 IconButton(
@@ -587,32 +492,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
 
   /// Opens [campaign] for play.
   Future<void> _play(CampaignSummary campaign) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => ConversationPage(
-              campaignId: campaign.id,
-              title: campaign.title,
-              streamClient: widget.streamClient,
-              cache: _cache,
-              outlines: widget.outlines,
-              npcState: widget.npcState,
-              journal: widget.journal,
-              places: widget.places,
-              cast: widget.cast,
-              characters: widget.characters,
-              playStyle: widget.playStyle,
-              contentLimits: widget.contentLimits,
-              houseRules: widget.houseRules,
-              modelSettings: widget.modelSettings,
-              models: widget.models,
-              providers: widget.providers,
-              keyStore: widget.keyStore,
-              textSize: widget.textSize,
-              directorMode: widget.directorMode,
-              defaultModels: widget.defaultModels,
-              story: widget.story,
-              saveStory: widget.saveBundle,
-              playOpening: true,
-              advancedFeatures: widget.advancedFeatures)));
+      widget.play.open(context, campaign.id, title: campaign.title);
 }
 
 /// [campaign]'s row details (#547): when it was last played, its turns,

@@ -299,7 +299,8 @@ void main() {
       await tester.tap(find.byKey(const Key('home-continue')));
       await settle(tester);
       final page = find.byType(ResumeCampaignPage);
-      final advanced = tester.widget<ResumeCampaignPage>(page).advancedFeatures;
+      final advanced =
+          tester.widget<ResumeCampaignPage>(page).play.advancedFeatures;
       Navigator.of(tester.element(page)).pop();
       await settle(tester);
       return advanced;

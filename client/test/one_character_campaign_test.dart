@@ -165,8 +165,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: LocalCampaignStore.fromDatabase(database),
-      streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(storage),
+      play: PlayServices(
+        streamClient: RecoveryProvider(offline: true).client,
+        cache: SecureStorageCacheStore(storage),
+      ),
     )));
     await tester.pumpAndSettle();
 

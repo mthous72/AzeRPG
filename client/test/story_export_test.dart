@@ -277,14 +277,16 @@ void main() {
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: LocalCampaignStore.fromDatabase(db),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: SecureStorageCacheStore(MemoryStorage()),
-            story: _exporter(db),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              story: _exporter(db),
+              advancedFeatures: advanced,
+            ),
             saveBundle: (name, bytes) async {
               saved.add((name, bytes));
               return accept;
             },
-            advancedFeatures: advanced,
           )));
       await tester.pumpAndSettle();
     }
@@ -324,8 +326,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           home: ResumeCampaignPage(
         campaignStore: LocalCampaignStore.fromDatabase(db),
-        streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
+        play: PlayServices(
+          streamClient: RecoveryProvider(offline: true).client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+        ),
       )));
       await tester.pumpAndSettle();
 

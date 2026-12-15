@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
-import 'screens/conversation_page.dart';
 import 'screens/credits_page.dart';
 import 'screens/character_library_page.dart';
 import 'screens/crash_reports_page.dart';
@@ -21,7 +20,6 @@ import 'services/local_database.dart';
 import 'services/model_router.dart';
 import 'services/provider_catalog.dart';
 import 'services/providers_controller.dart';
-import 'services/settings/director_mode_store.dart';
 import 'services/provider_mode.dart';
 import 'services/secure_key_store.dart';
 import 'theme/book_transitions.dart';
@@ -203,7 +201,8 @@ class CampaignsPage extends StatefulWidget {
   /// Passed to Restore from backup (#560); the platform picker when null.
   final PickBundle? pickBundle;
 
-  /// Passed to Back up everything (#560); the platform dialog when null.
+  /// Passed to Back up everything (#560), to Resume's exports and to play's
+  /// Export story (#548, #573); the platform dialog when null.
   final SaveBundle? saveBundle;
 
   @override
@@ -349,17 +348,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
         ),
       );
 
-  /// Opens play. With [replace], it takes the place of the screen on top.
-  /// [title] names the campaign in the app bar (#549).
-  void _openConversation(BuildContext context, String campaignId,
-      {String? title, bool replace = false}) {
-    final navigator = Navigator.of(context);
-    final route = MaterialPageRoute<void>(
-      builder: (_) => ConversationPage(
-        campaignId: campaignId,
-        title: title,
-        cache: services.cache,
+  /// What the play screen needs, the same on every path into play (#573).
+  PlayServices get _play => PlayServices(
         streamClient: services.turnStream,
+        cache: services.cache,
         outlines: services.outlineService,
         npcState: services.npcStateService,
         journal: services.journalService,
@@ -374,16 +366,19 @@ class _CampaignsPageState extends State<CampaignsPage> {
         providers: services.directModels,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
-        directorMode: DirectorModeStore(services.database),
+        directorMode: services.directorMode,
         defaultModels: services.defaultModels,
         story: services.storyExporter,
-        playOpening: true,
+        saveStory: widget.saveBundle,
         advancedFeatures: services.advancedFeatures.isOn,
-      ),
-    );
-    unawaited(
-        replace ? navigator.pushReplacement(route) : navigator.push(route));
-  }
+      );
+
+  /// Opens play. With [replace], it takes the place of the screen on top.
+  /// [title] names the campaign in the app bar (#549).
+  void _openConversation(BuildContext context, String campaignId,
+          {String? title, bool replace = false}) =>
+      unawaited(
+          _play.open(context, campaignId, title: title, replace: replace));
 
   /// Whether a backup or restore is under way (#560): Tools disables both
   /// until it ends.
@@ -437,29 +432,11 @@ class _CampaignsPageState extends State<CampaignsPage> {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ResumeCampaignPage(
         campaignStore: services.campaignStore,
-        cache: services.cache,
-        streamClient: services.turnStream,
+        play: _play,
         porter: services.campaignPorter,
         deleter: services.campaignDeleter,
         safetyCopies: services.safetyCopies,
-        outlines: services.outlineService,
-        npcState: services.npcStateService,
-        journal: services.journalService,
-        places: services.placesService,
-        cast: services.campaignCastService,
-        characters: services.campaignCharactersService,
-        playStyle: services.playStyleService,
-        contentLimits: services.contentLimitsService,
-        houseRules: services.houseRulesService,
-        modelSettings: services.campaignModelSettingsService,
-        models: services.modelCatalog,
-        providers: services.directModels,
-        keyStore: services.keyStore,
-        textSize: services.storyTextSize,
-        directorMode: DirectorModeStore(services.database),
-        defaultModels: services.defaultModels,
-        story: services.storyExporter,
-        advancedFeatures: services.advancedFeatures.isOn,
+        saveBundle: widget.saveBundle,
       ),
     ));
   }
