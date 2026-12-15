@@ -44,6 +44,12 @@ String? chooseCardGreeting(List<String> greetings, {int? chosen}) {
 final _npcMacro = RegExp(r'\{\{char\}\}|<bot>', caseSensitive: false);
 final _userMacro = RegExp(r'\{\{user\}\}|<user>', caseSensitive: false);
 
+/// [text] with `{{user}}` and `<USER>` replaced by [userName], ignoring
+/// case, then trimmed; `{{char}}` and other macros are left as they are. For
+/// a lorebook file (#357), which has no character of its own.
+String fillUserMacro(String text, {required String userName}) =>
+    text.replaceAll(_userMacro, userName).trim();
+
 /// [text] with `{{char}}` and `<BOT>` replaced by [npcName] and `{{user}}` and
 /// `<USER>` replaced by [userName], ignoring case, then trimmed. Other macros
 /// are left as they are.
