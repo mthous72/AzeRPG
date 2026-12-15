@@ -18,7 +18,9 @@ import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
+import '../services/characters/character_library_service.dart';
 import '../services/context_fit.dart' show cardTokensOf;
+import '../services/json_coerce.dart';
 import '../services/model_router.dart' show ModelContext;
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -32,6 +34,7 @@ import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/engine_rules_editor.dart';
 import 'widgets/house_rules_field.dart';
+import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
@@ -83,6 +86,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.defaultHouseRules,
       this.defaultEngineRules,
       this.fillGenerator,
+      this.library,
       super.key});
 
   final CampaignStore campaignStore;
@@ -146,6 +150,12 @@ class CampaignCreationPage extends StatefulWidget {
   /// only, never on Create. Null, as in offline mode: no Expand and no Fill
   /// in the rest; Clear still shows.
   final CampaignFillGenerator? fillGenerator;
+
+  /// The characters saved on this device (#736). With it, each character
+  /// button first offers the saved characters of its role not already in
+  /// this campaign, then a new one. Null, or none to offer: the button
+  /// imports or sets up a new character, as before.
+  final CharacterLibraryService? library;
 
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
@@ -302,17 +312,21 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   Future<void> _setup(CharacterRole role) async {
-    final character = await Navigator.of(context).push<SavedCharacter>(
-      MaterialPageRoute(
-          builder: (_) => CharacterSetupPage(
-              campaignStore: widget.campaignStore,
-              role: role,
-              generator: widget.characterGenerator,
-              repairer: widget.cardRepairer,
-              lorebookSuggester: widget.lorebookSuggester,
-              narrative: _playStyle == PlayStyle.narrative,
-              advancedFeatures: widget.advancedFeatures)),
-    );
+    final choice = await _chooseSaved(role, 'Create or import a new one');
+    if (choice == null || !mounted) return;
+    final character = choice is SavedCharacter
+        ? choice
+        : await Navigator.of(context).push<SavedCharacter>(
+            MaterialPageRoute(
+                builder: (_) => CharacterSetupPage(
+                    campaignStore: widget.campaignStore,
+                    role: role,
+                    generator: widget.characterGenerator,
+                    repairer: widget.cardRepairer,
+                    lorebookSuggester: widget.lorebookSuggester,
+                    narrative: _playStyle == PlayStyle.narrative,
+                    advancedFeatures: widget.advancedFeatures)),
+          );
     if (character != null && mounted) {
       setState(() {
         _characters[role] = character;
@@ -930,15 +944,81 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// Imports a card for [role] with Advanced features off: the import-only
   /// character step (#433), for a story alone. Returns the saved character,
   /// or null when the player cancelled.
-  Future<SavedCharacter?> _import(CharacterRole role) =>
-      Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
-          builder: (_) => CharacterSetupPage(
-              campaignStore: widget.campaignStore,
-              role: role,
-              narrative: true,
-              advancedFeatures: false,
-              lorebookSuggester: widget.lorebookSuggester,
-              pickFile: widget.pickFile)));
+  /// With a [CampaignCreationPage.library], a saved character may be
+  /// chosen instead (#736).
+  Future<SavedCharacter?> _import(CharacterRole role) async {
+    final choice = await _chooseSaved(role, 'Import a new card');
+    if (choice is SavedCharacter) return choice;
+    if (choice == null || !mounted) return null;
+    return Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+            campaignStore: widget.campaignStore,
+            role: role,
+            narrative: true,
+            advancedFeatures: false,
+            lorebookSuggester: widget.lorebookSuggester,
+            pickFile: widget.pickFile)));
+  }
+
+  /// Offers the saved characters of [role] (#736) that have a name and are
+  /// not already in this campaign, under a first row, [newLabel], for a new
+  /// one. Returns the saved character chosen, `true` for a new one, or null
+  /// when cancelled. With no library, none to offer, or a library that
+  /// cannot be read, returns `true` at once: the new-character step opens
+  /// as before.
+  Future<Object?> _chooseSaved(CharacterRole role, String newLabel) async {
+    final library = widget.library;
+    if (library == null) return true;
+    final List<LibraryCharacter> saved;
+    try {
+      saved = await library.list();
+    } catch (_) {
+      return mounted ? true : null;
+    }
+    if (!mounted) return null;
+    final chosen = {
+      for (final character in [..._characters.values, ..._npcs]) character.id,
+    };
+    final candidates = [
+      for (final entry in saved)
+        if (entry.character.json['role'] == role.wire &&
+            !isUnnamedCharacter(jsonText(entry.character.json['name'])) &&
+            !chosen.contains(entry.id))
+          entry.character,
+    ];
+    if (candidates.isEmpty) return true;
+    final player = role == CharacterRole.user;
+    final noun = player ? 'characters' : 'NPCs';
+    return showDialog<Object>(
+      context: context,
+      builder: (context) => SearchablePickerDialog<SavedCharacter>(
+        title: player ? 'Choose your character' : 'Choose an NPC',
+        searchKey: const Key('saved-character-search'),
+        searchLabel: 'Search saved $noun',
+        noMatchesText: 'No saved $noun match the search.',
+        note: Text('Saved $noun not already in this campaign.'),
+        search: (query) {
+          final needle = query.trim().toLowerCase();
+          return [
+            for (final candidate in candidates)
+              if (needle.isEmpty ||
+                  candidate.name.toLowerCase().contains(needle))
+                candidate,
+          ];
+        },
+        leadingRow: (context) => ListTile(
+          key: const Key('saved-character-new'),
+          title: Text(newLabel),
+          onTap: () => Navigator.of(context).pop(true),
+        ),
+        tileBuilder: (context, candidate) => ListTile(
+          key: Key('saved-character-${candidate.id}'),
+          title: Text(candidate.name),
+          onTap: () => Navigator.of(context).pop(candidate),
+        ),
+      ),
+    );
+  }
 
   /// The sentence that refuses [character] when another of the campaign's
   /// characters, other than [replacing], has its name without regard to

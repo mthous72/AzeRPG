@@ -336,6 +336,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
           defaultEngineRules: services.defaultEngineRules.load,
           // Expand and Fill in the rest (#718); offline asks no model.
           fillGenerator: services.campaignFillGenerator(),
+          // Offers the characters saved on this device (#736).
+          library: services.characterLibrary,
           // The default story model, for the note when the cards are large
           // for its context (#531). Offline asks no model.
           storyModel: services.directModels == null ? null : _defaultStoryModel,
