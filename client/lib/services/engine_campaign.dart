@@ -128,12 +128,17 @@ Map<String, dynamic> campaignWithEngineRules(
 /// Like [playStyleKey], it is the device's own.
 const campaignTypeKey = 'campaign_type';
 
-/// [campaign]'s type: Relationship only when the row says so, and
-/// Adventure for a row with none, or a value this app does not know.
-String campaignTypeOf(Map<String, dynamic>? campaign) =>
-    campaign?[campaignTypeKey] == CampaignType.relationship
-        ? CampaignType.relationship
-        : CampaignType.adventure;
+/// [campaign]'s type: Relationship only when the row says so and it has a
+/// primary NPC to have the relationship with (#729), and Adventure for a row
+/// with none, or a value this app does not know.
+String campaignTypeOf(Map<String, dynamic>? campaign) {
+  final npc = campaign?['primary_npc_id'];
+  return campaign?[campaignTypeKey] == CampaignType.relationship &&
+          npc is String &&
+          npc.isNotEmpty
+      ? CampaignType.relationship
+      : CampaignType.adventure;
+}
 
 /// The key of a campaign row that holds where a relationship campaign's
 /// relationship starts (#648): one of [RelationshipBand]'s values. Like

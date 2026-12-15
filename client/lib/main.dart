@@ -252,6 +252,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
             services.advancedFeatures.isOn ? services.defaultEngineRules : null,
         models: services.modelCatalog,
         providers: services.directModels,
+        fillGenerator: services.campaignFillGenerator(),
+        library: services.characterLibrary,
       ),
     ));
   }
@@ -332,6 +334,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
           defaultHouseRules: services.defaultHouseRules.load,
           // Starts a D&D 5e campaign's Engine rules (#683).
           defaultEngineRules: services.defaultEngineRules.load,
+          // Expand and Fill in the rest (#718); offline asks no model.
+          fillGenerator: services.campaignFillGenerator(),
           // The default story model, for the note when the cards are large
           // for its context (#531). Offline asks no model.
           storyModel: services.directModels == null ? null : _defaultStoryModel,

@@ -1566,6 +1566,46 @@ void main() {
     });
   });
 
+  group('a campaign with only an NPC card (#717)', () {
+    /// The export of campaign c1 made into one whose only card is the saved
+    /// NPC card Mara, played as the player: no primary NPC, and a copy of
+    /// the card with the player's role. [copyRole] is the copy's role, or
+    /// null for no copy.
+    Future<Uint8List> npcOnly({String? copyRole = 'user'}) async {
+      final content = contentOf(await exportPhone());
+      final bundled = (content['campaigns'] as List).single as Map;
+      final campaign = bundled['campaign'] as Map<String, dynamic>
+        ..remove('primary_npc_id');
+      final mara = character('c1-pc', 'npc', 'Mara');
+      bundled['characters'] = [mara];
+      if (copyRole != null) {
+        campaign[characterCopiesKey] = {
+          'c1-pc': character('c1-pc', copyRole, 'Mara'),
+        };
+      }
+      return fileWith(content, version: CampaignBundle.formatVersion);
+    }
+
+    test('is accepted: the saved card is an NPC, the campaign plays a copy',
+        () async {
+      final bundle = CampaignBundle.decode(await npcOnly());
+
+      expect(bundle.campaigns.single.campaign['user_character_id'], 'c1-pc');
+    });
+
+    for (final (name, copyRole) in [
+      ('without the copy', null),
+      ('with a copy that is still an NPC', 'npc'),
+    ]) {
+      test('is refused $name', () async {
+        final bytes = await npcOnly(copyRole: copyRole);
+
+        expect(() => CampaignBundle.decode(bytes),
+            throwsA(isA<BundleException>()));
+      });
+    }
+  });
+
   group('snapshot state (#556)', () {
     setUp(() => seedEngineState(phone, 'c1'));
 

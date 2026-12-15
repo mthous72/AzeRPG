@@ -11,8 +11,7 @@ import 'package:azerpg_client/theme/storybook_theme.dart';
 
 import 'support/fakes.dart';
 
-/// Saves each character under an ID for its slot, and creates the campaign
-/// only from those two.
+/// Saves each character under an ID for its slot and records campaign input.
 class _CreationStore extends FakeCharacterStore {
   @override
   Future<SavedCharacter> saveCharacter({
@@ -39,15 +38,43 @@ class _CreationStore extends FakeCharacterStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   }) async {
-    expect(userCharacterId, 'player-id');
-    expect(primaryNpcId, 'npc-id');
+    createdUser = userCharacterId;
+    createdPrimary = primaryNpcId;
+    createdType = campaignType;
+    createdGreeting = openingGreeting;
+    createdUserGreeting = openingUserGreeting;
     return CampaignSummary(id: 'campaign-id', title: title);
   }
+
+  String? createdUser;
+  String? createdPrimary;
+  String? createdType;
+  int? createdGreeting;
+  int? createdUserGreeting;
 }
 
 void main() {
-  testWidgets('requires both characters before creating a campaign',
+  test('maps NPC-only and two-card greeting selections', () {
+    const npcGreeting = (index: 1, fromUser: false);
+    const playerGreeting = (index: 0, fromUser: true);
+    expect(
+      campaignGreetingArguments(hasPlayer: false, choice: npcGreeting),
+      (openingGreeting: null, openingUserGreeting: 1),
+    );
+    expect(
+      campaignGreetingArguments(hasPlayer: true, choice: npcGreeting),
+      (openingGreeting: 1, openingUserGreeting: null),
+    );
+    expect(
+      campaignGreetingArguments(hasPlayer: true, choice: playerGreeting),
+      (openingGreeting: null, openingUserGreeting: 0),
+    );
+  });
+
+  testWidgets('creates a campaign with only the player character',
       (tester) async {
     final client = _CreationStore();
     CampaignSummary? created;
@@ -62,17 +89,79 @@ void main() {
         isNull);
     await tester.enterText(
         find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
-    for (final name in ['Ari', 'Mara']) {
-      await tester.tap(find.text('Set up').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
-      await tester.tap(find.text('Attach character'));
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(find.text('Set up').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Create and play'));
     await tester.tap(find.text('Create and play'));
     await tester.pumpAndSettle();
     expect(created?.id, 'campaign-id');
+    expect(client.createdUser, 'player-id');
+    expect(client.createdPrimary, isNull);
+  });
+
+  testWidgets('creates a campaign with only the NPC character', (tester) async {
+    final client = _CreationStore();
+    CampaignSummary? created;
+    await tester.pumpWidget(MaterialApp(
+        home: CampaignCreationPage(
+            campaignStore: client, onCreated: (value) => created = value)));
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
+    await tester.tap(find.text('Set up').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create and play'));
+    await tester.tap(find.text('Create and play'));
+    await tester.pumpAndSettle();
+    expect(created?.id, 'campaign-id');
+    expect(client.createdUser, 'npc-id');
+    expect(client.createdPrimary, isNull);
+    expect(client.createdType, 'adventure');
+  });
+
+  testWidgets(
+      'explains NPC-only campaigns and hides Relationship until both cards',
+      (tester) async {
+    final client = _CreationStore();
+    // Tall, so the page's lazily built list shows the type choice (#718).
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: CampaignCreationPage(
+        campaignStore: client,
+        onCreated: (_) {},
+        playStyles: true,
+      ),
+    ));
+    await tester.tap(find.text('Set up').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('With only a main NPC, this card becomes your character; '
+          'the narrator writes everyone else.'),
+      findsOneWidget,
+    );
+    expect(find.text('Relationship'), findsNothing);
+    await tester.tap(find.text('Set up').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
+    await tester.tap(find.text('Attach character'));
+    await tester.pumpAndSettle();
+    expect(find.text('Relationship'), findsOneWidget);
+    // With a player card the note no longer applies.
+    expect(
+      find.text('With only a main NPC, this card becomes your character; '
+          'the narrator writes everyone else.'),
+      findsNothing,
+    );
   });
   for (final scenario in ['invalid', 'mismatch', 'skip', 'repair']) {
     testWidgets('import review handles $scenario', (tester) async {
@@ -170,7 +259,7 @@ void main() {
 
     testWidgets('a wide window shows the details left, the cast right',
         (tester) async {
-      useSize(tester, const Size(1280, 800));
+      useSize(tester, const Size(1280, 1400));
       await tester.pumpWidget(creation());
       await tester.pumpAndSettle();
 

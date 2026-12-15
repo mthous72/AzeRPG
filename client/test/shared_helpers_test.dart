@@ -10,6 +10,15 @@ void main() {
     expect(newRequestId(), isNot(newRequestId()));
   });
 
+  test('local IDs made one after another never repeat', () {
+    // A clock that steps in whole milliseconds (Windows') gives the same
+    // time to calls made close together; the IDs must still differ.
+    final ids = [for (var i = 0; i < 1000; i++) newLocalId()];
+    expect(ids.toSet(), hasLength(ids.length));
+    final numbers = ids.map(int.parse).toList();
+    expect(numbers, orderedEquals([...numbers]..sort()));
+  });
+
   test('campaign model settings start unset', () {
     // Unset means "use the default".
     const settings = CampaignModelSettings();

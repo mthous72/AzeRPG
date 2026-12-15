@@ -674,7 +674,18 @@ class BundledCampaign {
         problem(
             'is missing its ${role == 'user' ? 'player character' : 'primary NPC'}.');
       } else if (character['role'] case final String r when r != role) {
-        problem('character ${character['name']} has the wrong role.');
+        // A campaign with only an NPC card plays it as the player (#717):
+        // the saved card stays an NPC, and the campaign's own copy of it
+        // has the player's role.
+        final promoted = role == 'user' &&
+            r == 'npc' &&
+            campaign[characterCopiesKey] is Map &&
+            ((campaign[characterCopiesKey] as Map)[characterId]
+                    as Map?)?['role'] ==
+                'user';
+        if (!promoted) {
+          problem('character ${character['name']} has the wrong role.');
+        }
       }
     }
     // A campaign with no play style is played with rules.

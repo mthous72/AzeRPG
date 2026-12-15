@@ -6,6 +6,8 @@
 2. Import your character card.
 3. Optionally add NPC cards, up to 6. The first is the main NPC; the others join the cast. With
    none, the story starts without an NPC.
+   Optionally choose **Fill in the rest** to have the story model write the empty fields from the
+   cards; review them before they apply (#714).
 4. Choose **Play**. The campaign is an adventure played as a story, titled from the cards' names,
    and opens with a card greeting retold by the narrator, or a generated opening when there is
    none. When both your card and the main NPC's card have greetings, pick the one to open with

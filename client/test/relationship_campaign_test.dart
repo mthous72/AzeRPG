@@ -353,8 +353,17 @@ void main() {
       expect(campaignTypeOf({}), CampaignType.adventure);
       expect(
           campaignTypeOf({campaignTypeKey: 'heist'}), CampaignType.adventure);
-      expect(campaignTypeOf({campaignTypeKey: CampaignType.relationship}),
+      expect(
+          campaignTypeOf({
+            campaignTypeKey: CampaignType.relationship,
+            'primary_npc_id': 'n',
+          }),
           CampaignType.relationship);
+    });
+
+    test('is Adventure for a relationship with no primary NPC (#729)', () {
+      expect(campaignTypeOf({campaignTypeKey: CampaignType.relationship}),
+          CampaignType.adventure);
     });
 
     test('is set when the campaign is created', () async {
@@ -419,13 +428,14 @@ void main() {
   group('the new campaign page', () {
     testWidgets('offers the campaign type, and a relationship picks Narrative',
         (tester) async {
-      // Tall enough that the play style shows on the book's left page.
-      tester.view.physicalSize = const Size(800, 1200);
+      // Wide and tall enough that the details show on the book's left page
+      // and the characters on its right.
+      tester.view.physicalSize = const Size(1400, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
           home: CampaignCreationPage(
-              campaignStore: FakeCampaignStore(),
+              campaignStore: FakeCharacterStore(),
               onCreated: (_) {},
               playStyles: true)));
 
@@ -433,6 +443,16 @@ void main() {
       expect(find.textContaining('Quests, places'), findsOneWidget);
       expect(find.textContaining('Dice checks'), findsOneWidget);
 
+      // A relationship is with the main NPC, so it is offered once both
+      // characters are set (#729).
+      expect(find.text('Relationship'), findsNothing);
+      for (final name in ['Ari', 'Edrin']) {
+        await tester.tap(find.text('Set up').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
+        await tester.tap(find.text('Attach character'));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('Relationship'));
       await tester.pumpAndSettle();
       expect(find.textContaining('friendship, romance'), findsOneWidget);

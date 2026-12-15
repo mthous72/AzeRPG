@@ -216,6 +216,58 @@ miss for saying he is not there. The gate password's question still names the Si
 the control. Reports made before #494 used the earlier wording (two questions were put to Edrin),
 so compare them with that in mind.
 
+## Campaign fill playtest
+
+`client/tool/playtest/campaign_fill_playtest_test.dart` (#721, epic #714) runs the real
+`CampaignFillGenerator`, the calls the new campaign page and the campaign settings page make,
+against a real model. Scenario S1 is a one-character start: Fill in the rest from one short player
+card, Expand on the filled premise, Expand on a short player-typed world rule, then Clear the
+premise and fill again (only the cleared field may be refilled) and Undo. Scenario S2 is a long
+card (a description of about 3,500 characters, three lorebook entries, three alternate greetings
+and a first message) with ten planted details: Fill in the rest as the app sends it, the same
+request with the cut tail, lorebook and alternate greetings added as an `extra_context` key (the
+recorder rewrites that one request), and Regenerate from cards. The report scores objective
+checks (fields present and valid, no protected keys, player text kept, each planted detail in the
+sent prompt and in the output) and quotes every output in full for a reader to judge.
+
+It is 7 requests (4 for S1, 3 for S2), at most 10 with the one automatic retry, about 4,000 prompt
+and 600 completion tokens each: cents on a paid model, nothing on a `:free` model. Like the recall
+playtest it lives outside `client/test/`, so `flutter test`, `tools/check.ps1` and the pre-push
+hook never run it; it runs only by explicit path, and skips without a key or without
+`AZERPG_PLAYTEST_CONFIRM=yes` (it then prints the estimate).
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `AZERPG_PLAYTEST_KEY` | OpenRouter key; without it the test is skipped | none |
+| `AZERPG_PLAYTEST_MODEL` | model ID | the app's default model |
+| `AZERPG_PLAYTEST_MAX_OUTPUT` | most output tokens per request; raise it (for example 4096) for reasoning models, every `:free` model reasons | the app's default (2048) |
+| `AZERPG_PLAYTEST_CONFIRM` | `yes` to spend; otherwise print the estimate and skip | none |
+| `AZERPG_PLAYTEST_OUT` | report folder | `../thoughts/shared/playtests` (from `client/`) |
+| `AZERPG_PLAYTEST_BASE_URL` | OpenRouter's base URL, for a fake server | none |
+| `AZERPG_PLAYTEST_ONLY` | comma-separated scenario IDs (`s1`, `s2`) | all |
+
+From `client/` in PowerShell. The key stays in this shell's environment and is removed after:
+
+```powershell
+$env:AZERPG_PLAYTEST_KEY = (Get-Content "$env:USERPROFILE\.azerpg-playtest-key" -Raw).Trim()
+flutter test tool/playtest/campaign_fill_playtest_test.dart   # prints the estimate, skips
+$env:AZERPG_PLAYTEST_CONFIRM = 'yes'
+flutter test tool/playtest/campaign_fill_playtest_test.dart   # paid default model
+$env:AZERPG_PLAYTEST_MODEL = 'meta/muse-ember-1.1:free'
+$env:AZERPG_PLAYTEST_MAX_OUTPUT = '4096'
+flutter test tool/playtest/campaign_fill_playtest_test.dart   # a free model
+Remove-Item Env:AZERPG_PLAYTEST_*
+```
+
+To try it without spending, run `python tools/fake_openrouter.py --port 8765` from the repo root
+and set `AZERPG_PLAYTEST_KEY=sk-smoke-ok-dry`,
+`AZERPG_PLAYTEST_BASE_URL=http://127.0.0.1:8765/api/v1` and a temporary `AZERPG_PLAYTEST_OUT`:
+the fake's replies are not readable fills, and the report shows each as a reported failure.
+
+Reports go to `thoughts/shared/playtests/<date>-campaign-fill-<model-slug>.md`, with a `-raw.md`
+beside it holding every request and reply (no headers, key redacted). A run is one sample per
+scenario, so treat it as an anecdote.
+
 ## Definition of done
 
 A change requires relevant tests, documented schema or format changes, error handling, and acceptance-criteria evidence in its pull request.

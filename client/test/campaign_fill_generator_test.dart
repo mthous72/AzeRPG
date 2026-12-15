@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/services/app_services.dart';
@@ -69,8 +70,10 @@ void main() {
       'one card fills all seven fields with the chosen default provider and model',
       () async {
     final result = await generator().fillEmpty(cards: cards, fields: const {});
-    expect(result,
-        {for (final field in CampaignField.values) field: answer[field.key]});
+    expect(result, {
+      for (final field in CampaignField.newCampaignFields)
+        field: answer[field.key]
+    });
     expect(result.length, 7);
     final request = requests.single;
     expect(request.url.host, 'api.groq.com');
@@ -82,7 +85,9 @@ void main() {
   });
   test('only blank fields are returned even when the model proposes overwrites',
       () async {
-    final fields = {for (final field in CampaignField.values) field: 'kept'};
+    final fields = {
+      for (final field in CampaignField.newCampaignFields) field: 'kept'
+    };
     expect(await generator().fillEmpty(cards: cards, fields: fields), isEmpty);
     expect(requests, isEmpty);
     fields[CampaignField.premise] = '  ';
@@ -199,14 +204,256 @@ void main() {
       await expectLater(
           generator()
               .suggest(CampaignField.playStyle, cards: cards, fields: const {}),
-          throwsFormatException);
+          throwsA(isA<CampaignFillException>().having(
+              (e) => e.kind, 'kind', CampaignFillFailureKind.unreadable)));
       expect(requests.length, 1);
     });
   }
-  test('missing provider key fails before sending cards', () async {
-    keys = InMemorySecureKeyStore();
-    await expectLater(generator().fillEmpty(cards: cards, fields: const {}),
-        throwsA(isA<InferenceException>()));
-    expect(requests, isEmpty);
+  group('failures (#720)', () {
+    const groq = CampaignModelSettings(provider: 'groq', model: 'vision-1');
+    late List<http.Request> sent;
+    CampaignFillGenerator build(
+        Future<http.Response> Function(http.Request request, int attempt)
+            respond,
+        {CampaignModelSettings defaults = groq}) {
+      sent = [];
+      return CampaignFillGenerator(
+          testRouter(keys, defaults: defaults,
+              httpClient: MockClient((request) async {
+            sent.add(request);
+            return respond(request, sent.length);
+          })),
+          retryDelay: Duration.zero);
+    }
+
+    http.Response ok(String content, {Map<String, dynamic>? message}) =>
+        http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': message ?? {'content': content}
+                }
+              ]
+            }),
+            200);
+
+    Matcher fillFailure(CampaignFillFailureKind kind) =>
+        isA<CampaignFillException>().having((e) => e.kind, 'kind', kind);
+
+    Future<Object?> failure(CampaignFillGenerator generator) async {
+      try {
+        await generator.fillEmpty(cards: cards, fields: const {});
+      } catch (error) {
+        return error;
+      }
+      return null;
+    }
+
+    test('a missing key is noProvider and nothing is sent', () async {
+      keys = InMemorySecureKeyStore();
+      final generator = build((_, __) async => ok(reply));
+      final error = await failure(generator);
+      expect(error, fillFailure(CampaignFillFailureKind.noProvider));
+      expect((error as CampaignFillException).message,
+          contains('Tools › Providers'));
+      expect(sent, isEmpty);
+    });
+
+    test('an unknown provider is noProvider', () async {
+      final generator = build((_, __) async => ok(reply),
+          defaults: const CampaignModelSettings(provider: 'nowhere'));
+      final error = await failure(generator);
+      expect(error, fillFailure(CampaignFillFailureKind.noProvider));
+      expect((error as CampaignFillException).message,
+          contains('Tools › Providers'));
+      expect(sent, isEmpty);
+    });
+
+    test('a missing setup value is noProvider', () async {
+      await keys.writeProviderKey('cloudflare-workers-ai', 'cf-key');
+      final generator = build((_, __) async => ok(reply),
+          defaults:
+              const CampaignModelSettings(provider: 'cloudflare-workers-ai'));
+      final error = await failure(generator);
+      expect(error, fillFailure(CampaignFillFailureKind.noProvider));
+      expect(sent, isEmpty);
+    });
+
+    test('a hard refusal is refused, worded for text', () async {
+      await keys.writeProviderKey('openai', 'oa-key');
+      final generator = build(
+          (_, __) async => ok('', message: {'refusal': 'I cannot help.'}),
+          defaults: const CampaignModelSettings(
+              provider: 'openai', model: 'gpt-test'));
+      final error = await failure(generator);
+      expect(error, fillFailure(CampaignFillFailureKind.refused));
+      final message = (error as CampaignFillException).message;
+      expect(message, contains('reword'));
+      expect(message, contains('another model'));
+      expect(message, isNot(contains('action')));
+      expect(message, contains('OpenAI'));
+    });
+
+    test('a soft refusal in prose is refused', () async {
+      final generator =
+          build((_, __) async => ok("I can't continue with this scene."));
+      expect(await failure(generator),
+          fillFailure(CampaignFillFailureKind.refused));
+    });
+
+    test('prose that is not JSON is unreadable', () async {
+      final generator = build((_, __) async => ok('Here are some ideas.'));
+      final error = await failure(generator);
+      expect(error, fillFailure(CampaignFillFailureKind.unreadable));
+      expect((error as CampaignFillException).message, contains('kept'));
+    });
+
+    test('fenced JSON and JSON with surrounding prose still succeed', () async {
+      for (final text in [
+        '```json\n{"title":"Ash Coast"}\n```',
+        'Sure! {"title":"Ash Coast"} Enjoy.',
+      ]) {
+        final generator = build((_, __) async => ok(text));
+        expect(
+            await generator.fillEmpty(
+                cards: cards,
+                fields: const {},
+                scope: const [CampaignField.title]),
+            {CampaignField.title: 'Ash Coast'});
+      }
+    });
+
+    test('a 503 then a 200 succeeds after one automatic retry', () async {
+      final generator = build((_, attempt) async =>
+          attempt == 1 ? http.Response('{}', 503) : ok('{"title":"Ash"}'));
+      expect(
+          await generator.fillEmpty(
+              cards: cards,
+              fields: const {},
+              scope: const [CampaignField.title]),
+          {CampaignField.title: 'Ash'});
+      expect(sent.length, 2);
+    });
+
+    test('a 503 twice throws the transient error after two requests', () async {
+      final generator = build((_, __) async => http.Response('{}', 503));
+      expect(
+          await failure(generator),
+          isA<InferenceException>()
+              .having((e) => e.isTransient, 'isTransient', isTrue));
+      expect(sent.length, 2);
+    });
+
+    test('a 401 is not retried', () async {
+      final generator = build((_, __) async => http.Response('{}', 401));
+      expect(
+          await failure(generator),
+          isA<InferenceException>()
+              .having((e) => e.httpStatus, 'httpStatus', 401));
+      expect(sent.length, 1);
+    });
+
+    for (final (name, error) in [
+      ('a timeout', TimeoutException('slow')),
+      ('a network error', http.ClientException('offline')),
+    ]) {
+      test('$name is transient and retried once', () async {
+        final generator = build((_, __) async => throw error);
+        expect(
+            await failure(generator),
+            isA<InferenceException>()
+                .having((e) => e.isTransient, 'isTransient', isTrue));
+        expect(sent.length, 2);
+      });
+    }
+
+    test('suggest with its field missing from a valid object is unreadable',
+        () async {
+      final generator = build((_, __) async => ok('{"title":"Ash"}'));
+      await expectLater(
+          generator
+              .suggest(CampaignField.premise, cards: cards, fields: const {}),
+          throwsA(fillFailure(CampaignFillFailureKind.unreadable)));
+    });
+  });
+
+  group('campaign settings fields (#719)', () {
+    test('the default fillEmpty scope never requests custom instructions',
+        () async {
+      reply = jsonEncode({...answer, 'custom_instructions': 'Be brief'});
+      final result =
+          await generator().fillEmpty(cards: cards, fields: const {});
+      expect(result.containsKey(CampaignField.customInstructions), isFalse);
+      final sent = jsonDecode(
+              jsonDecode(requests.single.body)['messages'].last['content'])
+          as Map<String, dynamic>;
+      expect(sent['fields_to_write'], isNot(contains('custom_instructions')));
+    });
+
+    test('fillEmpty with the settings scope requests only the blank ones',
+        () async {
+      reply = jsonEncode({
+        'story_tone': 'ignored',
+        'world_rules': 'Tides rise',
+        'custom_instructions': 'Be brief',
+      });
+      final result = await generator().fillEmpty(
+          cards: cards,
+          scope: CampaignField.settingsFields,
+          fields: const {CampaignField.storyTone: 'Mine'});
+      expect(result, {
+        CampaignField.worldRules: 'Tides rise',
+        CampaignField.customInstructions: 'Be brief',
+      });
+      final sent = jsonDecode(
+              jsonDecode(requests.single.body)['messages'].last['content'])
+          as Map<String, dynamic>;
+      expect(sent['fields_to_write'], ['world_rules', 'custom_instructions']);
+    });
+
+    test('regenerate omits the targets from fields and flags truncated others',
+        () async {
+      reply = jsonEncode({
+        'story_tone': 'New tone',
+        'world_rules': 'New rules',
+        'custom_instructions': 'New style',
+      });
+      final result = await generator().regenerate(
+          targets: CampaignField.settingsFields,
+          cards: cards,
+          fields: {
+            CampaignField.storyTone: 'old tone',
+            CampaignField.worldRules: 'old rules',
+            CampaignField.customInstructions: 'old style',
+            CampaignField.premise: 'p' * 4100,
+          });
+      expect(result.length, 3);
+      final body = requests.single.body;
+      expect(body, isNot(contains('old tone')));
+      expect(body, isNot(contains('old rules')));
+      expect(body, isNot(contains('old style')));
+      final sent = jsonDecode(jsonDecode(body)['messages'].last['content'])
+          as Map<String, dynamic>;
+      expect(sent['fields_to_write'],
+          ['story_tone', 'world_rules', 'custom_instructions']);
+      expect(sent['truncated_fields'], ['premise']);
+    });
+
+    test('suggest works for custom instructions', () async {
+      reply = '{"custom_instructions":"Favor NPC reactions"}';
+      expect(
+          await generator().suggest(CampaignField.customInstructions,
+              cards: cards, fields: const {}),
+          'Favor NPC reactions');
+    });
+
+    test('the prompt describes custom instructions', () async {
+      await generator()
+          .suggest(CampaignField.playStyle, cards: cards, fields: const {});
+      final system = jsonDecode(requests.single.body)['messages']
+          .first['content'] as String;
+      expect(system, contains('Custom instructions are short style'));
+      expect(system, contains('never override safety'));
+    });
   });
 }

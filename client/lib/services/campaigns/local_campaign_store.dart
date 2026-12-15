@@ -17,10 +17,11 @@ import '../../engine/engine.dart'
 import '../engine_state_store.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
+import '../campaign_prompt_settings.dart' show CampaignPromptSettings;
 import '../local_database.dart';
 import '../places/card_places_copier.dart';
 import '../settings/default_prompt_settings_store.dart';
-import 'campaign_cards.dart' show campaignCardCopy;
+import 'campaign_cards.dart' show campaignCardCopy, characterCopiesKey;
 import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept in the local database, for the
@@ -163,6 +164,8 @@ class LocalCampaignStore implements CampaignStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = RelationshipBand.uncertain,
+    String storyTone = '',
+    String worldRules = '',
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
@@ -172,9 +175,23 @@ class LocalCampaignStore implements CampaignStore {
       throw const CampaignApiException(
           'A new campaign can start with up to $maxCampaignNpcs NPCs.');
     }
-    final promptSettings = await _defaults?.forNewCampaign();
+    var promptSettings = await _defaults?.forNewCampaign();
+    // The opening story and tone and world rules the player wrote (#718)
+    // go over the default settings; a blank one keeps the default's text.
+    final tone = storyTone.trim();
+    final rules = worldRules.trim();
+    if (tone.isNotEmpty || rules.isNotEmpty) {
+      promptSettings = {
+        ...(promptSettings ?? const CampaignPromptSettings().toJson()),
+        if (tone.isNotEmpty) 'story_tone': tone,
+        if (rules.isNotEmpty) 'world_rules': rules,
+      };
+    }
     final id = newLocalId();
-    final type = CampaignType.values.contains(campaignType)
+    // A relationship is with the primary NPC, so a campaign without one is
+    // an adventure whatever it was asked to be (#729).
+    final type = CampaignType.values.contains(campaignType) &&
+            (campaignType != CampaignType.relationship || primaryNpcId != null)
         ? campaignType
         : CampaignType.adventure;
     // Where the relationship starts (#648): only a relationship with a
@@ -216,16 +233,32 @@ class LocalCampaignStore implements CampaignStore {
     // The seeded score is the primary NPC's state, kept in the database.
     final seedRow =
         seeded == null ? null : EngineStateStore.npcStateRow(id, seeded);
+    final userCard = database == null
+        ? (await _characters?.list() ?? const [])
+            .where((row) => row['id'] == userCharacterId)
+            .firstOrNull
+        : await database.get('characters', userCharacterId);
+    final Map<String, dynamic> campaignPayload =
+        primaryNpcId == null && userCard?['role'] == CharacterRole.npc.wire
+            ? {
+                ...payload,
+                characterCopiesKey: {
+                  userCharacterId: {
+                    ...userCard!,
+                    'role': CharacterRole.user.wire
+                  }
+                }
+              }
+            : payload;
     if (cardPlaces == null || database == null) {
-      await _campaigns.save(payload);
+      await _campaigns.save(campaignPayload);
       if (seedRow != null && database != null) {
         await database.put(seedRow.table, seedRow.id, seedRow.payload);
       }
-      return CampaignSummary.fromJson(payload);
+      return CampaignSummary.fromJson(campaignPayload);
     }
     // The places (#356) and lore (#474) kept with the characters are
     // written with the campaign, so it never exists without them.
-    final user = await database.get('characters', userCharacterId);
     final places = await cardPlaces.rowsFor(
         id,
         [
@@ -233,14 +266,14 @@ class LocalCampaignStore implements CampaignStore {
           if (primaryNpcId != null) primaryNpcId,
           ...additionalNpcIds,
         ],
-        userName: jsonText(user?['name']),
+        userName: jsonText(userCard?['name']),
         newCampaign: true);
     await database.applyChanges(LocalChanges(rows: [
-      (table: 'campaigns', id: id, payload: payload),
+      (table: 'campaigns', id: id, payload: campaignPayload),
       if (seedRow != null) seedRow,
       ...places,
     ]));
-    return CampaignSummary.fromJson(payload);
+    return CampaignSummary.fromJson(campaignPayload);
   }
 
   @override

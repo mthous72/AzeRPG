@@ -459,6 +459,8 @@ class _RulesStore extends FakeCharacterStore {
     String houseRules = '',
     Map<String, dynamic>? engineRules,
     String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
   }) async {
     created = true;
     this.playStyle = playStyle;
