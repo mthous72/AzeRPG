@@ -22,3 +22,20 @@ String narrationStyleContract(String userName) =>
     'A character may ask $userName something, but do not end every reply that way, and never as a choice between options. '
     'End on a concrete moment: a line of dialogue, an action, a change in the scene.\n'
     '- Keep each reply to one to three short paragraphs. Do not repeat details already described.';
+
+/// How to read the player's action (#745): text between asterisks is
+/// something the player character does or thinks, and text between
+/// parentheses is a note to the narrator, never part of the story.
+/// [userName] is the player character's name.
+///
+/// The play screen shows asterisk text in italics and hides the notes, but
+/// the model is sent the action as the player typed it.
+String playerInputConventions(String userName) =>
+    'How to read the player\'s action:\n'
+    '- Text between asterisks (*like this*) is something $userName does or thinks. '
+    'Narrate what happens as a result of an action. A thought is private: no other character hears it or reacts to it '
+    'unless $userName shows it by what they say or do.\n'
+    '- Text between parentheses ((like this)) is an out-of-character note to you, the narrator: a request about the story, '
+    'such as its pace, tone or what happens next. Follow it when you write the reply, but it is not part of the story. '
+    'Never narrate, quote or mention it, and no character hears it, answers it or reacts to it as if it were said or done.\n'
+    '- Everything else is what $userName says or does, as before.';

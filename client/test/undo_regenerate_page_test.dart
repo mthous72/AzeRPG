@@ -296,4 +296,90 @@ void main() {
     expect(find.text('Hit points: 3/10'), findsNothing);
     expect(find.text('Hit points: 10/10'), findsOneWidget);
   });
+
+  group('roleplay markup (#745)', () {
+    const marked = TurnRecord(
+        id: 't2',
+        playerInput: '*draws her sword* (make it tense) Stand back!',
+        narration: 'The guard *flinches*.');
+    const notesOnly = TurnRecord(
+        id: 't2', playerInput: '(skip to morning)', narration: 'Dawn comes.');
+
+    /// The spans of the story text that reads [plain].
+    List<TextSpan> spans(WidgetTester tester, String plain) =>
+        (tester.widget<Text>(find.text(plain)).textSpan! as TextSpan)
+            .children!
+            .cast<TextSpan>();
+
+    testWidgets('asterisk text is italic and notes are hidden', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpPlay(tester, _PlayingProvider([_t1, marked]));
+
+      expect(find.textContaining('make it tense'), findsNothing);
+      final action = spans(tester, 'draws her sword Stand back!');
+      expect(action.first.text, 'draws her sword');
+      expect(action.first.style?.fontStyle, FontStyle.italic);
+      expect(action.last.style?.fontStyle, isNull);
+      final narration = spans(tester, 'The guard flinches.');
+      expect(narration[1].text, 'flinches');
+      expect(narration[1].style?.fontStyle, FontStyle.italic);
+      // A screen reader hears neither the note nor the asterisks.
+      expect(find.bySemanticsLabel('You: draws her sword Stand back!'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('make it tense|\\*')), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('an action of only notes shows nothing', (tester) async {
+      await _pumpPlay(tester, _PlayingProvider([_t1, notesOnly]));
+
+      expect(find.textContaining('skip to morning'), findsNothing);
+      expect(find.text('Dawn comes.'), findsOneWidget);
+      // Only the two narrations and the first action have bubbles.
+      expect(
+          find.descendant(
+              of: find.byType(ListView), matching: find.byType(Card)),
+          findsNWidgets(3));
+    });
+
+    testWidgets('Undo puts the action back with its notes', (tester) async {
+      await _pumpPlay(tester, _PlayingProvider([_t1, marked]));
+
+      await tester.tap(_undo);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-undo')));
+      await _settle(tester);
+
+      expect(_field(tester), '*draws her sword* (make it tense) Stand back!');
+    });
+
+    testWidgets('Undo of a notes-only action puts the notes back',
+        (tester) async {
+      await _pumpPlay(tester, _PlayingProvider([_t1, notesOnly]));
+
+      await tester.tap(_undo);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-undo')));
+      await _settle(tester);
+
+      expect(_field(tester), '(skip to morning)');
+    });
+
+    testWidgets('the notes are sent to the model, and again on Regenerate',
+        (tester) async {
+      final provider = _PlayingProvider([_t1]);
+      await _pumpPlay(tester, provider);
+      await tester.enterText(
+          find.byType(TextField), '(skip to morning) *yawns*');
+      await tester.tap(find.byTooltip('Send'));
+      await _settle(tester);
+      expect(find.textContaining('skip to morning'), findsNothing);
+      expect(find.text('yawns'), findsOneWidget);
+
+      await tester.tap(_regenerate);
+      await _settle(tester);
+      expect(provider.turns.last.playerInput, '(skip to morning) *yawns*');
+      expect(provider.turns, hasLength(2));
+    });
+  });
 }
