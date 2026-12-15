@@ -1,0 +1,119 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../services/campaigns/campaign_cast_service.dart';
+import '../services/campaigns/campaign_characters_service.dart';
+import '../services/campaigns/campaign_model_settings_service.dart';
+import '../services/campaigns/content_limits_service.dart';
+import '../services/campaigns/default_models_service.dart';
+import '../services/campaigns/house_rules_service.dart';
+import '../services/campaigns/play_style_service.dart';
+import '../services/journal/journal_service.dart';
+import '../services/local_cache.dart';
+import '../services/model_router.dart';
+import '../services/npc_state/npc_state_service.dart';
+import '../services/openrouter_model_catalog.dart';
+import '../services/outlines/outline_service.dart';
+import '../services/places/places_service.dart';
+import '../services/portable/story_exporter.dart';
+import '../services/secure_key_store.dart';
+import '../services/settings/director_mode_store.dart';
+import '../services/settings/story_text_size_store.dart';
+import '../services/turn_stream_client.dart';
+import 'conversation_page.dart';
+import 'widgets/save_file.dart';
+
+/// Everything the play screen needs besides the campaign (#573). Every
+/// path into play (a new campaign, Resume) opens it through [open], so a
+/// new play-screen dependency is added here once and reaches every path.
+///
+/// Each field is passed to [ConversationPage] under the same name, where it
+/// is documented.
+class PlayServices {
+  const PlayServices({
+    required this.streamClient,
+    required this.cache,
+    this.outlines,
+    this.npcState,
+    this.journal,
+    this.places,
+    this.cast,
+    this.characters,
+    this.playStyle,
+    this.contentLimits,
+    this.houseRules,
+    this.modelSettings,
+    this.models,
+    this.providers,
+    this.keyStore,
+    this.textSize,
+    this.directorMode,
+    this.defaultModels,
+    this.story,
+    this.saveStory,
+    this.advancedFeatures = true,
+  });
+
+  final TurnStreamClient streamClient;
+  final LocalCacheStore cache;
+  final OutlineService? outlines;
+  final NpcStateService? npcState;
+  final JournalService? journal;
+  final PlacesService? places;
+  final CampaignCastService? cast;
+  final CampaignCharactersService? characters;
+  final PlayStyleService? playStyle;
+  final ContentLimitsService? contentLimits;
+  final HouseRulesService? houseRules;
+  final CampaignModelSettingsService? modelSettings;
+  final OpenRouterModelCatalog? models;
+  final ModelRouter? providers;
+  final SecureKeyStore? keyStore;
+  final StoryTextSizeStore? textSize;
+  final DirectorModeStore? directorMode;
+  final DefaultModelsService? defaultModels;
+  final StoryExporter? story;
+  final SaveBundle? saveStory;
+  final bool advancedFeatures;
+
+  /// The play screen for [campaignId], named [title] in the app bar (#549).
+  /// It plays the campaign's opening turn when the campaign has none yet
+  /// (#325). The one place the app builds a [ConversationPage].
+  ConversationPage page(String campaignId, {String? title}) => ConversationPage(
+        campaignId: campaignId,
+        title: title,
+        streamClient: streamClient,
+        cache: cache,
+        outlines: outlines,
+        npcState: npcState,
+        journal: journal,
+        places: places,
+        cast: cast,
+        characters: characters,
+        playStyle: playStyle,
+        contentLimits: contentLimits,
+        houseRules: houseRules,
+        modelSettings: modelSettings,
+        models: models,
+        providers: providers,
+        keyStore: keyStore,
+        textSize: textSize,
+        directorMode: directorMode,
+        defaultModels: defaultModels,
+        story: story,
+        saveStory: saveStory,
+        playOpening: true,
+        advancedFeatures: advancedFeatures,
+      );
+
+  /// Opens play for [campaignId]. With [replace], it takes the place of the
+  /// screen on top. Completes when play is closed.
+  Future<void> open(BuildContext context, String campaignId,
+      {String? title, bool replace = false}) {
+    final navigator = Navigator.of(context);
+    final route =
+        MaterialPageRoute<void>(builder: (_) => page(campaignId, title: title));
+    return replace
+        ? navigator.pushReplacement<void, void>(route)
+        : navigator.push(route);
+  }
+}

@@ -50,8 +50,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: DatabaseCampaignApi(device),
-      streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(MemoryStorage()),
+      play: PlayServices(
+        streamClient: RecoveryProvider(offline: true).client,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+      ),
       porter: portable ? CampaignPorter(device, maxBytes: maxBytes) : null,
       pickBundle: () async => picked,
       saveBundle: (name, bytes) async {
