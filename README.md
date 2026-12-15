@@ -67,6 +67,14 @@ What doesn't carry over:
 - Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
 - Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
 
+**Starting a campaign**
+
+- A campaign can start from one character. **Fill in the rest** on the new campaign page asks the campaign's story model to write the empty fields (title, premise, story and tone, world rules, type, relationship start, play style) from the cards. You review them before they apply, and it never overwrites text you typed (#715, #718).
+- **Expand** on a field builds on your text; **Clear** empties it and **Undo** brings it back (one step) (#716, #717). On campaign settings, **Regenerate from cards** writes new story and tone, world rules and custom instructions from the cards you pick; Save keeps them (#719).
+- It runs only when you tap, uses the campaign's provider and model, never changes content limits, Explicit mode, heat level, engine rules or character cards, and is off in offline mode (#714).
+- If it fails (no key, the model declines, a timeout, an unreadable reply) a message says what to do and your text is kept (#720).
+- Cards are cut to 1,500 characters per field, and lorebook entries and alternate greetings are not sent. A real-model playtest (#721, [report](thoughts/shared/playtests/2026-12-14-campaign-fill-anthropic-claude-haiku-5.5.md)) planted details past that cut, in a lorebook and in alternate greetings: none reached the fill, and the model gave no sign it was missing anything. When the cut text and the lorebook were added by hand to the request, the model used them.
+
 **Play styles and campaign types**
 
 - **Story (no dice)** (the simple-mode default): no dice, hit points or conditions. Cards need no statistics.
