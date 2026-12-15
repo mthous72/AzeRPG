@@ -202,20 +202,22 @@ class OpenBook extends StatefulWidget {
   }) : canvas = null;
 
   /// A page that holds [canvas], a widget that fills it and handles its own
-  /// gestures (such as a map), outside any scroll view.
+  /// gestures or scrolling, outside any scroll view: a map, or a list with
+  /// its own [ScrollController] that follows the newest item (#746).
   ///
   /// In a spread, the left page scrolls as usual with the heading and
   /// [left], and [canvas] fills the right page. On one page, the heading
   /// and [left] sit above [canvas]; [left] scrolls on its own when it is
-  /// taller than [maxLeftShare] of the page.
+  /// taller than [maxLeftShare] of the page. With a [footer], [canvas]
+  /// takes the page's height less the footer, which is pinned under it.
   const OpenBook.canvas({
     required this.title,
     required Widget this.canvas,
     this.left = const [],
     this.actions = const [],
+    this.footer,
     super.key,
-  })  : right = const [],
-        footer = null;
+  }) : right = const [];
 
   /// One column that continues from the left page onto the right page,
   /// starting the right page at [splitAt] (default: half the children,
@@ -249,8 +251,10 @@ class OpenBook extends StatefulWidget {
   final List<Widget> actions;
 
   /// A strip pinned at the bottom of the last page, under its scrolling
-  /// content: a status message or a progress bar. It does not scroll. Null
-  /// for none.
+  /// content or its [canvas]: a status message, a progress bar, or an input
+  /// line under a canvas list (#746). It does not scroll with the page; it
+  /// is at most a third of the page tall and scrolls on its own past that.
+  /// Null for none.
   final Widget? footer;
 
   /// A widget that fills a page and is never put in a scroll view, or
@@ -387,32 +391,32 @@ class _OpenBookState extends State<OpenBook> {
                   child: Semantics(
                     container: true,
                     sortKey: OrdinalSortKey(index + 1.0),
-                    child: canvas != null && index == geometry.pages.length - 1
-                        ? _CanvasPage(
-                            key: Key('open-book-page-$index'),
-                            controller: _controllers[index],
-                            hasChrome: hasChrome,
-                            above: spread ? const [] : contents[index],
-                            canvas: canvas,
-                          )
-                        : Column(children: [
-                            Expanded(
-                              child: _Page(
-                                key: Key('open-book-page-$index'),
-                                controller: _controllers[index],
-                                hasChrome: hasChrome,
-                                children: contents[index],
-                              ),
-                            ),
-                            if (index == geometry.pages.length - 1 &&
-                                widget.footer != null)
-                              _Footer(
-                                key: const Key('open-book-footer'),
-                                maxHeight:
-                                    _belowChrome(page, hasChrome).height / 3,
-                                child: widget.footer!,
-                              ),
-                          ]),
+                    child: Column(children: [
+                      Expanded(
+                        child:
+                            canvas != null && index == geometry.pages.length - 1
+                                ? _CanvasPage(
+                                    key: Key('open-book-page-$index'),
+                                    controller: _controllers[index],
+                                    hasChrome: hasChrome,
+                                    above: spread ? const [] : contents[index],
+                                    canvas: canvas,
+                                  )
+                                : _Page(
+                                    key: Key('open-book-page-$index'),
+                                    controller: _controllers[index],
+                                    hasChrome: hasChrome,
+                                    children: contents[index],
+                                  ),
+                      ),
+                      if (index == geometry.pages.length - 1 &&
+                          widget.footer != null)
+                        _Footer(
+                          key: const Key('open-book-footer'),
+                          maxHeight: _belowChrome(page, hasChrome).height / 3,
+                          child: widget.footer!,
+                        ),
+                    ]),
                   ),
                 ),
               if (widget.actions.isNotEmpty)

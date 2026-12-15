@@ -784,7 +784,152 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+  group('a canvas list with a footer (#746)', () {
+    const listKey = Key('self-scrolling-list');
+    const footer = Key('open-book-footer');
+    const margin = StorybookSpacing.page;
+
+    Widget listBook(ScrollController controller,
+            {List<Widget> left = const []}) =>
+        OpenBook.canvas(
+          title: 'Play',
+          left: left,
+          canvas: _SelfScrollingList(key: listKey, controller: controller),
+          footer: const Row(children: [
+            Expanded(
+                child: TextField(
+                    decoration: InputDecoration(hintText: 'What do you do?'))),
+            IconButton(
+                tooltip: 'Send', onPressed: null, icon: Icon(Icons.send)),
+          ]),
+        );
+
+    for (final size in const [Size(1280, 720), Size(412, 915)]) {
+      for (final textScale in const [1.0, 2.0]) {
+        final spread = size.width >= BookGeometry.spreadWidth;
+        final name =
+            '${spread ? 'a spread' : 'one page'} at text scale $textScale';
+
+        testWidgets('the list fills the last page above the footer, $name',
+            (tester) async {
+          final controller = ScrollController();
+          addTearDown(controller.dispose);
+          await pumpBook(
+              tester,
+              size,
+              listBook(controller,
+                  left: spread ? const [Text('Notes')] : const []),
+              textScale: textScale);
+
+          expect(tester.takeException(), isNull);
+          final page = geometryAt(size).pages.last;
+          final list = tester.getRect(find.byKey(listKey));
+          final strip = tester.getRect(find.byKey(footer));
+          // The list takes the page less its margins and the footer.
+          expect(list.left, moreOrLessEquals(page.left + margin));
+          expect(list.right, moreOrLessEquals(page.right - margin));
+          // In a spread the heading is on the first page; on one page it
+          // sits above the list.
+          if (spread) {
+            expect(list.top, moreOrLessEquals(page.top + margin));
+          } else {
+            expect(list.top,
+                greaterThanOrEqualTo(tester.getRect(find.text('Play')).bottom));
+          }
+          expect(list.bottom, moreOrLessEquals(strip.top - margin));
+          // The footer is pinned to the bottom of the last page.
+          expect(strip.bottom, moreOrLessEquals(page.bottom));
+          expect(_within(strip, page), isTrue, reason: '$strip');
+          expect(
+              find.descendant(
+                  of: find.byKey(footer), matching: find.byType(TextField)),
+              findsOneWidget);
+          // The frame adds no scroll around the list: its own is the only one.
+          expect(
+              find.ancestor(
+                  of: find.byKey(listKey), matching: find.byType(Scrollable)),
+              findsNothing);
+          expect(controller.hasClients, isTrue);
+        });
+      }
+    }
+
+    testWidgets('on one page, notes sit above the list and the footer below',
+        (tester) async {
+      const size = Size(412, 915);
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpBook(
+          tester, size, listBook(controller, left: const [Text('Notes')]),
+          textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      final notes = tester.getRect(find.text('Notes'));
+      final list = tester.getRect(find.byKey(listKey));
+      final strip = tester.getRect(find.byKey(footer));
+      expect(list.top, greaterThanOrEqualTo(notes.bottom));
+      expect(list.bottom, moreOrLessEquals(strip.top - margin));
+      expect(
+          strip.bottom, moreOrLessEquals(geometryAt(size).pages.last.bottom));
+    });
+
+    testWidgets('the list scrolls with its own controller; the footer stays',
+        (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpBook(tester, const Size(1280, 720), listBook(controller));
+
+      final before = tester.getRect(find.byKey(footer));
+      // Follows the newest item, as the play screen does (#533).
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      expect(controller.offset, greaterThan(0));
+      expect(find.text('Line 199'), findsOneWidget);
+      expect(tester.getRect(find.byKey(footer)), before);
+
+      await tester.drag(find.byKey(listKey), const Offset(0, 300));
+      await tester.pumpAndSettle();
+      expect(controller.offset, lessThan(controller.position.maxScrollExtent));
+      expect(tester.getRect(find.byKey(footer)), before);
+    });
+
+    testWidgets('a canvas without a footer still fills its page',
+        (tester) async {
+      const size = Size(1280, 720);
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpBook(
+          tester,
+          size,
+          OpenBook.canvas(
+              title: 'Play',
+              canvas:
+                  _SelfScrollingList(key: listKey, controller: controller)));
+
+      expect(find.byKey(footer), findsNothing);
+      final page = geometryAt(size).pages.last;
+      expect(tester.getRect(find.byKey(listKey)).bottom,
+          moreOrLessEquals(page.bottom - margin));
+    });
+  });
 }
 
 const _lastParagraph = 'Paragraph 29. The road bends north past the old mill, '
     'where the river runs fast and cold under a sky of slate.';
+
+/// A list that scrolls itself with [controller], lazily built, as the play
+/// transcript does (#746).
+class _SelfScrollingList extends StatelessWidget {
+  const _SelfScrollingList({required this.controller, super.key});
+
+  final ScrollController controller;
+
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+        controller: controller,
+        primary: false,
+        itemCount: 200,
+        itemBuilder: (context, index) => Text('Line $index'),
+      );
+}
