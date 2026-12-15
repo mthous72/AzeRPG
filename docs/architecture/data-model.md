@@ -36,7 +36,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | `recaps` | campaign: its latest recap | v3 |
 | `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
-| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state. From #515 a turn reads the campaign card's sheet values with the row's current hit points, conditions, audit history, inventory and resources (`campaignMechanicalState`, ADR-016) | v4 |
+| `mechanical_states` | character in a campaign: `{id, campaign_id, character_id, state}`. Written by the first turn that changes the character's hit points or conditions; until then the character's card holds the starting state. From #515 a turn reads the campaign card's sheet values with the row's current hit points, conditions, audit history, inventory and resources (`campaignMechanicalState`, ADR-016). From v11 a dying player character's `state` also has `death_save_successes` and `death_save_failures` (0-3, #568); a character who is not dying has neither key, so rows are as before | v4 |
 | `journal_entries` | journal entry, which names its turn | v4 |
 | `campaign_facts` | memory, relationship or world fact: `{id, campaign_id, kind, owner_id, record}`, and from v8 its pin state when it has one: `pinned` and `pinned_at` when pinned, `player_unpinned` when the player unpinned it (#487); from v9 a world fact copied from a lorebook entry has `lore` (#474) | v5 |
 | `locations` | place: `{id, campaign_id, location}` (see [Locations](#locations)) | v6 |
@@ -114,6 +114,10 @@ turn. It needs no schema change.
 Undo on the play screen (#546) restores to the snapshot before the latest turn (or to the start
 state for the first turn), then rebuilds the recap from the turns left. Regenerate is Undo, then
 the same action played again with a new turn ID; a check is decided and rolled again.
+
+### Death saves
+
+From v11 (#568) a player character at 0 hit points in a D&D 5e campaign is dying (`client/lib/engine/src/death_saves.dart`). A fall to 0 starts `death_save_successes` and `death_save_failures` at 0 on their mechanical state. At the start of each of the player's turns the engine rolls a d20 seeded by the turn (`deathSaveSeed`): 10 or more is a success, 1 two failures, 20 one hit point back. The third success adds the condition `stable`, the third failure `dead` (engine source, in the audit history), and either clears the counts. Damage at 0 is a failure, and massive damage kills; healing clears the counts and `stable` with `unconscious`. The save is shown before the narration, told to the model in the system message ahead of any check, and kept on the turn as an outcome of kind `death_save` whose payload has its `summary`. Story (no dice) campaigns roll none. Migrating from v10 changes no row.
 
 ### Snapshots as changes
 

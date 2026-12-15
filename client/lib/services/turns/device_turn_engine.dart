@@ -180,6 +180,7 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     RuleCheckResult? check,
     CheckAdvantage checkAdvantage = CheckAdvantage.none,
+    DeathSaveRoll? deathSave,
     bool opening = false,
     OpeningContext? openingGreeting,
     int historyBudget = historyTokenBudget,
@@ -234,7 +235,13 @@ class DeviceTurnEngine {
                     (campaign.primaryNpcId != null && npc == null)
                 ? ''
                 : mechanicsInstructions(
-                    player: await _mechanicalCharacter(campaign.id, user),
+                    // As the turn's death save left them (#568).
+                    player: switch (deathSave) {
+                      final roll? =>
+                        (await _mechanicalCharacter(campaign.id, user))
+                            .withState(roll.state),
+                      null => await _mechanicalCharacter(campaign.id, user),
+                    },
                     npc: npc == null
                         ? null
                         : await _mechanicalCharacter(campaign.id, npc),
@@ -336,9 +343,16 @@ class DeviceTurnEngine {
               : null,
           // The engine's own words, so in the system message: the result of
           // the check is not the player's to state (#527).
-          checkResult: check == null
+          // A death save (#568) comes first: it decides whether the
+          // character can act at all.
+          checkResult: deathSave == null && check == null
               ? null
-              : checkResultInstruction(check, advantage: checkAdvantage),
+              : [
+                  if (deathSave != null)
+                    '[death save]\n${deathSave.instruction}',
+                  if (check != null)
+                    checkResultInstruction(check, advantage: checkAdvantage),
+                ].join('\n\n'),
         );
         final beat = position?.beat;
         final historyText = turns?.text ?? '';
@@ -506,6 +520,7 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     String? beatId,
     TurnCheck? check,
+    DeathSaveRoll? deathSave,
     String? opening,
   }) async {
     // Read loosely, as the reply was streamed (#407), and traced before
@@ -554,7 +569,8 @@ class DeviceTurnEngine {
     // they are, unused, and warns of none.
     final narrative = await isNarrative(campaign.id);
     final continuity = narrative ? null : await _continuity(turn, campaign);
-    final mechanics = narrative ? null : await _mechanics(turn, campaign);
+    final mechanics =
+        narrative ? null : await _mechanics(turn, campaign, deathSave);
     final warnings =
         continuityWarnings(turn, player: continuity, mechanics: mechanics);
     // A relationship campaign journals the turns that warm the relationship
@@ -581,6 +597,7 @@ class DeviceTurnEngine {
           else
             outcome.json,
       for (final warning in shownWarnings) warning.outcome(env: env).json,
+      if (deathSave != null && !narrative) deathSave.turnOutcome(env: env).json,
     ];
     final appliedIds = [
       ...npcIds,
@@ -891,10 +908,16 @@ class DeviceTurnEngine {
   }
 
   /// What [turn]'s mechanical proposals do to the campaign's two
-  /// characters, or null when it has none.
-  Future<MechanicalResult?> _mechanics(Turn turn, Campaign campaign) async {
-    if (!turn.proposedUpdates
-        .any((proposal) => proposal.type == mechanicalChangeProposal)) {
+  /// characters, or null when it has none and no [deathSave].
+  ///
+  /// With the turn's [deathSave] (#568), the player character starts from
+  /// the state it left them in, and their row is saved even when no
+  /// proposal changes it.
+  Future<MechanicalResult?> _mechanics(
+      Turn turn, Campaign campaign, DeathSaveRoll? deathSave) async {
+    if (deathSave == null &&
+        !turn.proposedUpdates
+            .any((proposal) => proposal.type == mechanicalChangeProposal)) {
       return null;
     }
     final user = await _character(campaign.id, campaign.userCharacterId);
@@ -904,10 +927,12 @@ class DeviceTurnEngine {
     if (user == null || (campaign.primaryNpcId != null && npc == null)) {
       return null;
     }
-    return applyMechanicalProposals(
+    final player = await _mechanicalCharacter(campaign.id, user);
+    final result = applyMechanicalProposals(
       turn,
       {
-        MechanicalTarget.player: await _mechanicalCharacter(campaign.id, user),
+        MechanicalTarget.player:
+            deathSave == null ? player : player.withState(deathSave.state),
         if (npc != null)
           MechanicalTarget.npc: await _mechanicalCharacter(campaign.id, npc),
         for (final other in await _cast(campaign.id, [user, npc]))
@@ -916,6 +941,36 @@ class DeviceTurnEngine {
       },
       env: env,
     );
+    if (deathSave == null) return result;
+    return MechanicalResult(
+      characters: result.characters,
+      changed: {...result.changed, MechanicalTarget.player},
+      appliedIds: result.appliedIds,
+      outcomes: result.outcomes,
+      rejected: result.rejected,
+      missingConditions: result.missingConditions,
+    );
+  }
+
+  /// The death save of [campaign]'s player character for the turn [turnId]
+  /// (#568), rolled before the turn is narrated: null unless the campaign
+  /// is played with D&D 5e's rules and the character is dying. Seeded by
+  /// [turnId] (`deathSaveSeed`), so a turn tried again rolls the same die.
+  /// A character that cannot be read rolls none.
+  Future<DeathSaveRoll?> deathSave(
+      {required Campaign campaign, required String turnId}) async {
+    try {
+      if (await isNarrative(campaign.id)) return null;
+      final user = await _character(campaign.id, campaign.userCharacterId);
+      if (user == null) return null;
+      final player = await _mechanicalCharacter(campaign.id, user);
+      return rollDeathSave(player.name, player.state,
+          seed: deathSaveSeed(turnId), env: env);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
   }
 
   /// [campaignId]'s other NPCs that a turn can use, in the order the

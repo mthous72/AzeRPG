@@ -174,7 +174,7 @@ class CampaignPorter {
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 10;
+  static const databaseSchema = 11;
 
   /// How many snapshots (restore points) an export carries for each
   /// campaign: its latest ones (#552). Each snapshot keeps a whole engine

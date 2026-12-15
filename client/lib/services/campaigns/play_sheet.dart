@@ -95,6 +95,13 @@ PlaySheet playSheetOf(PlayCharacter character,
   } else {
     final hp = _hitPoints(character, story);
     if (hp != null) vitals.add('Hit points: $hp');
+    // While dying (#568); stable and dead show as conditions.
+    if ((story?.deathSaveSuccesses, story?.deathSaveFailures)
+        case (final int successes, final int failures)) {
+      vitals.add('Death saves: $successes '
+          '${successes == 1 ? 'success' : 'successes'}, $failures '
+          '${failures == 1 ? 'failure' : 'failures'}');
+    }
   }
   final armorClass = stats?.armorClass ?? state?.armorClass;
   if (armorClass != null) vitals.add('Armor class $armorClass');
