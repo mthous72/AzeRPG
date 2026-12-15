@@ -1,0 +1,499 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../services/conversation/conversation_cache.dart';
+import '../../../services/conversation/conversation_controller.dart';
+import '../../../services/conversation/roleplay_markup.dart';
+import '../../../theme/storybook_theme.dart';
+
+/// The conversation so far, with the narration of the turn being played.
+///
+/// It follows the newest text while the player is at the bottom (#533):
+/// it opens there, and stays there as narration streams in, messages are
+/// added or the keyboard opens. Scrolling up stops following, so the
+/// player's place stays put; scrolling back to the bottom, Jump to latest
+/// or sending an action ([followLatest]) resumes it.
+class PlayMessageList extends StatefulWidget {
+  const PlayMessageList(
+      {required this.controller,
+      this.showWarnings = true,
+      this.onUndo,
+      this.onRegenerate,
+      super.key});
+
+  final ConversationController controller;
+
+  /// Continuity warnings are shown only with Advanced features on (#431).
+  final bool showWarnings;
+
+  /// Undo and Regenerate, shown under the latest narration when the
+  /// controller can undo it (#546). Regenerate is disabled when null, such
+  /// as while no key is saved.
+  final VoidCallback? onUndo;
+  final VoidCallback? onRegenerate;
+
+  @override
+  State<PlayMessageList> createState() => PlayMessageListState();
+}
+
+class PlayMessageListState extends State<PlayMessageList> {
+  /// How close to the bottom, in pixels, still counts as at the bottom.
+  static const double _bottomSlack = 24;
+
+  /// Jumps one follow may take before it gives up. Each jump lays out more
+  /// of the list, so the end is reached in a few.
+  static const int _maxJumps = 50;
+
+  final _scroll = ScrollController();
+
+  /// Whether the list keeps the newest text in view.
+  bool _following = true;
+
+  /// Whether a follow is waiting for the end of the frame.
+  bool _followScheduled = false;
+
+  /// Whether the player is more than about a screen above the newest text,
+  /// which shows Jump to latest.
+  bool _showJump = false;
+
+  /// The controller's status when this list last heard from it (#538).
+  TurnStatus? _status;
+
+  /// How many narrations there were when the turn began streaming. The
+  /// finished turn is announced only when it added one (#538).
+  int? _narrationsBefore;
+
+  /// What the hidden live region says on Android: the latest finished
+  /// narration or failure (#538).
+  String _announcement = '';
+
+  /// Counts the announcements, so the same text twice is still a change.
+  int _announcements = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.controller.status;
+    widget.controller.addListener(_onController);
+  }
+
+  @override
+  void didUpdateWidget(PlayMessageList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_onController);
+      _status = widget.controller.status;
+      _narrationsBefore = null;
+      widget.controller.addListener(_onController);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onController);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The narrator's messages: not the player's, a check or a warning.
+  static List<ConversationMessage> _narrations(
+          ConversationController controller) =>
+      [
+        for (final message in controller.messages)
+          if (!message.isPlayer && !message.isCheck && !message.isWarning)
+            message
+      ];
+
+  /// Tells a screen reader that a turn ended, once (#538): its narration
+  /// when it finished, its error when it failed, timed out or was
+  /// cancelled. Streaming chunks are never announced.
+  void _onController() {
+    final controller = widget.controller;
+    final status = controller.status;
+    final was = _status;
+    _status = status;
+    if (status == was) return;
+    switch (status) {
+      case TurnStatus.streaming:
+        _narrationsBefore = _narrations(controller).length;
+      case TurnStatus.completed:
+        final before = _narrationsBefore;
+        _narrationsBefore = null;
+        final narrations = _narrations(controller);
+        if (before != null && narrations.length > before) {
+          _announce(roleplayPlainText(narrations.last.text));
+        }
+      case TurnStatus.failed:
+      case TurnStatus.timedOut:
+      case TurnStatus.cancelled:
+        _narrationsBefore = null;
+        final error = controller.errorMessage;
+        if (error != null && error.isNotEmpty) _announce(error);
+      case TurnStatus.ready:
+      case TurnStatus.connecting:
+      case TurnStatus.offline:
+        break;
+    }
+  }
+
+  /// Says [text]. On Android it goes in a hidden live region instead:
+  /// Android 16 deprecated announcement events (#538).
+  void _announce(String text) {
+    if (!mounted) return;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      setState(() {
+        _announcement = text;
+        _announcements++;
+      });
+      return;
+    }
+    unawaited(SemanticsService.sendAnnouncement(
+        View.of(context), text, Directionality.of(context)));
+  }
+
+  /// [child] with the hidden live region of [_announce] on Android. It is
+  /// one pixel at the bottom right, so it comes after the story when read
+  /// in order, and is a new node for each announcement (#538). The Stack is
+  /// always there, so the first announcement keeps the list's place.
+  Widget _withAnnouncement(Widget child) => Stack(children: [
+        Positioned.fill(child: child),
+        if (_announcement.isNotEmpty)
+          Positioned(
+            right: 0,
+            bottom: 0,
+            width: 1,
+            height: 1,
+            child: KeyedSubtree(
+              key: ValueKey(_announcements),
+              child: Semantics(
+                  key: const Key('turn-announcement'),
+                  container: true,
+                  liveRegion: true,
+                  label: _announcement,
+                  child: const SizedBox.expand()),
+            ),
+          ),
+      ]);
+
+  /// Scrolls to the newest text and follows it again: on Jump to latest, and
+  /// when the player sends an action, even from higher up (#533).
+  void followLatest() {
+    _following = true;
+    _scheduleFollow();
+  }
+
+  /// After the frame, jumps to the end of the list, and again after each
+  /// frame until the end stops moving. One jump is not enough: the list
+  /// builds its items lazily and only estimates how long it is until the
+  /// last ones are laid out.
+  void _scheduleFollow([int jumps = 0]) {
+    if (_followScheduled || jumps >= _maxJumps) return;
+    _followScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _followScheduled = false;
+      if (!mounted || !_following || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.pixels == position.maxScrollExtent) return;
+      position.jumpTo(position.maxScrollExtent);
+      _scheduleFollow(jumps + 1);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Whether [metrics] is at the bottom of the list.
+  static bool _atBottom(ScrollMetrics metrics) =>
+      metrics.maxScrollExtent - metrics.pixels <= _bottomSlack;
+
+  /// Shows Jump to latest when the player is more than about one screen
+  /// above the newest text.
+  void _updateJump(ScrollMetrics metrics) {
+    final show =
+        metrics.maxScrollExtent - metrics.pixels > metrics.viewportDimension;
+    if (show == _showJump) return;
+    // A scroll can end during layout; the button waits for the frame's end.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && show != _showJump) setState(() => _showJump = show);
+      });
+    } else {
+      setState(() => _showJump = show);
+    }
+  }
+
+  /// A scroll by the player, or a jump, decides whether to follow: at the
+  /// bottom it follows, above it the list stays put.
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollUpdateNotification ||
+        notification is ScrollEndNotification) {
+      _following = _atBottom(notification.metrics);
+      _updateJump(notification.metrics);
+    }
+    return false;
+  }
+
+  /// The list's size changed: it grew, or the keyboard opened. A follow
+  /// keeps the newest text in view.
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth != 0) return false;
+    if (_following) {
+      _scheduleFollow();
+    } else {
+      _updateJump(notification.metrics);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final messages = widget.showWarnings
+        ? controller.messages
+        : [
+            for (final message in controller.messages)
+              if (!message.isWarning) message
+          ];
+    // The streaming card: the narration so far, or "Thinking…" while the
+    // model works before its first words (#520).
+    final streaming = controller.partial.isNotEmpty && controller.busy;
+    final thinking = controller.thinking;
+    final card = streaming || thinking;
+    final opening = controller.playingOpening;
+    if (messages.isEmpty && !card) {
+      // Nothing to keep a place in: the first text is followed.
+      _following = true;
+      _showJump = false;
+      return _withAnnouncement(Center(
+          child: opening
+              ? const OpeningWelcome()
+              : const Text('What do you do?')));
+    }
+    // New text, a new message or the streaming card: keep it in view.
+    if (_following) _scheduleFollow();
+    final welcome = opening && card ? 1 : 0;
+    // Undo and Regenerate go under the latest narration only (#546).
+    final undoAt = controller.canUndo && widget.onUndo != null
+        ? messages.lastIndexWhere((message) =>
+            !message.isPlayer && !message.isCheck && !message.isWarning)
+        : -1;
+    // The player can select and copy the conversation: drag on desktop,
+    // long-press on mobile (#461).
+    final list = SelectionArea(
+        child: ListView.builder(
+      controller: _scroll,
+      padding: const EdgeInsets.all(16),
+      itemCount: messages.length + welcome + (card ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (welcome == 1 && index == messages.length) {
+          return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Center(child: OpeningWelcome()));
+        }
+        if (index == messages.length + welcome) {
+          // Not a live region: chunks are not read out one by one; the
+          // finished turn is announced once (#538).
+          return Card(
+              child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: streaming
+                ? Spoken('Narrator', roleplayPlainText(controller.partial),
+                    child: StoryText(controller.partial))
+                : const ThinkingLine(),
+          ));
+        }
+        final message = messages[index];
+        if (message.isCheck) {
+          return StoryNotice(message.text,
+              icon: Icons.casino_outlined, speaker: 'Check');
+        }
+        if (message.isWarning) {
+          return StoryNotice(message.text,
+              icon: Icons.warning_amber_outlined,
+              speaker: 'Warning',
+              key: const Key('continuity-warning'));
+        }
+        // The player's notes to the narrator are hidden; an action that
+        // was only notes shows nothing (#745). The stored text keeps them.
+        final shown =
+            message.isPlayer ? withoutDirectives(message.text) : message.text;
+        if (shown.isEmpty) return const SizedBox.shrink();
+        final bubble = Align(
+          alignment:
+              message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
+          child: Spoken(
+              message.isPlayer ? 'You' : 'Narrator', roleplayPlainText(shown),
+              child: Card(
+                  child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: StoryText(shown),
+              ))),
+        );
+        if (index != undoAt) return bubble;
+        // Outside the narration's Semantics, which hides its children.
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          bubble,
+          TurnActions(
+              onUndo: widget.onUndo!, onRegenerate: widget.onRegenerate),
+        ]);
+      },
+    ));
+    return _withAnnouncement(NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onMetrics,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: Stack(children: [
+          Positioned.fill(child: list),
+          if (_showJump)
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: IconButton.filled(
+                key: const Key('jump-to-latest'),
+                tooltip: 'Jump to latest',
+                onPressed: followLatest,
+                // The label is the button's name for screen readers.
+                icon: const Icon(Icons.arrow_downward,
+                    semanticLabel: 'Jump to latest'),
+              ),
+            ),
+        ]),
+      ),
+    ));
+  }
+}
+
+/// Regenerate and Undo, under the latest narration (#546). Not part of the
+/// selectable story text.
+class TurnActions extends StatelessWidget {
+  const TurnActions(
+      {super.key, required this.onUndo, required this.onRegenerate});
+
+  final VoidCallback onUndo;
+
+  /// Null disables Regenerate, as while no key is saved.
+  final VoidCallback? onRegenerate;
+
+  @override
+  Widget build(BuildContext context) => SelectionContainer.disabled(
+        child: Padding(
+          padding: const EdgeInsets.only(left: StorybookSpacing.small),
+          child: Wrap(spacing: StorybookSpacing.small, children: [
+            TextButton.icon(
+                key: const Key('regenerate-turn'),
+                onPressed: onRegenerate,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Regenerate')),
+            TextButton.icon(
+                key: const Key('undo-turn'),
+                onPressed: onUndo,
+                icon: const Icon(Icons.undo),
+                label: const Text('Undo')),
+          ]),
+        ),
+      );
+}
+
+/// [child], read by a screen reader as "[speaker]: [text]" (#538).
+class Spoken extends StatelessWidget {
+  const Spoken(this.speaker, this.text, {super.key, required this.child});
+
+  final String speaker;
+  final String text;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      container: true,
+      label: '$speaker: $text',
+      excludeSemantics: true,
+      child: child);
+}
+
+/// Story text with its roleplay markup shown (#745): text between
+/// asterisks in italics, double asterisks in bold, without the asterisks.
+class StoryText extends StatelessWidget {
+  const StoryText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(TextSpan(children: [
+        for (final span in roleplaySpans(text))
+          TextSpan(
+              text: span.text,
+              style: span.italic
+                  ? const TextStyle(fontStyle: FontStyle.italic)
+                  : span.bold
+                      ? const TextStyle(fontWeight: FontWeight.bold)
+                      : null),
+      ]));
+}
+
+/// Shown in the streaming card while the model works before its first
+/// words (#520). A live region, so a screen reader says the same text.
+class ThinkingLine extends StatelessWidget {
+  const ThinkingLine({super.key});
+
+  static const text = 'Thinking…';
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      key: const Key('turn-thinking'),
+      liveRegion: true,
+      label: text,
+      excludeSemantics: true,
+      child: Text(text,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(fontStyle: FontStyle.italic)));
+}
+
+/// Shown while the campaign's opening turn plays (#325).
+class OpeningWelcome extends StatelessWidget {
+  const OpeningWelcome({super.key});
+
+  static const text = 'Your story begins…';
+
+  @override
+  Widget build(BuildContext context) => Spoken('Welcome', text,
+      child: Text(text,
+          key: const Key('opening-welcome'),
+          textAlign: TextAlign.center,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(fontStyle: FontStyle.italic)));
+}
+
+/// A line that is not story text: the result of a narrative check, between
+/// the action it was rolled for and the narration that follows from it, or
+/// a continuity warning after the narration. Neither blocks play.
+class StoryNotice extends StatelessWidget {
+  const StoryNotice(this.text,
+      {required this.icon, required this.speaker, super.key});
+
+  final String text;
+  final IconData icon;
+
+  /// What a screen reader calls it, "Check" or "Warning" (#538). The icon
+  /// is left out: the label already says what it is.
+  final String speaker;
+
+  @override
+  Widget build(BuildContext context) => Spoken(speaker, text,
+      child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            ExcludeSemantics(child: Icon(icon, size: 18)),
+            const SizedBox(width: 8),
+            Flexible(
+                child:
+                    Text(text, style: Theme.of(context).textTheme.bodySmall)),
+          ])));
+}
