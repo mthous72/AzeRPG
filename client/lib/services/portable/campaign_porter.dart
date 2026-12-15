@@ -9,6 +9,7 @@ import '../engine_campaign.dart';
 import '../ids.dart';
 import '../engine_state_store.dart';
 import '../local_database_api.dart';
+import '../snapshot_chain.dart';
 import '../settings/explicit_mode_store.dart';
 import 'campaign_bundle.dart';
 
@@ -173,7 +174,7 @@ class CampaignPorter {
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 9;
+  static const databaseSchema = 10;
 
   /// How many snapshots (restore points) an export carries for each
   /// campaign: its latest ones (#552). Each snapshot keeps a whole engine
@@ -379,28 +380,30 @@ class CampaignPorter {
   /// sequence order, and how many older ones it has (#552). Only the
   /// snapshots exported are read whole: the older ones' engine state stays
   /// in the database. With [all], every snapshot, and none older.
+  ///
+  /// Each is exported with its whole state, rebuilt from the later ones
+  /// when it keeps only its changes (#564), so a file is read as before.
   Future<(List<Map<String, dynamic>>, int)> _latestSnapshots(String campaignId,
       {bool all = false}) async {
     final entries = await _database
         .listCampaignFields('snapshots', campaignId, const ['id', 'sequence'])
-      ..sort(_bySequence);
+      ..sort(compareSnapshots);
     final older = !all && entries.length > exportedSnapshots
         ? entries.length - exportedSnapshots
         : 0;
-    final snapshots = <Map<String, dynamic>>[];
-    for (final entry in entries.skip(older)) {
+    final newestFirst = <Map<String, dynamic>>[];
+    for (final entry in entries.skip(older).toList().reversed) {
       if (await _database.get('snapshots', entry['id'] as String)
           case final snapshot?) {
-        snapshots.add(snapshot);
+        newestFirst.add(snapshot);
       }
     }
+    final states = snapshotStatesNewestFirst(newestFirst);
+    final snapshots = [
+      for (var i = newestFirst.length - 1; i >= 0; i--)
+        wholeSnapshot(newestFirst[i], states[i]),
+    ];
     return (snapshots, older);
-  }
-
-  /// Snapshot order: by sequence, then by ID.
-  static int _bySequence(Map<String, dynamic> a, Map<String, dynamic> b) {
-    final bySequence = (a['sequence'] as int).compareTo(b['sequence'] as int);
-    return bySequence != 0 ? bySequence : _compareIds(a, b);
   }
 
   /// A campaign's engine rows, each list in an order that does not depend
@@ -640,14 +643,22 @@ class CampaignPorter {
           ids.isEmpty ? row : _withIds(row, ids) as Map<String, dynamic>;
       // A merge keeps the device's snapshots of the turns it has, and of
       // before its first turn (sequence 0, #556).
+      final snapshots = <Map<String, dynamic>>[];
       for (final snapshot in source.snapshots) {
         if (merge && (snapshot['sequence'] as int) <= firstTurn) continue;
         final id = rowId(snapshotOwners, snapshot['id']);
+        // The engine state a snapshot keeps is renamed with the rest.
+        snapshots
+            .add({...renamed(snapshot), 'id': id, 'campaign_id': campaignId});
+      }
+      // A file's snapshots are whole; all but the latest are kept as
+      // changes, as the device keeps them (#564). After a merge, the
+      // device's own latest snapshot stays whole below them.
+      for (final snapshot in compactedSnapshots(snapshots)) {
         rows.add((
           table: 'snapshots',
-          id: id,
-          // The engine state a snapshot keeps is renamed with the rest.
-          payload: {...renamed(snapshot), 'id': id, 'campaign_id': campaignId},
+          id: snapshot['id'] as String,
+          payload: snapshot,
         ));
       }
       for (final (table, engineRows) in [

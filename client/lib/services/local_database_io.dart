@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'campaign_setting_keys.dart';
 import '../engine/engine.dart' show LocationSource, pinnedOnUpgrade;
 import 'local_database_api.dart';
+import 'snapshot_chain.dart';
 
 /// The versioned local persistence boundary used by standalone builds.
 class LocalDatabase implements LocalDatabaseApi {
@@ -85,6 +86,12 @@ class LocalDatabase implements LocalDatabaseApi {
             // the bump only makes older builds refuse a database whose fact
             // rows they would strip of `lore` when they rewrite them.
           }
+          if (oldVersion < 10) {
+            // Version 10 keeps a campaign's older snapshots as changes from
+            // the one after them (#564). Older builds cannot read those, so
+            // they refuse the database.
+            await _snapshotsAsChanges(db);
+          }
         }, onDowngrade: (db, storedVersion, _) {
           // A newer build wrote this database. Opening it would lower its
           // version and let this build save rows without the fields it does
@@ -115,7 +122,7 @@ class LocalDatabase implements LocalDatabaseApi {
   /// 5 added campaign facts; 6 added places (`locations`); 7 added story
   /// summaries (`story_summaries`); 8 stores pin state on campaign facts
   /// (#487); 9 keeps lore on campaign facts (#474).
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
 
   /// The schema v8 upgrade (#487): pins each stored memory with an
   /// importance of at least 0.9 (see `pinnedOnUpgrade`), in
@@ -167,6 +174,55 @@ class LocalDatabase implements LocalDatabaseApi {
           },
           where: 'id = ?',
           whereArgs: [row['id']]);
+    }
+  }
+
+  /// The schema v10 upgrade (#564): each campaign's snapshots but the latest
+  /// are rewritten to keep only their changes from the one after them
+  /// (see `snapshot_chain.dart`). Snapshots are read one at a time, newest
+  /// first, so a long campaign is never held whole. A snapshot whose JSON
+  /// cannot be read, and the one before it, stay as they are.
+  static Future<void> _snapshotsAsChanges(Database db) async {
+    final campaigns =
+        await db.rawQuery('SELECT DISTINCT campaign_id FROM snapshots');
+    for (final campaign in campaigns) {
+      final entries = await db.query('snapshots',
+          columns: ['id', "json_extract(payload, '\$.sequence') AS sequence"],
+          where: 'campaign_id = ?',
+          whereArgs: [campaign['campaign_id']]);
+      final newestFirst = [
+        for (final entry in entries)
+          {'id': entry['id'], 'sequence': entry['sequence']},
+      ]..sort((a, b) => compareSnapshots(b, a));
+      String? newerId;
+      Map<String, dynamic>? newerState;
+      for (final entry in newestFirst) {
+        final id = entry['id']! as String;
+        final rows = await db.query('snapshots',
+            columns: ['payload'], where: 'id = ?', whereArgs: [id], limit: 1);
+        Map<String, dynamic>? snapshot;
+        try {
+          final value = jsonDecode(rows.single['payload']! as String);
+          if (value is Map<String, dynamic> && value['id'] == id) {
+            snapshot = value;
+          }
+        } on FormatException {
+          snapshot = null;
+        }
+        final state = snapshot?['state'];
+        final olderState =
+            state is Map ? Map<String, dynamic>.from(state) : null;
+        if (snapshot != null && newerId != null) {
+          final compact = snapshotAfter(snapshot, olderState,
+              newerId: newerId, newerState: newerState);
+          if (compact['changes'] != null) {
+            await db.update('snapshots', {'payload': jsonEncode(compact)},
+                where: 'id = ?', whereArgs: [id]);
+          }
+        }
+        newerId = snapshot == null ? null : id;
+        newerState = olderState;
+      }
     }
   }
 
@@ -624,19 +680,19 @@ class LocalDatabase implements LocalDatabaseApi {
   @override
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {
     await database.transaction((txn) async {
-      final kept = await txn.query('snapshots',
-          columns: ['payload'],
-          where: "campaign_id = ? AND json_extract(payload, '\$.sequence') = ?",
-          whereArgs: [campaignId, sequence],
-          limit: 1);
+      // The snapshot kept, rebuilt from the later ones when it keeps only
+      // its changes (#564).
+      final kept = wholeSnapshotAt([
+        for (final row in await txn.query('snapshots',
+            columns: ['payload'],
+            where:
+                "campaign_id = ? AND json_extract(payload, '\$.sequence') >= ?",
+            whereArgs: [campaignId, sequence]))
+          jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+      ], sequence);
       // A row of another campaign is skipped (#556).
       final state = SnapshotState.restoring(
-          kept.isEmpty
-              ? sequence == 0
-                  ? await _startState(txn, campaignId)
-                  : null
-              : jsonDecode(kept.single['payload']! as String)
-                  as Map<String, dynamic>,
+          kept ?? (sequence == 0 ? await _startState(txn, campaignId) : null),
           campaignId);
       // The house rules and engine rules put back (#670), read before the
       // latest snapshot is removed.
@@ -646,6 +702,11 @@ class LocalDatabase implements LocalDatabaseApi {
             where:
                 "campaign_id = ? AND json_extract(payload, '\$.sequence') > ?",
             whereArgs: [campaignId, sequence]);
+      }
+      // The kept snapshot is now the latest, which keeps its state whole.
+      if (kept case {'id': final String id}) {
+        await txn.insert('snapshots', _row(id, kept),
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
       // The recap described the removed turns.
       await txn

@@ -190,34 +190,78 @@ class PlaceEditor {
 
   /// Every snapshot of the campaign that keeps a place in [struckIds], with
   /// those places taken out. Nothing else in a snapshot changes.
+  ///
+  /// A snapshot that keeps only its changes from the next (#564) loses the
+  /// places from the rows it puts back. With the places gone from every
+  /// later snapshot too, its rebuilt state has them no more.
   Future<List<LocalRow>> _snapshotRows(
       String campaignId, Set<String> struckIds) async {
     if (struckIds.isEmpty) return const [];
     final rowIds = {for (final id in struckIds) _rowId(campaignId, id)};
+    bool struck(Object? row) => row is Map && rowIds.contains(row['id']);
     final rows = <LocalRow>[];
     for (final snapshot
         in await _database.listCampaignItems('snapshots', campaignId)) {
       final id = snapshot['id'];
+      if (id is! String) continue;
       final state = snapshot['state'];
-      if (id is! String || state is! Map) continue;
-      final places = state['locations'];
-      if (places is! List) continue;
-      bool struck(Object? row) => row is Map && rowIds.contains(row['id']);
-      if (!places.any(struck)) continue;
-      rows.add((
-        table: 'snapshots',
-        id: id,
-        payload: {
-          ...snapshot,
-          'state': {
-            ...state.cast<String, dynamic>(),
-            'locations': [
-              for (final row in places)
-                if (!struck(row)) row,
-            ],
+      final changes = snapshot['changes'];
+      if (state is Map) {
+        final places = state['locations'];
+        if (places is! List || !places.any(struck)) continue;
+        rows.add((
+          table: 'snapshots',
+          id: id,
+          payload: {
+            ...snapshot,
+            'state': {
+              ...state.cast<String, dynamic>(),
+              'locations': [
+                for (final row in places)
+                  if (!struck(row)) row,
+              ],
+            },
           },
-        },
-      ));
+        ));
+      } else if (changes is Map) {
+        // Places put back row by row, or, rarely, as a whole list.
+        List<Object?>? without(Object? places) =>
+            places is List && places.any(struck)
+                ? [
+                    for (final row in places)
+                      if (!struck(row)) row,
+                  ]
+                : null;
+        final byTable = changes['rows'];
+        final places = byTable is Map ? byTable['locations'] : null;
+        final put = without(places is Map ? places['put'] : null);
+        final set = changes['set'];
+        final whole = without(set is Map ? set['locations'] : null);
+        if (put == null && whole == null) continue;
+        rows.add((
+          table: 'snapshots',
+          id: id,
+          payload: {
+            ...snapshot,
+            'changes': {
+              ...changes.cast<String, dynamic>(),
+              if (put != null)
+                'rows': {
+                  ...(byTable as Map).cast<String, dynamic>(),
+                  'locations': {
+                    ...(places as Map).cast<String, dynamic>(),
+                    'put': put,
+                  },
+                },
+              if (whole != null)
+                'set': {
+                  ...(set as Map).cast<String, dynamic>(),
+                  'locations': whole,
+                },
+            },
+          },
+        ));
+      }
     }
     return rows;
   }
