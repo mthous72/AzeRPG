@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/inference_client.dart';
+import '../../services/campaigns/campaign_fill_failure.dart';
 
 export '../../services/campaigns/campaign_field_text.dart'
     show campaignFieldHasPlayerText;
@@ -124,9 +124,8 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
     } catch (error) {
       if (!mounted || request != _request) return;
       setState(() {
-        _error = error is InferenceException
-            ? error.message
-            : 'Could not expand this field. Try again.';
+        _error = campaignFillFailureMessage(error,
+            action: 'Could not expand ${widget.label}');
       });
     } finally {
       if (mounted && request == _request) {

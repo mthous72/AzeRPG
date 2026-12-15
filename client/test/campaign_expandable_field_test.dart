@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:azerpg_client/screens/widgets/campaign_expandable_field.dart';
+import 'package:azerpg_client/services/campaigns/campaign_fill_generator.dart';
+import 'package:azerpg_client/services/inference_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -65,8 +67,8 @@ void main() {
     await tester.tap(find.byKey(const Key('campaign-expand-title')));
     reply.completeError(Exception('failed'));
     await tester.pumpAndSettle();
-    expect(
-        find.text('Could not expand this field. Try again.'), findsOneWidget);
+    expect(find.text('Could not expand Title. Your text is kept. Try again.'),
+        findsOneWidget);
     expect(controller.text, 'Kept');
     reply = Completer<String>();
     await tester.tap(find.byKey(const Key('campaign-expand-title')));
@@ -308,5 +310,55 @@ void main() {
       hintText: 'A hint here',
     ))));
     expect(find.text('A hint here'), findsOneWidget);
+  });
+
+  group('failures keep the text and can be retried (#720)', () {
+    for (final (name, error, shown) in <(String, Object, String)>[
+      (
+        'no provider',
+        const CampaignFillException(CampaignFillFailureKind.noProvider,
+            'Groq is not set up for this campaign. Add a key under Tools › Providers.'),
+        'Tools › Providers'
+      ),
+      (
+        'a refusal',
+        const CampaignFillException(CampaignFillFailureKind.refused,
+            'Groq declined to write this. Try rewording your text, or choose another model.'),
+        'declined to write this'
+      ),
+      (
+        'a transient error',
+        const InferenceException('Groq request timed out',
+            code: 'provider_timeout'),
+        'Your text is kept. Tap again to retry.'
+      ),
+      ('a generic error', Exception('boom'), 'Your text is kept. Try again.'),
+    ]) {
+      testWidgets(name, (tester) async {
+        final controller = TextEditingController(text: 'Typed');
+        addTearDown(controller.dispose);
+        var fail = true;
+        await tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+                body: CampaignExpandableField(
+          controller: controller,
+          label: 'Premise',
+          id: 'premise',
+          expand: (_) async => fail ? throw error : 'Expanded',
+        ))));
+        await tester.tap(find.byKey(const Key('campaign-expand-premise')));
+        await tester.pumpAndSettle();
+        expect(controller.text, 'Typed');
+        expect(find.textContaining(shown), findsOneWidget);
+        final button = tester.widget<TextButton>(
+            find.byKey(const Key('campaign-expand-premise')));
+        expect(button.onPressed, isNotNull);
+        fail = false;
+        await tester.tap(find.byKey(const Key('campaign-expand-premise')));
+        await tester.pumpAndSettle();
+        expect(controller.text, 'Expanded');
+        expect(find.textContaining(shown), findsNothing);
+      });
+    }
   });
 }

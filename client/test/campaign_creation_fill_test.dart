@@ -1,6 +1,7 @@
 // Expand, Clear and Fill in the rest on the new campaign page (#718). The
 // page uses the real generator over a mocked provider, so what the model is
 // asked for and what the page does with the reply are both tested.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart'
@@ -87,12 +88,18 @@ void main() {
   final requests = <http.Request>[];
   late Map<String, Object?> answer;
   var status = 200;
+  var failNext = 0;
+  Object? thrown;
+  String? rawReply;
   var created = <String>[];
 
   setUp(() async {
     requests.clear();
     created = [];
     status = 200;
+    failNext = 0;
+    thrown = null;
+    rawReply = null;
     answer = {
       'title': 'Ash Coast',
       'premise': 'Ari carries a letter.',
@@ -105,21 +112,29 @@ void main() {
     keys = InMemorySecureKeyStore();
     await keys.writeProviderKey('groq', 'groq-key');
     store = _RecordingStore(MemoryDatabase());
-    generator = CampaignFillGenerator(testRouter(keys,
-        defaults:
-            const CampaignModelSettings(provider: 'groq', model: 'vision-1'),
-        httpClient: MockClient((request) async {
-      requests.add(request);
-      return http.Response(
-          jsonEncode({
-            'choices': [
-              {
-                'message': {'content': jsonEncode(answer)}
-              }
-            ]
-          }),
-          status);
-    })));
+    generator = CampaignFillGenerator(
+        testRouter(keys,
+            defaults: const CampaignModelSettings(
+                provider: 'groq',
+                model: 'vision-1'), httpClient: MockClient((request) async {
+          requests.add(request);
+          if (failNext > 0) {
+            failNext--;
+            final error = thrown;
+            if (error != null) throw error;
+            return http.Response('{}', 503);
+          }
+          return http.Response(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {'content': rawReply ?? jsonEncode(answer)}
+                  }
+                ]
+              }),
+              status);
+        })),
+        retryDelay: Duration.zero);
   });
 
   Map<String, dynamic> userMessage(int index) => jsonDecode(
@@ -585,9 +600,132 @@ void main() {
 
       await tap(tester, find.byKey(const Key('fill-regenerate-premise')));
 
-      expect(find.textContaining('Could not fill in the rest'), findsOneWidget);
+      expect(find.textContaining('Could not regenerate'), findsOneWidget);
       expect(textOf(tester, suggestion('premise')), 'Ari carries a letter.');
       expect(suggestion('title'), findsOneWidget);
+    });
+
+    group('failures (#720)', () {
+      Finder retry() => find.byKey(const Key('campaign-fill-retry'));
+
+      testWidgets('no key keeps the typed title and points to Providers',
+          (tester) async {
+        await keys.deleteProviderKey('groq');
+        await open(tester);
+        await attach(tester, 'Ari');
+        await enter(tester, field('title'), 'Mine');
+
+        await fill(tester);
+
+        expect(find.textContaining('Tools › Providers'), findsOneWidget);
+        expect(textOf(tester, field('title')), 'Mine');
+        expect(find.byKey(const Key('campaign-fill-review')), findsNothing);
+        expect(retry(), findsNothing);
+        expect(requests, isEmpty);
+      });
+
+      testWidgets('a refusal is worded for text and has no retry',
+          (tester) async {
+        rawReply = "I can't continue with this scene.";
+        await open(tester);
+        await attach(tester, 'Ari');
+        await enter(tester, field('title'), 'Mine');
+
+        await fill(tester);
+
+        expect(find.textContaining('declined to write this'), findsOneWidget);
+        expect(find.textContaining('another model'), findsOneWidget);
+        expect(textOf(tester, field('title')), 'Mine');
+        expect(retry(), findsNothing);
+      });
+
+      testWidgets('a 503 shows Try again, which fills the review',
+          (tester) async {
+        failNext = 2;
+        await open(tester);
+        await attach(tester, 'Ari');
+        await enter(tester, field('title'), 'Mine');
+
+        await fill(tester);
+
+        expect(find.textContaining('Your text is kept. Tap again to retry.'),
+            findsOneWidget);
+        expect(requests, hasLength(2));
+        expect(retry(), findsOneWidget);
+        expect(textOf(tester, field('title')), 'Mine');
+
+        await tap(tester, retry());
+
+        expect(find.byKey(const Key('campaign-fill-review')), findsOneWidget);
+        expect(retry(), findsNothing);
+        expect(textOf(tester, field('title')), 'Mine');
+      });
+
+      testWidgets('a timeout keeps the form', (tester) async {
+        failNext = 2;
+        thrown = TimeoutException('slow');
+        await open(tester);
+        await attach(tester, 'Ari');
+        await enter(tester, field('premise'), 'Mine');
+
+        await fill(tester);
+
+        expect(
+            find.textContaining('Could not fill in the rest'), findsOneWidget);
+        expect(retry(), findsOneWidget);
+        expect(textOf(tester, field('premise')), 'Mine');
+        expect(find.byKey(const Key('campaign-fill-review')), findsNothing);
+      });
+
+      testWidgets('bad JSON says it was not readable and can retry',
+          (tester) async {
+        rawReply = 'not json at all';
+        await open(tester);
+        await attach(tester, 'Ari');
+        await enter(tester, field('title'), 'Mine');
+
+        await fill(tester);
+
+        expect(find.textContaining("reply could not be read"), findsOneWidget);
+        expect(textOf(tester, field('title')), 'Mine');
+        expect(retry(), findsOneWidget);
+
+        rawReply = null;
+        await tap(tester, retry());
+
+        expect(find.byKey(const Key('campaign-fill-review')), findsOneWidget);
+      });
+
+      testWidgets('a failed Expand keeps the typed text', (tester) async {
+        failNext = 2;
+        await open(tester);
+        await enter(tester, field('premise'), 'Typed words');
+
+        await tap(tester, find.byKey(const Key('campaign-expand-premise')));
+
+        expect(find.textContaining('Could not expand Premise'), findsOneWidget);
+        expect(textOf(tester, field('premise')), 'Typed words');
+      });
+
+      testWidgets('a failed Regenerate keeps the suggestions and can retry',
+          (tester) async {
+        await open(tester);
+        await attach(tester, 'Ari');
+        await fill(tester);
+        failNext = 2;
+
+        await tap(tester, find.byKey(const Key('fill-regenerate-premise')));
+
+        expect(find.textContaining('Could not regenerate'), findsOneWidget);
+        expect(textOf(tester, suggestion('premise')), 'Ari carries a letter.');
+        expect(suggestion('title'), findsOneWidget);
+
+        answer = {...answer, 'premise': 'A new premise.'};
+        await tap(tester, retry());
+
+        expect(textOf(tester, suggestion('premise')), 'A new premise.');
+        expect(retry(), findsNothing);
+      });
     });
 
     testWidgets('a partly invalid reply shows the valid fields',
