@@ -6,6 +6,9 @@ import '../characters/character_card.dart';
 /// The most lorebook entries read from one card; later ones are skipped.
 const maxLorebookEntries = 100;
 
+/// The most entries read from a standalone lorebook file (#357).
+const maxLorebookFileEntries = 500;
+
 /// The most trigger keywords kept per entry (they become a place's aliases).
 const maxLorebookKeys = 8;
 
@@ -60,15 +63,20 @@ class LorebookRead {
     this.shortened = 0,
     this.unreadable = false,
     this.invalid = 0,
+    this.limit = maxLorebookEntries,
   });
 
   final LorebookShape shape;
 
-  /// Every entry up to [maxLorebookEntries], disabled ones too.
+  /// Every entry up to [limit], disabled ones too.
   final List<LorebookEntry> entries;
 
-  /// Entries beyond [maxLorebookEntries], not read.
+  /// Entries beyond [limit], not read.
   final int overLimit;
+
+  /// The most entries read: [maxLorebookEntries] for a card,
+  /// [maxLorebookFileEntries] for a lorebook file.
+  final int limit;
 
   /// Entries whose name, keywords or content were cut.
   final int shortened;
@@ -188,11 +196,12 @@ LorebookRead _read(
   LorebookShape shape,
   List<Object?> raw, {
   bool declaredPlace = false,
+  int limit = maxLorebookEntries,
 }) {
   final entries = <LorebookEntry>[];
   var shortened = 0;
   var invalid = 0;
-  for (final item in raw.take(maxLorebookEntries)) {
+  for (final item in raw.take(limit)) {
     if (item is! Map) {
       invalid++;
       continue;
@@ -208,19 +217,22 @@ LorebookRead _read(
   return LorebookRead(
     shape: shape,
     entries: List.unmodifiable(entries),
-    overLimit:
-        raw.length > maxLorebookEntries ? raw.length - maxLorebookEntries : 0,
+    overLimit: raw.length > limit ? raw.length - limit : 0,
     shortened: shortened,
     invalid: invalid,
+    limit: limit,
   );
 }
 
 /// [book] as an embedded `character_book` (`entries` a list, `keys`, `name`,
 /// `enabled`) or a World Info file (`entries` an object keyed by number,
-/// `key`, `comment`, `disable`). Never throws.
-LorebookRead readLorebook(Object? book) {
+/// `key`, `comment`, `disable`), reading at most [limit] entries. Never
+/// throws.
+LorebookRead readLorebook(Object? book, {int limit = maxLorebookEntries}) {
   final entries = book is Map ? book['entries'] : null;
-  if (entries is List) return _read(LorebookShape.embedded, entries);
+  if (entries is List) {
+    return _read(LorebookShape.embedded, entries, limit: limit);
+  }
   if (entries is Map) {
     final keys = entries.keys.map((key) => key.toString()).toList()
       ..sort((a, b) {
@@ -234,9 +246,11 @@ LorebookRead readLorebook(Object? book) {
     final byKey = {
       for (final entry in entries.entries) entry.key.toString(): entry.value,
     };
-    return _read(LorebookShape.worldInfo, [for (final key in keys) byKey[key]]);
+    return _read(LorebookShape.worldInfo, [for (final key in keys) byKey[key]],
+        limit: limit);
   }
-  return const LorebookRead(shape: LorebookShape.embedded, unreadable: true);
+  return LorebookRead(
+      shape: LorebookShape.embedded, unreadable: true, limit: limit);
 }
 
 final _listMarker = RegExp(r'^\s*(?:[-*+]\s+|\d+[.)]\s+)');
@@ -355,7 +369,7 @@ String? lorebookSkippedMessage(LorebookRead read) {
   if (read.overLimit > 0) {
     parts.add(
       '${read.overLimit} lorebook ${_entries(read.overLimit)} beyond '
-      'the first $maxLorebookEntries ${_were(read.overLimit)} skipped.',
+      'the first ${read.limit} ${_were(read.overLimit)} skipped.',
     );
   }
   return parts.isEmpty ? null : parts.join(' ');

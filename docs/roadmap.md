@@ -16,7 +16,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 | M5 — Android Beta | Done, except Google Play (on hold) | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track *(on hold)*; #656 report an AI reply in the app, a Play requirement *(on hold)* |
 | M6 — MVP Release | Open, next | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal; #252 pilot and MVP release gate |
 | M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, and the credits screen. Left: the play screen and art polish. | #339 storybook play screen; #363 art polish; #367 full-resolution art sources |
-| M8 — Interactive Map | MVP done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356), and existing campaigns can build a map (#355). | After the MVP: #354 travel from the map; #357 lorebook places; #353 drag places |
+| M8 — Interactive Map | MVP done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356) and lorebook files (#357), and existing campaigns can build a map (#355). | After the MVP: #354 travel from the map; #353 drag places |
 | M9 — Simple Mode | Done, one decision left | Import your character card, optionally NPC cards, and play. Everything else sits behind an Advanced features setting, off by default ([ADR-013](decisions/ADR-013-simple-mode.md)). | #439 after the pilot, decide which hidden features come back; #440 epic |
 | M10 — Free Inference Providers | Done | Providers beyond OpenRouter: a bundled free-provider catalog, sign-up links, a key per provider, provider and model per task, custom OpenAI-compatible endpoints (Ollama, LM Studio) and a backup provider on rate limits ([ADR-014](decisions/ADR-014-multiple-inference-providers.md)). Built-in paid providers followed ([ADR-015](decisions/ADR-015-built-in-paid-providers.md), #508). | — |
 | M11 — Reliable Turns | Done | Turns that don't fail, time out or lose narration already shown; prompts within budget; provider streams handled correctly. | — |
@@ -37,7 +37,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 2. **The storybook play screen (#339),** then art polish (#363, #367).
 3. **Data safety (M13),** starting with the safety copy before destructive actions (#562).
 4. **5e rules in play (M14).**
-5. **The map after the MVP (#354, #357, #353).**
+5. **The map after the MVP (#354, #353).**
 6. **Google Play,** once it is off hold (#251, #656).
 
 Code health (M15) runs alongside all of these.

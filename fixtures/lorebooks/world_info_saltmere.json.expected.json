@@ -1,0 +1,39 @@
+{
+  "name": "world_info_saltmere",
+  "shape": "worldInfo",
+  "entries": [
+    {
+      "name": "Saltmere",
+      "keys": ["the harbor town"],
+      "content": "A fishing town of grey stone where {{user}} first came ashore.",
+      "constant": false
+    },
+    {
+      "name": "The Lantern Inn",
+      "keys": ["the inn"],
+      "content": "An inn on Saltmere's quay. Its keeper owes {{char}} a favour.",
+      "constant": false
+    },
+    {
+      "name": "The Brine Guild",
+      "keys": ["the guild"],
+      "content": "The salt merchants who run Saltmere.",
+      "constant": false
+    },
+    {
+      "name": "The Long Storm",
+      "keys": ["storm"],
+      "content": "Forty years ago a storm drowned half the fleet.",
+      "constant": true
+    },
+    {
+      "name": "Drowned Isle",
+      "keys": [],
+      "content": "An island off the coast, reached on foot at low tide.",
+      "constant": false
+    }
+  ],
+  "disabled": 1,
+  "unnamed": 1,
+  "over_limit": 0
+}

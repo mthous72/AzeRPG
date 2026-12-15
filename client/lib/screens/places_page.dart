@@ -1,6 +1,10 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show LocationDiscovery;
+import '../services/card_import/lorebook_reader.dart';
+import '../services/characters/lorebook_review.dart';
+import '../services/places/lorebook_importer.dart';
 import '../services/places/place_editor.dart';
 import '../services/places/places_service.dart';
 import '../services/places/story_map_builder.dart';
@@ -9,6 +13,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'place_details_page.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
 import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
@@ -18,12 +23,21 @@ import 'widgets/story_map_review_dialog.dart';
 /// The places a campaign's story has reached or heard of (#349), each
 /// under the nearest known place it is inside, with the current place
 /// marked. With the campaign's director mode on, places hidden from the
-/// player are listed too, marked as director only.
+/// player are listed too, marked as director only. **Import lorebook** adds
+/// the places and lore of a lorebook file (#357).
 class PlacesPage extends StatefulWidget {
-  const PlacesPage({required this.campaignId, required this.places, super.key});
+  const PlacesPage(
+      {required this.campaignId,
+      required this.places,
+      this.pickFile,
+      super.key});
 
   final String campaignId;
   final PlacesService places;
+
+  /// Picks the lorebook file; the platform's file picker when null. Tests
+  /// pass a fake.
+  final Future<PlatformFile?> Function()? pickFile;
 
   @override
   State<PlacesPage> createState() => _PlacesPageState();
@@ -183,6 +197,132 @@ class _PlacesPageState extends State<PlacesPage> {
     });
   }
 
+  Future<PlatformFile?> _pickFile() async {
+    if (widget.pickFile case final pick?) return pick();
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      withData: true,
+    );
+    return result?.files.single;
+  }
+
+  /// Imports a lorebook file (#357): the player picks it, sets each entry
+  /// to Place, Lore or Skip, and the places and lore kept are added. The
+  /// entries start as an earlier import left them, else as the model sorts
+  /// them, else as lore. Nothing is saved until the player keeps the review.
+  Future<void> _importLorebook() async {
+    final LorebookFile book;
+    try {
+      final file = await _pickFile();
+      if (file == null || !mounted) return;
+      if (file.size > maxLorebookFileBytes) throw LorebookImporter.tooLarge;
+      final bytes = file.bytes;
+      if (bytes == null) throw const FormatException('Unable to read file');
+      book = LorebookImporter.read(bytes, fileName: file.name);
+    } on LorebookImportException catch (error) {
+      if (mounted) context.showMessage(error.message);
+      return;
+    } catch (_) {
+      if (mounted) {
+        context.showMessage(
+            'Could not read this file. Check the file and try again.');
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _saving = true);
+    try {
+      await _reviewLorebook(book);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _reviewLorebook(LorebookFile book) async {
+    final read = book.read;
+    final entries = read.reviewable;
+    final notes = <String>[
+      if (lorebookSkippedMessage(read) case final skipped?) skipped,
+      if (read.shortened > 0)
+        '${read.shortened} lorebook '
+            '${read.shortened == 1 ? 'entry was' : 'entries were'} '
+            'shortened to fit.',
+    ];
+    var initial =
+        await widget.places.lorebooks.earlierChoices(widget.campaignId, read);
+    if (!mounted) return;
+    if (initial == null) {
+      final suggester =
+          widget.places.lorebookSuggester?.call(widget.campaignId);
+      if (suggester == null) {
+        initial = StoredLorebookReview.defaultChoices(read);
+      } else {
+        final navigator = Navigator.of(context);
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const PopScope(
+            canPop: false,
+            child: AlertDialog(
+              key: Key('lorebook-sort-progress'),
+              content: Row(children: [
+                CircularProgressIndicator(),
+                SizedBox(width: StorybookSpacing.page),
+                Expanded(child: Text('Sorting the lorebook…')),
+              ]),
+            ),
+          ),
+        );
+        try {
+          // The suggester reads at most [maxLorebookEntries] entries a
+          // request.
+          final sorted = <int, LorebookChoice>{};
+          for (var start = 0;
+              start < entries.length;
+              start += maxLorebookEntries) {
+            sorted.addAll(await suggester.suggest(
+                entries.skip(start).take(maxLorebookEntries).toList(),
+                characterName: book.name));
+          }
+          initial = sorted;
+        } catch (_) {
+          initial = StoredLorebookReview.defaultChoices(read);
+          notes.add('Could not sort the entries. Choose them yourself.');
+        } finally {
+          navigator.pop();
+        }
+      }
+    }
+    if (!mounted) return;
+    final choices = initial;
+    final review = await showDialog<LorebookReview>(
+      context: context,
+      builder: (_) => LorebookReviewDialog(
+        lorebookName: book.name,
+        entries: entries,
+        initial: choices,
+        note: notes.isEmpty ? null : notes.join(' '),
+      ),
+    );
+    if (review == null || !mounted) return;
+    final LorebookImportResult result;
+    try {
+      result =
+          await widget.places.lorebooks.keep(widget.campaignId, book, review);
+    } catch (error) {
+      if (!mounted) return;
+      context.showMessage(error is LorebookImportException
+          ? error.message
+          : describeFailure('That did not work', error));
+      return;
+    }
+    if (!mounted) return;
+    await _load();
+    if (!mounted) return;
+    context.showMessage(lorebookImportMessage(result));
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = _view;
@@ -197,6 +337,12 @@ class _PlacesPageState extends State<PlacesPage> {
                   _loading || _saving || view == null ? null : _buildFromStory,
               tooltip: 'Build map from the story so far',
               icon: const Icon(Icons.auto_stories)),
+        IconButton(
+            key: const Key('places-import-lorebook'),
+            onPressed:
+                _loading || _saving || view == null ? null : _importLorebook,
+            tooltip: 'Import lorebook',
+            icon: const Icon(Icons.menu_book)),
         IconButton(
             key: const Key('places-add'),
             onPressed: _loading || _saving || view == null ? null : _add,
@@ -283,4 +429,29 @@ class _PlacesPageState extends State<PlacesPage> {
       onTap: () => _open(place.id),
     );
   }
+}
+
+/// What a lorebook import changed, as the message shown after it, such as
+/// "Added 2 places and 3 lore entries. 1 known place gained new names."
+String lorebookImportMessage(LorebookImportResult result) {
+  if (!result.changed) {
+    return 'The campaign already had everything kept from this lorebook.';
+  }
+  String count(int n, String one, String many) =>
+      n == 1 ? '1 $one' : '$n $many';
+  final added = [
+    if (result.placesCreated > 0)
+      count(result.placesCreated, 'place', 'places'),
+    if (result.loreCreated > 0)
+      count(result.loreCreated, 'lore entry', 'lore entries'),
+  ];
+  return [
+    if (added.isNotEmpty) 'Added ${added.join(' and ')}.',
+    if (result.placesMerged > 0)
+      '${count(result.placesMerged, 'known place', 'known places')} '
+          'gained new names.',
+    if (result.loreUpdated > 0)
+      '${count(result.loreUpdated, 'lore entry', 'lore entries')} '
+          '${result.loreUpdated == 1 ? 'was' : 'were'} updated.',
+  ].join(' ');
 }

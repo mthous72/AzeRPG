@@ -46,3 +46,7 @@ Format compatibility and behavioral inspiration do not by themselves require cop
   (secondary keys, selective logic, regular expression keys, order, position, depth, probability,
   recursion, scan depth and token budget) are read past and ignored; `constant` is kept, as an
   always-known (pinned) fact. AzeRPG's own engine decides what is sent, as before.
+- 2026-12-15 (#357): standalone World Info files are imported into a campaign from the Places
+  page, read with the same entry reader and the same rules: format only, no SillyTavern code.
+  The sanitized fixture in `fixtures/lorebooks/` was written for AzeRPG and its README documents
+  the World Info format.

@@ -1,9 +1,12 @@
 import '../../engine/engine.dart';
+import '../characters/lorebook_suggester.dart';
+import '../diagnostic_logger.dart';
 import '../engine_state_store.dart';
 import '../journal/journal_service.dart';
 import '../local_database.dart';
 import '../settings/director_mode_store.dart';
 import '../turns/current_place.dart';
+import 'lorebook_importer.dart';
 import 'place_editor.dart';
 import 'story_map_builder.dart';
 
@@ -186,12 +189,16 @@ class PlacesMap {
 /// it is not listed, not given as a parent, not drawn on the map, and
 /// routes to it are left out.
 class PlacesService {
-  PlacesService(LocalDatabaseApi database, {this.storyMap})
+  PlacesService(LocalDatabaseApi database,
+      {this.storyMap,
+      this.lorebookSuggester,
+      DiagnosticLogger logger = const DiagnosticLogger()})
       : _database = database,
         _state = EngineStateStore(database),
         _journal = JournalService(database),
         directorMode = DirectorModeStore(database),
-        editor = PlaceEditor(database);
+        editor = PlaceEditor(database),
+        lorebooks = LorebookImporter(database, logger: logger);
 
   /// Each campaign's director mode: whether the Places pages also show
   /// hidden places and director notes.
@@ -202,6 +209,13 @@ class PlacesService {
 
   /// Builds a map from the story so far (#355). Null in offline mode.
   final StoryMapBuilder? storyMap;
+
+  /// Imports lorebook files into a campaign (#357).
+  final LorebookImporter lorebooks;
+
+  /// Sorts a lorebook file's entries for a campaign with the model chosen
+  /// for character cards (#357). Null when no model is asked.
+  final LorebookSuggester? Function(String campaignId)? lorebookSuggester;
 
   static const _invalid = PlacesException(
     "This campaign's places could not be read.",

@@ -344,7 +344,13 @@ class AppServices {
               models: modelRouter,
               logger: DiagnosticLogger(sink: turnEvents.sink),
               explicitModeAllowed: explicitModeAvailable)
-          : null);
+          : null,
+      lorebookSuggester: (campaignId) => mode == ProviderMode.direct
+          ? ModelLorebookSuggester.routed(modelRouter,
+              campaignId: campaignId,
+              logger: DiagnosticLogger(sink: turnEvents.sink))
+          : null,
+      logger: DiagnosticLogger(sink: turnEvents.sink));
 
   /// Exports and imports campaigns.
   late final CampaignPorter campaignPorter = CampaignPorter(database);

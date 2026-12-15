@@ -41,10 +41,10 @@ What carries over from a card:
 - Every other field (scenario, example messages, system prompt, creator notes and so on) is kept with the card but not sent to the model: AzeRPG writes its own prompt.
 - Greetings and alternate greetings, with `{{char}}` and `{{user}}` filled in.
 - The card's embedded lorebook (`character_book`). After import you mark each entry as a **Place**, **Lore** or **Skip**. Lore entries come up when the story mentions their name or keywords; `constant` entries are always known. SillyTavern's other activation settings (secondary keys, regex, order, depth, probability, budget) are ignored: AzeRPG decides what goes in the prompt (#356, #474).
+- Standalone lorebook / World Info files (`.json`), with **Import lorebook** on a campaign's Places page. You mark the entries the same way; places go on that campaign's map and lore into its facts. Importing the same file again adds nothing twice. Files up to 5 MB and 500 entries (#357).
 
 What doesn't carry over:
 
-- Standalone lorebook / World Info files can't be imported yet (#357).
 - Chats, presets, extensions and group chats are not imported. A campaign with several NPC cards plays them all in one story.
 - There are no swipes. You can **Undo** or **Regenerate** the latest turn.
 

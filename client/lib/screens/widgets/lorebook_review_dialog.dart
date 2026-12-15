@@ -1,5 +1,6 @@
-// The review of a character card's lorebook: the player sets each entry to
-// Place (#356), Lore (#474) or Skip. Pops a LorebookReview, or null on Skip.
+// The review of a character card's lorebook, or of a lorebook file imported
+// into a campaign (#357): the player sets each entry to Place (#356), Lore
+// (#474) or Skip. Pops a LorebookReview, or null on Skip.
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/card_import/lorebook_reader.dart';
@@ -11,7 +12,8 @@ import '../../theme/storybook_theme.dart';
 /// or null on Skip.
 class LorebookReviewDialog extends StatefulWidget {
   const LorebookReviewDialog({
-    required this.characterName,
+    this.characterName = '',
+    this.lorebookName,
     required this.entries,
     required this.initial,
     this.showAll = false,
@@ -22,6 +24,10 @@ class LorebookReviewDialog extends StatefulWidget {
 
   /// The name of the character whose card it is.
   final String characterName;
+
+  /// The name of a lorebook file imported into a campaign (#357); when set,
+  /// it is the title in place of [characterName]'s lorebook.
+  final String? lorebookName;
 
   /// The entries to review: [LorebookRead.reviewable].
   final List<LorebookEntry> entries;
@@ -69,7 +75,7 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
     final note = widget.note;
     final small = Theme.of(context).textTheme.bodySmall;
     return AlertDialog(
-      title: Text("${widget.characterName}'s lorebook"),
+      title: Text(widget.lorebookName ?? "${widget.characterName}'s lorebook"),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -77,10 +83,15 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Choose what each entry is. Places go on the map. '
-                  'Lore is what the character knows: the story gets it when '
-                  'its keywords come up, without showing it to the player. '
-                  'Both join every campaign this character is in.'),
+              Text(widget.lorebookName == null
+                  ? 'Choose what each entry is. Places go on the map. '
+                      'Lore is what the character knows: the story gets it '
+                      'when its keywords come up, without showing it to the '
+                      'player. Both join every campaign this character is in.'
+                  : 'Choose what each entry is. Places go on this '
+                      "campaign's map. Lore is what the story knows: it gets "
+                      'it when its keywords come up, without showing it to '
+                      'the player.'),
               if (note != null) ...[
                 const SizedBox(height: StorybookSpacing.small),
                 Text(note, key: const Key('lorebook-note'), style: small),
