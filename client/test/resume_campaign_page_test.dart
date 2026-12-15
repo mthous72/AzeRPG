@@ -47,8 +47,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),
-      streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(MemoryStorage()),
+      play: PlayServices(
+        streamClient: RecoveryProvider(offline: true).client,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+      ),
     )));
     await tester.pumpAndSettle();
     expect(
@@ -64,9 +66,11 @@ void main() {
         home: ResumeCampaignPage(
       campaignStore: _ListedCampaigns(
           const [CampaignSummary(id: 'campaign', title: 'Saved campaign')]),
-      streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      advancedFeatures: false,
+      play: PlayServices(
+        streamClient: RecoveryProvider(offline: true).client,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        advancedFeatures: false,
+      ),
     )));
     await tester.pumpAndSettle();
 
@@ -85,9 +89,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: ResumeCampaignPage(
       campaignStore: OfflineCampaignApi(),
-      streamClient:
-          RecoveryProvider(offline: true, mode: ProviderMode.offline).client,
-      cache: SecureStorageCacheStore(MemoryStorage()),
+      play: PlayServices(
+        streamClient:
+            RecoveryProvider(offline: true, mode: ProviderMode.offline).client,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+      ),
     )));
     await tester.pumpAndSettle();
     expect(find.textContaining('Offline'), findsNothing);
@@ -103,8 +109,10 @@ void main() {
         home: ResumeCampaignPage(
       campaignStore: _ListedCampaigns(
           const [CampaignSummary(id: 'campaign-7', title: 'Saved campaign')]),
-      streamClient: RecoveryProvider(offline: true).client,
-      cache: SecureStorageCacheStore(MemoryStorage()),
+      play: PlayServices(
+        streamClient: RecoveryProvider(offline: true).client,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+      ),
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Restore snapshot'));
@@ -157,12 +165,14 @@ void main() {
           home: ResumeCampaignPage(
         campaignStore: _ListedCampaigns(
             const [CampaignSummary(id: campaignId, title: 'Resumed campaign')]),
-        streamClient: FakeTurnProvider().client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
-        modelSettings: campaigns,
-        characters: characters,
-        directorMode: directorMode,
-        defaultModels: defaultModels,
+        play: PlayServices(
+          streamClient: FakeTurnProvider().client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          modelSettings: campaigns,
+          characters: characters,
+          directorMode: directorMode,
+          defaultModels: defaultModels,
+        ),
       )));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Resumed campaign'));
@@ -233,8 +243,10 @@ void main() {
           home: ResumeCampaignPage(
         campaignStore: _ListedCampaigns(
             const [CampaignSummary(id: 'campaign', title: 'Saved campaign')]),
-        streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
+        play: PlayServices(
+          streamClient: RecoveryProvider(offline: true).client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+        ),
         porter: CampaignPorter(MemoryDatabase()),
       )));
       await tester.pumpAndSettle();
@@ -258,8 +270,10 @@ void main() {
           home: ResumeCampaignPage(
         campaignStore: _ListedCampaigns(
             const [CampaignSummary(id: 'c1', title: 'Marsh Lights')]),
-        streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
+        play: PlayServices(
+          streamClient: RecoveryProvider(offline: true).client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+        ),
         porter: CampaignPorter(device),
         saveBundle: (name, bytes) => saving.future,
       )));
@@ -299,13 +313,15 @@ void main() {
           home: ResumeCampaignPage(
             campaignStore: _ListedCampaigns(
                 [const CampaignSummary(id: 'c1', title: "Liam's Adventure")]),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: SecureStorageCacheStore(MemoryStorage()),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              outlines: OutlineService(
+                  database: database, mode: ProviderMode.offline),
+              journal: JournalService(database),
+            ),
             porter: CampaignPorter(database),
             deleter: CampaignDeleter(database),
-            outlines:
-                OutlineService(database: database, mode: ProviderMode.offline),
-            journal: JournalService(database),
           )));
       await tester.pumpAndSettle();
 
@@ -345,13 +361,15 @@ void main() {
               for (final (index, title) in titles.indexed)
                 CampaignSummary(id: 'c$index', title: title),
             ]),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: SecureStorageCacheStore(MemoryStorage()),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              outlines: OutlineService(
+                  database: database, mode: ProviderMode.offline),
+              journal: JournalService(database),
+            ),
             porter: CampaignPorter(database),
             deleter: CampaignDeleter(database),
-            outlines:
-                OutlineService(database: database, mode: ProviderMode.offline),
-            journal: JournalService(database),
           )));
       await tester.pumpAndSettle();
 
@@ -396,8 +414,10 @@ void main() {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ResumeCampaignPage(
                       campaignStore: OfflineCampaignApi(),
-                      streamClient: RecoveryProvider(offline: true).client,
-                      cache: SecureStorageCacheStore(MemoryStorage()),
+                      play: PlayServices(
+                        streamClient: RecoveryProvider(offline: true).client,
+                        cache: SecureStorageCacheStore(MemoryStorage()),
+                      ),
                     ))),
             child: const Text('Open'),
           ),
@@ -434,12 +454,14 @@ void main() {
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: _DeviceCampaigns(device),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: cache ?? SecureStorageCacheStore(MemoryStorage()),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: cache ?? SecureStorageCacheStore(MemoryStorage()),
+              cast: editing ? _castOn(device) : null,
+              characters: editing ? CampaignCharactersService(device) : null,
+            ),
             porter: porter ? CampaignPorter(device) : null,
             deleter: deleter ? CampaignDeleter(device) : null,
-            cast: editing ? _castOn(device) : null,
-            characters: editing ? CampaignCharactersService(device) : null,
             saveBundle: saveBundle,
           )));
       await tester.pumpAndSettle();
@@ -588,12 +610,14 @@ void main() {
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: _DeviceCampaigns(device),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: SecureStorageCacheStore(MemoryStorage()),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              outlines:
+                  OutlineService(database: device, mode: ProviderMode.offline),
+              journal: JournalService(device),
+            ),
             deleter: _WaitingDeleter(device, deleting.future),
-            outlines:
-                OutlineService(database: device, mode: ProviderMode.offline),
-            journal: JournalService(device),
           )));
       await tester.pumpAndSettle();
       IconButton button(String tooltip) => tester.widget<IconButton>(find
@@ -649,16 +673,18 @@ void main() {
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: _DeviceCampaigns(device),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: SecureStorageCacheStore(MemoryStorage()),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              outlines:
+                  OutlineService(database: device, mode: ProviderMode.offline),
+              journal: JournalService(device),
+              cast: _castOn(device),
+              characters: CampaignCharactersService(device),
+              advancedFeatures: false,
+            ),
             porter: CampaignPorter(device),
             deleter: CampaignDeleter(device),
-            outlines:
-                OutlineService(database: device, mode: ProviderMode.offline),
-            journal: JournalService(device),
-            cast: _castOn(device),
-            characters: CampaignCharactersService(device),
-            advancedFeatures: false,
           )));
       await tester.pumpAndSettle();
     }
