@@ -320,10 +320,12 @@ void main() {
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: LocalCampaignStore.fromDatabase(db),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: SecureStorageCacheStore(MemoryStorage()),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              advancedFeatures: advanced,
+            ),
             deleter: deleter,
-            advancedFeatures: advanced,
           )));
       await tester.pumpAndSettle();
     }

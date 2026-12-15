@@ -830,9 +830,11 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           home: ResumeCampaignPage(
         campaignStore: _ListedStore(campaignId),
-        streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
-        journal: journal,
+        play: PlayServices(
+          streamClient: RecoveryProvider(offline: true).client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          journal: journal,
+        ),
       )));
       await tester.pumpAndSettle();
     }

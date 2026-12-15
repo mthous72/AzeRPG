@@ -15,6 +15,7 @@ import '../services/campaigns/house_rules_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
+import '../services/conversation/roleplay_markup.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
 import '../services/model_router.dart';
@@ -1392,7 +1393,7 @@ class _MessageListState extends State<_MessageList> {
         _narrationsBefore = null;
         final narrations = _narrations(controller);
         if (before != null && narrations.length > before) {
-          _announce(narrations.last.text);
+          _announce(roleplayPlainText(narrations.last.text));
         }
       case TurnStatus.failed:
       case TurnStatus.timedOut:
@@ -1568,8 +1569,8 @@ class _MessageListState extends State<_MessageList> {
               child: Padding(
             padding: const EdgeInsets.all(12),
             child: streaming
-                ? _Spoken('Narrator', controller.partial,
-                    child: Text(controller.partial))
+                ? _Spoken('Narrator', roleplayPlainText(controller.partial),
+                    child: _StoryText(controller.partial))
                 : const _Thinking(),
           ));
         }
@@ -1584,14 +1585,20 @@ class _MessageListState extends State<_MessageList> {
               speaker: 'Warning',
               key: const Key('continuity-warning'));
         }
+        // The player's notes to the narrator are hidden; an action that
+        // was only notes shows nothing (#745). The stored text keeps them.
+        final shown =
+            message.isPlayer ? withoutDirectives(message.text) : message.text;
+        if (shown.isEmpty) return const SizedBox.shrink();
         final bubble = Align(
           alignment:
               message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
-          child: _Spoken(message.isPlayer ? 'You' : 'Narrator', message.text,
+          child: _Spoken(
+              message.isPlayer ? 'You' : 'Narrator', roleplayPlainText(shown),
               child: Card(
                   child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(message.text),
+                child: _StoryText(shown),
               ))),
         );
         if (index != undoAt) return bubble;
@@ -1672,6 +1679,26 @@ class _Spoken extends StatelessWidget {
       label: '$speaker: $text',
       excludeSemantics: true,
       child: child);
+}
+
+/// Story text with its roleplay markup shown (#745): text between
+/// asterisks in italics, double asterisks in bold, without the asterisks.
+class _StoryText extends StatelessWidget {
+  const _StoryText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(TextSpan(children: [
+        for (final span in roleplaySpans(text))
+          TextSpan(
+              text: span.text,
+              style: span.italic
+                  ? const TextStyle(fontStyle: FontStyle.italic)
+                  : span.bold
+                      ? const TextStyle(fontWeight: FontWeight.bold)
+                      : null),
+      ]));
 }
 
 /// Shown in the streaming card while the model works before its first

@@ -44,6 +44,7 @@ import 'settings/advanced_features_store.dart';
 import 'settings/default_engine_rules_store.dart';
 import 'settings/default_house_rules_store.dart';
 import 'settings/default_prompt_settings_store.dart';
+import 'settings/director_mode_store.dart';
 import 'settings/explicit_mode_store.dart';
 import 'settings/story_text_size_store.dart';
 import 'settings/theme_choice_store.dart';
@@ -119,6 +120,10 @@ class AppServices {
 
   /// The play screen's story text size, one setting of this device (#418).
   late final StoryTextSizeStore storyTextSize = StoryTextSizeStore(database);
+
+  /// Each campaign's director mode, for the play screen's Last prompt
+  /// (#471).
+  late final DirectorModeStore directorMode = DirectorModeStore(database);
 
   /// Whether the advanced features are shown, one setting of this device
   /// (#430). The home listens to it.

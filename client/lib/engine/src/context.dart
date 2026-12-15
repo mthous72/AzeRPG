@@ -417,8 +417,11 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 ///
 /// With [narrationStyle], the model is told how to write the narration
 /// ([narrationStyleContract]): third person, answering the action, with no
-/// closing question or list of choices. It follows the engine's own
-/// instructions. It is the device's own, so it is off unless asked for.
+/// closing question or list of choices, and how to read the player's
+/// action ([playerInputConventions], #745): asterisks for actions and
+/// thoughts, parentheses for notes to the narrator. Both follow the
+/// engine's own instructions, in either play style. They are the device's
+/// own, so they are off unless asked for.
 ///
 /// [inPlay] and [sticky], the names in play this turn and on the last
 /// turns (as for `knownFactsText`), pick which of the primary NPC's
@@ -484,6 +487,7 @@ LoadedCampaignContext loadCampaignContext({
     engine: [
       engineInstructions,
       if (narrationStyle) narrationStyleContract(user.name),
+      if (narrationStyle) playerInputConventions(user.name),
       if (relationship) relationshipInstructions,
       if (relationship && primary != null)
         relationshipScoreContract(primary.name, user.name),

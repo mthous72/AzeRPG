@@ -208,6 +208,32 @@ void main() {
 
       expect(markdown, contains('**Player:** wave'));
     });
+
+    test('notes to the narrator are left out; asterisks stay italics (#745)',
+        () {
+      final markdown = storyMarkdown(
+          title: 'T',
+          player: 'Mara',
+          exported: _exported,
+          turns: const [
+            TurnRecord(
+                id: 't1',
+                playerInput: '*draws her sword* (make it tense) Stand back!',
+                narration: 'The guard *flinches*.'),
+            TurnRecord(
+                id: 't2',
+                playerInput: '(skip to morning)',
+                narration: 'Dawn comes.'),
+          ]);
+
+      expect(markdown, isNot(contains('make it tense')));
+      expect(markdown, isNot(contains('skip to morning')));
+      expect(markdown,
+          contains('**Mara:** *draws her sword* Stand back!\n\nThe guard'));
+      expect(markdown, contains('*flinches*'));
+      // The notes-only turn has no action line, only its narration.
+      expect(markdown, contains('The guard *flinches*.\n\nDawn comes.'));
+    });
   });
 
   group('file names', () {
@@ -251,14 +277,16 @@ void main() {
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: LocalCampaignStore.fromDatabase(db),
-            streamClient: RecoveryProvider(offline: true).client,
-            cache: SecureStorageCacheStore(MemoryStorage()),
-            story: _exporter(db),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              story: _exporter(db),
+              advancedFeatures: advanced,
+            ),
             saveBundle: (name, bytes) async {
               saved.add((name, bytes));
               return accept;
             },
-            advancedFeatures: advanced,
           )));
       await tester.pumpAndSettle();
     }
@@ -298,8 +326,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           home: ResumeCampaignPage(
         campaignStore: LocalCampaignStore.fromDatabase(db),
-        streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
+        play: PlayServices(
+          streamClient: RecoveryProvider(offline: true).client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+        ),
       )));
       await tester.pumpAndSettle();
 
