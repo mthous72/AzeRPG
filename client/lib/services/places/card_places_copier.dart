@@ -47,17 +47,21 @@ class CardPlacesCopier {
   /// name and `{{user}}` [userName]'s, as `fillCardMacros` fills them.
   /// Logs [cardPlacesCopiedEvent] and [cardLoreCopiedEvent] with counts
   /// only. Characters with no stored review add nothing; nothing is logged
-  /// for places, or lore, that no character has.
+  /// for places, or lore, that no character has. [newCampaignRow] is a new
+  /// campaign's row, not written yet, whose own copies (#736) are read.
   Future<List<LocalRow>> rowsFor(String campaignId, List<String> characterIds,
-      {required String userName, bool newCampaign = false}) async {
+      {required String userName,
+      bool newCampaign = false,
+      Map<String, dynamic>? newCampaignRow}) async {
     final places = <ImportedPlace>[];
     final lore = <ImportedLore>[];
     var characters = 0;
     var loreCharacters = 0;
     // A campaign's own copy of a character (#515) is its card; a new
-    // campaign's row is not written yet.
-    final campaign =
-        newCampaign ? null : await _database.get('campaigns', campaignId);
+    // campaign's row is not written yet, so it is given.
+    final campaign = newCampaign
+        ? newCampaignRow
+        : await _database.get('campaigns', campaignId);
     for (final id in characterIds) {
       final row = campaignCardCopy(campaign, id) ??
           await _database.get('characters', id);

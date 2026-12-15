@@ -152,6 +152,11 @@ abstract interface class CampaignStore {
   /// with it (see `additionalNpcIdsKey`). They need a primary NPC, and there
   /// are at most `maxCampaignNpcs - 1` of them; otherwise this throws a
   /// [CampaignApiException].
+  ///
+  /// [characterCopies] are the campaign's own copies of its characters
+  /// (#736, ADR-016), by character ID: the cards edited on the new campaign
+  /// page, stored on the campaign row with it. The saved characters are not
+  /// written. A copy of a character not in the campaign is ignored.
   Future<CampaignSummary> createCampaign({
     required String title,
     required String premise,
@@ -168,6 +173,7 @@ abstract interface class CampaignStore {
     String relationshipStart = 'uncertain',
     String storyTone = '',
     String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
   });
 
   /// Reads a character card. [content] is Base64 for `png` and text for

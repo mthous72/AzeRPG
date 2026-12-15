@@ -6,6 +6,8 @@
 2. Import your character card, or choose one already saved on this device (#736).
 3. Optionally add NPC cards, up to 6, imported or chosen from the saved NPCs. The first is the
    main NPC; the others join the cast. With none, the story starts without an NPC.
+   **Edit** on a chosen character changes it for this campaign only: the saved character is not
+   changed and no new one is saved (#736).
    Optionally choose **Fill in the rest** to have the story model write the empty fields from the
    cards; review them before they apply (#714).
 4. Choose **Play**. The campaign is an adventure played as a story, titled from the cards' names,
@@ -20,7 +22,8 @@
 
 1. Create a campaign from guided setup, freeform brief, or Surprise Me.
 2. Create or import a user character, or choose a saved one (#736).
-3. Create or import the primary NPC, or choose a saved one.
+3. Create or import the primary NPC, or choose a saved one. **Edit** on either changes it for
+   this campaign only (#736).
 4. Review campaign boundaries and narration settings.
 5. Generate and review the Act/scene/beat outline.
 6. Approve the outline and start the first scene.

@@ -292,7 +292,8 @@ class CampaignCopyStore implements CampaignStore {
           Map<String, dynamic>? engineRules,
           String relationshipStart = 'uncertain',
           String storyTone = '',
-          String worldRules = ''}) =>
+          String worldRules = '',
+          Map<String, Map<String, dynamic>> characterCopies = const {}}) =>
       inner.createCampaign(
           title: title,
           premise: premise,
@@ -308,7 +309,8 @@ class CampaignCopyStore implements CampaignStore {
           engineRules: engineRules,
           relationshipStart: relationshipStart,
           storyTone: storyTone,
-          worldRules: worldRules);
+          worldRules: worldRules,
+          characterCopies: characterCopies);
 
   @override
   Future<CharacterCard> previewCharacter(

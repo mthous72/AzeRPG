@@ -44,6 +44,7 @@ class _GreetingStore extends FakeCharacterStore {
     String relationshipStart = 'uncertain',
     String storyTone = '',
     String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
   }) async {
     created = true;
     this.openingGreeting = openingGreeting;
@@ -60,6 +61,10 @@ void main() {
   setUp(() => store = _GreetingStore());
 
   Future<void> open(WidgetTester tester) async {
+    // A tall spread, so the book's lazy lists build every row.
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
         home: CampaignCreationPage(campaignStore: store, onCreated: (_) {})));
     await tester.enterText(

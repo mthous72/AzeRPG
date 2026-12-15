@@ -49,6 +49,7 @@ class _RecordingStore extends LocalCampaignStore {
     String relationshipStart = 'uncertain',
     String storyTone = '',
     String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
   }) {
     calls.add({
       'title': title,
@@ -64,6 +65,7 @@ class _RecordingStore extends LocalCampaignStore {
       'relationshipStart': relationshipStart,
       'storyTone': storyTone,
       'worldRules': worldRules,
+      'copies': characterCopies,
     });
     return super.createCampaign(
       title: title,
@@ -79,6 +81,7 @@ class _RecordingStore extends LocalCampaignStore {
       relationshipStart: relationshipStart,
       storyTone: storyTone,
       worldRules: worldRules,
+      characterCopies: characterCopies,
     );
   }
 }
