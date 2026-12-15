@@ -60,6 +60,10 @@ void main() {
     test('transient errors and unreadable replies are retryable', () {
       expect(campaignFillFailureRetryable(timeout), isTrue);
       expect(campaignFillFailureRetryable(unreadable), isTrue);
+      expect(
+          campaignFillFailureRetryable(const CampaignFillException(
+              CampaignFillFailureKind.cutOff, 'Used up the limit.')),
+          isTrue);
     });
 
     test('refusals, no provider and other errors are not', () {

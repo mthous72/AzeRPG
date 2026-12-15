@@ -237,9 +237,10 @@ class AnthropicClient extends InferenceClient {
     required String systemPrompt,
     required String userMessage,
     String? model,
+    int? maxOutputTokens,
   }) async {
     final key = await _readKey();
-    final text = await requestJson(
+    final (text, stop) = await requestJson(
       () => _http.post(
         Uri.parse('$baseUrl/messages'),
         headers: _headers(key),
@@ -249,7 +250,7 @@ class AnthropicClient extends InferenceClient {
             {'role': 'system', 'content': systemPrompt},
             {'role': 'user', 'content': userMessage},
           ],
-          maxOutputTokens: maxOutputTokens,
+          maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
         )),
       ),
       timeout: timeout,
@@ -258,14 +259,19 @@ class AnthropicClient extends InferenceClient {
       read: (json) {
         final object = jsonObject(json);
         if (object['stop_reason'] == 'refusal') throw _requests.refused();
-        return [
-          for (final block in jsonObjectList(object['content']))
-            if (block['type'] == 'text' && block['text'] is String)
-              block['text'] as String,
-        ].join();
+        return (
+          [
+            for (final block in jsonObjectList(object['content']))
+              if (block['type'] == 'text' && block['text'] is String)
+                block['text'] as String,
+          ].join(),
+          object['stop_reason'],
+        );
       },
     );
     if (text.isEmpty) {
+      // Thinking can use the whole output limit before any text (#735).
+      if (stop == 'max_tokens') throw InferenceClient.truncated;
       throw InferenceException('$_name returned no generated content');
     }
     return text;

@@ -487,6 +487,34 @@ void main() {
           throwsA(isA<InferenceException>().having((e) => e.message, 'message',
               'Anthropic returned no generated content')));
     });
+
+    test('an empty reply at max_tokens is truncated (#735)', () async {
+      await expectLater(
+          _client(_recording([], [
+            () => _status(200,
+                body: jsonEncode({
+                  'content': [
+                    {'type': 'thinking', 'thinking': 'Hmm.'}
+                  ],
+                  'stop_reason': 'max_tokens'
+                }))
+          ])).generate(systemPrompt: 's', userMessage: 'u'),
+          _failsWith(InferenceClient.truncatedCode));
+    });
+
+    test('sends a one-request output limit (#735)', () async {
+      final sent = <_Sent>[];
+      await _client(_recording(sent, [
+        () => _status(200,
+            body: jsonEncode({
+              'content': [
+                {'type': 'text', 'text': 'x'}
+              ],
+              'stop_reason': 'end_turn'
+            }))
+      ])).generate(systemPrompt: 's', userMessage: 'u', maxOutputTokens: 8192);
+      expect(_body(sent.single)['max_tokens'], 8192);
+    });
   });
 
   group('turns played on Anthropic', () {

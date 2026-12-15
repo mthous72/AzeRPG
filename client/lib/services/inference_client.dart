@@ -411,13 +411,20 @@ class InferenceClient {
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
+  /// One reply to [systemPrompt] and [userMessage]. [model] and
+  /// [maxOutputTokens] override this client's defaults for this request.
+  ///
+  /// A reply with no text throws: [truncated] when the provider stopped it
+  /// at the output limit, as a reasoning model can by reasoning until the
+  /// limit (#735), otherwise "returned no generated content".
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
     String? model,
+    int? maxOutputTokens,
   }) async {
     final key = await _readKey();
-    final content = await requestJson(
+    final (content, finish) = await requestJson(
       () => _httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
         headers: _headers(key),
@@ -428,26 +435,35 @@ class InferenceClient {
             {'role': 'user', 'content': userMessage},
           ],
           temperature: temperature,
-          maxOutputTokens: maxOutputTokens,
+          maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
         )),
       ),
       timeout: timeout,
       onFailure: _failure,
       anyError: true,
       read: (json) => switch (json) {
-        {'choices': [{'message': {'content': final String content}}, ...]} =>
-          content,
+        {'choices': [{'message': {'content': final String content}}, ...]} => (
+            content,
+            _finishOf(json)
+          ),
         {'choices': [{'message': {'refusal': final String refusal}}, ...]}
             when provider.reportsRefusals && refusal.isNotEmpty =>
           throw _requests.refused(),
-        _ => null,
+        _ => (null, _finishOf(json)),
       },
     );
     if (content == null || content.isEmpty) {
+      if (finish == 'length') throw truncated;
       throw InferenceException('$_name returned no generated content');
     }
     return content;
   }
+
+  /// The first choice's `finish_reason` in [json], or null.
+  static Object? _finishOf(Object? json) => switch (json) {
+        {'choices': [{'finish_reason': final Object? finish}, ...]} => finish,
+        _ => null,
+      };
 
   /// Streams assistant delta content directly from [provider].
   ///

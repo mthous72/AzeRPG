@@ -34,6 +34,61 @@ void main() {
     expect(authorization, 'Bearer sk-or-v1-test');
   });
 
+  group('generate at the output limit (#735)', () {
+    OpenRouterClient client(String body, List<Map<String, dynamic>> sent) =>
+        OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
+          baseUrl: 'https://example.test/api/v1',
+          httpClient: MockClient((request) async {
+            sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+            return http.Response(body, 200);
+          }),
+        );
+
+    test('sends the one-request output limit, else the client default',
+        () async {
+      final sent = <Map<String, dynamic>>[];
+      const reply = '{"choices":[{"message":{"content":"Hi"}}]}';
+      await client(reply, sent)
+          .generate(systemPrompt: 's', userMessage: 'u', maxOutputTokens: 8192);
+      await client(reply, sent).generate(systemPrompt: 's', userMessage: 'u');
+      expect(sent[0]['max_tokens'], 8192);
+      expect(sent[1]['max_tokens'], 2048);
+    });
+
+    test('an empty reply stopped at the limit is truncated', () async {
+      await expectLater(
+          client(
+              '{"choices":[{"message":{"content":""},'
+              '"finish_reason":"length"}]}',
+              []).generate(systemPrompt: 's', userMessage: 'u'),
+          throwsA(isA<InferenceException>()
+              .having((e) => e.code, 'code', InferenceClient.truncatedCode)));
+    });
+
+    test('an empty reply for another reason says no content', () async {
+      await expectLater(
+          client(
+              '{"choices":[{"message":{"content":""},'
+              '"finish_reason":"stop"}]}',
+              []).generate(systemPrompt: 's', userMessage: 'u'),
+          throwsA(isA<InferenceException>()
+              .having(
+                  (e) => e.code, 'code', isNot(InferenceClient.truncatedCode))
+              .having((e) => e.message, 'message',
+                  contains('no generated content'))));
+    });
+
+    test('text stopped at the limit is still returned', () async {
+      expect(
+          await client(
+              '{"choices":[{"message":{"content":"partial"},'
+              '"finish_reason":"length"}]}',
+              []).generate(systemPrompt: 's', userMessage: 'u'),
+          'partial');
+    });
+  });
+
   test('fails without a configured key', () async {
     final client = OpenRouterClient(
       keyStore: FakeKeyStore(key: null),

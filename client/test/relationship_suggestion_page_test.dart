@@ -34,6 +34,7 @@ class _Client extends FakeOpenRouterClient {
     required String systemPrompt,
     required String userMessage,
     String? model,
+    int? maxOutputTokens,
   }) async {
     users.add(userMessage);
     if (fails) throw InferenceException('Provider unreachable');

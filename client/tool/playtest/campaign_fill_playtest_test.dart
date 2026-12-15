@@ -12,10 +12,12 @@
 //   S2  long card (3 requests): an NPC card whose description is about
 //       3,500 characters with planted details past character 1,500, three
 //       lorebook entries, three alternate greetings and a first message.
-//       Fill in the rest as the app sends it today (baseline); the same
-//       request with the cut tail, the lorebook and every alternate
-//       greeting appended as an `extra_context` key (the recorder rewrites
-//       that one request); Regenerate from cards for the settings fields.
+//       Fill in the rest as the app sends it (baseline: since #735 the
+//       description past the cut and the lorebook go in each card's
+//       `extra_context`); the same request with every alternate greeting
+//       appended as an `alternate_greetings` key (the recorder rewrites
+//       that one request), to see whether they would add anything;
+//       Regenerate from cards for the settings fields.
 //
 // The report scores objective checks (every field present, list values
 // valid, no protected keys, player text kept, planted details in the sent
@@ -44,8 +46,9 @@
 //   AZERPG_PLAYTEST_BASE_URL    OpenRouter's base URL, for a fake server
 //                               (python tools/fake_openrouter.py)
 //   AZERPG_PLAYTEST_ONLY        comma-separated scenario IDs (s1, s2)
-//   AZERPG_PLAYTEST_MAX_OUTPUT  the output token limit; raise it (for
-//                               example 4096) for reasoning models
+//   AZERPG_PLAYTEST_MAX_OUTPUT  the client's output token limit; fill
+//                               requests ask for their own
+//                               (campaignFillMaxOutputTokens, #735)
 //
 // Nothing here touches the app's storage: the key lives in an in-memory
 // key store, and the report is the only file written (plus its "-raw.md"
@@ -282,8 +285,8 @@ String _replyText(String body) {
 }
 
 /// Passes every request on and keeps each chat request's body (never a
-/// header) and its reply. [extra], when set, is added to the next chat
-/// request's user message as an `extra_context` key (S2's variant).
+/// header) and its reply. [extra], when set, is merged into the next chat
+/// request's user message, which is a JSON object (S2's variant).
 class _Recorder extends http.BaseClient {
   _Recorder(this._inner);
   final http.Client _inner;
@@ -312,7 +315,7 @@ class _Recorder extends http.BaseClient {
               final content = message['content'];
               final data = jsonDecode(content is String ? content : '{}');
               if (data is Map) {
-                data['extra_context'] = add;
+                data.addAll(add);
                 message['content'] = jsonEncode(data);
               }
               break;
@@ -670,10 +673,7 @@ void main() {
     final s2Sent = <String, List<String>>{}; // run name -> sent text
     if (chosen.contains('s2')) {
       final cards = [_ariCard(), _edrinCard()];
-      final description = _longDescription();
       final extra = <String, Object?>{
-        'npc_description_past_1500_characters': description.substring(1500),
-        'lorebook': _lorebook,
         'alternate_greetings': _alternateGreetings,
       };
       final settingsTargets = CampaignField.settingsFields;
@@ -682,7 +682,9 @@ void main() {
           'Fill in the rest, baseline (as the app sends it)',
           () => generator.fillEmpty(cards: cards, fields: {}));
       fillChecks(base, CampaignField.newCampaignFields);
-      final withExtra = await run('s2', 'Fill in the rest, with extra_context',
+      final withExtra = await run(
+          's2',
+          'Fill in the rest, with alternate greetings added',
           () => generator.fillEmpty(cards: cards, fields: {}),
           extra: extra);
       fillChecks(withExtra, CampaignField.newCampaignFields);
@@ -749,7 +751,8 @@ void main() {
       ..writeln(
           '| Provider | OpenRouter${baseUrl.isEmpty ? '' : ' (fake server)'} |')
       ..writeln('| Model | `$model` |')
-      ..writeln('| Max output tokens | $maxOutput |')
+      ..writeln('| Max output tokens | $campaignFillMaxOutputTokens per fill '
+          'request (client default $maxOutput) |')
       ..writeln('| Temperature | $defaultTemperature (the app default) |')
       ..writeln('| Scenarios | ${chosen.join(', ')} |')
       ..writeln(
@@ -876,15 +879,16 @@ void main() {
         ..writeln()
         ..writeln('Planted details that never reach the model in the app\'s '
             'baseline request: ${missedBaseline.isEmpty ? 'none' : missedBaseline.join(', ')}. '
-            'The 1,500-character cut per field and the leaving out of the '
-            'lorebook and alternate greetings are in '
-            '`relationshipSuggestMessage`; the generator sends no notice '
-            'that a card was cut (it does for the form fields, '
-            '`truncated_fields`, at $_storyLimit characters).')
+            'Since #735 the description past the 1,500-character cut and the '
+            'lorebook are sent as `extra_context` (`campaignFillCards`), and '
+            '`card_text_cut` marks a card not sent in full; alternate '
+            'greetings are left out on purpose. Form fields are cut at '
+            '$_storyLimit characters (`truncated_fields`).')
         ..writeln()
-        ..writeln('## Would extra context help')
+        ..writeln('## Would alternate greetings help')
         ..writeln()
-        ..writeln('Details that showed in the output only with extra context: '
+        ..writeln('Details that showed in the output only with the alternate '
+            'greetings added: '
             '${recovered.isEmpty ? 'none' : recovered.join(', ')}. See the '
             'matrix for each detail class (description tail, lorebook, '
             'alternate greetings).')

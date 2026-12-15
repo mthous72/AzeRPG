@@ -108,23 +108,24 @@ String _field(String value, String npcName, String userName) => pyPromptLine(
       maxRelationshipSuggestFieldLength,
     );
 
-/// The user message: the character's name and the card's description,
-/// personality, scenario and first message, each on one line and cut to
-/// [maxRelationshipSuggestFieldLength] characters, with the card's macros
-/// filled. Blank fields are left out.
-String relationshipSuggestMessage(Map<String, dynamic> card,
-    {String? playerName}) {
-  final npcName = jsonText(card['name']);
-  final userName = (playerName?.trim().isNotEmpty ?? false)
-      ? playerName!.trim()
-      : "the player's character";
+/// The name [relationshipSuggestMessage] gives the player's character:
+/// [playerName], else "the player's character".
+String relationshipSuggestPlayerName(String? playerName) =>
+    (playerName?.trim().isNotEmpty ?? false)
+        ? playerName!.trim()
+        : "the player's character";
+
+/// The card fields [relationshipSuggestMessage] sends, with their labels,
+/// as the card has them: description, personality, scenario and first
+/// message. Macros are not filled and nothing is cut.
+List<(String, String)> relationshipSuggestFields(Map<String, dynamic> card) {
   final extensions = jsonMap(card['extensions']);
   final unmapped = jsonMap(extensions['unmapped_fields']);
   Object? extra(String key) =>
       extensions.containsKey(key) ? extensions[key] : unmapped[key];
   final personality = jsonStrings(card['personality']);
   final greetings = cardGreetings(card);
-  final fields = <(String, String)>[
+  return [
     ('Description', jsonText(card['description'])),
     (
       'Personality',
@@ -135,10 +136,20 @@ String relationshipSuggestMessage(Map<String, dynamic> card,
     ('Scenario', jsonText(extra('scenario'))),
     ('First message', greetings.isEmpty ? '' : greetings.first),
   ];
+}
+
+/// The user message: the character's name and the card's description,
+/// personality, scenario and first message, each on one line and cut to
+/// [maxRelationshipSuggestFieldLength] characters, with the card's macros
+/// filled. Blank fields are left out.
+String relationshipSuggestMessage(Map<String, dynamic> card,
+    {String? playerName}) {
+  final npcName = jsonText(card['name']);
+  final userName = relationshipSuggestPlayerName(playerName);
   return [
     'Character: ${_field(npcName, npcName, userName)}',
     "Player's character: ${pyPromptLine(userName, userName.length)}",
-    for (final (label, value) in fields)
+    for (final (label, value) in relationshipSuggestFields(card))
       if (value.trim().isNotEmpty)
         '$label: ${_field(value, npcName, userName)}',
   ].join('\n');
