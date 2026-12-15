@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show EngineRules;
 import '../services/campaign_prompt_settings.dart';
+import '../services/campaigns/campaign_fill_failure.dart';
 import '../services/campaigns/campaign_fill_generator.dart';
 import '../services/characters/character_library_service.dart';
 import '../services/campaign_settings_randomizer.dart';
@@ -13,7 +14,6 @@ import '../services/settings/campaign_settings_form.dart';
 import '../services/settings/default_engine_rules_store.dart';
 import '../services/settings/default_house_rules_store.dart';
 import '../services/settings/default_prompt_settings_store.dart';
-import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'randomize_settings_dialog.dart';
@@ -111,6 +111,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final Map<CampaignField, TextEditingController> _suggestions = {};
   bool _filling = false;
   String? _fillMessage;
+  VoidCallback? _retry;
 
   /// Counts the reviews, so a reply that comes after Discard, Accept or
   /// leaving the page is dropped.
@@ -196,9 +197,13 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         cards: _cards, fields: _fields(override: {field: text}));
   }
 
-  String _fillFailure(Object error) => error is FormatException
-      ? 'The model sent a suggestion that could not be used. Try again.'
-      : describeFailure('Could not regenerate from cards', error);
+  /// Shows [error] as the fill message and keeps [retry] for its button
+  /// (#720). Nothing the player typed is touched.
+  void _fillFailure(Object error, VoidCallback retry) {
+    _fillMessage = campaignFillFailureMessage(error,
+        action: 'Could not regenerate from cards');
+    _retry = campaignFillFailureRetryable(error) ? retry : null;
+  }
 
   bool get _hasReview => _suggestions.isNotEmpty;
 
@@ -210,6 +215,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     _regenerating.clear();
     _filling = false;
     _fillMessage = null;
+    _retry = null;
   }
 
   Future<void> _regenerateFromCards() async {
@@ -221,6 +227,14 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       builder: (_) => FillCardsDialog(library: library),
     );
     if (cards == null || !mounted) return;
+    await _runFill(cards);
+  }
+
+  /// Writes the settings fields from [cards] for review. A retry reuses the
+  /// same cards without asking again.
+  Future<void> _runFill(List<Map<String, dynamic>> cards) async {
+    final generator = widget.fillGenerator;
+    if (generator == null || _filling) return;
     setState(() {
       _endReview();
       _cards = cards;
@@ -244,7 +258,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       });
     } catch (error) {
       if (!mounted || generation != _fillGeneration) return;
-      setState(() => _fillMessage = _fillFailure(error));
+      setState(() => _fillFailure(error, () => _runFill(cards)));
     } finally {
       if (mounted && generation == _fillGeneration) {
         setState(() => _filling = false);
@@ -267,6 +281,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       _regenerateTokens[field] = token;
       _regenerating.add(field);
       _fillMessage = null;
+      _retry = null;
     });
     try {
       final text = await generator.suggest(field,
@@ -275,7 +290,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       setState(() => controller.text = text);
     } catch (error) {
       if (!_current(field, token, generation)) return;
-      setState(() => _fillMessage = _fillFailure(error));
+      setState(() => _fillFailure(error, () => _regenerateSuggestion(field)));
     } finally {
       if (_current(field, token, generation)) {
         setState(() => _regenerating.remove(field));
@@ -513,6 +528,15 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         ),
         if (_fillMessage case final message?)
           ErrorText(message, key: const Key('settings-fill-message')),
+        if (_retry case final retry? when _fillMessage != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const Key('settings-fill-retry'),
+              onPressed: _filling || _regenerating.isNotEmpty ? null : retry,
+              child: const Text('Try again'),
+            ),
+          ),
         if (_hasReview) _fillReview(),
         const SizedBox(height: StorybookSpacing.page),
         CampaignExpandableField(

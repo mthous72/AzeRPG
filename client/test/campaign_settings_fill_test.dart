@@ -39,12 +39,16 @@ void main() {
   final requests = <http.Request>[];
   late Map<String, Object?> answer;
   var status = 200;
+  var failNext = 0;
+  Object? thrown;
   var rawReply = '';
   Completer<void>? hold;
 
   setUp(() async {
     requests.clear();
     status = 200;
+    failNext = 0;
+    thrown = null;
     rawReply = '';
     hold = null;
     answer = {
@@ -55,24 +59,33 @@ void main() {
     keys = InMemorySecureKeyStore();
     await keys.writeProviderKey('groq', 'groq-key');
     database = MemoryDatabase();
-    generator = CampaignFillGenerator(testRouter(keys,
-        defaults:
-            const CampaignModelSettings(provider: 'groq', model: 'vision-1'),
-        httpClient: MockClient((request) async {
-      requests.add(request);
-      await hold?.future;
-      return http.Response(
-          jsonEncode({
-            'choices': [
-              {
-                'message': {
-                  'content': rawReply.isEmpty ? jsonEncode(answer) : rawReply
-                }
-              }
-            ]
-          }),
-          status);
-    })));
+    generator = CampaignFillGenerator(
+        testRouter(keys,
+            defaults: const CampaignModelSettings(
+                provider: 'groq',
+                model: 'vision-1'), httpClient: MockClient((request) async {
+          requests.add(request);
+          await hold?.future;
+          if (failNext > 0) {
+            failNext--;
+            final error = thrown;
+            if (error != null) throw error;
+            return http.Response('{}', 503);
+          }
+          return http.Response(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {
+                      'content':
+                          rawReply.isEmpty ? jsonEncode(answer) : rawReply
+                    }
+                  }
+                ]
+              }),
+              status);
+        })),
+        retryDelay: Duration.zero);
   });
 
   Map<String, dynamic> userMessage(int index) => jsonDecode(
@@ -411,6 +424,122 @@ void main() {
       await regenerate(tester);
       expect(find.byKey(const Key('settings-fill-message')), findsOneWidget);
       expect(textOf(tester, field('story-tone')), 'Mine tone');
+    });
+
+    group('failure messages (#720)', () {
+      Finder retry() => find.byKey(const Key('settings-fill-retry'));
+
+      testWidgets('no key keeps the fields and points to Providers',
+          (tester) async {
+        await keys.deleteProviderKey('groq');
+        await seed(tester);
+        await open(tester);
+        await enter(tester, field('story-tone'), 'Mine tone');
+
+        await regenerate(tester);
+
+        expect(find.textContaining('Tools › Providers'), findsOneWidget);
+        expect(textOf(tester, field('story-tone')), 'Mine tone');
+        expect(retry(), findsNothing);
+        expect(requests, isEmpty);
+      });
+
+      testWidgets('a refusal has no retry', (tester) async {
+        rawReply = "I can't continue with this scene.";
+        await seed(tester);
+        await open(tester);
+        await enter(tester, field('story-tone'), 'Mine tone');
+
+        await regenerate(tester);
+
+        expect(find.textContaining('declined to write this'), findsOneWidget);
+        expect(textOf(tester, field('story-tone')), 'Mine tone');
+        expect(retry(), findsNothing);
+      });
+
+      testWidgets('a 503 retries with the chosen cards and no dialog',
+          (tester) async {
+        failNext = 2;
+        await seed(tester);
+        await open(tester);
+        await enter(tester, field('story-tone'), 'Mine tone');
+
+        await regenerate(tester);
+
+        expect(find.textContaining('Tap again to retry'), findsOneWidget);
+        expect(retry(), findsOneWidget);
+        expect(requests, hasLength(2));
+        expect(textOf(tester, field('story-tone')), 'Mine tone');
+
+        await tap(tester, retry());
+
+        expect(find.byKey(const Key('fill-cards-confirm')), findsNothing);
+        expect(find.byKey(const Key('campaign-fill-review')), findsOneWidget);
+        expect(requests, hasLength(3));
+        expect(userMessage(2)['cards'], userMessage(0)['cards']);
+        expect(retry(), findsNothing);
+        expect(textOf(tester, field('story-tone')), 'Mine tone');
+      });
+
+      testWidgets('a timeout keeps the fields', (tester) async {
+        failNext = 2;
+        thrown = TimeoutException('slow');
+        await seed(tester);
+        await open(tester);
+        await enter(tester, field('world-rules'), 'Mine rules');
+
+        await regenerate(tester);
+
+        expect(find.byKey(const Key('settings-fill-message')), findsOneWidget);
+        expect(retry(), findsOneWidget);
+        expect(textOf(tester, field('world-rules')), 'Mine rules');
+      });
+
+      testWidgets('bad JSON can retry', (tester) async {
+        rawReply = 'not json at all';
+        await seed(tester);
+        await open(tester);
+        await enter(tester, field('story-tone'), 'Mine tone');
+
+        await regenerate(tester);
+
+        expect(find.textContaining('reply could not be read'), findsOneWidget);
+        expect(textOf(tester, field('story-tone')), 'Mine tone');
+
+        rawReply = '';
+        await tap(tester, retry());
+
+        expect(find.byKey(const Key('campaign-fill-review')), findsOneWidget);
+      });
+
+      testWidgets('a failed Expand keeps the text', (tester) async {
+        failNext = 2;
+        await seed(tester);
+        await open(tester);
+        await enter(tester, field('story-tone'), 'Mine tone');
+
+        await tap(tester, find.byKey(const Key('campaign-expand-story-tone')));
+
+        expect(find.textContaining('Could not expand Story and tone'),
+            findsOneWidget);
+        expect(textOf(tester, field('story-tone')), 'Mine tone');
+      });
+
+      testWidgets('a failed regenerate of one suggestion keeps the review',
+          (tester) async {
+        await seed(tester);
+        await open(tester);
+        await regenerate(tester);
+        failNext = 2;
+
+        await tap(tester, find.byKey(const Key('fill-regenerate-story-tone')));
+
+        expect(find.textContaining('Could not regenerate from cards'),
+            findsOneWidget);
+        expect(suggestion('story-tone'), findsOneWidget);
+        expect(textOf(tester, suggestion('story-tone')), 'Quiet and salty');
+        expect(retry(), findsOneWidget);
+      });
     });
 
     testWidgets('a reply with nothing usable says so', (tester) async {

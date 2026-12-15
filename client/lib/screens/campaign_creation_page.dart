@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
     show CampaignType, EngineRules, RelationshipBand, maxCampaignNpcs;
+import '../services/campaigns/campaign_fill_failure.dart';
 import '../services/campaigns/campaign_fill_generator.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/campaign_title.dart';
@@ -361,6 +362,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   String? _suggestedStart;
   bool _filling = false;
   String? _fillMessage;
+  VoidCallback? _retry;
 
   /// Counts the reviews, so a reply that comes after Discard or Accept is
   /// dropped.
@@ -443,9 +445,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           minLines: minLines,
           maxLines: maxLines);
 
-  String _fillFailure(Object error) => error is FormatException
-      ? 'The model sent a suggestion that could not be used. Try again.'
-      : describeFailure('Could not fill in the rest', error);
+  /// Shows [error] as the fill message and keeps [retry] for its button (#720).
+  /// Nothing the player typed is touched.
+  void _fillFailure(Object error, String action, VoidCallback retry) {
+    _fillMessage = campaignFillFailureMessage(error, action: action);
+    _retry = campaignFillFailureRetryable(error) ? retry : null;
+  }
 
   bool get _canFill =>
       widget.fillGenerator != null &&
@@ -478,6 +483,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     setState(() {
       _filling = true;
       _fillMessage = null;
+      _retry = null;
     });
     try {
       final result = await generator.fillEmpty(cards: cards, fields: fields);
@@ -491,7 +497,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       });
     } catch (error) {
       if (!mounted || generation != _fillGeneration) return;
-      setState(() => _fillMessage = _fillFailure(error));
+      setState(() => _fillFailure(error, 'Could not fill in the rest', _fill));
     } finally {
       if (mounted && generation == _fillGeneration) {
         setState(() => _filling = false);
@@ -552,6 +558,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     _regenerateTokens[key] = token;
     _regenerating.add(key);
     _fillMessage = null;
+    _retry = null;
     return token;
   }
 
@@ -574,7 +581,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       setState(() => controller.text = text);
     } catch (error) {
       if (!_current(field, token, generation)) return;
-      setState(() => _fillMessage = _fillFailure(error));
+      setState(() => _fillFailure(
+          error, 'Could not regenerate', () => _regenerate(field)));
     } finally {
       if (_current(field, token, generation)) {
         setState(() => _regenerating.remove(field));
@@ -646,7 +654,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       });
     } catch (error) {
       if (!_current(_typeKey, token, generation)) return;
-      setState(() => _fillMessage = _fillFailure(error));
+      setState(
+          () => _fillFailure(error, 'Could not regenerate', _regenerateType));
     } finally {
       if (_current(_typeKey, token, generation)) {
         setState(() => _regenerating.remove(_typeKey));
@@ -673,6 +682,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     _regenerating.clear();
     _filling = false;
     _fillMessage = null;
+    _retry = null;
   }
 
   void _discard() => setState(_endReview);
@@ -1197,6 +1207,15 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             Padding(
               padding: const EdgeInsets.only(top: StorybookSpacing.small),
               child: ErrorText(message),
+            ),
+          if (_retry case final retry? when _fillMessage != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('campaign-fill-retry'),
+                onPressed: _filling || _regenerating.isNotEmpty ? null : retry,
+                child: const Text('Try again'),
+              ),
             ),
           if (_hasReview) _fillReview(),
           if (widget.playStyles)
