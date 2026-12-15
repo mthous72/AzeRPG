@@ -214,11 +214,10 @@ void main() {
   testWidgets('when the campaign cannot be loaded, no opening is played',
       (tester) async {
     final provider = _OpeningProvider(offline: true);
-    // Offline, Send stays disabled, so wait for the notice instead.
+    // Offline, Send stays disabled, so wait for the error instead.
     await open(tester, provider, wait: false);
     await settle(tester,
-        until: () =>
-            find.textContaining('Showing saved history').evaluate().isNotEmpty);
+        until: () => find.text('offline.').evaluate().isNotEmpty);
 
     expect(provider.turnIds, isEmpty);
     expect(find.text('offline.'), findsOneWidget);
