@@ -32,7 +32,7 @@ table but `settings` and `schema_meta` holds one JSON `payload` per row, with an
 | Table | One row per | Since |
 |---|---|---|
 | `characters`, `campaigns`, `turns`, `settings` | character, campaign, turn, setting. A campaign row's `primary_npc_id` may be absent: a campaign made from cards with no NPC has no primary NPC (#432), and the engine's `Campaign.primary_npc_id` is then null. A campaign row may list its other NPCs, by character ID, in `additional_npc_ids`, holds its play style, `rules` or `narrative`, in `play_style`, and its type, `adventure` or `relationship`, in `campaign_type` (all device only; the engine's `Campaign` has only its two characters and neither a play style nor a type; a row with no `play_style` is played with rules, and one with no `campaign_type` is an adventure). It may also hold its structured content limits in `content_limits` (device only; a row with none has only the adults-only rule), its house rules in `house_rules` (#670, device only; a row with none plays its style as written), its D&D 5e engine rules in `engine_rules` (#670, device only: only the rules that differ from the defaults; a row with none plays by the 5e rules), and its own copies of its characters in `character_copies` (#515, device only, ADR-016): `{<character id>: <card>}`, made when a character is edited in that campaign; every campaign-scoped card read returns the copy when there is one, else the `characters` row, which an edit never writes | v1 |
-| `snapshots` | restore point, one per turn | v2 |
+| `snapshots` | restore point, one per turn; from v10 all but a campaign's latest keep only their changes (see [Snapshots as changes](#snapshots-as-changes)) | v2 |
 | `recaps` | campaign: its latest recap | v3 |
 | `outlines` | outline version: `{id, campaign_id, version, outline}` | v4 |
 | `npc_states` | NPC in a campaign: `{id, campaign_id, character_id, state}` | v4 |
@@ -114,6 +114,37 @@ turn. It needs no schema change.
 Undo on the play screen (#546) restores to the snapshot before the latest turn (or to the start
 state for the first turn), then rebuilds the recap from the turns left. Regenerate is Undo, then
 the same action played again with a new turn ID; a check is decided and rolled again.
+
+### Snapshots as changes
+
+From v10 (#564) a campaign keeps one whole engine state, in its latest snapshot's `state`. Each
+older snapshot keeps instead `changes`, what turns the state of the snapshot after it back into
+its own, and `changes_from`, that snapshot's ID; snapshots are ordered by `sequence`, then by ID
+(`client/lib/services/snapshot_chain.dart`). So the snapshots grow by one change a turn, not by a
+whole state: on the 40-turn long fixture campaign about 40 KB instead of 740 KB. `changes` has:
+
+- `rows`: for `npc_states`, `mechanical_states`, `campaign_facts` and `locations`, the rows to
+  `put` back (whole) and the IDs to `remove`; the result is in ID order, as a snapshot is taken;
+- `set`: any other key whose value differs, such as `outline` or `house_rules`, with its older
+  value, and a row list that is not in ID order;
+- `unset`: keys the older state does not have.
+
+Saving a turn writes its snapshot whole and rewrites the one before as changes, in the same
+transaction. Changes are written only when applying them gives the older state back exactly;
+otherwise that snapshot stays whole. A whole snapshot starts the chain again, so a campaign may
+have several: an import writes a file's snapshots and keeps all but its latest as changes, and a
+merge adds them after the device's own latest, which stays whole. A snapshot with neither
+`state` nor `changes` holds no state, as before v4.
+
+A restore rebuilds the snapshot it keeps from the latest down, then writes it whole, since it is
+now the latest; changes that name a snapshot that is not the next one stop the restore before it
+changes anything. Undo reads just the latest two. An export, and so a safety copy, rebuilds each
+snapshot it carries whole, so the portable bundle is unchanged. Removing a place from history
+(#351) takes it out of each snapshot's `state` and of the rows its `changes` put back.
+
+Migrating from v9 rewrites each campaign's snapshots this way, one at a time from the latest, and
+changes no other row. The state before the first turn (`campaign_start_state_<id>`) stays one
+whole state per campaign.
 
 A snapshot does not keep the story summary. A restore keeps it when its `through_sequence` is at
 or before the restore point and deletes it otherwise; the next due turn writes a new one. Its

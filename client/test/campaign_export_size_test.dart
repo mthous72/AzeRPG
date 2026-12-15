@@ -108,6 +108,13 @@ void main() {
       await _giveSnapshotsHitPoints(phone, 'c1');
       await _import(desktop, await CampaignPorter(phone).export(['c1']));
       final store = LocalCampaignStore.fromDatabase(desktop);
+      // The file's snapshots are whole; the device keeps all but the latest
+      // as changes (#564).
+      final stored = await desktop.listCampaignItems('snapshots', 'c1')
+        ..sort(
+            (a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
+      expect([for (final s in stored) s.containsKey('changes')],
+          [for (var i = 0; i < stored.length; i++) i < stored.length - 1]);
 
       final offered = await store.listSnapshots('c1');
       final sequences = [for (final s in offered) s.sequence];

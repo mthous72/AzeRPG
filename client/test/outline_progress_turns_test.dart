@@ -18,6 +18,7 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 
+import 'support/snapshot_states.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
@@ -353,8 +354,7 @@ void main() {
       final afterOne = (await state.approvedOutline(campaignId))!;
       await play(provider, 'two');
 
-      final snapshots =
-          await database.listCampaignItems('snapshots', campaignId);
+      final snapshots = await wholeSnapshots(database, campaignId);
       for (final snapshot in snapshots) {
         final kept = SnapshotState.of(snapshot);
         expect(kept.outline!['version'], 2);
