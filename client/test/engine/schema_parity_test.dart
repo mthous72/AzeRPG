@@ -48,6 +48,14 @@ const _deviceIds = {
 /// a simple-mode campaign may have no primary NPC (#432).
 const _deviceOptional = {'Campaign.primary_npc_id'};
 
+/// Fields the device added after the backend was retired (ADR-009: new
+/// engine features are built here). Each is optional, so a row stored
+/// before it still reads: a dying character's death saves (#568).
+const _deviceOnly = {
+  'MechanicalState.death_save_successes',
+  'MechanicalState.death_save_failures',
+};
+
 class _MarkerEnv extends EngineEnv {
   @override
   String newId() => '<id>';
@@ -68,40 +76,48 @@ void main() {
 
   final deviceIds = <String>{};
   final deviceOptional = <String>{};
+  final deviceOnly = <String>{};
   for (final schema in engineSchemas.values) {
     test('${schema.name} matches the backend', () {
       final expected = backend[schema.name] as Map<String, dynamic>;
       final fields = [
         for (final field in schema.fields)
-          () {
-            final name = '${schema.name}.${field.name}';
-            var type = field.type.describe();
-            if (type.contains('ref')) {
-              deviceIds.add(name);
-              type = type.replaceAll('ref', 'uuid');
-            }
-            if (_deviceOptional.contains(name)) {
-              // Optional here, required by the backend: it defaults to null
-              // and is described as the backend required it.
-              deviceOptional.add(name);
-              expect(field.isRequired, isFalse, reason: name);
-              expect(field.orElse!(_MarkerEnv()), isNull, reason: name);
-              expect(type, endsWith('?'), reason: name);
+          if (_deviceOnly.contains('${schema.name}.${field.name}'))
+            ...() {
+              deviceOnly.add('${schema.name}.${field.name}');
+              expect(field.isRequired, isFalse);
+              return const <Map<String, Object?>>[];
+            }()
+          else
+            () {
+              final name = '${schema.name}.${field.name}';
+              var type = field.type.describe();
+              if (type.contains('ref')) {
+                deviceIds.add(name);
+                type = type.replaceAll('ref', 'uuid');
+              }
+              if (_deviceOptional.contains(name)) {
+                // Optional here, required by the backend: it defaults to null
+                // and is described as the backend required it.
+                deviceOptional.add(name);
+                expect(field.isRequired, isFalse, reason: name);
+                expect(field.orElse!(_MarkerEnv()), isNull, reason: name);
+                expect(type, endsWith('?'), reason: name);
+                return {
+                  'name': field.name,
+                  'type': type.substring(0, type.length - 1),
+                  'required': true,
+                };
+              }
               return {
                 'name': field.name,
-                'type': type.substring(0, type.length - 1),
-                'required': true,
+                'type': type,
+                if (field.isRequired)
+                  'required': true
+                else
+                  'default': field.orElse!(_MarkerEnv()),
               };
-            }
-            return {
-              'name': field.name,
-              'type': type,
-              if (field.isRequired)
-                'required': true
-              else
-                'default': field.orElse!(_MarkerEnv()),
-            };
-          }(),
+            }(),
       ];
       expect(fields, expected['fields']);
       expect(schema.retired.toList()..sort(), expected['retired']);
@@ -114,6 +130,10 @@ void main() {
 
   test('only the IDs of things the device stores accept other IDs', () {
     expect(deviceIds, _deviceIds);
+  });
+
+  test('only the listed fields were added by the device', () {
+    expect(deviceOnly, _deviceOnly);
   });
 
   test('only the listed fields are optional where the backend required them',

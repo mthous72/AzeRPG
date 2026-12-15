@@ -92,6 +92,11 @@ class LocalDatabase implements LocalDatabaseApi {
             // they refuse the database.
             await _snapshotsAsChanges(db);
           }
+          if (oldVersion < 11) {
+            // Version 11 keeps a dying character's death saves on their
+            // mechanical state (#568). No row changes: the bump only makes
+            // older builds refuse a database with states they cannot read.
+          }
         }, onDowngrade: (db, storedVersion, _) {
           // A newer build wrote this database. Opening it would lower its
           // version and let this build save rows without the fields it does
@@ -122,7 +127,7 @@ class LocalDatabase implements LocalDatabaseApi {
   /// 5 added campaign facts; 6 added places (`locations`); 7 added story
   /// summaries (`story_summaries`); 8 stores pin state on campaign facts
   /// (#487); 9 keeps lore on campaign facts (#474).
-  static const schemaVersion = 10;
+  static const schemaVersion = 11;
 
   /// The schema v8 upgrade (#487): pins each stored memory with an
   /// importance of at least 0.9 (see `pinnedOnUpgrade`), in

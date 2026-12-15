@@ -23,6 +23,7 @@ export 'src/check_decision.dart';
 export 'src/check_stats.dart';
 export 'src/context.dart';
 export 'src/continuity.dart';
+export 'src/death_saves.dart';
 export 'src/continuity_warnings.dart';
 export 'src/engine_rules.dart';
 export 'src/errors.dart';

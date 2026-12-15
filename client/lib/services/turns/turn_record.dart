@@ -25,8 +25,13 @@ class TurnRecord {
       playerInput: _string(json['player_input']),
       narration: _string(json['narration']),
       sequence: sequence is num ? sequence.toInt() : null,
-      checks:
-          checks ? _checks(json['rules_results'], json['outcomes']) : const [],
+      // A death save (#568) is shown before the turn's check, as in play.
+      checks: checks
+          ? [
+              ...savedDeathSaves(json['outcomes']),
+              ..._checks(json['rules_results'], json['outcomes']),
+            ]
+          : const [],
       warnings: savedWarnings(json['outcomes']),
     );
   }
