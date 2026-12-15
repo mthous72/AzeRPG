@@ -18,7 +18,9 @@ import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
+import '../services/characters/character_library_service.dart';
 import '../services/context_fit.dart' show cardTokensOf;
+import '../services/json_coerce.dart';
 import '../services/model_router.dart' show ModelContext;
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -32,6 +34,7 @@ import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/engine_rules_editor.dart';
 import 'widgets/house_rules_field.dart';
+import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
@@ -83,6 +86,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.defaultHouseRules,
       this.defaultEngineRules,
       this.fillGenerator,
+      this.library,
       super.key});
 
   final CampaignStore campaignStore;
@@ -146,6 +150,12 @@ class CampaignCreationPage extends StatefulWidget {
   /// only, never on Create. Null, as in offline mode: no Expand and no Fill
   /// in the rest; Clear still shows.
   final CampaignFillGenerator? fillGenerator;
+
+  /// The characters saved on this device (#736). With it, each character
+  /// button first offers the saved characters of its role not already in
+  /// this campaign, then a new one. Null, or none to offer: the button
+  /// imports or sets up a new character, as before.
+  final CharacterLibraryService? library;
 
   @override
   State<CampaignCreationPage> createState() => _CampaignCreationPageState();
@@ -260,6 +270,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// With Advanced features off: the NPCs imported, the main NPC first.
   final List<SavedCharacter> _npcs = [];
 
+  /// The IDs of the chosen characters edited on this page (#736). Their
+  /// cards become the campaign's own copies at Create or Play; the saved
+  /// characters are never written.
+  final Set<String> _edited = {};
+
   /// The text fields, for rebuilding the leave check as they change.
   late final _typed = Listenable.merge(
       [_title, _premise, _storyTone, _worldRules, _houseRules]);
@@ -302,19 +317,24 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   Future<void> _setup(CharacterRole role) async {
-    final character = await Navigator.of(context).push<SavedCharacter>(
-      MaterialPageRoute(
-          builder: (_) => CharacterSetupPage(
-              campaignStore: widget.campaignStore,
-              role: role,
-              generator: widget.characterGenerator,
-              repairer: widget.cardRepairer,
-              lorebookSuggester: widget.lorebookSuggester,
-              narrative: _playStyle == PlayStyle.narrative,
-              advancedFeatures: widget.advancedFeatures)),
-    );
+    final choice = await _chooseSaved(role, 'Create or import a new one');
+    if (choice == null || !mounted) return;
+    final character = choice is SavedCharacter
+        ? choice
+        : await Navigator.of(context).push<SavedCharacter>(
+            MaterialPageRoute(
+                builder: (_) => CharacterSetupPage(
+                    campaignStore: widget.campaignStore,
+                    role: role,
+                    generator: widget.characterGenerator,
+                    repairer: widget.cardRepairer,
+                    lorebookSuggester: widget.lorebookSuggester,
+                    narrative: _playStyle == PlayStyle.narrative,
+                    advancedFeatures: widget.advancedFeatures)),
+          );
     if (character != null && mounted) {
       setState(() {
+        _forget(_characters[role]);
         _characters[role] = character;
         // A new card brings its own greetings: start from the first one.
         _greeting = null;
@@ -843,6 +863,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             : RelationshipBand.uncertain,
         storyTone: _storyTone.text.trim(),
         worldRules: _worldRules.text.trim(),
+        characterCopies: _copies,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -930,25 +951,88 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// Imports a card for [role] with Advanced features off: the import-only
   /// character step (#433), for a story alone. Returns the saved character,
   /// or null when the player cancelled.
-  Future<SavedCharacter?> _import(CharacterRole role) =>
-      Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
-          builder: (_) => CharacterSetupPage(
-              campaignStore: widget.campaignStore,
-              role: role,
-              narrative: true,
-              advancedFeatures: false,
-              lorebookSuggester: widget.lorebookSuggester,
-              pickFile: widget.pickFile)));
+  /// With a [CampaignCreationPage.library], a saved character may be
+  /// chosen instead (#736).
+  Future<SavedCharacter?> _import(CharacterRole role) async {
+    final choice = await _chooseSaved(role, 'Import a new card');
+    if (choice is SavedCharacter) return choice;
+    if (choice == null || !mounted) return null;
+    return Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+            campaignStore: widget.campaignStore,
+            role: role,
+            narrative: true,
+            advancedFeatures: false,
+            lorebookSuggester: widget.lorebookSuggester,
+            pickFile: widget.pickFile)));
+  }
+
+  /// Offers the saved characters of [role] (#736) that have a name and are
+  /// not already in this campaign, under a first row, [newLabel], for a new
+  /// one. Returns the saved character chosen, `true` for a new one, or null
+  /// when cancelled. With no library, none to offer, or a library that
+  /// cannot be read, returns `true` at once: the new-character step opens
+  /// as before.
+  Future<Object?> _chooseSaved(CharacterRole role, String newLabel) async {
+    final library = widget.library;
+    if (library == null) return true;
+    final List<LibraryCharacter> saved;
+    try {
+      saved = await library.list();
+    } catch (_) {
+      return mounted ? true : null;
+    }
+    if (!mounted) return null;
+    final chosen = {
+      for (final character in [..._characters.values, ..._npcs]) character.id,
+    };
+    final candidates = [
+      for (final entry in saved)
+        if (entry.character.json['role'] == role.wire &&
+            !isUnnamedCharacter(jsonText(entry.character.json['name'])) &&
+            !chosen.contains(entry.id))
+          entry.character,
+    ];
+    if (candidates.isEmpty) return true;
+    final player = role == CharacterRole.user;
+    final noun = player ? 'characters' : 'NPCs';
+    return showDialog<Object>(
+      context: context,
+      builder: (context) => SearchablePickerDialog<SavedCharacter>(
+        title: player ? 'Choose your character' : 'Choose an NPC',
+        searchKey: const Key('saved-character-search'),
+        searchLabel: 'Search saved $noun',
+        noMatchesText: 'No saved $noun match the search.',
+        note: Text('Saved $noun not already in this campaign.'),
+        search: (query) {
+          final needle = query.trim().toLowerCase();
+          return [
+            for (final candidate in candidates)
+              if (needle.isEmpty ||
+                  candidate.name.toLowerCase().contains(needle))
+                candidate,
+          ];
+        },
+        leadingRow: (context) => ListTile(
+          key: const Key('saved-character-new'),
+          title: Text(newLabel),
+          onTap: () => Navigator.of(context).pop(true),
+        ),
+        tileBuilder: (context, candidate) => ListTile(
+          key: Key('saved-character-${candidate.id}'),
+          title: Text(candidate.name),
+          onTap: () => Navigator.of(context).pop(candidate),
+        ),
+      ),
+    );
+  }
 
   /// The sentence that refuses [character] when another of the campaign's
   /// characters, other than [replacing], has its name without regard to
   /// case: the story could not tell them apart. Null when none does.
   String? _clash(SavedCharacter character, {SavedCharacter? replacing}) {
     final name = character.name.trim();
-    final others = [
-      if (_characters[CharacterRole.user] case final user?) user,
-      ..._npcs,
-    ];
+    final others = [..._characters.values, ..._npcs];
     for (final other in others) {
       if (identical(other, replacing)) continue;
       if (other.name.trim().toLowerCase() == name.toLowerCase()) {
@@ -964,6 +1048,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     setState(() {
       _error = _clash(character, replacing: _characters[CharacterRole.user]);
       if (_error == null) {
+        _forget(_characters[CharacterRole.user]);
         _characters[CharacterRole.user] = character;
         _greeting = null;
       }
@@ -983,12 +1068,81 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     if (identical(_npcs.firstOrNull, npc)) unawaited(_suggestFeeling(npc));
   }
 
+  /// Drops the edit of [character], which has left the campaign.
+  void _forget(SavedCharacter? character) {
+    if (character != null) _edited.remove(character.id);
+  }
+
+  /// The campaign's own copies of the characters edited here (#736).
+  Map<String, Map<String, dynamic>> get _copies => {
+        for (final character in [..._characters.values, ..._npcs])
+          if (_edited.contains(character.id)) character.id: character.json,
+      };
+
+  /// Edits [current], a chosen character, in the full character editor
+  /// (#736). Saving changes only this new campaign's card: it is kept on
+  /// the page and stored as the campaign's own copy at Create or Play, so
+  /// the saved character is never written and no new one is saved.
+  Future<void> _edit(SavedCharacter current, CharacterRole role,
+      {required String roleLabel}) async {
+    final name = current.name.trim();
+    final edited = await Navigator.of(context).push<SavedCharacter>(
+        MaterialPageRoute(
+            builder: (_) => CharacterSetupPage(
+                campaignStore: _DraftCharacterStore(
+                    widget.campaignStore,
+                    current.id,
+                    (card) => _clash(SavedCharacter(card), replacing: current)),
+                role: role,
+                roleLabel: roleLabel,
+                generator: widget.characterGenerator,
+                repairer: widget.cardRepairer,
+                lorebookSuggester: widget.lorebookSuggester,
+                initial: current.json,
+                narrative: !widget.advancedFeatures ||
+                    _playStyle == PlayStyle.narrative,
+                title: name.isEmpty ? 'Edit character' : 'Edit $name',
+                attachLabel: 'Save character',
+                advancedFeatures: widget.advancedFeatures)));
+    if (edited == null || !mounted) return;
+    setState(() {
+      for (final MapEntry(:key, :value) in [..._characters.entries]) {
+        if (identical(value, current)) _characters[key] = edited;
+      }
+      final index = _npcs.indexWhere((npc) => identical(npc, current));
+      if (index >= 0) _npcs[index] = edited;
+      _edited.add(edited.id);
+      _error = null;
+      // The edited card may bring other greetings.
+      _greeting = null;
+    });
+  }
+
+  /// A character row's [text] with an Edit button after it (#736), which
+  /// wraps under the text on a narrow page instead of squeezing the row.
+  Widget _withEdit(String text,
+          {required Key key, required VoidCallback onEdit}) =>
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: StorybookSpacing.small,
+        children: [
+          Text(text),
+          TextButton.icon(
+            key: key,
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: _saving ? null : onEdit,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit'),
+          ),
+        ],
+      );
+
   /// Removes the NPC at [index]. When the main NPC goes, a feeling only
   /// suggested from their card goes too, and the next main NPC's card is
   /// read (#667); the player's own choice stays.
   void _removeNpc(int index) {
     setState(() {
-      _npcs.removeAt(index);
+      _forget(_npcs.removeAt(index));
       _error = null;
       _greeting = null;
       if (index == 0 && !_feelingChosen) {
@@ -1059,6 +1213,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         openingGreeting: _npcGreeting(greeting),
         openingUserGreeting: _userGreeting(greeting),
         relationshipStart: feeling ?? RelationshipBand.uncertain,
+        characterCopies: _copies,
       );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -1101,7 +1256,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Your character'),
-          subtitle: Text(user?.name ?? 'Import a character card'),
+          subtitle: user == null
+              ? const Text('Import a character card')
+              : _withEdit(user.name,
+                  key: const Key('simple-character-edit'),
+                  onEdit: () => _edit(user, CharacterRole.user,
+                      roleLabel: 'Your character')),
           trailing: OutlinedButton(
               key: const Key('simple-character'),
               onPressed: _saving ? null : _importCharacter,
@@ -1120,7 +1280,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             key: Key('simple-npc-$index'),
             contentPadding: EdgeInsets.zero,
             title: Text(npc.name),
-            subtitle: Text(index == 0 ? 'Main NPC' : 'Joins the cast'),
+            subtitle: _withEdit(index == 0 ? 'Main NPC' : 'Joins the cast',
+                key: Key('simple-npc-edit-$index'),
+                onEdit: () => _edit(npc, CharacterRole.npc,
+                    roleLabel: index == 0 ? 'Main NPC' : 'NPC')),
             trailing: TextButton(
                 key: Key('simple-npc-remove-$index'),
                 onPressed: _saving ? null : () => _removeNpc(index),
@@ -1287,8 +1450,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           for (final role in CharacterRole.values)
             ListTile(
               title: Text(role.label),
-              subtitle: Text(
-                  _characters[role]?.name ?? 'Create or import a character'),
+              subtitle: switch (_characters[role]) {
+                final character? => _withEdit(character.name,
+                    key: Key('setup-edit-${role.wire}'),
+                    onEdit: () =>
+                        _edit(character, role, roleLabel: role.label)),
+                null => const Text('Create or import a character'),
+              },
               trailing: OutlinedButton(
                   onPressed: _saving ? null : () => _setup(role),
                   child: Text(
@@ -1302,4 +1470,74 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               child: Text(_saving ? 'Creating…' : 'Create and play')),
         ],
       );
+}
+
+/// A [CampaignStore] whose saveCharacter writes nothing (#736): it returns
+/// the edited card as [characterId], for the new campaign page to keep
+/// until Create or Play stores it as the campaign's own copy. [check]
+/// returns why the card cannot be used, such as a name another chosen
+/// character has, or null. Everything else is [inner]'s.
+class _DraftCharacterStore implements CampaignStore {
+  _DraftCharacterStore(this.inner, this.characterId, this.check);
+
+  final CampaignStore inner;
+  final String characterId;
+  final String? Function(Map<String, dynamic> card) check;
+
+  @override
+  Future<SavedCharacter> saveCharacter(
+      {required Map<String, dynamic> character,
+      required String expectedRole}) async {
+    if (character['role'] != expectedRole) {
+      throw const CampaignApiException(
+          'Character role does not match the selected slot');
+    }
+    final card = <String, dynamic>{...character, 'id': characterId};
+    if (check(card) case final problem?) throw CampaignApiException(problem);
+    return SavedCharacter(card);
+  }
+
+  @override
+  Future<List<CampaignSummary>> listCampaigns() => inner.listCampaigns();
+
+  @override
+  Future<void> renameCampaign(String campaignId, String title) =>
+      inner.renameCampaign(campaignId, title);
+
+  @override
+  Future<CampaignSummary> createCampaign(
+          {required String title,
+          required String premise,
+          required String userCharacterId,
+          String? primaryNpcId,
+          List<String> additionalNpcIds = const [],
+          String playStyle = 'rules',
+          Map<String, dynamic>? contentLimits,
+          String campaignType = 'adventure',
+          int? openingGreeting,
+          int? openingUserGreeting,
+          String houseRules = '',
+          Map<String, dynamic>? engineRules,
+          String relationshipStart = 'uncertain',
+          String storyTone = '',
+          String worldRules = '',
+          Map<String, Map<String, dynamic>> characterCopies = const {}}) =>
+      throw UnsupportedError('A character editor creates no campaign.');
+
+  @override
+  Future<CharacterCard> previewCharacter(
+          {required String format,
+          required String content,
+          required String sourceName}) =>
+      inner.previewCharacter(
+          format: format, content: content, sourceName: sourceName);
+
+  @override
+  Future<List<CampaignSnapshot>> listSnapshots(String campaignId) =>
+      inner.listSnapshots(campaignId);
+
+  @override
+  Future<void> restoreSnapshot(
+          {required String campaignId, required String snapshotId}) =>
+      inner.restoreSnapshot(campaignId: campaignId, snapshotId: snapshotId);
 }

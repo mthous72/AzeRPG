@@ -59,6 +59,10 @@ been hurt or healed, although the engine only ever changes current hit points an
 - No database schema bump. An older build ignores the copies and plays the library cards, and
   keeps the key because it spreads the payload.
 - After this change only campaign creation and an import write `characters` rows.
+- Amended by #736: a character edited on the new campaign page (a reused saved character or a
+  card just imported) is passed to `createCampaign` as `characterCopies` and stored as the new
+  campaign's copy in the same write; the card places copier reads it from the unwritten row.
+  The saved character is not written and no new one is saved.
 - Sheet values now follow the campaign's card in campaigns whose story rows were frozen before
   #515 (amends ADR-012). No story value is lost: the engine changes only hit points and
   conditions.

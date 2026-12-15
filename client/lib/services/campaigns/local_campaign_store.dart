@@ -166,6 +166,7 @@ class LocalCampaignStore implements CampaignStore {
     String relationshipStart = RelationshipBand.uncertain,
     String storyTone = '',
     String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
@@ -233,23 +234,30 @@ class LocalCampaignStore implements CampaignStore {
     // The seeded score is the primary NPC's state, kept in the database.
     final seedRow =
         seeded == null ? null : EngineStateStore.npcStateRow(id, seeded);
-    final userCard = database == null
+    final saved = database == null
         ? (await _characters?.list() ?? const [])
             .where((row) => row['id'] == userCharacterId)
             .firstOrNull
         : await database.get('characters', userCharacterId);
+    // The cards edited on the new campaign page (#736) are the campaign's
+    // own copies, under their characters' IDs; the saved rows stay as they
+    // are.
+    final members = {
+      userCharacterId,
+      if (primaryNpcId != null) primaryNpcId,
+      ...additionalNpcIds,
+    };
+    final copies = <String, Map<String, dynamic>>{
+      for (final MapEntry(:key, :value) in characterCopies.entries)
+        if (members.contains(key)) key: {...value, 'id': key},
+    };
+    final userCard = copies[userCharacterId] ?? saved;
+    // A lone NPC card plays as the player (#717): its copy says so.
+    if (primaryNpcId == null && saved?['role'] == CharacterRole.npc.wire) {
+      copies[userCharacterId] = {...userCard!, 'role': CharacterRole.user.wire};
+    }
     final Map<String, dynamic> campaignPayload =
-        primaryNpcId == null && userCard?['role'] == CharacterRole.npc.wire
-            ? {
-                ...payload,
-                characterCopiesKey: {
-                  userCharacterId: {
-                    ...userCard!,
-                    'role': CharacterRole.user.wire
-                  }
-                }
-              }
-            : payload;
+        copies.isEmpty ? payload : {...payload, characterCopiesKey: copies};
     if (cardPlaces == null || database == null) {
       await _campaigns.save(campaignPayload);
       if (seedRow != null && database != null) {
@@ -267,7 +275,8 @@ class LocalCampaignStore implements CampaignStore {
           ...additionalNpcIds,
         ],
         userName: jsonText(userCard?['name']),
-        newCampaign: true);
+        newCampaign: true,
+        newCampaignRow: campaignPayload);
     await database.applyChanges(LocalChanges(rows: [
       (table: 'campaigns', id: id, payload: campaignPayload),
       if (seedRow != null) seedRow,

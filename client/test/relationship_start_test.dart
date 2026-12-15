@@ -104,6 +104,7 @@ class _CreationStore extends FakeCharacterStore {
     String relationshipStart = 'uncertain',
     String storyTone = '',
     String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
   }) async {
     calls.add({
       'campaignType': campaignType,
