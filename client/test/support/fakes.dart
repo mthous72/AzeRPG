@@ -242,6 +242,7 @@ class FakeOpenRouterClient implements InferenceClient {
     required String systemPrompt,
     required String userMessage,
     String? model,
+    int? maxOutputTokens,
   }) async =>
       '';
 

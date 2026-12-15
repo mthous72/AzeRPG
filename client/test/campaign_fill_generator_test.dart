@@ -209,6 +209,48 @@ void main() {
       expect(requests.length, 1);
     });
   }
+  group('card context and output limit (#735)', () {
+    final npc = {
+      'role': 'npc',
+      'name': 'Edrin',
+      'description': '${'Edrin mends nets. ' * 100}He keeps bees on the roof.',
+      'extensions': {
+        'alternate_greetings': ['A lighthouse keeper named Maren.'],
+        'character_book': {
+          'entries': [
+            {
+              'keys': ['tide-bell'],
+              'content': 'The tide-bell rings only at neap tide.'
+            },
+          ],
+        },
+      },
+    };
+
+    test('sends the description tail and lorebook, not alternate greetings',
+        () async {
+      await generator().fillEmpty(cards: [cards.first, npc], fields: const {});
+      final body = jsonDecode(requests.single.body);
+      final context = jsonDecode(body['messages'].last['content']);
+      final sentNpc = (context['cards'] as List).last as Map;
+      final extra = sentNpc['extra_context'] as Map;
+      expect(extra['description_rest'], contains('keeps bees on the roof'));
+      expect(extra['lorebook'],
+          ['tide-bell: The tide-bell rings only at neap tide.']);
+      expect(body['messages'].last['content'], isNot(contains('Maren')));
+      final system = body['messages'].first['content'] as String;
+      expect(system, contains('extra_context'));
+      expect(system, contains('card_text_cut'));
+    });
+
+    test('asks for the fill output limit', () async {
+      await generator().fillEmpty(cards: cards, fields: const {});
+      final body = jsonDecode(requests.single.body) as Map;
+      expect(body['max_completion_tokens'] ?? body['max_tokens'],
+          campaignFillMaxOutputTokens);
+    });
+  });
+
   group('failures (#720)', () {
     const groq = CampaignModelSettings(provider: 'groq', model: 'vision-1');
     late List<http.Request> sent;
@@ -299,6 +341,25 @@ void main() {
           build((_, __) async => ok("I can't continue with this scene."));
       expect(await failure(generator),
           fillFailure(CampaignFillFailureKind.refused));
+    });
+
+    test('an empty reply cut off at the output limit is cutOff (#735)',
+        () async {
+      final generator = build((_, __) async => http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': ''},
+                'finish_reason': 'length'
+              }
+            ]
+          }),
+          200));
+      final error = await failure(generator);
+      expect(error, fillFailure(CampaignFillFailureKind.cutOff));
+      expect((error as CampaignFillException).message,
+          allOf(contains('output limit'), contains('kept')));
+      expect(sent, hasLength(1));
     });
 
     test('prose that is not JSON is unreadable', () async {

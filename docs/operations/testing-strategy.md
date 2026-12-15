@@ -224,9 +224,10 @@ against a real model. Scenario S1 is a one-character start: Fill in the rest fro
 card, Expand on the filled premise, Expand on a short player-typed world rule, then Clear the
 premise and fill again (only the cleared field may be refilled) and Undo. Scenario S2 is a long
 card (a description of about 3,500 characters, three lorebook entries, three alternate greetings
-and a first message) with ten planted details: Fill in the rest as the app sends it, the same
-request with the cut tail, lorebook and alternate greetings added as an `extra_context` key (the
-recorder rewrites that one request), and Regenerate from cards. The report scores objective
+and a first message) with ten planted details: Fill in the rest as the app sends it (since #735 the
+description past the cut and the lorebook go in the card's `extra_context`), the same request with
+the alternate greetings added as an `alternate_greetings` key (the recorder rewrites that one
+request), and Regenerate from cards. The report scores objective
 checks (fields present and valid, no protected keys, player text kept, each planted detail in the
 sent prompt and in the output) and quotes every output in full for a reader to judge.
 

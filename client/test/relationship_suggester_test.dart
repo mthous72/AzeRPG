@@ -21,6 +21,7 @@ class _ReplyClient extends FakeOpenRouterClient {
     required String systemPrompt,
     required String userMessage,
     String? model,
+    int? maxOutputTokens,
   }) async {
     requests.add((system: systemPrompt, user: userMessage, model: model));
     if (fails) throw InferenceException('unreachable');
