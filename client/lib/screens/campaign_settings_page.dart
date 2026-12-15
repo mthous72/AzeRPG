@@ -526,6 +526,15 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             ],
           ),
         ),
+        if (widget.fillGenerator != null && widget.library != null)
+          Padding(
+            padding: const EdgeInsets.only(top: StorybookSpacing.small),
+            child: Text(
+              'Writes new text from the cards you choose. Review it, then Save to keep it.',
+              key: const Key('settings-regenerate-help'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         if (_fillMessage case final message?)
           ErrorText(message, key: const Key('settings-fill-message')),
         if (_retry case final retry? when _fillMessage != null)

@@ -231,7 +231,14 @@ void main() {
               .onPressed,
           isNull);
       expect(regenerateButton(), findsNothing);
+      expect(find.byKey(const Key('settings-regenerate-help')), findsNothing);
       expect(find.text('Randomize settings'), findsOneWidget);
+    });
+
+    testWidgets('a helper line explains Regenerate from cards', (tester) async {
+      await open(tester);
+      expect(regenerateButton(), findsOneWidget);
+      expect(find.byKey(const Key('settings-regenerate-help')), findsOneWidget);
     });
   });
 

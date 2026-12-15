@@ -194,23 +194,27 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
                       ? _expand
                       : null,
                   child: ExcludeSemantics(
-                    child: TextButton(
-                      key: Key('campaign-expand-${widget.id}'),
-                      onPressed:
-                          widget.enabled && !_busy && widget.expand != null
-                              ? _expand
-                              : null,
-                      child: _busy
-                          ? Row(mainAxisSize: MainAxisSize.min, children: [
-                              const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2)),
-                              const SizedBox(width: 8),
-                              const Text('Expand'),
-                            ])
-                          : const Text('Expand'),
+                    child: Tooltip(
+                      message: 'Add detail to your text',
+                      excludeFromSemantics: true,
+                      child: TextButton(
+                        key: Key('campaign-expand-${widget.id}'),
+                        onPressed:
+                            widget.enabled && !_busy && widget.expand != null
+                                ? _expand
+                                : null,
+                        child: _busy
+                            ? Row(mainAxisSize: MainAxisSize.min, children: [
+                                const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2)),
+                                const SizedBox(width: 8),
+                                const Text('Expand'),
+                              ])
+                            : const Text('Expand'),
+                      ),
                     ),
                   ),
                 ),
@@ -220,10 +224,14 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
                 label: 'Clear ${widget.label}',
                 onTap: widget.enabled ? _clear : null,
                 child: ExcludeSemantics(
-                  child: TextButton(
-                    key: Key('campaign-clear-${widget.id}'),
-                    onPressed: widget.enabled ? _clear : null,
-                    child: const Text('Clear'),
+                  child: Tooltip(
+                    message: 'Empty this field. Undo brings it back.',
+                    excludeFromSemantics: true,
+                    child: TextButton(
+                      key: Key('campaign-clear-${widget.id}'),
+                      onPressed: widget.enabled ? _clear : null,
+                      child: const Text('Clear'),
+                    ),
                   ),
                 ),
               ),

@@ -237,6 +237,7 @@ void main() {
       await enter(tester, field('premise'), 'A letter');
 
       expect(find.byKey(const Key('campaign-fill-rest')), findsNothing);
+      expect(find.byKey(const Key('campaign-fill-help')), findsNothing);
       expect(
           tester
               .widget<TextButton>(
@@ -250,6 +251,27 @@ void main() {
   });
 
   group('Fill in the rest', () {
+    testWidgets('a helper line explains it, and Expand and Clear have tips',
+        (tester) async {
+      await open(tester);
+      expect(find.byKey(const Key('campaign-fill-help')), findsOneWidget);
+      expect(find.text('Add detail to your text'), findsNothing);
+      expect(
+          tester
+              .widget<Tooltip>(find.ancestor(
+                  of: find.byKey(const Key('campaign-expand-premise')),
+                  matching: find.byType(Tooltip)))
+              .message,
+          'Add detail to your text');
+      expect(
+          tester
+              .widget<Tooltip>(find.ancestor(
+                  of: find.byKey(const Key('campaign-clear-premise')),
+                  matching: find.byType(Tooltip)))
+              .message,
+          'Empty this field. Undo brings it back.');
+    });
+
     testWidgets('needs a character', (tester) async {
       await open(tester);
       expect(

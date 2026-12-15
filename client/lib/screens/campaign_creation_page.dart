@@ -725,30 +725,42 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   Widget _fillButton() => Padding(
         padding: const EdgeInsets.only(top: StorybookSpacing.small),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Semantics(
-            button: true,
-            enabled: _canFill,
-            label: 'Fill in the rest',
-            onTap: _canFill ? _fill : null,
-            child: ExcludeSemantics(
-              child: FilledButton.tonal(
-                key: const Key('campaign-fill-rest'),
-                onPressed: _canFill ? _fill : null,
-                child: _filling
-                    ? const Row(mainAxisSize: MainAxisSize.min, children: [
-                        SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2)),
-                        SizedBox(width: 8),
-                        Text('Filling in…'),
-                      ])
-                    : const Text('Fill in the rest'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                button: true,
+                enabled: _canFill,
+                label: 'Fill in the rest',
+                onTap: _canFill ? _fill : null,
+                child: ExcludeSemantics(
+                  child: FilledButton.tonal(
+                    key: const Key('campaign-fill-rest'),
+                    onPressed: _canFill ? _fill : null,
+                    child: _filling
+                        ? const Row(mainAxisSize: MainAxisSize.min, children: [
+                            SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2)),
+                            SizedBox(width: 8),
+                            Text('Filling in…'),
+                          ])
+                        : const Text('Fill in the rest'),
+                  ),
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: StorybookSpacing.small),
+            Text(
+              'Writes the empty fields from your cards. Your own text is never replaced.',
+              key: const Key('campaign-fill-help'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ),
       );
 
