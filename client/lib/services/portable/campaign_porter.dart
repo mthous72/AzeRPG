@@ -93,7 +93,12 @@ class ImportResult {
     this.backup = false,
     this.charactersAdded = 0,
     this.explicitModeOff = const [],
+    this.campaignIds = const [],
   });
+
+  /// The imported campaigns' IDs, as saved, in the order of [titles]
+  /// (#563).
+  final List<String> campaignIds;
 
   /// The titles, as saved, of the imported campaigns whose Explicit mode
   /// was turned off (#676) because this device has not had the 18+
@@ -467,6 +472,22 @@ class CampaignPorter {
     );
   }
 
+  /// A copy of campaign [campaignId] on this device, as a new campaign
+  /// titled [title] (#563); returns its ID. It has every turn, snapshot,
+  /// the recap and engine state, under new IDs, as Keep both imports a
+  /// file, but no file is written, so no size limit applies. Its
+  /// characters are the original's: they are on this device already, and
+  /// each campaign keeps its own copies of them (#515). Nothing of the
+  /// original changes. One transaction: all of it is saved, or none.
+  Future<String> duplicate(String campaignId, {required String title}) async {
+    final (bundle, _) = await _bundle([campaignId], allSnapshots: true);
+    final result = await _apply(await plan(bundle),
+        choices: {campaignId: ImportChoice.newCopy},
+        copyTitles: {campaignId: title},
+        keepCharacters: true);
+    return result.campaignIds.single;
+  }
+
   /// Imports [plan] in one transaction, using [choices] (by campaign ID) for
   /// campaigns already on this device, or their suggested choice. Nothing
   /// is saved if any write fails.
@@ -477,7 +498,16 @@ class CampaignPorter {
   /// journal entries only which campaign each ID is used by. No other row
   /// of this device is read, however many campaigns it has.
   Future<ImportResult> apply(ImportPlan plan,
-      {Map<String, ImportChoice> choices = const {}}) async {
+          {Map<String, ImportChoice> choices = const {}}) =>
+      _apply(plan, choices: choices);
+
+  /// [apply], and for [duplicate]: a Keep both copy is titled by
+  /// [copyTitles] (by campaign ID) instead of "(imported)", and with
+  /// [keepCharacters] it keeps its characters' IDs and adds none.
+  Future<ImportResult> _apply(ImportPlan plan,
+      {Map<String, ImportChoice> choices = const {},
+      Map<String, String> copyTitles = const {},
+      bool keepCharacters = false}) async {
     final bundled = plan.bundle.campaigns;
     Future<Map<String, String>> owners(String table,
             List<Map<String, dynamic>> Function(BundledCampaign) rows) =>
@@ -501,6 +531,7 @@ class CampaignPorter {
     final cleared = <String>{};
     final rows = <LocalRow>[];
     final titles = <String>[];
+    final campaignIds = <String>[];
     // An imported campaign keeps Explicit mode only on a device that has
     // had the 18+ confirmation (#676).
     final adult = await ExplicitModeStore.confirmedIn(_database);
@@ -514,6 +545,9 @@ class CampaignPorter {
       }
       final copy = choice == ImportChoice.newCopy;
       final campaignId = copy ? _newId() : source.id;
+      final title = !copy
+          ? source.title
+          : copyTitles[source.id] ?? '${source.title} (imported)';
 
       // An ID already used by another campaign's row gets a new one, so an
       // import never moves or overwrites another campaign's data. [owners]
@@ -533,7 +567,11 @@ class CampaignPorter {
         final id = character['id'] as String;
         final existing = localCharacters[id];
         final String newId;
-        if (copy) {
+        if (copy && keepCharacters) {
+          // A copy on this device uses the characters already here (#563).
+          characterIds[id] = id;
+          continue;
+        } else if (copy) {
           newId = _newId();
         } else if (existing == null || choice == ImportChoice.replace) {
           newId = id;
@@ -599,7 +637,7 @@ class CampaignPorter {
             additionalNpcIdsKey: [
               for (final id in others) characterIds[id] ?? id,
             ],
-          if (copy) 'title': '${source.title} (imported)',
+          if (copy) 'title': title,
           if (source.campaign[characterCopiesKey] is Map)
             characterCopiesKey: importedCopies,
         };
@@ -608,8 +646,7 @@ class CampaignPorter {
         if (!adult && limits != null && limits.explicitMode) {
           campaign[contentLimitsKey] =
               limits.copyWith(explicitMode: false).toJson();
-          explicitModeOff
-              .add(copy ? '${source.title} (imported)' : source.title);
+          explicitModeOff.add(title);
         }
         rows.add((table: 'campaigns', id: campaignId, payload: campaign));
         if (choice == ImportChoice.replace) cleared.add(campaignId);
@@ -690,7 +727,8 @@ class CampaignPorter {
           },
         ));
       }
-      titles.add(copy ? '${source.title} (imported)' : source.title);
+      titles.add(title);
+      campaignIds.add(campaignId);
     }
 
     // A backup's library characters (#560): each is added unless its ID is
@@ -755,6 +793,7 @@ class CampaignPorter {
       backup: backup,
       charactersAdded: charactersAdded,
       explicitModeOff: explicitModeOff,
+      campaignIds: campaignIds,
     );
   }
 

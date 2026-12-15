@@ -4,6 +4,7 @@ import 'campaign_prompt_settings.dart';
 import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/campaign_characters_service.dart';
 import 'campaigns/campaign_deleter.dart';
+import 'campaigns/campaign_duplicator.dart';
 import 'campaigns/campaign_fill_generator.dart';
 import 'campaigns/campaign_model_settings_service.dart';
 import 'campaigns/content_limits_service.dart';
@@ -375,6 +376,10 @@ class AppServices {
 
   late final CampaignDeleter campaignDeleter =
       CampaignDeleter(database, safetyCopies: safetyCopies);
+
+  /// Duplicates campaigns and branches them from a snapshot (#563).
+  late final CampaignDuplicator campaignDuplicator =
+      CampaignDuplicator(database, porter: campaignPorter);
 
   late final TurnStreamClient turnStream = TurnStreamClient(
     narrativeChecks: true,

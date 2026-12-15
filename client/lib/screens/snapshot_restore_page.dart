@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaigns/campaign_duplicator.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/portable/safety_copies.dart';
 import '../services/user_messages.dart';
@@ -32,11 +33,16 @@ class SnapshotRestorePage extends StatefulWidget {
     required this.campaignId,
     required this.campaignStore,
     this.safetyCopies,
+    this.duplicator,
     super.key,
   });
 
   final String campaignId;
   final CampaignStore campaignStore;
+
+  /// Branches the campaign from a bookmark as a new campaign (#563). Null
+  /// hides Branch.
+  final CampaignDuplicator? duplicator;
 
   /// Keeps a safety copy before each restore (#562). Null keeps none.
   final SafetyCopies? safetyCopies;
@@ -109,6 +115,33 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
     }
   }
 
+  /// Starts a new campaign from [snapshot]: the story up to it, and the
+  /// state it kept (#563). This campaign is unchanged.
+  Future<void> _branch(
+      CampaignDuplicator duplicator, CampaignSnapshot snapshot) async {
+    if (_isRestoring) return;
+    setState(() {
+      _isRestoring = true;
+      _message = null;
+    });
+    try {
+      final branch = await duplicator.branch(widget.campaignId,
+          sequence: snapshot.sequence);
+      if (mounted) {
+        setState(() => _message = 'Started "${branch.title}". This campaign '
+            'is unchanged.');
+      }
+    } on CampaignApiException catch (error) {
+      if (mounted) setState(() => _message = error.message);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _message = describeFailure('Branch failed', error));
+      }
+    } finally {
+      if (mounted) setState(() => _isRestoring = false);
+    }
+  }
+
   /// [time] in the reader's own words: "Monday, December 7, 2026 · 7:00 AM".
   static String _when(BuildContext context, DateTime time) {
     final local = time.toLocal();
@@ -129,7 +162,9 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
           Text(
               'Every turn leaves a bookmark. Restoring one puts the campaign '
               'back as it was at that turn; the bookmarks after it are '
-              'removed.',
+              'removed.${widget.duplicator == null ? '' : ' Branching '
+                  'starts a new campaign from it instead, and keeps this '
+                  'one as it is.'}',
               style: Theme.of(context).textTheme.bodyMedium),
           // Separates the intro from the bookmarks when they share one page.
           const SizedBox(height: StorybookSpacing.medium),
@@ -181,10 +216,22 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
                 : 'Before the first turn'),
             subtitle: _excerpt(context, item),
             isThreeLine: item.hasTurn,
-            trailing: FilledButton(
-              onPressed: _isRestoring ? null : () => _restore(item),
-              child: const Text('Restore'),
-            ),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.duplicator case final duplicator?)
+                IconButton(
+                  key: Key('branch-${item.id}'),
+                  tooltip: item.hasTurn
+                      ? 'Branch from turn ${item.sequence}'
+                      : 'Branch from before the first turn',
+                  icon: const Icon(Icons.call_split),
+                  onPressed:
+                      _isRestoring ? null : () => _branch(duplicator, item),
+                ),
+              FilledButton(
+                onPressed: _isRestoring ? null : () => _restore(item),
+                child: const Text('Restore'),
+              ),
+            ]),
           ),
         ),
     ];
