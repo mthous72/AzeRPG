@@ -331,6 +331,23 @@ void main() {
           });
         }
 
+        test('a remove reaches a snapshot that keeps only its changes (#564)',
+            () async {
+          // The second turn renames the Cove, so the first turn's snapshot,
+          // kept as changes, puts the Cove back as it was.
+          await play(1, proposed: [playPlace(2, 'Cove', turnId: 't1')]);
+          await play(2, proposed: [playPlace(2, 'Hidden Cove', turnId: 't1')]);
+          final first =
+              (await database.listCampaignItems('snapshots', campaignId))
+                  .singleWhere((snapshot) => snapshot['sequence'] == 1);
+          expect(first['changes'], isNotNull);
+
+          await editor.remove(campaignId, placeId(2));
+          await restoreTo(1);
+
+          expect(await stored(), isEmpty);
+        });
+
         test('a removed name given to a new place does not clash', () async {
           await playDuplicate();
           await editor.remove(campaignId, placeId(1));

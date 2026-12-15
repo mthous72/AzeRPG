@@ -5,6 +5,7 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../local_recap.dart';
+import '../snapshot_chain.dart';
 import 'campaign_opening.dart';
 import 'turn_provider.dart';
 
@@ -81,6 +82,10 @@ class LocalTurnStore {
   ///
   /// The campaign's first turn also saves the state from before it, its
   /// [CampaignStartState] (#546), which Undo of that turn restores.
+  ///
+  /// The new snapshot keeps the whole state; the one before it, whole until
+  /// now, is rewritten to keep only its changes from the new one (#564), so
+  /// a campaign's snapshots grow by one change a turn.
   Future<void> saveTurn({
     required String campaignId,
     required List<Map<String, dynamic>> existing,
@@ -101,12 +106,16 @@ class LocalTurnStore {
     };
     final recap = LocalRecap.build([...existing, turn],
         label: recapLabel, seed: recapSeed);
-    final state =
-        await engineState.snapshotState(campaignId, pending: engineRows);
+    final state = plainState(
+        (await engineState.snapshotState(campaignId, pending: engineRows))
+            .toJson());
     final before =
         sequence == 1 ? await engineState.snapshotState(campaignId) : null;
+    final previous = await _previousAsChanges(campaignId, sequence,
+        newerId: 'snapshot-$id', newerState: state);
     await _database.applyChanges(LocalChanges(rows: [
       ...engineRows,
+      if (previous != null) previous,
       (table: 'turns', id: id, payload: {...turn, 'recap': recap}),
       (
         table: 'snapshots',
@@ -116,7 +125,7 @@ class LocalTurnStore {
           'campaign_id': campaignId,
           'sequence': sequence,
           'created_at': DateTime.now().toUtc().toIso8601String(),
-          'state': state.toJson(),
+          'state': state,
         },
       ),
       (
@@ -130,6 +139,30 @@ class LocalTurnStore {
         CampaignStartState.key(campaignId):
             CampaignStartState.value(firstTurnId: id, state: before),
     }));
+  }
+
+  /// The campaign's latest snapshot before [sequence], rewritten to keep
+  /// only its changes from [newerState], the state of the snapshot
+  /// [newerId] saved after it; or null when it is not whole, or no changes
+  /// give it back exactly (then it stays whole).
+  Future<LocalRow?> _previousAsChanges(String campaignId, int sequence,
+      {required String newerId,
+      required Map<String, dynamic> newerState}) async {
+    final entries = [
+      for (final entry in await _database.listCampaignFields(
+          'snapshots', campaignId, const ['id', 'sequence']))
+        if (entry['sequence'] case final int at when at < sequence) entry,
+    ]..sort(compareSnapshots);
+    if (entries.isEmpty) return null;
+    final id = entries.last['id'] as String;
+    final row = await _database.get('snapshots', id);
+    final olderState = row?['state'];
+    if (row == null || olderState is! Map) return null;
+    final compact = snapshotAfter(
+        row, plainState(Map<String, dynamic>.from(olderState)),
+        newerId: newerId, newerState: newerState);
+    if (compact['changes'] == null) return null;
+    return (table: 'snapshots', id: id, payload: compact);
   }
 
   /// The latest turn of [campaignId] and the sequence Undo restores to,

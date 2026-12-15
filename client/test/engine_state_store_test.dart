@@ -10,6 +10,7 @@ import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/snapshot_states.dart';
 import 'support/app_storage.dart';
 import 'support/memory_database.dart';
 
@@ -259,8 +260,7 @@ void main() {
         expect((await state.npcState(campaignId, npcId))?.goals, ['After']);
         expect((await state.journal(campaignId)).single.title, 'Turn one');
 
-        final snapshot =
-            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final snapshot = (await wholeSnapshots(database, campaignId)).single;
         final kept = SnapshotState.of(snapshot);
         expect(kept.outlineVersion, 1);
         expect(kept.outline!['outline'],
@@ -273,8 +273,7 @@ void main() {
         await state.saveNpcState(otherCampaign, npc(['Elsewhere']));
         await play(1);
 
-        final snapshot =
-            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final snapshot = (await wholeSnapshots(database, campaignId)).single;
         expect(SnapshotState.of(snapshot).npcStates, isEmpty);
       });
 
@@ -322,8 +321,7 @@ void main() {
         await play(1);
         expect(
             SnapshotState.of(
-                    (await database.listCampaignItems('snapshots', campaignId))
-                        .single)
+                    (await wholeSnapshots(database, campaignId)).single)
                 .approvedOutline,
             isNull,
             reason: 'the latest outline is the one in play');
@@ -335,8 +333,8 @@ void main() {
           EngineStateStore.outlineRow(
               accepted.copyWith({'brief': 'Moved on by a turn.'})),
         ]);
-        final kept = SnapshotState.of(
-            (await database.listCampaignItems('snapshots', campaignId))[1]);
+        final kept =
+            SnapshotState.of((await wholeSnapshots(database, campaignId))[1]);
         expect(kept.outlineVersion, 2);
         expect(kept.approvedOutline?['version'], 1);
 
@@ -356,8 +354,7 @@ void main() {
         await state.saveOutline(outline(version: 2));
         await play(1);
         // As the app wrote it before: a state with no `approved_outline`.
-        final snapshot =
-            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final snapshot = (await wholeSnapshots(database, campaignId)).single;
         final old = Map<String, dynamic>.from(snapshot['state'] as Map)
           ..remove('approved_outline');
         await database.put(
@@ -467,7 +464,7 @@ void main() {
         ]);
         expect(await state.campaignFacts(campaignId), hasLength(3));
         final kept = SnapshotState.of(
-            (await database.listCampaignItems('snapshots', campaignId))
+            (await wholeSnapshots(database, campaignId))
                 .firstWhere((snapshot) => snapshot['sequence'] == 1));
         expect(kept.campaignFacts, hasLength(2));
 
@@ -492,8 +489,7 @@ void main() {
         await play(1, engineRows: [
           EngineStateStore.npcStateRow(campaignId, npc(['One'])),
         ]);
-        final snapshot =
-            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final snapshot = (await wholeSnapshots(database, campaignId)).single;
         final state4 = {...snapshot['state'] as Map}..remove('campaign_facts');
         await database.put('snapshots', snapshot['id'] as String,
             {...snapshot, 'state': state4});
@@ -538,7 +534,7 @@ void main() {
         ]);
 
         final kept = SnapshotState.of(
-            (await database.listCampaignItems('snapshots', campaignId)).single);
+            (await wholeSnapshots(database, campaignId)).single);
         expect([for (final row in kept.locations) row['id']],
             ['$campaignId:${placeId(1)}']);
       });
@@ -586,8 +582,7 @@ void main() {
           () async {
         // As schema v5 wrote it: a snapshot whose state has no places.
         await play(1);
-        final snapshot =
-            (await database.listCampaignItems('snapshots', campaignId)).single;
+        final snapshot = (await wholeSnapshots(database, campaignId)).single;
         final state5 = {...snapshot['state'] as Map}..remove('locations');
         await database.put('snapshots', snapshot['id'] as String,
             {...snapshot, 'state': state5});

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_setting_keys.dart';
 import 'package:azerpg_client/services/local_database_api.dart';
+import 'package:azerpg_client/services/snapshot_chain.dart';
 
 /// An in-memory [LocalDatabaseApi]: a second "device" for export and import
 /// tests. Payloads are copied through JSON, as the real database stores
@@ -142,20 +143,22 @@ class MemoryDatabase implements LocalDatabaseApi {
     }
     bool inCampaign(Map<String, dynamic> row) =>
         row['campaign_id'] == campaignId;
-    final kept = (tables['snapshots'] ?? const {})
-        .values
-        .where((row) => inCampaign(row) && row['sequence'] == sequence);
+    // Rebuilt from the later snapshots when it keeps only its changes
+    // (#564).
+    final kept = wholeSnapshotAt([
+      for (final row in (tables['snapshots'] ?? const {}).values)
+        if (inCampaign(row) && (row['sequence'] as int) >= sequence) _copy(row),
+    ], sequence);
     final state = SnapshotState.restoring(
-        kept.isNotEmpty
-            ? _copy(kept.first)
-            : sequence == 0
+        kept ??
+            (sequence == 0
                 ? CampaignStartState.matching(
                     _copy(settings[CampaignStartState.key(campaignId)]),
                     (tables['turns'] ?? const {})
                         .values
                         .where((row) => inCampaign(row) && row['sequence'] == 1)
                         .firstOrNull?['id'])
-                : null,
+                : null),
         campaignId);
     // The house rules and engine rules put back (#670), read before the
     // latest snapshot is removed.
@@ -176,6 +179,8 @@ class MemoryDatabase implements LocalDatabaseApi {
       tables[table]?.removeWhere(
           (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence);
     }
+    // The kept snapshot is now the latest, which keeps its state whole.
+    if (kept case {'id': final String id}) await put('snapshots', id, kept);
     tables['recaps']?.remove(campaignId);
     // A summary that covers removed turns is dropped; an earlier one is kept,
     // with its failed attempts. A row that keeps only failed attempts is

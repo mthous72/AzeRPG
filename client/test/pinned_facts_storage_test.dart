@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_storage.dart';
+import 'support/snapshot_states.dart';
 
 /// The last database written before pin state was stored.
 final _fixture = File('../fixtures/upgrade/client/e8056a3-schema-v7.sqlite3');
@@ -80,11 +81,7 @@ void main() {
     state['campaign_facts'] = [high, _worldFact];
     await raw.update('snapshots', {'payload': jsonEncode(snapshot)},
         where: 'id = ?', whereArgs: [kept.single['id']]);
-    final otherSnapshots = {
-      for (final row in await raw.query('snapshots',
-          where: "json_extract(payload, '\$.sequence') != 2"))
-        row['id']: row['payload'],
-    };
+    final statesBefore = await snapshotStates(raw);
     await raw.close();
 
     final database = await LocalDatabase.open();
@@ -101,19 +98,14 @@ void main() {
         {...high, 'pinned': true, 'pinned_at': '2026-01-01T00:00:00Z'});
     expect(upgraded[low['id']], low);
     expect(upgraded[_worldFact['id']], _worldFact);
-    final snapshotRows = {
-      for (final row in await check.query('snapshots'))
-        row['id']: row['payload'],
-    };
-    final upgradedSnapshot =
-        jsonDecode(snapshotRows[kept.single['id']]! as String)
-            as Map<String, dynamic>;
-    expect((upgradedSnapshot['state'] as Map)['campaign_facts'], [
+    // Rebuilt from changes where v10 keeps them (#564).
+    final statesAfter = await snapshotStates(check);
+    expect(statesAfter[kept.single['id']]!['campaign_facts'], [
       {...high, 'pinned': true, 'pinned_at': '2026-01-01T00:00:00Z'},
       _worldFact,
     ]);
-    for (final entry in otherSnapshots.entries) {
-      expect(snapshotRows[entry.key], entry.value);
+    for (final MapEntry(:key, :value) in statesBefore.entries) {
+      if (key != kept.single['id']) expect(statesAfter[key], value);
     }
 
     final store = EngineStateStore(database);

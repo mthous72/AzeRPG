@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_storage.dart';
+import 'support/snapshot_states.dart';
 
 /// The last database written before lore was stored.
 final _fixture = File('../fixtures/upgrade/client/bce5841-schema-v8.sqlite3');
@@ -66,6 +67,8 @@ void main() {
   final storage = useIsolatedAppStorage(perTest: true);
 
   test('schema v9 changes no row of a v8 database', () async {
+    // Schema v10 (#564) then keeps older snapshots as changes: their rows
+    // change, but each still rebuilds to the state it kept.
     await _fixture.copy(storage.databasePath);
     final raw = await databaseFactoryFfi.openDatabase(storage.databasePath);
     expect(await raw.getVersion(), 8);
@@ -88,13 +91,16 @@ void main() {
     }
 
     final before = await everything(raw);
+    final snapshotsBefore = await snapshotStates(raw);
     await raw.close();
 
     final database = await LocalDatabase.open();
     addTearDown(database.close);
-    expect(await database.database.getVersion(), 9);
-    expect(LocalDatabase.schemaVersion, 9);
-    expect(await everything(database.database), before);
+    expect(await database.database.getVersion(), LocalDatabase.schemaVersion);
+    expect(LocalDatabase.schemaVersion, 10);
+    final after = await everything(database.database);
+    expect({...after}..remove('snapshots'), {...before}..remove('snapshots'));
+    expect(await snapshotStates(database.database), snapshotsBefore);
 
     final facts = await EngineStateStore(database).campaignFacts(_campaignId);
     expect(facts.single.toJson(), _storyFact);

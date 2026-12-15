@@ -1,0 +1,103 @@
+{
+  "commit": "7bac756",
+  "schema_version": 9,
+  "campaign_id": "1797375178646202",
+  "title": "The Sea Gate",
+  "character_ids": [
+    "1797375178627208",
+    "1797375178638204"
+  ],
+  "turns": [
+    {
+      "id": "hp46rajk7b-1gq86he",
+      "player_input": "I climb the lighthouse."
+    },
+    {
+      "id": "hp46rako02-grifhw",
+      "player_input": "I ask Edrin about the ship."
+    },
+    {
+      "id": "hp46ralcu9-spoaf5",
+      "player_input": "I row out past the sea gate."
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "snapshot-hp46rajk7b-1gq86he",
+      "sequence": 1
+    },
+    {
+      "id": "snapshot-hp46rako02-grifhw",
+      "sequence": 2
+    },
+    {
+      "id": "snapshot-hp46ralcu9-spoaf5",
+      "sequence": 3
+    }
+  ],
+  "engine_state": {
+    "npc_character_id": "1797375178638204",
+    "mechanical_character_id": "1797375178627208",
+    "outline_versions": [
+      1
+    ],
+    "npc_goals": [
+      "Keep the harbor calm",
+      "Goal after turn 3"
+    ],
+    "hit_points_current": 7,
+    "journal_titles": [
+      "Turn: I climb the lighthouse.",
+      "Turn 1",
+      "Turn: I ask Edrin about the ship.",
+      "Turn 2",
+      "Turn: I row out past the sea gate.",
+      "Turn 3"
+    ],
+    "at_snapshot": [
+      {
+        "sequence": 1,
+        "npc_goals": [
+          "Keep the harbor calm",
+          "Goal after turn 0"
+        ],
+        "hit_points_current": 10,
+        "journal_titles": [
+          "Turn: I climb the lighthouse.",
+          "Turn 1"
+        ]
+      },
+      {
+        "sequence": 2,
+        "npc_goals": [
+          "Keep the harbor calm",
+          "Goal after turn 1"
+        ],
+        "hit_points_current": 9,
+        "journal_titles": [
+          "Turn: I climb the lighthouse.",
+          "Turn 1",
+          "Turn: I ask Edrin about the ship.",
+          "Turn 2"
+        ]
+      },
+      {
+        "sequence": 3,
+        "npc_goals": [
+          "Keep the harbor calm",
+          "Goal after turn 2"
+        ],
+        "hit_points_current": 8,
+        "journal_titles": [
+          "Turn: I climb the lighthouse.",
+          "Turn 1",
+          "Turn: I ask Edrin about the ship.",
+          "Turn 2",
+          "Turn: I row out past the sea gate.",
+          "Turn 3"
+        ]
+      }
+    ]
+  },
+  "bundle_format_version": 9
+}
