@@ -402,6 +402,52 @@ void main() {
       expect(text, isNot(contains('\u2019')));
     });
 
+    test(
+        'the input conventions follow the narration style, in both play '
+        'styles (#745)', () {
+      LoadedCampaignContext load(
+              {bool narrationStyle = true, bool narrative = false}) =>
+          loadCampaignContext(
+            campaign: campaign(),
+            user: character(userId, 'Mara', CharacterRole.user),
+            npc: character(npcId, 'Edrin', CharacterRole.npc),
+            sx5Instructions: 'SX-5 text',
+            narrationStyle: narrationStyle,
+            narrative: narrative,
+          );
+      String engineLayer(LoadedCampaignContext context) =>
+          context.assembly.layers
+              .singleWhere((layer) => layer.name == PromptLayerName.engine)
+              .content;
+
+      for (final narrative in [false, true]) {
+        final context = load(narrative: narrative);
+        expect(
+            engineLayer(context),
+            startsWith('$engineInstructions\n\n'
+                '${narrationStyleContract('Mara')}\n\n'
+                '${playerInputConventions('Mara')}'),
+            reason: 'narrative: $narrative');
+        // Protected: in the system message, not the player's context.
+        expect(context.assembly.fixedText,
+            contains(playerInputConventions('Mara')));
+        expect(context.assembly.contextText, isNot(contains('asterisks')));
+      }
+      expect(load(narrationStyle: false).assembly.text,
+          isNot(contains('asterisks')));
+    });
+
+    test('the input conventions name both kinds of markup', () {
+      final text = playerInputConventions('Mara');
+      expect(text, contains('between asterisks (*like this*)'));
+      expect(text, contains('something Mara does or thinks'));
+      expect(text, contains('no other character hears it'));
+      expect(text, contains('between parentheses ((like this))'));
+      expect(text, contains('out-of-character note to you, the narrator'));
+      expect(text, contains('Never narrate, quote or mention it'));
+      expect(text, isNot(contains('\u2019')));
+    });
+
     test('a missing character is a context error', () {
       expect(
         () => loadCampaignContext(

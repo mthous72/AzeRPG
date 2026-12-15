@@ -634,6 +634,19 @@ void main() {
       expect(field(tester).controller!.text, 'my draft');
     });
 
+    testWidgets('a failed action comes back with its notes (#745)',
+        (tester) async {
+      final provider = _FailingProvider();
+      await openPage(tester, provider);
+      await sendAction(tester, '*draws her sword* (make it tense) Stand back!');
+      expect(
+          provider.inputs, ['*draws her sword* (make it tense) Stand back!']);
+
+      await dismiss(tester);
+      expect(field(tester).controller!.text,
+          '*draws her sword* (make it tense) Stand back!');
+    });
+
     testWidgets('a failed opening is dropped and puts nothing in the field',
         (tester) async {
       final provider = _FailingProvider();
