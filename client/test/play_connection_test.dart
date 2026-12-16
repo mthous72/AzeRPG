@@ -17,7 +17,6 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
-import 'support/play_screen.dart';
 
 /// Each turn fails as a direct turn with no key does.
 class _NoKeyProvider extends FakeTurnProvider {
@@ -41,7 +40,6 @@ void main() {
       {String? keyOnProviders,
       bool withKeyStore = true,
       DefaultModelsService? defaultModels}) async {
-    usePlaySpread(tester);
     await tester.pumpWidget(MaterialApp(
       routes: {
         '/providers': (context) => Scaffold(

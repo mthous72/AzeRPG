@@ -26,7 +26,6 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/message_text.dart';
-import 'support/play_screen.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -734,7 +733,6 @@ void main() {
   group('conversation screen', () {
     testWidgets('shows each status line, and none when there are none',
         (tester) async {
-      usePlaySpread(tester);
       final provider = FakeTurnProvider()
         ..status = ['Ari: 7/12 hit points · poisoned', 'Edrin: frightened'];
       await tester.pumpWidget(MaterialApp(

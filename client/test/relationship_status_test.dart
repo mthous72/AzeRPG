@@ -25,7 +25,6 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
-import 'support/play_screen.dart';
 
 const campaignId = 'c';
 
@@ -355,7 +354,6 @@ void main() {
   });
 
   testWidgets('the play screen shows the relationship line', (tester) async {
-    usePlaySpread(tester);
     final provider = FakeTurnProvider()
       ..status = ['Edrin is warming to you (closer this turn)'];
     await tester.pumpWidget(MaterialApp(

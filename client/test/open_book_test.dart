@@ -992,39 +992,6 @@ void main() {
       expect(find.byKey(leftKey), findsNothing);
       expect(find.byKey(canvasKey), findsOneWidget);
     });
-
-    testWidgets('spreadWidth keeps one page below it', (tester) async {
-      await pumpBook(
-          tester,
-          const Size(900, 720),
-          const OpenBook.canvas(
-              title: 'Play', canvas: canvas, spreadWidth: 1000));
-
-      expect(find.byKey(_page1), findsNothing);
-      expect(
-          BookGeometry.of(Offset.zero & const Size(900, 720), spreadWidth: 1000)
-              .layout,
-          BookLayout.single);
-    });
-
-    testWidgets('leftShare caps the heading above the canvas on one page',
-        (tester) async {
-      const size = Size(412, 915);
-      await pumpBook(
-          tester,
-          size,
-          OpenBook.canvas(
-              title: 'Play',
-              left: _paragraphs(10),
-              canvas: canvas,
-              leftShare: 0.15),
-          textScale: 2);
-
-      final page = geometryAt(size).pages.single;
-      expect(tester.getRect(find.byKey(canvasKey)).height,
-          greaterThan(page.height * 0.7));
-      expect(tester.takeException(), isNull);
-    });
   });
 }
 

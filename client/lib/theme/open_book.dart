@@ -100,13 +100,10 @@ class BookGeometry {
   });
 
   /// The book laid in [available]. With [hasChrome], each page reserves a
-  /// [chromeHeight] strip at its top for the ribbon and the actions. The
-  /// book is a spread from [spreadWidth] (default [BookGeometry.spreadWidth]).
-  factory BookGeometry.of(Rect available,
-      {bool hasChrome = true, double? spreadWidth}) {
-    final layout = available.width >= (spreadWidth ?? BookGeometry.spreadWidth)
-        ? BookLayout.spread
-        : BookLayout.single;
+  /// [chromeHeight] strip at its top for the ribbon and the actions.
+  factory BookGeometry.of(Rect available, {bool hasChrome = true}) {
+    final layout =
+        available.width >= spreadWidth ? BookLayout.spread : BookLayout.single;
     final spread = layout == BookLayout.spread;
     final margin = spread ? StorybookSpacing.page : StorybookSpacing.small;
     final width =
@@ -204,9 +201,7 @@ class OpenBook extends StatefulWidget {
     super.key,
   })  : canvas = null,
         actionsBuilder = null,
-        leftCanvas = null,
-        spreadWidth = null,
-        leftShare = maxLeftShare;
+        leftCanvas = null;
 
   /// A page that holds [canvas], a widget that fills it and handles its own
   /// gestures or scrolling, outside any scroll view: a map, or a list with
@@ -227,8 +222,6 @@ class OpenBook extends StatefulWidget {
     this.actionsBuilder,
     this.leftCanvas,
     this.footer,
-    this.spreadWidth,
-    this.leftShare = maxLeftShare,
     super.key,
   }) : right = const [];
 
@@ -286,17 +279,6 @@ class OpenBook extends StatefulWidget {
   /// [maxLeftShare] of the page. Null: the first page scrolls as usual. On
   /// one page it is not shown. See [OpenBook.canvas].
   final Widget? leftCanvas;
-
-  /// The available width from which the book is a spread, for a screen
-  /// whose pages need more room than most: the play screen's story and
-  /// banners (#747). Null: [BookGeometry.spreadWidth].
-  final double? spreadWidth;
-
-  /// On one page, the most of the page the heading and [left] take above
-  /// [canvas] before they scroll: [maxLeftShare] by default. A screen whose
-  /// canvas needs the height, such as the play screen's story at large
-  /// text (#747), passes less.
-  final double leftShare;
 
   /// On one page, the most of the page the heading and [left] take above
   /// [canvas] before they scroll.
@@ -391,7 +373,6 @@ class _OpenBookState extends State<OpenBook> {
           Rect.fromLTWH(available.left, available.top,
               math.max(0, available.width), math.max(0, available.height)),
           hasChrome: hasChrome,
-          spreadWidth: widget.spreadWidth,
         );
         final spread = geometry.layout == BookLayout.spread;
         final heading = _PageHeading(title: widget.title);
@@ -450,7 +431,6 @@ class _OpenBookState extends State<OpenBook> {
                                     controller: _controllers[index],
                                     hasChrome: hasChrome,
                                     above: spread ? const [] : contents[index],
-                                    aboveShare: widget.leftShare,
                                     canvas: canvas,
                                   )
                                 : leftCanvas != null && index == 0
@@ -459,7 +439,6 @@ class _OpenBookState extends State<OpenBook> {
                                         controller: _controllers[index],
                                         hasChrome: hasChrome,
                                         above: contents[index],
-                                        aboveShare: OpenBook.maxLeftShare,
                                         canvas: leftCanvas,
                                       )
                                     : _Page(
@@ -706,13 +685,9 @@ class _CanvasPage extends StatelessWidget {
     required this.controller,
     required this.hasChrome,
     required this.above,
-    required this.aboveShare,
     required this.canvas,
     super.key,
   });
-
-  /// The most of the page [above] takes before it scrolls.
-  final double aboveShare;
 
   final ScrollController controller;
   final bool hasChrome;
@@ -731,7 +706,8 @@ class _CanvasPage extends StatelessWidget {
           child: LayoutBuilder(builder: (context, constraints) {
             final clipped = ClipRect(child: canvas);
             if (above.isEmpty) return SizedBox.expand(child: clipped);
-            final maxAbove = math.max(0.0, constraints.maxHeight * aboveShare);
+            final maxAbove =
+                math.max(0.0, constraints.maxHeight * OpenBook.maxLeftShare);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

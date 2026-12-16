@@ -602,8 +602,7 @@ void main() {
 
     Future<void> openPlay(WidgetTester tester,
         {NpcStateService? npcState}) async {
-      // A spread, so the panels are on the facing page (#747).
-      await tester.binding.setSurfaceSize(const Size(1280, 2400));
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(MaterialApp(
         home: ConversationPage(

@@ -128,13 +128,12 @@ void main() {
     expect(provider.cancelled, isFalse);
   });
 
-  testWidgets('the Back ribbon asks too', (tester) async {
+  testWidgets('the app bar back arrow asks too', (tester) async {
     final provider = _LiveProvider();
     await _open(tester, provider);
     await _startTurn(tester, provider);
 
-    // The book's Back ribbon (#747).
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text(_turnTitle), findsOneWidget);
     expect(find.byType(ConversationPage), findsOneWidget);

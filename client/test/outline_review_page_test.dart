@@ -1065,8 +1065,7 @@ void main() {
   group('from the play screen', () {
     Future<void> openPlay(WidgetTester tester,
         {OutlineService? outlines}) async {
-      // A spread, so the panels are on the facing page (#747).
-      await tester.binding.setSurfaceSize(const Size(1280, 2400));
+      await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final client = TurnStreamClient.withProvider(
           OfflineTurnProvider(

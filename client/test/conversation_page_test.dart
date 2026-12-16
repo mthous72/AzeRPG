@@ -16,7 +16,6 @@ import 'package:azerpg_client/services/provider_mode.dart';
 import 'support/fakes.dart';
 import 'support/recap.dart';
 import 'support/settle.dart';
-import 'support/play_screen.dart';
 
 /// Plays each turn from [controller]; once [saved] is set, the turn is in
 /// the history under the ID it was played with.
@@ -183,7 +182,6 @@ void main() {
 
   testWidgets('shows the session cost, counting what a failed turn used',
       (tester) async {
-    usePlaySpread(tester);
     await tester.pumpWidget(MaterialApp(
       home: ConversationPage(
         campaignId: 'campaign',
@@ -471,7 +469,6 @@ void main() {
 
   group('the recap fly-out (#419)', () {
     Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
-      usePlaySpread(tester);
       await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
           campaignId: 'campaign',

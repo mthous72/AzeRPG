@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
-import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
@@ -15,10 +14,6 @@ import 'package:material_ui/material_ui.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/settle.dart';
-
-/// The story list: the book's facing page is a list too (#747).
-final _storyList = find.descendant(
-    of: find.byType(PlayMessageList), matching: find.byType(ListView));
 
 /// Long enough that each turn takes several lines.
 const _filler = 'The rain runs off the slate roofs and the lanterns gutter '
@@ -71,12 +66,6 @@ class _LongReplyProvider extends FakeTurnProvider {
 
 Future<void> _pumpPlay(WidgetTester tester, FakeTurnProvider provider,
     {StoryTextSizeStore? textSize}) async {
-  // A spread with room for a long turn on the story's page (#747): at the
-  // default 800x600 each page of the book is narrower than one of them.
-  // 1280x800 at the test's default pixel ratio of 3, so a keyboard inset
-  // is as tall as before.
-  tester.view.physicalSize = const Size(3840, 2400);
-  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     home: ConversationPage(
       campaignId: 'campaign',
@@ -90,12 +79,12 @@ Future<void> _pumpPlay(WidgetTester tester, FakeTurnProvider provider,
 
 /// The story list's scroll position.
 ScrollPosition _position(WidgetTester tester) =>
-    tester.widget<ListView>(_storyList).controller!.position;
+    tester.widget<ListView>(find.byType(ListView)).controller!.position;
 
 /// Whether all of [finder]'s text is inside the story list's view.
 bool _inView(WidgetTester tester, Finder finder) {
   if (finder.evaluate().isEmpty) return false;
-  final view = tester.getRect(_storyList);
+  final view = tester.getRect(find.byType(ListView));
   final rect = tester.getRect(finder.last);
   return rect.top >= view.top - 0.5 && rect.bottom <= view.bottom + 0.5;
 }
@@ -104,7 +93,7 @@ bool _inView(WidgetTester tester, Finder finder) {
 /// list's view.
 bool _endInView(WidgetTester tester, Finder finder) {
   if (finder.evaluate().isEmpty) return false;
-  final view = tester.getRect(_storyList);
+  final view = tester.getRect(find.byType(ListView));
   final rect = tester.getRect(finder.last);
   return rect.bottom > view.top && rect.bottom <= view.bottom + 0.5;
 }
@@ -113,7 +102,7 @@ bool _endInView(WidgetTester tester, Finder finder) {
 /// card's margin and padding below it (#755).
 bool _atTop(WidgetTester tester, Finder finder) {
   if (finder.evaluate().isEmpty) return false;
-  final view = tester.getRect(_storyList);
+  final view = tester.getRect(find.byType(ListView));
   final top = tester.getRect(finder.last).top - view.top;
   return top >= 0 && top <= 24;
 }
@@ -151,7 +140,7 @@ Finder _aTurnInView(WidgetTester tester, int count) {
 
 /// Drags the story list down by [by] pixels, scrolling it up.
 Future<void> _scrollUp(WidgetTester tester, double by) async {
-  await tester.drag(_storyList, Offset(0, by));
+  await tester.drag(find.byType(ListView), Offset(0, by));
   await tester.pumpAndSettle();
 }
 
@@ -184,7 +173,7 @@ void main() {
       await tester.pumpAndSettle();
       final pixels = _position(tester).pixels;
       final start = tester.getTopLeft(find.text(streamed)).dy;
-      expect(start, lessThan(tester.getRect(_storyList).bottom),
+      expect(start, lessThan(tester.getRect(find.byType(ListView)).bottom),
           reason: 'the reply starts in view');
       for (var i = 1; i < 8; i++) {
         final chunk = 'Chunk $i. ${_filler * 3}';
@@ -202,7 +191,7 @@ void main() {
       expect(_inView(tester, find.textContaining('Chunk 7.')), isFalse,
           reason: 'the reply is longer than the view');
       expect(tester.getTopLeft(find.textContaining('Chunk 0.')).dy,
-          lessThan(tester.getRect(_storyList).bottom));
+          lessThan(tester.getRect(find.byType(ListView)).bottom));
       expect(find.byTooltip('Jump to latest'), findsOneWidget);
     });
 
@@ -250,7 +239,7 @@ void main() {
     testWidgets('the jump button shows only more than a screen above',
         (tester) async {
       await _pumpPlay(tester, FakeTurnProvider(turns: _longTurns(40)));
-      final view = tester.getRect(_storyList).height;
+      final view = tester.getRect(find.byType(ListView)).height;
       await _scrollUp(tester, view / 3);
       expect(find.byTooltip('Jump to latest'), findsNothing);
       await _scrollUp(tester, view * 1.5);
@@ -335,7 +324,10 @@ void main() {
       final position = _position(tester);
       expect(position.pixels, pixels);
       expect(position.pixels, lessThan(position.maxScrollExtent));
-      expect(tester.getRect(anchor.last).overlaps(tester.getRect(_storyList)),
+      expect(
+          tester
+              .getRect(anchor.last)
+              .overlaps(tester.getRect(find.byType(ListView))),
           isTrue);
     });
 
