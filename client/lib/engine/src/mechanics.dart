@@ -179,6 +179,7 @@ const storyTrackedMechanicalKeys = {
   'death_save_failures',
   'resources_spent',
   'hit_dice_spent',
+  'experience_points',
 };
 
 /// A character's state in a campaign (#515): [card] (the campaign card's

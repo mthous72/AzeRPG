@@ -9,6 +9,8 @@ import '../../engine/engine.dart'
         SrdRules,
         abilityKeys,
         abilityModifier,
+        experienceForLevel,
+        experienceOf,
         goldOf,
         itemEntry,
         itemsOf,
@@ -66,7 +68,7 @@ const narrativeSheetNote = 'This campaign is played without game mechanics, '
 /// conditions (#544). Every other number comes from the sheet's derived
 /// stats, or, without them, from the story or card state.
 PlaySheet playSheetOf(PlayCharacter character,
-    {SrdRules? rules, bool narrative = false}) {
+    {SrdRules? rules, bool narrative = false, bool experience = false}) {
   final sheet = character.sheet;
   final stats = character.stats;
   final story = narrative ? null : character.story;
@@ -106,6 +108,18 @@ PlaySheet playSheetOf(PlayCharacter character,
           '${successes == 1 ? 'success' : 'successes'}, $failures '
           '${failures == 1 ? 'failure' : 'failures'}');
     }
+  }
+  // The player character's XP and the next level's threshold (#801).
+  if (experience &&
+      !narrative &&
+      sheet != null &&
+      character.role == PlayCharacterRole.player) {
+    final xp = story == null
+        ? experienceForLevel(sheet.level)
+        : experienceOf(story.copyWith({'level': sheet.level}));
+    vitals.add(sheet.level >= 20
+        ? 'Experience: $xp XP'
+        : 'Experience: $xp of ${experienceForLevel(sheet.level + 1)} XP');
   }
   final armorClass = stats?.armorClass ?? state?.armorClass;
   if (armorClass != null) vitals.add('Armor class $armorClass');

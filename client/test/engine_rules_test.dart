@@ -625,6 +625,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(EngineRulesEditor.dcLabel(2)).last);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('engine-rule-level-up')));
+      await tester.tap(find.byKey(const Key('engine-rule-level-up')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Experience points').last);
+      await tester.pumpAndSettle();
       expect(
           rules,
           const EngineRules(
@@ -632,8 +637,10 @@ void main() {
               armorStealthDisadvantage: false,
               exhaustionPenalty: false,
               situationalAdvantage: false,
-              dcAdjustment: 2));
+              dcAdjustment: 2,
+              levelUpBy: LevelUpBy.experience));
 
+      await tester.ensureVisible(find.byKey(const Key('engine-rules-reset')));
       await tester.tap(find.byKey(const Key('engine-rules-reset')));
       await tester.pump();
       expect(rules, EngineRules.standard);
