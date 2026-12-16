@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -335,11 +336,8 @@ void main() {
 
       expect(find.textContaining('skip to morning'), findsNothing);
       expect(find.text('Dawn comes.'), findsOneWidget);
-      // Only the two narrations and the first action have bubbles.
-      expect(
-          find.descendant(
-              of: find.byType(ListView), matching: find.byType(Card)),
-          findsNWidgets(3));
+      // Only the two narrations and the first action are shown.
+      expect(find.byType(StoryPassage), findsNWidgets(3));
     });
 
     testWidgets('Undo puts the action back with its notes', (tester) async {
