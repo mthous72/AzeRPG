@@ -59,6 +59,10 @@ class DeviceTurnEngine {
   static const _campaignInvalidMessage =
       "This campaign's saved data could not be read.";
 
+  /// What a game master story's turn says until its prompt exists (#780).
+  static const gameMasterNotPlayable =
+      'Game master stories cannot be played in this version yet.';
+
   final LocalTurnStore _store;
   final EngineEnv env;
 
@@ -81,6 +85,13 @@ class DeviceTurnEngine {
     if (context == null) {
       throw TurnStreamException('This campaign is not on this device.',
           requestId: trace.requestId, code: campaignNotFound);
+    }
+    // A game master story is stored, copied and exported (#779), but its
+    // turns need their own prompt (#780): until then it is refused plainly
+    // instead of played with the player character's prompt.
+    if (context.campaign.isGameMaster) {
+      throw TurnStreamException(gameMasterNotPlayable,
+          requestId: trace.requestId, code: campaignInvalid);
     }
     return context;
   }
@@ -1071,7 +1082,9 @@ class DeviceTurnEngine {
   /// The one source of these numbers for a turn's check, and for what the
   /// turn's prompt says the character can do (#566).
   Future<CheckStats> _checkStats(
-      TurnContext context, String characterId) async {
+      TurnContext context, String? characterId) async {
+    // A game master story has no player character to check (#779).
+    if (characterId == null) return CheckStats.none;
     final state = await _mechanicalState(context, characterId);
     final sheet = characterSheetOf(context.card(characterId));
     return CheckStats.of(state, sheet: sheet);

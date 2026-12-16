@@ -15,7 +15,10 @@ import '../engine_campaign.dart'
         contentLimitsKey,
         engineRulesKey,
         houseRulesKey,
-        playStyleKey;
+        isGameMasterStory,
+        playStyleKey,
+        storyKindKey,
+        storyKindProblem;
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
 import '../settings/default_engine_rules_store.dart';
@@ -53,8 +56,19 @@ class CampaignBundle {
   /// version 8 the lore of its campaign facts (#474); version 9 its own
   /// copies of its characters (#515); version 10 the full backup (#560):
   /// [backup], its library [characters] and [backupSettings]; version 11
-  /// snapshots kept as changes (#757), as the device keeps them (#564).
-  static const formatVersion = 11;
+  /// snapshots kept as changes (#757), as the device keeps them (#564);
+  /// version 12 game master stories (#779): a campaign with a `story_kind`
+  /// and no player character.
+  static const formatVersion = 12;
+
+  /// The version a bundle with a game master story is written as. An app
+  /// from before #779 refuses it with the message for a newer file, instead
+  /// of reading a campaign with no player character as damaged.
+  static const gameMasterFormatVersion = 12;
+
+  /// The version a bundle whose snapshots keep only their changes (#757) is
+  /// written as, when it has no game master story.
+  static const snapshotChangesFormatVersion = 11;
 
   /// The version a [backup] whose snapshots are all whole is written as.
   /// Such a file holds nothing version 11 added, so an app from before #757
@@ -116,15 +130,19 @@ class CampaignBundle {
   final List<Map<String, dynamic>> characters;
 
   /// The format version this bundle is written as: the oldest that holds
-  /// what it has. [formatVersion] when a snapshot keeps only its changes
-  /// (#757), else [backupFormatVersion] for a [backup], else
-  /// [campaignsFormatVersion].
-  int get version => campaigns.any((campaign) =>
-          campaign.snapshots.any((snapshot) => snapshot['changes'] != null))
-      ? formatVersion
-      : backup
-          ? backupFormatVersion
-          : campaignsFormatVersion;
+  /// what it has. [gameMasterFormatVersion] when a campaign is a game master
+  /// story (#779), else [snapshotChangesFormatVersion] when a snapshot keeps
+  /// only its changes (#757), else [backupFormatVersion] for a [backup],
+  /// else [campaignsFormatVersion].
+  int get version => campaigns
+          .any((campaign) => isGameMasterStory(campaign.campaign))
+      ? gameMasterFormatVersion
+      : campaigns.any((campaign) =>
+              campaign.snapshots.any((snapshot) => snapshot['changes'] != null))
+          ? snapshotChangesFormatVersion
+          : backup
+              ? backupFormatVersion
+              : campaignsFormatVersion;
 
   /// The `content` object the checksum covers. A bundle that is not a
   /// [backup] has the content it had before #560.
@@ -224,7 +242,9 @@ class CampaignBundle {
   /// with no `character_copies` plays the saved characters, and nothing is
   /// added. Version 9 and older are never a backup (#560): their content
   /// has no `backup`, so they are read as campaigns only. Version 10 and
-  /// older keep every snapshot whole (#757): nothing is added.
+  /// older keep every snapshot whole (#757): nothing is added. Version 11
+  /// and older have no game master stories (#779): a campaign with no
+  /// `story_kind` is a player story, and nothing is added.
   ///
   /// However a file keeps its snapshots, [decode] returns each whole, as
   /// every version before 11 wrote them.
@@ -688,12 +708,19 @@ class BundledCampaign {
         problem('has a character with no name.');
       }
     }
+    // A game master story (#779) has no player character, and in this
+    // version plays the Story (no dice) style as an adventure.
+    if (campaign[storyKindKey] != null) {
+      if (storyKindProblem(campaign) case final text?) problem('$text.');
+    }
+    final gameMaster = isGameMasterStory(campaign);
     for (final (key, role) in const [
       ('user_character_id', 'user'),
       ('primary_npc_id', 'npc'),
     ]) {
       // A simple-mode campaign may have no primary NPC (#432).
       if (role == 'npc' && campaign[key] == null) continue;
+      if (role == 'user' && gameMaster) continue;
       final characterId = campaign[key];
       final character = byId[characterId];
       if (characterId is! String || character == null) {

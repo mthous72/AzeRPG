@@ -179,7 +179,7 @@ class CampaignPorter {
 
   /// The local database schema a bundle records. Kept in step with
   /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 12;
+  static const databaseSchema = 13;
 
   /// How many snapshots (restore points) an export carries for each
   /// campaign: its latest ones (#552). Each snapshot keeps a whole engine
@@ -296,7 +296,8 @@ class CampaignPorter {
             characterId,
       ];
       final characterIds = {
-        stored['user_character_id'],
+        // A game master story has no player character (#779).
+        if (stored['user_character_id'] case final player?) player,
         // A simple-mode campaign may have no primary NPC (#432).
         if (stored['primary_npc_id'] case final primary?) primary,
         ...others,
@@ -642,8 +643,9 @@ class CampaignPorter {
         final campaign = {
           ...source.campaign,
           'id': campaignId,
-          'user_character_id':
-              characterIds[source.campaign['user_character_id']],
+          // A game master story has none (#779).
+          if (source.campaign['user_character_id'] case final String player)
+            'user_character_id': characterIds[player],
           if (source.campaign['primary_npc_id'] case final String npcId)
             'primary_npc_id': characterIds[npcId],
           if (source.campaign[additionalNpcIdsKey] case final List others)

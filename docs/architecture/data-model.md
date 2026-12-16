@@ -183,6 +183,15 @@ before v9. Migrating from v8 changes no row: the version only makes older builds
 
 Schemas are versioned so imported cards and saved campaigns can be migrated safely. A field that is removed is listed in its model's `retired_fields`, so payloads saved before the removal still load.
 
+## Story kind
+
+A campaign row may carry `story_kind` (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)):
+`player`, or `game_master`. A row without the key is a player story, which is every campaign made
+before schema 13. A player story has a `user_character_id`; a game master story has none (the key is
+absent), plays the Story (no dice) style (`play_style: narrative`) and is an adventure. The engine's
+`Campaign.user_character_id` is therefore optional on the device, and `story_kind` is a device-only
+field. The schema 13 upgrade changes no rows.
+
 ## Character sheets
 
 A rules-campaign character may have a fifth edition character sheet built from the SRD 5.2.1 (#406,

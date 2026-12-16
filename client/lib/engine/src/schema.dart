@@ -637,6 +637,7 @@ class Schema {
     this.after,
     this.checks = const [],
     this.omittedWhenNull = const {},
+    this.requiredWhen = const {},
   });
 
   final String name;
@@ -661,6 +662,11 @@ class Schema {
   /// device added after the backend's schema was frozen, so a model that
   /// does not use them keeps the backend's shape (#568).
   final Set<String> omittedWhenNull;
+
+  /// Optional fields that are still required while the test returns true
+  /// for the raw input: a missing one is reported as the backend reports a
+  /// required field. A game master story has no player character (#779).
+  final Map<String, bool Function(Map<Object?, Object?> raw)> requiredWhen;
 
   late final Set<String> _names = {for (final field in fields) field.name};
 
@@ -715,8 +721,10 @@ class Schema {
       if (raw.containsKey(field.name)) {
         result[field.name] = field.type
             .check(raw[field.name], [...loc, field.name], issues, env);
-      } else if (field.isRequired) {
+      } else if (field.isRequired ||
+          requiredWhen[field.name]?.call(raw) == true) {
         _add(issues, 'missing', [...loc, field.name], 'Field required');
+        if (!field.isRequired) result[field.name] = null;
       } else {
         result[field.name] = field.orElse!(env);
       }
