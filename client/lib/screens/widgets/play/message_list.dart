@@ -371,7 +371,11 @@ class PlayMessageListState extends State<PlayMessageList> {
     final thinking = controller.thinking;
     final card = streaming || thinking;
     final opening = controller.playingOpening;
-    if (messages.isEmpty && !card) {
+    // The action being played, shown before its reply (#748).
+    final playing = controller.playingAction;
+    final action = playing == null ? '' : withoutDirectives(playing);
+    final acting = action.isEmpty ? 0 : 1;
+    if (messages.isEmpty && !card && acting == 0) {
       // Nothing to keep a place in: the first text is followed.
       _following = true;
       _showJump = false;
@@ -390,23 +394,29 @@ class PlayMessageListState extends State<PlayMessageList> {
         ? messages.lastIndexWhere((message) =>
             !message.isPlayer && !message.isCheck && !message.isWarning)
         : -1;
+    // The story opens with a drop cap: on the first narration, or on the
+    // streaming one while there is none yet (#748).
+    final capAt = messages.indexWhere((message) =>
+        !message.isPlayer && !message.isCheck && !message.isWarning);
     Widget item(int index) {
-      if (welcome == 1 && index == messages.length) {
+      if (acting == 1 && index == messages.length) {
+        return StoryPassage(action, player: true);
+      }
+      if (welcome == 1 && index == messages.length + acting) {
         return const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Center(child: OpeningWelcome()));
       }
-      if (index == messages.length + welcome) {
+      if (index == messages.length + acting + welcome) {
         // Not a live region: chunks are not read out one by one; the
         // finished turn is announced once (#538).
-        return Card(
-            child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: streaming
-              ? Spoken('Narrator', roleplayPlainText(controller.partial),
-                  child: StoryText(controller.partial))
-              : const ThinkingLine(),
-        ));
+        // Laid out as the finished narration will be, so the text does not
+        // move when the turn completes (#748).
+        return streaming
+            ? StoryPassage(controller.partial, dropCap: capAt < 0)
+            : const Padding(
+                padding: EdgeInsets.symmetric(vertical: StoryPassage.gap),
+                child: ThinkingLine());
       }
       final message = messages[index];
       if (message.isCheck) {
@@ -424,17 +434,8 @@ class PlayMessageListState extends State<PlayMessageList> {
       final shown =
           message.isPlayer ? withoutDirectives(message.text) : message.text;
       if (shown.isEmpty) return const SizedBox.shrink();
-      final bubble = Align(
-        alignment:
-            message.isPlayer ? Alignment.centerRight : Alignment.centerLeft,
-        child: Spoken(
-            message.isPlayer ? 'You' : 'Narrator', roleplayPlainText(shown),
-            child: Card(
-                child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: StoryText(shown),
-            ))),
-      );
+      final bubble = StoryPassage(shown,
+          player: message.isPlayer, dropCap: index == capAt);
       if (index != undoAt) return bubble;
       // Outside the narration's Semantics, which hides its children.
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -449,7 +450,7 @@ class PlayMessageListState extends State<PlayMessageList> {
         child: ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.all(16),
-      itemCount: messages.length + welcome + (card ? 1 : 0),
+      itemCount: messages.length + acting + welcome + (card ? 1 : 0),
       itemBuilder: (context, index) => index == revealAt
           ? KeyedSubtree(key: _revealKey, child: item(index))
           : item(index),
@@ -526,24 +527,114 @@ class Spoken extends StatelessWidget {
       child: child);
 }
 
-/// Story text with its roleplay markup shown (#745): text between
-/// asterisks in italics, double asterisks in bold, without the asterisks.
-class StoryText extends StatelessWidget {
-  const StoryText(this.text, {super.key});
+/// One passage of the transcript as book prose (#748): the narration as
+/// plain text on the page, the player's action in italics behind a thin
+/// margin rule. No card or bubble; the line length is capped for reading.
+/// Read by a screen reader as "Narrator: ..." or "You: ...".
+class StoryPassage extends StatelessWidget {
+  const StoryPassage(this.text,
+      {super.key, this.player = false, this.dropCap = false});
 
   final String text;
 
+  /// The player's action rather than the narrator's.
+  final bool player;
+
+  /// Opens with a drop cap: the story's first narration.
+  final bool dropCap;
+
+  /// Space above and below a passage.
+  static const gap = StorybookSpacing.small;
+
+  /// The widest line, for a comfortable reading measure.
+  static const maxWidth = 640.0;
+
   @override
-  Widget build(BuildContext context) => Text.rich(TextSpan(children: [
-        for (final span in roleplaySpans(text))
-          TextSpan(
-              text: span.text,
-              style: span.italic
-                  ? const TextStyle(fontStyle: FontStyle.italic)
-                  : span.bold
-                      ? const TextStyle(fontWeight: FontWeight.bold)
-                      : null),
-      ]));
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyLarge
+        ?.copyWith(height: 1.5, fontStyle: player ? FontStyle.italic : null);
+    Widget body = StoryText(text, style: style, dropCap: dropCap);
+    if (player) {
+      body = Container(
+        margin: const EdgeInsets.only(left: StorybookSpacing.page),
+        padding: const EdgeInsets.only(left: StorybookSpacing.medium),
+        decoration: BoxDecoration(
+            border: Border(
+                left: BorderSide(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.4),
+                    width: 2))),
+        child: body,
+      );
+    }
+    return Spoken(player ? 'You' : 'Narrator', roleplayPlainText(text),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: gap),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: maxWidth),
+                child: body),
+          ),
+        ));
+  }
+}
+
+/// Story text with its roleplay markup shown (#745): text between
+/// asterisks in italics, double asterisks in bold, without the asterisks.
+///
+/// With [dropCap] the first letter, with any punctuation before it, is set
+/// large in the heading face (#748). It stays in the same text, so the
+/// passage still selects, copies and matches as one string.
+class StoryText extends StatelessWidget {
+  const StoryText(this.text, {super.key, this.style, this.dropCap = false});
+
+  final String text;
+  final TextStyle? style;
+  final bool dropCap;
+
+  /// How much larger than the text the drop cap is.
+  static const capScale = 2.6;
+
+  static final _initial =
+      RegExp(r'^[^\p{L}\p{N}\s]{0,3}[\p{L}\p{N}]', unicode: true);
+
+  static TextStyle? _styleOf(RoleplaySpan span) => span.italic
+      ? const TextStyle(fontStyle: FontStyle.italic)
+      : span.bold
+          ? const TextStyle(fontWeight: FontWeight.bold)
+          : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <InlineSpan>[];
+    var capped = !dropCap;
+    for (final span in roleplaySpans(text)) {
+      final spanStyle = _styleOf(span);
+      final initial = capped ? null : _initial.firstMatch(span.text);
+      if (span.text.isNotEmpty) capped = true;
+      if (initial == null) {
+        children.add(TextSpan(text: span.text, style: spanStyle));
+        continue;
+      }
+      final size = (style?.fontSize ??
+              DefaultTextStyle.of(context).style.fontSize ??
+              16) *
+          capScale;
+      children.add(TextSpan(
+          text: initial[0],
+          style: (spanStyle ?? const TextStyle()).copyWith(
+              fontFamily: StorybookFonts.heading,
+              fontSize: size,
+              height: 1.0,
+              color: Theme.of(context).colorScheme.primary)));
+      final rest = span.text.substring(initial.end);
+      if (rest.isNotEmpty) {
+        children.add(TextSpan(text: rest, style: spanStyle));
+      }
+    }
+    return Text.rich(TextSpan(children: children), style: style);
+  }
 }
 
 /// Shown in the streaming card while the model works before its first

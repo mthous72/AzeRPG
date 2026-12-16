@@ -104,8 +104,9 @@ void main() {
       final document = jsonDecode(
           utf8.decode((await CampaignPorter(phone).backupFile()).bytes)) as Map;
 
-      expect(document['format_version'], CampaignBundle.formatVersion);
-      expect(CampaignBundle.formatVersion, 10);
+      // Its snapshots are whole, so an app from before #757 imports it.
+      expect(document['format_version'], CampaignBundle.backupFormatVersion);
+      expect(CampaignBundle.backupFormatVersion, 10);
       expect(document['content']['backup'], isTrue);
       expect(
           [for (final c in document['content']['characters'] as List) c['id']],

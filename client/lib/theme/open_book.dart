@@ -199,7 +199,9 @@ class OpenBook extends StatefulWidget {
     this.actions = const [],
     this.footer,
     super.key,
-  }) : canvas = null;
+  })  : canvas = null,
+        actionsBuilder = null,
+        leftCanvas = null;
 
   /// A page that holds [canvas], a widget that fills it and handles its own
   /// gestures or scrolling, outside any scroll view: a map, or a list with
@@ -210,11 +212,15 @@ class OpenBook extends StatefulWidget {
   /// and [left] sit above [canvas]; [left] scrolls on its own when it is
   /// taller than [maxLeftShare] of the page. With a [footer], [canvas]
   /// takes the page's height less the footer, which is pinned under it.
+  /// See [actionsBuilder] and [leftCanvas] for a screen with many actions
+  /// or a second fill-page widget (the play screen, #747).
   const OpenBook.canvas({
     required this.title,
     required Widget this.canvas,
     this.left = const [],
     this.actions = const [],
+    this.actionsBuilder,
+    this.leftCanvas,
     this.footer,
     super.key,
   }) : right = const [];
@@ -260,6 +266,19 @@ class OpenBook extends StatefulWidget {
   /// A widget that fills a page and is never put in a scroll view, or
   /// null. See [OpenBook.canvas].
   final Widget? canvas;
+
+  /// Builds the actions, in place of [actions], for icons [width] wide in
+  /// all, so a screen with many actions can put the ones that do not fit
+  /// under a menu (#747). In a spread its strip spans both pages' chrome,
+  /// after the ribbon; the actions stay right-aligned.
+  final List<Widget> Function(BuildContext context, double width)?
+      actionsBuilder;
+
+  /// In a spread, a widget that fills the first page under the heading and
+  /// [left], as [canvas] does on one page: [left] scrolls on its own past
+  /// [maxLeftShare] of the page. Null: the first page scrolls as usual. On
+  /// one page it is not shown. See [OpenBook.canvas].
+  final Widget? leftCanvas;
 
   /// On one page, the most of the page the heading and [left] take above
   /// [canvas] before they scroll.
@@ -340,7 +359,9 @@ class _OpenBookState extends State<OpenBook> {
     final route = ModalRoute.of(context);
     final canGoBack = route?.impliesAppBarDismissal ?? false;
     final closes = route is PageRoute && route.fullscreenDialog;
-    final hasChrome = canGoBack || widget.actions.isNotEmpty;
+    final actionsBuilder = widget.actionsBuilder;
+    final hasActions = actionsBuilder != null || widget.actions.isNotEmpty;
+    final hasChrome = canGoBack || hasActions;
 
     return Scaffold(
       backgroundColor: _deskFallback,
@@ -367,6 +388,16 @@ class _OpenBookState extends State<OpenBook> {
         final first = geometry.pages.first, last = geometry.pages.last;
         final ribbonWidth = canGoBack ? BookGeometry.chromeHeight : 0.0;
         final actionsStrip = _strip(last);
+        final actionsRect = actionsBuilder != null && spread
+            ? Rect.fromLTRB(math.min(last.right, first.left + ribbonWidth),
+                actionsStrip.top, last.right, actionsStrip.bottom)
+            : Rect.fromLTRB(
+                math.min(actionsStrip.right,
+                    actionsStrip.left + (spread ? 0 : ribbonWidth)),
+                actionsStrip.top,
+                actionsStrip.right,
+                actionsStrip.bottom);
+        final leftCanvas = spread ? widget.leftCanvas : null;
 
         return _OpenBookScope(
           layout: geometry.layout,
@@ -402,12 +433,20 @@ class _OpenBookState extends State<OpenBook> {
                                     above: spread ? const [] : contents[index],
                                     canvas: canvas,
                                   )
-                                : _Page(
-                                    key: Key('open-book-page-$index'),
-                                    controller: _controllers[index],
-                                    hasChrome: hasChrome,
-                                    children: contents[index],
-                                  ),
+                                : leftCanvas != null && index == 0
+                                    ? _CanvasPage(
+                                        key: Key('open-book-page-$index'),
+                                        controller: _controllers[index],
+                                        hasChrome: hasChrome,
+                                        above: contents[index],
+                                        canvas: leftCanvas,
+                                      )
+                                    : _Page(
+                                        key: Key('open-book-page-$index'),
+                                        controller: _controllers[index],
+                                        hasChrome: hasChrome,
+                                        children: contents[index],
+                                      ),
                       ),
                       if (index == geometry.pages.length - 1 &&
                           widget.footer != null)
@@ -419,19 +458,20 @@ class _OpenBookState extends State<OpenBook> {
                     ]),
                   ),
                 ),
-              if (widget.actions.isNotEmpty)
+              if (hasActions)
                 Positioned.fromRect(
-                  rect: Rect.fromLTRB(
-                      math.min(actionsStrip.right,
-                          actionsStrip.left + (spread ? 0 : ribbonWidth)),
-                      actionsStrip.top,
-                      actionsStrip.right,
-                      actionsStrip.bottom),
+                  rect: actionsRect,
                   child: Semantics(
                     container: true,
                     // After the first page's heading, before the next page.
                     sortKey: const OrdinalSortKey(1.5),
-                    child: _Actions(actions: widget.actions),
+                    child: _Actions(
+                        actions: actionsBuilder == null
+                            ? widget.actions
+                            : actionsBuilder(
+                                context,
+                                math.max(0.0,
+                                    actionsRect.width - 2 * _Actions.padding))),
                   ),
                 ),
               // Painted last, over the frame, but read first.
@@ -699,11 +739,14 @@ class _CanvasPage extends StatelessWidget {
 class _Actions extends StatelessWidget {
   const _Actions({required this.actions});
 
+  /// The space at each end of the strip.
+  static const double padding = StorybookSpacing.small;
+
   final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: StorybookSpacing.small),
+        padding: const EdgeInsets.symmetric(horizontal: padding),
         child: Align(
           alignment: Alignment.centerRight,
           child: SingleChildScrollView(

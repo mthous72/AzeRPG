@@ -201,13 +201,20 @@ class CampaignPorter {
   /// [exportedSnapshots]: a safety copy (#562) uses it when the file is
   /// still small enough.
   ///
+  /// With [compactSnapshots], all but each campaign's latest snapshot keep
+  /// only their changes, as the device keeps them (#564, #757), so the
+  /// file grows with the turns, not with their square. Such a file is
+  /// format 11, which an app from before #757 refuses: a safety copy, read
+  /// only on this device, uses it; an export, which may go to an older
+  /// app, does not.
+  ///
   /// Throws a [BundleException] when one is not on this device, or when the
   /// file would be larger than the import accepts (#552): a file the import
   /// would refuse is never returned, so it is never saved.
   Future<CampaignExport> exportFile(List<String> campaignIds,
-      {bool allSnapshots = false}) async {
-    final (bundle, leftOut) =
-        await _bundle(campaignIds, allSnapshots: allSnapshots);
+      {bool allSnapshots = false, bool compactSnapshots = false}) async {
+    final (bundle, leftOut) = await _bundle(campaignIds,
+        allSnapshots: allSnapshots, compactSnapshots: compactSnapshots);
     final bytes = bundle.encode(databaseSchema: databaseSchema);
     if (bytes.length > _maxBytes) {
       final one = campaignIds.length == 1;
@@ -266,9 +273,12 @@ class CampaignPorter {
 
   /// The bundle of [campaignIds], and how many snapshots it left out. With
   /// [backup], the full backup of [backupFile]; with [allSnapshots], none
-  /// is left out.
+  /// is left out; with [compactSnapshots], they keep their changes
+  /// ([exportFile]).
   Future<(CampaignBundle, int)> _bundle(List<String> campaignIds,
-      {bool backup = false, bool allSnapshots = false}) async {
+      {bool backup = false,
+      bool allSnapshots = false,
+      bool compactSnapshots = false}) async {
     var leftOut = 0;
     final campaigns = _byId(await _database.list('campaigns'));
     final characters = _byId(await _database.list('characters'));
@@ -304,7 +314,10 @@ class CampaignPorter {
           additionalNpcIdsKey: others,
         if (copies.isNotEmpty) characterCopiesKey: copies
       }..removeWhere((key, _) => key == characterCopiesKey && copies.isEmpty);
-      final (snapshots, older) = await _latestSnapshots(id, all: allSnapshots);
+      final (whole, older) = await _latestSnapshots(id, all: allSnapshots);
+      // The latest stays whole; each older one keeps its changes from the
+      // one after it, where they give its state back exactly (#757).
+      final snapshots = compactSnapshots ? compactedSnapshots(whole) : whole;
       leftOut += older;
       final recaps = await _database.listCampaignItems('recaps', id);
       bundled.add(BundledCampaign(

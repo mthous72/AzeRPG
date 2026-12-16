@@ -119,6 +119,8 @@ class SafetyCopy {
 /// engine state, house rules, engine rules, relationship start, content
 /// limits) by construction. It is kept in this device's database, as a
 /// setting no export, backup or sync reads: it never leaves the device.
+/// So its snapshots keep only their changes, as the device keeps them
+/// (bundle format 11, #757), and a copy grows with the campaign's turns.
 /// With it goes the campaign's state from before its first turn (#546),
 /// which an export leaves out.
 ///
@@ -177,12 +179,14 @@ class SafetyCopies {
     final CampaignBundle bundle;
     try {
       // Every restore point when they fit; otherwise the latest, as an
-      // export has them.
+      // export has them. Kept as changes (#757): a copy is only read on
+      // this device, so it need not be a file an older app can import.
       CampaignExport file;
       try {
-        file = await _porter.exportFile(campaignIds, allSnapshots: true);
+        file = await _porter.exportFile(campaignIds,
+            allSnapshots: true, compactSnapshots: true);
       } on BundleException {
-        file = await _porter.exportFile(campaignIds);
+        file = await _porter.exportFile(campaignIds, compactSnapshots: true);
       }
       export = file;
       // A copy that could not be brought back is never kept.

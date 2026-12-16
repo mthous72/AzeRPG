@@ -22,6 +22,7 @@ import '../settings/default_engine_rules_store.dart';
 import '../settings/default_house_rules_store.dart';
 import '../settings/story_text_size_store.dart';
 import '../settings/theme_choice_store.dart';
+import '../snapshot_chain.dart' show SnapshotChainException, wholeSnapshots;
 
 /// A portable campaign bundle: one or more campaigns with everything needed
 /// to play them on another device. The format is documented in
@@ -50,12 +51,18 @@ class CampaignBundle {
   /// summary (#475); version 7 the pin state of its campaign facts (#487);
   /// version 8 the lore of its campaign facts (#474); version 9 its own
   /// copies of its characters (#515); version 10 the full backup (#560):
-  /// [backup], its library [characters] and [backupSettings].
-  static const formatVersion = 10;
+  /// [backup], its library [characters] and [backupSettings]; version 11
+  /// snapshots kept as changes (#757), as the device keeps them (#564).
+  static const formatVersion = 11;
 
-  /// The version a bundle that is not a [backup] is written as. Such a file
-  /// holds nothing version 10 added, so an app from before #560 still
-  /// imports it.
+  /// The version a [backup] whose snapshots are all whole is written as.
+  /// Such a file holds nothing version 11 added, so an app from before #757
+  /// still imports it.
+  static const backupFormatVersion = 10;
+
+  /// The version a bundle that is not a [backup], with whole snapshots, is
+  /// written as. Such a file holds nothing version 10 or 11 added, so an
+  /// app from before #560 still imports it.
   static const campaignsFormatVersion = 9;
 
   /// The suggested file-name ending.
@@ -104,9 +111,16 @@ class CampaignBundle {
   /// sorted by ID. Empty in any other bundle.
   final List<Map<String, dynamic>> characters;
 
-  /// The format version this bundle is written as: [formatVersion] for a
-  /// [backup], else [campaignsFormatVersion].
-  int get version => backup ? formatVersion : campaignsFormatVersion;
+  /// The format version this bundle is written as: the oldest that holds
+  /// what it has. [formatVersion] when a snapshot keeps only its changes
+  /// (#757), else [backupFormatVersion] for a [backup], else
+  /// [campaignsFormatVersion].
+  int get version => campaigns.any((campaign) =>
+          campaign.snapshots.any((snapshot) => snapshot['changes'] != null))
+      ? formatVersion
+      : backup
+          ? backupFormatVersion
+          : campaignsFormatVersion;
 
   /// The `content` object the checksum covers. A bundle that is not a
   /// [backup] has the content it had before #560.
@@ -205,7 +219,11 @@ class CampaignBundle {
   /// nothing is added. Version 8 has no character copies (#515): a campaign
   /// with no `character_copies` plays the saved characters, and nothing is
   /// added. Version 9 and older are never a backup (#560): their content
-  /// has no `backup`, so they are read as campaigns only.
+  /// has no `backup`, so they are read as campaigns only. Version 10 and
+  /// older keep every snapshot whole (#757): nothing is added.
+  ///
+  /// However a file keeps its snapshots, [decode] returns each whole, as
+  /// every version before 11 wrote them.
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
@@ -540,10 +558,7 @@ class BundledEngineState {
       List<Map<String, dynamic>> turns, void Function(String) problem) {
     final state = snapshot['state'];
     if (state == null) return;
-    final sequence = snapshot['sequence'];
-    final label = sequence == 0
-        ? 'its snapshot from before the first turn'
-        : 'its snapshot of turn $sequence';
+    final label = _snapshotLabel(snapshot['sequence']);
     if (state is! Map<String, dynamic>) {
       problem('$label cannot be read.');
       return;
@@ -570,6 +585,11 @@ class BundledEngineState {
             '$label is damaged: ${text.startsWith('its ') ? text : 'it $text'}'),
         placesFit: false);
   }
+
+  /// How a problem names the snapshot at [sequence].
+  static String _snapshotLabel(Object? sequence) => sequence == 0
+      ? 'its snapshot from before the first turn'
+      : 'its snapshot of turn $sequence';
 
   /// Whether [row] is a campaign fact the engine reads, stored under its
   /// own ID. Its pin state (#487) and its lore (#474) must be readable too.
@@ -776,8 +796,12 @@ class BundledCampaign {
     // the state from before the first turn (#546). A restore takes one
     // snapshot per sequence and writes its state into play, so sequences
     // are unique and each state is checked as the engine state is (#556).
-    final snapshots = _maps(raw['snapshots'], 'snapshots', problem);
+    // From format 11 a snapshot may keep only its changes from the one
+    // after it (#757): each state is rebuilt, then checked, and the
+    // snapshots are read whole.
+    var snapshots = _maps(raw['snapshots'], 'snapshots', problem);
     final sequences = <int>{};
+    final snapshotsFrom = problems.length;
     for (final snapshot in snapshots) {
       final sequence = snapshot['sequence'];
       if (snapshot['id'] is! String || snapshot['campaign_id'] != id) {
@@ -789,7 +813,29 @@ class BundledCampaign {
       } else if (snapshot['created_at'] is! String ||
           DateTime.tryParse(snapshot['created_at'] as String) == null) {
         problem('has a snapshot with no time.');
-      } else {
+      } else if ((snapshot['state'] != null &&
+              snapshot['state'] is! Map<String, dynamic>) ||
+          (snapshot['changes'] != null &&
+              (snapshot['changes'] is! Map<String, dynamic> ||
+                  snapshot['changes_from'] is! String ||
+                  snapshot['state'] != null))) {
+        problem(
+            '${BundledEngineState._snapshotLabel(sequence)} cannot be read.');
+      }
+    }
+    if (problems.length == snapshotsFrom) {
+      try {
+        snapshots = wholeSnapshots(snapshots);
+      } on SnapshotChainException {
+        problem('its snapshots cannot be rebuilt from their changes.');
+      } on TypeError {
+        problem('its snapshots cannot be rebuilt from their changes.');
+      } on FormatException {
+        problem('its snapshots cannot be rebuilt from their changes.');
+      }
+    }
+    if (problems.length == snapshotsFrom) {
+      for (final snapshot in snapshots) {
         BundledEngineState._checkSnapshotState(snapshot, id, turns, problem);
       }
     }

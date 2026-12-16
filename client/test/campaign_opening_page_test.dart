@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
@@ -133,10 +134,10 @@ void main() {
 
     expect(find.text(_opening), findsOneWidget);
     expect(find.byKey(_welcome), findsNothing);
-    // No player bubble: the opening is narration only.
+    // No player action: the opening is narration only.
+    expect(find.byType(StoryPassage), findsOneWidget);
     expect(
-        find.descendant(of: find.byType(ListView), matching: find.byType(Card)),
-        findsOneWidget);
+        tester.widget<StoryPassage>(find.byType(StoryPassage)).player, isFalse);
     expect(provider.turns.single.playerInput, '');
     expect(sendEnabled(tester), isTrue);
   });
