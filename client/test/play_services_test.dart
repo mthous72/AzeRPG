@@ -133,6 +133,9 @@ void main() {
     Future<ConversationPage> fromNewCampaign(WidgetTester tester) async {
       await tester.tap(find.text('New campaign'));
       await settle(tester);
+      // New campaign first asks how to play (#781).
+      await tester.tap(find.byKey(const Key('new-campaign-play')));
+      await settle(tester);
       tester
           .widget<CampaignCreationPage>(find.byType(CampaignCreationPage))
           .onCreated(const CampaignSummary(id: campaignId, title: 'Ash Coast'));

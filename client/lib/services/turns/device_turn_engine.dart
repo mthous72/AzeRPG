@@ -206,8 +206,11 @@ class DeviceTurnEngine {
           requestId: trace.requestId, code: TurnContextError.characterMissing);
     }
     // A premise the game master wrote opens the story; a card greeting only
-    // when there is none.
-    final greeting = npc == null || campaign.premise.trim().isNotEmpty
+    // when there is none and one was chosen (#781); with neither, the model
+    // opens it.
+    final greeting = npc == null ||
+            campaign.premise.trim().isNotEmpty ||
+            campaignOpeningGreeting(row) == null
         ? null
         : chooseCardGreeting(cardGreetings(context.card(npc.id)),
             chosen: campaignOpeningGreeting(row));

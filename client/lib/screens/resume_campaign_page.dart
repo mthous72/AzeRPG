@@ -544,6 +544,7 @@ String? campaignDetails(CampaignSummary campaign, DateTime now,
     {bool playStyle = false}) {
   final turns = campaign.turnCount;
   final parts = [
+    if (campaign.isGameMaster) 'Directed story',
     if (campaign.lastPlayed case final played?)
       'Last played ${lastPlayedText(played, now)}',
     if (turns != null) '$turns ${turns == 1 ? 'turn' : 'turns'}',

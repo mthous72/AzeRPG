@@ -1,0 +1,437 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart' show PlatformFile;
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/engine.dart' show maxCampaignNpcs;
+import '../services/campaigns/campaign_store.dart';
+import '../services/characters/card_greetings.dart';
+import '../services/characters/character_card.dart';
+import '../services/characters/character_import_service.dart';
+import '../services/characters/character_library_service.dart';
+import '../services/characters/lorebook_suggester.dart';
+import '../services/json_coerce.dart';
+import '../services/user_messages.dart';
+import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
+import 'character_setup_page.dart';
+import 'widgets/messages.dart';
+import 'widgets/picker_dialog.dart';
+
+/// The fewest NPCs a story the player directs can start with (#781).
+const minGameMasterNpcs = 2;
+
+/// How a directed story opens (#781).
+enum GameMasterOpening {
+  /// The model writes the first scene.
+  model,
+
+  /// The model writes the first scene from a premise the player wrote.
+  premise,
+
+  /// A greeting of the first NPC's card, rewritten as the first scene.
+  greeting,
+}
+
+/// The first choice of New campaign (#781): play a character, or direct a
+/// story between NPCs as the game master. Shown in simple mode too.
+class NewCampaignKindPage extends StatelessWidget {
+  const NewCampaignKindPage(
+      {required this.play, required this.direct, super.key});
+
+  /// Opens the page that makes a campaign with a player character.
+  final WidgetBuilder play;
+
+  /// Opens the page that makes a story the player directs.
+  final WidgetBuilder direct;
+
+  void _choose(BuildContext context, WidgetBuilder page) =>
+      unawaited(Navigator.of(context)
+          .pushReplacement(MaterialPageRoute<void>(builder: page)));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget choice(Key key, String title, String text, WidgetBuilder page) =>
+        Card(
+          child: ListTile(
+            key: key,
+            title: Text(title, style: theme.textTheme.titleMedium),
+            subtitle: Text(text),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _choose(context, page),
+          ),
+        );
+    return OpenBook.pages(
+      title: 'New campaign',
+      left: [
+        Text('How do you want to play?', style: theme.textTheme.titleMedium),
+        const SizedBox(height: StorybookSpacing.medium),
+        choice(
+            const Key('new-campaign-play'),
+            'Play a character',
+            'You play one character in the story. The narrator plays everyone '
+                'else.',
+            play),
+      ],
+      right: [
+        choice(
+            const Key('new-campaign-direct'),
+            'Direct a story',
+            'You are the game master. Choose the characters and direct what '
+                'happens. You do not play a character.',
+            direct),
+      ],
+    );
+  }
+}
+
+/// Makes a game master story (#781): the player picks at least two NPC
+/// cards, says how the story opens, and starts. There is no character of the
+/// player's own, and no choice of rules or type: it is played as a story
+/// with no dice, as an adventure.
+class GameMasterCreationPage extends StatefulWidget {
+  const GameMasterCreationPage(
+      {required this.campaignStore,
+      required this.onCreated,
+      this.library,
+      this.lorebookSuggester,
+      this.pickFile,
+      super.key});
+
+  /// Must be a [GameMasterStoryStore] to create the story.
+  final CampaignStore campaignStore;
+  final ValueChanged<CampaignSummary> onCreated;
+
+  /// The characters saved on this device: each NPC button offers the ones
+  /// not already chosen, then a new card.
+  final CharacterLibraryService? library;
+
+  /// Passed to each card import.
+  final LorebookSuggester? lorebookSuggester;
+
+  /// Picks a card file for an import; the platform's picker by default.
+  final Future<PlatformFile?> Function()? pickFile;
+
+  @override
+  State<GameMasterCreationPage> createState() => _GameMasterCreationPageState();
+}
+
+class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
+  final _npcs = <SavedCharacter>[];
+  final _title = TextEditingController();
+  final _premise = TextEditingController();
+  GameMasterOpening _opening = GameMasterOpening.model;
+  int? _greeting;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _premise.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _premise.dispose();
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  /// The greetings of the first NPC's card that are not blank, by index.
+  List<int> get _greetings {
+    final primary = _npcs.firstOrNull;
+    if (primary == null) return const [];
+    final all = cardGreetings(primary.json);
+    return [
+      for (var i = 0; i < all.length; i++)
+        if (all[i].trim().isNotEmpty) i,
+    ];
+  }
+
+  /// [index] of the first NPC's card, with `{{user}}` filled by another
+  /// chosen NPC's name.
+  String _greetingText(int index) {
+    final cards = cardGreetings(_npcs.first.json);
+    return fillGreetingMacros(cards[index],
+        fromUser: false,
+        userName: _npcs.length > 1 ? _npcs[1].name : 'someone',
+        npcName: _npcs.first.name);
+  }
+
+  /// Why the story cannot start yet, or null.
+  String? get _problem {
+    if (_npcs.length < minGameMasterNpcs) {
+      final more = minGameMasterNpcs - _npcs.length;
+      return 'Choose at least $minGameMasterNpcs NPCs: add $more more.';
+    }
+    if (_opening == GameMasterOpening.premise && _premise.text.trim().isEmpty) {
+      return 'Write how the story opens, or choose another opening.';
+    }
+    return null;
+  }
+
+  String get _defaultTitle {
+    final names = [for (final npc in _npcs) npc.name];
+    return names.length <= 3
+        ? names.join(' and ')
+        : '${names.take(2).join(', ')} and ${names.length - 2} more';
+  }
+
+  /// The saved NPCs not already chosen, or null when there is no library or
+  /// none to offer (the import opens at once).
+  Future<Object?> _choose() async {
+    final library = widget.library;
+    if (library == null) return true;
+    final List<LibraryCharacter> saved;
+    try {
+      saved = await library.list();
+    } catch (_) {
+      return mounted ? true : null;
+    }
+    if (!mounted) return null;
+    final chosen = {for (final npc in _npcs) npc.id};
+    final candidates = [
+      for (final entry in saved)
+        if (entry.character.json['role'] == CharacterRole.npc.wire &&
+            !isUnnamedCharacter(jsonText(entry.character.json['name'])) &&
+            !chosen.contains(entry.id))
+          entry.character,
+    ];
+    if (candidates.isEmpty) return true;
+    return showDialog<Object>(
+      context: context,
+      builder: (context) => SearchablePickerDialog<SavedCharacter>(
+        title: 'Choose an NPC',
+        searchKey: const Key('saved-character-search'),
+        searchLabel: 'Search saved NPCs',
+        noMatchesText: 'No saved NPCs match the search.',
+        note: const Text('Saved NPCs not already in this story.'),
+        search: (query) {
+          final needle = query.trim().toLowerCase();
+          return [
+            for (final candidate in candidates)
+              if (needle.isEmpty ||
+                  candidate.name.toLowerCase().contains(needle))
+                candidate,
+          ];
+        },
+        leadingRow: (context) => ListTile(
+          key: const Key('saved-character-new'),
+          title: const Text('Import a new card'),
+          onTap: () => Navigator.of(context).pop(true),
+        ),
+        tileBuilder: (context, candidate) => ListTile(
+          key: Key('saved-character-${candidate.id}'),
+          title: Text(candidate.name),
+          onTap: () => Navigator.of(context).pop(candidate),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addNpc() async {
+    final choice = await _choose();
+    if (choice == null || !mounted) return;
+    final npc = choice is SavedCharacter
+        ? choice
+        : await Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
+            builder: (_) => CharacterSetupPage(
+                campaignStore: widget.campaignStore,
+                role: CharacterRole.npc,
+                narrative: true,
+                advancedFeatures: false,
+                lorebookSuggester: widget.lorebookSuggester,
+                pickFile: widget.pickFile)));
+    if (npc == null || !mounted) return;
+    setState(() {
+      final clash = _npcs.any((other) =>
+          other.id == npc.id ||
+          other.name.trim().toLowerCase() == npc.name.trim().toLowerCase());
+      if (clash) {
+        _error = CharacterImportService.nameTaken(npc.name.trim());
+      } else if (_npcs.length < maxCampaignNpcs) {
+        _error = null;
+        _npcs.add(npc);
+        _greeting = null;
+      }
+    });
+  }
+
+  void _remove(int index) => setState(() {
+        _npcs.removeAt(index);
+        _error = null;
+        _greeting = null;
+        if (_greetings.isEmpty && _opening == GameMasterOpening.greeting) {
+          _opening = GameMasterOpening.model;
+        }
+      });
+
+  Future<void> _start() async {
+    final store = widget.campaignStore;
+    if (store is! GameMasterStoryStore || _problem != null) return;
+    final byCard = _opening == GameMasterOpening.greeting;
+    final greetings = _greetings;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final typed = _title.text.trim();
+      final campaign =
+          await (store as GameMasterStoryStore).createGameMasterStory(
+        title: typed.isEmpty ? _defaultTitle : typed,
+        premise: _opening == GameMasterOpening.premise ? _premise.text : '',
+        primaryNpcId: _npcs.first.id,
+        additionalNpcIds: [for (final npc in _npcs.skip(1)) npc.id],
+        openingGreeting: byCard && greetings.isNotEmpty
+            ? (greetings.contains(_greeting) ? _greeting : greetings.first)
+            : null,
+        characterCopies: const {},
+      );
+      if (mounted) widget.onCreated(campaign);
+    } catch (error) {
+      if (mounted) {
+        setState(() =>
+            _error = describeFailure('Could not create the story', error));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final full = _npcs.length >= maxCampaignNpcs;
+    final problem = _problem;
+    final greetings = _greetings;
+    final chosen =
+        greetings.contains(_greeting) ? _greeting : greetings.firstOrNull;
+    return OpenBook.pages(
+      title: 'Direct a story',
+      left: [
+        Text(
+            'Choose the characters. You are the game master: you direct the '
+            'story and do not play one of them. The first NPC leads.',
+            style: theme.textTheme.bodyMedium),
+        const SizedBox(height: StorybookSpacing.medium),
+        Text('NPCs', style: theme.textTheme.titleMedium),
+        for (final (index, npc) in _npcs.indexed)
+          ListTile(
+            key: Key('gm-npc-$index'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(npc.name),
+            subtitle: Text(index == 0 ? 'Leads the story' : 'Joins the cast'),
+            trailing: TextButton(
+                key: Key('gm-npc-remove-$index'),
+                onPressed: _saving ? null : () => _remove(index),
+                child: Text('Remove ${npc.name}')),
+          ),
+        const SizedBox(height: StorybookSpacing.small),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton(
+              key: const Key('gm-add-npc'),
+              onPressed: _saving || full ? null : _addNpc,
+              child: Text(_npcs.isEmpty ? 'Add an NPC' : 'Add another NPC')),
+        ),
+        if (full)
+          const Text('A story can start with up to $maxCampaignNpcs NPCs.',
+              key: Key('gm-npcs-full')),
+        const SizedBox(height: StorybookSpacing.medium),
+        TextField(
+          key: const Key('gm-title'),
+          controller: _title,
+          enabled: !_saving,
+          decoration: InputDecoration(
+              labelText: 'Title (optional)',
+              hintText: _npcs.length >= 2 ? _defaultTitle : null),
+        ),
+      ],
+      right: [
+        Text('How the story opens', style: theme.textTheme.titleMedium),
+        RadioGroup<GameMasterOpening>(
+          groupValue: _opening,
+          onChanged: (value) {
+            if (!_saving && value != null) setState(() => _opening = value);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const RadioListTile<GameMasterOpening>(
+                key: Key('gm-opening-model'),
+                contentPadding: EdgeInsets.zero,
+                value: GameMasterOpening.model,
+                title: Text('Let the model open'),
+                subtitle:
+                    Text('It writes the first scene from the characters.'),
+              ),
+              const RadioListTile<GameMasterOpening>(
+                key: Key('gm-opening-premise'),
+                contentPadding: EdgeInsets.zero,
+                value: GameMasterOpening.premise,
+                title: Text('Write the opening'),
+                subtitle: Text('Say what the story begins with.'),
+              ),
+              if (greetings.isNotEmpty)
+                const RadioListTile<GameMasterOpening>(
+                  key: Key('gm-opening-greeting'),
+                  contentPadding: EdgeInsets.zero,
+                  value: GameMasterOpening.greeting,
+                  title: Text('Use a card greeting'),
+                  subtitle: Text("One of the first NPC's greetings."),
+                ),
+            ],
+          ),
+        ),
+        if (_opening == GameMasterOpening.premise)
+          Padding(
+            padding: const EdgeInsets.only(top: StorybookSpacing.small),
+            child: TextField(
+              key: const Key('gm-premise'),
+              controller: _premise,
+              enabled: !_saving,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                  labelText: 'Opening', alignLabelWithHint: true),
+            ),
+          ),
+        if (_opening == GameMasterOpening.greeting && _npcs.isNotEmpty)
+          RadioGroup<int>(
+            groupValue: chosen,
+            onChanged: (value) {
+              if (!_saving && value != null) setState(() => _greeting = value);
+            },
+            child: Column(
+              children: [
+                for (final index in greetings)
+                  RadioListTile<int>(
+                    key: Key('gm-greeting-$index'),
+                    contentPadding: EdgeInsets.zero,
+                    value: index,
+                    title: Text(index == 0 ? 'Greeting' : 'Alternate $index'),
+                    subtitle: Text(_greetingText(index),
+                        maxLines: 4, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: StorybookSpacing.medium),
+        Text('Played as a story with no dice.',
+            style: theme.textTheme.bodySmall),
+        const SizedBox(height: StorybookSpacing.small),
+        if (problem != null) Text(problem, key: const Key('gm-problem')),
+        if (_error case final error?) ErrorText(error),
+        FilledButton(
+            key: const Key('gm-start'),
+            onPressed: _saving || problem != null ? null : _start,
+            child: Text(_saving ? 'Starting…' : 'Start the story')),
+      ],
+    );
+  }
+}

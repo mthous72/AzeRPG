@@ -97,3 +97,13 @@ A game master story's turns use their own protected instructions, chosen by `sto
 
 Not yet done: the outline prompt keeps `player_summary` and its "player" wording for a game master
 story (the outline comes with its creation screen, [#781](https://github.com/mthous72/AzeRPG/issues/781)).
+
+## Creation (#781)
+
+New campaign first asks **Play a character** or **Direct a story**, in simple mode too. Direct a story
+has no character step: the player picks at least two and at most `maxCampaignNpcs` NPC cards (the first
+leads), from the library or by import, and says how the story opens: a premise they write, a greeting of
+the first NPC's card (with `{{user}}` filled by the second NPC's name), or nothing, so the model opens
+it. It is saved through `GameMasterStoryStore.createGameMasterStory` as a Story (no dice) adventure.
+A card greeting opens a story only when one was chosen, so "let the model open" never reads a card. The
+Continue list marks the story "Directed story".
