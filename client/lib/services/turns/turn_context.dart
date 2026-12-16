@@ -73,6 +73,17 @@ class TurnContext {
   ContentLimits? get contentLimits =>
       campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed);
 
+  /// The NPC a game master relationship story follows with its primary NPC
+  /// (#783), or null for any other campaign or when it is not in [cast].
+  Character? get partner {
+    final id = campaignRelationshipPartner(row);
+    if (id == null) return null;
+    for (final other in cast) {
+      if (other.character.id == id) return other.character;
+    }
+    return null;
+  }
+
   /// Where a relationship campaign's relationship starts (#648).
   String get relationshipStart => campaignRelationshipStart(row);
 

@@ -220,6 +220,78 @@ void main() {
           'Cora');
     });
 
+    testWidgets('follows a relationship between the first two by default',
+        (tester) async {
+      await open(tester);
+      await addNpc(tester, _card('Brann'));
+      expect(find.byKey(const Key('gm-relationship')), findsNothing);
+      await addNpc(tester, _card('Cora'));
+      await addNpc(tester, _card('Dax'));
+      await tapKey(tester, const Key('gm-relationship'));
+
+      expect(find.byKey(const Key('gm-pair-first')), findsOneWidget);
+      expect(find.byKey(const Key('gm-pair-second')), findsOneWidget);
+      final row = await start(tester);
+
+      expect(row['story_kind'], 'game_master');
+      expect(row['campaign_type'], 'relationship');
+      final names = <String, String>{
+        for (final id in [
+          row['primary_npc_id'],
+          ...row['additional_npc_ids'] as List
+        ])
+          id as String:
+              (await database.get('characters', id))!['name'] as String,
+      };
+      expect(names[row['primary_npc_id']], 'Brann');
+      expect(names[row['relationship_partner_id']], 'Cora');
+      expect(row['additional_npc_ids'], hasLength(2));
+    });
+
+    testWidgets('follows the pair that was chosen, led by the first',
+        (tester) async {
+      await open(tester);
+      await addNpc(tester, _card('Brann'));
+      await addNpc(tester, _card('Cora'));
+      await addNpc(tester, _card('Dax'));
+      await tapKey(tester, const Key('gm-relationship'));
+
+      await tapKey(tester, const Key('gm-pair-first'));
+      await tester.tap(find.text('Dax').last);
+      await tester.pumpAndSettle();
+      await tapKey(tester, const Key('gm-pair-second'));
+      await tester.tap(find.text('Cora').last);
+      await tester.pumpAndSettle();
+      expect(find.text('In the relationship'), findsNWidgets(2));
+      final row = await start(tester);
+
+      Future<String> nameOf(Object? id) async =>
+          (await database.get('characters', id as String))!['name'] as String;
+      expect(await nameOf(row['primary_npc_id']), 'Dax');
+      expect(await nameOf(row['relationship_partner_id']), 'Cora');
+      expect(
+          row['additional_npc_ids'], contains(row['relationship_partner_id']));
+      expect(
+          [for (final id in row['additional_npc_ids'] as List) await nameOf(id)]
+            ..sort(),
+          ['Brann', 'Cora']);
+    });
+
+    testWidgets('removing an NPC puts the pair back to the first two',
+        (tester) async {
+      await open(tester);
+      await addNpc(tester, _card('Brann'));
+      await addNpc(tester, _card('Cora'));
+      await tapKey(tester, const Key('gm-relationship'));
+      await tapKey(tester, const Key('gm-npc-remove-1'));
+      expect(find.byKey(const Key('gm-relationship')), findsNothing);
+      expect(find.byKey(const Key('gm-pair-first')), findsNothing);
+      await addNpc(tester, _card('Dax'));
+      final row = await start(tester);
+      expect(row['campaign_type'] ?? 'adventure', 'adventure');
+      expect(row.containsKey('relationship_partner_id'), isFalse);
+    });
+
     testWidgets('keeps a title that was typed', (tester) async {
       await open(tester);
       await addNpc(tester, _card('Brann'));

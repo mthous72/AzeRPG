@@ -123,6 +123,13 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   final _premise = TextEditingController();
   GameMasterOpening _opening = GameMasterOpening.model;
   int? _greeting;
+
+  /// Whether the story follows the relationship between two of the NPCs
+  /// (#783), and which two, by ID. A null ID is the default: the first two
+  /// chosen.
+  bool _relationship = false;
+  String? _firstId;
+  String? _secondId;
   bool _saving = false;
   String? _error;
 
@@ -141,9 +148,36 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
 
   void _changed() => setState(() {});
 
-  /// The greetings of the first NPC's card that are not blank, by index.
+  SavedCharacter? _byId(String? id) =>
+      _npcs.where((npc) => npc.id == id).firstOrNull;
+
+  /// The first NPC of the relationship the story follows: the one chosen,
+  /// else the first NPC. It leads the story, so its card opens it.
+  SavedCharacter? get _pairFirst =>
+      _byId(_firstId) ?? (_npcs.isEmpty ? null : _npcs.first);
+
+  /// The second NPC of the relationship: the one chosen, else the first NPC
+  /// that is not [_pairFirst]. Never the same as [_pairFirst].
+  SavedCharacter? get _pairSecond {
+    final first = _pairFirst;
+    final chosen = _byId(_secondId);
+    if (chosen != null && chosen.id != first?.id) return chosen;
+    return _npcs.where((npc) => npc.id != first?.id).firstOrNull;
+  }
+
+  /// The NPC that leads the story and whose card greetings open it.
+  SavedCharacter? get _lead => _relationship ? _pairFirst : _npcs.firstOrNull;
+
+  void _pairChanged() {
+    _greeting = null;
+    if (_greetings.isEmpty && _opening == GameMasterOpening.greeting) {
+      _opening = GameMasterOpening.model;
+    }
+  }
+
+  /// The greetings of the leading NPC's card that are not blank, by index.
   List<int> get _greetings {
-    final primary = _npcs.firstOrNull;
+    final primary = _lead;
     if (primary == null) return const [];
     final all = cardGreetings(primary.json);
     return [
@@ -152,14 +186,20 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     ];
   }
 
-  /// [index] of the first NPC's card, with `{{user}}` filled by another
-  /// chosen NPC's name.
+  /// [index] of the leading NPC's card, with `{{user}}` filled by another
+  /// chosen NPC's name: the other NPC of a relationship.
   String _greetingText(int index) {
-    final cards = cardGreetings(_npcs.first.json);
+    final lead = _lead!;
+    final cards = cardGreetings(lead.json);
+    final other = _relationship
+        ? _pairSecond
+        : _npcs.length > 1
+            ? _npcs[1]
+            : null;
     return fillGreetingMacros(cards[index],
         fromUser: false,
-        userName: _npcs.length > 1 ? _npcs[1].name : 'someone',
-        npcName: _npcs.first.name);
+        userName: other?.name ?? 'someone',
+        npcName: lead.name);
   }
 
   /// Why the story cannot start yet, or null.
@@ -265,16 +305,53 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
         _npcs.removeAt(index);
         _error = null;
         _greeting = null;
+        // The pair is the first two again, and none with fewer than two.
+        _firstId = null;
+        _secondId = null;
+        if (_npcs.length < minGameMasterNpcs) _relationship = false;
         if (_greetings.isEmpty && _opening == GameMasterOpening.greeting) {
           _opening = GameMasterOpening.model;
         }
       });
+
+  /// A choice of one NPC of the relationship: [value], from the NPCs other
+  /// than [other].
+  Widget _pairChoice(Key key, String label, SavedCharacter? value,
+      SavedCharacter? other, ValueChanged<String> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.only(top: StorybookSpacing.small),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          Expanded(
+            flex: 2,
+            child: DropdownButton<String>(
+              key: key,
+              isExpanded: true,
+              value: value?.id,
+              items: [
+                for (final npc in _npcs)
+                  if (npc.id != other?.id)
+                    DropdownMenuItem(value: npc.id, child: Text(npc.name)),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (id) {
+                      if (id != null) setState(() => onChanged(id));
+                    },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _start() async {
     final store = widget.campaignStore;
     if (store is! GameMasterStoryStore || _problem != null) return;
     final byCard = _opening == GameMasterOpening.greeting;
     final greetings = _greetings;
+    final lead = _lead!;
     setState(() {
       _saving = true;
       _error = null;
@@ -285,8 +362,12 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
           await (store as GameMasterStoryStore).createGameMasterStory(
         title: typed.isEmpty ? _defaultTitle : typed,
         premise: _opening == GameMasterOpening.premise ? _premise.text : '',
-        primaryNpcId: _npcs.first.id,
-        additionalNpcIds: [for (final npc in _npcs.skip(1)) npc.id],
+        primaryNpcId: lead.id,
+        additionalNpcIds: [
+          for (final npc in _npcs)
+            if (npc.id != lead.id) npc.id
+        ],
+        relationshipPartnerId: _relationship ? _pairSecond?.id : null,
         openingGreeting: byCard && greetings.isNotEmpty
             ? (greetings.contains(_greeting) ? _greeting : greetings.first)
             : null,
@@ -325,7 +406,13 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
             key: Key('gm-npc-$index'),
             contentPadding: EdgeInsets.zero,
             title: Text(npc.name),
-            subtitle: Text(index == 0 ? 'Leads the story' : 'Joins the cast'),
+            subtitle: Text(_relationship
+                ? (npc.id == _pairFirst?.id || npc.id == _pairSecond?.id
+                    ? 'In the relationship'
+                    : 'Joins the cast')
+                : index == 0
+                    ? 'Leads the story'
+                    : 'Joins the cast'),
             trailing: TextButton(
                 key: Key('gm-npc-remove-$index'),
                 onPressed: _saving ? null : () => _remove(index),
@@ -342,6 +429,36 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
         if (full)
           const Text('A story can start with up to $maxCampaignNpcs NPCs.',
               key: Key('gm-npcs-full')),
+        if (_npcs.length >= minGameMasterNpcs) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          SwitchListTile(
+            key: const Key('gm-relationship'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Follow a relationship'),
+            subtitle: const Text(
+                'The story is the arc of the relationship between two of '
+                'the NPCs, not a quest.'),
+            value: _relationship,
+            onChanged: _saving
+                ? null
+                : (on) => setState(() {
+                      _relationship = on;
+                      _pairChanged();
+                    }),
+          ),
+          if (_relationship) ...[
+            _pairChoice(const Key('gm-pair-first'), 'First NPC', _pairFirst,
+                _pairSecond, (id) {
+              _firstId = id;
+              _pairChanged();
+            }),
+            _pairChoice(const Key('gm-pair-second'), 'Second NPC', _pairSecond,
+                _pairFirst, (id) {
+              _secondId = id;
+              _pairChanged();
+            }),
+          ],
+        ],
         const SizedBox(height: StorybookSpacing.medium),
         TextField(
           key: const Key('gm-title'),
@@ -383,7 +500,7 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                   contentPadding: EdgeInsets.zero,
                   value: GameMasterOpening.greeting,
                   title: Text('Use a card greeting'),
-                  subtitle: Text("One of the first NPC's greetings."),
+                  subtitle: Text("One of the leading NPC's greetings."),
                 ),
             ],
           ),

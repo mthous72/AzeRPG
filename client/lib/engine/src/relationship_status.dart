@@ -48,12 +48,16 @@ abstract final class RelationshipBand {
 
   /// How [npc] feels about the player in [band], as a phrase that follows
   /// the NPC's name, such as "is warming to you".
-  static String phrase(String band) => switch (band) {
-        hostile => 'is hostile toward you',
-        wary => 'is wary of you',
-        warming => 'is warming to you',
-        close => 'is close to you',
-        _ => 'is unsure about you',
+  static String phrase(String band) => phraseAbout(band, 'you');
+
+  /// Like [phrase], about [name] instead of the player: how one NPC feels
+  /// about another (#783), such as "is wary of Teo".
+  static String phraseAbout(String band, String name) => switch (band) {
+        hostile => 'is hostile toward $name',
+        wary => 'is wary of $name',
+        warming => 'is warming to $name',
+        close => 'is close to $name',
+        _ => 'is unsure about $name',
       };
 
   /// The score a relationship campaign that starts in [band] is seeded
@@ -338,8 +342,13 @@ bool isRelationshipMilestone(
 
 /// The status line of a relationship campaign: how [npcName] feels about
 /// the player now, and how the last turn moved it. It has no numbers.
-String relationshipStatusLine(String npcName, RelationshipMove move) {
-  final line = '$npcName ${RelationshipBand.phrase(move.band)}';
+///
+/// A game master story's line is about another NPC, [about] (#783), and so
+/// is worded for them instead of for "you".
+String relationshipStatusLine(String npcName, RelationshipMove move,
+    {String? about}) {
+  final line =
+      '$npcName ${about == null ? RelationshipBand.phrase(move.band) : RelationshipBand.phraseAbout(move.band, about)}';
   return switch (move.direction) {
     1 => '$line (closer this turn)',
     -1 => '$line (more distant this turn)',

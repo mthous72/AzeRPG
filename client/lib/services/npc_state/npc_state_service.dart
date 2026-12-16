@@ -291,7 +291,10 @@ class NpcStateService {
     try {
       final facts = await _state.campaignFacts(campaignId, env: env);
       final own = await _state.npcState(campaignId, npcId);
-      band = campaignTypeOf(campaign) == CampaignType.relationship
+      // The band is how the NPC feels about the player character, so a
+      // game master story, which has none, shows none (#783).
+      band = campaignTypeOf(campaign) == CampaignType.relationship &&
+              !isGameMasterStory(campaign)
           ? RelationshipBand.of(
               playerScore(own?.relationships, await _playerName(campaign)))
           : null;
@@ -351,7 +354,8 @@ class NpcStateService {
       throw const NpcStateException('This campaign is not on this device.',
           code: NpcStateException.campaignNotFound);
     }
-    if (campaignTypeOf(campaign) != CampaignType.relationship) {
+    if (campaignTypeOf(campaign) != CampaignType.relationship ||
+        isGameMasterStory(campaign)) {
       throw notRelationship;
     }
     final npcId = campaign['primary_npc_id'];

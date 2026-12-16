@@ -125,13 +125,18 @@ abstract interface class GameMasterStoryStore {
   /// Creates the story with [primaryNpcId] and [additionalNpcIds] as its
   /// cast. A [premise] opens it; with none, [openingGreeting] picks a
   /// greeting of the primary NPC's card, and with neither the model opens
-  /// it. Throws a [CampaignApiException] when the story cannot be made.
+  /// it.
+  ///
+  /// With a [relationshipPartnerId], one of [additionalNpcIds], the story is
+  /// a relationship between the primary NPC and that NPC (#783). Throws a
+  /// [CampaignApiException] when the story cannot be made.
   Future<CampaignSummary> createGameMasterStory({
     required String title,
     required String premise,
     required String primaryNpcId,
     List<String> additionalNpcIds,
     int? openingGreeting,
+    String? relationshipPartnerId,
     Map<String, Map<String, dynamic>> characterCopies,
   });
 }

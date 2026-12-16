@@ -69,9 +69,9 @@ bool isGameMasterStory(Map<String, dynamic>? campaign) =>
 /// What is wrong with the story kind of the stored campaign [row], or null.
 ///
 /// A player story needs a player character. A game master story has none,
-/// and in this first version plays the Story (no dice) style and the
-/// adventure type only: the others wait for relationship campaigns between
-/// NPCs (#783) and checks and hit points for NPCs (#784).
+/// and plays the Story (no dice) style, as an adventure or, with two of its
+/// NPCs to follow ([relationshipPartnerKey], #783), as a relationship.
+/// Checks and hit points for NPCs wait for #784.
 String? storyKindProblem(Map<String, dynamic> row) {
   final kind = row[storyKindKey];
   if (kind != null && !StoryKind.values.contains(kind)) {
@@ -85,13 +85,48 @@ String? storyKindProblem(Map<String, dynamic> row) {
   }
   if (player != null) return 'a game master story has no player character';
   final type = row[campaignTypeKey];
-  if (type != null && type != CampaignType.adventure) {
-    return 'a game master story can only be an adventure';
+  if (type != null && !CampaignType.values.contains(type)) {
+    return 'its campaign type is not known';
+  }
+  if (type == CampaignType.relationship) {
+    final primary = row['primary_npc_id'];
+    final partner = row[relationshipPartnerKey];
+    if (primary is! String || primary.isEmpty) {
+      return 'a relationship story needs a main NPC to follow';
+    }
+    if (partner is! String ||
+        partner.isEmpty ||
+        partner == primary ||
+        !additionalNpcIds(row).contains(partner)) {
+      return 'a relationship story needs a second NPC, from its cast, to follow';
+    }
   }
   if (row[playStyleKey] != PlayStyle.narrative) {
     return 'a game master story plays the Story (no dice) style';
   }
   return null;
+}
+
+/// The key of a game master relationship story's row that names the second
+/// NPC whose relationship the story follows, by character ID (#783). The
+/// first is the primary NPC. The device's own, like [playStyleKey].
+const relationshipPartnerKey = 'relationship_partner_id';
+
+/// The NPC [campaign]'s relationship story follows with its primary NPC
+/// (#783): the stored ID, when the row is a game master relationship story
+/// and the ID is another NPC of its cast. Null otherwise.
+String? campaignRelationshipPartner(Map<String, dynamic>? campaign) {
+  if (!isGameMasterStory(campaign) ||
+      campaignTypeOf(campaign) != CampaignType.relationship) {
+    return null;
+  }
+  final partner = campaign?[relationshipPartnerKey];
+  return partner is String &&
+          partner.isNotEmpty &&
+          partner != campaign?['primary_npc_id'] &&
+          additionalNpcIds(campaign).contains(partner)
+      ? partner
+      : null;
 }
 
 /// The key of a campaign row that lists its other NPCs, by character ID.

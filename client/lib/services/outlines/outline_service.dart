@@ -239,9 +239,10 @@ class OutlineService {
         onProgress?.call(act, total);
       }
 
+      final pair = relationship ? await _pairNames(row) : null;
       generated = await OutlineGenerator(_provider(campaign, task, relationship,
               start, limits, outlinePlacesText(map), outlineCastText(cast),
-              onAct: onAct))
+              pair: pair, onAct: onAct))
           .generate(campaign, request);
       if (mode == ProviderMode.direct) {
         fields['acts_written'] = request.actCount;
@@ -648,6 +649,29 @@ class OutlineService {
   /// missing, is not an NPC, or has the name of an earlier other NPC or of
   /// the first two (without regard to case). A row that cannot be read is
   /// left out: extra data never fails the outline.
+  /// The names of the two NPCs a game master relationship story follows
+  /// (#783), or null for any other campaign or when a card cannot be read.
+  Future<(String, String)?> _pairNames(Map<String, dynamic>? campaign) async {
+    final partner = campaignRelationshipPartner(campaign);
+    final primary = campaign?['primary_npc_id'];
+    if (partner == null || primary is! String) return null;
+    final cards = CampaignCards(_database);
+    try {
+      final first = (await cards.cardIn(campaign, primary))?['name'];
+      final second = (await cards.cardIn(campaign, partner))?['name'];
+      return first is String &&
+              second is String &&
+              first.trim().isNotEmpty &&
+              second.trim().isNotEmpty
+          ? (first.trim(), second.trim())
+          : null;
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   Future<List<OutlineCastCard>> _readCast(
       Map<String, dynamic>? campaign) async {
     final cards = CampaignCards(_database);
@@ -728,10 +752,11 @@ class OutlineService {
       String contentLimits,
       String places,
       String cast,
-      {OutlineActProgress? onAct}) {
+      {(String, String)? pair,
+      OutlineActProgress? onAct}) {
     if (mode != ProviderMode.direct) {
       return relationship
-          ? RelationshipOutlineProvider(env: env, start: start)
+          ? RelationshipOutlineProvider(env: env, start: start, pair: pair)
           : DeterministicOutlineProvider(env: env);
     }
     if (task == null) {
@@ -753,6 +778,7 @@ class OutlineService {
             'content': outlineSystemPrompt(campaign,
                 relationship: relationship,
                 relationshipStart: start,
+                relationshipPair: pair,
                 contentLimits: contentLimits,
                 places: places,
                 cast: cast),
