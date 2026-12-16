@@ -15,6 +15,7 @@ import 'package:azerpg_client/screens/npc_state_page.dart';
 import 'package:azerpg_client/screens/outline_review_page.dart';
 import 'package:azerpg_client/screens/places_page.dart';
 import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
+import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/screens/widgets/story_text_size.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
@@ -523,6 +524,51 @@ void main() {
       expect(find.byKey(const Key('offline-notice')), findsOneWidget);
       expect(find.byKey(const Key('session-cost')), findsNothing);
     });
+  });
+  group('the open book from 1000 px (#747)', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+    const panels = ['current-place', 'current-scene', 'pacing-prompt'];
+
+    Finder on(Key page, Finder finder) =>
+        find.descendant(of: find.byKey(page), matching: finder);
+
+    testWidgets('has no app bar and shows the title once, as the heading',
+        (tester) async {
+      await _pumpPlay(tester, size: const Size(1280, 800), title: 'Ash Coast');
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Ash Coast'), findsOneWidget);
+      expect(on(page0, find.text('Ash Coast')), findsOneWidget);
+    });
+
+    testWidgets(
+        'puts the panels on the left page and the story on the right, at '
+        'system text size 2.0', (tester) async {
+      await _pumpPlay(tester,
+          size: const Size(1280, 800), system: 2, provider: _fullProvider());
+
+      expect(tester.takeException(), isNull);
+      for (final key in panels) {
+        expect(on(page0, find.byKey(Key(key))), findsOneWidget, reason: key);
+      }
+      expect(on(page1, find.byType(PlayMessageList)), findsOneWidget);
+      expect(on(page1, find.byType(TextField)), findsNothing,
+          reason: 'the composer is the book footer, under the page');
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    for (final size in const [Size(999, 800), Size(412, 915)]) {
+      testWidgets(
+          'below 1000 px play fills the window under an app bar on '
+          '${_name(size)}', (tester) async {
+        await _pumpPlay(tester, size: size, title: 'Ash Coast');
+
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(find.byKey(page0), findsNothing);
+        expect(find.text('Ash Coast'), findsOneWidget);
+      });
+    }
   });
 }
 
