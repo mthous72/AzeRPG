@@ -155,7 +155,9 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format: the oldest that holds what the file has. A file whose
+`format_version` is the bundle format: the oldest that holds what the file has. A file with a
+game master story is 12 (#779), so an app from before it refuses the file as a newer one instead of
+reading a campaign with no player character as damaged. A file whose
 snapshots keep only their changes is 11 (#757); otherwise a full backup is 10 and a campaign
 export 9 (#560). Only safety copies are written as 11: an export or a backup may go to another
 device, whose app may be older, so its snapshots stay whole. A file from a newer version is refused with a request to update the app. An older version is brought up to date before it is checked, with one
@@ -174,6 +176,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 9 | Adds each campaign's own copies of its characters, `character_copies` on the campaign row (#515). |
 | 10 | The full backup (#560): `backup`, the library `characters`, and in `settings` the default models, `theme_mode` and `story_text_size`. Only a backup is written as 10. |
 | 11 | Snapshots as changes (#757): all but each campaign's latest snapshot may keep `changes` and `changes_from` instead of `state`, as the device keeps them (see [Snapshots as changes](data-model.md#snapshots-as-changes)). Only safety copies are written as 11, with every snapshot when they fit; nothing is upgraded for older versions, whose snapshots are whole. |
+| 12 | Game master stories (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)): a campaign may have `story_kind: "game_master"` and no `user_character_id`. A player story must have one, a game master story must not, and it plays Story (no dice) as an adventure. Only a file with a game master story is written as 12. |
 
 A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
 places copied from them into a campaign travel in its `engine_state.locations`, so no format

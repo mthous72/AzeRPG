@@ -11,6 +11,7 @@ import '../../engine/engine.dart'
         EngineRules,
         PlayStyle,
         RelationshipBand,
+        StoryKind,
         cleanHouseRules,
         maxCampaignNpcs,
         seedRelationshipStart;
@@ -167,6 +168,77 @@ class LocalCampaignStore implements CampaignStore {
     String storyTone = '',
     String worldRules = '',
     Map<String, Map<String, dynamic>> characterCopies = const {},
+  }) =>
+      _create(
+        title: title,
+        premise: premise,
+        userCharacterId: userCharacterId,
+        primaryNpcId: primaryNpcId,
+        additionalNpcIds: additionalNpcIds,
+        playStyle: playStyle,
+        campaignType: campaignType,
+        contentLimits: contentLimits,
+        openingGreeting: openingGreeting,
+        openingUserGreeting: openingUserGreeting,
+        houseRules: houseRules,
+        engineRules: engineRules,
+        relationshipStart: relationshipStart,
+        storyTone: storyTone,
+        worldRules: worldRules,
+        characterCopies: characterCopies,
+      );
+
+  /// Creates a game master story (#779, ADR-018): a campaign about NPCs
+  /// only, with no player character. It plays the Story (no dice) style, as
+  /// an adventure. The interface does not offer it yet: the creation screens
+  /// (#781) do. Throws a [CampaignApiException] as [createCampaign] does.
+  Future<CampaignSummary> createGameMasterStory({
+    required String title,
+    required String premise,
+    String? primaryNpcId,
+    List<String> additionalNpcIds = const [],
+    Map<String, dynamic>? contentLimits,
+    int? openingGreeting,
+    String houseRules = '',
+    String storyTone = '',
+    String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
+  }) =>
+      _create(
+        title: title,
+        premise: premise,
+        userCharacterId: null,
+        storyKind: StoryKind.gameMaster,
+        primaryNpcId: primaryNpcId,
+        additionalNpcIds: additionalNpcIds,
+        playStyle: PlayStyle.narrative,
+        contentLimits: contentLimits,
+        openingGreeting: openingGreeting,
+        houseRules: houseRules,
+        storyTone: storyTone,
+        worldRules: worldRules,
+        characterCopies: characterCopies,
+      );
+
+  Future<CampaignSummary> _create({
+    required String title,
+    required String premise,
+    // Null for a game master story, which has no player character (#779).
+    required String? userCharacterId,
+    String storyKind = StoryKind.player,
+    String? primaryNpcId,
+    List<String> additionalNpcIds = const [],
+    String playStyle = PlayStyle.rules,
+    String campaignType = CampaignType.adventure,
+    Map<String, dynamic>? contentLimits,
+    int? openingGreeting,
+    int? openingUserGreeting,
+    String houseRules = '',
+    Map<String, dynamic>? engineRules,
+    String relationshipStart = RelationshipBand.uncertain,
+    String storyTone = '',
+    String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
@@ -175,6 +247,22 @@ class LocalCampaignStore implements CampaignStore {
     if (additionalNpcIds.length > maxCampaignNpcs - 1) {
       throw const CampaignApiException(
           'A new campaign can start with up to $maxCampaignNpcs NPCs.');
+    }
+    final gameMaster = storyKind == StoryKind.gameMaster;
+    if (!StoryKind.values.contains(storyKind)) {
+      throw const CampaignApiException('This story kind is not known.');
+    }
+    if (gameMaster != (userCharacterId == null)) {
+      throw CampaignApiException(gameMaster
+          ? 'A game master story has no player character.'
+          : 'A campaign needs a player character.');
+    }
+    if (gameMaster &&
+        (playStyle != PlayStyle.narrative ||
+            campaignType != CampaignType.adventure)) {
+      throw const CampaignApiException(
+          'A game master story plays the Story (no dice) style, as an '
+          'adventure.');
     }
     var promptSettings = await _defaults?.forNewCampaign();
     // The opening story and tone and world rules the player wrote (#718)
@@ -207,7 +295,8 @@ class LocalCampaignStore implements CampaignStore {
       'id': id,
       'title': title,
       'premise': premise,
-      'user_character_id': userCharacterId,
+      if (userCharacterId != null) 'user_character_id': userCharacterId,
+      if (gameMaster) storyKindKey: storyKind,
       if (primaryNpcId != null) 'primary_npc_id': primaryNpcId,
       if (additionalNpcIds.isNotEmpty)
         additionalNpcIdsKey: [...additionalNpcIds],
@@ -234,16 +323,18 @@ class LocalCampaignStore implements CampaignStore {
     // The seeded score is the primary NPC's state, kept in the database.
     final seedRow =
         seeded == null ? null : EngineStateStore.npcStateRow(id, seeded);
-    final saved = database == null
-        ? (await _characters?.list() ?? const [])
-            .where((row) => row['id'] == userCharacterId)
-            .firstOrNull
-        : await database.get('characters', userCharacterId);
+    final saved = userCharacterId == null
+        ? null
+        : database == null
+            ? (await _characters?.list() ?? const [])
+                .where((row) => row['id'] == userCharacterId)
+                .firstOrNull
+            : await database.get('characters', userCharacterId);
     // The cards edited on the new campaign page (#736) are the campaign's
     // own copies, under their characters' IDs; the saved rows stay as they
     // are.
     final members = {
-      userCharacterId,
+      if (userCharacterId != null) userCharacterId,
       if (primaryNpcId != null) primaryNpcId,
       ...additionalNpcIds,
     };
@@ -253,7 +344,9 @@ class LocalCampaignStore implements CampaignStore {
     };
     final userCard = copies[userCharacterId] ?? saved;
     // A lone NPC card plays as the player (#717): its copy says so.
-    if (primaryNpcId == null && saved?['role'] == CharacterRole.npc.wire) {
+    if (userCharacterId != null &&
+        primaryNpcId == null &&
+        saved?['role'] == CharacterRole.npc.wire) {
       copies[userCharacterId] = {...userCard!, 'role': CharacterRole.user.wire};
     }
     final Map<String, dynamic> campaignPayload =
@@ -270,7 +363,7 @@ class LocalCampaignStore implements CampaignStore {
     final places = await cardPlaces.rowsFor(
         id,
         [
-          userCharacterId,
+          if (userCharacterId != null) userCharacterId,
           if (primaryNpcId != null) primaryNpcId,
           ...additionalNpcIds,
         ],

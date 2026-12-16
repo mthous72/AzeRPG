@@ -1082,6 +1082,19 @@ class OutlineDraft extends EngineModel {
       _models('change_history', OutlineChange.raw);
 }
 
+/// What kind of story a campaign tells (#779, ADR-018).
+abstract final class StoryKind {
+  /// The player plays one character, and the model plays everyone else. The
+  /// default, and every campaign made before game master stories.
+  static const player = 'player';
+
+  /// The story is about NPCs only: the player directs it as the game
+  /// master and has no character.
+  static const gameMaster = 'game_master';
+
+  static const values = [player, gameMaster];
+}
+
 class Campaign extends EngineModel {
   const Campaign.raw(super.json);
   factory Campaign.validate(Object? input,
@@ -1095,10 +1108,14 @@ class Campaign extends EngineModel {
     _schemaVersion(),
     _required('title', _title),
     _optional('premise', _text, ''),
-    _required('user_character_id', _ref),
+    // Only a game master story has none (#779): see the check below.
+    _nullable('user_character_id', _ref),
     // Optional on the device: a simple-mode campaign may have no primary NPC
     // (#432). The backend required it.
     _nullable('primary_npc_id', _ref),
+    // Null reads as a player story, so a campaign saved before game master
+    // stories keeps the form it had (#779).
+    _nullable('story_kind', const EnumType(StoryKind.values)),
     _nullable('primary_npc_state', ModelType(() => NpcState.schema)),
     _model('prompt_settings', () => CampaignPromptSettings.schema),
   ], retired: const {
@@ -1107,6 +1124,23 @@ class Campaign extends EngineModel {
     'location_ids',
     'active_act_id',
     'active_scene_id',
+  }, requiredWhen: {
+    'user_character_id': (raw) => raw['story_kind'] != StoryKind.gameMaster,
+  }, omittedWhenNull: const {
+    'user_character_id',
+    'story_kind',
+  }, after: (value) {
+    // The player character is required for a player story and absent for a
+    // game master story (#779).
+    final gameMaster = value['story_kind'] == StoryKind.gameMaster;
+    final hasPlayer = value['user_character_id'] != null;
+    if (gameMaster && hasPlayer) {
+      return 'a game master story has no player character';
+    }
+    if (!gameMaster && !hasPlayer) {
+      return 'a player story needs a player character';
+    }
+    return null;
   });
 
   Campaign copyWith(Map<String, dynamic> changes) =>
@@ -1116,7 +1150,13 @@ class Campaign extends EngineModel {
   int get schemaVersion => json['schema_version'] as int;
   String get title => json['title'] as String;
   String get premise => json['premise'] as String;
-  String get userCharacterId => json['user_character_id'] as String;
+
+  /// The player's character; null in a game master story (#779).
+  String? get userCharacterId => json['user_character_id'] as String?;
+
+  /// [StoryKind.player] or [StoryKind.gameMaster].
+  String get storyKind => json['story_kind'] as String? ?? StoryKind.player;
+  bool get isGameMaster => storyKind == StoryKind.gameMaster;
   String? get primaryNpcId => json['primary_npc_id'] as String?;
   NpcState? get primaryNpcState => _maybe('primary_npc_state', NpcState.raw);
   CampaignPromptSettings get promptSettings => CampaignPromptSettings.raw(

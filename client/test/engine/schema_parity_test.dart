@@ -46,12 +46,20 @@ const _deviceIds = {
 
 /// Fields the device makes optional where the backend required them:
 /// a simple-mode campaign may have no primary NPC (#432).
-const _deviceOptional = {'Campaign.primary_npc_id'};
+const _deviceOptional = {
+  'Campaign.primary_npc_id',
+  'Campaign.user_character_id'
+};
 
 /// Fields the device added after the backend was retired (ADR-009: new
 /// engine features are built here). Each is optional, so a row stored
 /// before it still reads: a dying character's death saves (#568).
+/// Models with a check the device added, which the backend has no name for:
+/// a game master story has no player character (#779).
+const _deviceChecks = {'Campaign'};
+
 const _deviceOnly = {
+  'Campaign.story_kind',
   'MechanicalState.death_save_successes',
   'MechanicalState.death_save_failures',
   'MechanicalState.resources_spent',
@@ -125,7 +133,7 @@ void main() {
       expect(schema.retired.toList()..sort(), expected['retired']);
       expect(schema.checks.toList()..sort(), expected['checks']);
       expect(schema.before != null || schema.after != null,
-          schema.checks.isNotEmpty,
+          schema.checks.isNotEmpty || _deviceChecks.contains(schema.name),
           reason: 'a schema names the backend checks it ports');
     });
   }

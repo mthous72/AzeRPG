@@ -40,11 +40,58 @@ Future<Campaign> engineCampaignOf(
     'id': campaignId,
     'title': engineTitle(row['title'], 'Untitled campaign'),
     'premise': row['premise'] is String ? row['premise'] : '',
-    'user_character_id': row['user_character_id'],
+    // A game master story has none (#779).
+    if (row['user_character_id'] case final String id) 'user_character_id': id,
+    if (row[storyKindKey] case final String kind) 'story_kind': kind,
     if (npcId != null && npcId != '') 'primary_npc_id': npcId,
     if (state != null) 'primary_npc_state': state.json,
     'prompt_settings': enginePromptSettings(row['prompt_settings']),
   }, env);
+}
+
+/// The key of a campaign row that holds its story kind (see [StoryKind]).
+/// Like [playStyleKey], it is the device's own shape. It is stored only for
+/// a game master story (#779, ADR-018): a row without it is a player story,
+/// so every campaign made before it reads as one.
+const storyKindKey = 'story_kind';
+
+/// [campaign]'s story kind: [StoryKind.gameMaster] when it says so,
+/// otherwise [StoryKind.player].
+String campaignStoryKind(Map<String, dynamic>? campaign) =>
+    campaign?[storyKindKey] == StoryKind.gameMaster
+        ? StoryKind.gameMaster
+        : StoryKind.player;
+
+/// Whether [campaign] is a game master story (#779).
+bool isGameMasterStory(Map<String, dynamic>? campaign) =>
+    campaignStoryKind(campaign) == StoryKind.gameMaster;
+
+/// What is wrong with the story kind of the stored campaign [row], or null.
+///
+/// A player story needs a player character. A game master story has none,
+/// and in this first version plays the Story (no dice) style and the
+/// adventure type only: the others wait for relationship campaigns between
+/// NPCs (#783) and checks and hit points for NPCs (#784).
+String? storyKindProblem(Map<String, dynamic> row) {
+  final kind = row[storyKindKey];
+  if (kind != null && !StoryKind.values.contains(kind)) {
+    return 'its story kind is not known';
+  }
+  final player = row['user_character_id'];
+  if (kind != StoryKind.gameMaster) {
+    return player is String && player.isNotEmpty
+        ? null
+        : 'a player story needs a player character';
+  }
+  if (player != null) return 'a game master story has no player character';
+  final type = row[campaignTypeKey];
+  if (type != null && type != CampaignType.adventure) {
+    return 'a game master story can only be an adventure';
+  }
+  if (row[playStyleKey] != PlayStyle.narrative) {
+    return 'a game master story plays the Story (no dice) style';
+  }
+  return null;
 }
 
 /// The key of a campaign row that lists its other NPCs, by character ID.
