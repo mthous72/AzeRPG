@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import 'campaign_prompt_settings.dart';
+import 'updates/update_checker.dart';
 import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/campaign_characters_service.dart';
 import 'campaigns/campaign_deleter.dart';
@@ -67,7 +68,9 @@ class AppServices {
     http.Client? httpClient,
     this.timeouts = NetworkTimeouts.standard,
     this.explicitModeAvailable = explicitModeBuild,
-  })  : keyStore = keyStore ?? FlutterSecureKeyStore(),
+    UpdateChecker? updateChecker,
+  })  : _updateChecker = updateChecker,
+        keyStore = keyStore ?? FlutterSecureKeyStore(),
         _ownsHttpClient = httpClient == null,
         httpClient = httpClient ?? http.Client();
 
@@ -105,6 +108,13 @@ class AppServices {
   /// The one HTTP client every service sends through.
   final http.Client httpClient;
   final bool _ownsHttpClient;
+
+  final UpdateChecker? _updateChecker;
+
+  /// Asks GitHub for a newer release (#774, #775). Off in a development
+  /// build and in a build with no update channel.
+  late final UpdateChecker updateChecker =
+      _updateChecker ?? UpdateChecker(client: httpClient);
 
   /// The app's settings, such as the default campaign settings.
   late final SettingsRepository settingsRepository =

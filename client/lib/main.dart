@@ -11,6 +11,7 @@ import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/widgets/backup_restore.dart';
+import 'screens/widgets/update_dialog.dart';
 import 'screens/widgets/messages.dart';
 import 'services/app_build.dart';
 import 'services/app_services.dart';
@@ -445,11 +446,20 @@ class _CampaignsPageState extends State<CampaignsPage> {
     ));
   }
 
+  /// Tools › Check for updates (#775), on a build that checks.
+  void _checkForUpdates(BuildContext context) =>
+      unawaited(checkForUpdates(context,
+          checker: services.updateChecker,
+          openLink: openLinkExternally,
+          onBackUp: _backupBusy ? null : () => _backUp(context)));
+
   void _openCredits(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CreditsPage(
         name: appTitle,
         version: appVersionLabel(),
+        updateChecker: services.updateChecker,
+        onBackUp: () => _backUp(context),
         legalese: 'Fonts and artwork: see their licenses below.',
       ),
     ));
@@ -499,6 +509,11 @@ class _CampaignsPageState extends State<CampaignsPage> {
       ('Back up everything', _backupBusy ? null : () => _backUp(context)),
       ('Restore from backup', _backupBusy ? null : () => _restore(context)),
     ];
+    // Check for updates, in both modes, on a release build with a channel.
+    final updates = [
+      if (services.updateChecker.enabled)
+        ('Check for updates', () => _checkForUpdates(context)),
+    ];
     return ClosedBooks(
       title: appTitle,
       menu: Column(
@@ -516,6 +531,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                       providers,
                       characters,
                       ...backup,
+                      ...updates,
                       ('Crash reports', () => _openCrashReports(context)),
                       ('Turn events', () => _openTurnEvents(context)),
                       ('Credits and licenses', () => _openCredits(context)),
@@ -524,6 +540,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                       providers,
                       characters,
                       ...backup,
+                      ...updates,
                       ('Credits and licenses', () => _openCredits(context)),
                     ],
               theme: services.themeChoice.mode,
