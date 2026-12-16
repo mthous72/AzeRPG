@@ -19,6 +19,7 @@ class CampaignSummary {
     this.turnCount,
     this.cast = const [],
     this.playStyle,
+    this.storyKind,
   });
 
   final String id;
@@ -39,6 +40,12 @@ class CampaignSummary {
   /// Null when unknown. Not cached: a cached list shows no style.
   final String? playStyle;
 
+  /// `game_master` for a story the player directs (#781); null for any other.
+  final String? storyKind;
+
+  /// Whether the campaign is a game master story (#781).
+  bool get isGameMaster => storyKind == 'game_master';
+
   /// Reads a summary. The fields added for #547 are optional, so a list
   /// cached by an earlier version still reads.
   factory CampaignSummary.fromJson(Map<String, dynamic> json) {
@@ -56,6 +63,7 @@ class CampaignSummary {
                 if (name is String) name
             ]
           : const [],
+      storyKind: json['story_kind'] == 'game_master' ? 'game_master' : null,
     );
   }
 
@@ -66,6 +74,7 @@ class CampaignSummary {
           'last_played': lastPlayed.toUtc().toIso8601String(),
         if (turnCount case final turnCount?) 'turn_count': turnCount,
         if (cast.isNotEmpty) 'cast': cast,
+        if (storyKind case final kind?) 'story_kind': kind,
       };
 }
 
@@ -110,6 +119,23 @@ class CampaignSnapshot {
 
 /// Where campaigns, characters and snapshots are kept: the local database.
 /// Failures are [CampaignApiException]s the screens can show.
+/// A store that can create a game master story (#781): a campaign of NPCs
+/// only, which the player directs.
+abstract interface class GameMasterStoryStore {
+  /// Creates the story with [primaryNpcId] and [additionalNpcIds] as its
+  /// cast. A [premise] opens it; with none, [openingGreeting] picks a
+  /// greeting of the primary NPC's card, and with neither the model opens
+  /// it. Throws a [CampaignApiException] when the story cannot be made.
+  Future<CampaignSummary> createGameMasterStory({
+    required String title,
+    required String premise,
+    required String primaryNpcId,
+    List<String> additionalNpcIds,
+    int? openingGreeting,
+    Map<String, Map<String, dynamic>> characterCopies,
+  });
+}
+
 abstract interface class CampaignStore {
   /// The campaigns, the one played last first (#547).
   Future<List<CampaignSummary>> listCampaigns();

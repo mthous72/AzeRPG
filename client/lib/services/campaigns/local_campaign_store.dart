@@ -27,7 +27,7 @@ import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept in the local database, for the
 /// offline and direct modes.
-class LocalCampaignStore implements CampaignStore {
+class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
   /// A store on the given repositories. [characters] and [snapshots] may be
   /// left out by a caller that never uses them; using one then fails.
   LocalCampaignStore({
@@ -129,7 +129,8 @@ class LocalCampaignStore implements CampaignStore {
         lastPlayed: activity?.lastPlayed,
         turnCount: activity?.turnCount,
         cast: cast,
-        playStyle: campaignPlayStyle(row));
+        playStyle: campaignPlayStyle(row),
+        storyKind: summary.storyKind);
   }
 
   @override
@@ -190,8 +191,9 @@ class LocalCampaignStore implements CampaignStore {
 
   /// Creates a game master story (#779, ADR-018): a campaign about NPCs
   /// only, with no player character. It plays the Story (no dice) style, as
-  /// an adventure. The interface does not offer it yet: the creation screens
-  /// (#781) do. Throws a [CampaignApiException] as [createCampaign] does.
+  /// an adventure. Offered through [GameMasterStoryStore] (#781). Throws a
+  /// [CampaignApiException] as [createCampaign] does.
+  @override
   Future<CampaignSummary> createGameMasterStory({
     required String title,
     required String premise,

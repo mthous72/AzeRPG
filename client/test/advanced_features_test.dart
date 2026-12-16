@@ -286,6 +286,9 @@ void main() {
     Future<bool> newCampaign(WidgetTester tester) async {
       await tester.tap(find.text('New campaign'));
       await settle(tester);
+      // New campaign first asks how to play (#781).
+      await tester.tap(find.byKey(const Key('new-campaign-play')));
+      await settle(tester);
       final page = find.byType(CampaignCreationPage);
       final advanced =
           tester.widget<CampaignCreationPage>(page).advancedFeatures;

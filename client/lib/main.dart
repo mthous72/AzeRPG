@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
+import 'screens/game_master_creation_page.dart';
+import 'services/campaigns/campaign_store.dart' show GameMasterStoryStore;
 import 'screens/credits_page.dart';
 import 'screens/character_library_page.dart';
 import 'screens/crash_reports_page.dart';
@@ -379,7 +381,28 @@ class _CampaignsPageState extends State<CampaignsPage> {
         .turnsModelContext(settings ?? const CampaignModelSettings());
   }
 
-  MaterialPageRoute<void> _creationRoute(BuildContext context) =>
+  /// New campaign: first Play a character or Direct a story (#781), when the
+  /// store can make one; else straight to Play a character.
+  MaterialPageRoute<void> _creationRoute(BuildContext context) {
+    final play = _playCreationRoute(context);
+    if (services.campaignStore is! GameMasterStoryStore) return play;
+    return MaterialPageRoute<void>(
+      builder: (_) => NewCampaignKindPage(
+        play: play.builder,
+        direct: (_) => GameMasterCreationPage(
+          campaignStore: services.campaignStore,
+          lorebookSuggester: services.lorebookSuggester,
+          library: services.characterLibrary,
+          onCreated: (campaign) {
+            _openConversation(context, campaign.id,
+                title: campaign.title, replace: true);
+          },
+        ),
+      ),
+    );
+  }
+
+  MaterialPageRoute<void> _playCreationRoute(BuildContext context) =>
       MaterialPageRoute<void>(
         builder: (_) => CampaignCreationPage(
           campaignStore: services.campaignStore,

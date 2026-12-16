@@ -7,6 +7,7 @@
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/game_master_creation_page.dart';
 import 'package:azerpg_client/screens/providers_page.dart';
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
@@ -71,6 +72,14 @@ void main() {
     await settle(tester);
   }
 
+  /// New campaign first asks how to play (#781): chooses Play a character.
+  Future<void> choosePlay(WidgetTester tester) async {
+    final play = find.byKey(const Key('new-campaign-play'));
+    if (play.evaluate().isEmpty) return;
+    await tester.tap(play);
+    await settle(tester);
+  }
+
   Future<void> tapNewCampaign(WidgetTester tester) async {
     await tester.tap(find.text('New campaign'));
     // Checking the provider may read the catalog in real time: wait for
@@ -82,10 +91,12 @@ void main() {
                 .byType(ProvidersPage, skipOffstage: false)
                 .evaluate()
                 .isNotEmpty ||
+            find.byType(NewCampaignKindPage).evaluate().isNotEmpty ||
             find.byType(CampaignCreationPage).evaluate().isNotEmpty,
         reason: 'the Providers or creation page to open');
     await settle(tester);
     await waitForPage(tester);
+    await choosePlay(tester);
   }
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
@@ -142,6 +153,7 @@ void main() {
     expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
     expect(continueWidget(tester).onPressed, isNotNull);
     await tap(tester, continueButton);
+    await choosePlay(tester);
 
     expect(find.byType(CampaignCreationPage), findsOneWidget);
     expect(creationPage(tester).advancedFeatures, isFalse);
@@ -198,6 +210,7 @@ void main() {
     await tapNewCampaign(tester);
     await saveKey(tester, 'openrouter', 'sk-or-test');
     await tap(tester, continueButton);
+    await choosePlay(tester);
 
     Navigator.of(tester.element(find.byType(CampaignCreationPage))).pop();
     await settle(tester);
@@ -286,6 +299,7 @@ void main() {
 
     await saveKey(tester, 'openrouter', 'sk-or-test');
     await tap(tester, continueButton);
+    await choosePlay(tester);
 
     expect(find.byType(CampaignCreationPage), findsOneWidget);
     expect(creationPage(tester).advancedFeatures, isTrue);
