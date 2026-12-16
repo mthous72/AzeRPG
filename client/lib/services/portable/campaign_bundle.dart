@@ -22,6 +22,7 @@ import '../engine_campaign.dart'
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
 import '../settings/default_engine_rules_store.dart';
+import '../settings/default_new_places_store.dart';
 import '../settings/default_house_rules_store.dart';
 import '../settings/favorite_characters_store.dart';
 import '../settings/read_aloud_settings_store.dart';
@@ -110,6 +111,7 @@ class CampaignBundle {
     StoryTextSizeStore.key,
     DefaultHouseRulesStore.key,
     DefaultEngineRulesStore.key,
+    DefaultNewPlacesStore.key,
     ReadAloudSettingsStore.speedKey,
     ReadAloudSettingsStore.autoKey,
     FavoriteCharactersStore.key,
@@ -355,6 +357,7 @@ class CampaignBundle {
           FavoriteCharactersStore.isFavorites(value),
         // The rules that differ from the 5e rules, by key.
         DefaultEngineRulesStore.key => value is Map<String, dynamic>,
+        DefaultNewPlacesStore.key => DefaultNewPlacesStore.isChoice(value),
         _ => value is Map<String, dynamic>,
       };
 

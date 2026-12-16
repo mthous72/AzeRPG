@@ -4,7 +4,12 @@ import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
-    show CampaignType, EngineRules, RelationshipBand, maxCampaignNpcs;
+    show
+        CampaignType,
+        EngineRules,
+        NewPlaces,
+        RelationshipBand,
+        maxCampaignNpcs;
 import '../services/campaigns/campaign_fill_failure.dart';
 import '../services/campaigns/campaign_fill_generator.dart';
 import '../services/campaigns/campaign_store.dart';
@@ -29,6 +34,7 @@ import 'character_setup_page.dart';
 import 'widgets/campaign_expandable_field.dart';
 import 'widgets/campaign_fill_review.dart';
 import 'widgets/campaign_type_choice.dart';
+import 'widgets/new_places_field.dart';
 import 'widgets/cards_context_note.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
@@ -86,6 +92,7 @@ class CampaignCreationPage extends StatefulWidget {
       this.storyModel,
       this.defaultHouseRules,
       this.defaultEngineRules,
+      this.defaultNewPlaces,
       this.fillGenerator,
       this.library,
       super.key});
@@ -147,6 +154,11 @@ class CampaignCreationPage extends StatefulWidget {
   /// Advanced features off: the 5e rules.
   final Future<EngineRules> Function()? defaultEngineRules;
 
+  /// Reads the default for the **New places** setting (#806): a [NewPlaces]
+  /// word. Null: a new campaign asks. With Advanced features off the
+  /// setting is hidden and places are added automatically.
+  final Future<String> Function()? defaultNewPlaces;
+
   /// Expands a field and fills in the rest from the cards (#718), on a tap
   /// only, never on Create. Null, as in offline mode: no Expand and no Fill
   /// in the rest; Clear still shows.
@@ -189,6 +201,28 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         when widget.advancedFeatures) {
       unawaited(_fillEngineRules(load));
     }
+    if (widget.defaultNewPlaces case final load? when _asksAboutPlaces) {
+      unawaited(_fillNewPlaces(load));
+    }
+  }
+
+  Future<void> _fillNewPlaces(Future<String> Function() load) async {
+    final String value;
+    try {
+      value = await load();
+    } catch (_) {
+      return;
+    }
+    // Not over a change the player made meanwhile.
+    if (!mounted ||
+        !NewPlaces.values.contains(value) ||
+        _newPlaces != _defaultNewPlaces) {
+      return;
+    }
+    setState(() {
+      _defaultNewPlaces = value;
+      _newPlaces = value;
+    });
   }
 
   Future<void> _fillEngineRules(Future<EngineRules> Function() load) async {
@@ -204,6 +238,18 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _defaultEngineRules = rules;
       _engineRules = rules;
     });
+  }
+
+  /// The engine rules the new campaign stores (#670, #806): the 5e rules
+  /// only for that play style, and the New places choice with Advanced
+  /// features on. Null when nothing differs from the defaults, so the row
+  /// stays as one made before engine rules.
+  Map<String, dynamic>? _engineRulesToStore() {
+    final rules = (_playStyle == PlayStyle.rules
+            ? _engineRules
+            : EngineRules.standard)
+        .copyWith(newPlaces: _asksAboutPlaces ? _newPlaces : NewPlaces.auto);
+    return rules.isStandard ? null : rules.toJson();
   }
 
   Future<void> _fillHouseRules(Future<String> Function() load) async {
@@ -240,6 +286,17 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// The default engine rules the section started from (#683), so they
   /// alone do not count as a change.
   EngineRules _defaultEngineRules = EngineRules.standard;
+
+  /// What the campaign does with new places (#806): new campaigns ask, as
+  /// the default says, with Advanced features on; Simple mode adds them.
+  late String _newPlaces = _asksAboutPlaces ? NewPlaces.ask : NewPlaces.auto;
+
+  /// Whether the New places setting is offered: only where the play style
+  /// and the map are (Advanced features). Simple mode adds places itself.
+  bool get _asksAboutPlaces => widget.playStyles && widget.advancedFeatures;
+
+  /// The default the setting started from, so it alone is not a change.
+  late String _defaultNewPlaces = _newPlaces;
 
   /// Where a relationship campaign's relationship starts (#648), with
   /// Advanced features on: Strangers unless the player chose otherwise.
@@ -292,6 +349,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _campaignType != CampaignType.adventure ||
       _playStyle != PlayStyle.rules ||
       _engineRules != _defaultEngineRules ||
+      _newPlaces != _defaultNewPlaces ||
       _relationshipStart != RelationshipBand.uncertain ||
       _feeling != null ||
       _limits != null ||
@@ -856,9 +914,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         openingGreeting: greetingArguments.openingGreeting,
         openingUserGreeting: greetingArguments.openingUserGreeting,
         houseRules: _houseRules.text,
-        engineRules: _playStyle == PlayStyle.rules && !_engineRules.isStandard
-            ? _engineRules.toJson()
-            : null,
+        engineRules: _engineRulesToStore(),
         relationshipStart: _campaignType == CampaignType.relationship
             ? _relationshipStart
             : RelationshipBand.uncertain,
@@ -1419,6 +1475,16 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             ),
           if (widget.playStyles)
             HouseRulesField(controller: _houseRules, enabled: !_saving),
+          if (_asksAboutPlaces)
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(vertical: StorybookSpacing.medium),
+              child: NewPlacesField(
+                  key: const Key('campaign-new-places'),
+                  value: _newPlaces,
+                  enabled: !_saving,
+                  onChanged: (value) => setState(() => _newPlaces = value)),
+            ),
           // Story (no dice) rolls nothing, so has no engine rules (#670).
           // Closed at first, like Content limits, so the page stays short.
           if (widget.playStyles && _playStyle == PlayStyle.rules)

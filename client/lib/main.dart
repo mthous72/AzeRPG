@@ -313,6 +313,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
         // And the default engine rules (#683).
         engineRules:
             services.advancedFeatures.isOn ? services.defaultEngineRules : null,
+        // And the default for New places (#806).
+        newPlaces:
+            services.advancedFeatures.isOn ? services.defaultNewPlaces : null,
         models: services.modelCatalog,
         providers: services.directModels,
         fillGenerator: services.campaignFillGenerator(),
@@ -418,6 +421,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           defaultHouseRules: services.defaultHouseRules.load,
           // Starts a D&D 5e campaign's Engine rules (#683).
           defaultEngineRules: services.defaultEngineRules.load,
+          defaultNewPlaces: services.defaultNewPlaces.load,
           // Expand and Fill in the rest (#718); offline asks no model.
           fillGenerator: services.campaignFillGenerator(),
           // Offers the characters saved on this device (#736).
