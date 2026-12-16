@@ -12,6 +12,7 @@ import 'campaigns/campaign_model_settings_service.dart';
 import 'campaigns/content_limits_service.dart';
 import 'campaigns/default_models_service.dart';
 import 'campaigns/house_rules_service.dart';
+import 'campaigns/level_up_service.dart';
 import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
@@ -374,6 +375,11 @@ class AppServices {
   /// works offline and while a turn plays.
   late final CampaignCharactersService campaignCharactersService =
       CampaignCharactersService(database);
+
+  /// Offers the player's character a level for each act the story finishes
+  /// (#572).
+  late final LevelUpService levelUpService =
+      LevelUpService(database, outlineService, campaignCharactersService);
 
   /// Reads each campaign's journal.
   late final JournalService journalService = JournalService(database);

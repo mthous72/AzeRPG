@@ -31,6 +31,7 @@ export 'src/engine_rules.dart';
 export 'src/errors.dart';
 export 'src/house_rules.dart';
 export 'src/journal.dart';
+export 'src/level_up.dart';
 export 'src/location_edits.dart';
 export 'src/location_proposals.dart';
 export 'src/locations.dart';

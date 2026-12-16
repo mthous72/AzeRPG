@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../services/campaigns/campaign_model_settings_service.dart';
 import '../../../services/campaigns/default_models_service.dart';
+import '../../../services/campaigns/level_up_service.dart';
 import '../../../services/conversation/conversation_controller.dart';
 import '../../../services/model_router.dart';
 import '../../../theme/storybook_theme.dart';
@@ -368,4 +369,45 @@ class DefaultModelsNotice extends StatelessWidget {
           ),
         ])),
       ]));
+}
+
+/// Says the story finished an act and the player's character has earned a
+/// level, and offers to take it in the sheet builder or to skip it (#572).
+class LevelUpNote extends StatelessWidget {
+  const LevelUpNote({
+    super.key,
+    required this.offer,
+    required this.busy,
+    required this.onLevelUp,
+    required this.onSkip,
+  });
+
+  final LevelUpOffer offer;
+
+  /// A turn is playing; the sheet it plays from must not change under it.
+  final bool busy;
+  final VoidCallback onLevelUp;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final name =
+        offer.characterName.isEmpty ? 'Your character' : offer.characterName;
+    return PlayNote(
+      key: const Key('level-up-note'),
+      icon: Icons.trending_up,
+      content: Text('The story finished ${offer.actTitle}. $name can reach '
+          'level ${offer.newLevel}.'),
+      actions: [
+        TextButton(
+            key: const Key('level-up-take'),
+            onPressed: busy ? null : onLevelUp,
+            child: const Text('Level up')),
+        TextButton(
+            key: const Key('level-up-skip'),
+            onPressed: busy ? null : onSkip,
+            child: const Text('Skip')),
+      ],
+    );
+  }
 }

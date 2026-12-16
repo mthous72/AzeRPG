@@ -6,6 +6,7 @@ import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/default_models_service.dart';
 import '../services/campaigns/house_rules_service.dart';
+import '../services/campaigns/level_up_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
@@ -41,6 +42,7 @@ class PlayServices {
     this.cast,
     this.characters,
     this.playStyle,
+    this.levelUps,
     this.contentLimits,
     this.houseRules,
     this.modelSettings,
@@ -66,6 +68,7 @@ class PlayServices {
   final CampaignCastService? cast;
   final CampaignCharactersService? characters;
   final PlayStyleService? playStyle;
+  final LevelUpService? levelUps;
   final ContentLimitsService? contentLimits;
   final HouseRulesService? houseRules;
   final CampaignModelSettingsService? modelSettings;
@@ -96,6 +99,7 @@ class PlayServices {
         cast: cast,
         characters: characters,
         playStyle: playStyle,
+        levelUps: levelUps,
         contentLimits: contentLimits,
         houseRules: houseRules,
         modelSettings: modelSettings,

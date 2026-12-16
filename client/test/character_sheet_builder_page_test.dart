@@ -14,7 +14,7 @@ void main() {
   /// Opens the builder from a first route; [onResult] gets what it pops.
   Future<void> open(
       WidgetTester tester, void Function(CharacterSheet?) onResult,
-      {CharacterSheet? initial}) async {
+      {CharacterSheet? initial, bool raiseLevel = false}) async {
     useTallView(tester);
     await tester.pumpWidget(MaterialApp(
       home: Builder(
@@ -22,7 +22,10 @@ void main() {
           onPressed: () async => onResult(await Navigator.of(context)
               .push<CharacterSheet>(MaterialPageRoute(
                   builder: (_) => CharacterSheetBuilderPage(
-                      rules: rules, initial: initial, seed: () => 406)))),
+                      rules: rules,
+                      initial: initial,
+                      raiseLevel: raiseLevel,
+                      seed: () => 406)))),
           child: const Text('open'),
         ),
       ),
@@ -51,6 +54,32 @@ void main() {
     expect(result?.baseScores['dexterity'], 15);
     expect(result?.equipment.first.name, 'Chain Mail');
     expect(checkSheet(result!, rules), isEmpty);
+  });
+
+  testWidgets('a level-up opens at the next level and returns that sheet',
+      (tester) async {
+    CharacterSheet? result;
+    final initial =
+        CharacterSheet.validate(sheetJson(level: 3, subclass: 'champion'));
+    await open(tester, (sheet) => result = sheet,
+        initial: initial, raiseLevel: true);
+
+    await tester.tap(find.byKey(const Key('use-sheet')));
+    await tester.pumpAndSettle();
+
+    expect(result?.level, 4);
+    expect(result?.classKey, 'fighter');
+  });
+
+  testWidgets('raiseLevel without a sheet changes nothing', (tester) async {
+    CharacterSheet? result;
+    await open(tester, (sheet) => result = sheet, raiseLevel: true);
+    await buildFighter(tester);
+
+    await tester.tap(find.byKey(const Key('use-sheet')));
+    await tester.pumpAndSettle();
+
+    expect(result?.level, 1);
   });
 
   testWidgets('Cancel returns nothing', (tester) async {

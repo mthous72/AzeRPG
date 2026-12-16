@@ -27,7 +27,8 @@ import 'widgets/messages.dart';
 ///
 /// [roleLabel] is what the character is, as shown: Your character, Main
 /// NPC or NPC. The editor is the same full one with [advancedFeatures] on
-/// and off. In a rules campaign its Current hit points field starts at the
+/// and off. With [levelUp], the sheet builder opens at the next level
+/// (#572). In a rules campaign its Current hit points field starts at the
 /// hit points the story has, and a change to it is saved to the story.
 Future<bool> editCampaignCharacter(BuildContext context,
     {required String campaignId,
@@ -36,7 +37,8 @@ Future<bool> editCampaignCharacter(BuildContext context,
     required String roleLabel,
     required bool narrative,
     required CampaignCastService cast,
-    bool advancedFeatures = true}) async {
+    bool advancedFeatures = true,
+    bool levelUp = false}) async {
   final Map<String, dynamic> initial;
   try {
     initial = await cast.cards.editable(campaignId, characterId);
@@ -61,7 +63,8 @@ Future<bool> editCampaignCharacter(BuildContext context,
               narrative: narrative,
               title: name.isEmpty ? 'Edit character' : 'Edit $name',
               attachLabel: 'Save character',
-              advancedFeatures: advancedFeatures)));
+              advancedFeatures: advancedFeatures,
+              levelUp: levelUp)));
   if (saved == null) return false;
   final after = StoredLorebookReview.of(saved.json)?.toJson();
   if (after != null && jsonEncode(after) != jsonEncode(before)) {
