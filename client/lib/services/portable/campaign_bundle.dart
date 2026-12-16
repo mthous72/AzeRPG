@@ -23,6 +23,7 @@ import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
 import '../settings/default_engine_rules_store.dart';
 import '../settings/default_house_rules_store.dart';
+import '../settings/favorite_characters_store.dart';
 import '../settings/read_aloud_settings_store.dart';
 import '../settings/story_text_size_store.dart';
 import '../settings/theme_choice_store.dart';
@@ -101,7 +102,7 @@ class CampaignBundle {
   /// The settings only a [backup] carries (#560), besides the default
   /// models in its default campaign settings: the theme, the story text
   /// size, the default house rules (#670), the default engine rules
-  /// (#683), and the read-aloud speed and toggle (#769; not the voice,
+  /// (#683), the starred characters (#787), and the read-aloud speed and toggle (#769; not the voice,
   /// which differs from one device to another). Like [portableSettings], never a key and never per-device
   /// state (cached lists, conversation history, pending turns).
   static const backupSettings = {
@@ -111,6 +112,7 @@ class CampaignBundle {
     DefaultEngineRulesStore.key,
     ReadAloudSettingsStore.speedKey,
     ReadAloudSettingsStore.autoKey,
+    FavoriteCharactersStore.key,
   };
 
   final List<BundledCampaign> campaigns;
@@ -348,6 +350,9 @@ class CampaignBundle {
         DefaultHouseRulesStore.key => value is String,
         ReadAloudSettingsStore.speedKey => ReadAloudSpeed.isStep(value),
         ReadAloudSettingsStore.autoKey => value is bool,
+        // The IDs of the starred characters (#787).
+        FavoriteCharactersStore.key =>
+          FavoriteCharactersStore.isFavorites(value),
         // The rules that differ from the 5e rules, by key.
         DefaultEngineRulesStore.key => value is Map<String, dynamic>,
         _ => value is Map<String, dynamic>,

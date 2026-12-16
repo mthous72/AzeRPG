@@ -33,6 +33,7 @@ import 'widgets/cards_context_note.dart';
 import 'widgets/content_limits_editor.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/engine_rules_editor.dart';
+import 'widgets/favorite_star.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
@@ -996,6 +997,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     if (candidates.isEmpty) return true;
     final player = role == CharacterRole.user;
     final noun = player ? 'characters' : 'NPCs';
+    // The starred characters come first (#787).
+    final favorites = library.favorites;
+    await favorites?.load();
+    if (!mounted) return null;
+    bool isFavorite(SavedCharacter c) => favorites?.isFavorite(c.id) ?? false;
     return showDialog<Object>(
       context: context,
       builder: (context) => SearchablePickerDialog<SavedCharacter>(
@@ -1006,13 +1012,16 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         note: Text('Saved $noun not already in this campaign.'),
         search: (query) {
           final needle = query.trim().toLowerCase();
-          return [
+          return favoritesFirst([
             for (final candidate in candidates)
               if (needle.isEmpty ||
                   candidate.name.toLowerCase().contains(needle))
                 candidate,
-          ];
+          ], isFavorite);
         },
+        rebuildOn: favorites,
+        sectionOf: (candidate) => favoriteSection(candidate, candidates,
+            isFavorite, player ? 'All characters' : 'All NPCs'),
         leadingRow: (context) => ListTile(
           key: const Key('saved-character-new'),
           title: Text(newLabel),
@@ -1021,6 +1030,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         tileBuilder: (context, candidate) => ListTile(
           key: Key('saved-character-${candidate.id}'),
           title: Text(candidate.name),
+          trailing: favorites == null
+              ? null
+              : FavoriteStar(
+                  favorites: favorites,
+                  characterId: candidate.id,
+                  name: candidate.name),
           onTap: () => Navigator.of(context).pop(candidate),
         ),
       ),

@@ -19,6 +19,7 @@ import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
+import 'package:azerpg_client/services/settings/favorite_characters_store.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/device_turn_engine.dart';
@@ -919,6 +920,40 @@ void main() {
       await tester.tap(find.byKey(const Key('cast-candidate-cora')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('cast-member-cora')), findsOneWidget);
+    });
+
+    testWidgets(
+        'Add NPC lists favorites first and stars from the picker (#787)',
+        (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      await database.put('characters', 'bram', npc('bram', 'Bram'));
+      await database.put('characters', 'cora', npc('cora', 'Cora'));
+      await database.putSetting(FavoriteCharactersStore.key, <String>['cora']);
+      await tester.pumpWidget(MaterialApp(
+          home: CampaignCastPage(
+              campaignId: campaignId,
+              cast: CampaignCastService(database,
+                  favorites: FavoriteCharactersStore(database),
+                  characters: LocalCampaignStore(
+                    campaigns: LocalCampaignRepository(database),
+                    characters: LocalCharacterRepository(database),
+                  )))));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('cast-add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('picker-heading-Favorites')), findsOneWidget);
+      expect(find.byKey(const Key('picker-heading-All NPCs')), findsOneWidget);
+      expect(
+          tester.getTopLeft(find.byKey(const Key('cast-candidate-cora'))).dy,
+          lessThan(tester
+              .getTopLeft(find.byKey(const Key('cast-candidate-bram')))
+              .dy));
+
+      await tester.tap(find.byKey(const Key('favorite-bram')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cast-candidate-bram')), findsOneWidget);
+      expect(find.byTooltip('Remove Bram from favorites'), findsOneWidget);
     });
 
     testWidgets('Add NPC still offers a new NPC (#561)', (tester) async {

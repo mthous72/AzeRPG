@@ -9,6 +9,7 @@ import '../character_generator.dart';
 import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
 import '../characters/lorebook_suggester.dart';
+import '../settings/favorite_characters_store.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
@@ -108,6 +109,7 @@ class CampaignCastService {
       this.generator,
       this.repairer,
       this.lorebookSuggester,
+      this.favorites,
       CharacterGenerator? Function(String campaignId)? campaignGenerator,
       CardRepairer? Function(String campaignId)? campaignRepairer,
       LorebookSuggester? Function(String campaignId)? campaignLorebookSuggester,
@@ -119,6 +121,10 @@ class CampaignCastService {
         cards = CampaignCards(_database, logger: logger);
 
   final LocalDatabaseApi _database;
+
+  /// The characters the player starred (#787), listed first when choosing an
+  /// NPC to add. Null lists them by name only.
+  final FavoriteCharactersStore? favorites;
 
   /// Copies the places (#356) and lore (#474) kept with an NPC into the
   /// campaign it joins.
