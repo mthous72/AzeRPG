@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux release inside WSL or on Linux (#250). tools/check.ps1 -Release runs it.
 #
-#   bash -l tools/build_linux.sh <source.tar> <output.tar.gz> [direct|offline] [commit]
+#   bash -l tools/build_linux.sh <source.tar> <output.tar.gz> [direct|offline] [commit] [update channel]
 #
 # <source.tar> is `git archive` of client/. The build runs in ~/azerpg-linux, on the Linux
 # file system, so its .dart_tool and generated linux/ folder never mix with the Windows
@@ -14,6 +14,8 @@ out=$(realpath -m "$2")
 mode="${3:-direct}"
 # The commit, shown on the Credits and licenses screen (#371). Empty marks a development build.
 build="${4:-}"
+# The release channel the update check looks under (#774). Empty turns the check off.
+channel="${5:-}"
 work="$HOME/azerpg-linux"
 
 flutter_path=$(command -v flutter || true)
@@ -43,6 +45,6 @@ grep -q '^set(APPLICATION_ID "io.github.mthous72.azerpg")' linux/CMakeLists.txt 
     exit 1
 }
 flutter pub get
-flutter build linux --release "--dart-define=AZERPG_PROVIDER_MODE=$mode" "--dart-define=AZERPG_BUILD=$build"
+flutter build linux --release "--dart-define=AZERPG_PROVIDER_MODE=$mode" "--dart-define=AZERPG_BUILD=$build" "--dart-define=AZERPG_UPDATE_CHANNEL=$channel"
 tar -czf "$out" -C build/linux/x64/release bundle
 echo "Linux release: $out"

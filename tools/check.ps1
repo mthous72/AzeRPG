@@ -87,6 +87,9 @@ param(
     # higher than the last, also when an older ref is rebuilt for a rollback (#251).
     [ValidateRange(1, 2100000000)]
     [int]$BuildNumber = 0,
+    # The release channel the build checks for updates on: the tag prefix of its releases
+    # (#774). Empty turns the update check off, as for a Google Play build.
+    [string]$UpdateChannel = 'main-pre',
     # Set by the pre-push hook: skips the gate when every pushed commit's tree already
     # passed it (#592).
     [switch]$FromHook,
@@ -348,6 +351,8 @@ try {
         $modeDefine = "--dart-define=AZERPG_PROVIDER_MODE=$ProviderMode"
         # The commit, shown on the Credits and licenses screen so a pilot can report the build (#371).
         $buildDefine = "--dart-define=AZERPG_BUILD=$short"
+        # The tag prefix the update check looks for newer releases under (#774).
+        $channelDefine = "--dart-define=AZERPG_UPDATE_CHANNEL=$UpdateChannel"
         # Names an artifact: the commit's short hash, marked when it is the offline test build.
         $tag = if ($ProviderMode -eq 'offline') { "offline-$short" } else { $short }
         $artifacts = Join-Path $BuildRoot 'artifacts'
@@ -418,7 +423,7 @@ try {
                         throw 'nuget was not found on PATH; the Windows build needs it. Install it with: winget install Microsoft.NuGet'
                     }
                 }
-                Invoke-Native flutter build windows --release $modeDefine $buildDefine
+                Invoke-Native flutter build windows --release $modeDefine $buildDefine $channelDefine
                 # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
                 # starts on a PC that does not have it installed.
                 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
@@ -475,13 +480,13 @@ try {
                     }
                 }
                 Invoke-Step 'Android app bundle' {
-                    Invoke-Native flutter build appbundle --release $modeDefine $buildDefine $buildNumberArg
+                    Invoke-Native flutter build appbundle --release $modeDefine $buildDefine $channelDefine $buildNumberArg
                     $aab = Join-Path $artifacts "azerpg-android-$tag.aab"
                     Copy-Item 'build\app\outputs\bundle\release\app-release.aab' $aab -Force
                     "$aab (build $BuildNumber)"
                 }
                 Invoke-Step 'Android release APK' {
-                    Invoke-Native flutter build apk --release $modeDefine $buildDefine $buildNumberArg
+                    Invoke-Native flutter build apk --release $modeDefine $buildDefine $channelDefine $buildNumberArg
                     $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
                     Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
                     "$apk (build $BuildNumber)"
@@ -511,7 +516,7 @@ try {
         else {
             Invoke-Step 'Linux release build (WSL)' {
                 Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
-                Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode $short
+                Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode $short $UpdateChannel
                 Join-Path $artifacts "azerpg-linux-$tag.tar.gz"
             }
         }
