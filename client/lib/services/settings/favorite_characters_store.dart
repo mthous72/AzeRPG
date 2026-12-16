@@ -79,6 +79,16 @@ class FavoriteCharactersStore extends ChangeNotifier {
     await _save();
   }
 
+  /// Drops each of [ids] in one save, as when several characters are
+  /// deleted (#786).
+  Future<void> removeAll(Iterable<String> ids) async {
+    await load();
+    final removed = ids.where(_ids.remove).toList();
+    if (removed.isEmpty) return;
+    notifyListeners();
+    await _save();
+  }
+
   Future<void> _save() => _database.putSetting(key, _ids.toList()..sort());
 
   @override
