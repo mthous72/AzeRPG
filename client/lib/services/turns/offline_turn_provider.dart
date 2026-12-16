@@ -58,18 +58,26 @@ class OfflineTurnProvider implements TurnProvider {
     if (opening && existing.isNotEmpty) return;
     final engine = DeviceTurnEngine(store);
     final context = await engine.loadTurn(campaignId, trace);
+    // A game master who sends nothing continues the story (#780).
+    playerInput = DeviceTurnEngine.turnInput(context, playerInput);
     final id = turnId ?? newRequestId();
     final String narration;
     if (opening) {
       final parts = await engine.openingContext(context, trace);
       final greeting = parts.cardGreeting;
       narration = greeting ??
-          templateOpening(
-            userName: parts.userName,
-            npcName: parts.npcName,
-            premise: parts.premise,
-            hook: parts.hook,
-          );
+          (parts.gameMaster
+              ? gameMasterTemplateOpening(
+                  npcName: parts.npcName,
+                  premise: parts.premise,
+                  hook: parts.hook,
+                )
+              : templateOpening(
+                  userName: parts.userName,
+                  npcName: parts.npcName,
+                  premise: parts.premise,
+                  hook: parts.hook,
+                ));
       await engine.save(
         context: context,
         existing: existing,

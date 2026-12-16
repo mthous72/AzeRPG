@@ -32,6 +32,14 @@ const structuredOutputContract =
     '$_updateFields\n'
     'Never put director-only information in "narration". Use "proposals": [] when nothing changes.';
 
+/// [structuredOutputContract] for a game master story (#780): there is no
+/// player, so the narration is for the reader. The visibility value
+/// "player" is the stored name of what the reader may know, and stays.
+final gameMasterStructuredOutputContract = structuredOutputContract
+    .replaceAll(
+        'the only text the player sees', 'the only text the reader sees')
+    .replaceAll('<player-visible narration>', '<narration>');
+
 const invalidOutput = 'model_invalid_output';
 const invalidOutputMessage =
     'The model returned a reply that could not be read. Try again.';

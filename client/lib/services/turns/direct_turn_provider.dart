@@ -236,6 +236,8 @@ class DirectTurnProvider implements TurnProvider {
     trace.provider = route.client.provider.id;
     final client = task.client;
     final context = openingTurn ?? await engine.loadTurn(campaignId, trace);
+    // A game master who sends nothing continues the story (#780).
+    playerInput = DeviceTurnEngine.turnInput(context, playerInput);
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();

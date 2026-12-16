@@ -59,10 +59,6 @@ class DeviceTurnEngine {
   static const _campaignInvalidMessage =
       "This campaign's saved data could not be read.";
 
-  /// What a game master story's turn says until its prompt exists (#780).
-  static const gameMasterNotPlayable =
-      'Game master stories cannot be played in this version yet.';
-
   final LocalTurnStore _store;
   final EngineEnv env;
 
@@ -86,15 +82,17 @@ class DeviceTurnEngine {
       throw TurnStreamException('This campaign is not on this device.',
           requestId: trace.requestId, code: campaignNotFound);
     }
-    // A game master story is stored, copied and exported (#779), but its
-    // turns need their own prompt (#780): until then it is refused plainly
-    // instead of played with the player character's prompt.
-    if (context.campaign.isGameMaster) {
-      throw TurnStreamException(gameMasterNotPlayable,
-          requestId: trace.requestId, code: campaignInvalid);
-    }
     return context;
   }
+
+  /// [input] as the turn's input: a game master who sends nothing (#780)
+  /// continues the story, which is sent, stored and shown as
+  /// [gameMasterContinueDirection]. A player's input is as it is, and an
+  /// empty one is still refused when the turn is saved.
+  static String turnInput(TurnContext context, String input) =>
+      context.campaign.isGameMaster && input.trim().isEmpty
+          ? gameMasterContinueDirection
+          : input;
 
   /// [campaignId]'s [TurnContext], or null when it is not stored. Throws an
   /// [EngineValueError] or a [TypeError] when the row cannot be read.
@@ -152,6 +150,7 @@ class DeviceTurnEngine {
         final user = context.user;
         final npcId = campaign.primaryNpcId;
         final npc = context.npc;
+        if (campaign.isGameMaster) return _gameMasterOpening(context, trace);
         if (user == null || user.role != CharacterRole.user) {
           throw TurnStreamException(
               "The campaign's player character is missing.",
@@ -191,6 +190,45 @@ class DeviceTurnEngine {
           greetingFromUser: greeting != null && fromUser,
         );
       });
+
+  /// What a game master story's opening is made from (#780): the premise
+  /// and opening hook, and a card greeting with its macros filled, where
+  /// `{{user}}` is another NPC's name. There is no player character, so no
+  /// name for one.
+  Future<OpeningContext> _gameMasterOpening(
+      TurnContext context, TurnTrace trace) async {
+    final campaign = context.campaign;
+    final row = context.row;
+    final npc = context.npc;
+    if (campaign.primaryNpcId != null &&
+        (npc == null || npc.role != CharacterRole.npc)) {
+      throw TurnStreamException("The campaign's primary NPC is missing.",
+          requestId: trace.requestId, code: TurnContextError.characterMissing);
+    }
+    // A premise the game master wrote opens the story; a card greeting only
+    // when there is none.
+    final greeting = npc == null || campaign.premise.trim().isNotEmpty
+        ? null
+        : chooseCardGreeting(cardGreetings(context.card(npc.id)),
+            chosen: campaignOpeningGreeting(row));
+    final other = [
+      for (final member in context.cast) member.character.name,
+    ].firstOrNull;
+    return OpeningContext(
+      userName: '',
+      npcName: npc?.name,
+      premise: campaign.premise,
+      hook: CampaignSettingsRandomizer.openingHook(
+          campaign.promptSettings.storyTone),
+      cardGreeting: greeting == null
+          ? null
+          : fillGreetingMacros(greeting,
+              fromUser: false,
+              userName: other ?? 'someone',
+              npcName: npc?.name),
+      gameMaster: true,
+    );
+  }
 
   /// The prompt for the next turn of [campaign], after the turns
   /// [existing]: the engine's protected layers with [sx5Instructions], the
@@ -383,6 +421,13 @@ class DeviceTurnEngine {
           // In place of "Player action: …": the player has not acted.
           action: opening
               ? switch (openingGreeting) {
+                  OpeningContext(gameMaster: true, :final cardGreeting?) =>
+                    gameMasterRewriteGreetingInstruction(
+                        npcName: npc?.name, greeting: cardGreeting),
+                  OpeningContext(gameMaster: true) =>
+                    gameMasterOpeningInstruction(
+                        npcName: npc?.name,
+                        hasPremise: campaign.premise.trim().isNotEmpty),
                   OpeningContext(
                     :final cardGreeting?,
                     :final greetingFromUser
@@ -395,7 +440,9 @@ class DeviceTurnEngine {
                   _ => openingInstruction(
                       userName: user!.name, npcName: npc?.name),
                 }
-              : null,
+              : campaign.isGameMaster
+                  ? gameMasterAction(playerInput)
+                  : null,
           // The engine's own words, so in the system message: the result of
           // the check is not the player's to state (#527).
           // A death save (#568) comes first: it decides whether the
@@ -1365,14 +1412,19 @@ class OpeningContext {
   const OpeningContext({
     required this.userName,
     required this.npcName,
+    this.gameMaster = false,
     this.premise = '',
     this.hook,
     this.cardGreeting,
     this.greetingFromUser = false,
   });
 
-  /// The player character's name.
+  /// The player character's name; '' in a game master story (#780).
   final String userName;
+
+  /// Whether the campaign is a game master story, which has no player
+  /// character (#780).
+  final bool gameMaster;
 
   /// The primary NPC's name, or null for a campaign with none (#432).
   final String? npcName;

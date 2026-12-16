@@ -205,7 +205,7 @@ class ContextAssembler {
   /// `npcMemoryLines`, #518); with neither, the newest.
   ContextAssembly assemble(
     Campaign campaign,
-    Character userCharacter,
+    Character? userCharacter,
     Character? primaryNpc, {
     String sceneContext = '',
     NamesInPlay inPlay = NamesInPlay.none,
@@ -241,12 +241,15 @@ class ContextAssembler {
   /// memories are capped, ranked and put on one line each by
   /// `npcMemoryLines` (#518).
   static String _characterLayer(
-      Character userCharacter, Character? primaryNpc, NpcState? state,
+      Character? userCharacter, Character? primaryNpc, NpcState? state,
       {required NamesInPlay inPlay, required NamesInPlay sticky}) {
-    final user = 'User character: ${userCharacter.name}\n'
-        '${userCharacter.description}';
+    // A game master story has no user character (#780).
+    final user = userCharacter == null
+        ? ''
+        : 'User character: ${userCharacter.name}\n'
+            '${userCharacter.description}';
     if (primaryNpc == null) return user;
-    final text = '$user\n'
+    final text = '${user.isEmpty ? '' : '$user\n'}'
         'Primary NPC: ${primaryNpc.name}\n'
         '${primaryNpc.description}';
     if (state == null) return text;
@@ -460,7 +463,10 @@ LoadedCampaignContext loadCampaignContext({
   NamesInPlay sticky = NamesInPlay.none,
   EngineEnv env = const EngineEnv(),
 }) {
-  if (user == null || user.role != CharacterRole.user) {
+  final gameMaster = campaign.isGameMaster;
+  if (gameMaster
+      ? user != null
+      : user == null || user.role != CharacterRole.user) {
     throw const TurnContextError("The campaign's player character is missing.",
         code: TurnContextError.characterMissing);
   }
@@ -482,16 +488,20 @@ LoadedCampaignContext loadCampaignContext({
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
   ].join('\n');
   final activeBeat = beatProgress && beat?.status == BeatStatus.active;
-  final instructions = ProtectedInstructions(
+  final protected = ProtectedInstructions(
     // The same on every turn of the campaign (#532).
     engine: [
-      engineInstructions,
-      if (narrationStyle) narrationStyleContract(user.name),
-      if (narrationStyle) playerInputConventions(user.name),
+      gameMaster
+          ? gameMasterEngineInstructions(gameMasterStructuredOutputContract)
+          : engineInstructions,
+      if (narrationStyle && user != null) narrationStyleContract(user.name),
+      if (narrationStyle && user != null) playerInputConventions(user.name),
+      if (narrationStyle && gameMaster) gameMasterNarrationContract,
+      if (narrationStyle && gameMaster) gameMasterInputConventions,
       if (relationship) relationshipInstructions,
-      if (relationship && primary != null)
+      if (relationship && primary != null && user != null)
         relationshipScoreContract(primary.name, user.name),
-      if (relationship && primary != null)
+      if (relationship && primary != null && user != null)
         if (relationshipStartInstructions(
                 primary.name, user.name, relationshipStart)
             case final start when start.isNotEmpty)
@@ -510,7 +520,7 @@ LoadedCampaignContext loadCampaignContext({
       if (relationship && activeBeat) relationshipBeatContract,
       // The status the player set during play (#648), until a turn moves
       // it on.
-      if (relationship && primary != null)
+      if (relationship && primary != null && user != null)
         if (relationshipSetInstructions(
                 campaign.primaryNpcState, primary.name, user.name)
             case final set when set.isNotEmpty)
@@ -528,6 +538,17 @@ LoadedCampaignContext loadCampaignContext({
     safety: withContentLimits(
         campaign.promptSettings.contentBoundaries, contentLimits),
   );
+  // A game master story has no player: the protected text written for one
+  // says reader, character or game master instead (#780).
+  final instructions = gameMaster
+      ? ProtectedInstructions(
+          engine: gameMasterWording(protected.engine),
+          turn: gameMasterWording(protected.turn),
+          sx5: gameMasterWording(protected.sx5),
+          rules: gameMasterWording(protected.rules),
+          safety: gameMasterWording(protected.safety),
+        )
+      : protected;
   return LoadedCampaignContext(ContextAssembler(instructions, env: env)
       .assemble(campaign, user, primary,
           sceneContext: sceneContext, inPlay: inPlay, sticky: sticky));
