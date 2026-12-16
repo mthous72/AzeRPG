@@ -9,7 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../services/conversation/conversation_cache.dart';
 import '../../../services/conversation/conversation_controller.dart';
 import '../../../services/conversation/roleplay_markup.dart';
+import '../../../services/settings/read_aloud_settings_store.dart';
+import '../../../services/speech/speech_service.dart';
 import '../../../theme/storybook_theme.dart';
+import 'read_aloud.dart';
 
 /// The conversation so far, with the narration of the turn being played.
 ///
@@ -29,6 +32,8 @@ class PlayMessageList extends StatefulWidget {
   const PlayMessageList(
       {required this.controller,
       this.showWarnings = true,
+      this.speech,
+      this.readAloud,
       this.onUndo,
       this.onRegenerate,
       super.key});
@@ -37,6 +42,13 @@ class PlayMessageList extends StatefulWidget {
 
   /// Continuity warnings are shown only with Advanced features on (#431).
   final bool showWarnings;
+
+  /// Reads narration aloud (#769): each finished narration gets a play
+  /// button. Null shows none.
+  final SpeechService? speech;
+
+  /// With [speech], whether each new reply is read once it has finished.
+  final ReadAloudSettingsStore? readAloud;
 
   /// Undo and Regenerate, shown under the latest narration when the
   /// controller can undo it (#546). Regenerate is disabled when null, such
@@ -161,6 +173,8 @@ class PlayMessageListState extends State<PlayMessageList> {
           _revealPending = true;
           _holding = false;
         }
+        // A new turn, a retry or Regenerate stops reading (#769).
+        unawaited(widget.speech?.stop());
       case TurnStatus.streaming:
         _narrationsBefore = _narrations(controller).length;
       case TurnStatus.completed:
@@ -169,6 +183,7 @@ class PlayMessageListState extends State<PlayMessageList> {
         final narrations = _narrations(controller);
         if (before != null && narrations.length > before) {
           _announce(roleplayPlainText(narrations.last.text));
+          _readNew(controller);
         }
         if (_revealPending) _scheduleReveal();
         _revealPending = false;
@@ -185,6 +200,24 @@ class PlayMessageListState extends State<PlayMessageList> {
       case TurnStatus.offline:
         break;
     }
+  }
+
+  /// Reads the reply that just finished when Read new replies aloud is on
+  /// (#769), unless a screen reader is running: it announces the reply
+  /// itself, and the two would talk over each other.
+  void _readNew(ConversationController controller) {
+    final speech = widget.speech;
+    if (speech == null || !(widget.readAloud?.autoRead ?? false)) return;
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+        .accessibleNavigation) {
+      return;
+    }
+    final messages = controller.messages;
+    final index = messages.lastIndexWhere((message) =>
+        !message.isPlayer && !message.isCheck && !message.isWarning);
+    if (index < 0) return;
+    final text = messages[index].text;
+    unawaited(speech.playAuto(passageKey(index, text), text));
   }
 
   /// After the frame, scrolls so the latest turn's action is at the top of
@@ -436,11 +469,31 @@ class PlayMessageListState extends State<PlayMessageList> {
       if (shown.isEmpty) return const SizedBox.shrink();
       final bubble = StoryPassage(shown,
           player: message.isPlayer, dropCap: index == capAt);
-      if (index != undoAt) return bubble;
+      final speech = widget.speech;
+      final play = speech == null || message.isPlayer
+          ? null
+          : ReadAloudButton(
+              speech: speech,
+              passageKey: passageKey(index, message.text),
+              text: message.text);
+      if (index != undoAt) {
+        if (play == null) return bubble;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          bubble,
+          // Not part of the selectable story text, lined up with Undo.
+          SelectionContainer.disabled(
+              child: Padding(
+                  padding: const EdgeInsets.only(left: StorybookSpacing.small),
+                  child: play)),
+        ]);
+      }
       // Outside the narration's Semantics, which hides its children.
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         bubble,
-        TurnActions(onUndo: widget.onUndo!, onRegenerate: widget.onRegenerate),
+        TurnActions(
+            leading: play,
+            onUndo: widget.onUndo!,
+            onRegenerate: widget.onRegenerate),
       ]);
     }
 
@@ -484,7 +537,13 @@ class PlayMessageListState extends State<PlayMessageList> {
 /// selectable story text.
 class TurnActions extends StatelessWidget {
   const TurnActions(
-      {super.key, required this.onUndo, required this.onRegenerate});
+      {super.key,
+      this.leading,
+      required this.onUndo,
+      required this.onRegenerate});
+
+  /// Shown before Regenerate: the read-aloud button (#769).
+  final Widget? leading;
 
   final VoidCallback onUndo;
 
@@ -495,18 +554,22 @@ class TurnActions extends StatelessWidget {
   Widget build(BuildContext context) => SelectionContainer.disabled(
         child: Padding(
           padding: const EdgeInsets.only(left: StorybookSpacing.small),
-          child: Wrap(spacing: StorybookSpacing.small, children: [
-            TextButton.icon(
-                key: const Key('regenerate-turn'),
-                onPressed: onRegenerate,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Regenerate')),
-            TextButton.icon(
-                key: const Key('undo-turn'),
-                onPressed: onUndo,
-                icon: const Icon(Icons.undo),
-                label: const Text('Undo')),
-          ]),
+          child: Wrap(
+              spacing: StorybookSpacing.small,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (leading case final leading?) leading,
+                TextButton.icon(
+                    key: const Key('regenerate-turn'),
+                    onPressed: onRegenerate,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Regenerate')),
+                TextButton.icon(
+                    key: const Key('undo-turn'),
+                    onPressed: onUndo,
+                    icon: const Icon(Icons.undo),
+                    label: const Text('Undo')),
+              ]),
         ),
       );
 }

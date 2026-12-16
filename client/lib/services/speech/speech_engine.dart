@@ -1,0 +1,117 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+
+/// A voice of the device's speech engine (#769).
+typedef SpeechVoice = ({String name, String locale});
+
+/// Whether read-aloud can run here: Android and Windows. `flutter_tts` has
+/// no Linux support, and the other platforms are not targets.
+bool get speechPlatformSupported =>
+    !kIsWeb && (Platform.isAndroid || Platform.isWindows);
+
+/// The device's speech engine, as [SpeechService] uses it (#769). Tests use
+/// a fake.
+///
+/// [speak] only starts a piece of speech. Its end is reported to [onDone],
+/// and a failure to [onError]. Neither is guaranteed: on Windows the end of
+/// speech is sometimes reported late or not at all, and on Android a
+/// rejected request reports only the error.
+abstract interface class SpeechEngine {
+  /// Starts the engine. False when there is none or it cannot start.
+  Future<bool> init();
+
+  /// The voices the engine offers. Empty when it offers none.
+  Future<List<SpeechVoice>> voices();
+
+  /// Uses [voice], or the engine's default for null.
+  Future<void> setVoice(SpeechVoice? voice);
+
+  /// Sets the speed, 1.0 being normal speed.
+  Future<void> setSpeed(double multiplier);
+
+  Future<void> speak(String text);
+
+  Future<void> stop();
+
+  set onDone(VoidCallback? callback);
+
+  set onError(void Function(String message)? callback);
+}
+
+/// The speed passed to `flutter_tts` for [multiplier] times normal speed
+/// on Android or Windows. Both treat 0.5 as normal; Android doubles the
+/// value, Windows adds 0.5 to it (measured for #769).
+double flutterTtsRate(double multiplier, {required bool android}) =>
+    android ? multiplier / 2 : multiplier - 0.5;
+
+/// [SpeechEngine] on the device's voices through `flutter_tts`.
+class FlutterTtsEngine implements SpeechEngine {
+  FlutterTtsEngine({FlutterTts? tts, bool? android})
+      : _tts = tts ?? FlutterTts(),
+        _android = android ?? (!kIsWeb && Platform.isAndroid) {
+    _tts.setCompletionHandler(() => _onDone?.call());
+    _tts.setCancelHandler(() {});
+    _tts.setErrorHandler((message) => _onError?.call('$message'));
+  }
+
+  final FlutterTts _tts;
+  final bool _android;
+  VoidCallback? _onDone;
+  void Function(String message)? _onError;
+
+  @override
+  set onDone(VoidCallback? callback) => _onDone = callback;
+
+  @override
+  set onError(void Function(String message)? callback) => _onError = callback;
+
+  @override
+  Future<bool> init() async {
+    // Completion comes through onDone; waiting on speak is unreliable.
+    await _tts.awaitSpeakCompletion(false);
+    if (_android) {
+      final engines = await _tts.getEngines;
+      if (engines is! List || engines.isEmpty) return false;
+    }
+    return true;
+  }
+
+  @override
+  Future<List<SpeechVoice>> voices() async {
+    final raw = await _tts.getVoices;
+    if (raw is! List) return const [];
+    return [
+      for (final voice in raw)
+        if (voice is Map &&
+            voice['name'] is String &&
+            voice['locale'] is String)
+          (name: voice['name'] as String, locale: voice['locale'] as String),
+    ];
+  }
+
+  @override
+  Future<void> setVoice(SpeechVoice? voice) async {
+    if (voice != null) {
+      await _tts.setVoice({'name': voice.name, 'locale': voice.locale});
+      return;
+    }
+    try {
+      await _tts.clearVoice();
+    } catch (error) {
+      // Not every platform has it; the voice then stays as it was.
+      debugPrint('read aloud: clearVoice unavailable: $error');
+    }
+  }
+
+  @override
+  Future<void> setSpeed(double multiplier) =>
+      _tts.setSpeechRate(flutterTtsRate(multiplier, android: _android));
+
+  @override
+  Future<void> speak(String text) => _tts.speak(text);
+
+  @override
+  Future<void> stop() => _tts.stop();
+}

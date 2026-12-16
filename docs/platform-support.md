@@ -769,6 +769,47 @@ make the story text larger or smaller (#418).
   has deprecated announcement events; a hardware-keyboard shortcut with the panel closed is not
   spoken there.
 
+### Read aloud
+
+Narration can be read aloud in one of the device's own voices (#769), through `flutter_tts`.
+It needs no key and costs nothing. It works offline, and the story text never leaves the device.
+
+- **Play button.** Each finished narration has a speaker button, labelled **Read aloud**. It turns
+  into a stop button, **Stop reading**, while the passage is read. Under the latest narration
+  it sits beside Regenerate and Undo. The reply being streamed has none. Only one passage is
+  read at a time: starting another stops the first. The button is not part of the selectable
+  story text.
+- **What is read.** The narration without its markup: the roleplay asterisks (#745), heading
+  marks, list bullets, quote marks, links (their text is kept) and backticks
+  (`client/lib/services/speech/speech_text.dart`). Dialogue quotes and parentheses are kept. The
+  text is read in pieces of at most 3,500 characters, cut between sentences, because Android
+  rejects a request over 4,000.
+- **Stops.** Reading stops on sending a turn, Retry, Regenerate, Undo and leaving the play screen.
+- **Read-aloud settings** (in More, or an icon in the app bar when there is room) has:
+  - the voice: **Device default**, or one of the device's voices in the app's language;
+  - the speed: 0.75×, 1.0×, 1.25× or 1.5×;
+  - **Read new replies aloud** (off by default), which reads each reply once it has finished.
+    It never reads a failed, timed-out or cancelled turn, and reads nothing while a screen
+    reader is on, which announces the reply itself. Turning it off stops reading;
+  - **Try it**.
+- **Where the settings are kept.** They are settings of this device, used by every campaign, in
+  the local database's settings: `read_aloud_voice`, `read_aloud_speed` (a percent) and
+  `read_aloud_auto`. A full backup (#560) carries the speed and the toggle, not the voice, since
+  voices differ from one device to another.
+- **Platforms:**
+  - **Android:** the installed speech engine (Google's, Samsung's, ...). The manifest declares the
+    `TTS_SERVICE` query, so Android 11 and later let the app find it.
+  - **Windows:** the Windows speech voices. On a Windows 11 PC these are Microsoft David, Zira and
+    Mark; the Narrator "Natural" voices are not offered to apps. Choosing **Device default** after
+    another voice takes effect at the next start, as `flutter_tts` cannot reset the voice on
+    Windows.
+  - **Linux:** `flutter_tts` has no Linux support, so read-aloud is hidden.
+  - On any device with no engine or no voice it is hidden too.
+- **When the engine doesn't report the end.** The play screen does not wait on the engine
+  alone: on Windows the end of speech is sometimes reported late or not at all. Each piece also
+  ends at a safety timeout (twice its expected length at 150 words a minute, plus 5 seconds),
+  and an engine error ends the passage. So the button never stays on Stop.
+
 ### Advanced features
 
 **Tools › Advanced features**, a checkbox on the home screen, turns the app's advanced features
@@ -845,7 +886,8 @@ import your cards and play. On, it is the full app.
 
 **Tools › Back up everything** (#560), on the home in both modes, saves one file with every
 campaign, every library character and the settings worth keeping: the default campaign settings
-and default models, custom providers, theme and story text size. Provider keys are never in
+and default models, custom providers, theme, story text size, and read-aloud speed and toggle.
+Provider keys are never in
 it. **Tools › Restore from backup** imports such a file: on a new install everything goes in as it
 was; a campaign already on the device asks Merge, Keep both or Replace, as Import does. It then
 says "Add your provider keys on the Providers page." The format is in
@@ -1311,6 +1353,9 @@ Prerequisites:
   "C++ ATL for latest v142 build tools" (Build Tools 2019) or "C++ ATL for latest v143 build
   tools" (2022), not a fixed older version such as 14.20. GitHub's `windows-latest` image
   already has it.
+- **Windows:** `nuget` on PATH (`winget install Microsoft.NuGet`). `flutter_tts` (#769) fetches
+  CppWinRT with it while it builds, and the build fails without it. `tools/check.ps1 -Release`
+  stops early with this message when it is missing.
 
 SQLite on desktop comes from `sqflite_common_ffi`. Windows loads `sqlite3.dll` if one is beside
 the app or on the path and otherwise the `winsqlite3.dll` built into Windows 10 and 11, so the

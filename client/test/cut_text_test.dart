@@ -64,6 +64,8 @@ const _safeCuts = {
   'lib/services/local_database_io.dart: 23',
   'lib/services/openrouter_models.dart: trimmed.length - 1',
   'lib/services/portable/campaign_porter.dart: colon',
+  'lib/services/speech/speech_text.dart: at',
+  'lib/services/speech/speech_text.dart: space',
   'lib/services/sse_parser.dart: colon',
   'lib/services/turns/last_prompt.dart: found.first.at - 2',
 };

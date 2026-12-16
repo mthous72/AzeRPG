@@ -47,6 +47,9 @@ import 'settings/default_house_rules_store.dart';
 import 'settings/default_prompt_settings_store.dart';
 import 'settings/director_mode_store.dart';
 import 'settings/explicit_mode_store.dart';
+import 'settings/read_aloud_settings_store.dart';
+import 'speech/speech_engine.dart';
+import 'speech/speech_service.dart';
 import 'settings/story_text_size_store.dart';
 import 'settings/theme_choice_store.dart';
 import 'turn_stream_client.dart';
@@ -121,6 +124,25 @@ class AppServices {
 
   /// The play screen's story text size, one setting of this device (#418).
   late final StoryTextSizeStore storyTextSize = StoryTextSizeStore(database);
+
+  /// How narration is read aloud, one setting of this device (#769).
+  late final ReadAloudSettingsStore readAloud =
+      ReadAloudSettingsStore(database);
+
+  /// Reads narration aloud in a device voice (#769). Null where the
+  /// platform has no speech support (Linux). Made on first use.
+  SpeechService? get speech {
+    if (!_speechMade) {
+      _speechMade = true;
+      _speech = speechPlatformSupported
+          ? SpeechService(engine: FlutterTtsEngine(), settings: readAloud)
+          : null;
+    }
+    return _speech;
+  }
+
+  SpeechService? _speech;
+  bool _speechMade = false;
 
   /// Each campaign's director mode, for the play screen's Last prompt
   /// (#471).
@@ -425,9 +447,10 @@ class AppServices {
 
   /// Closes the HTTP client when these services created it, and releases
   /// [advancedFeatures] and [themeChoice], whose only listeners are the home
-  /// and the app, gone by now.
+  /// and the app, gone by now, and stops [speech] if it was made.
   void close() {
     if (_ownsHttpClient) httpClient.close();
+    _speech?.dispose();
     advancedFeatures.dispose();
     themeChoice.dispose();
   }

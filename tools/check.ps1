@@ -406,6 +406,18 @@ try {
         try {
             $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
             Invoke-Step 'Windows release build' {
+                # flutter_tts (#769) fetches CppWinRT with nuget while it builds, and fails late
+                # and unclearly without it. A shell opened before winget installed it lacks
+                # winget's folder on PATH, so look there too.
+                if (-not (Get-Command nuget -ErrorAction SilentlyContinue)) {
+                    $links = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'
+                    if (Test-Path (Join-Path $links 'nuget.exe')) {
+                        $env:PATH = "$links;$env:PATH"
+                    }
+                    else {
+                        throw 'nuget was not found on PATH; the Windows build needs it. Install it with: winget install Microsoft.NuGet'
+                    }
+                }
                 Invoke-Native flutter build windows --release $modeDefine $buildDefine
                 # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
                 # starts on a PC that does not have it installed.

@@ -16,6 +16,7 @@ import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/settings/advanced_features_store.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
+import 'package:azerpg_client/services/settings/read_aloud_settings_store.dart';
 import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/settings/theme_choice_store.dart';
 import 'package:file_picker/file_picker.dart';
@@ -59,7 +60,9 @@ Future<MemoryDatabase> _phone() async {
     ..[defaultCampaignPromptSettingsKey] = _defaults
     ..[CustomProviderStore.key] = CustomProviderStore.encode([_ollama])
     ..[ThemeChoiceStore.key] = 'dark'
-    ..[StoryTextSizeStore.key] = 125;
+    ..[StoryTextSizeStore.key] = 125
+    ..[ReadAloudSettingsStore.speedKey] = 125
+    ..[ReadAloudSettingsStore.autoKey] = true;
   return phone;
 }
 
@@ -96,6 +99,8 @@ void main() {
         CustomProviderStore.key: CustomProviderStore.encode([_ollama]),
         ThemeChoiceStore.key: 'dark',
         StoryTextSizeStore.key: 125,
+        ReadAloudSettingsStore.speedKey: 125,
+        ReadAloudSettingsStore.autoKey: true,
       });
     });
 
@@ -141,6 +146,8 @@ void main() {
         DefaultModelsService.dismissedKey('c1'): secret,
         CampaignStartState.key('c1'): {'turn_id': 'c1-t1', 'state': secret},
         'crash_reports': {'reports': secret},
+        // Voices differ from one device to another (#769).
+        ReadAloudSettingsStore.voiceKey: {'name': secret, 'locale': 'en-US'},
         'turn_events': {'events': secret},
         // Not a setting the app writes; a key must never travel however it
         // was stored.
@@ -158,6 +165,8 @@ void main() {
         CustomProviderStore.key,
         ThemeChoiceStore.key,
         StoryTextSizeStore.key,
+        ReadAloudSettingsStore.speedKey,
+        ReadAloudSettingsStore.autoKey,
       });
       for (final key in perDevice.keys) {
         expect(text, isNot(contains('"$key"')), reason: key);

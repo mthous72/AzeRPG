@@ -45,6 +45,14 @@ void main() {
       expect(rules, isNot(contains('domain="sharedpref"')));
     }
 
+    test('the manifest lets the app find the speech engine (#769)', () {
+      final manifest = read('android/app/src/main/AndroidManifest.xml');
+      expect(
+        manifest,
+        contains('<action android:name="android.intent.action.TTS_SERVICE"/>'),
+      );
+    });
+
     test('the manifest turns backup on with both rule files', () {
       final manifest = read('android/app/src/main/AndroidManifest.xml');
       expect(manifest, contains('android:allowBackup="true"'));
