@@ -29,6 +29,11 @@ class PlayStyleService {
   Future<String> load(String campaignId) async =>
       campaignPlayStyle(await _database.get('campaigns', campaignId));
 
+  /// Whether [campaignId] is a game master story (#782): the player directs
+  /// it and has no character.
+  Future<bool> isGameMaster(String campaignId) async =>
+      isGameMasterStory(await _database.get('campaigns', campaignId) ?? {});
+
   /// Plays [campaignId] in [style] from its next turn on.
   Future<void> set(String campaignId, String style) async {
     if (!PlayStyle.values.contains(style)) {

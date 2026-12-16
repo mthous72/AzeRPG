@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../engine/engine.dart' show gameMasterContinueDirection;
 import '../../../services/conversation/conversation_cache.dart';
 import '../../../services/conversation/conversation_controller.dart';
 import '../../../services/conversation/roleplay_markup.dart';
@@ -276,6 +277,14 @@ class PlayMessageListState extends State<PlayMessageList> {
   /// one pixel at the bottom right, so it comes after the story when read
   /// in order, and is a new node for each announcement (#538). The Stack is
   /// always there, so the first announcement keeps the list's place.
+  /// The game master's direction (#782): an italic note in the margin, set
+  /// apart from the story, which it never joins.
+  Widget _direction(String text) => MarginNote('Direction: $text',
+      icon: Icons.edit_note,
+      speaker: 'Direction',
+      italic: true,
+      indent: StorybookSpacing.page);
+
   Widget _withAnnouncement(Widget child) => Stack(children: [
         Positioned.fill(child: child),
         if (_announcement.isNotEmpty)
@@ -416,7 +425,9 @@ class PlayMessageListState extends State<PlayMessageList> {
       return _withAnnouncement(Center(
           child: opening
               ? const OpeningWelcome()
-              : const Text('What do you do?')));
+              : Text(controller.gameMaster
+                  ? 'Direct the story, or press Continue.'
+                  : 'What do you do?')));
     }
     // New text, a new message or the streaming card: keep it in view.
     if (_following) _scheduleFollow();
@@ -434,7 +445,9 @@ class PlayMessageListState extends State<PlayMessageList> {
         !message.isPlayer && !message.isCheck && !message.isWarning);
     Widget item(int index) {
       if (acting == 1 && index == messages.length) {
-        return StoryPassage(action, player: true);
+        return controller.gameMaster
+            ? _direction(action)
+            : StoryPassage(action, player: true);
       }
       if (welcome == 1 && index == messages.length + acting) {
         return const Padding(
@@ -471,6 +484,13 @@ class PlayMessageListState extends State<PlayMessageList> {
       final shown =
           message.isPlayer ? withoutDirectives(message.text) : message.text;
       if (shown.isEmpty) return const SizedBox.shrink();
+      // The game master's direction is a note set apart from the story,
+      // and an empty turn shows none (#782).
+      if (message.isPlayer && controller.gameMaster) {
+        return shown == gameMasterContinueDirection
+            ? const SizedBox.shrink()
+            : _direction(shown);
+      }
       final bubble = StoryPassage(shown,
           player: message.isPlayer, dropCap: index == capAt);
       final speech = widget.speech;

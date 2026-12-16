@@ -5,7 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show Location;
+import '../engine/engine.dart' show Location, gameMasterContinueDirection;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
@@ -93,6 +93,7 @@ class ConversationPage extends StatefulWidget {
       this.saveStory,
       this.playOpening = false,
       this.advancedFeatures = true,
+      this.gameMaster = false,
       super.key});
   final String campaignId;
   final TurnStreamClient streamClient;
@@ -198,6 +199,11 @@ class ConversationPage extends StatefulWidget {
   /// Everything hidden is still computed and saved. Passed to
   /// [CampaignCastPage].
   final bool advancedFeatures;
+
+  /// Whether the campaign is a game master story the player directs (#782):
+  /// the composer is Continue, directions are notes, and an empty turn
+  /// continues the story.
+  final bool gameMaster;
   @override
   State<ConversationPage> createState() => _ConversationPageState();
 }
@@ -253,7 +259,7 @@ class _ConversationPageState extends State<ConversationPage> {
     campaignId: widget.campaignId,
     streamClient: widget.streamClient,
     cache: ConversationCache(widget.cache, widget.campaignId),
-  );
+  )..gameMaster = widget.gameMaster;
 
   /// Whether the campaign can play on this device: its key, its provider
   /// and the default models notice (#574).
@@ -843,6 +849,7 @@ class _ConversationPageState extends State<ConversationPage> {
   Future<void> _undo() async {
     // The opening scene is the only turn with no action of the player's.
     final opening = !_controller.messages.any((message) => message.isPlayer);
+    final directed = widget.gameMaster;
     final confirmed = await confirm(
       context,
       title: opening ? 'Undo the opening scene?' : 'Undo this turn?',
@@ -850,7 +857,7 @@ class _ConversationPageState extends State<ConversationPage> {
           ? 'The opening scene is removed. Changes made since the story '
               'began, such as hit points edited in Characters, are undone '
               'too. Places, lore and the facts you pinned are kept.'
-          : 'The reply is removed and your action goes back in the box. '
+          : 'The reply is removed and ${directed ? 'your direction' : 'your action'} goes back in the box. '
               'Changes made since the turn before it, such as hit points '
               'edited in Characters, are undone too. Places, lore and the '
               'facts you pinned are kept.',
@@ -864,6 +871,7 @@ class _ConversationPageState extends State<ConversationPage> {
     if (!mounted ||
         action == null ||
         action.isEmpty ||
+        (directed && action == gameMasterContinueDirection) ||
         _input.text.trim().isNotEmpty) {
       return;
     }
@@ -1181,6 +1189,7 @@ class _ConversationPageState extends State<ConversationPage> {
       Composer(
           input: _input,
           enabled: controller.canSend && _readiness.connected != false,
+          gameMaster: widget.gameMaster,
           onSend: _send,
           textPercent: _textPercent,
           maxInputHeight: maxInputHeight,

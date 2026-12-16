@@ -107,3 +107,13 @@ the first NPC's card (with `{{user}}` filled by the second NPC's name), or nothi
 it. It is saved through `GameMasterStoryStore.createGameMasterStory` as a Story (no dice) adventure.
 A card greeting opens a story only when one was chosen, so "let the model open" never reads a card. The
 Continue list marks the story "Directed story".
+
+## Play (#782)
+
+The play screen of a game master story is for directing. The box says "Direct the story, or leave empty
+to continue" and the button is **Continue**, enabled with the box empty; Enter sends. An empty turn is sent
+as `(Continue the story.)` and shows no note. A direction shows as an italic margin note, "Direction: …",
+never in the story text. Undo puts the direction back in the box (nothing for an empty turn); Regenerate
+plays the same direction, or continues again. A new directed story starts with Director mode on, so the
+hidden layer shows; the player can turn it off. The story text export labels directions instead of a
+player. The page learns the kind through `PlayStyleService.isGameMaster` when play opens.
