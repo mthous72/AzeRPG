@@ -358,6 +358,7 @@ void main() {
           'proficiency_bonus': 2,
           'inventory': ['torch'],
           'resources': {'slots': 1},
+          'resources_spent': {'slots': 2},
         }),
         'poisoned',
         source: 'test',
@@ -371,13 +372,17 @@ void main() {
           MechanicalState.validate(const <String, dynamic>{}).json);
     });
 
-    test('the story keeps HP, conditions, audit, inventory and resources', () {
+    test('the story keeps HP, conditions, audit, inventory and what was spent',
+        () {
       final state = campaignMechanicalState(card: sheet(), story: story());
       expect(state.hitPointsCurrent, 7);
       expect(state.conditions, ['poisoned']);
       expect(state.auditHistory, hasLength(1));
       expect(state.inventory, ['torch']);
-      expect(state.resources, {'slots': 1});
+      // The card's maximums, less what the story spent (#569).
+      expect(state.resources, {'slots': 3});
+      expect(state.resourcesSpent, {'slots': 2});
+      expect(state.remainingResources, {'slots': 1});
     });
 
     test('the card gives the sheet values', () {

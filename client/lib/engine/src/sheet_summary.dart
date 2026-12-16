@@ -58,8 +58,9 @@ String sheetSummary(MechanicalState state, CharacterSheet sheet) {
       if (spell.prepared) _title(spell.spell)
   ];
 
+  // What is left of each, after what the story spent (#569).
   final slots = <int, int>{
-    for (final MapEntry(:key, :value) in state.resources.entries)
+    for (final MapEntry(:key, :value) in state.remainingResources.entries)
       if (key.startsWith(spellSlotResourcePrefix) &&
           _slotLevel.hasMatch(key.substring(spellSlotResourcePrefix.length)))
         int.parse(key.substring(spellSlotResourcePrefix.length)): value,

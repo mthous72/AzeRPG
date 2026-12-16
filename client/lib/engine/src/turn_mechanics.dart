@@ -12,7 +12,9 @@ import 'errors.dart';
 import 'mechanics.dart';
 import 'models.dart';
 import 'py_text.dart';
+import 'rests.dart';
 import 'schema.dart';
+import 'sheet_derivation.dart' show spellSlotResourcePrefix;
 
 /// The proposal type that changes a character's hit points or conditions.
 const mechanicalChangeProposal = 'mechanical_change';
@@ -59,6 +61,7 @@ class MechanicalCharacter {
     required this.state,
     this.identity,
     this.sheet,
+    this.shortRestResources = const {},
   });
 
   final String characterId;
@@ -74,23 +77,51 @@ class MechanicalCharacter {
   /// carries Spellbook`; null without a sheet.
   final String? sheet;
 
+  /// The resource keys a short rest restores (#569): a Pact Magic caster's
+  /// spell slots.
+  final Set<String> shortRestResources;
+
   MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
       characterId: characterId,
       name: name,
       state: state,
       identity: identity,
-      sheet: sheet);
+      sheet: sheet,
+      shortRestResources: shortRestResources);
 
   /// [summary], after [identity] when there is one, then [sheet] on a line
   /// of its own when there is one.
   String get _line {
     final who = identity?.trim() ?? '';
-    final line = who.isEmpty ? summary : '$who; $summary';
+    final line = who.isEmpty
+        ? '$summary${_resources()}'
+        : '$who; $summary${_resources()}';
     final sheet = this.sheet?.trim() ?? '';
     return sheet.isEmpty ? line : '$line\n  Sheet: $sheet';
   }
 
   bool get _hasSheet => sheet?.trim().isNotEmpty ?? false;
+
+  /// What is left of the character's resources (#569), for one without a
+  /// Sheet line (a Sheet line has its spell slots), and of their hit dice
+  /// once any are spent.
+  String _resources() {
+    final remaining = state.remainingResources;
+    final shown = [
+      for (final MapEntry(:key, :value) in state.resources.entries)
+        if (!_hasSheet || !key.startsWith(spellSlotResourcePrefix))
+          '${key.replaceAll('_', ' ')} ${remaining[key]} of $value',
+    ];
+    final dice = state.hitDiceRemaining;
+    return [
+      if (shown.isNotEmpty) '; resources: ${shown.join(', ')}',
+      if (state.hitDiceSpent > 0 && dice != null)
+        '; hit dice $dice of ${state.hitDiceTotal}',
+    ].join();
+  }
+
+  /// Whether the character has resources or hit dice to spend (#569).
+  bool get _spends => state.resources.isNotEmpty || state.hitDiceTotal != null;
 
   /// The character's hit points and conditions in a few words, such as
   /// `7 of 10 hit points; poisoned`, or `no hit points recorded`.
@@ -169,8 +200,21 @@ String mechanicsInstructions({
     player,
     if (npc != null) npc,
     ...others
+  ].any((character) => character._spends) ? '\n$restInstruction' : ''}'
+      '${[
+    player,
+    if (npc != null) npc,
+    ...others
   ].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction' : ''}';
 }
+
+/// Added to [mechanicsInstructions] when a character has resources or hit
+/// dice (#569): how to spend them and how to rest.
+const restInstruction =
+    'Resources and rests: when a character casts a spell of level 1 or higher or uses a limited resource, add a "mechanical_change" with "change": "resource_spent", "resource": the resource\'s name as listed (a spell slot is "spell_slots_<level>") and "amount". '
+    'Use "resource_restored" with "resource" and "amount" when a feature gives some back. '
+    'When the characters rest, add "short_rest" with "amount": the hit dice the character spends to heal (0 for none), or "long_rest", which restores hit points, hit dice, spell slots and resources. '
+    'The engine rolls the hit dice and keeps the counts: never state a number of slots, uses or hit points it has not given.';
 
 /// Added to [mechanicsInstructions] when a character has a Sheet line
 /// (#566): what the line is for.
@@ -249,13 +293,27 @@ MechanicalResult applyMechanicalProposals(
   // The targets the engine woke this turn: removing their unconsciousness
   // again is no contradiction.
   final woken = <String>{};
-  for (final proposal in turn.proposedUpdates) {
+  for (final (index, proposal) in turn.proposedUpdates.indexed) {
     if (proposal.type != mechanicalChangeProposal) continue;
     if (applied.length >= maxMechanicalChanges) {
       rejected.add(RejectedMechanicalProposal(proposal, 'too many in a turn'));
       continue;
     }
     try {
+      // Resources and rests (#569).
+      if (restChangeTypes.contains(proposal.payload['change'])) {
+        final rest = _readRest(proposal, current);
+        final before = current[rest.target]!;
+        final result = _applyRest(before, rest,
+            seed: hitDiceSeed(turn.id, index), env: env);
+        if (result != null) {
+          current[rest.target] = before.withState(result.state);
+          changed.add(rest.target);
+          applied.add(proposal.id);
+          outcomes.add(MechanicalOutcome(rest.target, result.summary));
+        }
+        continue;
+      }
       final (target, change) = _read(proposal, current);
       final before = current[target]!;
       final player = target == MechanicalTarget.player;
@@ -313,6 +371,8 @@ MechanicalResult applyMechanicalProposals(
       outcomes.add(
           MechanicalOutcome(target, _describe(before, after, change, woke)));
     } on _Rejection catch (rejection) {
+      rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
+    } on RestRejection catch (rejection) {
       rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
     } on EngineValueError {
       rejected.add(RejectedMechanicalProposal(proposal, 'not a valid change'));
@@ -432,6 +492,151 @@ class _Rejection implements Exception {
 }
 
 const _allowedKeys = {'character', 'change', 'amount', 'condition'};
+
+/// A resource or rest change (#569), read from a proposal.
+typedef _RestChange = ({
+  String target,
+  String change,
+  String? resource,
+  int amount,
+  String source,
+  String reason,
+});
+
+_RestChange _readRest(
+    TurnProposal proposal, Map<String, MechanicalCharacter> characters) {
+  final payload = proposal.payload;
+  final change = payload['change'] as String;
+  final allowed = switch (change) {
+    resourceSpentChange || resourceRestoredChange => {
+        'character',
+        'change',
+        'resource',
+        'amount'
+      },
+    shortRestChange => {'character', 'change', 'amount'},
+    _ => {'character', 'change'},
+  };
+  if (payload.keys.any((key) => !allowed.contains(key))) {
+    throw const _Rejection('it has fields a change does not have');
+  }
+  final named = payload['character'];
+  final target = named is String ? _target(characters, named) : null;
+  if (target == null) {
+    throw const _Rejection('it names no character of the campaign');
+  }
+  final reason = pyStrip(proposal.reason).isEmpty
+      ? defaultMechanicalReason
+      : proposal.reason;
+  final amount = payload['amount'];
+  String? resource;
+  int count;
+  switch (change) {
+    case resourceSpentChange || resourceRestoredChange:
+      final name = payload['resource'];
+      resource =
+          name is String ? resourceKey(characters[target]!.state, name) : null;
+      if (resource == null) {
+        throw const _Rejection('the character has no such resource');
+      }
+      if (amount != null &&
+          (amount is! int || amount < 1 || amount > maxResourceChange)) {
+        throw const _Rejection('its amount is not a whole number in range');
+      }
+      count = amount as int? ?? 1;
+    case shortRestChange:
+      if (amount != null &&
+          (amount is! int || amount < 0 || amount > maxHitDiceSpent)) {
+        throw const _Rejection('its amount is not a whole number in range');
+      }
+      count = amount as int? ?? 0;
+    default:
+      count = 0;
+  }
+  return (
+    target: target,
+    change: change,
+    resource: resource,
+    amount: count,
+    source: proposal.source,
+    reason: reason,
+  );
+}
+
+/// What [rest] does to [before], and what the player is told; null when it
+/// changes nothing. Throws a [RestRejection] when it may not be applied.
+({MechanicalState state, String summary})? _applyRest(
+    MechanicalCharacter before, _RestChange rest,
+    {required int seed, required EngineEnv env}) {
+  final state = before.state;
+  final name = before.name;
+  if (isDead(state)) throw const RestRejection('the character is dead');
+  switch (rest.change) {
+    case resourceSpentChange:
+      final key = rest.resource!;
+      final after = spendResource(state, key, rest.amount);
+      return (
+        state: after,
+        summary: '$name spends ${resourceWords(key, rest.amount)} '
+            '(${after.remainingResources[key]} of ${after.resources[key]} left).',
+      );
+    case resourceRestoredChange:
+      final key = rest.resource!;
+      final after = restoreResource(state, key, rest.amount);
+      final regained =
+          (state.resourcesSpent[key] ?? 0) - (after.resourcesSpent[key] ?? 0);
+      if (regained == 0) return null;
+      return (
+        state: after,
+        summary: '$name regains ${resourceWords(key, regained)} '
+            '(${after.remainingResources[key]} of ${after.resources[key]}).',
+      );
+    case shortRestChange:
+      final result = shortRest(state,
+          hitDice: rest.amount,
+          seed: seed,
+          restores: before.shortRestResources,
+          source: rest.source,
+          reason: 'short rest',
+          env: env);
+      if (_same(state, result.state)) return null;
+      final hitPoints = result.state.hitPointsCurrent;
+      final maximum = result.state.hitPointsMaximum;
+      final slots = before.shortRestResources
+          .any((key) => (state.resourcesSpent[key] ?? 0) > 0);
+      return (
+        state: result.state,
+        summary: [
+          result.dice > 0
+              ? '$name takes a short rest and spends ${result.dice} '
+                  '${result.dice == 1 ? 'hit die' : 'hit dice'}: '
+                  '${result.healed} hit points ($hitPoints/$maximum).'
+              : '$name takes a short rest.',
+          if (slots) 'Spell slots restored.',
+        ].join(' '),
+      );
+    default:
+      final after =
+          longRest(state, source: rest.source, reason: 'long rest', env: env);
+      if (_same(state, after)) return null;
+      return (
+        state: after,
+        summary: '$name takes a long rest: hit points, hit dice, spell '
+            'slots and resources restored.',
+      );
+  }
+}
+
+/// Whether [a] and [b] hold the same hit points, spent resources and hit
+/// dice: a rest that found nothing to restore.
+bool _same(MechanicalState a, MechanicalState b) =>
+    a.hitPointsCurrent == b.hitPointsCurrent &&
+    a.hitDiceSpent == b.hitDiceSpent &&
+    _sameSpent(a.resourcesSpent, b.resourcesSpent);
+
+bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
+    a.length == b.length &&
+    a.entries.every((entry) => b[entry.key] == entry.value);
 
 (String, MechanicalChange) _read(
     TurnProposal proposal, Map<String, MechanicalCharacter> characters) {

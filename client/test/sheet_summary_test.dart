@@ -260,7 +260,7 @@ void main() {
           _campaignId,
           _userId,
           _state(sheet, {
-            'resources': {'spell_slots_1': 3, 'spell_slots_2': 2},
+            'resources_spent': {'spell_slots_1': 1},
           }));
       await play(['cast magic missile']);
 

@@ -54,6 +54,8 @@ const _deviceOptional = {'Campaign.primary_npc_id'};
 const _deviceOnly = {
   'MechanicalState.death_save_successes',
   'MechanicalState.death_save_failures',
+  'MechanicalState.resources_spent',
+  'MechanicalState.hit_dice_spent',
 };
 
 class _MarkerEnv extends EngineEnv {

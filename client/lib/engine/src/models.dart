@@ -372,9 +372,10 @@ class MechanicalState extends EngineModel {
           [EngineEnv env = const EngineEnv()]) =>
       MechanicalState.raw(schema.validate(input, env));
 
-  /// [json] without the death save fields while they are unset (#568), as
-  /// [schema] leaves them out, so a character who is not dying is stored,
-  /// exported and read by older builds as before.
+  /// [json] without the device's own fields while they are unset (death
+  /// saves, #568; what was spent, #569), as [schema] leaves them out, so a
+  /// character who does not use them is stored, exported and read by older
+  /// builds as before.
   static Map<String, dynamic> _stored(Map<String, dynamic> json) => {
         for (final entry in json.entries)
           if (entry.value != null ||
@@ -406,8 +407,18 @@ class MechanicalState extends EngineModel {
       // the character is dying.
       _nullable('death_save_successes', const IntType(ge: 0, le: 3)),
       _nullable('death_save_failures', const IntType(ge: 0, le: 3)),
+      // What the story has spent of [resources] and of the hit dice (#569),
+      // device only: null until something is spent. The card keeps the
+      // maximums.
+      _nullable('resources_spent', const MapType(_count)),
+      _nullable('hit_dice_spent', _count),
     ],
-    omittedWhenNull: const {'death_save_successes', 'death_save_failures'},
+    omittedWhenNull: const {
+      'death_save_successes',
+      'death_save_failures',
+      'resources_spent',
+      'hit_dice_spent',
+    },
     checks: const ['validate_hit_points'],
     after: (value) {
       final current = value['hit_points_current'] as int?;
@@ -444,6 +455,49 @@ class MechanicalState extends EngineModel {
   /// not dying.
   int? get deathSaveSuccesses => json['death_save_successes'] as int?;
   int? get deathSaveFailures => json['death_save_failures'] as int?;
+
+  /// What the story has spent of each of [resources] (#569); empty when
+  /// nothing is.
+  Map<String, int> get resourcesSpent => switch (json['resources_spent']) {
+        final Map spent => spent.cast<String, int>(),
+        _ => const {},
+      };
+
+  /// The hit dice the story has spent (#569); 0 when none are.
+  int get hitDiceSpent => json['hit_dice_spent'] as int? ?? 0;
+
+  /// What is left of each of [resources]: its maximum less what was spent,
+  /// never below 0.
+  Map<String, int> get remainingResources {
+    final spent = resourcesSpent;
+    return {
+      for (final MapEntry(:key, :value) in resources.entries)
+        key: value - (spent[key] ?? 0) < 0 ? 0 : value - (spent[key] ?? 0),
+    };
+  }
+
+  static final _dice =
+      RegExp(r'^\s*(\d+)\s*d\s*(\d+)\s*$', caseSensitive: false);
+
+  /// How many hit dice [hitDice] gives, such as 3 for `3d8`; null when it
+  /// is not in that form.
+  int? get hitDiceTotal => switch (_dice.firstMatch(hitDice ?? '')) {
+        final match? => int.parse(match.group(1)!),
+        null => null,
+      };
+
+  /// The size of each hit die, such as 8 for `3d8`; null as for
+  /// [hitDiceTotal].
+  int? get hitDieSize => switch (_dice.firstMatch(hitDice ?? '')) {
+        final match? => int.parse(match.group(2)!),
+        null => null,
+      };
+
+  /// The hit dice left to spend; null as for [hitDiceTotal].
+  int? get hitDiceRemaining => switch (hitDiceTotal) {
+        final total? => total - hitDiceSpent < 0 ? 0 : total - hitDiceSpent,
+        null => null,
+      };
 }
 
 class Character extends EngineModel {
