@@ -8,6 +8,10 @@ import '../story_text_size.dart';
 /// buttons, and the panel the Text size button opens, are not. The field
 /// is at most [maxInputHeight] tall and scrolls inside past it, and its
 /// hint is one line, so the composer stays short on a phone (#424).
+///
+/// It is a line written on the page (#749): an underline in place of the
+/// app's boxed fields, and a quill for Send. Only this field: inputs on
+/// other screens keep the theme's border.
 class Composer extends StatelessWidget {
   const Composer(
       {super.key,
@@ -46,6 +50,22 @@ class Composer extends StatelessWidget {
     return KeyEventResult.handled;
   }
 
+  /// The ink line under the field: faint at rest, the primary colour while
+  /// writing.
+  static InputDecoration _line(ColorScheme colors) => InputDecoration(
+        hintText: 'Describe an action or dialogue',
+        hintMaxLines: 1,
+        filled: false,
+        border: UnderlineInputBorder(
+            borderSide: BorderSide(color: colors.outlineVariant)),
+        enabledBorder:
+            UnderlineInputBorder(borderSide: BorderSide(color: colors.outline)),
+        focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: colors.primary, width: 2)),
+        disabledBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: colors.outlineVariant)),
+      );
+
   @override
   Widget build(BuildContext context) => SafeArea(
       child: Padding(
@@ -73,10 +93,7 @@ class Composer extends StatelessWidget {
                       keyboardType: TextInputType.multiline,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => onSend(),
-                      decoration: const InputDecoration(
-                          hintText: 'Describe an action or dialogue',
-                          hintMaxLines: 1,
-                          border: OutlineInputBorder())),
+                      decoration: _line(Theme.of(context).colorScheme)),
                 ),
               ),
             )),
@@ -84,6 +101,7 @@ class Composer extends StatelessWidget {
             IconButton.filled(
                 onPressed: enabled ? onSend : null,
                 tooltip: 'Send',
-                icon: const Icon(Icons.send)),
+                // A quill: the action is written into the story.
+                icon: const Icon(Icons.history_edu)),
           ])));
 }

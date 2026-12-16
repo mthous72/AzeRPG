@@ -330,7 +330,7 @@ void main() {
     await tester.pump();
     provider.controller.add('partial');
     await tester.pump();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byKey(const Key('stop-turn')));
     await tester.pumpAndSettle();
     expect(find.text('Status: cancelled'), findsOneWidget);
     expect(find.text('partial'), findsNothing);
@@ -605,7 +605,7 @@ void main() {
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byKey(const Key('stop-turn')));
       await settle(tester);
       expect(find.text('Status: cancelled'), findsOneWidget);
 

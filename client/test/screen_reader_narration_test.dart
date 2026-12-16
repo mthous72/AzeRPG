@@ -250,7 +250,7 @@ void main() {
       await _pumpPlay(tester, provider);
       tester.takeAnnouncements();
       await _send(tester, 'look');
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byKey(const Key('stop-turn')));
       await tester.pumpAndSettle();
       expect(tester.takeAnnouncements(), [
         isAccessibilityAnnouncement(
