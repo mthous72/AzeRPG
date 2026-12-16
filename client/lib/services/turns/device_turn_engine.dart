@@ -12,17 +12,21 @@ import '../settings/explicit_mode_store.dart';
 import 'campaign_opening.dart';
 import 'current_place.dart';
 import 'local_turn_store.dart';
+import 'turn_context.dart';
 import 'turn_provider.dart';
 
 export '../engine_campaign.dart' show enginePromptSettings;
+export 'turn_context.dart';
 
 /// The engine's part of a turn played on this device (ADR-009): the prompt
 /// a direct turn sends, and what both direct and offline turns do with the
 /// reply. It ports the retired backend's `TurnGenerator` and
 /// `TurnApplicationService`.
 ///
-/// A turn is played in three steps: [loadCampaign], then for a turn that
-/// calls a model [prompt], then [save] with the whole reply.
+/// A turn is played in three steps: [loadTurn], then for a turn that
+/// calls a model [prompt], then [save] with the whole reply. The
+/// [TurnContext] [loadTurn] gives is passed to each step, so the campaign
+/// and its characters are read once a turn (#575).
 class DeviceTurnEngine {
   /// What the player is told when a turn finished [finished] and play
   /// moved to [next], or to the end of the outline when [next] is null.
@@ -62,19 +66,60 @@ class DeviceTurnEngine {
   /// campaign with it on plays with the default limits.
   final bool explicitModeAllowed;
 
-  /// The campaign as the engine reads it, with its primary NPC's state.
+  /// A turn of [campaignId] as it begins (see [TurnContext]): the stored
+  /// campaign row, read once, the campaign the engine reads from it, with
+  /// its primary NPC's state, and the campaign's characters and their
+  /// cards.
   ///
   /// The stored row is the device's own shape, so only the fields the
   /// engine knows are passed on. Throws a [TurnStreamException] with the
-  /// code [campaignNotFound] or [campaignInvalid].
-  Future<Campaign> loadCampaign(String campaignId, TurnTrace trace) async {
-    final campaign = await _readable(
-        trace, () => _store.engineCampaign(campaignId, env: env));
-    if (campaign == null) {
+  /// code [campaignNotFound] or [campaignInvalid]. A player character or
+  /// primary NPC the engine cannot read does not throw here (see
+  /// [TurnContext.charactersReadable]): the steps that need them do.
+  Future<TurnContext> loadTurn(String campaignId, TurnTrace trace) async {
+    final context = await _readable(trace, () => _contextOf(campaignId));
+    if (context == null) {
       throw TurnStreamException('This campaign is not on this device.',
           requestId: trace.requestId, code: campaignNotFound);
     }
-    return campaign;
+    return context;
+  }
+
+  /// [campaignId]'s [TurnContext], or null when it is not stored. Throws an
+  /// [EngineValueError] or a [TypeError] when the row cannot be read.
+  Future<TurnContext?> _contextOf(String campaignId) async {
+    final row = await _store.campaign(campaignId);
+    if (row == null) return null;
+    final campaign = await _store.engineCampaignOf(campaignId, row, env: env);
+    final cards = <String, Map<String, dynamic>?>{};
+    Future<Map<String, dynamic>?> card(String id) async => cards.containsKey(id)
+        ? cards[id]
+        : cards[id] = await _store.characterIn(row, id);
+    var readable = true;
+    Future<Character?> character(String? id) async {
+      if (id == null) return null;
+      try {
+        return _characterOf(id, await card(id));
+      } on EngineValueError {
+        readable = false;
+      } on TypeError {
+        readable = false;
+      }
+      return null;
+    }
+
+    final user = await character(campaign.userCharacterId);
+    final npc = await character(campaign.primaryNpcId);
+    return TurnContext(
+      campaign: campaign,
+      row: row,
+      user: user,
+      npc: npc,
+      cast: await _cast(row, [user, npc], card),
+      cards: cards,
+      charactersReadable: readable,
+      explicitModeAllowed: explicitModeAllowed,
+    );
   }
 
   /// What an opening turn of [campaign] is made from: the two characters'
@@ -89,11 +134,13 @@ class DeviceTurnEngine {
   /// the primary NPC's card (with the campaign's `opening_greeting`), else
   /// from the player character's card. Within a card, `chooseCardGreeting`
   /// picks it. A campaign with no primary NPC (#432) has no NPC name.
-  Future<OpeningContext> openingContext(Campaign campaign, TurnTrace trace) =>
+  Future<OpeningContext> openingContext(TurnContext context, TurnTrace trace) =>
       _readable(trace, () async {
-        final user = await _character(campaign.id, campaign.userCharacterId);
+        if (!context.charactersReadable) throw _invalid(trace);
+        final campaign = context.campaign;
+        final user = context.user;
         final npcId = campaign.primaryNpcId;
-        final npc = await _character(campaign.id, npcId);
+        final npc = context.npc;
         if (user == null || user.role != CharacterRole.user) {
           throw TurnStreamException(
               "The campaign's player character is missing.",
@@ -105,12 +152,12 @@ class DeviceTurnEngine {
               requestId: trace.requestId,
               code: TurnContextError.characterMissing);
         }
-        final row = await _store.campaign(campaign.id);
+        final row = context.row;
         final npcGreetings = npcId == null || npc == null
             ? const <String>[]
-            : cardGreetings(await _store.character(campaign.id, npcId));
-        final userGreetings = cardGreetings(
-            await _store.character(campaign.id, campaign.userCharacterId));
+            : cardGreetings(context.card(npcId));
+        final userGreetings =
+            cardGreetings(context.card(campaign.userCharacterId));
         // The chosen card's greeting; with none there, the other card's.
         final userChosen = campaignOpeningUserGreeting(row);
         final npcGreeting = chooseCardGreeting(npcGreetings,
@@ -172,7 +219,7 @@ class DeviceTurnEngine {
   /// (#531). At 0 the prompt has no history. The result's
   /// [DeviceTurnPrompt.historyTokens] says how much the history took.
   Future<DeviceTurnPrompt> prompt({
-    required Campaign campaign,
+    required TurnContext context,
     required List<Map<String, dynamic>> existing,
     required String playerInput,
     required String sx5Instructions,
@@ -186,13 +233,15 @@ class DeviceTurnEngine {
     int historyBudget = historyTokenBudget,
   }) =>
       _readable(trace, () async {
+        final campaign = context.campaign;
         final position = outlinePosition(
             await _store.engineState.approvedOutline(campaign.id));
-        final narrative = await isNarrative(campaign.id);
-        final relationship = await isRelationship(campaign.id);
-        final user = await _character(campaign.id, campaign.userCharacterId);
-        final npc = await _character(campaign.id, campaign.primaryNpcId);
-        final cast = await _cast(campaign.id, [user, npc]);
+        if (!context.charactersReadable) throw _invalid(trace);
+        final narrative = context.narrative;
+        final relationship = context.relationship;
+        final user = context.user;
+        final npc = context.npc;
+        final cast = context.cast;
         final places = await _placeMap(campaign.id);
         final history = _history(campaign, existing);
         final playNames = _playNames(cast, places);
@@ -215,11 +264,9 @@ class DeviceTurnEngine {
             : (current != null && places[current] != null
                 ? current
                 : latestChangedPlaceId(places.locations));
-        // The device's own settings: house rules (#670), content limits.
-        final row = await _store.campaign(campaign.id);
-        final LoadedCampaignContext context;
+        final LoadedCampaignContext loaded;
         try {
-          context = loadCampaignContext(
+          loaded = loadCampaignContext(
             campaign: campaign,
             user: user,
             npc: npc,
@@ -237,18 +284,16 @@ class DeviceTurnEngine {
                 : mechanicsInstructions(
                     // As the turn's death save left them (#568).
                     player: switch (deathSave) {
-                      final roll? =>
-                        (await _mechanicalCharacter(campaign.id, user))
-                            .withState(roll.state),
-                      null => await _mechanicalCharacter(campaign.id, user),
+                      final roll? => (await _mechanicalCharacter(context, user))
+                          .withState(roll.state),
+                      null => await _mechanicalCharacter(context, user),
                     },
                     npc: npc == null
                         ? null
-                        : await _mechanicalCharacter(campaign.id, npc),
+                        : await _mechanicalCharacter(context, npc),
                     others: [
                       for (final other in cast)
-                        await _mechanicalCharacter(
-                            campaign.id, other.character),
+                        await _mechanicalCharacter(context, other.character),
                     ],
                   ),
             campaignFacts: true,
@@ -262,7 +307,7 @@ class DeviceTurnEngine {
                 if (campaign.primaryNpcId case final npcId?) npcId,
                 for (final other in cast) other.character.id,
               ])
-                storyDetailsOf(await _store.character(campaign.id, id)),
+                storyDetailsOf(context.card(id)),
             ]),
             pinnedFacts: pinnedFactsText(facts, names, sentPinned: sentPinned),
             hiddenPinnedFacts:
@@ -292,15 +337,13 @@ class DeviceTurnEngine {
             continuity: true,
             narrative: narrative,
             relationship: relationship,
-            relationshipStart:
-                campaignRelationshipStart(await _store.campaign(campaign.id)),
+            relationshipStart: context.relationshipStart,
             inPlay: inPlay,
             sticky: sticky,
-            houseRules: houseRulesText(campaignHouseRules(row)),
-            contentLimits: contentLimitsText(
-                campaignContentLimits(row,
-                    explicitModeAllowed: explicitModeAllowed),
-                includeHeat: true),
+            // The device's own settings: house rules (#670), content limits.
+            houseRules: houseRulesText(context.houseRules),
+            contentLimits:
+                contentLimitsText(context.contentLimits, includeHeat: true),
             env: env,
           );
         } on TurnContextError catch (error) {
@@ -321,7 +364,7 @@ class DeviceTurnEngine {
                     ? null
                     : StorySummary(summary.summary,
                         throughTurnId: summary.throughTurnId));
-        final prompt = context.turnPrompt(
+        final prompt = loaded.turnPrompt(
           opening ? openingAction : playerInput,
           model: model,
           history: turns,
@@ -387,7 +430,7 @@ class DeviceTurnEngine {
   /// The dice depend on [turnId] alone, so the roll is the same whichever
   /// reply was used. [trace] records the cut-off and the retry.
   Future<TurnCheck?> decideCheck({
-    required Campaign campaign,
+    required TurnContext context,
     required List<Map<String, dynamic>> existing,
     required String playerInput,
     required String turnId,
@@ -398,25 +441,22 @@ class DeviceTurnEngine {
         complete,
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
-    if (await isNarrative(campaign.id)) return null;
-    OutlinePosition? position;
-    var stats = CheckStats.none;
-    try {
-      position = outlinePosition(
-          await _store.engineState.approvedOutline(campaign.id));
-      stats = await _checkStats(campaign.id, campaign.userCharacterId);
-    } on EngineValueError {
-      // The check is decided without what could not be read.
-    } on TypeError {
-      // As above.
-    }
+    if (context.narrative) return null;
+    final campaign = context.campaign;
+    // The check is decided without what could not be read.
+    final read = await _orNull(() async => (
+          outlinePosition(
+              await _store.engineState.approvedOutline(campaign.id)),
+          await _checkStats(context, campaign.userCharacterId),
+        ));
+    final position = read?.$1;
+    final stats = read?.$2 ?? CheckStats.none;
     final scene = position?.scene;
     final beat = position?.beat;
     final settings = effectiveModelSettings(campaign, defaults: defaults);
     trace.model = settings.model;
     // The device's own settings: house rules and engine rules (#670).
-    final row = await _store.campaign(campaign.id);
-    final rules = campaignEngineRules(row);
+    final rules = context.engineRules;
     final messages = checkDecisionMessages(
       playerInput: playerInput,
       sceneContext: [
@@ -425,7 +465,7 @@ class DeviceTurnEngine {
         if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
       ].join('\n'),
       lastNarration: existing.isEmpty ? '' : _text(existing.last['narration']),
-      houseRules: houseRulesText(campaignHouseRules(row)),
+      houseRules: houseRulesText(context.houseRules),
       rules: rules,
     );
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
@@ -511,7 +551,7 @@ class DeviceTurnEngine {
   /// whose rows hold a value that cannot be stored as JSON, such as an
   /// infinity from the engine's own sums.
   Future<SavedTurn> save({
-    required Campaign campaign,
+    required TurnContext context,
     required List<Map<String, dynamic>> existing,
     required String id,
     required String playerInput,
@@ -523,6 +563,7 @@ class DeviceTurnEngine {
     DeathSaveRoll? deathSave,
     String? opening,
   }) async {
+    final campaign = context.campaign;
     // Read loosely, as the reply was streamed (#407), and traced before
     // anything can fail.
     final reply = readTurnReply(raw);
@@ -562,24 +603,24 @@ class DeviceTurnEngine {
     final turn = applied.turn;
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
-    final (facts, names) = await _facts(campaign, turn);
+    final (facts, names) = await _facts(context, turn);
     final places = await _locations(campaign, turn);
     final move = await _move(campaign, turn, existing, places);
     // A Narrative campaign keeps its stored hit points and conditions as
     // they are, unused, and warns of none.
-    final narrative = await isNarrative(campaign.id);
-    final continuity = narrative ? null : await _continuity(turn, campaign);
+    final narrative = context.narrative;
+    final continuity = narrative ? null : await _continuity(context);
     final mechanics =
-        narrative ? null : await _mechanics(turn, campaign, deathSave);
+        narrative ? null : await _mechanics(turn, context, deathSave);
     final warnings =
         continuityWarnings(turn, player: continuity, mechanics: mechanics);
     // A relationship campaign journals the turns that warm the relationship
     // more than ever. It does not list the NPC's changes below the story
     // (#479): the story shows them, and the NPC state page has them.
-    final relationship = await isRelationship(campaign.id);
+    final relationship = context.relationship;
     final milestone = npcIds.isNotEmpty &&
         relationship &&
-        await _milestone(campaign, applied.campaign.primaryNpcState);
+        _milestone(context, applied.campaign.primaryNpcState);
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
@@ -720,36 +761,27 @@ class DeviceTurnEngine {
   /// still saved.
   Future<MoveChanges> _move(Campaign campaign, Turn turn,
       List<Map<String, dynamic>> existing, LocationChanges places) async {
-    try {
-      var map = places.map;
-      if (map == null) {
-        final stored = await _store.engineState.locations(campaign.id);
-        map = stored.isEmpty ? null : LocationMap(stored);
-      }
-      return applyMoveProposals(turn,
-          map: map, currentId: latestPlaceId(existing), env: env);
-    } on EngineValueError {
-      // LocationMapError is one.
-      return const MoveChanges();
-    } on TypeError {
-      return const MoveChanges();
-    }
+    // LocationMapError is an EngineValueError.
+    return await _orNull(() async {
+          var map = places.map;
+          if (map == null) {
+            final stored = await _store.engineState.locations(campaign.id);
+            map = stored.isEmpty ? null : LocationMap(stored);
+          }
+          return applyMoveProposals(turn,
+              map: map, currentId: latestPlaceId(existing), env: env);
+        }) ??
+        const MoveChanges();
   }
 
   /// The places of [campaignId], checked, for the turn prompt; null when
   /// it has none or they cannot be read or do not fit together. The prompt
   /// then lists no places, and the turn goes on.
-  Future<LocationMap?> _placeMap(String campaignId) async {
-    try {
-      final places = await _store.engineState.locations(campaignId);
-      return places.isEmpty ? null : LocationMap(places);
-    } on EngineValueError {
-      // LocationMapError is one.
-      return null;
-    } on TypeError {
-      return null;
-    }
-  }
+  // LocationMapError is an EngineValueError.
+  Future<LocationMap?> _placeMap(String campaignId) => _orNull(() async {
+        final places = await _store.engineState.locations(campaignId);
+        return places.isEmpty ? null : LocationMap(places);
+      });
 
   /// What [turn]'s location proposals change. A proposal that may not be
   /// applied is left out and the turn is still saved, as a fact proposal
@@ -759,17 +791,12 @@ class DeviceTurnEngine {
         .any((proposal) => proposal.type == locationProposal)) {
       return const LocationChanges();
     }
-    try {
-      return applyLocationProposals(
-        turn,
-        existing: await _store.engineState.locations(campaign.id),
-        env: env,
-      );
-    } on EngineValueError {
-      return const LocationChanges();
-    } on TypeError {
-      return const LocationChanges();
-    }
+    return await _orNull(() async => applyLocationProposals(
+              turn,
+              existing: await _store.engineState.locations(campaign.id),
+              env: env,
+            )) ??
+        const LocationChanges();
   }
 
   /// What [turn]'s memory, relationship and world fact proposals change,
@@ -779,32 +806,21 @@ class DeviceTurnEngine {
   /// read. A stored fact that cannot be read is left out (see
   /// `EngineStateStore.campaignFacts`).
   Future<(FactChanges, Map<String, String>)> _facts(
-      Campaign campaign, Turn turn) async {
-    if (!turn.proposedUpdates
-        .any((proposal) => factProposalTypes.contains(proposal.type))) {
+      TurnContext context, Turn turn) async {
+    if (!context.charactersReadable ||
+        !turn.proposedUpdates
+            .any((proposal) => factProposalTypes.contains(proposal.type))) {
       return (const FactChanges(), const <String, String>{});
     }
-    final List<Character> characters;
-    try {
-      characters = [
-        for (final id in [campaign.userCharacterId, campaign.primaryNpcId])
-          if (id != null)
-            if (await _character(campaign.id, id) case final character?)
-              character,
-      ];
-      characters.addAll([
-        for (final other in await _cast(campaign.id, characters))
-          other.character,
-      ]);
-    } on EngineValueError {
-      return (const FactChanges(), const <String, String>{});
-    } on TypeError {
-      return (const FactChanges(), const <String, String>{});
-    }
+    final characters = [
+      if (context.user case final user?) user,
+      if (context.npc case final npc?) npc,
+      for (final other in context.cast) other.character,
+    ];
     final changes = applyFactProposals(
       turn,
       characters: characters,
-      existing: await _store.engineState.campaignFacts(campaign.id, env: env),
+      existing: await _store.engineState.campaignFacts(context.id, env: env),
       env: env,
     );
     return (changes, _names(characters));
@@ -813,18 +829,11 @@ class DeviceTurnEngine {
   /// The player character of [campaign] as [turn] found them, before its
   /// changes, for its continuity warnings; null when they cannot be read,
   /// which gives no warning of its own.
-  Future<MechanicalCharacter?> _continuity(Turn turn, Campaign campaign) async {
-    try {
-      return switch (await _character(campaign.id, campaign.userCharacterId)) {
-        final user? => await _mechanicalCharacter(campaign.id, user),
+  Future<MechanicalCharacter?> _continuity(TurnContext context) async =>
+      switch (context.user) {
+        final user? => await _orNull(() => _mechanicalCharacter(context, user)),
         null => null,
       };
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
-  }
 
   /// Whether [campaignId] is played as a story alone (see [PlayStyle]). A
   /// campaign that cannot be read counts as Rules.
@@ -855,12 +864,13 @@ class DeviceTurnEngine {
   /// to tell which pinned facts are sent (#487). Empty when the campaign is
   /// not stored.
   Future<Map<String, String>> factNames(String campaignId) async {
-    final campaign = await _store.engineCampaign(campaignId, env: env);
-    if (campaign == null) return const {};
-    final user = await _character(campaign.id, campaign.userCharacterId);
-    final npc = await _character(campaign.id, campaign.primaryNpcId);
-    final cast = await _cast(campaignId, [user, npc]);
-    return _names([user, npc, for (final other in cast) other.character]);
+    final context = await _contextOf(campaignId);
+    if (context == null) return const {};
+    return _names([
+      context.user,
+      context.npc,
+      for (final other in context.cast) other.character,
+    ]);
   }
 
   static Map<String, String> _names(Iterable<Character?> characters) => {
@@ -871,11 +881,11 @@ class DeviceTurnEngine {
   /// Whether a relationship campaign's turn that left the primary NPC in
   /// [after] is a milestone; false when the campaign's characters cannot be
   /// read.
-  Future<bool> _milestone(Campaign campaign, NpcState? after) async {
-    final user = await _character(campaign.id, campaign.userCharacterId);
-    final npc = await _character(campaign.id, campaign.primaryNpcId);
-    if (user == null || npc == null) return false;
-    return isRelationshipMilestone(campaign.primaryNpcState, after, user.name);
+  bool _milestone(TurnContext context, NpcState? after) {
+    final user = context.user;
+    if (user == null || context.npc == null) return false;
+    return isRelationshipMilestone(
+        context.campaign.primaryNpcState, after, user.name);
   }
 
   /// The row of [turn]'s journal entry, which names the act, scene and
@@ -887,15 +897,8 @@ class DeviceTurnEngine {
   /// turn is saved either way.
   Future<LocalRow?> _journalRow(Turn turn, OutlineAdvance? advance,
       {bool milestone = false}) async {
-    OutlinePosition? position;
-    try {
-      position = outlinePosition(
-          await _store.engineState.approvedOutline(turn.campaignId));
-    } on EngineValueError {
-      position = null;
-    } on TypeError {
-      position = null;
-    }
+    final position = await _orNull(() async => outlinePosition(
+        await _store.engineState.approvedOutline(turn.campaignId)));
     try {
       return EngineStateStore.journalEntryRow(turnJournalEntry(turn,
           position: position,
@@ -914,30 +917,31 @@ class DeviceTurnEngine {
   /// the state it left them in, and their row is saved even when no
   /// proposal changes it.
   Future<MechanicalResult?> _mechanics(
-      Turn turn, Campaign campaign, DeathSaveRoll? deathSave) async {
+      Turn turn, TurnContext context, DeathSaveRoll? deathSave) async {
     if (deathSave == null &&
         !turn.proposedUpdates
             .any((proposal) => proposal.type == mechanicalChangeProposal)) {
       return null;
     }
-    final user = await _character(campaign.id, campaign.userCharacterId);
-    final npc = await _character(campaign.id, campaign.primaryNpcId);
+    final user = context.user;
+    final npc = context.npc;
     // A campaign with no primary NPC (#432) has no "npc" target; one whose
-    // named NPC is gone changes nothing.
-    if (user == null || (campaign.primaryNpcId != null && npc == null)) {
+    // named NPC is gone, or cannot be read, changes nothing.
+    if (user == null ||
+        (context.campaign.primaryNpcId != null && npc == null)) {
       return null;
     }
-    final player = await _mechanicalCharacter(campaign.id, user);
+    final player = await _mechanicalCharacter(context, user);
     final result = applyMechanicalProposals(
       turn,
       {
         MechanicalTarget.player:
             deathSave == null ? player : player.withState(deathSave.state),
         if (npc != null)
-          MechanicalTarget.npc: await _mechanicalCharacter(campaign.id, npc),
-        for (final other in await _cast(campaign.id, [user, npc]))
+          MechanicalTarget.npc: await _mechanicalCharacter(context, npc),
+        for (final other in context.cast)
           other.character.name:
-              await _mechanicalCharacter(campaign.id, other.character),
+              await _mechanicalCharacter(context, other.character),
       },
       env: env,
     );
@@ -958,83 +962,71 @@ class DeviceTurnEngine {
   /// [turnId] (`deathSaveSeed`), so a turn tried again rolls the same die.
   /// A character that cannot be read rolls none.
   Future<DeathSaveRoll?> deathSave(
-      {required Campaign campaign, required String turnId}) async {
-    try {
-      if (await isNarrative(campaign.id)) return null;
-      final user = await _character(campaign.id, campaign.userCharacterId);
-      if (user == null) return null;
-      final player = await _mechanicalCharacter(campaign.id, user);
+      {required TurnContext context, required String turnId}) async {
+    final user = context.user;
+    if (context.narrative || user == null) return null;
+    return _orNull(() async {
+      final player = await _mechanicalCharacter(context, user);
       return rollDeathSave(player.name, player.state,
           seed: deathSaveSeed(turnId), env: env);
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    });
   }
 
-  /// [campaignId]'s other NPCs that a turn can use, in the order the
-  /// campaign lists them, at most `maxCampaignNpcs`: each a stored NPC
-  /// whose name is not that of one of [named] or an earlier one, without
-  /// regard to case, so a proposal that names one names only one.
+  /// The other NPCs that a turn of the campaign stored as [row] can use,
+  /// in the order it lists them, at most `maxCampaignNpcs`: each a stored
+  /// NPC whose name is not that of one of [named] or an earlier one,
+  /// without regard to case, so a proposal that names one names only one.
+  /// [card] reads a character's card.
   ///
   /// They are extra, like the journal: a row that cannot be read is left
-  /// out, and so are all of them when the campaign cannot be read.
-  Future<List<({CastMember member, Character character})>> _cast(
-      String campaignId, Iterable<Character?> named) async {
-    final cast = <({CastMember member, Character character})>[];
-    final Map<String, dynamic>? campaign;
-    try {
-      campaign = await _store.campaign(campaignId);
-    } on TypeError {
-      return cast;
-    }
+  /// out.
+  Future<List<CastCharacter>> _cast(
+      Map<String, dynamic> row,
+      Iterable<Character?> named,
+      Future<Map<String, dynamic>?> Function(String id) card) async {
+    final cast = <CastCharacter>[];
     final names = {
       for (final character in named)
         if (character != null) character.name.trim().toLowerCase(),
       MechanicalTarget.player,
       MechanicalTarget.npc,
     };
-    for (final id in additionalNpcIds(campaign)) {
+    for (final id in additionalNpcIds(row)) {
       if (cast.length >= maxCampaignNpcs) break;
       if (named.any((character) => character?.id == id)) continue;
-      try {
-        final row = await _store.character(campaignId, id);
-        if (row == null || row['role'] != CharacterRole.npc) continue;
-        final character = await _character(campaignId, id);
+      final other = await _orNull(() async {
+        final stored = await card(id);
+        if (stored == null || stored['role'] != CharacterRole.npc) return null;
+        final character = _characterOf(id, stored);
         if (character == null ||
             !names.add(character.name.trim().toLowerCase())) {
-          continue;
+          return null;
         }
-        cast.add((
+        return (
           member: CastMember(
             characterId: id,
             name: character.name,
             description: character.description,
-            aliases: jsonStrings(row['aliases']),
-            personality: jsonStrings(row['personality']),
-            goals: jsonStrings(row['goals']),
+            aliases: jsonStrings(stored['aliases']),
+            personality: jsonStrings(stored['personality']),
+            goals: jsonStrings(stored['goals']),
           ),
           character: character,
-        ));
-      } on EngineValueError {
-        continue;
-      } on TypeError {
-        continue;
-      }
+        );
+      });
+      if (other != null) cast.add(other);
     }
     return cast;
   }
 
-  /// [character]'s mechanical state in [campaignId] (see [_mechanicalState]),
+  /// [character]'s mechanical state in [context] (see [_mechanicalState]),
   /// with the identity its card's fifth edition sheet gives, if any (#406),
   /// and a summary of that sheet from the same current state (#566): the
   /// numbers [_checkStats] gives, with its spells, slots and items.
   Future<MechanicalCharacter> _mechanicalCharacter(
-      String campaignId, Character character) async {
-    final state = await _mechanicalState(campaignId, character.id);
-    final sheet =
-        characterSheetOf(await _store.character(campaignId, character.id));
+      TurnContext context, Character character) async {
+    final state = await _mechanicalState(context, character.id);
+    final sheet = characterSheetOf(context.card(character.id));
     return MechanicalCharacter(
       characterId: character.id,
       name: character.name,
@@ -1044,7 +1036,7 @@ class DeviceTurnEngine {
     );
   }
 
-  /// The mechanical state of [characterId] in [campaignId], its campaign
+  /// The mechanical state of [characterId] in [context], its campaign
   /// state (see `campaignMechanicalState`, #515): the campaign card's
   /// `mechanical` (a card's state that cannot be read counts as none), with
   /// the hit points, conditions, audit, inventory and resources the
@@ -1054,12 +1046,11 @@ class DeviceTurnEngine {
   /// ability score) reaches the next turn, and what the story did to the
   /// character is kept.
   Future<MechanicalState> _mechanicalState(
-      String campaignId, String characterId) async {
+      TurnContext context, String characterId) async {
     final stored =
-        await _store.engineState.mechanicalState(campaignId, characterId);
+        await _store.engineState.mechanicalState(context.id, characterId);
     MechanicalState? card;
-    final mechanical =
-        (await _store.character(campaignId, characterId))?['mechanical'];
+    final mechanical = context.card(characterId)?['mechanical'];
     if (mechanical is Map) {
       try {
         card = MechanicalState.validate(mechanical, env);
@@ -1070,17 +1061,17 @@ class DeviceTurnEngine {
     return campaignMechanicalState(card: card, story: stored, env: env);
   }
 
-  /// [characterId]'s numbers for checks in [campaignId] (#565): their
+  /// [characterId]'s numbers for checks in [context] (#565): their
   /// current mechanical state (see [_mechanicalState]), so the current
   /// card's scores, proficiency bonus and skill and saving throw totals,
   /// with the proficiencies its fifth edition sheet marks, if it has one.
   ///
   /// The one source of these numbers for a turn's check, and for what the
   /// turn's prompt says the character can do (#566).
-  Future<CheckStats> _checkStats(String campaignId, String characterId) async {
-    final state = await _mechanicalState(campaignId, characterId);
-    final sheet =
-        characterSheetOf(await _store.character(campaignId, characterId));
+  Future<CheckStats> _checkStats(
+      TurnContext context, String characterId) async {
+    final state = await _mechanicalState(context, characterId);
+    final sheet = characterSheetOf(context.card(characterId));
     return CheckStats.of(state, sheet: sheet);
   }
 
@@ -1093,25 +1084,25 @@ class DeviceTurnEngine {
   /// about the player character and how the last turn moved it (see
   /// `relationshipStatusLine`).
   Future<List<String>> status(String campaignId) async {
-    final relationship = await _relationshipStatus(campaignId);
-    if (await isNarrative(campaignId)) {
+    // Read once, for both kinds of line (#575).
+    final context = await _orNull(() => _contextOf(campaignId));
+    if (context == null) return const [];
+    final relationship = await _relationshipStatus(context);
+    if (context.narrative) {
       return [if (relationship != null) relationship];
     }
-    final mechanics = await _mechanicsStatus(campaignId);
+    final mechanics = await _mechanicsStatus(context);
     return [if (relationship != null) relationship, ...mechanics];
   }
 
   /// The relationship line of a relationship campaign, or null for an
   /// adventure or a campaign that cannot be read.
-  Future<String?> _relationshipStatus(String campaignId) async {
-    if (!await isRelationship(campaignId)) return null;
-    try {
-      final campaign = await _store.engineCampaign(campaignId, env: env);
-      if (campaign == null) return null;
-      final user = await _character(campaign.id, campaign.userCharacterId);
-      final npc = await _character(campaign.id, campaign.primaryNpcId);
-      if (user == null || npc == null) return null;
-      final turns = await _store.listTurns(campaignId);
+  Future<String?> _relationshipStatus(TurnContext context) async {
+    final user = context.user;
+    final npc = context.npc;
+    if (!context.relationship || user == null || npc == null) return null;
+    return _orNull(() async {
+      final turns = await _store.listTurns(context.id);
       int sequence(Map<String, dynamic> row) =>
           row['sequence'] is num ? (row['sequence'] as num).toInt() : 0;
       turns.sort((a, b) => sequence(a).compareTo(sequence(b)));
@@ -1123,43 +1114,34 @@ class DeviceTurnEngine {
                   : const [])
                 if (id is String) id,
             ];
-      return relationshipStatusLine(npc.name,
-          lastRelationshipMove(campaign.primaryNpcState, user.name, lastIds));
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
+      return relationshipStatusLine(
+          npc.name,
+          lastRelationshipMove(
+              context.campaign.primaryNpcState, user.name, lastIds));
+    });
   }
 
-  Future<List<String>> _mechanicsStatus(String campaignId) async {
-    try {
-      final campaign = await _store.engineCampaign(campaignId, env: env);
-      if (campaign == null) return const [];
-      final lines = <String>[];
-      final user = await _character(campaign.id, campaign.userCharacterId);
-      final npc = await _character(campaign.id, campaign.primaryNpcId);
-      for (final id in [
-        campaign.userCharacterId,
-        if (campaign.primaryNpcId case final npcId?) npcId,
-        for (final other in await _cast(campaignId, [user, npc]))
-          other.character.id,
-      ]) {
-        final character = await _character(campaign.id, id);
-        if (character == null) continue;
-        final state = await _mechanicalState(campaignId, id);
-        final current = state.hitPointsCurrent;
-        final maximum = state.hitPointsMaximum;
-        final hurt = current != null && (maximum == null || current < maximum);
-        if (!hurt && state.conditions.isEmpty) continue;
-        lines.add(statusLine(character.name, state));
-      }
-      return lines;
-    } on EngineValueError {
-      return const [];
-    } on TypeError {
-      return const [];
-    }
+  Future<List<String>> _mechanicsStatus(TurnContext context) async {
+    if (!context.charactersReadable) return const [];
+    return await _orNull(() async {
+          final lines = <String>[];
+          for (final character in [
+            context.user,
+            context.npc,
+            for (final other in context.cast) other.character,
+          ]) {
+            if (character == null) continue;
+            final state = await _mechanicalState(context, character.id);
+            final current = state.hitPointsCurrent;
+            final maximum = state.hitPointsMaximum;
+            final hurt =
+                current != null && (maximum == null || current < maximum);
+            if (!hurt && state.conditions.isEmpty) continue;
+            lines.add(statusLine(character.name, state));
+          }
+          return lines;
+        }) ??
+        const [];
   }
 
   /// [name]'s hit points and conditions in one line, such as
@@ -1184,14 +1166,8 @@ class DeviceTurnEngine {
         .any((proposal) => proposal.type == beatTransitionProposal)) {
       return null;
     }
-    final OutlineDraft? outline;
-    try {
-      outline = await _store.engineState.approvedOutline(turn.campaignId);
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    final outline = await _orNull(
+        () => _store.engineState.approvedOutline(turn.campaignId));
     if (outline == null) return null;
     return advanceOutline(outline, turn, offeredBeatId: beatId, env: env);
   }
@@ -1201,15 +1177,8 @@ class DeviceTurnEngine {
   /// or the stored outline cannot be read. It carries a pacing suggestion
   /// when the scene has stalled (see `stalledSuggestion`).
   Future<CurrentScene?> currentScene(String campaignId) async {
-    final OutlinePosition? position;
-    try {
-      position =
-          outlinePosition(await _store.engineState.approvedOutline(campaignId));
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    final position = await _orNull(() async =>
+        outlinePosition(await _store.engineState.approvedOutline(campaignId)));
     if (position == null) return null;
     final objective = position.beat.objective.trim();
     return CurrentScene(
@@ -1223,53 +1192,40 @@ class DeviceTurnEngine {
   /// The name of the place [campaignId]'s latest turn ended at, or null
   /// when there is none, the player may not know it, or it cannot be read.
   /// Like the scene, it is extra.
-  Future<String?> currentPlace(String campaignId) async {
-    try {
-      final id = latestPlaceId(await _store.listTurns(campaignId));
-      if (id == null) return null;
-      for (final place in await _store.engineState.locations(campaignId)) {
-        if (place.id == id) return place.playerVisible ? place.name : null;
-      }
-      return null;
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
-  }
+  Future<String?> currentPlace(String campaignId) => _orNull(() async {
+        final id = latestPlaceId(await _store.listTurns(campaignId));
+        if (id == null) return null;
+        for (final place in await _store.engineState.locations(campaignId)) {
+          if (place.id == id) return place.playerVisible ? place.name : null;
+        }
+        return null;
+      });
 
   /// The suggestion for a stalled scene, or null. Like the scene itself
   /// it is extra: when it cannot be worked out there is none.
-  Future<PacingPrompt?> _pacing(
-      String campaignId, OutlinePosition position) async {
-    try {
-      final turnTimes = [
-        for (final turn in await _store.listTurns(campaignId))
-          turn['created_at'],
-      ];
-      final suggestion = await isRelationship(campaignId)
-          ? stalledRelationshipSuggestion(position, turnTimes, env: env)
-          : stalledSuggestion(position, turnTimes, env: env);
-      if (suggestion == null) return null;
-      return PacingPrompt(
-          beatId: position.beat.id, message: suggestion.message);
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
-  }
+  Future<PacingPrompt?> _pacing(String campaignId, OutlinePosition position) =>
+      _orNull(() async {
+        final turnTimes = [
+          for (final turn in await _store.listTurns(campaignId))
+            turn['created_at'],
+        ];
+        final suggestion = await isRelationship(campaignId)
+            ? stalledRelationshipSuggestion(position, turnTimes, env: env)
+            : stalledSuggestion(position, turnTimes, env: env);
+        if (suggestion == null) return null;
+        return PacingPrompt(
+            beatId: position.beat.id, message: suggestion.message);
+      });
 
   /// What the player is told when [applied] proposals changed the NPC's
   /// state, as the backend words it, or null when none did.
   static String? outcomeSummary(int applied) =>
       applied > 0 ? 'Applied state updates: $applied' : null;
 
-  /// The stored character [id] as the engine reads it, or null when [id] is
-  /// null (a campaign with no primary NPC, #432) or it is not stored.
-  Future<Character?> _character(String campaignId, String? id) async {
-    if (id == null) return null;
-    final row = await _store.character(campaignId, id);
+  /// The character [id] stored as [row] as the engine reads it, or null
+  /// when it is not stored. Throws an [EngineValueError] or a [TypeError]
+  /// when [row] cannot be read.
+  Character? _characterOf(String id, Map<String, dynamic>? row) {
     if (row == null) return null;
     return Character.validate({
       'id': id,
@@ -1353,17 +1309,33 @@ class DeviceTurnEngine {
     ];
   }
 
+  /// The [TurnStreamException] for stored data the engine cannot read.
+  static TurnStreamException _invalid(TurnTrace trace) =>
+      TurnStreamException(_campaignInvalidMessage,
+          requestId: trace.requestId, code: campaignInvalid);
+
+  /// Runs [read], or gives null when the stored data it reads is in a form
+  /// the engine cannot read: the parts of a turn that are extra go on
+  /// without it.
+  static Future<T?> _orNull<T>(Future<T?> Function() read) async {
+    try {
+      return await read();
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   /// Runs [read]; stored data the engine refuses becomes a
   /// [TurnStreamException] with the code [campaignInvalid].
   Future<T> _readable<T>(TurnTrace trace, Future<T> Function() read) async {
     try {
       return await read();
     } on EngineValueError {
-      throw TurnStreamException(_campaignInvalidMessage,
-          requestId: trace.requestId, code: campaignInvalid);
+      throw _invalid(trace);
     } on TypeError {
-      throw TurnStreamException(_campaignInvalidMessage,
-          requestId: trace.requestId, code: campaignInvalid);
+      throw _invalid(trace);
     }
   }
 }

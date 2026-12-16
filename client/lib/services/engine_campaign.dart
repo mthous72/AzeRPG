@@ -20,6 +20,18 @@ Future<Campaign?> loadEngineCampaign(
 }) async {
   final row = await database.get('campaigns', campaignId);
   if (row == null) return null;
+  return engineCampaignOf(database, campaignId, row, env: env);
+}
+
+/// The campaign [campaignId] as the engine reads it from its stored [row],
+/// already read (#575), with its primary NPC's state from [database]. Reads
+/// [row] as [loadEngineCampaign] does, and throws as it does.
+Future<Campaign> engineCampaignOf(
+  LocalDatabaseApi database,
+  String campaignId,
+  Map<String, dynamic> row, {
+  EngineEnv env = const EngineEnv(),
+}) async {
   final npcId = row['primary_npc_id'];
   final state = npcId is String && npcId.isNotEmpty
       ? await EngineStateStore(database).npcState(campaignId, npcId)
