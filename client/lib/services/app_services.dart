@@ -44,6 +44,7 @@ import 'provider_catalog.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
+import 'settings/startup_mode_store.dart';
 import 'settings/default_engine_rules_store.dart';
 import 'settings/default_house_rules_store.dart';
 import 'settings/default_prompt_settings_store.dart';
@@ -167,6 +168,9 @@ class AppServices {
   /// (#430). The home listens to it.
   late final AdvancedFeaturesStore advancedFeatures =
       AdvancedFeaturesStore(database);
+
+  /// Which mode the app opens in, one setting of this device (#789).
+  late final StartupModeStore startupMode = StartupModeStore(database);
 
   /// The app's theme, one setting of this device (#466). The app listens
   /// to it.
@@ -467,6 +471,7 @@ class AppServices {
     if (_ownsHttpClient) httpClient.close();
     _speech?.dispose();
     advancedFeatures.dispose();
+    startupMode.dispose();
     themeChoice.dispose();
     automaticUpdateCheck.dispose();
   }
