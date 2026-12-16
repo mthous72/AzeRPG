@@ -57,11 +57,11 @@ class OfflineTurnProvider implements TurnProvider {
     // A campaign that has begun gets no second opening.
     if (opening && existing.isNotEmpty) return;
     final engine = DeviceTurnEngine(store);
-    final campaign = await engine.loadCampaign(campaignId, trace);
+    final context = await engine.loadTurn(campaignId, trace);
     final id = turnId ?? newRequestId();
     final String narration;
     if (opening) {
-      final parts = await engine.openingContext(campaign, trace);
+      final parts = await engine.openingContext(context, trace);
       final greeting = parts.cardGreeting;
       narration = greeting ??
           templateOpening(
@@ -71,7 +71,7 @@ class OfflineTurnProvider implements TurnProvider {
             hook: parts.hook,
           );
       await engine.save(
-        campaign: campaign,
+        context: context,
         existing: existing,
         id: id,
         playerInput: '',
@@ -86,7 +86,7 @@ class OfflineTurnProvider implements TurnProvider {
       narration = 'Offline turn ${existing.length + 1}: '
           '${_responses[random.nextInt(_responses.length)]} to "$playerInput".';
       await engine.save(
-        campaign: campaign,
+        context: context,
         existing: existing,
         id: id,
         playerInput: playerInput,

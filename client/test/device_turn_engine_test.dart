@@ -925,7 +925,8 @@ void main() {
       final trace = TurnTrace('r');
 
       await DeviceTurnEngine(store).save(
-        campaign: campaign,
+        context: TurnContext(
+            campaign: campaign, row: const {}, user: null, npc: null),
         existing: const [],
         id: 't1',
         playerInput: 'ask Edrin',

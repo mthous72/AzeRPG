@@ -1,0 +1,89 @@
+import '../../engine/engine.dart';
+import '../campaign_prompt_settings.dart' as device;
+import '../engine_campaign.dart';
+import '../json_coerce.dart';
+
+/// One of a campaign's other NPCs as a turn reads it: what the prompt says
+/// of them, and the character the engine plays.
+typedef CastCharacter = ({CastMember member, Character character});
+
+/// A campaign as a turn found it when it began (#575): the stored row, the
+/// settings read from it, and its characters and their cards, each read
+/// once and passed to every step of the turn (see
+/// `DeviceTurnEngine.loadTurn`).
+///
+/// Engine state the turn changes as it goes (mechanical states, facts,
+/// places, the outline) is not kept here: each step reads it when it needs
+/// it.
+class TurnContext {
+  const TurnContext({
+    required this.campaign,
+    required this.row,
+    required this.user,
+    required this.npc,
+    this.cast = const [],
+    this.cards = const {},
+    this.charactersReadable = true,
+    this.explicitModeAllowed = false,
+  });
+
+  /// The campaign as the engine reads it, with its primary NPC's state.
+  final Campaign campaign;
+
+  /// The stored campaign row, in the device's own shape.
+  final Map<String, dynamic> row;
+
+  /// The player character, or null when it is not stored.
+  final Character? user;
+
+  /// The primary NPC, or null for a campaign with none (#432) or when it is
+  /// not stored.
+  final Character? npc;
+
+  /// The other NPCs a turn can use (see `DeviceTurnEngine` for which).
+  final List<CastCharacter> cast;
+
+  /// The card each of [user], [npc] and [cast] plays with, by character ID
+  /// (see `CampaignCards`); null for one that is not stored.
+  final Map<String, Map<String, dynamic>?> cards;
+
+  /// False when the player character or the primary NPC is stored in a form
+  /// the engine cannot read. They are then null, and the steps that need
+  /// them fail or go on without them as they did before #575.
+  final bool charactersReadable;
+
+  /// Whether this build offers Explicit mode (#676).
+  final bool explicitModeAllowed;
+
+  String get id => campaign.id;
+
+  /// Whether the campaign is played as a story alone (see [PlayStyle]).
+  bool get narrative => campaignPlayStyle(row) == PlayStyle.narrative;
+
+  /// Whether the campaign is relationship roleplay (see [CampaignType]).
+  bool get relationship => campaignTypeOf(row) == CampaignType.relationship;
+
+  /// The campaign's house rules (#670), or ''.
+  String get houseRules => campaignHouseRules(row);
+
+  /// The campaign's engine rules (#670).
+  EngineRules get engineRules => campaignEngineRules(row);
+
+  /// The campaign's content limits as this build plays them, or null.
+  ContentLimits? get contentLimits =>
+      campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed);
+
+  /// Where a relationship campaign's relationship starts (#648).
+  String get relationshipStart => campaignRelationshipStart(row);
+
+  /// Whether a model that reasons first is asked to reason as little as it
+  /// can: unless the campaign lets it (#481).
+  bool get lightReasoning =>
+      !device.CampaignPromptSettings.fromJson(jsonMap(row['prompt_settings']))
+          .modelSettings
+          .reasoning;
+
+  /// The card of [characterId], or null.
+  Map<String, dynamic>? card(String? characterId) =>
+      characterId == null ? null : cards[characterId];
+}
