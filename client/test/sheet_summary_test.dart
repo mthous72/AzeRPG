@@ -167,7 +167,7 @@ void main() {
           contains('- Ari (the player character): level 3 elf wizard '
               '(Evoker); 20 of 20 hit points; no conditions\n'
               '  Sheet: AC 11; skills Arcana +5'));
-      expect(text, endsWith(sheetSummaryInstruction));
+      expect(text, endsWith('$sheetSummaryInstruction\n$inventoryInstruction'));
       expect(player.withState(state).sheet, player.sheet);
     });
 

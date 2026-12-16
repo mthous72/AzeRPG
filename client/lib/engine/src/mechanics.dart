@@ -166,7 +166,8 @@ class MechanicalStateEngine {
 
 /// The keys of a character's mechanical state the story keeps (#515): the
 /// engine changes hit points and conditions and records them, and inventory
-/// is kept as the story left it. Death saves (#568) and what was spent of
+/// is kept as the story left it, with the items and gold the engine gave and
+/// took (#570). Death saves (#568) and what was spent of
 /// the resources and hit dice (#569) are the story's too; the resources
 /// themselves are the card's maximums, so a sheet change reaches play.
 const storyTrackedMechanicalKeys = {

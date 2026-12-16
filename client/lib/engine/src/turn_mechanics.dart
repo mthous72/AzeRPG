@@ -9,6 +9,7 @@ library;
 
 import 'death_saves.dart';
 import 'errors.dart';
+import 'inventory.dart';
 import 'mechanics.dart';
 import 'models.dart';
 import 'py_text.dart';
@@ -205,7 +206,7 @@ String mechanicsInstructions({
     player,
     if (npc != null) npc,
     ...others
-  ].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction' : ''}';
+  ].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}';
 }
 
 /// Added to [mechanicsInstructions] when a character has resources or hit
@@ -215,6 +216,14 @@ const restInstruction =
     'Use "resource_restored" with "resource" and "amount" when a feature gives some back. '
     'When the characters rest, add "short_rest" with "amount": the hit dice the character spends to heal (0 for none), or "long_rest", which restores hit points, hit dice, spell slots and resources. '
     'The engine rolls the hit dice and keeps the counts: never state a number of slots, uses or hit points it has not given.';
+
+/// Added to [mechanicsInstructions] when a character has a Sheet line
+/// (#570): how items and gold change.
+const inventoryInstruction =
+    'Items and gold: when a character picks up, buys or is given an item, add a "mechanical_change" with "change": "item_gained", "item" (its name) and, for several, "amount". '
+    'When an item is used up, such as a potion, a scroll or ammunition, use "item_used"; when it is given away, sold, dropped or stolen, use "item_lost". Name it as the Sheet line lists it. '
+    'For gold use "gold_changed" with "amount": a whole number, positive to gain and negative to spend or lose. A sale or a purchase is an item change and a gold change. '
+    'The engine keeps the items and the gold: never state a total it has not given.';
 
 /// Added to [mechanicsInstructions] when a character has a Sheet line
 /// (#566): what the line is for.
@@ -300,6 +309,17 @@ MechanicalResult applyMechanicalProposals(
       continue;
     }
     try {
+      // Items and gold (#570).
+      if (inventoryChangeTypes.contains(proposal.payload['change'])) {
+        final item = _readInventory(proposal, current);
+        final before = current[item.target]!;
+        final result = _applyInventory(before, item);
+        current[item.target] = before.withState(result.state);
+        changed.add(item.target);
+        applied.add(proposal.id);
+        outcomes.add(MechanicalOutcome(item.target, result.summary));
+        continue;
+      }
       // Resources and rests (#569).
       if (restChangeTypes.contains(proposal.payload['change'])) {
         final rest = _readRest(proposal, current);
@@ -373,6 +393,8 @@ MechanicalResult applyMechanicalProposals(
     } on _Rejection catch (rejection) {
       rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
     } on RestRejection catch (rejection) {
+      rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
+    } on InventoryRejection catch (rejection) {
       rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
     } on EngineValueError {
       rejected.add(RejectedMechanicalProposal(proposal, 'not a valid change'));
@@ -492,6 +514,89 @@ class _Rejection implements Exception {
 }
 
 const _allowedKeys = {'character', 'change', 'amount', 'condition'};
+
+/// An item or gold change (#570), read from a proposal.
+typedef _InventoryChange = ({
+  String target,
+  String change,
+  String? item,
+  int amount,
+});
+
+_InventoryChange _readInventory(
+    TurnProposal proposal, Map<String, MechanicalCharacter> characters) {
+  final payload = proposal.payload;
+  final change = payload['change'] as String;
+  final allowed = change == goldChangedChange
+      ? {'character', 'change', 'amount'}
+      : {'character', 'change', 'item', 'amount'};
+  if (payload.keys.any((key) => !allowed.contains(key))) {
+    throw const _Rejection('it has fields a change does not have');
+  }
+  final named = payload['character'];
+  final target = named is String ? _target(characters, named) : null;
+  if (target == null) {
+    throw const _Rejection('it names no character of the campaign');
+  }
+  final amount = payload['amount'];
+  if (change == goldChangedChange) {
+    if (amount is! int || amount == 0 || amount.abs() > maxGoldChange) {
+      throw const _Rejection('its amount is not a whole number in range');
+    }
+    return (target: target, change: change, item: null, amount: amount);
+  }
+  final item = payload['item'];
+  if (item is! String || !isItemName(item)) {
+    throw const _Rejection('its item is missing, too long or not an item');
+  }
+  if (amount != null &&
+      (amount is! int || amount < 1 || amount > maxItemChange)) {
+    throw const _Rejection('its amount is not a whole number in range');
+  }
+  return (
+    target: target,
+    change: change,
+    item: pyStrip(item),
+    amount: amount as int? ?? 1,
+  );
+}
+
+/// What [item] does to [before], and what the player is told. Throws an
+/// [InventoryRejection] when it may not be applied.
+({MechanicalState state, String summary}) _applyInventory(
+    MechanicalCharacter before, _InventoryChange item) {
+  final state = before.state;
+  final name = before.name;
+  final many = item.amount > 1 ? '${item.amount} ' : '';
+  switch (item.change) {
+    case itemGainedChange:
+      final after = addItem(state, item.item!, item.amount);
+      return (
+        state: after,
+        summary: '$name gets $many${item.item}.',
+      );
+    case goldChangedChange:
+      final after = changeGold(state, item.amount);
+      final gold = goldOf(after);
+      return (
+        state: after,
+        summary: item.amount > 0
+            ? '$name gains ${item.amount} GP ($gold GP).'
+            : '$name loses ${-item.amount} GP ($gold GP left).',
+      );
+    default:
+      // The item as the character carries it, so the player reads the same
+      // name the Sheet line has.
+      final carried = carriedName(state, item.item!);
+      final after = removeItem(state, item.item!, item.amount);
+      return (
+        state: after,
+        summary: item.change == itemUsedChange
+            ? '$name uses $many$carried.'
+            : '$name loses $many$carried.',
+      );
+  }
+}
 
 /// A resource or rest change (#569), read from a proposal.
 typedef _RestChange = ({

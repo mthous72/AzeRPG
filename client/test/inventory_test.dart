@@ -1,0 +1,461 @@
+// Items and gold that change during play (#570): a character picks up,
+// uses and loses items and gains and spends gold, the story keeps the list,
+// and the prompt and the Characters view show it.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
+import 'package:azerpg_client/services/campaigns/play_sheet.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+
+import 'campaign_characters_test.dart' show giveSheet, wizardSheet;
+import 'engine/srd_support.dart';
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/message_text.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+const userId = 'user-c';
+const npcId = 'npc-c';
+
+Map<String, dynamic> change(String type,
+        {String character = 'player', String? item, int? amount}) =>
+    {
+      'type': 'mechanical_change',
+      'updates': {
+        'character': character,
+        'change': type,
+        if (item != null) 'item': item,
+        if (amount != null) 'amount': amount,
+      },
+      'reason': 'The story says so.',
+    };
+
+String reply(String narration, [List<Object?> proposals = const []]) =>
+    jsonEncode({'narration': narration, 'proposals': proposals});
+
+/// A character carrying [inventory].
+MechanicalState carrying(List<String> inventory) => MechanicalState.validate({
+      'hit_points_current': 10,
+      'hit_points_maximum': 10,
+      'inventory': inventory,
+    });
+
+MechanicalResult apply(List<Map<String, dynamic>> proposals,
+        {required MechanicalState player}) =>
+    applyMechanicalProposals(
+        Turn.validate({
+          'id': 'turn-1',
+          'campaign_id': campaignId,
+          'player_input': 'act',
+          'narration': 'Time passes.',
+          'proposed_updates': proposals,
+        }),
+        {
+          MechanicalTarget.player: MechanicalCharacter(
+              characterId: userId, name: 'Ari', state: player),
+          MechanicalTarget.npc: MechanicalCharacter(
+              characterId: npcId,
+              name: 'Edrin',
+              state: carrying(['Lantern', '3 GP'])),
+        });
+
+List<String> inventoryOf(MechanicalResult result,
+        [String target = MechanicalTarget.player]) =>
+    result.characters[target]!.state.inventory;
+
+List<String> problems(MechanicalResult result) =>
+    [for (final rejected in result.rejected) rejected.problem];
+
+void main() {
+  group('items', () {
+    test('picking up an item adds it, before the gold', () {
+      final result = apply([change(itemGainedChange, item: 'Rope')],
+          player: carrying(['Dagger', '10 GP']));
+
+      expect(inventoryOf(result), ['Dagger', 'Rope', '10 GP']);
+      expect(result.outcomes.single.summary, 'Ari gets Rope.');
+      expect(result.changed, {MechanicalTarget.player});
+      // Not in the audit history: its change types are the backend's.
+      expect(result.characters[MechanicalTarget.player]!.state.auditHistory,
+          isEmpty);
+    });
+
+    test('an item already carried has its quantity raised', () {
+      final result = apply(
+          [change(itemGainedChange, item: 'arrows', amount: 5)],
+          player: carrying(['Arrows (x20)', 'Dagger']));
+
+      expect(inventoryOf(result), ['Arrows (x25)', 'Dagger']);
+      expect(result.outcomes.single.summary, 'Ari gets 5 arrows.');
+    });
+
+    test('a second of an item is a quantity', () {
+      final result = apply([change(itemGainedChange, item: 'Dagger')],
+          player: carrying(['Dagger']));
+
+      expect(inventoryOf(result), ['Dagger (x2)']);
+    });
+
+    test('drinking a potion removes it', () {
+      final result = apply([change(itemUsedChange, item: 'Healing Potion')],
+          player: carrying(['Healing Potion', 'Rope']));
+
+      expect(inventoryOf(result), ['Rope']);
+      expect(result.outcomes.single.summary, 'Ari uses Healing Potion.');
+    });
+
+    test('using one of several leaves the rest', () {
+      final result = apply([change(itemUsedChange, item: 'healing potion')],
+          player: carrying(['Healing Potion (x3)']));
+
+      expect(inventoryOf(result), ['Healing Potion (x2)']);
+    });
+
+    test('losing an item, or some of it, takes it away', () {
+      final result = apply([
+        change(itemLostChange, item: 'Rope'),
+        change(itemLostChange, item: 'Arrows', amount: 15),
+      ], player: carrying(['Rope', 'Arrows (x20)']));
+
+      expect(inventoryOf(result), ['Arrows (x5)']);
+      expect([for (final o in result.outcomes) o.summary],
+          ['Ari loses Rope.', 'Ari loses 15 Arrows.']);
+    });
+
+    test('an item is found by part of its name when that is unambiguous', () {
+      final result = apply([change(itemUsedChange, item: 'potion')],
+          player: carrying(['Potion of Healing', 'Rope']));
+
+      expect(inventoryOf(result), ['Rope']);
+      expect(result.outcomes.single.summary, 'Ari uses Potion of Healing.');
+    });
+
+    test('is refused for an item the character lacks, too few, or two', () {
+      final result = apply([
+        change(itemUsedChange, item: 'Healing Potion'),
+        change(itemLostChange, item: 'Arrows', amount: 30),
+        change(itemUsedChange, item: 'Potion'),
+      ],
+          player: carrying(
+              ['Arrows (x20)', 'Potion of Healing', 'Potion of Speed']));
+
+      expect(problems(result), [
+        'the character does not have it',
+        'the character has too few of it',
+        'it names more than one item',
+      ]);
+      expect(result.changed, isEmpty);
+    });
+
+    test('an NPC\'s items change too, by name', () {
+      final result = apply(
+          [change(itemLostChange, character: 'npc', item: 'Lantern')],
+          player: carrying(const []));
+
+      expect(inventoryOf(result, MechanicalTarget.npc), ['3 GP']);
+    });
+
+    test('a bad item or amount is refused', () {
+      final result = apply([
+        change(itemGainedChange),
+        change(itemGainedChange, item: '10 GP'),
+        change(itemGainedChange, item: 'Rope (x2)'),
+        change(itemGainedChange, item: 'x' * 101),
+        change(itemGainedChange, item: 'Rope', amount: 0),
+        change(itemGainedChange, item: 'Rope', amount: 100),
+        change(itemGainedChange, item: 'Rope', character: 'nobody'),
+      ], player: carrying(const []));
+
+      expect(result.rejected, hasLength(7));
+      expect(result.changed, isEmpty);
+    });
+
+    test('a field a change does not have is refused', () {
+      final result = apply([
+        {
+          'type': 'mechanical_change',
+          'updates': {
+            'character': 'player',
+            'change': itemGainedChange,
+            'item': 'Rope',
+            'condition': 'prone',
+          },
+        },
+      ], player: carrying(const []));
+
+      expect(problems(result), ['it has fields a change does not have']);
+    });
+
+    test('a character carries only so many things', () {
+      final full =
+          carrying([for (var i = 0; i < maxInventoryEntries; i++) 'Item $i']);
+      final result = apply([
+        change(itemGainedChange, item: 'Item 3'),
+        change(itemGainedChange, item: 'One more'),
+      ], player: full);
+
+      // More of what is carried still fits; a new thing does not.
+      expect(inventoryOf(result).length, maxInventoryEntries);
+      expect(problems(result), ['the character carries too many things']);
+    });
+  });
+
+  group('gold', () {
+    test('gaining gold adds to what there is, or starts it', () {
+      final more = apply([change(goldChangedChange, amount: 5)],
+          player: carrying(['Dagger', '10 GP']));
+      final first = apply([change(goldChangedChange, amount: 5)],
+          player: carrying(['Dagger']));
+
+      expect(inventoryOf(more), ['Dagger', '15 GP']);
+      expect(more.outcomes.single.summary, 'Ari gains 5 GP (15 GP).');
+      expect(inventoryOf(first), ['Dagger', '5 GP']);
+    });
+
+    test('spending gold takes it, and the last of it takes the entry', () {
+      final result = apply([
+        change(goldChangedChange, amount: -4),
+        change(goldChangedChange, amount: -6),
+      ], player: carrying(['10 GP', 'Dagger']));
+
+      expect(inventoryOf(result), ['Dagger']);
+      expect([for (final o in result.outcomes) o.summary],
+          ['Ari loses 4 GP (6 GP left).', 'Ari loses 6 GP (0 GP left).']);
+    });
+
+    test('spending more than there is, or nothing, is refused', () {
+      final result = apply([
+        change(goldChangedChange, amount: -11),
+        change(goldChangedChange, amount: 0),
+        change(goldChangedChange, amount: 100001),
+        change(goldChangedChange),
+        change(goldChangedChange, item: 'Rope', amount: 1),
+      ], player: carrying(['10 GP']));
+
+      expect(problems(result), [
+        'the character has too little gold',
+        'its amount is not a whole number in range',
+        'its amount is not a whole number in range',
+        'its amount is not a whole number in range',
+        'it has fields a change does not have',
+      ]);
+      expect(inventoryOf(result), ['10 GP']);
+    });
+
+    test('gold in several entries is added up', () {
+      final result = apply([change(goldChangedChange, amount: 1)],
+          player: carrying(['4 GP', 'Rope', '6 GP']));
+
+      expect(inventoryOf(result), ['Rope', '11 GP']);
+    });
+
+    test('a sale is an item and gold', () {
+      final result = apply([
+        change(itemLostChange, item: 'Gem'),
+        change(goldChangedChange, amount: 50),
+      ], player: carrying(['Gem', '2 GP']));
+
+      expect(inventoryOf(result), ['52 GP']);
+    });
+  });
+
+  group('campaign state', () {
+    test('the story keeps the items it gave and took', () {
+      final card = carrying(['Dagger', '5 GP']);
+      final story = carrying(['Dagger', 'Rope', '9 GP']);
+
+      expect(campaignMechanicalState(card: card, story: story).inventory,
+          ['Dagger', 'Rope', '9 GP']);
+    });
+  });
+
+  group('the prompt', () {
+    String instructions({String? sheet}) => mechanicsInstructions(
+          player: MechanicalCharacter(
+              characterId: userId,
+              name: 'Ari',
+              state: carrying(['Dagger', '5 GP']),
+              sheet: sheet),
+          npc: null,
+        );
+
+    test('explains items and gold to a character with a Sheet line', () {
+      expect(instructions(sheet: 'AC 12; 5 GP; carries Dagger'),
+          contains(inventoryInstruction));
+    });
+
+    test('says nothing of them without one, so those prompts are as before',
+        () {
+      expect(instructions(), isNot(contains(inventoryInstruction)));
+    });
+  });
+
+  group('the Characters view', () {
+    late MemoryDatabase database;
+
+    setUp(() async {
+      database = MemoryDatabase();
+      await saveCampaignRows(database, campaignId);
+      await giveSheet(database, userId, wizardSheet());
+    });
+
+    Future<List<String>> equipment() async {
+      final loaded = await CampaignCharactersService(database,
+          rules: () async => loadSrdRules()).load(campaignId);
+      return playSheetOf(loaded.characters.first, rules: loaded.rules)
+          .section('equipment')!
+          .lines;
+    }
+
+    test('shows the sheet\'s items until the story changes them', () async {
+      expect(await equipment(), [
+        'Quarterstaff (equipped) — 1d6 bludgeoning; Versatile (1d8)',
+        'Dagger (x2) — 1d4 piercing; Finesse, Light, Thrown (Range 20/60)',
+        '5 GP',
+      ]);
+    });
+
+    test('shows what the story left: used, picked up and gold', () async {
+      await EngineStateStore(database).saveMechanicalState(
+          campaignId,
+          userId,
+          MechanicalState.validate({
+            'hit_points_current': 10,
+            'hit_points_maximum': 10,
+            'inventory': [
+              'Quarterstaff',
+              'Dagger',
+              'Healing Potion (x2)',
+              '12 GP'
+            ],
+          }));
+
+      expect(await equipment(), [
+        'Quarterstaff (equipped) — 1d6 bludgeoning; Versatile (1d8)',
+        'Dagger — 1d4 piercing; Finesse, Light, Thrown (Range 20/60)',
+        'Healing Potion (x2)',
+        '12 GP',
+      ]);
+    });
+
+    test('an item the story took away is gone', () async {
+      await EngineStateStore(database).saveMechanicalState(
+          campaignId,
+          userId,
+          MechanicalState.validate({
+            'hit_points_current': 10,
+            'hit_points_maximum': 10,
+            'inventory': ['Dagger (x2)'],
+          }));
+
+      expect(await equipment(), [
+        'Dagger (x2) — 1d4 piercing; Finesse, Light, Thrown (Range 20/60)',
+      ]);
+    });
+  });
+
+  group('a direct turn', () {
+    late MemoryDatabase database;
+    late EngineStateStore state;
+    late List<Map<String, dynamic>> requests;
+
+    setUp(() async {
+      database = MemoryDatabase();
+      state = EngineStateStore(database);
+      requests = [];
+      await saveCampaignRows(database, campaignId);
+      await state.saveMechanicalState(
+          campaignId, userId, carrying(['Rope', '10 GP']));
+    });
+
+    DirectTurnProvider direct(List<String> replies) {
+      var next = 0;
+      return DirectTurnProvider(
+        store: LocalTurnStore(database, recapLabel: 'Recap'),
+        sx5: Sx5Loader(sourceUrl: ''),
+        narrativeChecks: false,
+        openRouter: OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-test'),
+          httpClient: MockClient.streaming((request, body) async {
+            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>);
+            return sseResponse(
+                [openRouterDelta(replies[next++]), openRouterDone]);
+          }),
+        ),
+      );
+    }
+
+    Future<List<String>> play(TurnProvider provider, String id) async {
+      final outcomes = <String>[];
+      await for (final event in provider.stream(TurnTrace('r'),
+          campaignId: campaignId, playerInput: 'act', turnId: id)) {
+        if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
+      }
+      return outcomes;
+    }
+
+    Future<List<String>> inventory() async =>
+        (await state.mechanicalState(campaignId, userId))!.inventory;
+
+    test('buys potions, then drinks one', () async {
+      final provider = direct([
+        reply('Ari buys two potions.', [
+          change(itemGainedChange, item: 'Healing Potion', amount: 2),
+          change(goldChangedChange, amount: -3),
+        ]),
+        reply('Ari drinks one.', [
+          change(itemUsedChange, item: 'healing potion'),
+        ]),
+      ]);
+
+      final bought = await play(provider, 't1');
+      expect(bought, [
+        'Ari gets 2 Healing Potion.',
+        'Ari loses 3 GP (7 GP left).',
+      ]);
+      expect(await inventory(), ['Rope', 'Healing Potion (x2)', '7 GP']);
+
+      final drunk = await play(provider, 't2');
+      expect(drunk, ['Ari uses Healing Potion.']);
+      expect(await inventory(), ['Rope', 'Healing Potion', '7 GP']);
+    });
+  });
+
+  test('the prompt of a turn with a sheet explains the changes', () async {
+    final database = MemoryDatabase();
+    await saveCampaignRows(database, campaignId);
+    await giveSheet(database, userId, wizardSheet());
+    final requests = <Map<String, dynamic>>[];
+    final provider = DirectTurnProvider(
+      store: LocalTurnStore(database, recapLabel: 'Recap'),
+      sx5: Sx5Loader(sourceUrl: ''),
+      narrativeChecks: false,
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
+              as Map<String, dynamic>);
+          return sseResponse(
+              [openRouterDelta(reply('Nothing happens.')), openRouterDone]);
+        }),
+      ),
+    );
+
+    await for (final _ in provider.stream(TurnTrace('r'),
+        campaignId: campaignId, playerInput: 'look', turnId: 't1')) {}
+
+    final system = messageText((requests.single['messages'] as List).first);
+    expect(system, contains(inventoryInstruction));
+  });
+}
