@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../services/characters/character_card_png.dart';
 import '../services/characters/character_library_service.dart';
+import '../services/settings/favorite_characters_store.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/favorite_star.dart';
 import 'widgets/messages.dart';
 import 'widgets/save_file.dart';
 
@@ -33,9 +36,13 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   List<LibraryCharacter>? _characters;
   String? _error;
 
+  /// Shows only the starred characters (#787).
+  bool _favoritesOnly = false;
+
   @override
   void initState() {
     super.initState();
+    unawaited(widget.library.favorites?.load());
     _load();
   }
 
@@ -117,13 +124,23 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final favorites = widget.library.favorites;
+    return ListenableBuilder(
+        listenable: Listenable.merge([if (favorites != null) favorites]),
+        builder: (context, _) => _page(context, favorites));
+  }
+
+  Widget _page(BuildContext context, FavoriteCharactersStore? favorites) {
     final characters = _characters;
     final query = _search.text.trim().toLowerCase();
+    final onlyStarred = _favoritesOnly && favorites != null;
     final shown = characters == null
         ? const <LibraryCharacter>[]
         : [
             for (final character in characters)
-              if (query.isEmpty || character.name.toLowerCase().contains(query))
+              if ((query.isEmpty ||
+                      character.name.toLowerCase().contains(query)) &&
+                  (!onlyStarred || favorites.isFavorite(character.id)))
                 character,
           ];
     return OpenBook.pages(
@@ -147,6 +164,14 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
             prefixIcon: Icon(Icons.search),
           ),
         ),
+        if (favorites != null)
+          SwitchListTile(
+            key: const Key('library-favorites-only'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Favorites only'),
+            value: _favoritesOnly,
+            onChanged: (on) => setState(() => _favoritesOnly = on),
+          ),
         const SizedBox(height: StorybookSpacing.page),
       ],
       right: characters == null
@@ -164,8 +189,12 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                 const Text('No saved characters yet.',
                     key: Key('library-empty'))
               else if (shown.isEmpty)
-                const Text('No characters match the search.',
-                    key: Key('library-no-match')),
+                Text(
+                    onlyStarred && query.isEmpty
+                        ? 'No favorite characters yet. Star one to see it '
+                            'here.'
+                        : 'No characters match the search.',
+                    key: const Key('library-no-match')),
               for (final character in shown) _tile(character),
             ],
     );
@@ -192,6 +221,11 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         ],
       ),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (widget.library.favorites case final favorites?)
+          FavoriteStar(
+              favorites: favorites,
+              characterId: character.id,
+              name: character.name),
         PopupMenuButton<_ExportFormat>(
           key: Key('library-export-${character.id}'),
           tooltip: 'Export ${character.name}',

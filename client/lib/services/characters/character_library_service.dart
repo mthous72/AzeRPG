@@ -5,6 +5,7 @@ import '../card_import/local_card_parser.dart';
 import '../engine_campaign.dart' show additionalNpcIds;
 import '../json_coerce.dart';
 import '../local_database_api.dart';
+import '../settings/favorite_characters_store.dart';
 import 'character_card.dart';
 
 /// A character cannot be deleted because campaigns still use it. [message]
@@ -48,9 +49,13 @@ class LibraryCharacter {
 
 /// Lists, deletes and exports the characters saved on this device (#561).
 class CharacterLibraryService {
-  const CharacterLibraryService(this._database);
+  const CharacterLibraryService(this._database, {this.favorites});
 
   final LocalDatabaseApi _database;
+
+  /// The characters the player starred (#787), which the pickers list first.
+  /// A deleted character leaves it. Null keeps no favorites.
+  final FavoriteCharactersStore? favorites;
 
   /// Every saved character, by lower-case name then ID.
   Future<List<LibraryCharacter>> list() async {
@@ -78,6 +83,7 @@ class CharacterLibraryService {
     await _database.applyChanges(LocalChanges(deletedRows: [
       (table: 'characters', id: id),
     ]));
+    await favorites?.remove(id);
   }
 
   /// Campaign titles by the ID of each character they reference as the

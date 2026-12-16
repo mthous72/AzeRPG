@@ -12,6 +12,7 @@ import 'campaign_character_editing.dart';
 import 'character_setup_page.dart';
 import 'widgets/messages.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/favorite_star.dart';
 import 'widgets/picker_dialog.dart';
 
 /// A campaign's other NPCs, besides its primary NPC.
@@ -100,6 +101,12 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
 
   /// Offers the saved NPCs that can join, and a new one.
   Future<void> _add(CampaignCast view) async {
+    // The starred characters come first (#787).
+    final favorites = widget.cast.favorites;
+    await favorites?.load();
+    if (!mounted) return;
+    bool isFavorite(SavedCharacter c) =>
+        favorites?.isFavorite('${c.json['id']}') ?? false;
     final choice = await showDialog<Object>(
       context: context,
       builder: (context) => SearchablePickerDialog<SavedCharacter>(
@@ -110,13 +117,16 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
         note: const Text('Saved NPCs not already in this campaign.'),
         search: (query) {
           final needle = query.trim().toLowerCase();
-          return [
+          return favoritesFirst([
             for (final candidate in view.candidates)
               if (needle.isEmpty ||
                   candidate.name.toLowerCase().contains(needle))
                 candidate,
-          ];
+          ], isFavorite);
         },
+        rebuildOn: favorites,
+        sectionOf: (candidate) =>
+            favoriteSection(candidate, view.candidates, isFavorite, 'All NPCs'),
         leadingRow: (context) => ListTile(
           key: const Key('cast-new'),
           title: const Text('Create a new NPC'),
@@ -125,6 +135,12 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
         tileBuilder: (context, candidate) => ListTile(
           key: Key('cast-candidate-${candidate.json['id']}'),
           title: Text(candidate.name),
+          trailing: favorites == null
+              ? null
+              : FavoriteStar(
+                  favorites: favorites,
+                  characterId: '${candidate.json['id']}',
+                  name: candidate.name),
           onTap: () => Navigator.of(context).pop(candidate),
         ),
       ),

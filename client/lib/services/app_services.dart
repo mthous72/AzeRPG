@@ -51,6 +51,7 @@ import 'settings/default_house_rules_store.dart';
 import 'settings/default_prompt_settings_store.dart';
 import 'settings/director_mode_store.dart';
 import 'settings/explicit_mode_store.dart';
+import 'settings/favorite_characters_store.dart';
 import 'settings/read_aloud_settings_store.dart';
 import 'speech/speech_engine.dart';
 import 'speech/speech_service.dart';
@@ -357,6 +358,7 @@ class AppServices {
   late final CampaignCastService campaignCastService = CampaignCastService(
       database,
       characters: campaignStore,
+      favorites: favoriteCharacters,
       generator: characterGenerator,
       repairer: cardRepairer,
       campaignGenerator: (campaignId) => mode == ProviderMode.offline
@@ -410,7 +412,12 @@ class AppServices {
 
   /// The characters saved on this device: list, delete, export (#561).
   late final CharacterLibraryService characterLibrary =
-      CharacterLibraryService(database);
+      CharacterLibraryService(database, favorites: favoriteCharacters);
+
+  /// The saved characters the player starred, listed first in the pickers
+  /// (#787).
+  late final FavoriteCharactersStore favoriteCharacters =
+      FavoriteCharactersStore(database);
 
   /// Exports each campaign's story as Markdown (#548).
   late final StoryExporter storyExporter = StoryExporter(database);
