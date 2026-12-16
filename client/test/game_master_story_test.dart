@@ -81,7 +81,7 @@ void main() {
       expect(storyKindProblem(row(kind: 'game_master', player: 'a')),
           contains('no player character'));
       expect(storyKindProblem(row(kind: 'game_master', type: 'romance')),
-          contains('adventure'));
+          contains('not known'));
       expect(storyKindProblem(row(kind: 'game_master', style: 'rules')),
           contains('Story (no dice)'));
       expect(storyKindProblem(row(kind: 'ghost', player: 'a')),

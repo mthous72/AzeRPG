@@ -31,9 +31,10 @@ bundle.
    string). Both directions are validated, in the engine's `Campaign` model, when a row is read
    (`storyKindProblem`), when a bundle is read, and when the store creates a campaign. Nothing
    else makes the field optional.
-3. **The first version is Story (no dice) and an adventure only.** A game master story plays the
-   `narrative` style, with no checks or dice, and has the adventure type. The rules style and the
-   other campaign types need a player character to roll for, and stay out until there is a reason.
+3. **Story (no dice) only, as an adventure or a relationship.** A game master story plays the
+   `narrative` style, with no checks or dice. Its type is adventure, or relationship between two of
+   its NPCs (#783, see "Relationships between NPCs"). The rules style needs a player character to
+   roll for, and stays out until there is a reason.
 4. **Readers do not assume a player character.** Every place that reads the player character takes
    a missing one as "none": the cast, the characters list, the card lookup, NPC state, the
    outline, lorebook import, the story export, the summarizer and the check stats. The turn
@@ -117,3 +118,23 @@ never in the story text. Undo puts the direction back in the box (nothing for an
 plays the same direction, or continues again. A new directed story starts with Director mode on, so the
 hidden layer shows; the player can turn it off. The story text export labels directions instead of a
 player. The page learns the kind through `PlayStyleService.isGameMaster` when play opens.
+
+## Relationships between NPCs (#783)
+
+A game master story may be a relationship story: it follows the relationship between two of its NPCs.
+The row is `campaign_type: relationship` with `primary_npc_id` the first NPC, and a new device key
+`relationship_partner_id`, the second, who must be another NPC of `additional_npc_ids`. The key is
+valid only on a game master relationship story (`storyKindProblem`, `campaignRelationshipPartner`);
+it needs no schema or bundle change, because only a bundle that already has a game master story is
+format 12.
+
+Creation: "Follow a relationship" appears with two or more NPCs, and picks the pair, the first two
+chosen by default. The first of the pair leads the story, so its card's greeting is the one offered.
+
+Prompt: `gameMasterRelationshipInstructions`, the outline instructions and the beat contract name the
+pair. How the first feels about the second is the primary NPC's state, under the second's name, with
+the machinery of a player relationship; how the second feels about the first is a campaign-fact
+relationship from the second to the first, because only the primary NPC has a state. The status line
+shows both, in the first's case with its move. A start band is not offered: the pair starts as
+strangers. The NPC state page offers no "feels about you" band, as there is no "you".
+

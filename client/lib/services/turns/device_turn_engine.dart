@@ -391,6 +391,7 @@ class DeviceTurnEngine {
             narrative: narrative,
             relationship: relationship,
             relationshipStart: context.relationshipStart,
+            partner: context.partner,
             inPlay: inPlay,
             sticky: sticky,
             // The device's own settings: house rules (#670), content limits.
@@ -1154,12 +1155,13 @@ class DeviceTurnEngine {
     // Read once, for both kinds of line (#575).
     final context = await _orNull(() => _contextOf(campaignId));
     if (context == null) return const [];
-    final relationship = await _relationshipStatus(context);
-    if (context.narrative) {
-      return [if (relationship != null) relationship];
-    }
+    final relationship = [
+      if (await _relationshipStatus(context) case final line?) line,
+      ...await _pairStatus(context),
+    ];
+    if (context.narrative) return relationship;
     final mechanics = await _mechanicsStatus(context);
-    return [if (relationship != null) relationship, ...mechanics];
+    return [...relationship, ...mechanics];
   }
 
   /// The relationship line of a relationship campaign, or null for an
@@ -1186,6 +1188,55 @@ class DeviceTurnEngine {
           lastRelationshipMove(
               context.campaign.primaryNpcState, user.name, lastIds));
     });
+  }
+
+  /// The lines of a game master relationship story (#783): how [npc] feels
+  /// about [partner] and how the last turn moved it, then how [partner]
+  /// feels about [npc]. The first is the primary NPC's state, the second the
+  /// relationship fact between them, so it has no move.
+  Future<List<String>> _pairStatus(TurnContext context) async {
+    final npc = context.npc;
+    final partner = context.partner;
+    if (!context.relationship ||
+        context.user != null ||
+        npc == null ||
+        partner == null) {
+      return const [];
+    }
+    return await _orNull(() async {
+          final turns = await _store.listTurns(context.id);
+          int sequence(Map<String, dynamic> row) =>
+              row['sequence'] is num ? (row['sequence'] as num).toInt() : 0;
+          turns.sort((a, b) => sequence(a).compareTo(sequence(b)));
+          final lastIds = turns.isEmpty
+              ? const <String>[]
+              : [
+                  for (final id in turns.last['applied_update_ids'] is List
+                      ? turns.last['applied_update_ids'] as List
+                      : const [])
+                    if (id is String) id,
+                ];
+          final facts =
+              await _store.engineState.campaignFacts(context.id, env: env);
+          double? back;
+          for (final fact in facts) {
+            if (fact.record case final Relationship relationship
+                when relationship.subjectId == partner.id &&
+                    relationship.objectId == npc.id) {
+              back = relationship.value;
+            }
+          }
+          final forward = relationshipStatusLine(
+              npc.name,
+              lastRelationshipMove(
+                  context.campaign.primaryNpcState, partner.name, lastIds),
+              about: partner.name);
+          final reverse = relationshipStatusLine(
+              partner.name, RelationshipMove(back, back),
+              about: npc.name);
+          return [forward, reverse];
+        }) ??
+        const [];
   }
 
   Future<List<String>> _mechanicsStatus(TurnContext context) async {

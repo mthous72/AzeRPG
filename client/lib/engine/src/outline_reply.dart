@@ -75,21 +75,28 @@ class OutlineReplyError extends EngineError {
 /// `contentLimitsText`) when given. With [relationship], the outline
 /// follows the arc of a relationship ([relationshipOutlineInstructions]),
 /// planned from [relationshipStart], the band it starts in
-/// ([relationshipOutlineStart], #648).
+/// ([relationshipOutlineStart], #648). A game master story's
+/// [relationshipPair], the names of its two NPCs, plans the arc between
+/// them instead (#783).
 /// [places] (see `outlinePlacesText`), when not empty, follows the
 /// instructions, and [cast] (see `outlineCastText`), when not empty,
 /// follows the places, before the safety part.
 String outlineSystemPrompt(Campaign campaign,
     {bool relationship = false,
     String relationshipStart = RelationshipBand.uncertain,
+    (String, String)? relationshipPair,
     String contentLimits = '',
     String places = '',
     String cast = ''}) {
   final start = relationship ? relationshipOutlineStart(relationshipStart) : '';
+  final arc = relationshipPair == null
+      ? relationshipOutlineInstructions
+      : gameMasterRelationshipOutlineInstructions(
+          relationshipPair.$1, relationshipPair.$2);
   final planned = relationship
       ? start.isEmpty
-          ? '$outlineInstructions\n\n$relationshipOutlineInstructions'
-          : '$outlineInstructions\n\n$relationshipOutlineInstructions\n\n$start'
+          ? '$outlineInstructions\n\n$arc'
+          : '$outlineInstructions\n\n$arc\n\n$start'
       : outlineInstructions;
   final placed = places.isEmpty ? planned : '$planned\n\n$places';
   final instructions = cast.isEmpty ? placed : '$placed\n\n$cast';

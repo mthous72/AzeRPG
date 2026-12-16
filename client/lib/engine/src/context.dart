@@ -418,6 +418,12 @@ ModelOverrides effectiveModelSettings(Campaign campaign,
 /// relationship. While the relationship is one the player set during play,
 /// [relationshipSetInstructions] join the turn's instructions.
 ///
+/// A game master story that is a relationship follows [npc] and [partner],
+/// two NPCs (#783): [gameMasterRelationshipInstructions] take
+/// [relationshipInstructions]' place, and how each feels about the other is
+/// kept ([relationshipScoreContract] for [npc], and
+/// [gameMasterRelationshipReverseContract] for [partner]).
+///
 /// With [narrationStyle], the model is told how to write the narration
 /// ([narrationStyleContract]): third person, answering the action, with no
 /// closing question or list of choices, and how to read the player's
@@ -435,6 +441,7 @@ LoadedCampaignContext loadCampaignContext({
   required Character? user,
   required Character? npc,
   required String sx5Instructions,
+  Character? partner,
   Scene? scene,
   Beat? beat,
   bool beatProgress = false,
@@ -488,6 +495,7 @@ LoadedCampaignContext loadCampaignContext({
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
   ].join('\n');
   final activeBeat = beatProgress && beat?.status == BeatStatus.active;
+  final pair = gameMaster && relationship && primary != null && partner != null;
   final protected = ProtectedInstructions(
     // The same on every turn of the campaign (#532).
     engine: [
@@ -498,7 +506,11 @@ LoadedCampaignContext loadCampaignContext({
       if (narrationStyle && user != null) playerInputConventions(user.name),
       if (narrationStyle && gameMaster) gameMasterNarrationContract,
       if (narrationStyle && gameMaster) gameMasterInputConventions,
-      if (relationship) relationshipInstructions,
+      if (relationship && !gameMaster) relationshipInstructions,
+      if (pair) gameMasterRelationshipInstructions(primary.name, partner.name),
+      if (pair) relationshipScoreContract(primary.name, partner.name),
+      if (pair)
+        gameMasterRelationshipReverseContract(primary.name, partner.name),
       if (relationship && primary != null && user != null)
         relationshipScoreContract(primary.name, user.name),
       if (relationship && primary != null && user != null)

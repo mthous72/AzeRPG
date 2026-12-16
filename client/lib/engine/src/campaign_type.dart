@@ -36,6 +36,25 @@ const relationshipInstructions =
     'Let the NPC\'s trust, feelings and opinions change slowly and believably, through what happens between them, '
     'and let the NPC disagree, hold back or say no.';
 
+/// [relationshipInstructions] for a game master story (#783): the story
+/// follows the relationship between [first] and [second], two NPCs, and
+/// there is no player character.
+String gameMasterRelationshipInstructions(String first, String second) =>
+    'This is a relationship story: it follows the relationship between $first and $second, not a quest. '
+    'Play both as people with their own feelings, boundaries, history and lives, who want things for themselves. '
+    'Favour conversation, small moments and time passing over action and objectives. '
+    'Let their trust, feelings and opinions of each other change slowly and believably, through what happens between them, '
+    'and let either of them disagree, hold back or say no. '
+    'Every other character is part of their world: they may help or hinder the pair, but the story stays about the pair.';
+
+/// [relationshipScoreContract]'s other half for a game master story
+/// (#783): how [second] feels about [first] is kept as a campaign fact,
+/// since only the primary NPC has a state.
+String gameMasterRelationshipReverseContract(String first, String second) =>
+    'Their feelings need not match. Keep how $second feels about $first in a "relationship" proposal '
+    'from "$second" to "$first", from -1.0 (hostile) to 1.0 (close), changing it in small steps, '
+    'and only when what happens between them justifies it.';
+
 /// Added after the beat progress contract in a relationship campaign: when
 /// a beat of the relationship's arc is finished.
 const relationshipBeatContract =
@@ -49,6 +68,16 @@ const relationshipOutlineInstructions =
     'Acts are stages of the relationship. Every beat is an emotional milestone, such as a first confidence, '
     'an argument or a reconciliation, and its objective says how the relationship should change, never a place to reach '
     'or a task to finish. Plan situations that invite those changes, never how the player character feels.';
+
+/// [relationshipOutlineInstructions] for a game master story (#783): the
+/// arc of the relationship between [first] and [second].
+String gameMasterRelationshipOutlineInstructions(String first, String second) =>
+    'This story is about a relationship between two NPCs. Plan the arc of the relationship between $first and '
+    '$second, not a quest: for example meeting, growing trust, a test or conflict, a turning point, and a resolution. '
+    'Acts are stages of the relationship. Every beat is an emotional milestone, such as a first confidence, '
+    'an argument or a reconciliation, and its objective says how the relationship should change, never a place to reach '
+    'or a task to finish. There is no player character: plan situations that invite those changes, '
+    'and never decide how either of them feels.';
 
 /// Follows [relationshipOutlineInstructions] when the relationship did not
 /// start between strangers (#648): where it stands when the story begins,
@@ -239,9 +268,16 @@ _Stage _stageAt(List<_Stage> arc, int index, int count) =>
 /// offline.
 class RelationshipOutlineProvider implements OutlineProvider {
   const RelationshipOutlineProvider(
-      {this.env = const EngineEnv(), this.start = RelationshipBand.uncertain});
+      {this.env = const EngineEnv(),
+      this.start = RelationshipBand.uncertain,
+      this.pair});
 
   final EngineEnv env;
+
+  /// The names of the two NPCs a game master story follows (#783), or null
+  /// for the player character and the primary NPC. A pair has no "you" in
+  /// its summaries.
+  final (String, String)? pair;
 
   /// The band the relationship starts in (see [RelationshipBand]).
   final String start;
@@ -313,19 +349,29 @@ class RelationshipOutlineProvider implements OutlineProvider {
             'title': milestone.title,
             'objective': milestone.objective,
             'status': BeatStatus.planned,
-            'player_summary': milestone.summary,
-            'director_notes': 'Play the NPC as a person with their own '
-                'feelings; never force the milestone.',
+            'player_summary':
+                pair == null ? milestone.summary : milestone.objective,
+            'director_notes': pair == null
+                ? 'Play the NPC as a person with their own '
+                    'feelings; never force the milestone.'
+                : 'Play both as people with their own feelings; '
+                    'never force the milestone.',
             'possible_outcomes': [
               {
                 'label': 'Closer',
-                'player_summary': 'The two of you grow closer.',
+                'player_summary': pair == null
+                    ? 'The two of you grow closer.'
+                    : '${pair!.$1} and ${pair!.$2} grow closer.',
                 'director_notes': 'Let trust grow a little.',
               },
               {
                 'label': 'Further apart',
-                'player_summary': 'Something comes between you.',
-                'director_notes': 'Let the NPC hold back for now.',
+                'player_summary': pair == null
+                    ? 'Something comes between you.'
+                    : 'Something comes between ${pair!.$1} and ${pair!.$2}.',
+                'director_notes': pair == null
+                    ? 'Let the NPC hold back for now.'
+                    : 'Let them hold back for now.',
               },
             ],
           }, env);

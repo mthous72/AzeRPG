@@ -202,11 +202,18 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     List<String> additionalNpcIds = const [],
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
+    String? relationshipPartnerId,
     String houseRules = '',
     String storyTone = '',
     String worldRules = '',
     Map<String, Map<String, dynamic>> characterCopies = const {},
   }) async {
+    if (relationshipPartnerId != null &&
+        (relationshipPartnerId == primaryNpcId ||
+            !additionalNpcIds.contains(relationshipPartnerId))) {
+      throw const CampaignApiException(
+          'A relationship story follows two different NPCs from its cast.');
+    }
     final summary = await _create(
       title: title,
       premise: premise,
@@ -214,6 +221,10 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
       storyKind: StoryKind.gameMaster,
       primaryNpcId: primaryNpcId,
       additionalNpcIds: additionalNpcIds,
+      relationshipPartnerId: relationshipPartnerId,
+      campaignType: relationshipPartnerId == null
+          ? CampaignType.adventure
+          : CampaignType.relationship,
       playStyle: PlayStyle.narrative,
       contentLimits: contentLimits,
       openingGreeting: openingGreeting,
@@ -238,6 +249,7 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     String storyKind = StoryKind.player,
     String? primaryNpcId,
     List<String> additionalNpcIds = const [],
+    String? relationshipPartnerId,
     String playStyle = PlayStyle.rules,
     String campaignType = CampaignType.adventure,
     Map<String, dynamic>? contentLimits,
@@ -267,12 +279,9 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
           ? 'A game master story has no player character.'
           : 'A campaign needs a player character.');
     }
-    if (gameMaster &&
-        (playStyle != PlayStyle.narrative ||
-            campaignType != CampaignType.adventure)) {
+    if (gameMaster && playStyle != PlayStyle.narrative) {
       throw const CampaignApiException(
-          'A game master story plays the Story (no dice) style, as an '
-          'adventure.');
+          'A game master story plays the Story (no dice) style.');
     }
     var promptSettings = await _defaults?.forNewCampaign();
     // The opening story and tone and world rules the player wrote (#718)
@@ -315,6 +324,10 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
           PlayStyle.values.contains(playStyle) ? playStyle : PlayStyle.rules,
       campaignTypeKey: type,
       if (start != RelationshipBand.uncertain) relationshipStartKey: start,
+      if (gameMaster &&
+          type == CampaignType.relationship &&
+          relationshipPartnerId != null)
+        relationshipPartnerKey: relationshipPartnerId,
       if (contentLimits != null)
         contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
       if (cleanHouseRules(houseRules) case final rules when rules.isNotEmpty)
