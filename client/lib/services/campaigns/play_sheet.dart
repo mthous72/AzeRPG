@@ -9,6 +9,10 @@ import '../../engine/engine.dart'
         SrdRules,
         abilityKeys,
         abilityModifier,
+        goldOf,
+        itemEntry,
+        itemsOf,
+        parseItem,
         spellSlotResourcePrefix;
 import '../json_coerce.dart';
 import 'campaign_characters_service.dart';
@@ -221,17 +225,29 @@ PlaySheet playSheetOf(PlayCharacter character,
     ],
   ];
 
-  // Equipment.
+  // Equipment. Once the story has picked up, used or lost items or gold
+  // (#570), what the sheet lists is shown as the story left it.
   final equipment = <String>[];
+  final carried = story != null &&
+          stats != null &&
+          !_sameEntries(story.inventory, stats.inventory)
+      ? _carriedByName(story)
+      : null;
   if (sheet != null) {
     final items = sheet.equipment;
     for (final item in [
       ...items.where((i) => i.equipped),
       ...items.where((i) => !i.equipped),
     ]) {
+      var quantity = item.quantity;
+      if (carried != null) {
+        final held = carried.remove(_plainName(item.name));
+        if (held == null) continue;
+        quantity = held.quantity;
+      }
       final weapon = item.item == null ? null : rules?.item(item.item!)?.weapon;
       final buffer = StringBuffer(item.name);
-      if (item.quantity > 1) buffer.write(' (x${item.quantity})');
+      if (quantity > 1) buffer.write(' (x$quantity)');
       if (item.equipped) buffer.write(' (equipped)');
       if (weapon != null) {
         buffer.write(' — ${weapon.damage} ${weapon.damageType}');
@@ -241,7 +257,14 @@ PlaySheet playSheetOf(PlayCharacter character,
       }
       equipment.add(buffer.toString());
     }
-    if (sheet.gold > 0) equipment.add('${sheet.gold} GP');
+    if (carried != null) {
+      // What the story gave the character, after what the sheet lists.
+      for (final held in carried.values) {
+        equipment.add(itemEntry(held.name, held.quantity));
+      }
+    }
+    final gold = carried != null ? goldOf(story!) : sheet.gold;
+    if (gold > 0) equipment.add('$gold GP');
   } else if (state != null) {
     equipment.addAll(state.inventory);
   }
@@ -359,3 +382,21 @@ String _left(MechanicalState? state, String key, int maximum) {
   final left = maximum - spent < 0 ? 0 : maximum - spent;
   return '$left of $maximum';
 }
+
+/// Whether [a] and [b] are the same inventory entries, ignoring case and
+/// surrounding space.
+bool _sameEntries(List<String> a, List<String> b) =>
+    a.length == b.length &&
+    [for (var i = 0; i < a.length; i++) a[i].trim() == b[i].trim()]
+        .every((same) => same);
+
+String _plainName(String name) =>
+    name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// The items [state] carries (not its gold), by plain name, in order.
+Map<String, ({String name, int quantity})> _carriedByName(
+        MechanicalState state) =>
+    {
+      for (final entry in itemsOf(state))
+        _plainName(parseItem(entry).name): parseItem(entry),
+    };
