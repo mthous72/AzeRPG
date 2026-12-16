@@ -682,6 +682,8 @@ class LocalDatabase implements LocalDatabaseApi {
     return jsonDecode(rows.single['value']! as String) as T?;
   }
 
+  // MemoryDatabase, the tests' double, restores over maps; the contract
+  // test (test/database_contract_test.dart) runs every rule on both (#582).
   @override
   Future<void> restoreCampaignTo(String campaignId, int sequence) async {
     await database.transaction((txn) async {
