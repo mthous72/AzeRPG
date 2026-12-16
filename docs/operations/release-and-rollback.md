@@ -56,6 +56,16 @@ A rollback needs the build it returns to.
 - **Desktop:** publish each Windows and Linux build as a release asset beside the APK: for Windows the installer (`azerpg-windows-setup-<commit>.exe`) and the zip, for Linux the bundle archive. Keep the previous release's assets.
 - Note the release tag, the commit and the client's database `schemaVersion` (`client/lib/services/local_database_io.dart`) and portable bundle format in each release's notes. The rollback steps depend on whether those changed.
 
+## Publishing a release the update check can read
+
+The app checks GitHub for newer releases ([ADR-017](../decisions/ADR-017-update-checks.md)), so how a release is published matters.
+
+- **Tags start with the build's channel.** `main-pre.N` for builds from `main` (the default channel), `pilot-N` for pilots. Test builds use other prefixes (`pr-…-dev.N`, `epic-…-dev.N`), so players are never offered them. A build follows one channel, set with `-UpdateChannel` on `tools/check.ps1 -Release` (default `main-pre`); `tools/build_linux.sh` takes it from there.
+- **Publish last.** A published release is offered to players at once, with links to its files. Upload every file first, as a draft (drafts are ignored), then publish.
+- **Name the files as before.** `azerpg-android-<commit>.apk`, `azerpg-windows-setup-<commit>.exe`, `azerpg-windows-<commit>.zip` and `azerpg-linux-<commit>.tar.gz`. The check takes the commit from these names and picks the file for the player's platform; a release with no file for it links to its release page. The `.aab` is never offered.
+- **Warn about a database upgrade.** When the database `schemaVersion` or the bundle format changes, add a line to the release notes that starts with `Database upgrade:`, for example `Database upgrade: back up before installing.` The update dialog looks for such a line (any case) and warns the player to back up, with a button to the backup. Without it there is no warning.
+- **The empty channel.** A build made with an empty channel never checks. A Google Play build is made that way, since Play updates the app.
+
 ## Before a pilot installs an update
 
 Ask each pilot to export all their campaigns before installing a new build: tick **Tools › Advanced features**, then **Resume campaign** → **Export all campaigns**. Keep the file somewhere outside the app, such as Downloads or cloud storage.

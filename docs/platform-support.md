@@ -9,6 +9,10 @@
 | Windows desktop | Supported | Validated on Windows 11 (#102). `tools/check.ps1 -Release` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 | macOS desktop | Deprecated for now (#315) | Not built or validated. The macOS build job and entitlements script are in the git history before #315 |
 
+## Update checks (#773)
+
+The app checks GitHub for a newer release: Tools › Check for updates, the Credits page, and once a day with a home-screen banner (Tools › Check for updates automatically, on by default). It runs on Android, Windows and Linux builds that have an update channel (`tools/check.ps1 -Release` sets `main-pre`); a development build, or a build with an empty channel such as a future Google Play build, makes no request but still shows the link to the releases page. The app gives a download link and installs nothing. See [ADR-017](decisions/ADR-017-update-checks.md) and [release-and-rollback.md](operations/release-and-rollback.md#publishing-a-release-the-update-check-can-read).
+
 ## Provider modes
 
 Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:

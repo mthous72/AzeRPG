@@ -25,6 +25,15 @@ macOS is not built for now (#315), and there is no web version.
 
 Before installing a build that upgrades the database, read its release notes: some upgrades can't be rolled back by reinstalling the older build, so export or back up first.
 
+### Updates
+
+AzeRPG can tell you when a newer build is out.
+
+- **Check for updates:** in **Tools** and on **Credits and licenses**. It says whether you have the latest version, or shows what changed with a **Download** link for your device. Open the downloaded file to install it: on Android the new APK installs over this one and keeps your campaigns; on Windows run the setup. AzeRPG downloads and installs nothing itself.
+- **Automatically, once a day:** AzeRPG checks after the home screen shows and, if there is a newer build, offers a small banner with **Download**, **See what's new**, **Skip this version** and **Later**. Turn it off with **Tools › Check for updates automatically**.
+- **What it sends:** a request to GitHub's public release list, which sees your IP address and the name "AzeRPG". No key, account or campaign data is sent ([ADR-017](docs/decisions/ADR-017-update-checks.md)). With the automatic check off, and without pressing Check for updates, AzeRPG never contacts GitHub.
+- **Always there:** the link to [all releases on GitHub](https://github.com/mthous72/AzeRPG/releases), including when the check fails. Development builds do not check, but still show it.
+
 ## Start playing
 
 1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider (Google AI Studio, Groq and OpenRouter are listed first: free, no card), tap **Get a key**, paste the key, and **Continue**.
