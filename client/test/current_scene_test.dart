@@ -19,6 +19,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/recap.dart';
 import 'support/settle.dart';
+import 'support/play_screen.dart';
 
 const campaignId = 'c';
 
@@ -232,6 +233,7 @@ void main() {
 
   group('conversation screen', () {
     Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
+      usePlaySpread(tester);
       await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
           campaignId: 'campaign',
@@ -302,6 +304,7 @@ void main() {
 
   group('the current place on the conversation screen (#347)', () {
     Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
+      usePlaySpread(tester);
       await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
           campaignId: 'campaign',

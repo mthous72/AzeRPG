@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/screens/widgets/characters_view.dart';
 import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
@@ -383,7 +384,9 @@ void main() {
       expect(view, findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.byType(CharacterSheetCard), findsNWidgets(2));
-      expect(tester.getSize(view).width, CharactersPanel.width);
+      // On the facing page, beside the story (#747).
+      expect(tester.getRect(view).right,
+          lessThanOrEqualTo(tester.getRect(find.byType(PlayMessageList)).left));
       expect(fieldText(tester), 'my draft');
       expect(fieldFocused(tester), isTrue);
 

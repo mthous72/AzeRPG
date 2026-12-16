@@ -1,7 +1,8 @@
-// The play screen on phones (#424): the app bar keeps every action within
-// the window, under More on a narrow one, and the rows above and below the
-// story scroll inside a share of the body, so the story keeps its height at
-// system text size 200%. With Advanced features off (#431) the app bar
+// The play screen on phones (#424): the book's actions strip (#747) keeps
+// every action within the window, under More on a narrow one, and the rows
+// below the story scroll inside a share of the page, so the story keeps its
+// height at system text size 200%. The panels are on the facing page in a
+// spread and in the Story notes slip on one page (#747). With Advanced features off (#431) the app bar
 // shows Recap, Characters (#514) and More only, and the developer rows are
 // hidden.
 import 'dart:async';
@@ -15,6 +16,7 @@ import 'package:azerpg_client/screens/npc_state_page.dart';
 import 'package:azerpg_client/screens/outline_review_page.dart';
 import 'package:azerpg_client/screens/places_page.dart';
 import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
+import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/screens/widgets/story_text_size.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
@@ -35,7 +37,6 @@ import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/current_scene.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,8 +65,13 @@ const _labels = [
 ];
 
 /// The actions shown as icons on a narrow window; the rest are under More.
-/// Characters takes Map's place (#514).
-const _phoneIcons = ['Recap', 'Characters', 'Journal'];
+/// Characters takes Map's place (#514). On the narrowest phone the book's
+/// strip has room for Recap, Characters and More only (#747).
+List<String> _phoneIcons(Size size) => [
+      'Recap',
+      'Characters',
+      if (size.width >= 400) 'Journal',
+    ];
 
 /// The actions shown as icons with Advanced features off (#431), at every
 /// width; [_simpleMenu] is under More.
@@ -107,34 +113,26 @@ void main() {
     testWidgets('says Play without a title (#549)', (tester) async {
       await _pumpPlay(tester, size: _phones.first);
 
-      expect(tester.widget<Text>(find.byKey(const Key('play-title'))).data,
-          'Play');
+      // The book's heading (#747).
+      expect(find.text('Play'), findsOneWidget);
     });
 
     for (final size in _phones) {
       testWidgets(
-          'cuts a long title short and keeps the icons on ${_name(size)} '
-          '(#549)', (tester) async {
+          'shows a long title once, as the heading, and keeps the icons on '
+          '${_name(size)} (#549, #747)', (tester) async {
         final semantics = tester.ensureSemantics();
         await _pumpPlay(tester, size: size, title: _long);
 
-        final title = find.byKey(const Key('play-title'));
-        final text = tester.widget<Text>(title);
-        expect(text.data, _long);
-        expect(text.maxLines, 1);
-        expect(text.overflow, TextOverflow.ellipsis);
-        expect(tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
-            isTrue);
-        final titleRect = tester.getRect(title);
-        expect(_within(titleRect, size), isTrue);
-        for (final label in _phoneIcons) {
+        final title = find.text(_long);
+        expect(title, findsOneWidget);
+        expect(find.byType(AppBar), findsNothing);
+        for (final label in _phoneIcons(size)) {
           final icon = tester.getRect(find.byTooltip(label));
           expect(_within(icon, size), isTrue, reason: label);
-          expect(titleRect.right, lessThanOrEqualTo(icon.left), reason: label);
         }
         final more = tester.getRect(find.byKey(const Key('play-more')));
         expect(_within(more, size), isTrue);
-        expect(titleRect.right, lessThanOrEqualTo(more.left));
         // Screen readers hear the whole title, as the heading.
         expect(tester.getSemantics(title),
             matchesSemantics(label: _long, isHeader: true, namesRoute: true));
@@ -145,22 +143,25 @@ void main() {
       testWidgets('puts the rest under More on ${_name(size)}', (tester) async {
         await _pumpPlay(tester, size: size);
 
-        for (final label in _phoneIcons) {
+        for (final label in _phoneIcons(size)) {
           expect(_within(tester.getRect(find.byTooltip(label)), size), isTrue,
               reason: label);
         }
         final more = find.byKey(const Key('play-more'));
         expect(_within(tester.getRect(more), size), isTrue);
         expect(find.byTooltip('More actions'), findsOneWidget);
-        for (final label in _menuLabels) {
+        for (final label in _menuLabels(size)) {
           expect(find.byTooltip(label), findsNothing, reason: label);
         }
 
         await tester.tap(more);
         await tester.pumpAndSettle();
-        for (final label in _menuLabels) {
+        for (final label in _menuLabels(size)) {
           final item = find.widgetWithText(MenuItemButton, label);
           expect(item, findsOneWidget, reason: label);
+          // The menu scrolls when it is taller than the window (#747).
+          await tester.ensureVisible(item);
+          await tester.pumpAndSettle();
           expect(_within(tester.getRect(item), size), isTrue, reason: label);
         }
       });
@@ -186,7 +187,7 @@ void main() {
       await tester.pump();
 
       await _openMore(tester);
-      for (final label in _menuLabels) {
+      for (final label in _menuLabels(_phones.first)) {
         if (label == 'Last prompt' || label == 'Characters') continue;
         expect(
             tester
@@ -228,8 +229,8 @@ void main() {
           await _pumpStalledAndFailed(tester, size: size, system: system);
 
           expect(tester.takeException(), isNull);
-          final body = size.height - tester.getSize(find.byType(AppBar)).height;
-          expect(tester.getSize(find.byType(ListView)).height,
+          final body = size.height;
+          expect(tester.getSize(_storyList).height,
               greaterThanOrEqualTo(body * 0.25));
         });
 
@@ -251,6 +252,7 @@ void main() {
         testWidgets('reaches Dismiss on the suggestion on $config',
             (tester) async {
           await _pumpStalledAndFailed(tester, size: size, system: system);
+          await _openNotes(tester);
           final dismiss = find.byKey(const Key('pacing-dismiss'));
 
           await tester.ensureVisible(dismiss);
@@ -278,8 +280,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      final body =
-          _phones.last.height - tester.getSize(find.byType(AppBar)).height;
+      final body = _phones.last.height;
       expect(tester.getSize(find.byType(TextField)).height,
           lessThanOrEqualTo(body * 0.25));
     });
@@ -296,11 +297,15 @@ void main() {
                 size: size, system: system, provider: provider);
             final loads = provider.loads;
 
-            if (_phoneIcons.contains(label)) {
+            if (_phoneIcons(size).contains(label)) {
               await tester.tap(find.byTooltip(label));
             } else {
               await _openMore(tester);
-              await tester.tap(find.widgetWithText(MenuItemButton, label));
+              // The menu scrolls when it is taller than the window.
+              final item = find.widgetWithText(MenuItemButton, label);
+              await tester.ensureVisible(item);
+              await tester.pumpAndSettle();
+              await tester.tap(item);
             }
             await _pumpFrames(tester);
 
@@ -354,6 +359,7 @@ void main() {
       testWidgets('hides the developer rows on $name', (tester) async {
         await _pumpPlay(tester,
             size: size, advancedFeatures: false, provider: _fullProvider());
+        if (!_spread(size)) await _openNotes(tester);
 
         for (final key in _developerKeys) {
           expect(find.byKey(Key(key)), findsNothing, reason: key);
@@ -375,6 +381,7 @@ void main() {
       testWidgets('shows the developer rows with Advanced on on $name',
           (tester) async {
         await _pumpPlay(tester, size: size, provider: _fullProvider());
+        if (!_spread(size)) await _openNotes(tester);
 
         for (final key in _developerKeys) {
           expect(find.byKey(Key(key)), findsOneWidget, reason: key);
@@ -486,6 +493,7 @@ void main() {
             (tester) async {
           await _pumpStalledAndFailed(tester,
               size: size, system: system, advancedFeatures: false);
+          await _openNotes(tester);
           final dismiss = find.byKey(const Key('pacing-dismiss'));
 
           await tester.ensureVisible(dismiss);
@@ -519,9 +527,83 @@ void main() {
           advancedFeatures: false,
           provider:
               _Provider(recap: 'Recap: So far.', mode: ProviderMode.offline));
+      await _openNotes(tester);
 
       expect(find.byKey(const Key('offline-notice')), findsOneWidget);
       expect(find.byKey(const Key('session-cost')), findsNothing);
+    });
+  });
+  group('the open book (#747)', () {
+    const page0 = Key('open-book-page-0');
+    const page1 = Key('open-book-page-1');
+    const panels = ['current-place', 'current-scene', 'pacing-prompt'];
+
+    Finder on(Key page, Finder finder) =>
+        find.descendant(of: find.byKey(page), matching: finder);
+
+    for (final size in const [Size(1280, 800), Size(412, 915)]) {
+      testWidgets('has no app bar and shows the title once on ${_name(size)}',
+          (tester) async {
+        await _pumpPlay(tester, size: size, title: 'Ash Coast');
+
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.text('Ash Coast'), findsOneWidget);
+        expect(on(page0, find.text('Ash Coast')), findsOneWidget);
+      });
+    }
+
+    testWidgets(
+        'a spread puts the panels on the left page and the story on the '
+        'right, at system text size 2.0', (tester) async {
+      await _pumpPlay(tester,
+          size: const Size(1280, 800), system: 2, provider: _fullProvider());
+
+      expect(tester.takeException(), isNull);
+      for (final key in panels) {
+        expect(on(page0, find.byKey(Key(key))), findsOneWidget, reason: key);
+      }
+      expect(on(page1, find.byType(PlayMessageList)), findsOneWidget);
+      expect(find.byKey(const Key('play-notes')), findsNothing);
+    });
+
+    testWidgets(
+        'one page puts the panels in the Story notes slip, at system text '
+        'size 2.0', (tester) async {
+      await _pumpPlay(tester,
+          size: const Size(412, 915), system: 2, provider: _fullProvider());
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(page1), findsNothing);
+      for (final key in panels) {
+        expect(find.byKey(Key(key)), findsNothing, reason: key);
+      }
+      final notes = find.byKey(const Key('play-notes'));
+      expect(tester.widget<IconButton>(notes).tooltip, 'Story notes');
+
+      await _openNotes(tester);
+      expect(tester.takeException(), isNull);
+      final slip = find.byKey(const Key('play-notes-slip'));
+      for (final key in panels) {
+        expect(find.descendant(of: slip, matching: find.byKey(Key(key))),
+            findsOneWidget,
+            reason: key);
+      }
+    });
+
+    testWidgets('the slip follows the story: a dismissed suggestion leaves it',
+        (tester) async {
+      await _pumpPlay(tester,
+          size: const Size(412, 915), provider: _fullProvider());
+      await _openNotes(tester);
+
+      await tester.ensureVisible(find.byKey(const Key('pacing-dismiss')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pacing-dismiss')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('play-notes-slip')), findsOneWidget);
+      expect(find.byKey(const Key('pacing-prompt')), findsNothing);
+      expect(find.byKey(const Key('current-scene')), findsOneWidget);
     });
   });
 }
@@ -534,11 +616,11 @@ const _developerKeys = [
   'continuity-warning',
 ];
 
-/// The actions under More on a narrow window.
-final _menuLabels = [
-  for (final label in _labels)
-    if (!_phoneIcons.contains(label)) label
-];
+/// The actions under More on a narrow window of [size].
+List<String> _menuLabels(Size size) => [
+      for (final label in _labels)
+        if (!_phoneIcons(size).contains(label)) label
+    ];
 
 /// What opening [label] shows.
 Finder _target(String label) => switch (label) {
@@ -566,6 +648,23 @@ bool _within(Rect rect, Size size) =>
     rect.top >= 0 &&
     rect.right <= size.width &&
     rect.bottom <= size.height;
+
+/// The story list: the book's pages hold lists too (#747).
+final _storyList = find.descendant(
+    of: find.byType(PlayMessageList), matching: find.byType(ListView));
+
+/// Whether the play screen is a two-page spread in a window of [size], with
+/// the panels on the facing page; one page, with them in the Story notes
+/// slip, otherwise (#747).
+bool _spread(Size size) => size.width >= 1000;
+
+/// Opens the Story notes slip, which holds the panels on one page (#747).
+Future<void> _openNotes(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const Key('play-notes')));
+  await tester.tap(find.byKey(const Key('play-notes')));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const Key('play-notes-slip')), findsOneWidget);
+}
 
 Future<void> _openMore(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('play-more')));
@@ -663,7 +762,9 @@ Future<_Provider> _pumpStalledAndFailed(WidgetTester tester,
   await tester.tap(find.byTooltip('Send'));
   await tester.pumpAndSettle();
   expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
-  expect(find.byKey(const Key('pacing-prompt')), findsOneWidget);
+  // On a phone the suggestion is in the Story notes slip (#747).
+  expect(find.byKey(Key(_spread(size) ? 'pacing-prompt' : 'play-notes')),
+      findsOneWidget);
   return provider;
 }
 

@@ -4,21 +4,27 @@ import 'package:material_ui/material_ui.dart';
 /// (#424). The label is the icon's tooltip and the item's text, so it
 /// reads the same either way.
 class PlayAction {
-  const PlayAction(this.label, this.icon, this.onPressed, {this.key});
+  const PlayAction(this.label, this.icon, this.onPressed,
+      {this.key, this.badge});
 
   final String label;
   final IconData icon;
   final VoidCallback? onPressed;
   final Key? key;
 
-  Widget asIcon() => IconButton(
-      key: key, onPressed: onPressed, tooltip: label, icon: Icon(icon));
+  /// A short count on the icon, such as how many notes there are (#747).
+  final String? badge;
+
+  Widget get _icon => switch (badge) {
+        final badge? => Badge(label: Text(badge), child: Icon(icon)),
+        null => Icon(icon),
+      };
+
+  Widget asIcon() =>
+      IconButton(key: key, onPressed: onPressed, tooltip: label, icon: _icon);
 
   Widget asMenuItem() => MenuItemButton(
-      key: key,
-      onPressed: onPressed,
-      leadingIcon: Icon(icon),
-      child: Text(label));
+      key: key, onPressed: onPressed, leadingIcon: _icon, child: Text(label));
 }
 
 /// The play actions that do not fit a narrow app bar, behind one "More

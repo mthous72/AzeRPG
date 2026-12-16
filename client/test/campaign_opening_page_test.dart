@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
@@ -13,6 +14,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/settle.dart';
+
+/// The story list: the book's facing page is a list too (#747).
+final _storyList = find.descendant(
+    of: find.byType(PlayMessageList), matching: find.byType(ListView));
 
 const _opening = 'Edrin waves you over.';
 const _welcome = Key('opening-welcome');
@@ -134,8 +139,7 @@ void main() {
     expect(find.text(_opening), findsOneWidget);
     expect(find.byKey(_welcome), findsNothing);
     // No player bubble: the opening is narration only.
-    expect(
-        find.descendant(of: find.byType(ListView), matching: find.byType(Card)),
+    expect(find.descendant(of: _storyList, matching: find.byType(Card)),
         findsOneWidget);
     expect(provider.turns.single.playerInput, '');
     expect(sendEnabled(tester), isTrue);

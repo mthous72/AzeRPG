@@ -158,7 +158,8 @@ void main() {
         });
 
     Future<void> openFromResume(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
+      // A spread, so the notice is on the facing page (#747).
+      tester.view.physicalSize = const Size(1280, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
@@ -183,8 +184,8 @@ void main() {
       await seed(tester);
       await openFromResume(tester);
 
-      expect(tester.widget<Text>(find.byKey(const Key('play-title'))).data,
-          'Resumed campaign');
+      // The book's heading (#747).
+      expect(find.text('Resumed campaign'), findsOneWidget);
     });
 
     testWidgets('shows the default models notice (#510)', (tester) async {

@@ -480,7 +480,8 @@ void main() {
 
     Future<void> open(WidgetTester tester,
         {bool advanced = true, bool withService = true}) async {
-      tester.view.physicalSize = const Size(800, 2400);
+      // A spread, so the notice is on the facing page (#747).
+      tester.view.physicalSize = const Size(1280, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       service = DefaultModelsService(
@@ -688,7 +689,8 @@ void main() {
 
     Future<void> open(WidgetTester tester,
         {OpenRouterModelCatalog? models, bool withService = true}) async {
-      tester.view.physicalSize = const Size(800, 2400);
+      // A spread, so the notice is on the facing page (#747).
+      tester.view.physicalSize = const Size(1280, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.runAsync(() => saveCampaignRows(database, campaignId));

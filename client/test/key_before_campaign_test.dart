@@ -180,8 +180,8 @@ void main() {
 
     expect(find.byType(ConversationPage), findsOneWidget);
     // Right after creation, the play screen names the campaign (#549).
-    expect(tester.widget<Text>(find.byKey(const Key('play-title'))).data,
-        'Ash Coast');
+    // The book's heading (#747).
+    expect(find.text('Ash Coast'), findsOneWidget);
     expect(creation, findsNothing);
     expect(find.byKey(const Key('connect-openrouter')), findsNothing);
     expect(find.byKey(const Key('connect-provider')), findsNothing);

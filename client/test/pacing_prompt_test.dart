@@ -22,6 +22,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/play_screen.dart';
 
 const campaignId = 'c';
 
@@ -192,6 +193,7 @@ void main() {
 
   group('conversation screen', () {
     Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
+      usePlaySpread(tester);
       await tester.pumpWidget(MaterialApp(
         home: ConversationPage(
           campaignId: 'campaign',

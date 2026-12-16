@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -25,6 +26,10 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/settle.dart';
+
+/// The story list: the book's facing page is a list too (#747).
+final _storyList = find.descendant(
+    of: find.byType(PlayMessageList), matching: find.byType(ListView));
 
 /// Saves each turn it plays, with a reply that names the attempt, so a
 /// regenerated turn reads differently. [hold] keeps the next turn running
@@ -336,9 +341,7 @@ void main() {
       expect(find.textContaining('skip to morning'), findsNothing);
       expect(find.text('Dawn comes.'), findsOneWidget);
       // Only the two narrations and the first action have bubbles.
-      expect(
-          find.descendant(
-              of: find.byType(ListView), matching: find.byType(Card)),
+      expect(find.descendant(of: _storyList, matching: find.byType(Card)),
           findsNWidgets(3));
     });
 
