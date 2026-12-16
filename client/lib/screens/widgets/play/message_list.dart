@@ -12,6 +12,7 @@ import '../../../services/conversation/roleplay_markup.dart';
 import '../../../services/settings/read_aloud_settings_store.dart';
 import '../../../services/speech/speech_service.dart';
 import '../../../theme/storybook_theme.dart';
+import 'margin_note.dart';
 import 'read_aloud.dart';
 
 /// The conversation so far, with the narration of the turn being played.
@@ -453,8 +454,11 @@ class PlayMessageListState extends State<PlayMessageList> {
       }
       final message = messages[index];
       if (message.isCheck) {
-        return StoryNotice(message.text,
-            icon: Icons.casino_outlined, speaker: 'Check');
+        // A note in the margin, under the action it was rolled for (#750).
+        return MarginNote(message.text,
+            icon: Icons.casino_outlined,
+            speaker: 'Check',
+            indent: StorybookSpacing.page);
       }
       if (message.isWarning) {
         return StoryNotice(message.text,
@@ -737,9 +741,8 @@ class OpeningWelcome extends StatelessWidget {
               ?.copyWith(fontStyle: FontStyle.italic)));
 }
 
-/// A line that is not story text: the result of a narrative check, between
-/// the action it was rolled for and the narration that follows from it, or
-/// a continuity warning after the narration. Neither blocks play.
+/// A line that is not story text: a continuity warning after the narration.
+/// It does not block play. (A check's result is a [MarginNote], #750.)
 class StoryNotice extends StatelessWidget {
   const StoryNotice(this.text,
       {required this.icon, required this.speaker, super.key});
