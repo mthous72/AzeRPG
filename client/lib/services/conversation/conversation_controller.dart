@@ -164,6 +164,20 @@ class ConversationController extends ChangeNotifier {
   /// Whether the turn being played is working, such as a model reasoning,
   /// but has no narration yet (#520). The play screen shows "Thinking…".
   bool get thinking => _active && busy && _partial.isEmpty;
+
+  /// The player's action for the turn being played, until the saved turn
+  /// is in [messages] (#748), so the transcript does not shift when the
+  /// turn completes. Null for the opening and when no turn is playing.
+  String? get playingAction {
+    final action = _lastInput;
+    if (action == null || action.isEmpty || _turnId == null || !busy) {
+      return null;
+    }
+    // While loading the history only the end of a streamed turn shows it,
+    // not a pending turn recovered after a restart.
+    return _loadingHistory && _partial.isEmpty ? null : action;
+  }
+
   bool get loadingHistory => _loadingHistory;
 
   bool get busy =>
@@ -275,6 +289,9 @@ class ConversationController extends ChangeNotifier {
       _messages
         ..clear()
         ..addAll(_messagesFrom(turns));
+      // The streamed narration is kept until the saved one replaces it
+      // (#748).
+      _partial = '';
       if (recap != null) _recap = recap;
       _scene = scene;
       _place = place;
@@ -318,6 +335,7 @@ class ConversationController extends ChangeNotifier {
       _turnCount = null;
       _undoable = false;
       _loadingHistory = false;
+      _partial = '';
       _status = TurnStatus.offline;
       final reason = playerMessage(error) ??
           'Unable to load this campaign from the device';
@@ -543,8 +561,8 @@ class ConversationController extends ChangeNotifier {
     }, onDone: () async {
       ended();
       if (finished || _disposed || run != _runVersion) return;
-      _partial = '';
-      _notify();
+      // The narration stays on screen until reload shows the saved turn
+      // in its place (#748).
       await reload();
       if (!_disposed && _turnId == null && _status == TurnStatus.ready) {
         _status = TurnStatus.completed;

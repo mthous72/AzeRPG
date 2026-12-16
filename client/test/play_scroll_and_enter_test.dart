@@ -138,6 +138,11 @@ Finder _aTurnInView(WidgetTester tester, int count) {
   throw StateError('no turn in view');
 }
 
+/// Whether any of the [count] long turns' narration is in view.
+bool _turnInView(WidgetTester tester, int count) => [
+      for (var i = 0; i < count; i++) find.textContaining('Narration $i.')
+    ].any((finder) => _inView(tester, finder));
+
 /// Drags the story list down by [by] pixels, scrolling it up.
 Future<void> _scrollUp(WidgetTester tester, double by) async {
   await tester.drag(find.byType(ListView), Offset(0, by));
@@ -370,7 +375,12 @@ void main() {
       provider.events.add(TurnEvent.narration(reply));
       await tester.pumpAndSettle();
 
-      await _scrollUp(tester, 800);
+      // Up past the reply to an earlier turn; how far depends on how tall
+      // the reply is set (#748).
+      for (var i = 0; i < 6; i++) {
+        await _scrollUp(tester, 400);
+        if (_turnInView(tester, 40)) break;
+      }
       final anchor = _aTurnInView(tester, 40);
       final top = tester.getTopLeft(anchor.last).dy;
 
