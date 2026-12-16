@@ -23,7 +23,10 @@ import '../services/model_router.dart';
 import '../services/npc_state/npc_state_service.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/outlines/outline_service.dart';
+import '../services/places/place_editor.dart' show PlaceEditException;
+import '../services/user_messages.dart' show describeFailure;
 import '../services/places/places_service.dart';
+import '../services/places/suggested_places.dart' show PlaceSuggestion;
 import '../services/portable/story_exporter.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
@@ -290,6 +293,9 @@ class _ConversationPageState extends State<ConversationPage> {
   /// yet (#572), or null.
   LevelUpOffer? _levelUp;
 
+  /// The places the latest turn suggested that are still undecided (#805).
+  List<PlaceSuggestion> _suggestions = const [];
+
   /// The story text size, in percent of the system size (#418).
   int _textPercent = StoryTextSize.standard;
 
@@ -389,6 +395,7 @@ class _ConversationPageState extends State<ConversationPage> {
     unawaited(_readiness.checkDefaults());
     await Future.wait([_readiness.checkConnection(), _controller.reload()]);
     unawaited(_checkLevelUp());
+    unawaited(_checkSuggestions());
     _maybePlayOpening();
   }
 
@@ -448,8 +455,57 @@ class _ConversationPageState extends State<ConversationPage> {
     if (_wasBusy && !busy && (_characters?.started ?? false)) {
       unawaited(_characters!.refresh());
     }
-    if (_wasBusy && !busy) unawaited(_checkLevelUp());
+    if (_wasBusy && !busy) {
+      unawaited(_checkLevelUp());
+      unawaited(_checkSuggestions());
+    }
     _wasBusy = busy;
+  }
+
+  /// Reads the places the latest turn suggested and nobody has decided on
+  /// (#805). Only with Advanced features on, which show the map.
+  Future<void> _checkSuggestions() async {
+    final places = widget.places;
+    if (places == null || !widget.advancedFeatures) return;
+    List<PlaceSuggestion> found;
+    try {
+      found = await places.suggestions.ofLatestTurn(widget.campaignId);
+    } catch (_) {
+      // The note is extra: places that cannot be read give none.
+      found = const [];
+    }
+    if (!mounted) return;
+    final same = found.length == _suggestions.length &&
+        [for (final s in found) s.place.id].join() ==
+            [for (final s in _suggestions) s.place.id].join();
+    if (!same) setState(() => _suggestions = found);
+  }
+
+  /// Puts a suggested place on the map, or skips it, and says so (#805).
+  Future<void> _decideSuggestion(PlaceSuggestion suggestion,
+      {required bool add}) async {
+    final places = widget.places;
+    if (places == null) return;
+    final name = suggestion.place.name;
+    try {
+      if (add) {
+        await places.suggestions.add(widget.campaignId, suggestion.place.id);
+      } else {
+        await places.suggestions.skip(widget.campaignId, suggestion.place.id);
+      }
+      if (mounted) {
+        context.showMessage(add
+            ? 'Added $name to the map${suggestion.alsoAdds.isEmpty ? '' : ', with ${suggestion.alsoAdds.map((p) => p.name).join(', ')}'}.'
+            : 'Skipped $name.');
+      }
+    } on PlaceEditException catch (error) {
+      if (mounted) context.showMessage(error.message);
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(describeFailure('That did not work', error));
+      }
+    }
+    await _checkSuggestions();
   }
 
   /// Asks whether the story has earned the player a level (#572).
@@ -747,12 +803,14 @@ class _ConversationPageState extends State<ConversationPage> {
             JournalPage(campaignId: widget.campaignId, journal: journal)));
   }
 
-  void _openPlaces(PlacesService places) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  Future<void> _openPlaces(PlacesService places) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => PlacesPage(
             campaignId: widget.campaignId,
             places: places,
             onTravel: _travelTo)));
+    // A place may have been decided there (#805).
+    if (mounted) await _checkSuggestions();
   }
 
   void _openMap(PlacesService places) {
@@ -868,6 +926,8 @@ class _ConversationPageState extends State<ConversationPage> {
     if (confirmed != true || !mounted) return;
     unawaited(_speech?.stop());
     final action = await _controller.undo();
+    // The undone turn's suggestions went with it (#805).
+    await _checkSuggestions();
     if (!mounted ||
         action == null ||
         action.isEmpty ||
@@ -1146,6 +1206,14 @@ class _ConversationPageState extends State<ConversationPage> {
                 icon: const Icon(Icons.stop_circle_outlined),
                 label: const Text('Stop')),
           ),
+        for (final suggestion in _suggestions)
+          NewPlaceNote(
+              key: Key('new-place-${suggestion.place.id}'),
+              name: suggestion.place.name,
+              alsoAdds: [for (final p in suggestion.alsoAdds) p.name],
+              busy: controller.busy,
+              onAdd: () => _decideSuggestion(suggestion, add: true),
+              onSkip: () => _decideSuggestion(suggestion, add: false)),
         if (_levelUp case final offer?)
           LevelUpNote(
               offer: offer,

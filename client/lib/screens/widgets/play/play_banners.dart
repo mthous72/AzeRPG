@@ -371,6 +371,58 @@ class DefaultModelsNotice extends StatelessWidget {
       ]));
 }
 
+/// Says the turn found a new place, and offers to put it on the map or to
+/// skip it (#805). Adding a place inside a place that is only suggested adds
+/// that place too, and the note says so.
+class NewPlaceNote extends StatelessWidget {
+  const NewPlaceNote({
+    super.key,
+    required this.name,
+    required this.alsoAdds,
+    required this.busy,
+    required this.onAdd,
+    required this.onSkip,
+  });
+
+  final String name;
+
+  /// The names of the suggested places adding it adds as well.
+  final List<String> alsoAdds;
+
+  /// A turn is playing; the places must not change under it.
+  final bool busy;
+  final VoidCallback onAdd;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) => PlayNote(
+        icon: Icons.add_location_alt_outlined,
+        content: Text([
+          'New place: $name.',
+          if (alsoAdds.isNotEmpty)
+            'It is inside ${_names(alsoAdds)}, which is added too.',
+        ].join(' ')),
+        actions: [
+          TextButton(
+              onPressed: busy ? null : onAdd,
+              child: Semantics(
+                  label: 'Add $name to the map',
+                  excludeSemantics: true,
+                  child: const Text('Add to map'))),
+          TextButton(
+              onPressed: busy ? null : onSkip,
+              child: Semantics(
+                  label: 'Skip $name',
+                  excludeSemantics: true,
+                  child: const Text('Skip'))),
+        ],
+      );
+
+  static String _names(List<String> names) => names.length < 2
+      ? names.join()
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+}
+
 /// Says the story finished an act and the player's character has earned a
 /// level, and offers to take it in the sheet builder or to skip it (#572).
 class LevelUpNote extends StatelessWidget {

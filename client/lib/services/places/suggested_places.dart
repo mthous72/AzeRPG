@@ -3,6 +3,17 @@ import '../engine_state_store.dart';
 import '../local_database.dart';
 import 'place_editor.dart' show PlaceEditException;
 
+/// A place the latest turn suggested, for the note under it (#805).
+class PlaceSuggestion {
+  const PlaceSuggestion(this.place, {this.alsoAdds = const []});
+
+  final Location place;
+
+  /// The suggested places it is inside, nearest first: adding it adds these
+  /// too.
+  final List<Location> alsoAdds;
+}
+
 /// The places a turn found that the player has not added to the map (#804),
 /// and what the player does with them: add one (its suggested parent comes
 /// with it), skip one, add or skip all, or add one skipped earlier.
@@ -32,6 +43,35 @@ class SuggestedPlaces {
         for (final place in await _pending(campaignId))
           if (place.suggestion == LocationSuggestion.skipped) place,
       ];
+
+  /// The places the latest turn suggested that are still undecided, in the
+  /// order it found them, each with the suggested places adding it brings
+  /// (#805). Empty when the latest turn suggested none, whatever earlier
+  /// turns did: those wait on the Places page.
+  Future<List<PlaceSuggestion>> ofLatestTurn(String campaignId) async {
+    String? latestId;
+    var latest = -1;
+    for (final turn in await _database.listCampaignItems('turns', campaignId)) {
+      final sequence = turn['sequence'];
+      if (turn['id'] is String && sequence is int && sequence > latest) {
+        latest = sequence;
+        latestId = turn['id'] as String;
+      }
+    }
+    if (latestId == null) return const [];
+    final waiting = await suggested(campaignId);
+    final byId = {for (final place in waiting) place.id: place};
+    return [
+      for (final place in waiting)
+        if (place.sourceTurnId == latestId)
+          PlaceSuggestion(place, alsoAdds: [
+            for (var parent = byId[place.parentId];
+                parent != null;
+                parent = byId[parent.parentId])
+              parent,
+          ]),
+    ];
+  }
 
   /// Adds the place [placeId] to the map, with the suggested places it is
   /// inside, and returns the IDs added. It is laid out, with the routes
