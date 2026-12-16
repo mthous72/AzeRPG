@@ -396,8 +396,11 @@ class LevelUpNote extends StatelessWidget {
     return PlayNote(
       key: const Key('level-up-note'),
       icon: Icons.trending_up,
-      content: Text('The story finished ${offer.actTitle}. $name can reach '
-          'level ${offer.newLevel}.'),
+      content: Text(offer.byExperience
+          ? '$name has ${offer.experience} XP, enough for level '
+              '${offer.newLevel}.'
+          : 'The story finished ${offer.actTitle}. $name can reach '
+              'level ${offer.newLevel}.'),
       actions: [
         TextButton(
             key: const Key('level-up-take'),

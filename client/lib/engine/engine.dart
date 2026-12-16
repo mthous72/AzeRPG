@@ -28,6 +28,7 @@ export 'src/inventory.dart';
 export 'src/rests.dart';
 export 'src/continuity_warnings.dart';
 export 'src/engine_rules.dart';
+export 'src/experience.dart';
 export 'src/errors.dart';
 export 'src/house_rules.dart';
 export 'src/journal.dart';

@@ -13,6 +13,19 @@ import 'outline_position.dart';
 /// taken or skipped. The row is JSON, so it needs no schema change.
 const rewardedActsKey = 'level_up_acts';
 
+/// The key on a campaign row that holds the XP the player skipped a level-up
+/// at, in a campaign that levels up by experience (#801): the level is not
+/// offered again until the character earns more.
+const skippedExperienceKey = 'level_up_skipped';
+
+/// The XP the player last skipped a level-up at in [campaign]; -1 when
+/// never.
+int skippedExperience(Map<String, dynamic>? campaign) =>
+    switch (campaign?[skippedExperienceKey]) {
+      final int xp => xp,
+      _ => -1,
+    };
+
 /// The highest level a character sheet has.
 const maxCharacterLevel = 20;
 

@@ -261,7 +261,9 @@ class CharactersView extends StatelessWidget {
             CharacterSheetCard(
               character: character,
               sheet: playSheetOf(character,
-                  rules: data.rules, narrative: data.narrative),
+                  rules: data.rules,
+                  narrative: data.narrative,
+                  experience: data.experience),
               action: actionFor?.call(character),
             ),
         ],

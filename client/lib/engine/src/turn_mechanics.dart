@@ -9,6 +9,7 @@ library;
 
 import 'death_saves.dart';
 import 'errors.dart';
+import 'experience.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
 import 'models.dart';
@@ -172,6 +173,7 @@ String mechanicsInstructions({
   required MechanicalCharacter player,
   required MechanicalCharacter? npc,
   List<MechanicalCharacter> others = const [],
+  bool experience = false,
 }) {
   final listed = 1 + (npc == null ? 0 : 1) + others.length;
   final targets = switch ((npc != null, others.isNotEmpty)) {
@@ -206,7 +208,22 @@ String mechanicsInstructions({
     player,
     if (npc != null) npc,
     ...others
-  ].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}';
+  ].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
+      '${experience ? '\n${experienceInstruction(player)}' : ''}';
+}
+
+/// Added to [mechanicsInstructions] for a campaign that levels up by
+/// experience (#801): the player character's XP, and how to award it.
+String experienceInstruction(MechanicalCharacter player) {
+  final xp = experienceOf(player.state);
+  final level = player.state.level ?? levelForExperience(xp);
+  final next = level >= 20
+      ? 'They are at the highest level.'
+      : 'Level ${level + 1} needs ${experienceForLevel(level + 1)} XP.';
+  return 'Experience: ${player.name} has $xp XP. $next '
+      'When the player character defeats or overcomes a threat, solves a problem or reaches a goal, add a "mechanical_change" with "change": "xp_gained" and "amount": the XP earned, a whole number above 0. '
+      'Only the player character earns XP. A minor win is tens of XP, a hard fight or a major goal hundreds. '
+      'The engine keeps the total and offers the level: never state an XP total or a level it has not given.';
 }
 
 /// Added to [mechanicsInstructions] when a character has resources or hit
@@ -292,6 +309,7 @@ MechanicalResult applyMechanicalProposals(
   Turn turn,
   Map<String, MechanicalCharacter> characters, {
   EngineEnv env = const EngineEnv(),
+  bool experience = false,
 }) {
   final current = Map.of(characters);
   final changed = <String>{};
@@ -309,6 +327,18 @@ MechanicalResult applyMechanicalProposals(
       continue;
     }
     try {
+      // XP (#801).
+      if (proposal.payload['change'] == experienceGainedChange) {
+        final award = _readExperience(proposal, experience);
+        final before = current[MechanicalTarget.player]!;
+        final after = awardExperience(before.state, award);
+        current[MechanicalTarget.player] = before.withState(after);
+        changed.add(MechanicalTarget.player);
+        applied.add(proposal.id);
+        outcomes.add(MechanicalOutcome(MechanicalTarget.player,
+            '${before.name} gains $award XP (${experienceOf(after)} XP).'));
+        continue;
+      }
       // Items and gold (#570).
       if (inventoryChangeTypes.contains(proposal.payload['change'])) {
         final item = _readInventory(proposal, current);
@@ -522,6 +552,29 @@ typedef _InventoryChange = ({
   String? item,
   int amount,
 });
+
+/// The XP an `xp_gained` proposal awards the player character (#801).
+/// Throws a [_Rejection] when the campaign does not level up by experience,
+/// or the proposal names another character or has an amount out of range.
+int _readExperience(TurnProposal proposal, bool experience) {
+  if (!experience) {
+    throw const _Rejection('this campaign levels up by milestones, not XP');
+  }
+  final payload = proposal.payload;
+  if (payload.keys
+      .any((key) => !{'character', 'change', 'amount'}.contains(key))) {
+    throw const _Rejection('it has fields a change does not have');
+  }
+  final named = payload['character'];
+  if (named != null && named != MechanicalTarget.player) {
+    throw const _Rejection('only the player character earns XP');
+  }
+  final amount = payload['amount'];
+  if (amount is! int || amount < 1 || amount > maxExperienceChange) {
+    throw const _Rejection('its amount is not a whole number in range');
+  }
+  return amount;
+}
 
 _InventoryChange _readInventory(
     TurnProposal proposal, Map<String, MechanicalCharacter> characters) {

@@ -11,7 +11,8 @@ import '../../engine/engine.dart'
         characterSheetOf,
         deriveSheet;
 import '../characters/character_card.dart' show CharacterRole;
-import '../engine_campaign.dart' show additionalNpcIds, campaignPlayStyle;
+import '../engine_campaign.dart'
+    show additionalNpcIds, campaignEngineRules, campaignPlayStyle;
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database_api.dart';
@@ -67,7 +68,10 @@ class PlayCharacter {
 /// A campaign's characters for the Characters view (#514).
 class CampaignCharacters {
   const CampaignCharacters(
-      {required this.characters, this.narrative = false, this.rules});
+      {required this.characters,
+      this.narrative = false,
+      this.rules,
+      this.experience = false});
 
   /// Player character, primary NPC, then the other NPCs in campaign order.
   final List<PlayCharacter> characters;
@@ -78,6 +82,10 @@ class CampaignCharacters {
   /// The SRD rules, or null when they could not be loaded (or no card has a
   /// sheet).
   final SrdRules? rules;
+
+  /// The campaign levels up by experience points (#801), which the
+  /// player character's sheet shows.
+  final bool experience;
 }
 
 /// Reads a campaign's characters for the play screen's Characters view
@@ -167,6 +175,7 @@ class CampaignCharactersService {
       characters: characters,
       narrative: campaignPlayStyle(campaign) == PlayStyle.narrative,
       rules: rules,
+      experience: campaignEngineRules(campaign).usesExperience,
     );
   }
 

@@ -412,12 +412,16 @@ class MechanicalState extends EngineModel {
       // maximums.
       _nullable('resources_spent', const MapType(_count)),
       _nullable('hit_dice_spent', _count),
+      // The XP the story has awarded (#801), device only: null until the
+      // first award; a character without it has the XP its level starts at.
+      _nullable('experience_points', IntType(ge: 0, le: 1000000)),
     ],
     omittedWhenNull: const {
       'death_save_successes',
       'death_save_failures',
       'resources_spent',
       'hit_dice_spent',
+      'experience_points',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -462,6 +466,10 @@ class MechanicalState extends EngineModel {
         final Map spent => spent.cast<String, int>(),
         _ => const {},
       };
+
+  /// The XP the story has awarded (#801), or null before the first award;
+  /// see `experienceOf`.
+  int? get experiencePoints => json['experience_points'] as int?;
 
   /// The hit dice the story has spent (#569); 0 when none are.
   int get hitDiceSpent => json['hit_dice_spent'] as int? ?? 0;

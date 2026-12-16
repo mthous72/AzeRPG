@@ -452,7 +452,11 @@ class _ConversationPageState extends State<ConversationPage> {
     if (service == null || widget.cast == null) return;
     final offer = await service.offer(widget.campaignId);
     if (!mounted) return;
-    if (offer?.actId != _levelUp?.actId) setState(() => _levelUp = offer);
+    if (offer?.actId != _levelUp?.actId ||
+        offer?.newLevel != _levelUp?.newLevel ||
+        offer?.experience != _levelUp?.experience) {
+      setState(() => _levelUp = offer);
+    }
   }
 
   /// Opens the editor at the next level; the level counts as taken only when

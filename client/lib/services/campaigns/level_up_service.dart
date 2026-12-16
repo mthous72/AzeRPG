@@ -1,21 +1,40 @@
 import '../../engine/engine.dart'
-    show maxCharacterLevel, pendingLevelUpAct, rewardedActIds, rewardedActsKey;
+    show
+        experienceForLevel,
+        experienceOf,
+        levelForExperience,
+        maxCharacterLevel,
+        pendingLevelUpAct,
+        rewardedActIds,
+        rewardedActsKey,
+        skippedExperience,
+        skippedExperienceKey;
+import '../engine_campaign.dart' show campaignEngineRules;
 import '../local_database.dart';
 import '../outlines/outline_service.dart';
 import 'campaign_characters_service.dart';
 
-/// A level-up the player has earned by finishing an act (#572).
+/// A level-up the player has earned by finishing an act (#572) or, in a
+/// campaign that levels up by experience, by reaching a threshold (#801).
 class LevelUpOffer {
   const LevelUpOffer({
-    required this.actId,
-    required this.actTitle,
+    this.actId,
+    this.actTitle,
+    this.experience,
     required this.characterId,
     required this.characterName,
     required this.level,
   });
 
-  final String actId;
-  final String actTitle;
+  /// The act the story finished, for a milestone level-up.
+  final String? actId;
+  final String? actTitle;
+
+  /// The character's XP, for an experience level-up.
+  final int? experience;
+
+  /// Whether the level comes from experience points.
+  bool get byExperience => experience != null;
 
   /// The player's character, and the level it has now.
   final String characterId;
@@ -45,6 +64,9 @@ class LevelUpService {
     try {
       final campaign = await _database.get('campaigns', campaignId);
       if (campaign == null) return null;
+      if (campaignEngineRules(campaign).usesExperience) {
+        return await _experienceOffer(campaign, campaignId);
+      }
       final outlines = await _outlines.load(campaignId);
       final latest = outlines.latest;
       if (latest == null || latest.version != outlines.approvedVersion) {
@@ -71,12 +93,46 @@ class LevelUpService {
     return null;
   }
 
-  /// Records that [offer]'s act is dealt with: the level was taken or the
-  /// player chose to skip it.
+  /// The level-up the player character's XP has earned (#801), or null: the
+  /// next level, when their XP reaches its threshold and the player has not
+  /// skipped it. One level at a time, so a big award offers each in turn.
+  Future<LevelUpOffer?> _experienceOffer(
+      Map<String, dynamic> campaign, String campaignId) async {
+    final cast = await _characters.load(campaignId);
+    if (cast.narrative) return null;
+    for (final character in cast.characters) {
+      if (character.role != PlayCharacterRole.player) continue;
+      final sheet = character.sheet;
+      if (sheet == null || sheet.level >= maxCharacterLevel) return null;
+      final story = character.story;
+      final xp = story == null
+          ? experienceForLevel(sheet.level)
+          : experienceOf(story.copyWith({'level': sheet.level}));
+      final next = sheet.level + 1;
+      if (levelForExperience(xp) < next || skippedExperience(campaign) >= xp) {
+        return null;
+      }
+      return LevelUpOffer(
+          experience: xp,
+          characterId: character.id,
+          characterName: character.name,
+          level: sheet.level);
+    }
+    return null;
+  }
+
+  /// Records that [offer] is dealt with: the player chose to skip it (see
+  /// [settleIfLevelled] for taking it). A milestone act is not offered
+  /// again; a level is not offered again until more XP is earned.
   Future<void> settle(LevelUpOffer offer, String campaignId) async {
     final campaign = await _database.get('campaigns', campaignId);
     if (campaign == null) return;
-    final acts = rewardedActIds(campaign)..add(offer.actId);
+    if (offer.byExperience) {
+      await _database.put('campaigns', campaignId,
+          {...campaign, skippedExperienceKey: offer.experience});
+      return;
+    }
+    final acts = rewardedActIds(campaign)..add(offer.actId!);
     await _database.put(
         'campaigns', campaignId, {...campaign, rewardedActsKey: acts.toList()});
   }
@@ -88,7 +144,8 @@ class LevelUpService {
     for (final character in cast.characters) {
       if (character.id != offer.characterId) continue;
       if ((character.sheet?.level ?? 0) < offer.newLevel) return false;
-      await settle(offer, campaignId);
+      // The level itself ends an experience offer.
+      if (!offer.byExperience) await settle(offer, campaignId);
       return true;
     }
     return false;

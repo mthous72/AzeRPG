@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart'
-    show EngineRules, maxDcAdjustment, minDcAdjustment;
+    show EngineRules, LevelUpBy, maxDcAdjustment, minDcAdjustment;
 
 /// The Engine rules of a D&D 5e campaign (#670): the rules the engine
 /// applies to a check itself, which house rules text cannot change. Each
@@ -104,6 +104,29 @@ class EngineRulesEditor extends StatelessWidget {
             ],
             onChanged: enabled
                 ? (value) => onChanged(rules.copyWith(dcAdjustment: value ?? 0))
+                : null,
+          ),
+          const SizedBox(height: 8),
+          const Text('Level up by'),
+          Text(
+              'Milestones: a level for each act the story finishes. '
+              'Experience points: the story awards XP and each threshold is '
+              'a level. Changing it keeps the XP earned and the acts already '
+              'rewarded.',
+              style: theme.bodySmall),
+          DropdownButton<String>(
+            key: const Key('engine-rule-level-up'),
+            value: rules.levelUpBy,
+            isExpanded: true,
+            items: const [
+              DropdownMenuItem(
+                  value: LevelUpBy.milestones, child: Text('Milestones')),
+              DropdownMenuItem(
+                  value: LevelUpBy.experience,
+                  child: Text('Experience points')),
+            ],
+            onChanged: enabled
+                ? (value) => onChanged(rules.copyWith(levelUpBy: value))
                 : null,
           ),
           if (!rules.isStandard)

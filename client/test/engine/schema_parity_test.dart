@@ -56,6 +56,7 @@ const _deviceOnly = {
   'MechanicalState.death_save_failures',
   'MechanicalState.resources_spent',
   'MechanicalState.hit_dice_spent',
+  'MechanicalState.experience_points',
 };
 
 class _MarkerEnv extends EngineEnv {

@@ -33,7 +33,8 @@ void main() {
 
   /// A campaign whose first act is finished and whose player has a level 1
   /// fighter sheet, played on a wide window.
-  Future<void> pumpPlay(WidgetTester tester, {bool finished = true}) async {
+  Future<void> pumpPlay(WidgetTester tester,
+      {bool finished = true, bool experience = false, int xp = 300}) async {
     await tester.runAsync(() async {
       // The editor loads the rules through the shared loader: read them
       // here, outside the test's fake clock.
@@ -50,6 +51,19 @@ void main() {
           {'mode': 'guided', 'brief': 'Reach the harbour.', 'act_count': 2});
       final approved = await outlines.review(_id, draft.version,
           accept: true, reason: 'Good.');
+      if (experience) {
+        // The story has awarded enough XP for level 2.
+        final row = (await db.get('campaigns', _id))!;
+        await db.put('campaigns', _id, {
+          ...row,
+          'engine_rules': {'level_up_by': 'experience'}
+        });
+        await EngineStateStore(db).saveMechanicalState(
+            _id,
+            _user,
+            MechanicalState.validate(
+                {'hit_points_current': 10, 'experience_points': xp}));
+      }
       if (finished) {
         await db.applyChanges(LocalChanges(rows: [
           EngineStateStore.outlineRow(
@@ -97,6 +111,23 @@ void main() {
 
     expect(note, findsOneWidget);
     expect(find.textContaining('can reach level 2'), findsOneWidget);
+  });
+
+  testWidgets('an XP campaign puts the note up at the threshold, not at an act',
+      (tester) async {
+    await pumpPlay(tester, finished: true, experience: true);
+
+    expect(note, findsOneWidget);
+    expect(find.textContaining('300 XP, enough for level 2'), findsOneWidget);
+    expect(find.textContaining('story finished'), findsNothing);
+  });
+
+  testWidgets(
+      'an XP campaign with too little XP has no note, whatever the acts',
+      (tester) async {
+    await pumpPlay(tester, finished: true, experience: true, xp: 100);
+
+    expect(note, findsNothing);
   });
 
   testWidgets('no note while the acts are still being played', (tester) async {

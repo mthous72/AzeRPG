@@ -12,6 +12,9 @@
 ///   gives a check advantage or disadvantage (#571).
 /// - [EngineRules.dcAdjustment]: added to every check's target number, from
 ///   [minDcAdjustment] to [maxDcAdjustment].
+/// - [EngineRules.levelUpBy]: whether the player character levels up when the
+///   story finishes an act ([LevelUpBy.milestones]) or when its experience
+///   points reach the next threshold ([LevelUpBy.experience], #801).
 ///
 /// The default, [EngineRules.standard], plays exactly as before engine
 /// rules: a campaign stores them only when they differ from it. A check
@@ -27,6 +30,17 @@ const minDcAdjustment = -5;
 /// The highest [EngineRules.dcAdjustment].
 const maxDcAdjustment = 5;
 
+/// How a campaign levels the player character up (#801).
+abstract final class LevelUpBy {
+  /// One level for each act the story finishes (#572).
+  static const milestones = 'milestones';
+
+  /// The story awards XP, and each threshold is a level.
+  static const experience = 'experience';
+
+  static const values = [milestones, experience];
+}
+
 /// A campaign's engine rules. See the library comment.
 class EngineRules {
   const EngineRules({
@@ -35,6 +49,7 @@ class EngineRules {
     this.exhaustionPenalty = true,
     this.situationalAdvantage = true,
     this.dcAdjustment = 0,
+    this.levelUpBy = LevelUpBy.milestones,
   });
 
   /// The rules as written: every rule on, and no change to the target.
@@ -59,6 +74,9 @@ class EngineRules {
       dcAdjustment: dc is num && dc.isFinite
           ? dc.round().clamp(minDcAdjustment, maxDcAdjustment)
           : 0,
+      levelUpBy: json[_levelUpBy] == LevelUpBy.experience
+          ? LevelUpBy.experience
+          : LevelUpBy.milestones,
     );
   }
 
@@ -67,6 +85,7 @@ class EngineRules {
   static const _exhaustion = 'exhaustion_penalty';
   static const _situation = 'situational_advantage';
   static const _dcAdjustment = 'dc_adjustment';
+  static const _levelUpBy = 'level_up_by';
 
   /// Whether poisoned and frightened give disadvantage on ability checks.
   final bool conditionDisadvantage;
@@ -85,6 +104,12 @@ class EngineRules {
   /// What is added to every check's target number: negative is easier.
   final int dcAdjustment;
 
+  /// How the player character levels up: a [LevelUpBy] value.
+  final String levelUpBy;
+
+  /// Whether the campaign levels up by experience points (#801).
+  bool get usesExperience => levelUpBy == LevelUpBy.experience;
+
   /// Whether these are the rules as written.
   bool get isStandard => this == standard;
 
@@ -95,6 +120,7 @@ class EngineRules {
         if (!exhaustionPenalty) _exhaustion: false,
         if (!situationalAdvantage) _situation: false,
         if (dcAdjustment != 0) _dcAdjustment: dcAdjustment,
+        if (usesExperience) _levelUpBy: levelUpBy,
       };
 
   EngineRules copyWith({
@@ -103,6 +129,7 @@ class EngineRules {
     bool? exhaustionPenalty,
     bool? situationalAdvantage,
     int? dcAdjustment,
+    String? levelUpBy,
   }) =>
       EngineRules(
         conditionDisadvantage:
@@ -113,6 +140,8 @@ class EngineRules {
         situationalAdvantage: situationalAdvantage ?? this.situationalAdvantage,
         dcAdjustment: (dcAdjustment ?? this.dcAdjustment)
             .clamp(minDcAdjustment, maxDcAdjustment),
+        levelUpBy:
+            LevelUpBy.values.contains(levelUpBy) ? levelUpBy! : this.levelUpBy,
       );
 
   @override
@@ -122,7 +151,8 @@ class EngineRules {
       other.armorStealthDisadvantage == armorStealthDisadvantage &&
       other.exhaustionPenalty == exhaustionPenalty &&
       other.situationalAdvantage == situationalAdvantage &&
-      other.dcAdjustment == dcAdjustment;
+      other.dcAdjustment == dcAdjustment &&
+      other.levelUpBy == levelUpBy;
 
   @override
   int get hashCode => Object.hash(
@@ -130,7 +160,8 @@ class EngineRules {
       armorStealthDisadvantage,
       exhaustionPenalty,
       situationalAdvantage,
-      dcAdjustment);
+      dcAdjustment,
+      levelUpBy);
 
   @override
   String toString() => 'EngineRules(${toJson()})';

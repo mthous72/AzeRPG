@@ -291,6 +291,7 @@ class DeviceTurnEngine {
                     npc: npc == null
                         ? null
                         : await _mechanicalCharacter(context, npc),
+                    experience: context.engineRules.usesExperience,
                     others: [
                       for (final other in cast)
                         await _mechanicalCharacter(context, other.character),
@@ -944,6 +945,7 @@ class DeviceTurnEngine {
               await _mechanicalCharacter(context, other.character),
       },
       env: env,
+      experience: context.engineRules.usesExperience,
     );
     if (deathSave == null) return result;
     return MechanicalResult(
