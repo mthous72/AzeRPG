@@ -16,11 +16,18 @@ import 'widgets/places_view_switch.dart';
 ///
 /// It follows the campaign's director mode, which is switched on the
 /// Places page: with it on, hidden places are drawn too.
+///
+/// Opened from play, a place's details offer Go here ([onTravel], #354).
 class MapPage extends StatefulWidget {
-  const MapPage({required this.campaignId, required this.places, super.key});
+  const MapPage(
+      {required this.campaignId,
+      required this.places,
+      this.onTravel,
+      super.key});
 
   final String campaignId;
   final PlacesService places;
+  final TravelTo? onTravel;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -67,7 +74,8 @@ class _MapPageState extends State<MapPage> {
         builder: (_) => PlaceDetailsPage(
             campaignId: widget.campaignId,
             placeId: placeId,
-            places: widget.places)));
+            places: widget.places,
+            onTravel: widget.onTravel)));
     if (mounted) await _load();
   }
 
@@ -99,10 +107,14 @@ class _MapPageState extends State<MapPage> {
         PlacesViewSwitch(
             selected: PlacesViewKind.map,
             campaignId: widget.campaignId,
-            places: widget.places),
+            places: widget.places,
+            onTravel: widget.onTravel),
         const SizedBox(height: StorybookSpacing.medium),
-        const Text('Tap a place to read about it. Pinch or use the zoom '
-            'buttons to look closer.'),
+        Text(widget.onTravel == null
+            ? 'Tap a place to read about it. Pinch or use the zoom buttons '
+                'to look closer.'
+            : 'Tap a place to read about it, or to go there. Pinch or use '
+                'the zoom buttons to look closer.'),
         if (map != null && map.director) ...[
           const SizedBox(height: StorybookSpacing.small),
           const DirectorOnly('Hidden places are shown.'),

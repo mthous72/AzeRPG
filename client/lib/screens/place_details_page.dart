@@ -24,17 +24,25 @@ import 'widgets/place_labels.dart';
 /// It follows the campaign's director mode, which is switched on the
 /// Places page: with it on, a hidden place opens too, and its director
 /// notes show, marked as director only.
+///
+/// Opened from play, it offers **Go here** (#354): [onTravel] takes the
+/// player back to play with the journey there as their next action.
 class PlaceDetailsPage extends StatefulWidget {
   const PlaceDetailsPage({
     required this.campaignId,
     required this.placeId,
     required this.places,
+    this.onTravel,
     super.key,
   });
 
   final String campaignId;
   final String placeId;
   final PlacesService places;
+
+  /// Starts the journey to a place; null hides Go here, as when the page
+  /// is not opened from play.
+  final TravelTo? onTravel;
 
   @override
   State<PlaceDetailsPage> createState() => _PlaceDetailsPageState();
@@ -85,7 +93,8 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
         builder: (_) => PlaceDetailsPage(
             campaignId: widget.campaignId,
             placeId: placeId,
-            places: widget.places)));
+            places: widget.places,
+            onTravel: widget.onTravel)));
     // That place may have been edited, merged or removed.
     if (mounted) await _load();
   }
@@ -289,6 +298,19 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
         key: const Key('place-status'),
         style: theme.textTheme.titleSmall,
       ),
+      // Not to where the player is, nor to a place hidden from them.
+      if (widget.onTravel case final travel?
+          when !details.current && place.playerVisible) ...[
+        const SizedBox(height: StorybookSpacing.medium),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+              key: const Key('place-go-here'),
+              onPressed: _saving ? null : () => travel(place),
+              icon: const Icon(Icons.directions_walk),
+              label: const Text('Go here')),
+        ),
+      ],
       const SizedBox(height: StorybookSpacing.medium),
       Text(
         description.isEmpty
@@ -380,6 +402,9 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
 }
 
 /// A section heading on the place's pages, read as a heading.
+/// Starts the player's journey to [place] (#354).
+typedef TravelTo = void Function(Location place);
+
 class _Heading extends StatelessWidget {
   const _Heading(this.text, {this.first = false});
 

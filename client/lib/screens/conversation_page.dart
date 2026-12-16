@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show Location;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
@@ -661,14 +662,36 @@ class _ConversationPageState extends State<ConversationPage> {
 
   void _openPlaces(PlacesService places) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) =>
-            PlacesPage(campaignId: widget.campaignId, places: places)));
+        builder: (_) => PlacesPage(
+            campaignId: widget.campaignId,
+            places: places,
+            onTravel: _travelTo)));
   }
 
   void _openMap(PlacesService places) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) =>
-            MapPage(campaignId: widget.campaignId, places: places)));
+        builder: (_) => MapPage(
+            campaignId: widget.campaignId,
+            places: places,
+            onTravel: _travelTo)));
+  }
+
+  /// Go here on a place (#354): back to play, with the journey there in
+  /// the action field for the player to edit or send. Nothing is sent; the
+  /// narrator decides what the journey involves.
+  void _travelTo(Location place) {
+    if (!mounted) return;
+    final play = ModalRoute.of(context);
+    Navigator.of(context).popUntil((route) => route == play);
+    _prefillAction('I travel to ${place.name}.');
+  }
+
+  /// Puts [action] in the action field, in place of what was there, with
+  /// the cursor at its end.
+  void _prefillAction(String action) {
+    _input.value = TextEditingValue(
+        text: action,
+        selection: TextSelection.collapsed(offset: action.length));
   }
 
   void _openLastPrompt(
