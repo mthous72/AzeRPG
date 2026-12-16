@@ -37,6 +37,32 @@ class CampaignDeleter {
     ));
   }
 
+  /// Deletes the campaigns [campaignIds] (#786, #810): all of them, or, if
+  /// that fails, none, in one transaction. With safety copies, one copy
+  /// holds every one of them, unless [withoutCopy]; throws a
+  /// [SafetyCopyException], having changed nothing, when the copy cannot be
+  /// made. A missing campaign is not an error.
+  Future<void> deleteAll(Iterable<String> campaignIds,
+      {bool withoutCopy = false}) async {
+    final ids = campaignIds.toSet().toList();
+    if (ids.isEmpty) return;
+    final all = [for (final id in ids) changesFor(id)];
+    final changes = LocalChanges(
+      clearedCampaigns: {for (final c in all) ...c.clearedCampaigns},
+      deletedRows: [for (final c in all) ...c.deletedRows],
+      deletedSettings: {for (final c in all) ...c.deletedSettings},
+    );
+    final safety = withoutCopy ? null : _safetyCopies;
+    if (safety == null) return _database.applyChanges(changes);
+    final copy = await safety.changesToKeep(ids, SafetyCopyReason.delete);
+    await _database.applyChanges(LocalChanges(
+      clearedCampaigns: changes.clearedCampaigns,
+      deletedRows: changes.deletedRows,
+      deletedSettings: {...changes.deletedSettings, ...copy.deletedSettings},
+      settings: copy.settings,
+    ));
+  }
+
   /// The changes that delete campaign [campaignId].
   static LocalChanges changesFor(String campaignId) => LocalChanges(
         clearedCampaigns: {campaignId},
