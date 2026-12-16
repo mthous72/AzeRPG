@@ -118,7 +118,12 @@ PlaySheet playSheetOf(PlayCharacter character,
       };
   if (initiative != null) vitals.add('Initiative ${_signed(initiative)}');
   final hitDice = stats?.hitDice ?? state?.hitDice;
-  if (hitDice != null && hitDice.isNotEmpty) vitals.add('Hit dice $hitDice');
+  if (hitDice != null && hitDice.isNotEmpty) {
+    // With what is left once the story has spent some (#569).
+    final left =
+        state != null && state.hitDiceSpent > 0 ? state.hitDiceRemaining : null;
+    vitals.add('Hit dice $hitDice${left == null ? '' : ', $left left'}');
+  }
 
   // Conditions: the story's, or a text card's own.
   final conditions = narrative
@@ -179,7 +184,9 @@ PlaySheet playSheetOf(PlayCharacter character,
   if (stats != null) {
     final slots = [
       for (final (index, count) in stats.spellSlots.indexed)
-        if (count > 0) '${_ordinal(index + 1)} $count',
+        if (count > 0)
+          '${_ordinal(index + 1)} '
+              '${_left(state, '$spellSlotResourcePrefix${index + 1}', count)}',
     ];
     if (slots.isNotEmpty) spells.add('Slots: ${slots.join(', ')}');
   }
@@ -258,7 +265,7 @@ PlaySheet playSheetOf(PlayCharacter character,
   final resources = [
     for (final MapEntry(:key, :value) in (state?.resources ?? const {}).entries)
       if (sheet == null || !key.startsWith(spellSlotResourcePrefix))
-        '${_words(key)}: $value',
+        '${_words(key)}: ${_left(state, key, value)}',
   ];
 
   // The card's text.
@@ -343,3 +350,12 @@ String _ordinal(int n) => switch (n) {
       3 => '3rd',
       _ => '${n}th',
     };
+
+/// [maximum] of [key], or what is left of it once the story has spent
+/// some (#569), such as "3 of 4".
+String _left(MechanicalState? state, String key, int maximum) {
+  final spent = state?.resourcesSpent[key] ?? 0;
+  if (spent == 0) return '$maximum';
+  final left = maximum - spent < 0 ? 0 : maximum - spent;
+  return '$left of $maximum';
+}

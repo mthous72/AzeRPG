@@ -1033,6 +1033,8 @@ class DeviceTurnEngine {
       state: state,
       identity: sheet == null ? null : sheetIdentity(sheet),
       sheet: sheet == null ? null : sheetSummary(state, sheet),
+      // A Pact Magic caster's slots return on a short rest (#569).
+      shortRestResources: shortRestResourcesOf(sheet?.classKey, state),
     );
   }
 
