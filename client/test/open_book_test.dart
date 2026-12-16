@@ -913,6 +913,86 @@ void main() {
           moreOrLessEquals(page.bottom - margin));
     });
   });
+  group('canvas options for the play screen (#747)', () {
+    const canvasKey = Key('canvas');
+    const leftKey = Key('left-canvas');
+    const canvas = ColoredBox(key: canvasKey, color: Color(0xFF00FF00));
+
+    testWidgets(
+        'actionsBuilder gets the strip width; in a spread it spans '
+        'both pages', (tester) async {
+      const size = Size(1280, 720);
+      double? given;
+      await pumpBook(
+          tester,
+          size,
+          OpenBook.canvas(
+            title: 'Play',
+            canvas: canvas,
+            actionsBuilder: (context, width) {
+              given = width;
+              return [
+                IconButton(
+                    tooltip: 'Recap',
+                    onPressed: () {},
+                    icon: const Icon(Icons.history)),
+              ];
+            },
+          ));
+
+      final geometry = geometryAt(size, hasChrome: true);
+      // From the first page's left edge to the last page's right edge,
+      // less the strip's padding.
+      expect(
+          given,
+          moreOrLessEquals(geometry.pages.last.right -
+              geometry.pages.first.left -
+              2 * StorybookSpacing.small));
+      final recap = tester.getRect(find.byTooltip('Recap'));
+      expect(recap.right, lessThanOrEqualTo(geometry.pages.last.right));
+      expect(recap.left, greaterThanOrEqualTo(geometry.pages.last.left));
+    });
+
+    testWidgets('leftCanvas fills the first page of a spread under the heading',
+        (tester) async {
+      await pumpBook(
+          tester,
+          const Size(1280, 720),
+          const OpenBook.canvas(
+            title: 'Play',
+            left: [Text('Notes')],
+            canvas: canvas,
+            leftCanvas: ColoredBox(key: leftKey, color: Color(0xFF0000FF)),
+          ));
+
+      final left = tester.getRect(find.byKey(leftKey));
+      expect(
+          find.descendant(
+              of: find.byKey(_page0), matching: find.byKey(leftKey)),
+          findsOneWidget);
+      expect(left.top,
+          greaterThanOrEqualTo(tester.getRect(find.text('Notes')).bottom));
+      expect(left.height, greaterThan(300));
+      expect(
+          find.ancestor(
+              of: find.byKey(leftKey), matching: find.byType(Scrollable)),
+          findsNothing);
+    });
+
+    testWidgets('leftCanvas is not shown on one page', (tester) async {
+      await pumpBook(
+          tester,
+          const Size(412, 915),
+          const OpenBook.canvas(
+            title: 'Play',
+            canvas: canvas,
+            leftCanvas: ColoredBox(key: leftKey, color: Color(0xFF0000FF)),
+          ));
+
+      expect(find.byKey(leftKey), findsNothing);
+      expect(find.byKey(canvasKey), findsOneWidget);
+    });
+  });
 }
 
 const _lastParagraph = 'Paragraph 29. The road bends north past the old mill, '

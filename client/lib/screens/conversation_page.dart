@@ -28,6 +28,7 @@ import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
+import '../theme/open_book.dart';
 import 'campaign_cast_page.dart';
 import 'campaign_character_editing.dart';
 import 'journal_page.dart';
@@ -180,36 +181,47 @@ class ConversationPage extends StatefulWidget {
 }
 
 class _ConversationPageState extends State<ConversationPage> {
-  /// The width below which the app bar shows Recap, Journal and Map, with
-  /// the other actions under More, and the body uses the tighter caps
+  /// The window width from which play is an open book (#747): a two-page
+  /// spread with the panels on the facing page, each page about a phone's
+  /// width. Below it play fills the window under an app bar, as on a phone,
+  /// where the book's frame would cost the story too much room.
+  static const double _bookWidth = 1000;
+
+  /// The width below which the app bar shows Recap, Characters and Journal,
+  /// with the other actions under More, and the body uses the tighter caps
   /// (#424). The same as `OpenBook.spreadWidth`.
   static const double _compactWidth = 720;
 
-  /// The width from which Characters docks a panel beside the story
-  /// instead of opening a bottom sheet (#514). The 360 px panel leaves the
-  /// story at least 760 px, above [_compactWidth].
+  /// The window width from which Characters docks on the facing page
+  /// instead of opening a bottom sheet (#514, #747): each page of the book
+  /// has room for the Characters view.
   static const double _dockWidth = 1120;
 
-  /// The share of the body height the rows above the story may take before
-  /// they scroll, on a wide window. The same as `OpenBook.maxLeftShare`.
+  /// The share of the body height the panels above the story may take
+  /// before they scroll, without the book. The same as
+  /// `OpenBook.maxLeftShare`.
   static const double _aboveShare = 0.4;
 
-  /// The share of the body height the rows above the story may take before
-  /// they scroll, on a narrow window (#424).
+  /// The same on a narrow window (#424).
   static const double _aboveShareCompact = 0.3;
 
-  /// The share of the body height the rows below the story (outcomes,
-  /// status, Cancel and banners) may take before they scroll, on a wide
-  /// window. The same as the open book's footer.
+  /// The share of the book page's height the rows below the story
+  /// (outcomes, status, Cancel and banners) may take before they scroll.
+  static const double _belowShareBook = 0.4;
+
+  /// The same without the book, on a wide window. The same as the open
+  /// book's footer.
   static const double _belowShare = 1 / 3;
 
-  /// The share of the body height the rows below the story may take before
-  /// they scroll, on a narrow window (#424).
+  /// The same on a narrow window (#424).
   static const double _belowShareCompact = 0.2;
 
   /// The share of the body height the action field may take before it
   /// scrolls inside (#424).
   static const double _inputShare = 0.25;
+
+  /// The width an action icon takes in the book's actions strip.
+  static const double _iconWidth = 48;
 
   final _input = TextEditingController();
 
@@ -772,22 +784,27 @@ class _ConversationPageState extends State<ConversationPage> {
         selection: TextSelection.collapsed(offset: action.length));
   }
 
-  /// The app bar's actions. On a wide window, every action as an icon. On
-  /// a narrow one, Recap, Characters (#514) and Journal as icons and the
-  /// rest under More, Map beside Places (#424); without Characters, Map
-  /// stays an icon. In simple mode (#431), Recap and Characters, with
-  /// Campaign NPCs and Reload campaign under More, at every width. Hidden
-  /// services are left out either way, and every action but Recap,
-  /// Characters and Last prompt is disabled while a turn plays. Export
-  /// story (#548) goes beside Reload campaign in every layout. Last prompt
-  /// (#471) is shown in direct mode only. From [_dockWidth] ([wide]),
-  /// Characters docks a panel instead of opening a bottom sheet. With
-  /// [ConversationPage.cast], each character in Characters has an Edit
-  /// button (#515), disabled while a turn plays.
-  List<Widget> _appBarActions(ConversationController controller,
-      {required bool compact, required bool wide}) {
+  /// The actions, in the app bar or in the book's strip (#747), for icons
+  /// [width] wide in all (unbounded in the app bar). Every action as an
+  /// icon when they all fit, except on a [narrow] window (#424). Otherwise
+  /// Recap,
+  /// Characters (#514) and Journal as icons and the rest under More, Map
+  /// beside Places (#424); without Characters, Map stays an icon. When even
+  /// those do not fit, Map and then Journal go under More too. In simple
+  /// mode (#431), Recap and Characters, with Campaign NPCs and Reload
+  /// campaign under More, at every width. Hidden services are left out
+  /// either way, and every action but Recap, Characters and Last prompt is
+  /// disabled while a turn plays. Export story (#548) goes beside Reload
+  /// campaign in every layout. Last prompt (#471) is shown in direct mode
+  /// only. In the book from [_dockWidth] ([wide]), Characters docks on the
+  /// facing page instead of opening a bottom sheet. With [ConversationPage.cast], each
+  /// character in Characters has an Edit button (#515), disabled while a
+  /// turn plays.
+  List<Widget> _actions(ConversationController controller,
+      {required double width, required bool narrow, required bool wide}) {
     VoidCallback? unlessBusy(VoidCallback action) =>
         controller.busy ? null : action;
+    bool fits(int icons) => icons * _iconWidth <= width;
     final outlines = widget.outlines;
     final npcState = widget.npcState;
     final cast = widget.cast;
@@ -874,48 +891,166 @@ class _ConversationPageState extends State<ConversationPage> {
         ]),
       ];
     }
-    if (!compact) {
+    final before = [outline, npc, npcs, style, rules, limits, model, lastPrompt]
+        .nonNulls
+        .toList();
+    final after = [
+      characters,
+      journalAction,
+      placesAction,
+      map,
+      reload,
+      exportStory
+    ].nonNulls.toList();
+    if (!narrow && fits(before.length + 1 + after.length)) {
       return [
-        for (final action in [
-          outline,
-          npc,
-          npcs,
-          style,
-          rules,
-          limits,
-          model,
-          lastPrompt
-        ].nonNulls)
-          action.asIcon(),
+        for (final action in before) action.asIcon(),
         recap,
-        for (final action in [
-          characters,
-          journalAction,
-          placesAction,
-          map,
-          reload,
-          exportStory
-        ].nonNulls)
-          action.asIcon(),
+        for (final action in after) action.asIcon(),
       ];
     }
-    // Characters takes Map's place, so the bar keeps four buttons (#424);
-    // Map goes under More beside Places.
-    final mapIcon = characters == null ? map : null;
+    // Characters takes Map's place, so the strip keeps four buttons (#424);
+    // Map goes under More beside Places. What still does not fit follows it.
+    var mapIcon = characters == null ? map : null;
+    var journalIcon = journalAction;
+    int icons() =>
+        2 + // Recap and More
+        (characters == null ? 0 : 1) +
+        (journalIcon == null ? 0 : 1) +
+        (mapIcon == null ? 0 : 1);
+    if (!fits(icons())) mapIcon = null;
+    if (!fits(icons())) journalIcon = null;
     return [
       recap,
       if (characters != null) characters.asIcon(),
-      if (journalAction != null) journalAction.asIcon(),
+      if (journalIcon != null) journalIcon.asIcon(),
       if (mapIcon != null) mapIcon.asIcon(),
       MoreActions(groups: [
-        [placesAction, if (mapIcon == null) map, reload, exportStory]
-            .nonNulls
-            .toList(),
+        [
+          if (journalIcon == null) journalAction,
+          placesAction,
+          if (mapIcon == null) map,
+          reload,
+          exportStory
+        ].nonNulls.toList(),
         [outline, npc, npcs].nonNulls.toList(),
         [style, rules, limits, model, lastPrompt].nonNulls.toList(),
       ]),
     ];
   }
+
+  /// The panels about the story: session cost, the offline notice, place,
+  /// scene and objective, character status, the pacing prompt and the
+  /// default models notice. On the book's facing page (#747), or above the
+  /// story without the book. [compact] puts each notice's buttons under its
+  /// text (#424).
+  List<Widget> _panels(ConversationController controller,
+      {required bool compact}) {
+    final advanced = widget.advancedFeatures;
+    return [
+      if (_direct && advanced)
+        SessionCostBar(
+            cost: controller.sessionCost,
+            costReported: _readiness.providerName == null),
+      if (!_direct) const OfflineNotice(),
+      if (controller.place case final place? when advanced)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text('Place: $place', key: const Key('current-place')),
+        ),
+      if (controller.scene case final scene? when advanced)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            scene.objective.isEmpty
+                ? 'Scene: ${scene.title}'
+                : 'Scene: ${scene.title}\n'
+                    'Objective: ${scene.objective}',
+            key: const Key('current-scene'),
+          ),
+        ),
+      if (advanced)
+        for (final line in controller.characterStatus)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              const Icon(Icons.favorite_border, size: 16),
+              const SizedBox(width: 6),
+              Expanded(child: Text(line)),
+            ]),
+          ),
+      if (controller.pacingPrompt case final prompt?)
+        PacingPromptCard(
+            message: prompt.message,
+            compact: compact,
+            onDismiss: controller.dismissPacingPrompt),
+      if ((_readiness.defaultsCheck, widget.defaultModels)
+          case (final check?, _?) when _direct)
+        DefaultModelsNotice(
+            check: check,
+            compact: compact,
+            onUse: _useDefaults,
+            onKeep: _readiness.keepModels,
+            onDontAsk: () => _readiness.dontAskDefaults(check)),
+    ];
+  }
+
+  /// The rows under the story: outcomes and status with Advanced features
+  /// on, a progress bar without (#431), Cancel, and the key or error
+  /// banner. At most [maxHeight] tall; they scroll past it (#424).
+  Widget _belowRows(ConversationController controller,
+          {required double maxHeight}) =>
+      CappedRows(maxHeight: maxHeight, children: [
+        if (widget.advancedFeatures) ...[
+          for (final outcome in controller.stateOutcomes) Text(outcome),
+          Text(
+              'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
+        ] else if (controller.busy)
+          TurnProgress(loading: controller.loadingHistory),
+        if (controller.canCancel)
+          TextButton(onPressed: controller.cancel, child: const Text('Cancel')),
+        if (_readiness.connected == false)
+          if (_readiness.providerName case final name?)
+            ProviderKeyBanner(
+              provider: name,
+              unknown: _readiness.providerUnknown,
+              onOpenProviders: _openProviders,
+              onChooseModel: switch (widget.modelSettings) {
+                final service? => () => _changeModel(service),
+                null => null,
+              },
+            )
+          else
+            ConnectBanner(onOpenProviders: _openProviders)
+        else if (controller.errorMessage != null)
+          TurnErrorBanner(controller: controller, onDismiss: _dismissError),
+      ]);
+
+  /// The story, at the story text size. Always wrapped, also at 100%, so
+  /// the tree keeps its shape and the list its scroll position (#418).
+  Widget _story(ConversationController controller) => StoryTextScale(
+      percent: _textPercent,
+      child: PlayMessageList(
+          key: _messageList,
+          controller: controller,
+          showWarnings: widget.advancedFeatures,
+          onUndo: _undo,
+          onRegenerate: _readiness.connected == false ? null : _regenerate));
+
+  /// The action field, Send and the Text size button, the field at most
+  /// [maxInputHeight] tall (#424).
+  Widget _composer(ConversationController controller,
+          {required double maxInputHeight}) =>
+      Composer(
+          input: _input,
+          enabled: controller.canSend && _readiness.connected != false,
+          onSend: _send,
+          textPercent: _textPercent,
+          maxInputHeight: maxInputHeight,
+          textSizeButton: widget.textSize == null
+              ? null
+              : StoryTextSizeButton(
+                  percent: _textPercent, onChanged: _setTextSize));
 
   /// The play screen, asking before it is left while a turn is playing
   /// (#536). Rebuilt on each notify, so canPop follows the turn.
@@ -931,185 +1066,79 @@ class _ConversationPageState extends State<ConversationPage> {
         child: _buildPlay(context),
       );
 
+  /// An open book from [_bookWidth] (#747), the window under an app bar
+  /// below it.
   Widget _buildPlay(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([_controller, _readiness]),
-        builder: (context, _) {
-          final controller = _controller;
-          return LayoutBuilder(builder: (context, constraints) {
-            final compact = constraints.maxWidth < _compactWidth;
-            final wide = constraints.maxWidth >= _dockWidth;
-            final advanced = widget.advancedFeatures;
-            return Scaffold(
-              appBar: AppBar(
-                  title: Text(widget.title ?? 'Play',
-                      key: const Key('play-title'),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis),
-                  actions:
-                      _appBarActions(controller, compact: compact, wide: wide)),
-              // Always a Row whose first child is the story's Column, so
-              // docking Characters (#514) keeps the composer, its focus and
-              // the list's scroll position.
-              body: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                        child: LayoutBuilder(
-                            builder: (context, box) => Column(children: [
-                                  CappedRows(
-                                      maxHeight: box.maxHeight *
-                                          (compact
-                                              ? _aboveShareCompact
-                                              : _aboveShare),
-                                      children: [
-                                        if (_direct && advanced)
-                                          SessionCostBar(
-                                              cost: controller.sessionCost,
-                                              costReported:
-                                                  _readiness.providerName ==
-                                                      null),
-                                        if (!_direct) const OfflineNotice(),
-                                        if (controller.place case final place?
-                                            when advanced)
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 12),
-                                            child: Text('Place: $place',
-                                                key:
-                                                    const Key('current-place')),
-                                          ),
-                                        if (controller.scene case final scene?
-                                            when advanced)
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 12),
-                                            child: Text(
-                                              scene.objective.isEmpty
-                                                  ? 'Scene: ${scene.title}'
-                                                  : 'Scene: ${scene.title}\n'
-                                                      'Objective: ${scene.objective}',
-                                              key: const Key('current-scene'),
-                                            ),
-                                          ),
-                                        if (advanced)
-                                          for (final line
-                                              in controller.characterStatus)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 12),
-                                              child: Row(children: [
-                                                const Icon(
-                                                    Icons.favorite_border,
-                                                    size: 16),
-                                                const SizedBox(width: 6),
-                                                Expanded(child: Text(line)),
-                                              ]),
-                                            ),
-                                        if (controller.pacingPrompt
-                                            case final prompt?)
-                                          PacingPromptCard(
-                                              message: prompt.message,
-                                              compact: compact,
-                                              onDismiss: controller
-                                                  .dismissPacingPrompt),
-                                        if ((
-                                          _readiness.defaultsCheck,
-                                          widget.defaultModels
-                                        )
-                                            case (final check?, _?)
-                                            when _direct)
-                                          DefaultModelsNotice(
-                                              check: check,
-                                              compact: compact,
-                                              onUse: _useDefaults,
-                                              onKeep: _readiness.keepModels,
-                                              onDontAsk: () => _readiness
-                                                  .dontAskDefaults(check)),
-                                      ]),
-                                  // Always wrapped, also at 100%, so the tree keeps its
-                                  // shape and the list its scroll position (#418).
-                                  Expanded(
-                                      child: StoryTextScale(
-                                          percent: _textPercent,
-                                          child: PlayMessageList(
-                                              key: _messageList,
-                                              controller: controller,
-                                              showWarnings: advanced,
-                                              onUndo: _undo,
-                                              onRegenerate:
-                                                  _readiness.connected == false
-                                                      ? null
-                                                      : _regenerate))),
-                                  CappedRows(
-                                      maxHeight: box.maxHeight *
-                                          (compact
-                                              ? _belowShareCompact
-                                              : _belowShare),
-                                      children: [
-                                        if (advanced) ...[
-                                          for (final outcome
-                                              in controller.stateOutcomes)
-                                            Text(outcome),
-                                          Text(
-                                              'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
-                                        ] else if (controller.busy)
-                                          TurnProgress(
-                                              loading:
-                                                  controller.loadingHistory),
-                                        if (controller.canCancel)
-                                          TextButton(
-                                              onPressed: controller.cancel,
-                                              child: const Text('Cancel')),
-                                        if (_readiness.connected == false)
-                                          if (_readiness.providerName
-                                              case final name?)
-                                            ProviderKeyBanner(
-                                              provider: name,
-                                              unknown:
-                                                  _readiness.providerUnknown,
-                                              onOpenProviders: _openProviders,
-                                              onChooseModel: switch (
-                                                  widget.modelSettings) {
-                                                final service? => () =>
-                                                    _changeModel(service),
-                                                null => null,
-                                              },
-                                            )
-                                          else
-                                            ConnectBanner(
-                                                onOpenProviders: _openProviders)
-                                        else if (controller.errorMessage !=
-                                            null)
-                                          TurnErrorBanner(
-                                              controller: controller,
-                                              onDismiss: _dismissError),
-                                      ]),
-                                  Composer(
-                                      input: _input,
-                                      enabled: controller.canSend &&
-                                          _readiness.connected != false,
-                                      onSend: _send,
-                                      textPercent: _textPercent,
-                                      maxInputHeight:
-                                          box.maxHeight * _inputShare,
-                                      textSizeButton: widget.textSize == null
-                                          ? null
-                                          : StoryTextSizeButton(
-                                              percent: _textPercent,
-                                              onChanged: _setTextSize)),
-                                ]))),
-                    if ((_characters, _charactersDocked && wide)
-                        case (final characters?, true))
-                      CharactersPanel(
-                          controller: characters,
-                          onClose: () =>
-                              setState(() => _charactersDocked = false),
-                          actionFor: _editAction),
-                  ]),
-            );
-          });
-        },
+        builder: (context, _) => LayoutBuilder(
+            builder: (context, constraints) =>
+                constraints.maxWidth >= _bookWidth
+                    ? _buildBook(context, constraints)
+                    : _buildWindow(context, constraints)),
       );
+
+  /// Play in the open book (#747): the campaign's title as the book's
+  /// heading, the actions in its strip, the panels on the facing page and
+  /// the story filling the last page, with the composer pinned under it.
+  /// From [_dockWidth], Characters docks on the facing page.
+  Widget _buildBook(BuildContext context, BoxConstraints constraints) {
+    final controller = _controller;
+    final size = Size(constraints.maxWidth, constraints.maxHeight);
+    final geometry = BookGeometry.of(
+        MediaQuery.paddingOf(context).deflateRect(Offset.zero & size));
+    final pageHeight = geometry.text.last.height;
+    final wide = constraints.maxWidth >= _dockWidth;
+    final characters = _characters;
+    return OpenBook.canvas(
+      title: widget.title ?? 'Play',
+      actionsBuilder: (context, width) =>
+          _actions(controller, width: width, narrow: false, wide: wide),
+      left: _panels(controller, compact: true),
+      leftCanvas: characters != null && _charactersDocked && wide
+          ? KeyedSubtree(
+              key: const Key('characters-view'),
+              child: CharactersView(
+                  controller: characters,
+                  onClose: () => setState(() => _charactersDocked = false),
+                  actionFor: _editAction))
+          : null,
+      canvas: Column(children: [
+        Expanded(child: _story(controller)),
+        _belowRows(controller, maxHeight: pageHeight * _belowShareBook),
+      ]),
+      footer: _composer(controller, maxInputHeight: pageHeight * _inputShare),
+    );
+  }
+
+  /// Play under an app bar, filling the window, below [_bookWidth]: the
+  /// panels above the story, the rows under it and the composer at the
+  /// bottom, each capped to a share of the body so the story keeps its
+  /// height on a phone (#424).
+  Widget _buildWindow(BuildContext context, BoxConstraints constraints) {
+    final controller = _controller;
+    final compact = constraints.maxWidth < _compactWidth;
+    return Scaffold(
+      appBar: AppBar(
+          title: Text(widget.title ?? 'Play',
+              key: const Key('play-title'),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis),
+          actions: _actions(controller,
+              width: double.infinity, narrow: compact, wide: false)),
+      body: LayoutBuilder(
+          builder: (context, box) => Column(children: [
+                CappedRows(
+                    maxHeight: box.maxHeight *
+                        (compact ? _aboveShareCompact : _aboveShare),
+                    children: _panels(controller, compact: compact)),
+                Expanded(child: _story(controller)),
+                _belowRows(controller,
+                    maxHeight: box.maxHeight *
+                        (compact ? _belowShareCompact : _belowShare)),
+                _composer(controller,
+                    maxInputHeight: box.maxHeight * _inputShare),
+              ])),
+    );
+  }
 }
