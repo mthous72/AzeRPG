@@ -526,7 +526,8 @@ void main() {
       expect(provider.turnIds, hasLength(1));
       expect(
           tester
-              .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send))
+              .widget<IconButton>(
+                  find.widgetWithIcon(IconButton, Icons.history_edu))
               .onPressed,
           isNull);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);

@@ -372,8 +372,7 @@ class _ConversationPageState extends State<ConversationPage> {
 
   void _showSnack(String message) {
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      context.showMessage(message);
     }
   }
 
@@ -530,8 +529,7 @@ class _ConversationPageState extends State<ConversationPage> {
       await service.set(widget.campaignId, chosen);
     } on PlayStyleException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        context.showMessage(error.message);
       }
       return;
     }
@@ -558,8 +556,7 @@ class _ConversationPageState extends State<ConversationPage> {
       await service.set(widget.campaignId, chosen);
     } on ContentLimitsException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        context.showMessage(error.message);
       }
     }
   }
@@ -629,13 +626,11 @@ class _ConversationPageState extends State<ConversationPage> {
     if (chosen == null || !mounted) return;
     try {
       if (await service.set(widget.campaignId, chosen) && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Model saved. Applies from the next turn.')));
+        context.showMessage('Model saved. Applies from the next turn.');
       }
     } on CampaignModelSettingsException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        context.showMessage(error.message);
       }
       return;
     }
@@ -1019,7 +1014,7 @@ class _ConversationPageState extends State<ConversationPage> {
   }
 
   /// The rows under the story: outcomes and status with Advanced features
-  /// on, a progress bar without (#431), Cancel, and the key or error
+  /// on, a progress bar without (#431), Stop, and the key or error
   /// banner. At most [maxHeight] tall; they scroll past it (#424).
   Widget _belowRows(ConversationController controller,
           {required double maxHeight}) =>
@@ -1030,8 +1025,16 @@ class _ConversationPageState extends State<ConversationPage> {
               'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
         ] else if (controller.busy)
           TurnProgress(loading: controller.loadingHistory),
+        // Stop, as the leave dialog says (#749).
         if (controller.canCancel)
-          TextButton(onPressed: controller.cancel, child: const Text('Cancel')),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+                key: const Key('stop-turn'),
+                onPressed: controller.cancel,
+                icon: const Icon(Icons.stop_circle_outlined),
+                label: const Text('Stop')),
+          ),
         if (_readiness.connected == false)
           if (_readiness.providerName case final name?)
             ProviderKeyBanner(

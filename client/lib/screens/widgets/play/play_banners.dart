@@ -4,6 +4,73 @@ import '../../../services/campaigns/campaign_model_settings_service.dart';
 import '../../../services/campaigns/default_models_service.dart';
 import '../../../services/conversation/conversation_controller.dart';
 import '../../../services/model_router.dart';
+import '../../../theme/storybook_theme.dart';
+
+/// A note on the page in place of a banner (#749): parchment with a thin
+/// rule, an icon, the text and its actions under it. A live region when
+/// [announce] is set, so a screen reader says it when it appears.
+class PlayNote extends StatelessWidget {
+  const PlayNote({
+    super.key,
+    required this.content,
+    required this.actions,
+    this.icon,
+    this.announce = true,
+  });
+
+  final Widget content;
+  final List<Widget> actions;
+  final IconData? icon;
+
+  /// Off where the text is announced another way, as a turn's error is by
+  /// the story (#538).
+  final bool announce;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      liveRegion: announce,
+      child: Container(
+        margin: const EdgeInsets.symmetric(
+            horizontal: StorybookSpacing.small, vertical: 4),
+        padding: const EdgeInsets.fromLTRB(StorybookSpacing.medium,
+            StorybookSpacing.small, StorybookSpacing.small, 0),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHigh,
+          border: Border(
+              left: BorderSide(color: colors.primary, width: 3),
+              top: BorderSide(color: colors.outlineVariant),
+              right: BorderSide(color: colors.outlineVariant),
+              bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (icon case final icon?) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(icon, size: 20, color: colors.primary),
+                  ),
+                  const SizedBox(width: StorybookSpacing.small),
+                ],
+                Expanded(
+                    child: DefaultTextStyle.merge(
+                        style: const TextStyle(fontStyle: FontStyle.italic),
+                        child: content)),
+              ]),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(alignment: WrapAlignment.end, children: actions),
+              ),
+            ]),
+      ),
+    );
+  }
+}
 
 /// Says an OpenRouter campaign has no key saved, in direct mode (#323),
 /// and opens the Providers page, where every key is kept (#449).
@@ -13,9 +80,9 @@ class ConnectBanner extends StatelessWidget {
   final VoidCallback onOpenProviders;
 
   @override
-  Widget build(BuildContext context) => MaterialBanner(
+  Widget build(BuildContext context) => PlayNote(
         key: const Key('connect-openrouter'),
-        leading: const Icon(Icons.link_off),
+        icon: Icons.link_off,
         content: const Text(
             'This campaign plays through OpenRouter, and no OpenRouter key '
             'is saved. Nothing can happen in the story until you save one '
@@ -51,9 +118,9 @@ class ProviderKeyBanner extends StatelessWidget {
   final VoidCallback? onChooseModel;
 
   @override
-  Widget build(BuildContext context) => MaterialBanner(
+  Widget build(BuildContext context) => PlayNote(
         key: const Key('connect-provider'),
-        leading: const Icon(Icons.link_off),
+        icon: Icons.link_off,
         content: Text(unknown
             ? 'This campaign plays through a provider that is not on this '
                 'device ($provider). Nothing can happen in the story until '
@@ -174,17 +241,21 @@ class TurnErrorBanner extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) =>
-      MaterialBanner(content: Text(controller.errorMessage ?? ''), actions: [
-        TextButton(
-            onPressed: controller.status == TurnStatus.offline
-                ? controller.reload
-                : controller.canRetry
-                    ? controller.retry
-                    : null,
-            child: const Text('Retry')),
-        TextButton(onPressed: onDismiss, child: const Text('Dismiss')),
-      ]);
+  Widget build(BuildContext context) => PlayNote(
+          icon: Icons.error_outline,
+          // The story announces the error already (#538).
+          announce: false,
+          content: Text(controller.errorMessage ?? ''),
+          actions: [
+            TextButton(
+                onPressed: controller.status == TurnStatus.offline
+                    ? controller.reload
+                    : controller.canRetry
+                        ? controller.retry
+                        : null,
+                child: const Text('Retry')),
+            TextButton(onPressed: onDismiss, child: const Text('Dismiss')),
+          ]);
 }
 
 /// A suggestion for a stalled scene. It is advice only: the player may

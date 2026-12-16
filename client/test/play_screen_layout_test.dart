@@ -420,7 +420,7 @@ void main() {
 
         expect(find.byKey(const Key('turn-progress')), findsOneWidget);
         expect(find.bySemanticsLabel('Playing the turn'), findsOneWidget);
-        final cancel = find.widgetWithText(TextButton, 'Cancel');
+        final cancel = find.byKey(const Key('stop-turn'));
         expect(cancel, findsOneWidget);
         expect(find.textContaining('Status:'), findsNothing);
 
