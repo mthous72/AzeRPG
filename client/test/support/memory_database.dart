@@ -7,6 +7,11 @@ import 'package:azerpg_client/services/snapshot_chain.dart';
 /// An in-memory [LocalDatabaseApi]: a second "device" for export and import
 /// tests. Payloads are copied through JSON, as the real database stores
 /// them.
+///
+/// Its restore, [listCampaignFields] and [campaignIdsOf] repeat the device
+/// database's SQL over maps. `database_contract_test.dart` runs both on the
+/// same cases (#582): change one, and that test says whether the other
+/// still matches.
 class MemoryDatabase implements LocalDatabaseApi {
   final tables = <String, Map<String, Map<String, dynamic>>>{};
   final settings = <String, Object?>{};
