@@ -1,16 +1,20 @@
 // Credits and licenses on the open book (#371, #340): the app and every
 // licence that ships with it, read from LicenseRegistry, with each package's
 // licence text on its own page.
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/bundled_licenses.dart';
+import '../services/updates/update_checker.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/link_opener.dart';
 import 'widgets/messages.dart';
+import 'widgets/update_dialog.dart';
 
 /// The app's license notice (#662), beside its name and version.
 const appLicenseNotice = 'AzeRPG is free software under the GNU AGPL-3.0. '
@@ -42,12 +46,22 @@ class CreditsPage extends StatefulWidget {
       required this.version,
       required this.legalese,
       this.openLink = openLinkExternally,
+      this.updateChecker,
+      this.onBackUp,
       super.key});
 
   final String name, version, legalese;
 
   /// Opens the source link. Tests pass a fake.
   final LinkOpener openLink;
+
+  /// Checks for updates (#775). Without one, or when it is off (a
+  /// development build), the page has no Check for updates, but still
+  /// links to the releases page.
+  final UpdateChecker? updateChecker;
+
+  /// Back up everything, offered in the update dialog.
+  final VoidCallback? onBackUp;
 
   @override
   State<CreditsPage> createState() => _CreditsPageState();
@@ -108,6 +122,22 @@ class _CreditsPageState extends State<CreditsPage> {
       left: [
         Text(widget.name, style: textTheme.titleLarge),
         Text(widget.version),
+        if (widget.updateChecker case final checker? when checker.enabled)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const Key('credits-check-for-updates'),
+              onPressed: () => unawaited(checkForUpdates(context,
+                  checker: checker,
+                  openLink: widget.openLink,
+                  onBackUp: widget.onBackUp)),
+              icon: const Icon(Icons.system_update_alt),
+              label: const Text('Check for updates'),
+            ),
+          ),
+        ReleasesPageLink(
+            url: widget.updateChecker?.releasesPage ?? releasesPageUrl,
+            openLink: widget.openLink),
         const SizedBox(height: StorybookSpacing.small),
         const Text(appLicenseNotice),
         Align(
