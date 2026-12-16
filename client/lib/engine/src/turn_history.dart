@@ -50,7 +50,8 @@ class TurnHistory {
         ? 0
         : turns.indexWhere((turn) => turn.id == summary.throughTurnId) + 1;
     if (text.isEmpty || covered == 0) {
-      final (:recent, :used) = _recent(turns, budget, turnLimit);
+      final (:recent, :used) =
+          _recent(turns, budget, turnLimit, campaign.isGameMaster);
       final older = turns.sublist(0, turns.length - recent.length);
       var recap = '';
       if (older.isNotEmpty && used < budget) {
@@ -62,7 +63,8 @@ class TurnHistory {
       return TurnHistory(recap: recap, recent: recent.reversed.toList());
     }
     final reserve = min(min(storySummaryReserve, estimateTokens(text)), budget);
-    final (:recent, :used) = _recent(turns, budget - reserve, turnLimit);
+    final (:recent, :used) =
+        _recent(turns, budget - reserve, turnLimit, campaign.isGameMaster);
     final older = turns.sublist(0, turns.length - recent.length);
     final uncovered = older.sublist(min(covered, older.length));
     final rest = budget - used - estimateTokens(text);
@@ -86,6 +88,7 @@ class TurnHistory {
     List<Turn> turns,
     int budget,
     int turnLimit,
+    bool gameMaster,
   ) {
     final recent = <String>[];
     var used = 0;
@@ -97,7 +100,7 @@ class TurnHistory {
           : min(turns.length, -turnLimit),
     );
     for (final turn in latest.reversed) {
-      final entry = _entry(turn);
+      final entry = _entry(turn, gameMaster);
       final cost = estimateTokens(entry);
       if (used + cost > budget) {
         if (recent.isEmpty) {
@@ -123,8 +126,11 @@ class TurnHistory {
       ].join('\n\n');
 }
 
-String _entry(Turn turn) =>
-    'Player: ${turn.playerInput}\nNarrator: ${turn.narration}';
+/// A game master story's turn is the game master's direction and the
+/// narration it got (#780).
+String _entry(Turn turn, bool gameMaster) =>
+    '${gameMaster ? 'Direction' : 'Player'}: ${turn.playerInput}\n'
+    'Narrator: ${turn.narration}';
 
 /// The end of [text], cut to about [tokens] tokens.
 String _keepEnd(String text, int tokens) {

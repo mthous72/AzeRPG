@@ -124,3 +124,7 @@ Every PR in epic #476 rewrites the baseline. Its description records the probe t
 Later issues of the epic extend the script as data, for example the lorebook review on Edrin's row (#474) or the scripted story summary replies (#475, see above). A change that moves the summary schedule needs a reply for each new `through_turn`. The loader, `client/test/support/long_campaign.dart`, exposes the turn IDs and the fixed clock and IDs (`FixtureEnv`) so new steps fit the replay. Recall questions are added the same way as probes: append to `recall`, naming a probe.
 
 Do not change existing turns or probes casually: the probes measure those turns, and a change to them hides the effect of the PR that made it. Add turns or probes instead, and say why in the PR.
+
+## The game master story (#780)
+
+`game-master/script.json` is a game master story (ADR-018) with no player character: an opening and eleven turns, directed and empty (`""`), with the replies the default model gave when the story was played with the game master prompt. `client/test/game_master_prompt_test.dart` replays it through the direct provider with the recorded replies, and checks each turn's prompt: the direction, the earlier narration, and no wording about a player.

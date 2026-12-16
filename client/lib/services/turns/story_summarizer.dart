@@ -149,8 +149,9 @@ class StorySummarizer {
       }
       final last = batch.last;
       final throughSequence = sequences[last.id]!;
-      final player =
-          await _store.character(campaign.id, campaign.userCharacterId);
+      final player = campaign.isGameMaster
+          ? null
+          : await _store.character(campaign.id, campaign.userCharacterId);
       final playerName = switch (player?['name']) {
         final String name when name.trim().isNotEmpty => name,
         _ => 'the player character',
@@ -159,6 +160,7 @@ class StorySummarizer {
         messages: storySummaryMessages(
           campaignTitle: campaign.title,
           playerName: playerName,
+          gameMaster: campaign.isGameMaster,
           previous: previous?.summary ?? '',
           turns: [
             // The opening is turn 0, as the fixture numbers turns.

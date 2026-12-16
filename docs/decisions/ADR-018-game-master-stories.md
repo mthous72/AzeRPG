@@ -57,8 +57,8 @@ bundle.
 - A player story is exactly what it was, in the database and in exported files.
 - Every future reader of `userCharacterId` must handle null; the engine's `userCharacterId` is a
   `String?`, so the compiler says where.
-- Game master stories cannot be played until #780 lands; that is intended, and the refusal is in
-  one place (`DeviceTurnEngine.loadTurn`).
+- Until [#780](https://github.com/mthous72/AzeRPG/issues/780) the turn engine refused to play a game
+  master story. #780 replaced the refusal with the prompt below.
 
 ## Readers of the player character (#779)
 
@@ -66,7 +66,7 @@ bundle.
 | --- | --- |
 | `Campaign.userCharacterId` (engine model) | `String?`; null for a game master story |
 | `engineCampaignOf` | passes the ID and kind only when they are strings |
-| `DeviceTurnEngine.loadTurn` | refuses with `gameMasterNotPlayable` (until #780) |
+| `DeviceTurnEngine.loadTurn` | plays it (#780; the refusal #779 had is gone) |
 | `DeviceTurnEngine` stats, greetings, character lookup | take null as no character (`CheckStats.none`, no card) |
 | `StorySummarizer` | falls back to the name "the player character" |
 | `CampaignCards`, `CampaignCastService`, `CampaignCharactersService` | read the row's ID as an optional value |
@@ -74,3 +74,26 @@ bundle.
 | `LorebookImporter`, `StoryExporter`, `CharacterLibraryService` | ignore a missing player character |
 | `LocalCampaignStore` (create, summary) | no player card, no member for it, no lone-NPC check against it |
 | `CampaignBundle`, `CampaignPorter` (export, import, duplicate, branch) | the player character is exported and imported only when there is one |
+
+## The prompt (#780)
+
+A game master story's turns use their own protected instructions, chosen by `story_kind`:
+
+- The engine instructions say the model is the narrator and plays every character, and the user is
+  the game master and plays no one. The narration rules are third person, characters may think, feel
+  and decide, each reply moves the story on, and nothing ends in a question or a list of options.
+- The input conventions say the whole input is a direction for the story, never something a
+  character says, and is never quoted or mentioned.
+- The turn's last message is `Game master direction: …` in place of `Player action: …`; the history
+  labels each turn `Direction:` and `Narrator:`.
+- An empty direction is sent, stored and shown as `(Continue the story.)`, and the prompt says to
+  carry on from where the story stands. A player campaign still refuses an empty action.
+- The opening is written from the premise; a card greeting is used only when there is none, with
+  `{{user}}` filled with another NPC's name.
+- The protected text written for a story with a player (the facts, places, continuity and safety
+  parts and the framework) is said in a game master story with `gameMasterWording`: "the reader",
+  "a character", "the game master". The stored value `"player"` (what a reader may know) stays.
+- The story summary has its own instructions and labels each turn's text `direction`.
+
+Not yet done: the outline prompt keeps `player_summary` and its "player" wording for a game master
+story (the outline comes with its creation screen, [#781](https://github.com/mthous72/AzeRPG/issues/781)).

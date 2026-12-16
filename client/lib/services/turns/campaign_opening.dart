@@ -108,3 +108,56 @@ String templateOpening({
           : '$userName meets $npcName.',
       'What do you do?',
     ].where((part) => part.isNotEmpty).join(' ');
+
+/// The last message of a game master story's opening prompt (#780): the
+/// first scene, written from the premise the game master gave. [npcName] is
+/// null for a story with no primary NPC. There is no player character, so
+/// the scene ends on a moment in the story.
+String gameMasterOpeningInstruction({
+  required String? npcName,
+  required bool hasPremise,
+}) {
+  final from = hasPremise
+      ? 'Write the first scene from the premise. '
+      : 'Write the first scene from the characters and the hook. ';
+  final who = npcName == null ? '' : 'Start with $npcName in the scene. ';
+  return 'Open the story. The game master has not directed anything yet. '
+      '$from$who'
+      'Say where it is, who is there and what is happening. '
+      'End on a concrete moment: a line of dialogue or something that happens, '
+      'without asking a question or listing choices.';
+}
+
+/// The last message of a game master story's rewritten opening (#780):
+/// [greeting], a card's greeting with its macros filled, as the first scene.
+String gameMasterRewriteGreetingInstruction({
+  required String? npcName,
+  required String greeting,
+}) =>
+    'Open the story. The game master has not directed anything yet. '
+    'Rewrite the greeting below, from ${npcName ?? 'the NPC'}\'s character card, as the opening scene. '
+    'Keep it as close to the original as you can: the same place, characters, '
+    'events, dialogue and details, in the same order, even if that is longer '
+    'than a usual reply. Change only what the narration rules need: write in '
+    'the third person as plain prose, without asterisks or other markup. '
+    'Leave out what is not part of the story, such as headings, profile notes, '
+    'out-of-character notes and instructions to the reader or the model. '
+    'Keep in-world text such as signs, letters and messages. '
+    'If nothing of a scene is left, set the opening scene from the characters '
+    'and the premise instead. '
+    'End on a concrete moment, without asking a question or listing choices.\n\n'
+    'Greeting:\n$greeting';
+
+/// An offline build's game master opening (#780): the premise and hook, then
+/// who is there.
+String gameMasterTemplateOpening({
+  required String? npcName,
+  String premise = '',
+  String? hook,
+}) =>
+    [
+      'Offline opening:',
+      premise.trim(),
+      hook?.trim() ?? '',
+      npcName == null ? 'The story begins.' : '$npcName is here.',
+    ].where((part) => part.isNotEmpty).join(' ');
