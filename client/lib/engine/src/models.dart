@@ -372,6 +372,16 @@ class MechanicalState extends EngineModel {
           [EngineEnv env = const EngineEnv()]) =>
       MechanicalState.raw(schema.validate(input, env));
 
+  /// [json] without the death save fields while they are unset (#568), as
+  /// [schema] leaves them out, so a character who is not dying is stored,
+  /// exported and read by older builds as before.
+  static Map<String, dynamic> _stored(Map<String, dynamic> json) => {
+        for (final entry in json.entries)
+          if (entry.value != null ||
+              !schema.omittedWhenNull.contains(entry.key))
+            entry.key: entry.value,
+      };
+
   static const _count = IntType(ge: 0);
   static final schema = Schema(
     'MechanicalState',
@@ -392,7 +402,12 @@ class MechanicalState extends EngineModel {
       _map('resources', _whole),
       _list('conditions', _text),
       _list('audit_history', ModelType(() => MechanicalChangeRecord.schema)),
+      // A dying character's death saves (#568), device only: null unless
+      // the character is dying.
+      _nullable('death_save_successes', const IntType(ge: 0, le: 3)),
+      _nullable('death_save_failures', const IntType(ge: 0, le: 3)),
     ],
+    omittedWhenNull: const {'death_save_successes', 'death_save_failures'},
     checks: const ['validate_hit_points'],
     after: (value) {
       final current = value['hit_points_current'] as int?;
@@ -404,7 +419,7 @@ class MechanicalState extends EngineModel {
   );
 
   MechanicalState copyWith(Map<String, dynamic> changes) =>
-      MechanicalState.raw(schema.updated(json, changes));
+      MechanicalState.raw(_stored(schema.updated(json, changes)));
 
   AbilityScores? get abilityScores =>
       _maybe('ability_scores', AbilityScores.raw);
@@ -424,6 +439,11 @@ class MechanicalState extends EngineModel {
   List<String> get conditions => _texts('conditions');
   List<MechanicalChangeRecord> get auditHistory =>
       _models('audit_history', MechanicalChangeRecord.raw);
+
+  /// The death saves a dying character has made (#568): null when they are
+  /// not dying.
+  int? get deathSaveSuccesses => json['death_save_successes'] as int?;
+  int? get deathSaveFailures => json['death_save_failures'] as int?;
 }
 
 class Character extends EngineModel {

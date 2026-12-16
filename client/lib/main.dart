@@ -435,6 +435,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         play: _play,
         porter: services.campaignPorter,
         deleter: services.campaignDeleter,
+        duplicator: services.campaignDuplicator,
         safetyCopies: services.safetyCopies,
         saveBundle: widget.saveBundle,
       ),

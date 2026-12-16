@@ -116,8 +116,11 @@ void main() {
     test('hit points stay between 0 and the maximum', () {
       final down = apply([change('player', 'damage', amount: 50)]);
       expect(down.characters['player']!.state.hitPointsCurrent, 0);
-      expect(down.outcomes.single.summary,
-          'Ari takes 50 damage and falls unconscious (0/10 hit points).');
+      // 40 left over after 0 is at least 10, the maximum: massive damage
+      // kills (#568).
+      expect(down.outcomes.single.summary, 'Ari takes 50 damage and dies.');
+      expect(
+          down.characters['player']!.state.conditions, ['unconscious', 'dead']);
 
       final healed =
           apply([change('player', 'healing', amount: 50)], player: hp(3, 10));
@@ -146,7 +149,8 @@ void main() {
       expect([
         for (final outcome in down.outcomes) outcome.summary
       ], [
-        'Ari takes 12 damage and falls unconscious (0/10 hit points).',
+        // The player character is dying (#568); an NPC is not.
+        'Ari takes 12 damage and falls unconscious (0/10 hit points), dying.',
         'Edrin takes 9 damage and falls unconscious (0/8 hit points).',
       ]);
     });

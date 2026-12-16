@@ -7,6 +7,7 @@
 /// features are built here), so this has no parity fixtures.
 library;
 
+import 'death_saves.dart';
 import 'errors.dart';
 import 'mechanics.dart';
 import 'models.dart';
@@ -45,6 +46,10 @@ const unconsciousCondition = 'unconscious';
 
 /// The source the engine records [unconsciousCondition] changes with.
 const engineMechanicalSource = 'engine';
+
+/// Whether [state] has [condition], without regard to case.
+bool hasCondition(MechanicalState state, String condition) =>
+    state.conditions.any((item) => item.toLowerCase() == condition);
 
 /// One character's mechanical state as a turn sees it.
 class MechanicalCharacter {
@@ -98,11 +103,33 @@ class MechanicalCharacter {
             ? '$current hit points'
             : '$current of $maximum hit points';
     final conditions = state.conditions;
+    final saves = _deathSaves(state);
     return conditions.isEmpty
-        ? '$hitPoints; no conditions'
-        : '$hitPoints; ${conditions.join(', ')}';
+        ? '$hitPoints; no conditions$saves'
+        : '$hitPoints; ${conditions.join(', ')}$saves';
   }
+
+  /// At 0 hit points, whether the character is at 0 (#568).
+  bool get _atZeroHitPoints => state.hitPointsCurrent == 0;
 }
+
+/// A dying character's saves for [MechanicalCharacter.summary], such as
+/// `; dying (death saves: 1 success, 2 failures)`, or '' (#568).
+String _deathSaves(MechanicalState state) {
+  final successes = state.deathSaveSuccesses;
+  final failures = state.deathSaveFailures;
+  if (successes == null || failures == null) return '';
+  return '; dying (death saves: $successes '
+      '${successes == 1 ? 'success' : 'successes'}, $failures '
+      '${failures == 1 ? 'failure' : 'failures'})';
+}
+
+/// Added to [mechanicsInstructions] when a character is at 0 hit points
+/// (#568): how the engine keeps dying, stable and dead.
+const deathSaveInstruction =
+    'The player character at 0 hit points is dying: the engine rolls their death saves each turn, and the result is final; never roll or narrate one yourself. '
+    'When someone stabilizes a dying character, such as with a DC 10 Medicine check, a healer\'s kit or spare the dying, add a "condition_added" proposal with the condition "stable" for them. '
+    'A character who is "dead" stays dead: never propose healing for them.';
 
 /// Added to the engine's instructions so the model knows each character's
 /// hit points and conditions, and how to change them. [others] are the
@@ -133,6 +160,11 @@ String mechanicsInstructions({
       '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
+      '${[
+    player,
+    if (npc != null) npc,
+    ...others
+  ].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
       '${[
     player,
     if (npc != null) npc,
@@ -226,7 +258,38 @@ MechanicalResult applyMechanicalProposals(
     try {
       final (target, change) = _read(proposal, current);
       final before = current[target]!;
+      final player = target == MechanicalTarget.player;
+      final named = change.condition?.toLowerCase();
+      // The dead stay dead (#568): Undo is the way back.
+      if (isDead(before.state) &&
+          (change.changeType == MechanicalChangeType.healing ||
+              (change.changeType == MechanicalChangeType.conditionRemoved &&
+                  named == deadCondition))) {
+        throw const _Rejection('the character is dead');
+      }
+      // Only a dying character can be stabilized.
+      if (change.changeType == MechanicalChangeType.conditionAdded &&
+          named == stableCondition &&
+          !isDying(before.state)) {
+        continue;
+      }
+      // Damage at 0 hit points changes no hit points, but a dying player
+      // character fails a death save, and a stable one is dying again.
+      if (player &&
+          change.changeType == MechanicalChangeType.damage &&
+          before.state.hitPointsCurrent == 0) {
+        final after = _damageAtZero(before.state, change, env);
+        if (after != null) {
+          current[target] = before.withState(after);
+          changed.add(target);
+          applied.add(proposal.id);
+          outcomes.add(MechanicalOutcome(
+              target, _describeAtZero(before.name, change, after)));
+        }
+        continue;
+      }
       var after = MechanicalStateEngine(env: env).apply(before.state, change);
+      if (named == stableCondition) after = clearDeathSaves(after);
       // Healing at full health, damage at 0, or a condition already so.
       final unchanged = change.condition == null
           ? after.hitPointsCurrent == before.state.hitPointsCurrent
@@ -241,7 +304,8 @@ MechanicalResult applyMechanicalProposals(
         continue;
       }
       final woke = _wakes(before.state, after);
-      after = _atZero(before.state, after, env);
+      after = _atZero(before.state, after, env,
+          player: player, amount: change.amount);
       if (woke) woken.add(target);
       current[target] = before.withState(after);
       changed.add(target);
@@ -285,22 +349,80 @@ bool _wakes(MechanicalState before, MechanicalState after) =>
 /// a character is unconscious because of their hit points, so the model's
 /// own "unconscious" for the fall is the same condition, and keeping it
 /// would leave the character down after healing.
+///
+/// The [player] character who falls is dying (#568): their death saves
+/// start, unless the damage left over after 0 is at least their maximum
+/// hit points, which kills them. Healing from 0 also clears the saves and
+/// [stableCondition].
 MechanicalState _atZero(
-    MechanicalState before, MechanicalState after, EngineEnv env) {
+    MechanicalState before, MechanicalState after, EngineEnv env,
+    {bool player = false, int? amount}) {
   final was = before.hitPointsCurrent;
   final now = after.hitPointsCurrent;
   if (was == null || now == null) return after;
   final engine = MechanicalStateEngine(env: env);
-  if (was > 0 && now == 0 && _unconscious(after) == null) {
-    return engine.addCondition(after, unconsciousCondition,
-        source: engineMechanicalSource, reason: 'fell to 0 hit points');
+  if (was > 0 && now == 0) {
+    var fallen = _unconscious(after) == null
+        ? engine.addCondition(after, unconsciousCondition,
+            source: engineMechanicalSource, reason: 'fell to 0 hit points')
+        : after;
+    if (!player) return fallen;
+    final maximum = before.hitPointsMaximum;
+    if (amount != null && maximum != null && amount - was >= maximum) {
+      return killed(fallen, reason: 'massive damage', env: env);
+    }
+    if (!isDead(fallen)) fallen = startDeathSaves(fallen);
+    return fallen;
   }
   final stored = _unconscious(after);
   if (was == 0 && now > 0 && stored != null) {
-    return engine.removeCondition(after, stored,
+    var woken = engine.removeCondition(after, stored,
         source: engineMechanicalSource, reason: 'healed from 0 hit points');
+    final stable = woken.conditions
+        .where((item) => item.toLowerCase() == stableCondition)
+        .firstOrNull;
+    if (stable != null) {
+      woken = engine.removeCondition(woken, stable,
+          source: engineMechanicalSource, reason: 'healed from 0 hit points');
+    }
+    return clearDeathSaves(woken);
   }
   return after;
+}
+
+/// The player character's state after [change], damage taken at 0 hit
+/// points (#568), or null when it changes nothing: damage at least their
+/// maximum hit points kills them; otherwise a dying character fails a
+/// death save, and a stable one is dying again with one failure. The dead
+/// and the conscious are unchanged.
+MechanicalState? _damageAtZero(
+    MechanicalState before, MechanicalChange change, EngineEnv env) {
+  if (isDead(before) || !hasCondition(before, unconsciousCondition)) {
+    return null;
+  }
+  final maximum = before.hitPointsMaximum;
+  if (maximum != null && change.amount >= maximum) {
+    return killed(before, reason: 'massive damage', env: env);
+  }
+  var state = before;
+  final stable = state.conditions
+      .where((item) => item.toLowerCase() == stableCondition)
+      .firstOrNull;
+  if (stable != null) {
+    state = startDeathSaves(MechanicalStateEngine(env: env).removeCondition(
+        state, stable,
+        source: engineMechanicalSource, reason: 'damaged while stable'));
+  }
+  return addDeathSaveFailures(state, 1,
+      reason: 'damaged while dying', env: env);
+}
+
+String _describeAtZero(
+    String name, MechanicalChange change, MechanicalState after) {
+  if (isDead(after)) return '$name takes ${change.amount} damage and dies.';
+  final failures = after.deathSaveFailures ?? 0;
+  return '$name takes ${change.amount} damage while dying: a failed death '
+      'save ($failures ${failures == 1 ? 'failure' : 'failures'}).';
 }
 
 class _Rejection implements Exception {
@@ -395,7 +517,9 @@ String _describe(MechanicalCharacter before, MechanicalState after,
   final now = maximum == null ? '$current' : '$current/$maximum';
   return switch (change.changeType) {
     MechanicalChangeType.damage => current == 0
-        ? '$name takes ${change.amount} damage and falls unconscious (0/${maximum ?? 0} hit points).'
+        ? isDead(after)
+            ? '$name takes ${change.amount} damage and dies.'
+            : '$name takes ${change.amount} damage and falls unconscious (0/${maximum ?? 0} hit points)${after.deathSaveFailures != null ? ', dying' : ''}.'
         : '$name takes ${change.amount} damage ($now hit points).',
     MechanicalChangeType.healing =>
       '$name recovers ${(current ?? 0) - (before.state.hitPointsCurrent ?? 0)} hit points ($now)'

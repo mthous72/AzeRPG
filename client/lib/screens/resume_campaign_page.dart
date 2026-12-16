@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_deleter.dart';
+import '../services/campaigns/campaign_duplicator.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/portable/campaign_bundle.dart';
 import '../services/portable/campaign_porter.dart';
@@ -31,6 +32,7 @@ class ResumeCampaignPage extends StatefulWidget {
       required this.play,
       this.porter,
       this.deleter,
+      this.duplicator,
       this.safetyCopies,
       this.pickBundle,
       this.saveBundle,
@@ -52,6 +54,10 @@ class ResumeCampaignPage extends StatefulWidget {
 
   /// Deletes campaigns. Null hides Delete.
   final CampaignDeleter? deleter;
+
+  /// Duplicates campaigns, in both modes, and branches them from a
+  /// bookmark of Restore snapshot (#563). Null hides both.
+  final CampaignDuplicator? duplicator;
 
   /// The safety copies kept before a delete, a snapshot restore or a
   /// Replace import (#562), in both modes. Null keeps none before a restore
@@ -305,6 +311,40 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     if (mounted) await _load();
   }
 
+  /// Makes a copy of [campaign] with all of its story (#563); the list
+  /// shows it after.
+  Future<void> _duplicate(
+      CampaignDuplicator duplicator, CampaignSummary campaign) async {
+    final copied = await _whileWorking(() async {
+      try {
+        final copy = await duplicator.duplicate(campaign.id);
+        if (mounted) _show('Duplicated as "${copy.title}".');
+        return true;
+      } on CampaignApiException catch (error) {
+        if (mounted) _show(error.message);
+      } catch (_) {
+        if (mounted) {
+          _show('Could not duplicate "${campaign.title}". Nothing was '
+              'changed. Try again.');
+        }
+      }
+      return false;
+    });
+    if (copied && mounted) await _load();
+  }
+
+  /// Opens [campaign]'s bookmarks; the list is reloaded after, since a
+  /// branch adds a campaign (#563) and a restore changes its turns.
+  Future<void> _openSnapshots(CampaignSummary campaign) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => SnapshotRestorePage(
+            campaignId: campaign.id,
+            campaignStore: widget.campaignStore,
+            safetyCopies: widget.safetyCopies,
+            duplicator: widget.duplicator)));
+    if (mounted) await _load();
+  }
+
   /// Asks for a new title for [campaign] and saves it (#547).
   Future<void> _rename(CampaignSummary campaign) async {
     final title = await showDialog<String>(
@@ -452,14 +492,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                 IconButton(
                     tooltip: 'Restore snapshot',
                     icon: const Icon(Icons.history),
-                    onPressed: idle
-                        ? () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) => SnapshotRestorePage(
-                                    campaignId: campaign.id,
-                                    campaignStore: widget.campaignStore,
-                                    safetyCopies: widget.safetyCopies)))
-                        : null),
+                    onPressed: idle ? () => _openSnapshots(campaign) : null),
               // In both modes (#515): it opens the campaign's characters
               // without starting play.
               if ((widget.play.characters, widget.play.cast)
@@ -479,6 +512,14 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                                     advancedFeatures:
                                         widget.play.advancedFeatures)))
                         : null),
+              // In both modes (#563).
+              if (widget.duplicator case final duplicator?)
+                IconButton(
+                    key: Key('duplicate-${campaign.id}'),
+                    tooltip: 'Duplicate ${campaign.title}',
+                    icon: const Icon(Icons.copy_all_outlined),
+                    onPressed:
+                        idle ? () => _duplicate(duplicator, campaign) : null),
               if (widget.deleter != null)
                 IconButton(
                     tooltip: 'Delete ${campaign.title}',
