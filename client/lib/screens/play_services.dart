@@ -17,6 +17,8 @@ import '../services/places/places_service.dart';
 import '../services/portable/story_exporter.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
+import '../services/settings/read_aloud_settings_store.dart';
+import '../services/speech/speech_service.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import 'conversation_page.dart';
@@ -46,6 +48,8 @@ class PlayServices {
     this.providers,
     this.keyStore,
     this.textSize,
+    this.readAloud,
+    this.speech,
     this.directorMode,
     this.defaultModels,
     this.story,
@@ -69,6 +73,8 @@ class PlayServices {
   final ModelRouter? providers;
   final SecureKeyStore? keyStore;
   final StoryTextSizeStore? textSize;
+  final ReadAloudSettingsStore? readAloud;
+  final SpeechService? speech;
   final DirectorModeStore? directorMode;
   final DefaultModelsService? defaultModels;
   final StoryExporter? story;
@@ -97,6 +103,8 @@ class PlayServices {
         providers: providers,
         keyStore: keyStore,
         textSize: textSize,
+        readAloud: readAloud,
+        speech: speech,
         directorMode: directorMode,
         defaultModels: defaultModels,
         story: story,

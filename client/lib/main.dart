@@ -366,6 +366,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
         providers: services.directModels,
         keyStore: services.keyStore,
         textSize: services.storyTextSize,
+        readAloud: services.readAloud,
+        speech: services.speech,
         directorMode: services.directorMode,
         defaultModels: services.defaultModels,
         story: services.storyExporter,
@@ -405,6 +407,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         if (await restoreFromBackup(context, services.campaignPorter,
             pick: widget.pickBundle, safetyCopies: services.safetyCopies)) {
           await services.themeChoice.reload();
+          await services.readAloud.reload();
         }
       }));
 

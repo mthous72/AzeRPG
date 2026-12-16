@@ -115,7 +115,10 @@ with everything on the device worth keeping (`CampaignPorter.backupFile`):
 - `characters`: every library character that none of those campaigns uses, sorted by ID;
 - `settings`: the default campaign settings **with** their `model_settings` (the default models),
   the custom providers, the theme (`theme_mode`: `system`, `light` or `dark`) and the story text
-  size (`story_text_size`: one of 80, 90, 100, 110, 125, 150, 175, 200).
+  size (`story_text_size`: one of 80, 90, 100, 110, 125, 150, 175, 200), and the read-aloud
+  speed (`read_aloud_speed`: one of 75, 100, 125, 150) and toggle (`read_aloud_auto`: a
+  boolean, #769). The read-aloud voice is not included: voices differ between devices. An app
+  from before #769 ignores these two keys, as it does any setting it does not know.
 
 Its `content` has `"backup": true`, and it is written as format 10. Never a key (keys are in
 secure storage, which the backup never reads) and never per-device state: the settings are only

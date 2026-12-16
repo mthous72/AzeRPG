@@ -27,7 +27,9 @@ import '../services/portable/story_exporter.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
+import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/story_text_size_store.dart';
+import '../services/speech/speech_service.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import 'campaign_cast_page.dart';
@@ -47,6 +49,7 @@ import 'widgets/play/message_list.dart';
 import 'widgets/play/play_actions.dart';
 import 'widgets/play/play_banners.dart';
 import 'widgets/play/play_dialogs.dart';
+import 'widgets/play/read_aloud.dart';
 import 'widgets/recap_flyout.dart';
 import 'widgets/save_file.dart';
 import 'widgets/story_text_size.dart';
@@ -78,6 +81,8 @@ class ConversationPage extends StatefulWidget {
       this.providers,
       this.keyStore,
       this.textSize,
+      this.readAloud,
+      this.speech,
       this.directorMode,
       this.defaultModels,
       this.story,
@@ -148,6 +153,14 @@ class ConversationPage extends StatefulWidget {
   /// Where the story text size is saved (#418). Null hides the Text size
   /// button and the shortcuts, and the story text stays at the system size.
   final StoryTextSizeStore? textSize;
+
+  /// How narration is read aloud (#769): voice, speed and Read new replies
+  /// aloud. Null hides read-aloud, as does a null [speech].
+  final ReadAloudSettingsStore? readAloud;
+
+  /// Reads narration aloud (#769). Null, or unavailable on the device,
+  /// hides the play buttons and the Read aloud action.
+  final SpeechService? speech;
 
   /// Each campaign's director mode. The Last prompt view (#471) shows the
   /// prompt only with it on. Null hides Last prompt.
@@ -276,6 +289,12 @@ class _ConversationPageState extends State<ConversationPage> {
     _controller.addListener(_recheckAfterFailure);
     _controller.addListener(_refreshAfterTurn);
     _start();
+    if (_speech case final speech?) {
+      unawaited(widget.readAloud!.load());
+      speech.ensureReady().then((_) {
+        if (mounted) setState(() {});
+      }, onError: (Object _) {});
+    }
     if (widget.textSize case final store?) {
       HardwareKeyboard.instance.addHandler(_handleKey);
       store.load().then((percent) {
@@ -466,8 +485,18 @@ class _ConversationPageState extends State<ConversationPage> {
     if (saved && !_controller.busy) await _controller.reload();
   }
 
+  /// The speech service when read-aloud can be offered: both it and its
+  /// settings are given (#769).
+  SpeechService? get _speech => widget.readAloud == null ? null : widget.speech;
+
+  /// [_speech] once the device is known to have a voice.
+  SpeechService? get _availableSpeech =>
+      (_speech?.available ?? false) ? _speech : null;
+
   @override
   void dispose() {
+    // Leaving play stops reading (#769).
+    unawaited(_speech?.stop());
     if (widget.textSize != null) {
       HardwareKeyboard.instance.removeHandler(_handleKey);
     }
@@ -749,6 +778,7 @@ class _ConversationPageState extends State<ConversationPage> {
   void _send() {
     if (_readiness.connected == false) return;
     if (_controller.send(_input.text)) {
+      unawaited(_speech?.stop());
       _input.clear();
       // Even from higher up, the player sees their action and the reply.
       _messageList.currentState?.followLatest();
@@ -777,6 +807,7 @@ class _ConversationPageState extends State<ConversationPage> {
       filledConfirm: true,
     );
     if (confirmed != true || !mounted) return;
+    unawaited(_speech?.stop());
     final action = await _controller.undo();
     if (!mounted ||
         action == null ||
@@ -792,6 +823,7 @@ class _ConversationPageState extends State<ConversationPage> {
   /// Plays the latest turn again, with no confirmation (#546).
   Future<void> _regenerate() async {
     if (_readiness.connected == false) return;
+    unawaited(_speech?.stop());
     if (await _controller.regenerate() && mounted) {
       _messageList.currentState?.followLatest();
     }
@@ -883,6 +915,16 @@ class _ConversationPageState extends State<ConversationPage> {
             'Map', Icons.map_outlined, unlessBusy(() => _openMap(places)));
     final reload = PlayAction(
         'Reload campaign', Icons.refresh, unlessBusy(controller.reload));
+    final speech = _availableSpeech;
+    // Only settings, so a turn playing is fine (#769).
+    final readAloud = speech == null
+        ? null
+        : PlayAction(
+            'Read-aloud settings',
+            Icons.record_voice_over_outlined,
+            () => showReadAloudDialog(context,
+                speech: speech, settings: widget.readAloud!),
+            key: const Key('read-aloud-settings'));
     final story = widget.story;
     final exportStory = story == null
         ? null
@@ -910,7 +952,7 @@ class _ConversationPageState extends State<ConversationPage> {
         recap,
         if (characters != null) characters.asIcon(),
         MoreActions(groups: [
-          [npcs, reload, exportStory].nonNulls.toList(),
+          [npcs, reload, exportStory, readAloud].nonNulls.toList(),
         ]),
       ];
     }
@@ -923,7 +965,8 @@ class _ConversationPageState extends State<ConversationPage> {
       placesAction,
       map,
       reload,
-      exportStory
+      exportStory,
+      readAloud
     ].nonNulls.toList();
     if (!narrow && fits(before.length + 1 + after.length)) {
       return [
@@ -954,7 +997,8 @@ class _ConversationPageState extends State<ConversationPage> {
           placesAction,
           if (mapIcon == null) map,
           reload,
-          exportStory
+          exportStory,
+          readAloud
         ].nonNulls.toList(),
         [outline, npc, npcs].nonNulls.toList(),
         [style, rules, limits, model, lastPrompt].nonNulls.toList(),
@@ -1057,6 +1101,8 @@ class _ConversationPageState extends State<ConversationPage> {
           key: _messageList,
           controller: controller,
           showWarnings: widget.advancedFeatures,
+          speech: _availableSpeech,
+          readAloud: widget.readAloud,
           onUndo: _undo,
           onRegenerate: _readiness.connected == false ? null : _regenerate));
 
