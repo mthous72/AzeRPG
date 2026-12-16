@@ -666,7 +666,11 @@ class DeviceTurnEngine {
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
     final (facts, names) = await _facts(context, turn);
-    final places = await _locations(campaign, turn);
+    // New places ask the player first only when the campaign says so and
+    // the device shows the map (#804).
+    final ask = context.engineRules.asksAboutPlaces &&
+        await _store.advancedFeaturesOn();
+    final places = await _locations(campaign, turn, ask: ask);
     final move = await _move(campaign, turn, existing, places);
     // A Narrative campaign keeps its stored hit points and conditions as
     // they are, unused, and warns of none.
@@ -714,6 +718,7 @@ class DeviceTurnEngine {
     // location proposals.
     final placeRows = {
       for (final place in places.rows) place.id: place,
+      for (final place in move.added) place.id: place,
       if (move.place case final place?) place.id: place,
     };
     final engineRows = <LocalRow>[
@@ -830,8 +835,16 @@ class DeviceTurnEngine {
             final stored = await _store.engineState.locations(campaign.id);
             map = stored.isEmpty ? null : LocationMap(stored);
           }
+          // The places only suggested or skipped, so a move may add one.
+          final pending = [
+            ...await _store.engineState.suggestedLocations(campaign.id),
+            ...places.suggested,
+          ];
           return applyMoveProposals(turn,
-              map: map, currentId: latestPlaceId(existing), env: env);
+              map: map,
+              pending: pending,
+              currentId: latestPlaceId(existing),
+              env: env);
         }) ??
         const MoveChanges();
   }
@@ -848,7 +861,8 @@ class DeviceTurnEngine {
   /// What [turn]'s location proposals change. A proposal that may not be
   /// applied is left out and the turn is still saved, as a fact proposal
   /// is; so is every one when the stored places cannot be read.
-  Future<LocationChanges> _locations(Campaign campaign, Turn turn) async {
+  Future<LocationChanges> _locations(Campaign campaign, Turn turn,
+      {bool ask = false}) async {
     if (!turn.proposedUpdates
         .any((proposal) => proposal.type == locationProposal)) {
       return const LocationChanges();
@@ -856,6 +870,10 @@ class DeviceTurnEngine {
     return await _orNull(() async => applyLocationProposals(
               turn,
               existing: await _store.engineState.locations(campaign.id),
+              pending: ask
+                  ? await _store.engineState.suggestedLocations(campaign.id)
+                  : const [],
+              ask: ask,
               env: env,
             )) ??
         const LocationChanges();

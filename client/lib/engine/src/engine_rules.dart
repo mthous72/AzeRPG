@@ -41,6 +41,19 @@ abstract final class LevelUpBy {
   static const values = [milestones, experience];
 }
 
+/// Whether a turn's new places go on the map by themselves or ask the
+/// player first (#804).
+abstract final class NewPlaces {
+  /// Every new place the player may know goes on the map.
+  static const auto = 'auto';
+
+  /// A new place the player may know is only suggested; the player adds it
+  /// to the map or skips it.
+  static const ask = 'ask';
+
+  static const values = [auto, ask];
+}
+
 /// A campaign's engine rules. See the library comment.
 class EngineRules {
   const EngineRules({
@@ -50,6 +63,7 @@ class EngineRules {
     this.situationalAdvantage = true,
     this.dcAdjustment = 0,
     this.levelUpBy = LevelUpBy.milestones,
+    this.newPlaces = NewPlaces.auto,
   });
 
   /// The rules as written: every rule on, and no change to the target.
@@ -77,6 +91,8 @@ class EngineRules {
       levelUpBy: json[_levelUpBy] == LevelUpBy.experience
           ? LevelUpBy.experience
           : LevelUpBy.milestones,
+      newPlaces:
+          json[_newPlaces] == NewPlaces.ask ? NewPlaces.ask : NewPlaces.auto,
     );
   }
 
@@ -86,6 +102,7 @@ class EngineRules {
   static const _situation = 'situational_advantage';
   static const _dcAdjustment = 'dc_adjustment';
   static const _levelUpBy = 'level_up_by';
+  static const _newPlaces = 'new_places';
 
   /// Whether poisoned and frightened give disadvantage on ability checks.
   final bool conditionDisadvantage;
@@ -107,6 +124,12 @@ class EngineRules {
   /// How the player character levels up: a [LevelUpBy] value.
   final String levelUpBy;
 
+  /// What a turn's new places do: a [NewPlaces] value (#804).
+  final String newPlaces;
+
+  /// Whether a turn's new places ask the player first (#804).
+  bool get asksAboutPlaces => newPlaces == NewPlaces.ask;
+
   /// Whether the campaign levels up by experience points (#801).
   bool get usesExperience => levelUpBy == LevelUpBy.experience;
 
@@ -121,6 +144,7 @@ class EngineRules {
         if (!situationalAdvantage) _situation: false,
         if (dcAdjustment != 0) _dcAdjustment: dcAdjustment,
         if (usesExperience) _levelUpBy: levelUpBy,
+        if (asksAboutPlaces) _newPlaces: newPlaces,
       };
 
   EngineRules copyWith({
@@ -130,6 +154,7 @@ class EngineRules {
     bool? situationalAdvantage,
     int? dcAdjustment,
     String? levelUpBy,
+    String? newPlaces,
   }) =>
       EngineRules(
         conditionDisadvantage:
@@ -142,6 +167,8 @@ class EngineRules {
             .clamp(minDcAdjustment, maxDcAdjustment),
         levelUpBy:
             LevelUpBy.values.contains(levelUpBy) ? levelUpBy! : this.levelUpBy,
+        newPlaces:
+            NewPlaces.values.contains(newPlaces) ? newPlaces! : this.newPlaces,
       );
 
   @override
@@ -152,7 +179,8 @@ class EngineRules {
       other.exhaustionPenalty == exhaustionPenalty &&
       other.situationalAdvantage == situationalAdvantage &&
       other.dcAdjustment == dcAdjustment &&
-      other.levelUpBy == levelUpBy;
+      other.levelUpBy == levelUpBy &&
+      other.newPlaces == newPlaces;
 
   @override
   int get hashCode => Object.hash(
@@ -161,7 +189,8 @@ class EngineRules {
       exhaustionPenalty,
       situationalAdvantage,
       dcAdjustment,
-      levelUpBy);
+      levelUpBy,
+      newPlaces);
 
   @override
   String toString() => 'EngineRules(${toJson()})';

@@ -5,6 +5,7 @@ import '../engine_campaign.dart';
 import '../engine_campaign.dart' as engine_campaign show engineCampaignOf;
 import '../engine_state_store.dart';
 import '../local_database.dart';
+import '../settings/advanced_features_store.dart';
 import '../local_recap.dart';
 import '../snapshot_chain.dart';
 import 'campaign_opening.dart';
@@ -34,6 +35,17 @@ class LocalTurnStore {
 
   /// The campaigns' engine state in the same database.
   EngineStateStore get engineState => EngineStateStore(_database);
+
+  /// Whether this device shows the advanced features (#430). Without them
+  /// the map is hidden, so a turn adds new places without asking (#804).
+  Future<bool> advancedFeaturesOn() async {
+    try {
+      return await _database.getSetting<Object>(AdvancedFeaturesStore.key) ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<List<Map<String, dynamic>>> listTurns(String campaignId) =>
       _turns.listForCampaign(campaignId);

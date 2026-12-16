@@ -7,7 +7,9 @@
 library;
 
 import 'errors.dart';
+import 'location_edits.dart' show LocationNotFoundError;
 import 'location_proposals.dart';
+import 'location_suggestions.dart';
 import 'locations.dart';
 import 'models.dart';
 import 'py_text.dart';
@@ -45,6 +47,7 @@ class MoveChanges {
     this.placeId,
     this.previousId,
     this.place,
+    this.added = const [],
     this.appliedIds = const [],
     this.rejected = const [],
     this.map,
@@ -60,6 +63,11 @@ class MoveChanges {
   /// The place as it is to be saved, when the move changed it (visited,
   /// revealed). Null when nothing about the place changed.
   final Location? place;
+
+  /// The places a move to a suggested place added to the map, as they are
+  /// saved (#804), with any the layout gave a position to. [place], the
+  /// place moved to, is among them. Empty for any other move.
+  final List<Location> added;
 
   /// The IDs of the move proposals that were applied: at most one.
   final List<String> appliedIds;
@@ -101,11 +109,17 @@ class MoveChanges {
 /// and visited. A move to the current place is applied too: it changes
 /// nothing more than that.
 ///
+/// A move to a place in [pending], the places only suggested or skipped
+/// (#804), adds a suggested place to the map, because the story went there
+/// ([MoveChanges.added]); one the player skipped is rejected, as a place no
+/// one knows is.
+///
 /// This never throws for a bad proposal, so the turn can still be saved.
 /// Proposals of other types are ignored.
 MoveChanges applyMoveProposals(
   Turn turn, {
   LocationMap? map,
+  List<Location> pending = const [],
   String? currentId,
   EngineEnv env = const EngineEnv(),
 }) {
@@ -140,10 +154,15 @@ MoveChanges applyMoveProposals(
       rejected.add(RejectedLocationProposal(proposal, 'it names no place'));
       continue;
     }
-    final found = map?.find(name);
+    final found = map?.find(name) ?? _findPending(pending, name);
     if (found == null) {
       rejected.add(
           RejectedLocationProposal(proposal, 'no known place has that name'));
+      continue;
+    }
+    if (found.suggestion == LocationSuggestion.skipped) {
+      rejected.add(
+          RejectedLocationProposal(proposal, 'the player skipped that place'));
       continue;
     }
     if (chosen != null) {
@@ -153,7 +172,7 @@ MoveChanges applyMoveProposals(
     chosen = proposal;
     target = found;
   }
-  if (chosen == null || target == null || map == null) {
+  if (chosen == null || target == null) {
     return MoveChanges(
       placeId: previousId,
       previousId: previousId,
@@ -162,11 +181,53 @@ MoveChanges applyMoveProposals(
       repairs: repairs,
     );
   }
+  var added = const <Location>[];
+  if (!target.onMap) {
+    try {
+      final result =
+          addSuggested(map?.locations ?? const [], pending, [target.id]);
+      map = result.map;
+      added = result.rows;
+      target = result.map[target.id]!;
+    } on LocationNotFoundError {
+      return MoveChanges(
+        placeId: previousId,
+        previousId: previousId,
+        rejected: [
+          ...rejected,
+          RejectedLocationProposal(chosen, 'not a valid move'),
+        ],
+        map: map,
+        repairs: repairs,
+      );
+    } on EngineValueError {
+      // LocationMapError is one.
+      return MoveChanges(
+        placeId: previousId,
+        previousId: previousId,
+        rejected: [
+          ...rejected,
+          RejectedLocationProposal(chosen, 'not a valid move'),
+        ],
+        map: map,
+        repairs: repairs,
+      );
+    }
+  }
+  if (map == null) {
+    return MoveChanges(
+      placeId: previousId,
+      previousId: previousId,
+      rejected: rejected,
+      repairs: repairs,
+    );
+  }
 
   if (target.discovery == LocationDiscovery.visited && target.playerVisible) {
     return MoveChanges(
       placeId: target.id,
       previousId: previousId,
+      added: added,
       appliedIds: [chosen.id],
       rejected: rejected,
       map: map,
@@ -188,6 +249,11 @@ MoveChanges applyMoveProposals(
       placeId: place.id,
       previousId: previousId,
       place: place,
+      added: [
+        for (final row in added)
+          if (row.id != place.id) row,
+        if (added.isNotEmpty) place,
+      ],
       appliedIds: [chosen.id],
       rejected: rejected,
       map: next,
@@ -206,6 +272,19 @@ MoveChanges applyMoveProposals(
       repairs: repairs,
     );
   }
+}
+
+/// The place [name] means among [pending], the places only suggested or
+/// skipped, or null.
+Location? _findPending(List<Location> pending, String name) {
+  final key = locationKey(name);
+  for (final place in pending) {
+    if (locationKey(place.name) == key ||
+        place.aliases.any((alias) => locationKey(alias) == key)) {
+      return place;
+    }
+  }
+  return null;
 }
 
 /// The current place for the scene context, `Current place: <name>`, when

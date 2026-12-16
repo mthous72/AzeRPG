@@ -98,6 +98,15 @@ abstract final class CompassDirection {
   }
 }
 
+/// Whether the player has decided about a place a turn found (#804): a place
+/// they have not decided about is [suggested], one they turned down is
+/// [skipped]. A place on the map has neither.
+abstract final class LocationSuggestion {
+  static const suggested = 'suggested';
+  static const skipped = 'skipped';
+  static const values = [suggested, skipped];
+}
+
 /// How far apart two linked places are, roughly.
 abstract final class LinkDistance {
   static const near = 'near';
@@ -199,6 +208,8 @@ class Location extends EngineModel {
       // place, so it is never guessed.
       Field('source', const EnumType(LocationSource.values)),
       _nullable('source_turn_id', const RefType()),
+      // Device only (#804): left out of a place on the map.
+      _nullable('suggestion', const EnumType(LocationSuggestion.values)),
       Field('created_at', const TimeType(), orElse: (env) => env.now()),
       Field('updated_at', const TimeType(), orElse: (env) => env.now()),
     ],
@@ -219,6 +230,7 @@ class Location extends EngineModel {
       }
       return null;
     },
+    omittedWhenNull: const {'suggestion'},
   );
 
   /// This location with [changes] to its fields, not validated.
@@ -275,6 +287,21 @@ class Location extends EngineModel {
   /// held it, or removes it when the snapshot is older than the place.
   /// Only places from play are: the rest were made outside the turns.
   bool get rollsBackWithSnapshots => source == LocationSource.play;
+
+  /// One of [LocationSuggestion.values] while the player has not added the
+  /// place to the map, or null for a place on the map (#804).
+  String? get suggestion => json['suggestion'] as String?;
+
+  /// Whether the place is on the map: the player added it, or it never
+  /// asked. A place that is not is kept with the campaign but is not on the
+  /// map, in the lists, in the prompt, or in any route or layout.
+  bool get onMap => suggestion == null;
+
+  /// This place without its suggestion.
+  Location get addedToMap => Location.raw({
+        for (final entry in json.entries)
+          if (entry.key != 'suggestion') entry.key: entry.value,
+      });
 
   /// The turn that first proposed the place, when a turn did.
   String? get sourceTurnId => json['source_turn_id'] as String?;
