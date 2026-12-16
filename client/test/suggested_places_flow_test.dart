@@ -412,6 +412,51 @@ void main() {
     });
   });
 
+  group('the latest turn\'s suggestions (#805)', () {
+    setUp(start);
+
+    test('are the latest turn\'s undecided places, with the parents they bring',
+        () async {
+      final provider = direct([
+        reply('Ari sees an oak.', [found('The Old Oak')]),
+        reply('A hollow, and a mill.', [
+          found('The Hollow', parent: 'The Old Oak'),
+          found('The Mill'),
+        ]),
+      ]);
+      await play(provider, 'look');
+      await play(provider, 'look more');
+
+      final notes = await places.suggestions.ofLatestTurn(campaignId);
+
+      expect(notes.map((n) => n.place.name), ['The Hollow', 'The Mill']);
+      expect(notes.first.alsoAdds.map((p) => p.name), ['The Old Oak']);
+      expect(notes.last.alsoAdds, isEmpty);
+    });
+
+    test('go when decided, and with the turn on Undo', () async {
+      final provider = direct([
+        reply('Ari sees an oak.', [found('The Old Oak')]),
+        reply('A mill.', [found('The Mill')]),
+      ]);
+      await play(provider, 'look');
+      await play(provider, 'look more');
+      final mill = (await pending())['The Mill']!.id;
+
+      await places.suggestions.skip(campaignId, mill);
+      expect(await places.suggestions.ofLatestTurn(campaignId), isEmpty);
+
+      await store.undoLastTurn(campaignId);
+      // The turn before found the oak, still undecided.
+      expect(
+          (await places.suggestions.ofLatestTurn(campaignId))
+              .map((n) => n.place.name),
+          ['The Old Oak']);
+      await store.undoLastTurn(campaignId);
+      expect(await places.suggestions.ofLatestTurn(campaignId), isEmpty);
+    });
+  });
+
   group('export and import', () {
     test('keep suggested and skipped places', () async {
       await start();
