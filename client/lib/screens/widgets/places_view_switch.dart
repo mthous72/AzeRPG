@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/places/places_service.dart';
 import '../../theme/open_book.dart';
 import '../map_page.dart';
+import '../place_details_page.dart' show TravelTo;
 import '../places_page.dart';
 
 /// The two ways to see a campaign's places.
@@ -16,12 +17,16 @@ class PlacesViewSwitch extends StatelessWidget {
     required this.selected,
     required this.campaignId,
     required this.places,
+    this.onTravel,
     super.key = const Key('places-view-switch'),
   });
 
   final PlacesViewKind selected;
   final String campaignId;
   final PlacesService places;
+
+  /// Kept on the other page, so Go here still works there (#354).
+  final TravelTo? onTravel;
 
   /// The widest the switch gets in a spread.
   static const double maxSpreadWidth = 360;
@@ -32,9 +37,10 @@ class PlacesViewSwitch extends StatelessWidget {
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
       pageBuilder: (_, __, ___) => switch (kind) {
-        PlacesViewKind.map => MapPage(campaignId: campaignId, places: places),
-        PlacesViewKind.places =>
-          PlacesPage(campaignId: campaignId, places: places),
+        PlacesViewKind.map =>
+          MapPage(campaignId: campaignId, places: places, onTravel: onTravel),
+        PlacesViewKind.places => PlacesPage(
+            campaignId: campaignId, places: places, onTravel: onTravel),
       },
     ));
   }

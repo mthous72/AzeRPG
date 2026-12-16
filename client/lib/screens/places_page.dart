@@ -30,10 +30,14 @@ class PlacesPage extends StatefulWidget {
       {required this.campaignId,
       required this.places,
       this.pickFile,
+      this.onTravel,
       super.key});
 
   final String campaignId;
   final PlacesService places;
+
+  /// Opened from play, a place's details offer Go here (#354).
+  final TravelTo? onTravel;
 
   /// Picks the lorebook file; the platform's file picker when null. Tests
   /// pass a fake.
@@ -97,7 +101,8 @@ class _PlacesPageState extends State<PlacesPage> {
         builder: (_) => PlaceDetailsPage(
             campaignId: widget.campaignId,
             placeId: placeId,
-            places: widget.places)));
+            places: widget.places,
+            onTravel: widget.onTravel)));
     // The place may have been edited, merged or removed there.
     if (mounted) await _load();
   }
@@ -357,7 +362,8 @@ class _PlacesPageState extends State<PlacesPage> {
         PlacesViewSwitch(
             selected: PlacesViewKind.places,
             campaignId: widget.campaignId,
-            places: widget.places),
+            places: widget.places,
+            onTravel: widget.onTravel),
         const SizedBox(height: StorybookSpacing.medium),
         const Text('The places your story has reached or heard of. Open one '
             'to read about it, its routes and the turns played there.'),
