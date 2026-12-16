@@ -113,7 +113,7 @@ bool _endInView(WidgetTester tester, Finder finder) {
 /// card's margin and padding below it (#755).
 bool _atTop(WidgetTester tester, Finder finder) {
   if (finder.evaluate().isEmpty) return false;
-  final view = tester.getRect(find.byType(ListView));
+  final view = tester.getRect(_storyList);
   final top = tester.getRect(finder.last).top - view.top;
   return top >= 0 && top <= 24;
 }
@@ -184,7 +184,7 @@ void main() {
       await tester.pumpAndSettle();
       final pixels = _position(tester).pixels;
       final start = tester.getTopLeft(find.text(streamed)).dy;
-      expect(start, lessThan(tester.getRect(find.byType(ListView)).bottom),
+      expect(start, lessThan(tester.getRect(_storyList).bottom),
           reason: 'the reply starts in view');
       for (var i = 1; i < 8; i++) {
         final chunk = 'Chunk $i. ${_filler * 3}';
@@ -202,7 +202,7 @@ void main() {
       expect(_inView(tester, find.textContaining('Chunk 7.')), isFalse,
           reason: 'the reply is longer than the view');
       expect(tester.getTopLeft(find.textContaining('Chunk 0.')).dy,
-          lessThan(tester.getRect(find.byType(ListView)).bottom));
+          lessThan(tester.getRect(_storyList).bottom));
       expect(find.byTooltip('Jump to latest'), findsOneWidget);
     });
 
