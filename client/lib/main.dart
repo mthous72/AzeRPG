@@ -11,6 +11,7 @@ import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/widgets/backup_restore.dart';
+import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
 import 'screens/widgets/messages.dart';
 import 'services/app_build.dart';
@@ -218,6 +219,20 @@ class _CampaignsPageState extends State<CampaignsPage> {
     super.initState();
     // Already loaded by startApp; this covers an app built on a database.
     unawaited(services.advancedFeatures.load());
+    // The daily update check (#776) runs after the first frame, so it never
+    // delays start-up.
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(services.automaticUpdateCheck.runIfDue()));
+  }
+
+  void _setAutomaticUpdates(bool on) {
+    services.automaticUpdateCheck.setAutomatic(on: on).catchError((Object e) {
+      debugPrint('update check setting not saved: $e');
+      if (mounted) {
+        context.showMessage('The update setting could not be saved. '
+            'The change applies until AzeRPG closes.');
+      }
+    });
   }
 
   void _setAdvancedFeatures(bool on) {
@@ -468,8 +483,11 @@ class _CampaignsPageState extends State<CampaignsPage> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         // The Tools menu shows the current theme too (#466).
-        listenable:
-            Listenable.merge([services.advancedFeatures, services.themeChoice]),
+        listenable: Listenable.merge([
+          services.advancedFeatures,
+          services.themeChoice,
+          services.automaticUpdateCheck
+        ]),
         builder: (context, _) => _buildHome(context),
       );
 
@@ -519,6 +537,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
       menu: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          UpdateBanner(
+              check: services.automaticUpdateCheck,
+              platform: services.updateChecker.platform,
+              onBackUp: _backupBusy ? null : () => _backUp(context)),
           _MenuGrid(children: actions),
           const SizedBox(height: StorybookSpacing.small),
           Align(
@@ -547,6 +569,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
               onThemeChanged: _setTheme,
               advanced: advanced,
               onAdvancedChanged: _setAdvancedFeatures,
+              automaticUpdates: services.automaticUpdateCheck.available
+                  ? services.automaticUpdateCheck.automatic
+                  : null,
+              onAutomaticUpdatesChanged: _setAutomaticUpdates,
             ),
           ),
         ],
@@ -606,6 +632,8 @@ class _ToolsMenu extends StatelessWidget {
     required this.onThemeChanged,
     required this.advanced,
     required this.onAdvancedChanged,
+    required this.automaticUpdates,
+    required this.onAutomaticUpdatesChanged,
   });
 
   /// Each entry's label and action; a null action disables it.
@@ -618,6 +646,11 @@ class _ToolsMenu extends StatelessWidget {
   /// Whether Advanced features is ticked (#430).
   final bool advanced;
   final ValueChanged<bool> onAdvancedChanged;
+
+  /// Whether Check for updates automatically is ticked (#776); null on a
+  /// build that does not check, which hides it.
+  final bool? automaticUpdates;
+  final ValueChanged<bool> onAutomaticUpdatesChanged;
 
   /// The theme choices, in menu order (#466).
   static const _themeChoices = [
@@ -648,6 +681,13 @@ class _ToolsMenu extends StatelessWidget {
           ],
           child: const Text('Theme'),
         ),
+        if (automaticUpdates case final on?)
+          CheckboxMenuButton(
+            key: const Key('automatic-updates'),
+            value: on,
+            onChanged: (on) => onAutomaticUpdatesChanged(on ?? false),
+            child: const Text('Check for updates automatically'),
+          ),
         CheckboxMenuButton(
           key: const Key('advanced-features'),
           value: advanced,
