@@ -142,8 +142,10 @@ merge adds them after the device's own latest, which stays whole. A snapshot wit
 
 A restore rebuilds the snapshot it keeps from the latest down, then writes it whole, since it is
 now the latest; changes that name a snapshot that is not the next one stop the restore before it
-changes anything. Undo reads just the latest two. An export, and so a safety copy, rebuilds each
-snapshot it carries whole, so the portable bundle is unchanged. Removing a place from history
+changes anything. Undo reads just the latest two. An export or a backup rebuilds each snapshot it
+carries whole, so other devices' older apps still read it. A safety copy keeps them as changes,
+in bundle format 11 (#757): on the 40-turn long fixture campaign its file is about 200 KB
+instead of 910 KB. Removing a place from history
 (#351) takes it out of each snapshot's `state` and of the rows its `changes` put back.
 
 Migrating from v9 rewrites each campaign's snapshots this way, one at a time from the latest, and
