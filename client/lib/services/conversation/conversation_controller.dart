@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../engine/engine.dart' show gameMasterContinueDirection;
 import '../ids.dart';
 import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
@@ -69,6 +70,10 @@ class ConversationController extends ChangeNotifier {
   String? _errorMessage;
   String? _lastInput;
   String? _turnId;
+
+  /// Whether the campaign is a game master story (#782): the player directs
+  /// it, and an empty direction continues the story.
+  bool gameMaster = false;
 
   /// How many turns the campaign had when its history last loaded; null
   /// until it has loaded, and when only the cached history could be shown.
@@ -170,7 +175,11 @@ class ConversationController extends ChangeNotifier {
   /// turn completes. Null for the opening and when no turn is playing.
   String? get playingAction {
     final action = _lastInput;
-    if (action == null || action.isEmpty || _turnId == null || !busy) {
+    if (action == null ||
+        action.isEmpty ||
+        (gameMaster && action == gameMasterContinueDirection) ||
+        _turnId == null ||
+        !busy) {
       return null;
     }
     // While loading the history only the end of a streamed turn shows it,
@@ -363,8 +372,12 @@ class ConversationController extends ChangeNotifier {
   /// Sends [input] as a new turn. Returns whether the turn started; the page
   /// clears its input field when it did.
   bool send(String input) {
-    final action = input.trim();
-    if (action.isEmpty || !canSend) return false;
+    final typed = input.trim();
+    if ((typed.isEmpty && !gameMaster) || !canSend) return false;
+    // A game master who sends nothing continues the story (#782): the turn
+    // is the continue direction, which the engine stores and the page does
+    // not show.
+    final action = typed.isEmpty ? gameMasterContinueDirection : typed;
     _turnId = _newTurnId();
     _lastInput = action;
     unawaited(_play(action));
@@ -454,7 +467,10 @@ class ConversationController extends ChangeNotifier {
   Future<bool> regenerate() async {
     final action = await undo();
     if (action == null || _disposed) return false;
-    return action.isEmpty ? startOpening() : send(action);
+    if (action.isEmpty) return startOpening();
+    // A continued turn is continued again (#782).
+    return send(
+        gameMaster && action == gameMasterContinueDirection ? '' : action);
   }
 
   /// Closes the running turn's model request, if any (#526).
@@ -609,6 +625,7 @@ class ConversationController extends ChangeNotifier {
     if (_disposed || _turnId != turnId || busy) return null;
     final dropped = await _reload(dropPending: true);
     if (!dropped || action == null || action.isEmpty) return null;
+    if (gameMaster && action == gameMasterContinueDirection) return null;
     return action;
   }
 

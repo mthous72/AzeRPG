@@ -20,6 +20,7 @@ import '../ids.dart';
 import '../json_coerce.dart';
 import '../campaign_prompt_settings.dart' show CampaignPromptSettings;
 import '../local_database.dart';
+import '../settings/director_mode_store.dart';
 import '../places/card_places_copier.dart';
 import '../settings/default_prompt_settings_store.dart';
 import 'campaign_cards.dart' show campaignCardCopy, characterCopiesKey;
@@ -205,22 +206,29 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     String storyTone = '',
     String worldRules = '',
     Map<String, Map<String, dynamic>> characterCopies = const {},
-  }) =>
-      _create(
-        title: title,
-        premise: premise,
-        userCharacterId: null,
-        storyKind: StoryKind.gameMaster,
-        primaryNpcId: primaryNpcId,
-        additionalNpcIds: additionalNpcIds,
-        playStyle: PlayStyle.narrative,
-        contentLimits: contentLimits,
-        openingGreeting: openingGreeting,
-        houseRules: houseRules,
-        storyTone: storyTone,
-        worldRules: worldRules,
-        characterCopies: characterCopies,
-      );
+  }) async {
+    final summary = await _create(
+      title: title,
+      premise: premise,
+      userCharacterId: null,
+      storyKind: StoryKind.gameMaster,
+      primaryNpcId: primaryNpcId,
+      additionalNpcIds: additionalNpcIds,
+      playStyle: PlayStyle.narrative,
+      contentLimits: contentLimits,
+      openingGreeting: openingGreeting,
+      houseRules: houseRules,
+      storyTone: storyTone,
+      worldRules: worldRules,
+      characterCopies: characterCopies,
+    );
+    // The game master sees the hidden layer by default (#782), as in
+    // Director mode (#244); they can turn it off.
+    if (_database case final database?) {
+      await DirectorModeStore(database).set(summary.id, on: true);
+    }
+    return summary;
+  }
 
   Future<CampaignSummary> _create({
     required String title,

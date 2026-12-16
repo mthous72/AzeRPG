@@ -2,10 +2,10 @@
 /// outside the app.
 library;
 
-import '../../engine/engine.dart' show PlayStyle;
+import '../../engine/engine.dart' show PlayStyle, gameMasterContinueDirection;
 import '../campaigns/campaign_cards.dart';
 import '../conversation/roleplay_markup.dart';
-import '../engine_campaign.dart' show campaignPlayStyle;
+import '../engine_campaign.dart' show campaignPlayStyle, isGameMasterStory;
 import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../local_repositories.dart';
@@ -48,7 +48,11 @@ class StoryExporter {
     return (
       title: title,
       markdown: storyMarkdown(
-          title: title, player: player, exported: _clock(), turns: turns),
+          title: title,
+          player: player,
+          exported: _clock(),
+          turns: turns,
+          gameMaster: isGameMasterStory(campaign)),
     );
   }
 }
@@ -69,6 +73,7 @@ String storyMarkdown({
   required String player,
   required DateTime exported,
   required List<TurnRecord> turns,
+  bool gameMaster = false,
 }) {
   final local = exported.toLocal();
   final name = player.isEmpty ? 'Player' : player;
@@ -80,7 +85,12 @@ String storyMarkdown({
       // (#745); asterisk text is already Markdown italics.
       if (withoutDirectives(turn.playerInput).trim() case final action
           when action.isNotEmpty)
-        '**$name:** $action',
+        // A game master story has no player: its directions are notes, and
+        // an empty turn has none (#782).
+        if (!gameMaster)
+          '**$name:** $action'
+        else if (action != gameMasterContinueDirection)
+          '*Direction: $action*',
       for (final check in turn.checks) '*$check*',
       if (turn.narration.trim() case final narration when narration.isNotEmpty)
         narration,

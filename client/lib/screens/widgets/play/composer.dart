@@ -20,7 +20,8 @@ class Composer extends StatelessWidget {
       required this.onSend,
       required this.textPercent,
       this.maxInputHeight = double.infinity,
-      this.textSizeButton});
+      this.textSizeButton,
+      this.gameMaster = false});
 
   final TextEditingController input;
   final bool enabled;
@@ -28,6 +29,10 @@ class Composer extends StatelessWidget {
   final int textPercent;
   final double maxInputHeight;
   final Widget? textSizeButton;
+
+  /// A game master story (#782): the field takes a direction, or nothing,
+  /// and the button is Continue, enabled with the field empty.
+  final bool gameMaster;
 
   /// Enter and numpad Enter send; Shift+Enter falls through, so the
   /// platform adds a new line (#534). Enter on blank text, or while the
@@ -44,7 +49,9 @@ class Composer extends StatelessWidget {
         input.value.composing.isValid) {
       return KeyEventResult.ignored;
     }
-    if (event is KeyDownEvent && enabled && input.text.trim().isNotEmpty) {
+    if (event is KeyDownEvent &&
+        enabled &&
+        (gameMaster || input.text.trim().isNotEmpty)) {
       onSend();
     }
     return KeyEventResult.handled;
@@ -52,8 +59,11 @@ class Composer extends StatelessWidget {
 
   /// The ink line under the field: faint at rest, the primary colour while
   /// writing.
-  static InputDecoration _line(ColorScheme colors) => InputDecoration(
-        hintText: 'Describe an action or dialogue',
+  static InputDecoration _line(ColorScheme colors, {bool gameMaster = false}) =>
+      InputDecoration(
+        hintText: gameMaster
+            ? 'Direct the story, or leave empty to continue'
+            : 'Describe an action or dialogue',
         hintMaxLines: 1,
         filled: false,
         border: UnderlineInputBorder(
@@ -93,15 +103,23 @@ class Composer extends StatelessWidget {
                       keyboardType: TextInputType.multiline,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => onSend(),
-                      decoration: _line(Theme.of(context).colorScheme)),
+                      decoration: _line(Theme.of(context).colorScheme,
+                          gameMaster: gameMaster)),
                 ),
               ),
             )),
             const SizedBox(width: 8),
-            IconButton.filled(
-                onPressed: enabled ? onSend : null,
-                tooltip: 'Send',
-                // A quill: the action is written into the story.
-                icon: const Icon(Icons.history_edu)),
+            if (gameMaster)
+              FilledButton.icon(
+                  key: const Key('continue-story'),
+                  onPressed: enabled ? onSend : null,
+                  icon: const Icon(Icons.history_edu),
+                  label: const Text('Continue'))
+            else
+              IconButton.filled(
+                  onPressed: enabled ? onSend : null,
+                  tooltip: 'Send',
+                  // A quill: the action is written into the story.
+                  icon: const Icon(Icons.history_edu)),
           ])));
 }
