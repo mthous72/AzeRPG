@@ -13,6 +13,7 @@ import 'widgets/confirm_dialog.dart';
 import 'widgets/favorite_star.dart';
 import 'widgets/messages.dart';
 import 'widgets/save_file.dart';
+import 'widgets/selection_mode.dart';
 
 /// The characters saved on this device (#561): search them, delete one no
 /// campaign uses, and export one as a JSON or PNG card.
@@ -35,6 +36,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   final _search = TextEditingController();
   List<LibraryCharacter>? _characters;
   String? _error;
+  final _selection = SelectionController();
 
   /// Shows only the starred characters (#787).
   bool _favoritesOnly = false;
@@ -49,6 +51,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   @override
   void dispose() {
     _search.dispose();
+    _selection.dispose();
     super.dispose();
   }
 
@@ -81,6 +84,42 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     if (!delete || !mounted) return;
     try {
       await widget.library.delete(character.id);
+    } on CharacterInUse catch (error) {
+      if (mounted) context.showMessage(error.message);
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(describeFailure('Could not delete', error));
+      }
+    }
+    if (mounted) await _load();
+  }
+
+  /// Deletes the selected characters after one confirmation (#786). All of
+  /// them go, or none.
+  Future<void> _deleteSelected() async {
+    final chosen = [
+      for (final character in _characters ?? const <LibraryCharacter>[])
+        if (_selection.isSelected(character.id)) character,
+    ];
+    if (chosen.isEmpty) return;
+    final delete = await confirm(
+      context,
+      title: deleteSelectionTitle(chosen.length, 'character'),
+      message: '${namesSummary([for (final c in chosen) c.name])}. This '
+          'removes ${chosen.length == 1 ? 'it' : 'them'} from this device. '
+          'A full backup made earlier still has '
+          '${chosen.length == 1 ? 'it' : 'them'}.',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Keep',
+      confirmKey: const Key('selection-confirm'),
+    );
+    if (!delete || !mounted) return;
+    try {
+      await widget.library.deleteAll([for (final c in chosen) c.id]);
+      _selection.exit();
+      if (mounted) {
+        context.showMessage('${countOf(chosen.length, 'character')} deleted.');
+      }
     } on CharacterInUse catch (error) {
       if (mounted) context.showMessage(error.message);
     } catch (error) {
@@ -125,9 +164,13 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   @override
   Widget build(BuildContext context) {
     final favorites = widget.library.favorites;
-    return ListenableBuilder(
-        listenable: Listenable.merge([if (favorites != null) favorites]),
-        builder: (context, _) => _page(context, favorites));
+    return SelectionScope(
+      controller: _selection,
+      child: ListenableBuilder(
+          listenable:
+              Listenable.merge([_selection, if (favorites != null) favorites]),
+          builder: (context, _) => _page(context, favorites)),
+    );
   }
 
   Widget _page(BuildContext context, FavoriteCharactersStore? favorites) {
@@ -145,7 +188,25 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
           ];
     return OpenBook.pages(
       title: 'Characters',
+      footer: _selection.active
+          ? SelectionBar(
+              controller: _selection,
+              noun: 'character',
+              selectable: [
+                for (final character
+                    in _characters ?? const <LibraryCharacter>[])
+                  if (!character.inUse) character.id,
+              ],
+              onDelete: _deleteSelected,
+            )
+          : null,
       actions: [
+        if (!_selection.active && (_characters?.isNotEmpty ?? false))
+          TextButton.icon(
+              key: const Key('library-select'),
+              onPressed: _selection.enter,
+              icon: const Icon(Icons.checklist),
+              label: const Text('Select')),
         IconButton(
             onPressed: _load,
             tooltip: 'Reload characters',
@@ -207,9 +268,27 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       _roleLabel(character),
       if (description.isNotEmpty) description.split('\n').first,
     ].join(' · ');
-    return ListTile(
+    final selecting = _selection.active;
+    final tile = ListTile(
       key: Key('library-${character.id}'),
       contentPadding: EdgeInsets.zero,
+      // A character a campaign uses cannot be selected: the reason is in its
+      // subtitle and the checkbox is disabled (#786).
+      leading: selecting
+          ? Checkbox(
+              key: Key('library-select-${character.id}'),
+              semanticLabel: character.inUse
+                  ? '${character.name}, ${characterInUseMessage(character.usedBy)}'
+                  : 'Select ${character.name}',
+              value: _selection.isSelected(character.id),
+              onChanged: character.inUse
+                  ? null
+                  : (_) => _selection.toggle(character.id),
+            )
+          : null,
+      onTap: selecting && !character.inUse
+          ? () => _selection.toggle(character.id)
+          : null,
       title: Text(character.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,37 +299,47 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                 key: Key('library-in-use-${character.id}')),
         ],
       ),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (widget.library.favorites case final favorites?)
-          FavoriteStar(
-              favorites: favorites,
-              characterId: character.id,
-              name: character.name),
-        PopupMenuButton<_ExportFormat>(
-          key: Key('library-export-${character.id}'),
-          tooltip: 'Export ${character.name}',
-          icon: const Icon(Icons.file_download_outlined),
-          onSelected: (format) => _export(character, format),
-          itemBuilder: (context) => [
-            PopupMenuItem(
-                key: Key('library-export-json-${character.id}'),
-                value: _ExportFormat.json,
-                child: const Text('Export as JSON')),
-            PopupMenuItem(
-                key: Key('library-export-png-${character.id}'),
-                value: _ExportFormat.png,
-                child: const Text('Export as PNG card')),
-          ],
-        ),
-        IconButton(
-          key: Key('library-delete-${character.id}'),
-          tooltip: character.inUse
-              ? characterInUseMessage(character.usedBy)
-              : 'Delete ${character.name}',
-          icon: const Icon(Icons.delete_outline),
-          onPressed: character.inUse ? null : () => _delete(character),
-        ),
-      ]),
+      trailing: selecting
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.library.favorites case final favorites?)
+                FavoriteStar(
+                    favorites: favorites,
+                    characterId: character.id,
+                    name: character.name),
+              PopupMenuButton<_ExportFormat>(
+                key: Key('library-export-${character.id}'),
+                tooltip: 'Export ${character.name}',
+                icon: const Icon(Icons.file_download_outlined),
+                onSelected: (format) => _export(character, format),
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                      key: Key('library-export-json-${character.id}'),
+                      value: _ExportFormat.json,
+                      child: const Text('Export as JSON')),
+                  PopupMenuItem(
+                      key: Key('library-export-png-${character.id}'),
+                      value: _ExportFormat.png,
+                      child: const Text('Export as PNG card')),
+                ],
+              ),
+              IconButton(
+                key: Key('library-delete-${character.id}'),
+                tooltip: character.inUse
+                    ? characterInUseMessage(character.usedBy)
+                    : 'Delete ${character.name}',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: character.inUse ? null : () => _delete(character),
+              ),
+            ]),
+    );
+    if (selecting || character.inUse) return tile;
+    // A long press (touch) or a right click (desktop) starts selecting.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: () => _selection.enter(character.id),
+      onSecondaryTap: () => _selection.enter(character.id),
+      child: tile,
     );
   }
 }

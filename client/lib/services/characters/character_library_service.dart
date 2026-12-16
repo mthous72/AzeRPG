@@ -86,6 +86,26 @@ class CharacterLibraryService {
     await favorites?.remove(id);
   }
 
+  /// Deletes the characters [ids] in one transaction (#786): all of them,
+  /// or none. The use is checked again here, so a character that a campaign
+  /// came to use since the list was shown refuses the whole delete with a
+  /// [CharacterInUse] naming every campaign involved. Missing rows are not
+  /// an error.
+  Future<void> deleteAll(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    if (wanted.isEmpty) return;
+    final used = await _usedBy();
+    final titles = {
+      for (final id in wanted) ...?used[id],
+    }.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    if (titles.isNotEmpty) throw CharacterInUse(titles);
+    await _database.applyChanges(LocalChanges(deletedRows: [
+      for (final id in wanted) (table: 'characters', id: id),
+    ]));
+    await favorites?.removeAll(wanted);
+  }
+
   /// Campaign titles by the ID of each character they reference as the
   /// player, the primary NPC or another NPC.
   Future<Map<String, Set<String>>> _usedBy() async {
