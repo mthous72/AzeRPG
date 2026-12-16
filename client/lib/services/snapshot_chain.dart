@@ -252,6 +252,20 @@ List<Map<String, dynamic>> compactedSnapshots(
   ];
 }
 
+/// One campaign's [snapshots], in the order given, each with its whole
+/// state ([wholeSnapshot]): a bundle's, as it is read (#757). Throws a
+/// [SnapshotChainException] when a state cannot be rebuilt.
+List<Map<String, dynamic>> wholeSnapshots(
+    List<Map<String, dynamic>> snapshots) {
+  final newestFirst = [...snapshots]..sort((a, b) => compareSnapshots(b, a));
+  final states = snapshotStatesNewestFirst(newestFirst);
+  final whole = Map<Map<String, dynamic>, Map<String, dynamic>>.identity();
+  for (final (index, snapshot) in newestFirst.indexed) {
+    whole[snapshot] = wholeSnapshot(snapshot, states[index]);
+  }
+  return [for (final snapshot in snapshots) whole[snapshot]!];
+}
+
 /// The snapshot at [sequence] with its whole state ([wholeSnapshot]), given
 /// one campaign's snapshots from [sequence] on (in any order), or null when
 /// none is at [sequence]. With two at [sequence], the later in chain order.

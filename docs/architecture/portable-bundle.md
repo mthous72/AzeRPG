@@ -152,8 +152,10 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format, currently 10 for a full backup and 9 for a campaign export
-(#560). A file from a newer version is refused with a request to update the app. An older version is brought up to date before it is checked, with one
+`format_version` is the bundle format: the oldest that holds what the file has. A file whose
+snapshots keep only their changes is 11 (#757); otherwise a full backup is 10 and a campaign
+export 9 (#560). Only safety copies are written as 11: an export or a backup may go to another
+device, whose app may be older, so its snapshots stay whole. A file from a newer version is refused with a request to update the app. An older version is brought up to date before it is checked, with one
 step in `CampaignBundle.upgrade` for each format change.
 
 | Version | Change |
@@ -168,6 +170,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 8 | Adds `lore` to world fact rows copied from a lorebook entry: `source`, `entry`, `keys`, `character_id` (#474). |
 | 9 | Adds each campaign's own copies of its characters, `character_copies` on the campaign row (#515). |
 | 10 | The full backup (#560): `backup`, the library `characters`, and in `settings` the default models, `theme_mode` and `story_text_size`. Only a backup is written as 10. |
+| 11 | Snapshots as changes (#757): all but each campaign's latest snapshot may keep `changes` and `changes_from` instead of `state`, as the device keeps them (see [Snapshots as changes](data-model.md#snapshots-as-changes)). Only safety copies are written as 11, with every snapshot when they fit; nothing is upgraded for older versions, whose snapshots are whole. |
 
 A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
 places copied from them into a campaign travel in its `engine_state.locations`, so no format
@@ -278,7 +281,11 @@ An import runs in three steps. Nothing is written until the last one.
      journal entries only of turns the campaign has;
    - in each snapshot, a `state` checked with the same reader as the engine state (#556): every
      row belongs to the campaign and is readable. A snapshot with no `state`, from before
-     database schema v4, holds none.
+     database schema v4, holds none. A snapshot with `changes` (format 11, #757) has a string
+     `changes_from` and no `state`; each state is first rebuilt from the latest down, and a
+     chain whose changes name a snapshot that is not the next one, or have no whole state above
+     them, is refused. Once checked, the file's snapshots are read whole, so an import, a merge
+     and bringing back a safety copy treat them as before.
 
    A file with any problem is refused, and the first problems are named.
 2. **Plan.** Each campaign is compared with this device. A campaign already here needs a choice:
