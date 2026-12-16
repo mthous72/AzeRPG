@@ -1,4 +1,6 @@
 import '../../engine/engine.dart';
+import '../engine_campaign.dart'
+    show campaignEngineRules, campaignWithEngineRules;
 import '../engine_state_store.dart';
 import '../local_database.dart';
 import 'place_editor.dart' show PlaceEditException;
@@ -43,6 +45,27 @@ class SuggestedPlaces {
         for (final place in await _pending(campaignId))
           if (place.suggestion == LocationSuggestion.skipped) place,
       ];
+
+  /// What [campaignId]'s turns do with a new place: a [NewPlaces] word
+  /// (#806). A campaign that stored nothing adds places automatically.
+  Future<String> newPlaces(String campaignId) async =>
+      campaignEngineRules(await _database.get('campaigns', campaignId))
+          .newPlaces;
+
+  /// Sets what [campaignId]'s turns do with a new place, from the next
+  /// turn. The campaign's other engine rules stay as they are.
+  Future<void> setNewPlaces(String campaignId, String value) async {
+    final campaign = await _database.get('campaigns', campaignId);
+    if (campaign == null) {
+      throw const PlaceEditException(
+        'This campaign is not on this device.',
+        code: PlaceEditException.campaignNotFound,
+      );
+    }
+    final rules = campaignEngineRules(campaign).copyWith(newPlaces: value);
+    await _database.put(
+        'campaigns', campaignId, campaignWithEngineRules(campaign, rules));
+  }
 
   /// The places the latest turn suggested that are still undecided, in the
   /// order it found them, each with the suggested places adding it brings

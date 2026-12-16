@@ -4,21 +4,33 @@ import 'package:material_ui/material_ui.dart';
 /// (#424). The label is the icon's tooltip and the item's text, so it
 /// reads the same either way.
 class PlayAction {
-  const PlayAction(this.label, this.icon, this.onPressed, {this.key});
+  const PlayAction(this.label, this.icon, this.onPressed,
+      {this.key, this.waiting = 0});
 
   final String label;
   final IconData icon;
   final VoidCallback? onPressed;
   final Key? key;
 
+  /// How many things wait for the player here, such as suggested places
+  /// (#806); a count is shown on the icon and in the label while above 0.
+  final int waiting;
+
+  String get _label => waiting > 0 ? '$label ($waiting waiting)' : label;
+
   Widget asIcon() => IconButton(
-      key: key, onPressed: onPressed, tooltip: label, icon: Icon(icon));
+      key: key,
+      onPressed: onPressed,
+      tooltip: _label,
+      icon: waiting > 0
+          ? Badge(label: Text('$waiting'), child: Icon(icon))
+          : Icon(icon));
 
   Widget asMenuItem() => MenuItemButton(
       key: key,
       onPressed: onPressed,
       leadingIcon: Icon(icon),
-      child: Text(label));
+      child: Text(_label));
 }
 
 /// The play actions that do not fit a narrow app bar, behind one "More

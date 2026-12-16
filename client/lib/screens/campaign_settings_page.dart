@@ -12,6 +12,7 @@ import '../services/model_router.dart';
 import '../services/openrouter_model_catalog.dart';
 import '../services/settings/campaign_settings_form.dart';
 import '../services/settings/default_engine_rules_store.dart';
+import '../services/settings/default_new_places_store.dart';
 import '../services/settings/default_house_rules_store.dart';
 import '../services/settings/default_prompt_settings_store.dart';
 import '../theme/open_book.dart';
@@ -22,6 +23,7 @@ import 'widgets/campaign_fill_review.dart';
 import 'widgets/campaign_model_fields.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/engine_rules_editor.dart';
+import 'widgets/new_places_field.dart';
 import 'widgets/fill_cards_dialog.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/messages.dart';
@@ -40,6 +42,7 @@ class CampaignSettingsPage extends StatefulWidget {
     this.defaults,
     this.houseRules,
     this.engineRules,
+    this.newPlaces,
     this.models,
     this.providers,
     this.newSeed = CampaignSettingsRandomizer.newSeed,
@@ -62,6 +65,11 @@ class CampaignSettingsPage extends StatefulWidget {
   /// start with them, and changing them changes no campaign already made.
   /// Null hides the section, as with Advanced features off.
   final DefaultEngineRulesStore? engineRules;
+
+  /// Where the default for **New places** is kept (#806): new campaigns
+  /// start with it, and changing it changes no campaign already made. Null
+  /// hides the setting, as with Advanced features off.
+  final DefaultNewPlacesStore? newPlaces;
 
   /// OpenRouter's model list, for choosing the model from it. Without it,
   /// as in an offline build, the model is typed in.
@@ -93,7 +101,8 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _form = CampaignSettingsForm();
   late bool _loading = widget.defaults != null ||
       widget.houseRules != null ||
-      widget.engineRules != null;
+      widget.engineRules != null ||
+      widget.newPlaces != null;
 
   /// The default house rules (#670), and the text last loaded or saved.
   final _houseRules = TextEditingController();
@@ -102,6 +111,10 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   /// The default engine rules (#683), and the rules last loaded or saved.
   EngineRules _engineRules = EngineRules.standard;
   EngineRules _savedEngineRules = EngineRules.standard;
+
+  /// The default for New places (#806), and the value last loaded or saved.
+  String _newPlaces = DefaultNewPlacesStore.fallback;
+  String _savedNewPlaces = DefaultNewPlacesStore.fallback;
 
   /// The cards last picked for Regenerate from cards; Expand reads them too.
   List<Map<String, dynamic>> _cards = const [];
@@ -122,7 +135,8 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   bool get _isDirty =>
       _form.isDirty ||
       _houseRules.text != _savedHouseRules ||
-      _engineRules != _savedEngineRules;
+      _engineRules != _savedEngineRules ||
+      _newPlaces != _savedNewPlaces;
 
   @override
   void initState() {
@@ -143,6 +157,12 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       if (!mounted) return;
       _engineRules = rules;
       _savedEngineRules = rules;
+    }
+    if (widget.newPlaces case final store?) {
+      final value = await store.load();
+      if (!mounted) return;
+      _newPlaces = value;
+      _savedNewPlaces = value;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -365,6 +385,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       widget.defaults != null ||
       widget.houseRules != null ||
       widget.engineRules != null ||
+      widget.newPlaces != null ||
       widget.onSave != null;
 
   Future<void> _save() async {
@@ -395,6 +416,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       await widget.defaults?.save(settings);
       await widget.houseRules?.save(_houseRules.text);
       await widget.engineRules?.save(_engineRules);
+      await widget.newPlaces?.save(_newPlaces);
     } catch (_) {
       _showMessage('Could not save campaign settings');
       return;
@@ -403,6 +425,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     setState(() {
       _savedHouseRules = _houseRules.text;
       _savedEngineRules = _engineRules;
+      _savedNewPlaces = _newPlaces;
     });
     widget.onSave?.call(settings);
     _showMessage('Campaign settings saved. New campaigns will use them.');
@@ -604,6 +627,13 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
                   onChanged: (rules) => setState(() => _engineRules = rules)),
             ],
           ),
+        if (widget.newPlaces != null) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          NewPlacesField(
+              key: const Key('default-new-places'),
+              value: _newPlaces,
+              onChanged: (value) => setState(() => _newPlaces = value)),
+        ],
         // Separates the prompts from the model when they share one page.
         const SizedBox(height: StorybookSpacing.medium),
       ],
@@ -637,7 +667,10 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           onPressed: () {
             _form.reset();
             _houseRules.clear();
-            setState(() => _engineRules = EngineRules.standard);
+            setState(() {
+              _engineRules = EngineRules.standard;
+              _newPlaces = DefaultNewPlacesStore.fallback;
+            });
           },
           child: const Text('Reset campaign settings'),
         ),

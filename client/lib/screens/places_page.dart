@@ -1,7 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show LocationDiscovery;
+import '../engine/engine.dart' show Location, LocationDiscovery, NewPlaces;
 import '../services/card_import/lorebook_reader.dart';
 import '../services/characters/lorebook_review.dart';
 import '../services/places/lorebook_importer.dart';
@@ -16,6 +16,7 @@ import 'widgets/director_mode.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
+import 'widgets/new_places_field.dart';
 import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
 import 'widgets/places_view_switch.dart';
@@ -33,6 +34,7 @@ class PlacesPage extends StatefulWidget {
       required this.places,
       this.pickFile,
       this.onTravel,
+      this.newPlacesSetting = true,
       super.key});
 
   final String campaignId;
@@ -45,6 +47,11 @@ class PlacesPage extends StatefulWidget {
   /// pass a fake.
   final Future<PlatformFile?> Function()? pickFile;
 
+  /// Whether the **New places** setting and the suggested places are shown:
+  /// only with Advanced features on, since Simple mode adds places by
+  /// itself (#806).
+  final bool newPlacesSetting;
+
   @override
   State<PlacesPage> createState() => _PlacesPageState();
 }
@@ -55,6 +62,9 @@ class _PlacesPageState extends State<PlacesPage> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  List<Location> _suggested = const [];
+  List<Location> _skipped = const [];
+  String _newPlaces = NewPlaces.auto;
   final _selection = SelectionController();
 
   @override
@@ -116,10 +126,25 @@ class _PlacesPageState extends State<PlacesPage> {
       final director = await widget.places.directorMode.isOn(widget.campaignId);
       final view =
           await widget.places.load(widget.campaignId, director: director);
+      var suggested = const <Location>[];
+      var skipped = const <Location>[];
+      var newPlaces = NewPlaces.auto;
+      if (widget.newPlacesSetting) {
+        // Extra to the page: places that cannot be read here give none.
+        try {
+          final service = widget.places.suggestions;
+          suggested = await service.suggested(widget.campaignId);
+          skipped = await service.skipped(widget.campaignId);
+          newPlaces = await service.newPlaces(widget.campaignId);
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _view = view;
         _director = director;
+        _suggested = suggested;
+        _skipped = skipped;
+        _newPlaces = newPlaces;
         _error = null;
       });
     } catch (error) {
@@ -144,6 +169,132 @@ class _PlacesPageState extends State<PlacesPage> {
       return;
     }
     if (mounted) await _load();
+  }
+
+  /// Runs one decision about suggested places, says what it did and
+  /// reloads (#806).
+  Future<void> _decide(Future<Set<String>> Function() decision,
+      String Function(int) done) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final ids = await decision();
+      if (mounted) context.showMessage(done(ids.length));
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(error is PlaceEditException
+            ? error.message
+            : describeFailure('That did not work', error));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (mounted) await _load();
+  }
+
+  Future<void> _setNewPlaces(String value) async {
+    final before = _newPlaces;
+    setState(() => _newPlaces = value);
+    try {
+      await widget.places.suggestions.setNewPlaces(widget.campaignId, value);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _newPlaces = before);
+      context.showMessage(error is PlaceEditException
+          ? error.message
+          : describeFailure('That did not work', error));
+    }
+  }
+
+  String _where(Location place) {
+    final kind = placeKindLabel(place.kind, place.buildingType);
+    final parentId = place.parentId;
+    if (parentId == null) return kind;
+    final parents = [..._suggested, ..._skipped].where((p) => p.id == parentId);
+    return parents.isEmpty ? kind : '$kind\nIn ${parents.first.name}';
+  }
+
+  static String _added(int n) => 'Added ${countOf(n, 'place')} to the map.';
+  static String _skippedMessage(int n) => 'Skipped ${countOf(n, 'place')}.';
+
+  List<Widget> _suggestedSection() {
+    if (_suggested.isEmpty) return const [];
+    final suggestions = widget.places.suggestions;
+    final id = widget.campaignId;
+    return [
+      Text('Suggested places (${_suggested.length})',
+          key: const Key('places-suggested'),
+          style: Theme.of(context).textTheme.titleMedium),
+      const Text('The story found these. Add one to the map, or skip it.'),
+      const SizedBox(height: StorybookSpacing.small),
+      Wrap(spacing: StorybookSpacing.small, children: [
+        FilledButton(
+            key: const Key('places-add-all'),
+            onPressed: _saving
+                ? null
+                : () =>
+                    _decide(() => suggestions.addEverySuggested(id), _added),
+            child: const Text('Add all')),
+        OutlinedButton(
+            key: const Key('places-skip-all'),
+            onPressed: _saving
+                ? null
+                : () => _decide(
+                    () => suggestions.skipEverySuggested(id), _skippedMessage),
+            child: const Text('Skip all')),
+      ]),
+      for (final place in _suggested)
+        ListTile(
+          key: Key('suggested-${place.id}'),
+          leading: ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
+          title: Text(place.name),
+          subtitle: Text(_where(place)),
+          trailing: Wrap(children: [
+            TextButton(
+                key: Key('suggested-add-${place.id}'),
+                onPressed: _saving
+                    ? null
+                    : () =>
+                        _decide(() => suggestions.add(id, place.id), _added),
+                child: const Text('Add')),
+            TextButton(
+                key: Key('suggested-skip-${place.id}'),
+                onPressed: _saving
+                    ? null
+                    : () => _decide(
+                        () => suggestions.skip(id, place.id), _skippedMessage),
+                child: const Text('Skip')),
+          ]),
+        ),
+      const SizedBox(height: StorybookSpacing.medium),
+    ];
+  }
+
+  List<Widget> _skippedSection() {
+    if (_skipped.isEmpty) return const [];
+    final suggestions = widget.places.suggestions;
+    return [
+      const SizedBox(height: StorybookSpacing.medium),
+      Text('Skipped places (${_skipped.length})',
+          key: const Key('places-skipped'),
+          style: Theme.of(context).textTheme.titleMedium),
+      const Text('You skipped these. Add one if you change your mind.'),
+      for (final place in _skipped)
+        ListTile(
+          key: Key('skipped-${place.id}'),
+          leading: ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
+          title: Text(place.name),
+          subtitle: Text(_where(place)),
+          trailing: TextButton(
+              key: Key('skipped-add-${place.id}'),
+              onPressed: _saving
+                  ? null
+                  : () => _decide(
+                      () => suggestions.addSkipped(widget.campaignId, place.id),
+                      _added),
+              child: const Text('Add')),
+        ),
+    ];
   }
 
   Future<void> _open(String placeId) async {
@@ -443,6 +594,14 @@ class _PlacesPageState extends State<PlacesPage> {
           onChanged: _setDirector,
           reveals: 'places hidden from the player and their director notes',
         ),
+        if (widget.newPlacesSetting) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          NewPlacesField(
+              key: const Key('places-new-places'),
+              value: _newPlaces,
+              enabled: !_loading && !_saving,
+              onChanged: _setNewPlaces),
+        ],
         if (view != null && !view.grouped) ...[
           const SizedBox(height: StorybookSpacing.medium),
           const Text(
@@ -467,6 +626,7 @@ class _PlacesPageState extends State<PlacesPage> {
                   ),
                 ]
               : [
+                  ..._suggestedSection(),
                   if (view.places.isEmpty)
                     Text(
                         storyMap == null
@@ -477,6 +637,7 @@ class _PlacesPageState extends State<PlacesPage> {
                                 'the story so far.',
                         key: const Key('places-empty')),
                   for (final item in view.places) _tile(item),
+                  ..._skippedSection(),
                 ],
     );
   }

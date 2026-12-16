@@ -311,7 +311,7 @@ void main() {
           ?.findAncestorWidgetOfExactType<ListTile>()
           ?.key;
       final visited = <Key>[];
-      for (var step = 0; step < 10; step++) {
+      for (var step = 0; step < 14; step++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
         if (focused() case final key? when !visited.contains(key)) {

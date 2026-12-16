@@ -691,7 +691,8 @@ void main() {
       await tester.tap(find.text('Create and play'));
       await tester.pumpAndSettle();
 
-      expect(store.engineRules, noArmor.toJson());
+      // New campaigns also ask about new places (#806).
+      expect(store.engineRules, {...noArmor.toJson(), 'new_places': 'ask'});
     });
 
     testWidgets('simple mode does not show them', (tester) async {

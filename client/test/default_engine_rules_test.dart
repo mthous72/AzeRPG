@@ -138,7 +138,9 @@ void main() {
               onCreated: (_) {},
               playStyles: true,
               advancedFeatures: advancedFeatures,
-              defaultEngineRules: defaults));
+              defaultEngineRules: defaults,
+              // These tests are about the 5e rules, not New places.
+              defaultNewPlaces: () async => NewPlaces.auto));
       return store;
     }
 

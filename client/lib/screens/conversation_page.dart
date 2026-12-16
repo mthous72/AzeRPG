@@ -296,6 +296,10 @@ class _ConversationPageState extends State<ConversationPage> {
   /// The places the latest turn suggested that are still undecided (#805).
   List<PlaceSuggestion> _suggestions = const [];
 
+  /// How many places are suggested and undecided, for the Places action
+  /// (#806).
+  int _suggestedCount = 0;
+
   /// The story text size, in percent of the system size (#418).
   int _textPercent = StoryTextSize.standard;
 
@@ -478,7 +482,17 @@ class _ConversationPageState extends State<ConversationPage> {
     final same = found.length == _suggestions.length &&
         [for (final s in found) s.place.id].join() ==
             [for (final s in _suggestions) s.place.id].join();
-    if (!same) setState(() => _suggestions = found);
+    var count = 0;
+    try {
+      count = (await places.suggestions.suggested(widget.campaignId)).length;
+    } catch (_) {}
+    if (!mounted) return;
+    if (!same || count != _suggestedCount) {
+      setState(() {
+        _suggestions = found;
+        _suggestedCount = count;
+      });
+    }
   }
 
   /// Puts a suggested place on the map, or skips it, and says so (#805).
@@ -808,6 +822,7 @@ class _ConversationPageState extends State<ConversationPage> {
         builder: (_) => PlacesPage(
             campaignId: widget.campaignId,
             places: places,
+            newPlacesSetting: widget.advancedFeatures,
             onTravel: _travelTo)));
     // A place may have been decided there (#805).
     if (mounted) await _checkSuggestions();
@@ -1028,7 +1043,8 @@ class _ConversationPageState extends State<ConversationPage> {
     final placesAction = places == null
         ? null
         : PlayAction('Places', Icons.place_outlined,
-            unlessBusy(() => _openPlaces(places)));
+            unlessBusy(() => _openPlaces(places)),
+            waiting: widget.advancedFeatures ? _suggestedCount : 0);
     final map = places == null
         ? null
         : PlayAction(
