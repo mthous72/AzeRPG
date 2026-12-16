@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import 'campaign_prompt_settings.dart';
+import 'updates/automatic_update_check.dart';
 import 'updates/update_checker.dart';
 import 'campaigns/campaign_cast_service.dart';
 import 'campaigns/campaign_characters_service.dart';
@@ -115,6 +116,10 @@ class AppServices {
   /// build and in a build with no update channel.
   late final UpdateChecker updateChecker =
       _updateChecker ?? UpdateChecker(client: httpClient);
+
+  /// The daily update check and the update the home banner offers (#776).
+  late final AutomaticUpdateCheck automaticUpdateCheck =
+      AutomaticUpdateCheck(database, updateChecker);
 
   /// The app's settings, such as the default campaign settings.
   late final SettingsRepository settingsRepository =
@@ -463,5 +468,6 @@ class AppServices {
     _speech?.dispose();
     advancedFeatures.dispose();
     themeChoice.dispose();
+    automaticUpdateCheck.dispose();
   }
 }
