@@ -827,6 +827,12 @@ import your cards and play. On, it is the full app.
   (`client/lib/services/settings/advanced_features_store.dart`). It is not part of any
   campaign: an exported bundle does not carry it, and deleting a campaign keeps it.
 - If it cannot be saved, the change still applies until the app closes, and the home says so.
+- **Start-up (#789).** The first screen asks **Simple** or **Advanced**, before the home and
+  before Connect a provider, with the last mode used selected and **Use this mode by default**
+  (off). A chosen default skips the screen on later launches. **Tools › Start-up mode** (**Ask each
+  time**, **Always Simple**, **Always Advanced**) changes it; the setting is `startup_mode` in the
+  same settings, with the same rules (`client/lib/services/settings/startup_mode_store.dart`).
+  Unreadable, it asks.
 - It changes only what the screens show. Every turn saves the same memory either way, and
   turning it on shows everything saved while it was off. The play screen (#431), creation
   (#432, #433), the key step (#434), the home and the campaign list (#435) and the Campaign NPCs

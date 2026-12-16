@@ -125,6 +125,26 @@ on.
   state and leaves the campaign's NPC list as it is, so it neither brings the NPC back nor
   removes one added since.
 
+## Amendment: the mode is chosen at start-up (#789)
+
+Nothing asked at start-up, so a new player might never learn that Advanced exists, and a player
+who always uses Advanced had no obvious path. The mode is now chosen when the app opens:
+
+- A screen before the home, and before Connect a provider (#434), offers **Simple** and
+  **Advanced**, each with a one-line description, and **Use this mode by default** (off).
+  Picking a mode sets **Advanced features** to match.
+- With a default chosen, later launches skip the screen and open in that mode. Without one, the
+  screen shows at every launch, the last mode used selected, so one tap on Continue goes on. An
+  existing install therefore sees it once, with its current mode selected.
+- **Tools › Start-up mode** (**Ask each time**, **Always Simple**, **Always Advanced**) changes the
+  default. **Tools › Advanced features** still switches mode for the session.
+- It is a second global setting, `startup_mode` (`ask`, `simple` or `advanced`), beside
+  `advanced_features` and with the same rules: one setting of this device, not in a bundle, not
+  changed by a restore. Missing or unreadable, it is `ask`: the screen shows, never a crash.
+
+What Simple and Advanced show is unchanged, and what is off by default is unchanged: the choice
+only moves from a checkbox in Tools to the first screen.
+
 ## Follow-up work
 
 - [#431](https://github.com/mthous72/AzeRPG/issues/431): the play screen in simple mode: the

@@ -10,6 +10,7 @@ import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
+import 'screens/startup_mode_page.dart';
 import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
@@ -24,6 +25,7 @@ import 'services/provider_catalog.dart';
 import 'services/providers_controller.dart';
 import 'services/provider_mode.dart';
 import 'services/secure_key_store.dart';
+import 'services/settings/startup_mode_store.dart';
 import 'theme/book_transitions.dart';
 import 'theme/closed_books.dart';
 import 'theme/open_book.dart';
@@ -55,9 +57,15 @@ Future<void> startApp() async {
   CrashReporter(services.crashReports).install();
   // The first frame already shows the saved Advanced features and theme
   // choices.
-  await Future.wait(
-      [services.advancedFeatures.load(), services.themeChoice.load()]);
-  runApp(AzeRpgApp(services: services));
+  await Future.wait([
+    services.advancedFeatures.load(),
+    services.startupMode.load(),
+    services.themeChoice.load()
+  ]);
+  // A chosen default opens in its mode at once; otherwise the Simple /
+  // Advanced screen comes first (#789).
+  final ask = await services.startupMode.applyTo(services.advancedFeatures);
+  runApp(AzeRpgApp(services: services, showStartupChoice: ask));
 }
 
 /// Shown when local storage cannot be opened at startup.
@@ -123,8 +131,14 @@ class AzeRpgApp extends StatefulWidget {
       this.keyStore,
       this.pickBundle,
       this.saveBundle,
+      this.showStartupChoice = false,
       super.key})
       : assert(services != null || localDatabase != null);
+
+  /// Shows the Simple / Advanced screen before the home (#789). startApp
+  /// sets it when no default mode is chosen; tests that start on the home
+  /// leave it off.
+  final bool showStartupChoice;
 
   final AppServices? services;
   final LocalDatabaseApi? localDatabase;
@@ -154,6 +168,24 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   /// Tells the book transitions which screens open from the menu (#338).
   final _bookRoutes = BookRouteObserver();
 
+  /// Whether the Simple / Advanced screen is still to be answered (#789).
+  late bool _askMode = widget.showStartupChoice;
+
+  /// The player's answer: the mode applies at once, and a default is saved.
+  void _modeChosen({required bool advanced, required bool makeDefault}) {
+    _services.advancedFeatures.set(on: advanced).catchError((Object error) {
+      debugPrint('advanced features setting not saved: $error');
+    });
+    if (makeDefault) {
+      _services.startupMode
+          .set(advanced ? StartupMode.advanced : StartupMode.simple)
+          .catchError((Object error) {
+        debugPrint('start-up mode setting not saved: $error');
+      });
+    }
+    setState(() => _askMode = false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -181,7 +213,11 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
           darkTheme: candlelightTheme(),
           // Follow system, storybook or candlelight, from Tools › Theme (#466).
           themeMode: _services.themeChoice.mode,
-          home: _home(),
+          home: _askMode
+              ? StartupModePage(
+                  advanced: _services.advancedFeatures.isOn,
+                  onChosen: _modeChosen)
+              : _home(),
           navigatorObservers: [_bookRoutes],
           routes: {
             '/campaigns': (_) => _home(),
@@ -240,6 +276,16 @@ class _CampaignsPageState extends State<CampaignsPage> {
       debugPrint('advanced features setting not saved: $error');
       if (mounted) {
         context.showMessage('Advanced features could not be saved. '
+            'The change applies until AzeRPG closes.');
+      }
+    });
+  }
+
+  void _setStartupMode(StartupMode mode) {
+    services.startupMode.set(mode).catchError((Object error) {
+      debugPrint('start-up mode setting not saved: $error');
+      if (mounted) {
+        context.showMessage('The start-up mode could not be saved. '
             'The change applies until AzeRPG closes.');
       }
     });
@@ -485,6 +531,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         // The Tools menu shows the current theme too (#466).
         listenable: Listenable.merge([
           services.advancedFeatures,
+          services.startupMode,
           services.themeChoice,
           services.automaticUpdateCheck
         ]),
@@ -569,6 +616,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
               onThemeChanged: _setTheme,
               advanced: advanced,
               onAdvancedChanged: _setAdvancedFeatures,
+              startupMode: services.startupMode.mode,
+              onStartupModeChanged: _setStartupMode,
               automaticUpdates: services.automaticUpdateCheck.available
                   ? services.automaticUpdateCheck.automatic
                   : null,
@@ -632,6 +681,8 @@ class _ToolsMenu extends StatelessWidget {
     required this.onThemeChanged,
     required this.advanced,
     required this.onAdvancedChanged,
+    required this.startupMode,
+    required this.onStartupModeChanged,
     required this.automaticUpdates,
     required this.onAutomaticUpdatesChanged,
   });
@@ -646,6 +697,17 @@ class _ToolsMenu extends StatelessWidget {
   /// Whether Advanced features is ticked (#430).
   final bool advanced;
   final ValueChanged<bool> onAdvancedChanged;
+
+  /// Which mode the app opens in (#789).
+  final StartupMode startupMode;
+  final ValueChanged<StartupMode> onStartupModeChanged;
+
+  /// The start-up choices, in menu order (#789).
+  static const _startupChoices = [
+    (StartupMode.ask, 'Ask each time'),
+    (StartupMode.simple, 'Always Simple'),
+    (StartupMode.advanced, 'Always Advanced'),
+  ];
 
   /// Whether Check for updates automatically is ticked (#776); null on a
   /// build that does not check, which hides it.
@@ -680,6 +742,22 @@ class _ToolsMenu extends StatelessWidget {
               ),
           ],
           child: const Text('Theme'),
+        ),
+        SubmenuButton(
+          key: const Key('startup-mode-menu'),
+          menuChildren: [
+            for (final (mode, label) in _startupChoices)
+              RadioMenuButton<StartupMode>(
+                key: Key('startup-mode-${mode.name}'),
+                value: mode,
+                groupValue: startupMode,
+                onChanged: (mode) {
+                  if (mode != null) onStartupModeChanged(mode);
+                },
+                child: Text(label),
+              ),
+          ],
+          child: const Text('Start-up mode'),
         ),
         if (automaticUpdates case final on?)
           CheckboxMenuButton(

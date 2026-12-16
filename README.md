@@ -9,7 +9,7 @@ AzeRPG is an independent project. It is not affiliated with, endorsed by, or bas
 ## Why it's easier
 
 - **No server.** Install the app and open it. The whole campaign engine runs on your phone or PC ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)).
-- **Simple mode by default.** The home screen has **New campaign** and **Continue**. Everything else waits behind one switch, **Tools › Advanced features** ([ADR-013](docs/decisions/ADR-013-simple-mode.md)).
+- **Simple mode by default.** The home screen has **New campaign** and **Continue**. Everything else waits behind one switch, **Tools › Advanced features**. When AzeRPG opens it asks **Simple** or **Advanced**; tick **Use this mode by default** to skip the question, and change it later under **Tools › Start-up mode** ([ADR-013](docs/decisions/ADR-013-simple-mode.md)).
 - **Memory without bookkeeping.** The app writes its own story summary, recaps and facts as you play, and puts the relevant ones in each prompt. You don't manage summaries or World Info by hand.
 - **Keys in one place.** **Tools › Providers** lists free and paid providers, links to each one's key page, and tests your key.
 
