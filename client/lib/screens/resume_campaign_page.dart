@@ -21,7 +21,9 @@ import 'snapshot_restore_page.dart';
 import 'widgets/backup_restore.dart' show restoredMessage;
 import 'widgets/messages.dart';
 import 'widgets/play_style_choice.dart' show playStyleLabel;
+import 'widgets/confirm_dialog.dart';
 import 'widgets/save_file.dart';
+import 'widgets/selection_mode.dart';
 
 export 'play_services.dart' show PlayServices;
 export 'widgets/save_file.dart' show SaveBundle, fileNameFor;
@@ -81,6 +83,13 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
   bool _loading = true;
   bool _offline = false;
   bool _working = false;
+  final _selection = SelectionController();
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -303,6 +312,84 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         }
       });
 
+  /// Deletes the selected campaigns after one confirmation (#810): all of
+  /// them with one safety copy, or none.
+  Future<void> _deleteSelected() async {
+    final deleter = widget.deleter;
+    if (deleter == null) return;
+    final chosen = [
+      for (final campaign in _campaigns)
+        if (_selection.isSelected(campaign.id)) campaign,
+    ];
+    if (chosen.isEmpty) return;
+    final keeps = deleter.keepsSafetyCopies;
+    final confirmed = await confirm(
+      context,
+      title: deleteSelectionTitle(chosen.length, 'campaign'),
+      message: [
+        '${namesSummary([for (final c in chosen) c.title])}.',
+        'This deletes ${chosen.length == 1 ? 'it' : 'them'} and the turns, '
+            'snapshots, journal, outline and places from this device.',
+        if (keeps)
+          'A safety copy is kept for 7 days: Safety copies on this page '
+              'brings them back.'
+        else
+          'It cannot be undone.',
+        'Their characters stay on this device.',
+      ].join(' '),
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      confirmKey: const Key('selection-confirm'),
+    );
+    if (!confirmed || !mounted) return;
+    var deleted = await _deleteAllOnce(deleter, chosen);
+    if (deleted case final SafetyCopyException error) {
+      if (!mounted ||
+          !await confirmWithoutSafetyCopy(context,
+              action: 'Delete', reason: error.message) ||
+          !mounted) {
+        return;
+      }
+      deleted = await _deleteAllOnce(deleter, chosen, withoutCopy: true);
+    }
+    if (deleted == true) _selection.exit();
+    if (mounted) await _load();
+  }
+
+  Future<Object> _deleteAllOnce(
+          CampaignDeleter deleter, List<CampaignSummary> campaigns,
+          {bool withoutCopy = false}) =>
+      _whileWorking(() async {
+        try {
+          await deleter.deleteAll([for (final c in campaigns) c.id],
+              withoutCopy: withoutCopy);
+          final safety = widget.safetyCopies;
+          if (mounted) {
+            context.showMessage(
+                [
+                  '${countOf(campaigns.length, 'campaign')} deleted.',
+                  if (deleter.keepsSafetyCopies && !withoutCopy)
+                    'Safety copies were kept for 7 days.',
+                ].join(' '),
+                action:
+                    safety != null && deleter.keepsSafetyCopies && !withoutCopy
+                        ? SnackBarAction(
+                            label: 'Safety copies',
+                            onPressed: () => _openSafetyCopies(safety))
+                        : null);
+          }
+          return true;
+        } on SafetyCopyException catch (error) {
+          return error;
+        } catch (_) {
+          if (mounted) {
+            _show('Could not delete the campaigns. Nothing was changed. '
+                'Try again.');
+          }
+          return false;
+        }
+      });
+
   /// Opens the safety copies (#562); the list is reloaded after, since a
   /// copy may have been brought back.
   Future<void> _openSafetyCopies(SafetyCopies safety) async {
@@ -375,9 +462,26 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     // Simple mode hides export and import (#435).
     final portable = widget.porter != null && advanced;
     final idle = !_loading && !_working;
+    return SelectionScope(
+      controller: _selection,
+      child: ListenableBuilder(
+          listenable: _selection,
+          builder: (context, _) => _page(context, advanced, portable, idle)),
+    );
+  }
+
+  Widget _page(BuildContext context, bool advanced, bool portable, bool idle) {
     return OpenBook.pages(
       title: advanced ? 'Resume campaign' : 'Continue',
       actions: [
+        if (widget.deleter != null &&
+            !_selection.active &&
+            _campaigns.isNotEmpty)
+          TextButton.icon(
+              key: const Key('campaigns-select'),
+              onPressed: idle ? _selection.enter : null,
+              icon: const Icon(Icons.checklist),
+              label: const Text('Select')),
         if (portable) ...[
           IconButton(
               onPressed: idle ? _import : null,
@@ -401,10 +505,22 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
             tooltip: 'Refresh campaigns',
             icon: const Icon(Icons.refresh)),
       ],
-      footer: _working
-          ? const LinearProgressIndicator(
-              semanticsLabel: 'Working on campaigns')
-          : null,
+      footer: _selection.active
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              if (_working)
+                const LinearProgressIndicator(
+                    semanticsLabel: 'Working on campaigns'),
+              SelectionBar(
+                controller: _selection,
+                noun: 'campaign',
+                selectable: [for (final c in _campaigns) c.id],
+                onDelete: idle ? _deleteSelected : () {},
+              ),
+            ])
+          : _working
+              ? const LinearProgressIndicator(
+                  semanticsLabel: 'Working on campaigns')
+              : null,
       left: _loading
           ? const [Center(child: CircularProgressIndicator())]
           : [
@@ -432,6 +548,39 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
   }
 
   Widget _tile(CampaignSummary campaign,
+      {required bool idle, required bool portable}) {
+    if (_selection.active) return _selectTile(campaign, idle: idle);
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      // A long press (touch) or a right click (desktop) starts selecting
+      // (#810).
+      onLongPress:
+          widget.deleter == null ? null : () => _selection.enter(campaign.id),
+      onSecondaryTap:
+          widget.deleter == null ? null : () => _selection.enter(campaign.id),
+      child: _fullTile(campaign, idle: idle, portable: portable),
+    );
+  }
+
+  /// A row while selecting: a checkbox and the details, none of the actions.
+  Widget _selectTile(CampaignSummary campaign, {required bool idle}) {
+    final details = campaignDetails(campaign, DateTime.now(),
+        playStyle: widget.play.advancedFeatures);
+    return ListTile(
+      key: Key('campaign-row-${campaign.id}'),
+      leading: Checkbox(
+        key: Key('campaign-select-${campaign.id}'),
+        semanticLabel: 'Select ${campaign.title}',
+        value: _selection.isSelected(campaign.id),
+        onChanged: idle ? (_) => _selection.toggle(campaign.id) : null,
+      ),
+      title: Text(campaign.title),
+      subtitle: details == null ? null : Text(details),
+      onTap: idle ? () => _selection.toggle(campaign.id) : null,
+    );
+  }
+
+  Widget _fullTile(CampaignSummary campaign,
           {required bool idle, required bool portable}) =>
       ListTile(
           title: Text(campaign.title),
