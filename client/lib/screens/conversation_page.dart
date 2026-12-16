@@ -32,6 +32,7 @@ import '../services/settings/story_text_size_store.dart';
 import '../services/speech/speech_service.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
+import '../theme/storybook_theme.dart';
 import 'campaign_cast_page.dart';
 import 'campaign_character_editing.dart';
 import 'journal_page.dart';
@@ -45,6 +46,7 @@ import 'widgets/characters_view.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/messages.dart';
 import 'widgets/play/composer.dart';
+import 'widgets/play/margin_note.dart';
 import 'widgets/play/message_list.dart';
 import 'widgets/play/play_actions.dart';
 import 'widgets/play/play_banners.dart';
@@ -1032,15 +1034,13 @@ class _ConversationPageState extends State<ConversationPage> {
           ),
         ),
       if (advanced)
+        // Hit points, conditions and how a relationship stands, as notes
+        // in the margin (#750).
         for (final line in controller.characterStatus)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: [
-              const Icon(Icons.favorite_border, size: 16),
-              const SizedBox(width: 6),
-              Expanded(child: Text(line)),
-            ]),
-          ),
+          MarginNote(line,
+              icon: Icons.favorite_border,
+              speaker: 'Status',
+              indent: StorybookSpacing.medium),
       if (controller.pacingPrompt case final prompt?)
         PacingPromptCard(
             message: prompt.message,
@@ -1064,7 +1064,11 @@ class _ConversationPageState extends State<ConversationPage> {
           {required double maxHeight}) =>
       CappedRows(maxHeight: maxHeight, children: [
         if (widget.advancedFeatures) ...[
-          for (final outcome in controller.stateOutcomes) Text(outcome),
+          for (final outcome in controller.stateOutcomes)
+            MarginNote(outcome,
+                icon: Icons.auto_stories_outlined,
+                speaker: 'Change',
+                indent: StorybookSpacing.medium),
           Text(
               'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
         ] else if (controller.busy)
