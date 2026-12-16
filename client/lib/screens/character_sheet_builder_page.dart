@@ -27,7 +27,12 @@ import 'widgets/messages.dart';
 /// feature text.
 class CharacterSheetBuilderPage extends StatefulWidget {
   const CharacterSheetBuilderPage(
-      {required this.rules, this.initial, this.existing, this.seed, super.key});
+      {required this.rules,
+      this.initial,
+      this.existing,
+      this.seed,
+      this.raiseLevel = false,
+      super.key});
 
   final SrdRules rules;
 
@@ -39,6 +44,10 @@ class CharacterSheetBuilderPage extends StatefulWidget {
 
   /// The 4d6 seed; time-based when null. Tests pass their own.
   final int Function()? seed;
+
+  /// Opens with [initial]'s level raised by one, for a level-up (#572). The
+  /// sheet counts as changed, so leaving asks before it is dropped.
+  final bool raiseLevel;
 
   @override
   State<CharacterSheetBuilderPage> createState() =>
@@ -75,12 +84,21 @@ class _Heading extends StatelessWidget {
 }
 
 class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
-  late final CharacterSheetBuilder _builder = CharacterSheetBuilder(
-    rules: widget.rules,
-    initial: widget.initial,
-    existing: widget.existing,
-    seed: widget.seed,
-  );
+  late final CharacterSheetBuilder _builder = _open();
+
+  CharacterSheetBuilder _open() {
+    final builder = CharacterSheetBuilder(
+      rules: widget.rules,
+      initial: widget.initial,
+      existing: widget.existing,
+      seed: widget.seed,
+    );
+    if (widget.raiseLevel && widget.initial != null) {
+      builder.setLevel(builder.level + 1);
+    }
+    return builder;
+  }
+
   final _spellFilter = TextEditingController();
   final _newItem = TextEditingController();
 

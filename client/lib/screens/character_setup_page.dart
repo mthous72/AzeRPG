@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -58,6 +59,7 @@ class CharacterSetupPage extends StatefulWidget {
       this.rulesLoader,
       this.advancedFeatures = true,
       this.lorebookSuggester,
+      this.levelUp = false,
       super.key});
   final CampaignStore campaignStore;
   final CharacterRole role;
@@ -102,6 +104,10 @@ class CharacterSetupPage extends StatefulWidget {
   /// starts every entry as lore but a Markdown card's locations, which are
   /// places.
   final LorebookSuggester? lorebookSuggester;
+
+  /// Opens the sheet builder at the next level as the page appears, for a
+  /// level-up earned in play (#572). Ignored without a sheet.
+  final bool levelUp;
 
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
@@ -158,6 +164,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       if (!mounted) return;
       setState(() => _rules = rules);
       _editor.rules = rules;
+      if (widget.levelUp && _editor.sheet != null) {
+        unawaited(_buildSheet(raise: true));
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _rulesError = 'Could not load the SRD rules data.');
@@ -166,9 +175,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   }
 
   /// Opens the sheet builder and applies the sheet it returns.
-  Future<void> _buildSheet() async {
+  Future<void> _buildSheet({bool raise = false}) async {
     final rules = _rules;
-    if (rules == null) return;
+    if (rules == null || !mounted) return;
     MechanicalState? existing;
     try {
       final mechanical = _editor.card.character['mechanical'];
@@ -178,7 +187,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
     final sheet = await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => CharacterSheetBuilderPage(
-          rules: rules, initial: _editor.sheet, existing: existing),
+          rules: rules,
+          initial: _editor.sheet,
+          existing: existing,
+          raiseLevel: raise),
     ));
     if (sheet != null && mounted) _editor.applySheet(sheet);
   }

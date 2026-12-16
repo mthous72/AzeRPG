@@ -12,6 +12,7 @@ import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/default_models_service.dart';
 import '../services/campaigns/house_rules_service.dart';
+import '../services/campaigns/level_up_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
@@ -76,6 +77,7 @@ class ConversationPage extends StatefulWidget {
       this.cast,
       this.characters,
       this.playStyle,
+      this.levelUps,
       this.contentLimits,
       this.houseRules,
       this.modelSettings,
@@ -111,6 +113,10 @@ class ConversationPage extends StatefulWidget {
 
   /// Changes the campaign's play style. Null hides the button.
   final PlayStyleService? playStyle;
+
+  /// Offers the player's character a level when the story finishes an act
+  /// (#572). Needs [cast] to open the editor. Null offers none.
+  final LevelUpService? levelUps;
 
   /// Changes the campaign's content limits. Null hides the button.
   final ContentLimitsService? contentLimits;
@@ -274,6 +280,10 @@ class _ConversationPageState extends State<ConversationPage> {
   /// that ends reloads the Characters view (#514).
   bool _wasBusy = false;
 
+  /// The level-up the story has earned and the player has not dealt with
+  /// yet (#572), or null.
+  LevelUpOffer? _levelUp;
+
   /// The story text size, in percent of the system size (#418).
   int _textPercent = StoryTextSize.standard;
 
@@ -372,6 +382,7 @@ class _ConversationPageState extends State<ConversationPage> {
     // Not awaited: the notice never delays the opening (#510).
     unawaited(_readiness.checkDefaults());
     await Future.wait([_readiness.checkConnection(), _controller.reload()]);
+    unawaited(_checkLevelUp());
     _maybePlayOpening();
   }
 
@@ -431,7 +442,47 @@ class _ConversationPageState extends State<ConversationPage> {
     if (_wasBusy && !busy && (_characters?.started ?? false)) {
       unawaited(_characters!.refresh());
     }
+    if (_wasBusy && !busy) unawaited(_checkLevelUp());
     _wasBusy = busy;
+  }
+
+  /// Asks whether the story has earned the player a level (#572).
+  Future<void> _checkLevelUp() async {
+    final service = widget.levelUps;
+    if (service == null || widget.cast == null) return;
+    final offer = await service.offer(widget.campaignId);
+    if (!mounted) return;
+    if (offer?.actId != _levelUp?.actId) setState(() => _levelUp = offer);
+  }
+
+  /// Opens the editor at the next level; the level counts as taken only when
+  /// the character is saved at it (#572).
+  Future<void> _takeLevelUp(LevelUpOffer offer) async {
+    final cast = widget.cast;
+    final service = widget.levelUps;
+    if (cast == null || service == null) return;
+    final saved = await editCampaignCharacter(context,
+        campaignId: widget.campaignId,
+        characterId: offer.characterId,
+        role: editorRoleOf(PlayCharacterRole.player).$1,
+        roleLabel: 'Your character',
+        narrative: false,
+        cast: cast,
+        advancedFeatures: widget.advancedFeatures,
+        levelUp: true);
+    if (!mounted) return;
+    if (_characters case final characters?) unawaited(characters.refresh());
+    if (!saved) return;
+    await service.settleIfLevelled(offer, widget.campaignId);
+    if (!mounted) return;
+    await _checkLevelUp();
+    if (mounted && !_controller.busy) await _controller.reload();
+  }
+
+  /// Gives up the level for the finished act (#572).
+  Future<void> _skipLevelUp(LevelUpOffer offer) async {
+    await widget.levelUps?.settle(offer, widget.campaignId);
+    if (mounted) await _checkLevelUp();
   }
 
   /// Opens Characters (#514): on a wide window it docks or undocks the
@@ -1083,6 +1134,12 @@ class _ConversationPageState extends State<ConversationPage> {
                 icon: const Icon(Icons.stop_circle_outlined),
                 label: const Text('Stop')),
           ),
+        if (_levelUp case final offer?)
+          LevelUpNote(
+              offer: offer,
+              busy: controller.busy,
+              onLevelUp: () => _takeLevelUp(offer),
+              onSkip: () => _skipLevelUp(offer)),
         if (_readiness.connected == false)
           if (_readiness.providerName case final name?)
             ProviderKeyBanner(
