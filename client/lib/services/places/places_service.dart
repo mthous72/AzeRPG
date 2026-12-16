@@ -9,6 +9,7 @@ import '../turns/current_place.dart';
 import 'lorebook_importer.dart';
 import 'place_editor.dart';
 import 'story_map_builder.dart';
+import 'suggested_places.dart';
 
 /// A campaign's places could not be shown. [message] is safe to show the
 /// player; [code] is the category for diagnostics.
@@ -198,6 +199,7 @@ class PlacesService {
         _journal = JournalService(database),
         directorMode = DirectorModeStore(database),
         editor = PlaceEditor(database),
+        suggestions = SuggestedPlaces(database),
         lorebooks = LorebookImporter(database, logger: logger);
 
   /// Each campaign's director mode: whether the Places pages also show
@@ -206,6 +208,10 @@ class PlacesService {
 
   /// Saves the player's hand edits to the places (#351).
   final PlaceEditor editor;
+
+  /// The places a turn found that the player has not added to the map
+  /// (#804): add, skip, add all, skip all, and add one skipped earlier.
+  final SuggestedPlaces suggestions;
 
   /// Builds a map from the story so far (#355). Null in offline mode.
   final StoryMapBuilder? storyMap;

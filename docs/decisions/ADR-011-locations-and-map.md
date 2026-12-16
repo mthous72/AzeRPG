@@ -127,6 +127,34 @@ coordinates.
     - A restore keeps story places and their turn links.
     - Running it again adds no duplicate places.
 
+14. **A new place may ask first: suggested and skipped places (#804, #788).** A campaign's **New
+    places** setting (`engine_rules.new_places`, `auto` or `ask`; only `ask` is stored) says what a
+    turn does with a new place.
+    - **Storage.** A place has an optional `suggestion`, `suggested` or `skipped`, left out of a
+      place on the map. It is a stored place like any other (the same `locations` row, from play,
+      so a snapshot restore and Undo roll it back with its turn), with no position. No database
+      schema change and no bundle format change: an export keeps the field.
+    - **Not there.** `EngineStateStore.locations` returns only places on the map, so the map, the
+      Places list, the prompt's known and hidden places, the outline, route checks and the layout
+      never see a suggested or skipped place. `suggestedLocations` returns the others.
+    - **Ask me.** Only a new place the player may know (player visibility) is suggested; it keeps
+      the parent and routes proposed, and nothing is laid out for it. Updates to known places and
+      hidden places apply as before. A place on the map never refers to a suggested one: such a
+      parent or route is left off it. A proposal that names a skipped place is ignored, and one
+      that names a suggested place is left for the player. A hidden place whose parent is only
+      suggested loses that parent.
+    - **Simple mode** hides the map, so the engine asks only when the device shows the advanced
+      features; otherwise new places are added as before.
+    - **Moves.** A move to a suggested place adds it, because the story went there, with its
+      suggested parents and a layout. A move to a skipped place is rejected like an unknown place,
+      and the turn is still saved.
+    - **Deciding.** Add puts the place on the map in one transaction, with its suggested parent
+      (a skipped or missing parent is dropped, as is a route to a place not on the map) and a
+      layout. Skip also skips the suggested places inside it. A skipped place can be added later.
+    - **Restores.** A snapshot holds suggested and skipped places like other places from play, so
+      a restore puts them back as the snapshot had them, or removes them when the snapshot is
+      older than the turn that found them. A decision made after is not kept across a restore.
+
 ## Consequences
 
 - The parent field keeps map layers (world, region, settlement) possible later with no schema
@@ -173,3 +201,5 @@ coordinates.
   memory, never saving them.
 - #351: correct the map by hand. Done: decision 12.
 - #355: build a map from the story so far. Done: decision 13.
+- #788: ask before a turn adds a new place. #804 done: decision 14 (model, engine, setting, no
+  screens). #805 (a note under the turn) and #806 (the Places page and the setting screens) remain.

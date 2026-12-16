@@ -185,6 +185,7 @@ class LocationContradiction {
 class LocationChanges {
   const LocationChanges({
     this.created = const [],
+    this.suggested = const [],
     this.updated = const [],
     this.revealedIds = const {},
     this.rows = const [],
@@ -196,6 +197,11 @@ class LocationChanges {
     this.map,
     this.repairs = const {},
   });
+
+  /// The places the turn found and only suggested (#804), as they are
+  /// saved: not on the [map], and in [rows]. Always empty unless the turn
+  /// was applied with `ask`.
+  final List<Location> suggested;
 
   /// The places the turn created, in proposal order, as they are saved.
   final List<Location> created;
@@ -270,9 +276,19 @@ class LocationChanges {
 ///
 /// This never throws for a bad proposal, so the turn can still be saved.
 /// Proposals of other types are ignored.
+///
+/// With [ask] (#804), a new place the player may know is not put on the map:
+/// it is kept as [LocationSuggestion.suggested] ([LocationChanges.suggested]),
+/// with its parent and routes as proposed, and no position. [pending] are the
+/// places already suggested or skipped. A proposal that names a skipped place
+/// is ignored, and one that names a suggested place is left for the player
+/// to decide. A new place the player may not know is added as without [ask].
+/// A place on the map never refers to a place that is not.
 LocationChanges applyLocationProposals(
   Turn turn, {
   List<Location> existing = const [],
+  List<Location> pending = const [],
+  bool ask = false,
   EngineEnv env = const EngineEnv(),
 }) {
   final proposals = [
@@ -282,7 +298,9 @@ LocationChanges applyLocationProposals(
   if (proposals.isEmpty) return const LocationChanges();
   LocationMap map;
   try {
-    map = LocationMap(existing);
+    // Places not on the map are in the working map, so a name or parent
+    // finds them; they leave it before the layout.
+    map = LocationMap([if (ask) ...pending, ...existing]);
   } on LocationMapError {
     // The engine never builds on a map it cannot check.
     return LocationChanges(rejected: [
@@ -291,6 +309,16 @@ LocationChanges applyLocationProposals(
             proposal, "the campaign's places do not fit together"),
     ]);
   }
+  final skippedIds = {
+    if (ask)
+      for (final place in pending)
+        if (place.suggestion == LocationSuggestion.skipped) place.id,
+  };
+  final pendingIds = {
+    if (ask)
+      for (final place in pending) place.id,
+  };
+  final suggestedIds = <String>[];
 
   final origin = _Origin(
     source: LocationSource.play,
@@ -317,8 +345,30 @@ LocationChanges applyLocationProposals(
     final found = <LocationContradiction>[];
     final payload = _tidy(proposal.id, proposal.payload, parts, repairs);
     try {
-      final change =
+      // A place the player skipped, or has not decided about, is left alone.
+      if (pendingIds.isNotEmpty && payload['name'] is String) {
+        final named = map.find(payload['name'] as String);
+        if (named != null && skippedIds.contains(named.id)) {
+          throw const _Rejection('the player skipped that place');
+        }
+        if (named != null && pendingIds.contains(named.id)) {
+          throw const _Rejection('the player has not decided about that place');
+        }
+      }
+      var change =
           _change(origin, proposal.id, payload, map, env, parts, found);
+      final asks = ask && change.created && change.place.playerVisible;
+      if (asks) {
+        change = (
+          place: change.place
+              .copyWith({'suggestion': LocationSuggestion.suggested}),
+          created: true,
+          changed: true,
+          revealed: change.revealed,
+          layOut: false,
+          others: const <Location>[],
+        );
+      }
       final replaced = {
         change.place.id: change.place,
         for (final other in change.others) other.id: other,
@@ -335,7 +385,12 @@ LocationChanges applyLocationProposals(
         throw _Rejection('it does not fit the map (${codes.join(', ')})');
       }
       map = next;
-      if (change.created) createdIds.add(change.place.id);
+      if (asks) {
+        suggestedIds.add(change.place.id);
+        pendingIds.add(change.place.id);
+      } else if (change.created) {
+        createdIds.add(change.place.id);
+      }
       for (final place in [
         if (change.changed && !change.created) change.place,
         ...change.others,
@@ -344,7 +399,7 @@ LocationChanges applyLocationProposals(
           updatedIds.add(place.id);
         }
       }
-      if (change.revealed && !createdIds.contains(change.place.id)) {
+      if (change.revealed && !change.created) {
         revealedIds.add(change.place.id);
       }
       layOut = layOut || change.layOut;
@@ -364,6 +419,28 @@ LocationChanges applyLocationProposals(
     }
   }
 
+  // The places not on the map leave it; one on the map that refers to one
+  // of them loses the reference.
+  final held = <Location>[];
+  if (pendingIds.isNotEmpty) {
+    final onMap = <Location>[];
+    for (final location in map.locations) {
+      if (pendingIds.contains(location.id)) {
+        held.add(location);
+      } else {
+        onMap.add(_withoutReferencesTo(location, pendingIds));
+      }
+    }
+    try {
+      map = LocationMap(onMap);
+    } on LocationMapError {
+      return LocationChanges(rejected: [
+        for (final proposal in proposals)
+          RejectedLocationProposal(
+              proposal, "the campaign's places do not fit together"),
+      ]);
+    }
+  }
   final placed = <String>{};
   if (layOut) {
     final layout = layOutMap(map);
@@ -372,13 +449,18 @@ LocationChanges applyLocationProposals(
   }
   final saved = {...createdIds, ...updatedIds, ...placed};
   final finalMap = map;
+  final suggestedPlaces = [
+    for (final id in suggestedIds) held.firstWhere((place) => place.id == id),
+  ];
   return LocationChanges(
     created: [for (final id in createdIds) finalMap[id]!],
+    suggested: suggestedPlaces,
     updated: [for (final id in updatedIds) finalMap[id]!],
     revealedIds: revealedIds,
     rows: [
       for (final location in finalMap.locations)
         if (saved.contains(location.id)) location,
+      ...suggestedPlaces,
     ],
     appliedIds: appliedIds,
     rejected: rejected,
@@ -398,6 +480,22 @@ LocationChanges applyLocationProposals(
     ],
     map: finalMap,
   );
+}
+
+/// [place] without a parent or route that names a place of [gone].
+Location _withoutReferencesTo(Location place, Set<String> gone) {
+  final links = [
+    for (final link in place.json['links'] as List)
+      if (!gone.contains((link as Map)['to'])) link,
+  ];
+  if (!gone.contains(place.parentId) &&
+      links.length == (place.json['links'] as List).length) {
+    return place;
+  }
+  return place.copyWith({
+    'parent_id': gone.contains(place.parentId) ? null : place.parentId,
+    'links': links,
+  });
 }
 
 /// What happened to one story-map proposal (see [applyStoryPlaces]).

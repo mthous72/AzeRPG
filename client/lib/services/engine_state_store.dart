@@ -245,13 +245,28 @@ class EngineStateStore {
   Future<void> saveLocation(String campaignId, Location location) =>
       _put(locationRow(campaignId, location));
 
-  /// A campaign's places, oldest first (by `created_at`, then ID), so that
-  /// the map lays them out in the order the story found them. A row that
-  /// cannot be read is left out, as a damaged campaign fact is.
+  /// A campaign's places on the map, oldest first (by `created_at`, then
+  /// ID), so that the map lays them out in the order the story found them.
+  /// A row that cannot be read is left out, as a damaged campaign fact is.
+  /// A place only suggested or skipped (#804) is not on the map: it is left
+  /// out here, so nothing that reads the places sees it. See
+  /// [suggestedLocations].
   ///
   /// The places are not checked against each other here: build a
   /// `LocationMap` from them for that.
-  Future<List<Location>> locations(String campaignId) async {
+  Future<List<Location>> locations(String campaignId) async => [
+        for (final place in await _allLocations(campaignId))
+          if (place.onMap) place,
+      ];
+
+  /// The places a turn found that the player has not added to the map
+  /// (#804): those still suggested and those skipped, oldest first.
+  Future<List<Location>> suggestedLocations(String campaignId) async => [
+        for (final place in await _allLocations(campaignId))
+          if (!place.onMap) place,
+      ];
+
+  Future<List<Location>> _allLocations(String campaignId) async {
     final rows =
         await _database.listCampaignItems(EngineTables.locations, campaignId);
     return [
