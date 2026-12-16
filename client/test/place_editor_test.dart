@@ -245,6 +245,59 @@ void main() {
         expect([for (final version in versions) version.version], [1, 2, 3]);
       });
 
+      group('removeAll (#811)', () {
+        test('removes them together and clears the turns', () async {
+          await playDuplicate();
+
+          await editor.removeAll(campaignId, [placeId(1), placeId(2)]);
+
+          expect(await stored(), isEmpty);
+          expect(await turnPlaces(), [null, null]);
+        });
+
+        test('takes their routes, and frees places inside', () async {
+          final a =
+              await editor.add(campaignId, const PlaceFields(name: 'Alder'));
+          final b =
+              await editor.add(campaignId, const PlaceFields(name: 'Birch'));
+          final c =
+              await editor.add(campaignId, const PlaceFields(name: 'Cedar'));
+          final d = await editor.add(
+              campaignId, PlaceFields(name: 'Dell', parentId: a));
+          await editor.connect(campaignId, a, b, direction: 'north');
+          await editor.connect(campaignId, b, c, direction: 'east');
+
+          await editor.removeAll(campaignId, [a, c]);
+
+          final left = await stored();
+          expect({for (final place in left) place.id}, {b, d});
+          for (final place in left) {
+            expect(place.links, isEmpty, reason: place.name);
+          }
+          expect(left.firstWhere((place) => place.id == d).parentId, isNull);
+        });
+
+        test('a place that is not there removes none', () async {
+          await playDuplicate();
+
+          await expectLater(
+              editor.removeAll(campaignId, [placeId(1), placeId(99)]),
+              throwsA(isA<PlaceEditException>().having(
+                  (e) => e.code, 'code', PlaceEditException.placeNotFound)));
+
+          expect((await stored()).length, 2);
+          expect(await turnPlaces(), [placeId(1), placeId(2)]);
+        });
+
+        test('nothing, or the same place twice, is handled', () async {
+          await playDuplicate();
+          await expectLater(editor.removeAll(campaignId, const []),
+              throwsA(isA<PlaceEditException>()));
+          await editor.removeAll(campaignId, [placeId(1), placeId(1)]);
+          expect((await stored()).map((place) => place.id), [placeId(2)]);
+        });
+      });
+
       test('a remove clears the place of its turns', () async {
         await playDuplicate();
 

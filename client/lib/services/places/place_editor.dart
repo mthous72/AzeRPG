@@ -83,6 +83,11 @@ class PlaceEditor {
   Future<void> remove(String campaignId, String placeId) =>
       _save(campaignId, (places) => removeLocation(places, placeId, env: _env));
 
+  /// Removes the places [placeIds] in one transaction (#811): all of them,
+  /// or none. Routes to and from them go, as for [remove].
+  Future<void> removeAll(String campaignId, Iterable<String> placeIds) => _save(
+      campaignId, (places) => removeLocations(places, placeIds, env: _env));
+
   /// Reads the places, makes the edit and saves it. Returns the ID of the
   /// place the edit is about.
   Future<String> _save(String campaignId,

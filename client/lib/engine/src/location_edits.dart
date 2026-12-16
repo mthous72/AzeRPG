@@ -459,6 +459,44 @@ LocationEdit removeLocation(
   );
 }
 
+/// Removes the places [ids] together (#811), as [removeLocation] removes
+/// one: places inside them lose their parent, routes to and from them go,
+/// and turns that ended there are to have no place. Throws a
+/// [LocationNotFoundError], removing nothing, when one is not a place.
+LocationEdit removeLocations(
+  List<Location> places,
+  Iterable<String> ids, {
+  EngineEnv env = const EngineEnv(),
+}) {
+  final wanted = ids.toSet().toList();
+  if (wanted.isEmpty) throw const LocationNotFoundError();
+  var current = places;
+  final saved = <String>{};
+  final removed = <String>{};
+  final struck = <String>{};
+  final turnPlaces = <String, String?>{};
+  for (final id in wanted) {
+    final edit = removeLocation(current, id, env: env);
+    current = edit.places;
+    saved.addAll(edit.saved.map((place) => place.id));
+    removed.addAll(edit.removedIds);
+    struck.addAll(edit.struckIds);
+    turnPlaces.addAll(edit.turnPlaces);
+  }
+  saved.removeAll(removed);
+  return LocationEdit(
+    places: current,
+    saved: [
+      for (final place in current)
+        if (saved.contains(place.id)) place,
+    ],
+    removedIds: removed,
+    struckIds: struck,
+    turnPlaces: turnPlaces,
+    placeId: wanted.first,
+  );
+}
+
 /// [outline] with every scene at the place [fromId] moved to [toId], or
 /// to no place when [toId] is null (the place was removed), or the same
 /// object when no scene is there. Its version is kept.

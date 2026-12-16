@@ -13,11 +13,13 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'place_details_page.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/confirm_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
 import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
 import 'widgets/places_view_switch.dart';
+import 'widgets/selection_mode.dart';
 import 'widgets/story_map_review_dialog.dart';
 
 /// The places a campaign's story has reached or heard of (#349), each
@@ -53,11 +55,59 @@ class _PlacesPageState extends State<PlacesPage> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  final _selection = SelectionController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  /// Removes the selected places after one confirmation (#811): all of
+  /// them, or none.
+  Future<void> _removeSelected() async {
+    final chosen = [
+      for (final item in _view?.places ?? const <PlaceListItem>[])
+        if (_selection.isSelected(item.place.id)) item.place,
+    ];
+    if (chosen.isEmpty) return;
+    final remove = await confirm(
+      context,
+      title: 'Remove ${countOf(chosen.length, 'place')}?',
+      message: '${namesSummary([for (final p in chosen) p.name])}. This '
+          'removes ${chosen.length == 1 ? 'it' : 'them'} from the map, with '
+          'the routes to and from ${chosen.length == 1 ? 'it' : 'them'}. '
+          'Places inside stay, with no parent. A full backup made earlier '
+          'still has them.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep',
+      confirmKey: const Key('selection-confirm'),
+    );
+    if (!remove || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await widget.places.editor
+          .removeAll(widget.campaignId, [for (final p in chosen) p.id]);
+      _selection.exit();
+      if (mounted) {
+        context.showMessage('${countOf(chosen.length, 'place')} removed.');
+      }
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(error is PlaceEditException
+            ? error.message
+            : describeFailure('That did not work', error));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (mounted) await _load();
   }
 
   Future<void> _load() async {
@@ -329,12 +379,32 @@ class _PlacesPageState extends State<PlacesPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(
+        controller: _selection,
+        child: ListenableBuilder(
+            listenable: _selection, builder: (context, _) => _page(context)),
+      );
+
+  Widget _page(BuildContext context) {
     final view = _view;
     final storyMap = widget.places.storyMap;
     return OpenBook.pages(
       title: 'Places',
+      footer: _selection.active && view != null
+          ? SelectionBar(
+              controller: _selection,
+              noun: 'place',
+              selectable: [for (final item in view.places) item.place.id],
+              onDelete: _saving ? () {} : _removeSelected,
+            )
+          : null,
       actions: [
+        if (!_selection.active && view != null && view.places.isNotEmpty)
+          TextButton.icon(
+              key: const Key('places-select'),
+              onPressed: _loading || _saving ? null : _selection.enter,
+              icon: const Icon(Icons.checklist),
+              label: const Text('Select')),
         if (storyMap != null)
           IconButton(
               key: const Key('places-build-from-story'),
@@ -413,10 +483,21 @@ class _PlacesPageState extends State<PlacesPage> {
 
   Widget _tile(PlaceListItem item) {
     final place = item.place;
-    return ListTile(
+    final selecting = _selection.active;
+    final tile = ListTile(
       key: Key('place-${place.id}'),
       contentPadding: EdgeInsets.only(left: item.depth * StorybookSpacing.page),
-      leading: ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
+      leading: selecting
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+              Checkbox(
+                key: Key('place-select-${place.id}'),
+                semanticLabel: 'Select ${place.name}',
+                value: _selection.isSelected(place.id),
+                onChanged: _saving ? null : (_) => _selection.toggle(place.id),
+              ),
+              ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
+            ])
+          : ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
       title: Text(place.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,7 +513,17 @@ class _PlacesPageState extends State<PlacesPage> {
             const DirectorOnly('Hidden from the player'),
         ],
       ),
-      onTap: () => _open(place.id),
+      onTap: selecting
+          ? (_saving ? null : () => _selection.toggle(place.id))
+          : () => _open(place.id),
+    );
+    if (selecting) return tile;
+    // A long press (touch) or a right click (desktop) starts selecting.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: () => _selection.enter(place.id),
+      onSecondaryTap: () => _selection.enter(place.id),
+      child: tile,
     );
   }
 }

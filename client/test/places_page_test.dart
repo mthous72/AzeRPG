@@ -123,6 +123,80 @@ void main() {
           .at(1))
       .data!;
 
+  group('select and remove several (#811)', () {
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<List<String>> placeNames() async => [
+          for (final place in await state.locations(campaignId)) place.name,
+        ]..sort();
+
+    testWidgets('Select is hidden with no places', (tester) async {
+      await openList(tester);
+      expect(find.byKey(const Key('places-select')), findsNothing);
+    });
+
+    testWidgets('removes the selected with one confirmation', (tester) async {
+      final alder = await savePlace('Alder');
+      final birch = await savePlace('Birch', links: [
+        {'to': alder.id, 'direction': 'north'}
+      ]);
+      await savePlace('Cedar');
+      await openList(tester);
+
+      await tapKey(tester, 'places-select');
+      expect(find.text('0 selected'), findsOneWidget);
+      await tapKey(tester, 'place-select-${alder.id}');
+      await tapKey(tester, 'place-select-${birch.id}');
+      await tapKey(tester, 'selection-delete');
+      expect(find.text('Remove 2 places?'), findsOneWidget);
+      expect(find.textContaining('Alder and Birch.'), findsOneWidget);
+      await tapKey(tester, 'selection-confirm');
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect((await tester.runAsync(placeNames))!, ['Cedar']);
+      expect(find.text('2 places removed.'), findsOneWidget);
+      expect(find.byKey(const Key('selection-count')), findsNothing);
+      expect(find.byKey(Key('place-${alder.id}')), findsNothing);
+    });
+
+    testWidgets('keeping at the confirmation removes nothing', (tester) async {
+      final alder = await savePlace('Alder');
+      await openList(tester);
+      await tapKey(tester, 'places-select');
+      await tapKey(tester, 'place-select-${alder.id}');
+      await tapKey(tester, 'selection-delete');
+      await tester.tap(find.text('Keep'));
+      await tester.pumpAndSettle();
+
+      expect((await tester.runAsync(placeNames))!, ['Alder']);
+      expect(find.text('1 selected'), findsOneWidget);
+    });
+
+    testWidgets('select all, then Cancel', (tester) async {
+      await savePlace('Alder');
+      await savePlace('Birch');
+      await openList(tester);
+      await tapKey(tester, 'places-select');
+      await tapKey(tester, 'selection-all');
+      expect(find.text('2 selected'), findsOneWidget);
+      await tapKey(tester, 'selection-cancel');
+      expect(find.byKey(const Key('selection-count')), findsNothing);
+    });
+
+    testWidgets('a tap opens a place; a long press selects', (tester) async {
+      final alder = await savePlace('Alder');
+      await openList(tester);
+      await tester.longPress(find.byKey(Key('place-${alder.id}')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byType(PlaceDetailsPage), findsNothing);
+    });
+  });
+
   group('list', () {
     testWidgets('says how places are added when there are none',
         (tester) async {
