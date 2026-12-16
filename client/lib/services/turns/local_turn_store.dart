@@ -2,6 +2,7 @@ import '../../engine/engine.dart' show Campaign, EngineEnv;
 import '../campaigns/campaign_cards.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
+import '../engine_campaign.dart' as engine_campaign show engineCampaignOf;
 import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../local_recap.dart';
@@ -46,11 +47,23 @@ class LocalTurnStore {
           {EngineEnv env = const EngineEnv()}) =>
       loadEngineCampaign(_database, campaignId, env: env);
 
+  /// The campaign as the engine reads it from its [row], already read (see
+  /// [engineCampaignOf]).
+  Future<Campaign> engineCampaignOf(String campaignId, Map<String, dynamic> row,
+          {EngineEnv env = const EngineEnv()}) =>
+      engine_campaign.engineCampaignOf(_database, campaignId, row, env: env);
+
   /// The card [campaignId] plays the character [id] with (see
   /// [CampaignCards]): the campaign's own copy when it has one (#515), else
   /// the saved character. Null when there is none or [id] is not an ID.
   Future<Map<String, dynamic>?> character(String campaignId, Object? id) =>
       CampaignCards(_database).card(campaignId, id);
+
+  /// As [character], with the campaign row already read (#575): null plays
+  /// the saved characters.
+  Future<Map<String, dynamic>?> characterIn(
+          Map<String, dynamic>? campaign, Object? id) =>
+      CampaignCards(_database).cardIn(campaign, id);
 
   /// The narration of the turn in [existing] already saved as [turnId], as
   /// the event to replay, or null when there is none. A retry of a turn
@@ -106,11 +119,15 @@ class LocalTurnStore {
     };
     final recap = LocalRecap.build([...existing, turn],
         label: recapLabel, seed: recapSeed);
-    final state = plainState(
-        (await engineState.snapshotState(campaignId, pending: engineRows))
-            .toJson());
-    final before =
-        sequence == 1 ? await engineState.snapshotState(campaignId) : null;
+    // Read fresh, so an edit made while the turn played is kept, and once
+    // for both snapshots (#575).
+    final campaign = (row: await this.campaign(campaignId));
+    final state = plainState((await engineState.snapshotState(campaignId,
+            pending: engineRows, campaign: campaign))
+        .toJson());
+    final before = sequence == 1
+        ? await engineState.snapshotState(campaignId, campaign: campaign)
+        : null;
     final previous = await _previousAsChanges(campaignId, sequence,
         newerId: 'snapshot-$id', newerState: state);
     await _database.applyChanges(LocalChanges(rows: [

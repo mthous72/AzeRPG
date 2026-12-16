@@ -147,7 +147,7 @@ class LongCampaign {
   /// summarizer has its own clock, so the replay's clock and IDs do not move.
   Future<void> _summarize(DeviceTurnEngine engine, LocalTurnStore store,
       int number, List<SummaryRequest> requests) async {
-    final campaign = await engine.loadCampaign(id, TurnTrace('fixture'));
+    final campaign = (await engine.loadTurn(id, TurnTrace('fixture'))).campaign;
     final result = await StorySummarizer(store).update(campaign,
         complete: (request) async {
       final through = [
@@ -192,9 +192,9 @@ class LongCampaign {
   }) async {
     final trace = TurnTrace('fixture');
     // Read again before each turn, as a direct turn does.
-    final campaign = await engine.loadCampaign(id, trace);
+    final context = await engine.loadTurn(id, trace);
     await engine.save(
-      campaign: campaign,
+      context: context,
       existing: await store.listTurns(id),
       id: turnId(number),
       playerInput: playerInput,
@@ -232,7 +232,7 @@ class LongCampaign {
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final trace = TurnTrace('fixture');
     return engine.prompt(
-      campaign: await engine.loadCampaign(id, trace),
+      context: await engine.loadTurn(id, trace),
       existing: await store.listTurns(id),
       playerInput: action ?? nextAction,
       sx5Instructions: Sx5Framework.builtIn.instructions,

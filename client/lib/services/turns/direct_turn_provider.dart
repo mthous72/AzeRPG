@@ -4,12 +4,9 @@ import 'dart:math';
 
 import '../../engine/engine.dart';
 import '../crash/turn_events.dart' show storySummaryEvent;
-import '../engine_campaign.dart' show campaignContentLimits;
 import '../diagnostic_logger.dart';
-import '../campaign_prompt_settings.dart' as device show CampaignPromptSettings;
 import '../context_fit.dart';
 import '../ids.dart';
-import '../json_coerce.dart';
 import '../local_recap.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
@@ -212,13 +209,14 @@ class DirectTurnProvider implements TurnProvider {
     final engine =
         DeviceTurnEngine(store, explicitModeAllowed: explicitModeAllowed);
     final id = turnId ?? newRequestId();
-    Campaign? openingCampaign;
+    // Read once for the whole turn (#575).
+    TurnContext? openingTurn;
     OpeningContext? openingParts;
     if (opening) {
-      openingCampaign = await engine.loadCampaign(campaignId, trace);
+      openingTurn = await engine.loadTurn(campaignId, trace);
       // A card's greeting is rewritten by the model in the story's voice,
       // not shown as written (#477).
-      openingParts = await engine.openingContext(openingCampaign, trace);
+      openingParts = await engine.openingContext(openingTurn, trace);
     }
     final models = _models;
     if (models == null) {
@@ -237,8 +235,7 @@ class DirectTurnProvider implements TurnProvider {
     final route = _Route(task);
     trace.provider = route.client.provider.id;
     final client = task.client;
-    final campaign =
-        openingCampaign ?? await engine.loadCampaign(campaignId, trace);
+    final context = openingTurn ?? await engine.loadTurn(campaignId, trace);
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();
@@ -271,17 +268,14 @@ class DirectTurnProvider implements TurnProvider {
     // A model that reasons first is asked to reason as little as it can,
     // unless the campaign lets it (#481). The check request always is
     // (#517).
-    final lightReasoning = !device.CampaignPromptSettings.fromJson(
-            jsonMap((await store.campaign(campaignId))?['prompt_settings']))
-        .modelSettings
-        .reasoning;
+    final lightReasoning = context.lightReasoning;
     // The model the last request asked for, for its error's message
     // (#531).
     String? asked;
     // A dying player character's death save (#568), rolled and shown
     // before anything else: it decides whether they can act at all.
     final deathSave =
-        opening ? null : await engine.deathSave(campaign: campaign, turnId: id);
+        opening ? null : await engine.deathSave(context: context, turnId: id);
     if (deathSave != null) yield TurnEvent.stateOutcome(deathSave.summary);
     TurnCheck? check;
     // A character still down after the save cannot act, so has no check.
@@ -292,7 +286,7 @@ class DirectTurnProvider implements TurnProvider {
       while (true) {
         try {
           check = await engine.decideCheck(
-            campaign: campaign,
+            context: context,
             existing: existing,
             playerInput: playerInput,
             turnId: id,
@@ -366,7 +360,7 @@ class DirectTurnProvider implements TurnProvider {
       if (check != null) yield TurnEvent.stateOutcome(check.summary);
     }
     Future<DeviceTurnPrompt> build(int historyBudget) => engine.prompt(
-          campaign: campaign,
+          context: context,
           existing: existing,
           playerInput: playerInput,
           sx5Instructions: sx5.instructions,
@@ -392,10 +386,7 @@ class DirectTurnProvider implements TurnProvider {
     yield TurnPromptSent(prompt);
     trace.model = route.model ?? trace.model;
     // In Explicit mode a refusal in plain prose is read as one (#699).
-    final explicit = campaignContentLimits(await store.campaign(campaignId),
-                explicitModeAllowed: explicitModeAllowed)
-            ?.explicitMode ??
-        false;
+    final explicit = context.contentLimits?.explicitMode ?? false;
     final raw = StringBuffer();
     // Hides a short lead-in before the reply's JSON (#407), and JSON on a
     // line after longer text (#653).
@@ -529,7 +520,7 @@ class DirectTurnProvider implements TurnProvider {
       }
     }
     final saved = await engine.save(
-      campaign: campaign,
+      context: context,
       existing: existing,
       id: id,
       playerInput: playerInput,
@@ -549,7 +540,7 @@ class DirectTurnProvider implements TurnProvider {
     // After the save, apart from the turn (#475): never delays the narration
     // or the turn's end, and is not under the turn's silence timeout.
     if (storySummaries && route.switchedFrom == null) {
-      _startSummary(store, campaign,
+      _startSummary(store, context.campaign,
           task: task,
           model: prompt.model?.model ?? task.defaultModel,
           maxOutputTokens:

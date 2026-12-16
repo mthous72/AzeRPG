@@ -327,9 +327,11 @@ class EngineStateStore {
 
   /// The engine state to keep in a snapshot taken now. [pending] are rows
   /// about to be written with the snapshot; each replaces the stored row
-  /// with its ID.
+  /// with its ID. [campaign] is the campaign row already read for it, if
+  /// any (#575); without it the row is read.
   Future<SnapshotState> snapshotState(String campaignId,
-      {List<LocalRow> pending = const []}) async {
+      {List<LocalRow> pending = const [],
+      ({Map<String, dynamic>? row})? campaign}) async {
     Future<List<Map<String, dynamic>>> rows(String table) async {
       final byId = {
         for (final row in await _database.listCampaignItems(table, campaignId))
@@ -341,7 +343,9 @@ class EngineStateStore {
       return [for (final id in byId.keys.toList()..sort()) byId[id]!];
     }
 
-    final campaign = await _database.get('campaigns', campaignId);
+    final row = campaign != null
+        ? campaign.row
+        : await _database.get('campaigns', campaignId);
     final outlines = await rows(EngineTables.outlines);
     outlines
         .sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
@@ -363,8 +367,8 @@ class EngineStateStore {
           if (LocationRows.rollsBack(row)) row,
       ],
       // The house rules and engine rules the turn was played under (#670).
-      houseRules: campaignHouseRules(campaign),
-      engineRules: campaignEngineRules(campaign),
+      houseRules: campaignHouseRules(row),
+      engineRules: campaignEngineRules(row),
     );
   }
 }
