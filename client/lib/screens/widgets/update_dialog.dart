@@ -12,28 +12,32 @@ import '../../theme/storybook_theme.dart';
 import 'link_opener.dart';
 import 'messages.dart';
 
-/// A release's notes mark a database upgrade with this text, in any case
-/// (the release process, #777, writes it). The dialog then warns the player
-/// to back up first.
-const databaseUpgradeMarker = '[database upgrade]';
+/// A release's notes mark a database upgrade with a line that starts with
+/// this text, in any case: `Database upgrade: back up before installing.`
+/// (docs/operations/release-and-rollback.md). The dialog then warns the
+/// player to back up first.
+const databaseUpgradeLine = 'Database upgrade:';
+
+final _databaseUpgradeLine = RegExp(
+  r'^[ \t>*-]*database upgrade:.*$',
+  caseSensitive: false,
+  multiLine: true,
+);
 
 /// Whether [notes] mark a database upgrade.
 bool notesMarkDatabaseUpgrade(String notes) =>
-    notes.toLowerCase().contains(databaseUpgradeMarker);
+    _databaseUpgradeLine.hasMatch(notes);
 
 /// How much of the release notes the dialog shows.
 const _notesLimit = 800;
 
 /// [notes] trimmed to a readable length, cut at the end of a line when it
-/// can be, with the database upgrade marker removed (the dialog says it in
-/// words).
+/// can be, without the database upgrade line (the dialog says it in words).
 String trimmedNotes(String notes) {
   final clean = notes
-      .replaceAll(
-        RegExp(RegExp.escape(databaseUpgradeMarker), caseSensitive: false),
-        '',
-      )
       .replaceAll('\r\n', '\n')
+      .replaceAll(_databaseUpgradeLine, '')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
       .trim();
   if (clean.length <= _notesLimit) return clean;
   final cut = cutText(clean, _notesLimit);

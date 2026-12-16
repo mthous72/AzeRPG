@@ -227,20 +227,28 @@ void main() {
       var backedUp = 0;
       await _pumpCheck(
           tester,
-          _FakeChecker([_available(notes: 'New places. [Database upgrade]')]),
+          _FakeChecker([
+            _available(
+                notes:
+                    'New places.\nDatabase upgrade: back up before installing.')
+          ]),
           _Opener(),
           onBackUp: () => backedUp++);
 
       expect(find.byKey(const Key('update-database-warning')), findsOneWidget);
       expect(find.text('New places.'), findsOneWidget);
-      expect(find.textContaining('[Database'), findsNothing);
+      expect(find.textContaining('Database upgrade:'), findsNothing);
 
       await tester.tap(find.byKey(const Key('update-back-up')));
       expect(backedUp, 1);
     });
 
-    test('only the marker counts', () {
-      expect(notesMarkDatabaseUpgrade('x [DATABASE UPGRADE] y'), isTrue);
+    test('only a line that starts with it counts', () {
+      expect(notesMarkDatabaseUpgrade('Fixes.\n\nDATABASE UPGRADE: back up.'),
+          isTrue);
+      expect(notesMarkDatabaseUpgrade('- Database upgrade: yes'), isTrue);
+      expect(notesMarkDatabaseUpgrade('We say Database upgrade: in notes.'),
+          isFalse);
       expect(notesMarkDatabaseUpgrade('The database was tidied.'), isFalse);
     });
   });
