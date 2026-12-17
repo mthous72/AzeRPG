@@ -43,5 +43,5 @@ Date: 2026-12-17. Follows #888. This is a research note, not legal advice.
 ## What changes for #898
 
 - Its "licence review" blocker is cleared, with the conditions above.
-- Drop `espeak-ng-data` from the download. It is now about 130 MB of model files instead of 150 MB, so the size shown to the player drops by about 18 MB. Measure the exact figure when building.
+- Drop `espeak-ng-data` from the download. It is 18 MB unpacked, so the size shown to the player gets smaller by up to that much. Measure the exact figure when building.
 - The `CREDITS.md` list above becomes part of its scope.
