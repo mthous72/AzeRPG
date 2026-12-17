@@ -190,6 +190,15 @@ const deathSaveInstruction =
     'When someone stabilizes a dying character, such as with a DC 10 Medicine check, a healer\'s kit or spare the dying, add a "condition_added" proposal with the condition "stable" for them. '
     'A character who is "dead" stays dead: never propose healing for them.';
 
+/// Names the conditions the engine has rules for (#918), generated from the
+/// conditions table so the two cannot drift. Free text stays legal.
+final String conditionInstruction =
+    'A "condition" is best one of the SRD conditions, in lower case: '
+    '${[for (final rule in srdConditions) rule.key].join(', ')} '
+    '(exhaustion takes a level, such as "exhaustion 2"). '
+    'Another state, such as "stable", "dead" or one the story makes up, is '
+    'allowed: the engine keeps it, but it changes no checks.';
+
 /// Added to the engine's instructions so the model knows each character's
 /// hit points and conditions, and how to change them. [others] are the
 /// campaign's other NPCs, whom a proposal names by name. [npc] is the
@@ -220,7 +229,8 @@ String mechanicsInstructions({
       '${[for (final other in others) '- ${other.name} (another NPC): ${other._line}\n'].join()}'
       'When this turn\'s narration hurts, heals or changes the condition of ${listed == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
       '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
+      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition".\n'
+      '$conditionInstruction\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${[player, ?npc, ...others].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
@@ -236,7 +246,8 @@ String _gameMasterMechanicsInstructions(List<MechanicalCharacter> cast) {
       '${[for (final character in cast) '- ${character.name} (an NPC): ${character._line}\n'].join()}'
       'When this turn\'s narration hurts, heals or changes the condition of ${cast.length == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
       '{"type": "mechanical_change", "updates": {"character": "<the name of a character above>", "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
+      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition".\n'
+      '$conditionInstruction\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is dying.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${cast.any((character) => character._atZeroHitPoints) ? '\n$gameMasterDeathSaveInstruction' : ''}'
