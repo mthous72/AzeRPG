@@ -231,6 +231,7 @@ class TurnStreamClient {
         'mechanical_rejected': trace.mechanicalRejected,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
         'check_actor_unknown': trace.checkActorUnknown,
+        'check_actor_down': trace.checkActorDown,
         'check_cut_off': trace.checkCutOff,
         'check_retried': trace.checkRetried,
         'duration_ms': stopwatch.elapsedMilliseconds,

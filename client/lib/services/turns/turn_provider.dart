@@ -301,6 +301,10 @@ class TurnTrace {
   /// cast, or one that is not in it (#848). No check is rolled.
   bool checkActorUnknown = false;
 
+  /// Whether a game master story's check decision named a character who is
+  /// down, at 0 hit points (#858). No check is rolled.
+  bool checkActorDown = false;
+
   /// Whether a request on whether a check is needed was cut off at its
   /// output limit (#517).
   bool checkCutOff = false;

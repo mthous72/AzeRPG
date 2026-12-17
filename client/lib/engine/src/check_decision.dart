@@ -77,7 +77,7 @@ const checkDecisionInstructionsGameMaster =
     'Respond with exactly one JSON object and nothing else: no Markdown and no code fences.\n'
     'When no check is needed: {"check": null}\n'
     'When one is: {"check": {"character": "<name>", "kind": "<kind>", "ability": "<ability>", "skill": "<skill or save, or null>", "difficulty": "<difficulty>", "reason": "<why, in one sentence>"}}\n'
-    '"character" is the name of the one character who makes the check, exactly as it is written in the Characters line.\n'
+    '"character" is the name of the one character who makes the check, exactly as it is written in the Characters line. A character who is down, at 0 hit points, is not in that line and cannot act: never name one.\n'
     '"kind" is "ability", "skill" or "saving_throw".\n'
     '"ability" is "strength", "dexterity", "constitution", "intelligence", "wisdom" or "charisma".\n'
     '"difficulty" is "easy", "moderate", "hard" or "very_hard".\n'

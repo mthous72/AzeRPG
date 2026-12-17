@@ -592,6 +592,19 @@ class DeviceTurnEngine {
       for (final other in context.cast) other.character,
     ];
     if (gameMaster && cast.isEmpty) return null;
+    // A character at 0 hit points cannot act: the model is not offered them,
+    // and a check it names for one anyway rolls nothing (#858).
+    final down = gameMaster
+        ? await _orNull(
+                () async => {
+                  for (final character in cast)
+                    if (isDown(await _mechanicalState(context, character.id)))
+                      character.name,
+                },
+              ) ??
+              const <String>{}
+        : const <String>{};
+    if (gameMaster && down.length == cast.length) return null;
     // The check is decided without what could not be read.
     final read = await _orNull(
       () async => (
@@ -620,7 +633,10 @@ class DeviceTurnEngine {
       houseRules: houseRulesText(context.houseRules),
       rules: rules,
       gameMaster: gameMaster,
-      cast: [for (final character in cast) character.name],
+      cast: [
+        for (final character in cast)
+          if (!down.contains(character.name)) character.name,
+      ],
     );
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
@@ -660,6 +676,10 @@ class DeviceTurnEngine {
           : cast.where((c) => c.name.trim().toLowerCase() == named).firstOrNull;
       if (npc == null) {
         trace.checkActorUnknown = true;
+        return null;
+      }
+      if (down.contains(npc.name)) {
+        trace.checkActorDown = true;
         return null;
       }
       actor = npc.name;
