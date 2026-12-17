@@ -1,0 +1,306 @@
+{
+ "local matcher": {
+  "correct": 43,
+  "wrong": 0,
+  "unresolved": 16,
+  "fallback_ok": 13,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "naive nearest-name (baseline)": {
+  "correct": 51,
+  "wrong": 20,
+  "unresolved": 0,
+  "fallback_ok": 1,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "anthropic/claude-haiku-5.5 / tagcopy": {
+  "correct": 145,
+  "wrong": 3,
+  "unresolved": 32,
+  "fallback_ok": 36,
+  "calls": 72,
+  "cost": 0.008544491999999999
+ },
+ "anthropic/claude-haiku-5.5 / tagcopy (lenient parse)": {
+  "correct": 154,
+  "wrong": 3,
+  "unresolved": 23,
+  "fallback_ok": 36,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "anthropic/claude-haiku-5.5 / label": {
+  "correct": 154,
+  "wrong": 5,
+  "unresolved": 20,
+  "fallback_ok": 37,
+  "calls": 69,
+  "cost": 0.004490145000000002
+ },
+ "anthropic/claude-haiku-5.5 / label (last JSON object)": {
+  "correct": 159,
+  "wrong": 13,
+  "unresolved": 9,
+  "fallback_ok": 35,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "anthropic/claude-haiku-5.5 / taggen": {
+  "correct": 80,
+  "wrong": 0,
+  "unresolved": 1,
+  "fallback_ok": 3,
+  "calls": 18,
+  "cost": 0.008988309
+ },
+ "anthropic/claude-haiku-5.5 / taggen (lenient parse)": {
+  "correct": 81,
+  "wrong": 0,
+  "unresolved": 0,
+  "fallback_ok": 3,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "anthropic/claude-haiku-5.5 [noreasoning] / tagcopy": {
+  "correct": 155,
+  "wrong": 3,
+  "unresolved": 22,
+  "fallback_ok": 36,
+  "calls": 72,
+  "cost": 0.010801197
+ },
+ "anthropic/claude-haiku-5.5 [noreasoning] / tagcopy (lenient parse)": {
+  "correct": 160,
+  "wrong": 4,
+  "unresolved": 16,
+  "fallback_ok": 36,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "anthropic/claude-haiku-5.5 [noreasoning] / label": {
+  "correct": 172,
+  "wrong": 2,
+  "unresolved": 4,
+  "fallback_ok": 38,
+  "calls": 69,
+  "cost": 0.0058018950000000005
+ },
+ "anthropic/claude-haiku-5.5 [noreasoning] / label (last JSON object)": {
+  "correct": 172,
+  "wrong": 5,
+  "unresolved": 1,
+  "fallback_ok": 38,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "anthropic/claude-haiku-5.5 [noreasoning] / taggen": {
+  "correct": 72,
+  "wrong": 0,
+  "unresolved": 9,
+  "fallback_ok": 3,
+  "calls": 18,
+  "cost": 0.010302534
+ },
+ "anthropic/claude-haiku-5.5 [noreasoning] / taggen (lenient parse)": {
+  "correct": 72,
+  "wrong": 0,
+  "unresolved": 9,
+  "fallback_ok": 3,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it / tagcopy": {
+  "correct": 68,
+  "wrong": 9,
+  "unresolved": 109,
+  "fallback_ok": 30,
+  "calls": 72,
+  "cost": 0.018939990904560004
+ },
+ "google/gemma-4-26b-a4b-it / tagcopy (lenient parse)": {
+  "correct": 70,
+  "wrong": 9,
+  "unresolved": 107,
+  "fallback_ok": 30,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it / label": {
+  "correct": 124,
+  "wrong": 7,
+  "unresolved": 53,
+  "fallback_ok": 32,
+  "calls": 69,
+  "cost": 0.007049334214890001
+ },
+ "google/gemma-4-26b-a4b-it / label (last JSON object)": {
+  "correct": 124,
+  "wrong": 7,
+  "unresolved": 53,
+  "fallback_ok": 32,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it / taggen": {
+  "correct": 0,
+  "wrong": 0,
+  "unresolved": 81,
+  "fallback_ok": 3,
+  "calls": 18,
+  "cost": 0.006292222663319998
+ },
+ "google/gemma-4-26b-a4b-it / taggen (lenient parse)": {
+  "correct": 0,
+  "wrong": 0,
+  "unresolved": 81,
+  "fallback_ok": 3,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it [max4x] / tagcopy": {
+  "correct": 123,
+  "wrong": 9,
+  "unresolved": 54,
+  "fallback_ok": 30,
+  "calls": 72,
+  "cost": 0.033134046495660006
+ },
+ "google/gemma-4-26b-a4b-it [max4x] / tagcopy (lenient parse)": {
+  "correct": 129,
+  "wrong": 9,
+  "unresolved": 48,
+  "fallback_ok": 30,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it [max4x] / label": {
+  "correct": 159,
+  "wrong": 7,
+  "unresolved": 18,
+  "fallback_ok": 32,
+  "calls": 69,
+  "cost": 0.01190238907077
+ },
+ "google/gemma-4-26b-a4b-it [max4x] / label (last JSON object)": {
+  "correct": 159,
+  "wrong": 7,
+  "unresolved": 18,
+  "fallback_ok": 32,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it [max4x] / taggen": {
+  "correct": 7,
+  "wrong": 0,
+  "unresolved": 74,
+  "fallback_ok": 3,
+  "calls": 18,
+  "cost": 0.02193245302248
+ },
+ "google/gemma-4-26b-a4b-it [max4x] / taggen (lenient parse)": {
+  "correct": 7,
+  "wrong": 0,
+  "unresolved": 74,
+  "fallback_ok": 3,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it [reasoningoff] / tagcopy": {
+  "correct": 148,
+  "wrong": 19,
+  "unresolved": 29,
+  "fallback_ok": 20,
+  "calls": 72,
+  "cost": 0.0016411976865900004
+ },
+ "google/gemma-4-26b-a4b-it [reasoningoff] / tagcopy (lenient parse)": {
+  "correct": 156,
+  "wrong": 23,
+  "unresolved": 17,
+  "fallback_ok": 20,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it [reasoningoff] / label": {
+  "correct": 171,
+  "wrong": 22,
+  "unresolved": 3,
+  "fallback_ok": 20,
+  "calls": 69,
+  "cost": 0.0013598514111600004
+ },
+ "google/gemma-4-26b-a4b-it [reasoningoff] / label (last JSON object)": {
+  "correct": 171,
+  "wrong": 22,
+  "unresolved": 3,
+  "fallback_ok": 20,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "google/gemma-4-26b-a4b-it [reasoningoff] / taggen": {
+  "correct": 73,
+  "wrong": 0,
+  "unresolved": 8,
+  "fallback_ok": 3,
+  "calls": 18,
+  "cost": 0.0010000273773600001
+ },
+ "google/gemma-4-26b-a4b-it [reasoningoff] / taggen (lenient parse)": {
+  "correct": 79,
+  "wrong": 0,
+  "unresolved": 2,
+  "fallback_ok": 3,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "qwen/qwen4-35b-a3b / tagcopy": {
+  "correct": 145,
+  "wrong": 5,
+  "unresolved": 30,
+  "fallback_ok": 36,
+  "calls": 72,
+  "cost": 0.005531462639999999
+ },
+ "qwen/qwen4-35b-a3b / tagcopy (lenient parse)": {
+  "correct": 151,
+  "wrong": 6,
+  "unresolved": 23,
+  "fallback_ok": 36,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "qwen/qwen4-35b-a3b / label": {
+  "correct": 177,
+  "wrong": 3,
+  "unresolved": 0,
+  "fallback_ok": 36,
+  "calls": 69,
+  "cost": 0.0022595819400000002
+ },
+ "qwen/qwen4-35b-a3b / label (last JSON object)": {
+  "correct": 177,
+  "wrong": 3,
+  "unresolved": 0,
+  "fallback_ok": 36,
+  "calls": 0,
+  "cost": 0.0
+ },
+ "qwen/qwen4-35b-a3b / taggen": {
+  "correct": 74,
+  "wrong": 0,
+  "unresolved": 7,
+  "fallback_ok": 3,
+  "calls": 18,
+  "cost": 0.0033603985799999995
+ },
+ "qwen/qwen4-35b-a3b / taggen (lenient parse)": {
+  "correct": 78,
+  "wrong": 0,
+  "unresolved": 3,
+  "fallback_ok": 3,
+  "calls": 0,
+  "cost": 0.0
+ }
+}

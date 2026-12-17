@@ -1,0 +1,218 @@
+# Labeled scene set for issue #814. FROZEN before any method was run (see FROZEN.sha256).
+# Label notation: <<id>> sits immediately before the opening quote mark of the quoted line it labels.
+# <<narrator>> = the speaker cannot be told from the text, or the quote is not speech; the right
+# answer is narrator fallback. Every quoted line must carry a label.
+# Header: cast = ids present; debatable = 1-based quote numbers whose label is a judgement call;
+# gen = setting sentence, present only for scenes also used in the model-writes-the-prose test.
+
+=== s01
+title: Issue fixture (following attribution, unknown speaker, misleading nearby name)
+cast: mara ren
+gen: A rainy night in a safe house. Someone unseen whispers the last line from outside.
+---
+Rain tapped the window. <<mara>>"Stay here," Mara said. <<ren>>"I'll check the door," replied Ren. Someone whispered, <<narrator>>"Too late."
+
+=== s02
+title: Following attribution, one speaker
+cast: brann kael
+---
+The forge ticked as it cooled. <<brann>>"Iron remembers every blow," said Brann, wiping his hands. He set the hammer down.
+
+=== s03
+title: Pronoun with a single candidate
+cast: teo
+---
+Teo leaned against the wall and flipped a coin. <<teo>>"Easy money," he said. The coin vanished into his sleeve.
+
+=== s04
+title: Ambiguous pronouns (two women, "she")
+cast: mara ilse
+debatable: 1 2
+---
+Mara and Ilse knelt over the wounded scout. <<narrator>>"He is still breathing," she said. <<narrator>>"Not for long," she added.
+
+=== s05
+title: Repeated names, vocatives, same speaker continuing after a full stop
+cast: mara ren ilse
+gen: Mara tries to stop Ren from leaving; Ilse offers to go with him.
+---
+<<mara>>"Ren, you can't go out there," Mara said.
+
+<<ren>>"Mara, I have to," Ren said. <<ren>>"They know my face."
+
+Mara said nothing for a long moment. <<mara>>"Then take Ilse," Mara said at last.
+
+<<ilse>>"I was already packing," Ilse said.
+
+=== s06
+title: Nested quotes and names inside speech
+cast: brann ren hale
+---
+<<ren>>"Brann told me, 'never trust the Warden,' and I listened," Ren said. Hale only smiled.
+
+<<hale>>"Brann talks too much," the Warden said.
+
+=== s07
+title: Interrupted speech, one speaker
+cast: mara
+gen: Mara refuses to leave a wounded friend behind.
+---
+<<mara>>"If you think," Mara said, <<mara>>"that I will leave him here, you are wrong."
+
+=== s08
+title: Interrupted by another speaker, then untagged alternation
+cast: mara ren
+debatable: 3 4
+---
+<<ren>>"We should--" Ren began. <<mara>>"Quiet," Mara said.
+
+<<ren>>"But the door--"
+
+<<mara>>"I said quiet."
+
+=== s09
+title: No dialogue (italic thought, names nearby)
+cast: mara ren
+---
+Mara and Ren crossed the yard in silence. *I don't trust him,* Mara thought, and her hand drifted to the hilt of her sword. Ren kept his eyes on the road. Nothing was said until the gate came in sight.
+
+=== s10
+title: Inner thought written as a quote, then real speech
+cast: mara ren
+debatable: 1
+---
+Mara watched Ren pick the lock. <<narrator>>"He is lying to me," she thought. <<ren>>"Almost there," Ren muttered.
+
+=== s11
+title: Action markup around and inside lines (#745 asterisks, bold quote)
+cast: mara teo ilse
+gen: A standoff at a cellar door. Mara warns everyone back, Teo shrugs her off, Ilse screams to run. Use asterisks for actions where natural.
+---
+<<mara>>"Stay back," *Mara said, drawing her blade.*
+
+*Teo shrugs.* <<teo>>"Suit yourself."
+
+<<ilse>>**"Run!"** Ilse cried.
+
+=== s12
+title: Misleading nearby names, unknown callers
+cast: mara ren hale
+---
+Mara watched Ren cross the yard toward the Warden's tower. <<narrator>>"Careful," someone called from the wall. Ren did not turn. <<narrator>>"Too slow," a second voice laughed. <<ren>>"Not today," Ren muttered, and Mara frowned.
+
+=== s13
+title: Cross-talk, both speak at once
+cast: mara ren teo
+debatable: 1 2
+---
+Mara and Ren spoke at once. <<narrator>>"Wait--" <<narrator>>"Go!" Teo looked from one to the other.
+
+=== s14
+title: Unnamed character, then titles used as aliases
+cast: mara hale
+---
+A guard in a rusted helm blocked the way. <<narrator>>"Halt," the guard said. <<mara>>"Stand aside," said the captain. <<hale>>"Let them through," the Warden called from the stairs.
+
+=== s15
+title: Two speakers, tags then untagged alternation
+cast: ilse teo
+debatable: 3 4
+---
+<<ilse>>"You took the ring," Ilse said.
+
+<<teo>>"I borrowed it," Teo said.
+
+<<ilse>>"From a corpse."
+
+<<teo>>"He was not using it."
+
+=== s16
+title: Four speakers around a map, with interruptions
+cast: mara ren ilse teo
+gen: Four companions argue over a map. Ren reports the pass is closed, Mara proposes the marsh, Ilse refuses to wade, Teo says he has a boat.
+---
+The four of them crowded around the map.
+
+<<ren>>"The pass is closed," Ren said.
+
+<<mara>>"Then we go through the marsh," said Mara.
+
+<<ilse>>"I will not," Ilse said, <<ilse>>"walk through that water."
+
+<<teo>>"Nobody asked you to walk," Teo said. <<teo>>"I brought a boat."
+
+=== s17
+title: Six NPCs in one hall (all six speak)
+cast: orsa brann mara ren teo ilse kael
+gen: Lady Orsa addresses her council after a granary fire. Six council members each speak in turn.
+---
+Lady Orsa rose and the hall fell quiet.
+
+<<orsa>>"The harvest is lost," said Lady Orsa.
+
+<<brann>>"The fire took the granary," Brann said, <<brann>>"not the fields."
+
+<<mara>>"Then someone lit it," said Mara.
+
+<<ren>>"I saw a rider leave before dawn," Ren said.
+
+<<teo>>"Everyone saw a rider," Teo said. <<teo>>"Nobody saw a face."
+
+<<ilse>>"The dead do not accuse," Ilse said softly. <<ilse>>"But the living will."
+
+=== s18
+title: Six speakers with titles, pronouns and action-only lead-ins
+cast: orsa brann mara ren teo ilse
+---
+The duchess rose. <<orsa>>"Enough," she said, and the hall obeyed.
+
+<<brann>>"The iron was cut, not melted," Old Brann growled.
+
+The cleric shook her head. <<ilse>>"We do not know that."
+
+<<teo>>"The rogue knows plenty," Teo said, grinning. <<narrator>>"Careful," someone murmured behind him.
+
+<<mara>>"I do not guess," said Captain Voss. <<ren>>"No," the scout said. <<ren>>"You hunt."
+
+=== s19
+title: Shared alias (two characters answer to "Hale")
+cast: hale hale_jr
+debatable: 1
+---
+Hale stood between the gates. <<narrator>>"Open them," Hale said. <<hale_jr>>"Father, no," Young Hale said.
+
+=== s20
+title: Quotes that are not speech (sign, scare quotes)
+cast: mara
+---
+The sign over the door read <<narrator>>"Closed," but the lamp inside was lit. Mara had been called worse than a <<narrator>>"trespasser" before. <<mara>>"Open up," Mara said.
+
+=== s21
+title: Curly quotes and the player's own lines
+cast: kael brann
+---
+<<kael>>“Lead on,” Kael said.
+
+<<brann>>“Gladly,” Brann replied, and he lifted the lantern.
+
+=== s22
+title: Speaker named in an earlier sentence, wrong name adjacent
+cast: ren mara teo
+---
+Ren spoke first. <<ren>>"The north gate is open."
+
+Mara answered with a nod: <<mara>>"Then we go now."
+
+Teo frowned at Ren. <<teo>>"You trust that gate?"
+
+=== s23
+title: Descriptive reference that is not an alias
+cast: brann ilse
+---
+Brann, the old blacksmith, wiped his brow. <<brann>>"It will hold," the old blacksmith said.
+
+=== s24
+title: Another cast member's name inside the speech
+cast: mara hale
+---
+<<hale>>"Mara is not welcome here," the Warden said.
