@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (2026-12-10). Issue [#406](https://github.com/mthous72/AzeRPG/issues/406).
+Accepted (2026-12-10). Issue [#406](https://github.com/mthous72/AzeRPG/issues/406). Amended by
+[ADR-021](ADR-021-multiclass-sheets.md) (proposed): points 3 and 5 no longer hold for a sheet with
+more than one class.
 
 ## Context
 
