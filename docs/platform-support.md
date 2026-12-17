@@ -584,6 +584,7 @@ the engine applies to a check today (#565, #571):
 | Rule | Default | Off or changed |
 |---|---|---|
 | Conditions give disadvantage | on: poisoned or frightened gives disadvantage on ability checks | no disadvantage from conditions |
+| Conditions fail saves | on: paralyzed, petrified, stunned or unconscious fails Strength and Dexterity saving throws without a roll; the check shows what the conditions imply (incapacitated, prone, Speed 0) | no automatic save failures |
 | Armor hinders Stealth | on: armor with stealth disadvantage gives it on Dexterity (Stealth) | no armor disadvantage |
 | Exhaustion penalty | on: -2 per level on every check and saving throw | no exhaustion penalty |
 | Advantage from the situation | on: the check decision may ask for advantage or disadvantage | the request leaves that line out, and any call is ignored |

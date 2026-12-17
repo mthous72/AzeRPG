@@ -5,7 +5,8 @@
 /// The engine finds some itself, from the state it keeps: a player
 /// character the turn took to 0 hit points, who is unconscious until healed
 /// (once for each fall, #567), and a condition the story removed from a
-/// character who did not have it. The model may
+/// character who did not have it, and a condition the conditions table has
+/// no rule for (#877). The model may
 /// report others, such as a player's action that contradicts a world fact,
 /// with a `continuity_warning` proposal.
 ///
@@ -188,6 +189,17 @@ ContinuityResult continuityWarnings(
       ContinuityWarning(
         'The story said $name is no longer ${missing.condition}, '
         'but $name was not ${missing.condition}.',
+        source: WarningSource.engine,
+      ),
+    );
+  }
+  for (final unknown in mechanics?.unknownConditions ?? const []) {
+    final name = mechanics!.characters[unknown.target]?.name;
+    if (name == null) continue;
+    warnings.add(
+      ContinuityWarning(
+        'No rule for "${unknown.condition}" ($name): the engine kept it '
+        'but it changes no checks.',
         source: WarningSource.engine,
       ),
     );

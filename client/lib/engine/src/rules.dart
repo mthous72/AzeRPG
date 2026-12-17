@@ -54,4 +54,31 @@ class NarrativeCheckEngine {
       ].join('; '),
     }, env);
   }
+
+  /// [request]'s check failed without a roll (#877): a saving throw that a
+  /// condition fails automatically. The result has the shape of a roll's and
+  /// is valid, but its one die is a placeholder: the check's
+  /// `CheckAdvantage.autoFail` says why it failed, and nothing the player or
+  /// the model is shown includes a die.
+  RuleCheckResult autoFail(NarrativeCheckRequest request, String reason) {
+    final abilityModifier = ((request.abilityScore - 10) / 2).floor();
+    return RuleCheckResult.validate({
+      'check_kind': request.checkKind,
+      'ability': request.ability,
+      'skill_or_save': request.skillOrSave,
+      'breakdown': {
+        'rolls': [1],
+        'selected_roll': 1,
+        'ability_modifier': abilityModifier,
+        'proficiency_bonus': request.proficient ? request.proficiencyBonus : 0,
+        'other_modifier': request.otherModifier,
+        'total': 0,
+        'dc': request.dc,
+        'success': false,
+        'natural_one': false,
+        'natural_twenty': false,
+      },
+      'explanation': 'automatic failure; $reason',
+    }, env);
+  }
 }

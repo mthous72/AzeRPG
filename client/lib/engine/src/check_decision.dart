@@ -447,6 +447,7 @@ CheckAdvantage checkAdvantageOf(
   EngineRules rules = EngineRules.standard,
 }) => checkAdvantage(
   kind: decision.kind,
+  ability: decision.ability,
   skill: decision.skill,
   requested: decision.advantage,
   stats: stats,
@@ -491,7 +492,7 @@ String describeCheck(
     _capital(result.ability),
     if (skill != null && skill.isNotEmpty) '($skill)',
     result.checkKind == CheckKind.savingThrow ? 'saving throw' : 'check',
-    ?advantage.description,
+    if (advantage.autoFail == null) ?advantage.description,
   ].join(' ');
   final dice = roll.rolls.length > 1
       ? 'd20 ${roll.selectedRoll} (rolled ${roll.rolls.join(' and ')})'
@@ -508,13 +509,18 @@ String describeCheck(
       '${penalty.reason}: ${_signed(penalty.amount)}',
   ].join(', ');
   final who = actor == null || actor.isEmpty ? '' : '$actor: ';
-  final outcome =
+  // A save a condition fails (#877) has no dice to show.
+  final outcome = switch (advantage.autoFail) {
+    final reason? => '$who$what: $reason. Failure.',
+    null =>
       '$who$what: $parts = ${roll.total} against ${roll.dc}. '
-      '${roll.success ? 'Success' : 'Failure'}.';
-  return switch (advantage.houseRulesDescription) {
-    final rules? => '$outcome $rules',
-    null => outcome,
+          '${roll.success ? 'Success' : 'Failure'}.',
   };
+  return [
+    outcome,
+    ?advantage.effectsDescription,
+    ?advantage.houseRulesDescription,
+  ].join(' ');
 }
 
 /// What a turn's prompt tells the model about [result], rolled with
@@ -529,7 +535,7 @@ String checkResultInstruction(
   String? actor,
 }) =>
     '[rules result]\n'
-    'The engine rolled a check for '
+    'The engine ${advantage.autoFail == null ? 'rolled' : 'resolved'} a check for '
     '${actor == null || actor.isEmpty ? 'this action' : "$actor's action"}, '
     'and its result is final.\n'
     '${describeCheck(result, advantage: advantage, actor: actor)}\n'

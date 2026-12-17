@@ -7,6 +7,7 @@
 /// features are built here), so this has no parity fixtures.
 library;
 
+import 'conditions.dart';
 import 'death_saves.dart';
 import 'experience.dart';
 import 'inventory.dart';
@@ -149,9 +150,13 @@ class MechanicalCharacter {
         : '$current of $maximum hit points';
     final conditions = state.conditions;
     final saves = _deathSaves(state);
+    // What the conditions imply, such as incapacitated, and a Speed of 0
+    // (#877): shown, not stored.
+    final effects = conditionEffects(conditions).descriptions;
+    final implied = effects.isEmpty ? '' : '; effects: ${effects.join(', ')}';
     return conditions.isEmpty
         ? '$hitPoints; no conditions$saves'
-        : '$hitPoints; ${conditions.join(', ')}$saves';
+        : '$hitPoints; ${conditions.join(', ')}$saves$implied';
   }
 
   /// At 0 hit points, whether the character is at 0 (#568).
@@ -302,6 +307,7 @@ class MechanicalResult {
     this.outcomes = const [],
     this.rejected = const [],
     this.missingConditions = const [],
+    this.unknownConditions = const [],
   });
 
   /// Each character after the turn, by [MechanicalTarget].
@@ -319,6 +325,11 @@ class MechanicalResult {
   /// Each condition the turn removed from a character who did not have
   /// it, by [MechanicalTarget]: a contradiction, not a change.
   final List<({String target, String condition})> missingConditions;
+
+  /// Each condition the turn added that the conditions table does not know
+  /// (#877), by [MechanicalTarget]. It is stored all the same: the story may
+  /// need a state of its own, such as `stable`.
+  final List<({String target, String condition})> unknownConditions;
 }
 
 /// The characters after [turn]'s mechanical proposals.
@@ -350,6 +361,7 @@ MechanicalResult applyMechanicalProposals(
   final outcomes = <MechanicalOutcome>[];
   final rejected = <RejectedMechanicalProposal>[];
   final missing = <({String target, String condition})>[];
+  final unknown = <({String target, String condition})>[];
   // The targets the engine woke this turn: removing their unconsciousness
   // again is no contradiction.
   final woken = <String>{};
@@ -452,6 +464,15 @@ MechanicalResult applyMechanicalProposals(
         }
         return false;
       }
+      // A condition no rule is known for (#877) is kept, and reported, so a
+      // typo cannot pass for a harmless condition. The engine's own states
+      // are not unknown.
+      if (change.changeType == MechanicalChangeType.conditionAdded &&
+          named != stableCondition &&
+          named != deadCondition &&
+          parseCondition(change.condition!) == null) {
+        unknown.add((target: target, condition: change.condition!));
+      }
       final woke = _wakes(before.state, after);
       after = _atZero(
         before.state,
@@ -476,6 +497,7 @@ MechanicalResult applyMechanicalProposals(
     outcomes: outcomes,
     rejected: rejected,
     missingConditions: missing,
+    unknownConditions: unknown,
   );
 }
 
