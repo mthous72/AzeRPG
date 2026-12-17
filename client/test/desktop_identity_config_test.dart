@@ -21,6 +21,13 @@ void main() {
     );
   });
 
+  test('older compilers build just_audio_windows as C++17 (#813)', () {
+    final script = read('tool/configure_windows_runner.ps1');
+    expect(script, contains('if(TARGET just_audio_windows_plugin'));
+    expect(script, contains('MSVC_VERSION LESS 1930'));
+    expect(script, contains('CXX_STANDARD 17'));
+  });
+
   test('the Linux build gets the final application ID', () {
     final script = read('../tools/build_linux.sh');
     expect(

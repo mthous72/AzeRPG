@@ -818,6 +818,36 @@ It needs no key and costs nothing. It works offline, and the story text never le
   ends at a safety timeout (twice its expected length at 150 words a minute, plus 5 seconds),
   and an engine error ends the passage. So the button never stays on Stop.
 
+#### Returned audio clips (groundwork)
+
+A clip player and a disk cache are in place for voices that return audio rather than speaking
+on the device (#813, [ADR-020](decisions/ADR-020-audio-clip-player.md)). Nothing in the app
+makes clips yet: a custom speech provider (#815) and cloud voices (#770) will. Device voices are
+unchanged.
+
+- **Player:** `just_audio`, using ExoPlayer on Android and the Windows media player through
+  `just_audio_windows` (`client/lib/services/speech/clip_player.dart`). Clips are always played
+  from a file. Linux has no clip player.
+- **Checks:** a returned WAV is checked before it is kept or played. Empty data, data cut short,
+  data that is not audio, and encodings other than PCM or float are rejected. A WAV with
+  placeholder lengths in its header, as Kokoro-FastAPI streams it, is accepted. Its header is
+  rewritten with the true lengths, and its duration comes from the byte count. A clip that fails
+  ends the passage; no text is skipped.
+- **Cache:** `speech_clips` in the app's cache folder. That is `%LOCALAPPDATA%\<company>\<app>`
+  on Windows and the app's cache directory on Android, which Android may clear.
+  - Each clip is kept by an opaque key built from the campaign, the spoken text, the speech
+    profile and its revision, the model, the voice, the synthesis settings and the format. The
+    key holds no API key and no volume.
+  - The cache holds at most 200 MB. The least recently used clips go first.
+  - A clip is written to a temporary file and moved into place only if nothing removed it
+    meanwhile.
+  - Deleting a campaign deletes its clips.
+- **Not in exports or backups:** the cache is not in the database, so campaign exports, full
+  backups and Android auto backup never include it.
+- **Timing:** while a clip is being prepared it has its own limit (2 minutes), and running out
+  fails the passage. The safety timeout starts only when the audio does: one and a half times the
+  clip's length, plus 5 seconds.
+
 ### Advanced features
 
 **Tools › Advanced features**, a checkbox on the home screen, turns the app's advanced features

@@ -1,6 +1,7 @@
 import '../campaign_setting_keys.dart';
 import '../local_database.dart';
 import '../portable/safety_copies.dart';
+import '../speech/clip_cache.dart';
 
 /// Deletes a campaign from this device for good (#413): its row, turns,
 /// snapshots, recap, engine state and the settings kept for it, such as its
@@ -9,11 +10,24 @@ import '../portable/safety_copies.dart';
 ///
 /// With [SafetyCopies], a safety copy of the campaign is kept in the same
 /// transaction (#562), so it can be brought back.
+///
+/// With a [ClipCache], the campaign's spoken clips are purged once the
+/// delete has committed (#813). They are only a cache: a safety copy does
+/// not keep them, and a failed purge does not fail the delete.
 class CampaignDeleter {
-  CampaignDeleter(this._database, {this._safetyCopies});
+  CampaignDeleter(this._database, {this._safetyCopies, this._clipCache});
 
   final LocalDatabaseApi _database;
   final SafetyCopies? _safetyCopies;
+  final ClipCache? _clipCache;
+
+  Future<void> _purgeClips(Iterable<String> campaignIds) async {
+    final cache = _clipCache;
+    if (cache == null) return;
+    for (final id in campaignIds) {
+      await cache.purgeCampaign(id);
+    }
+  }
 
   /// Whether a delete keeps a safety copy (#562).
   bool get keepsSafetyCopies => _safetyCopies != null;
@@ -25,18 +39,25 @@ class CampaignDeleter {
   Future<void> delete(String campaignId, {bool withoutCopy = false}) async {
     final changes = changesFor(campaignId);
     final safety = withoutCopy ? null : _safetyCopies;
-    if (safety == null) return _database.applyChanges(changes);
-    final copy = await safety.changesToKeep([
-      campaignId,
-    ], SafetyCopyReason.delete);
-    await _database.applyChanges(
-      LocalChanges(
-        clearedCampaigns: changes.clearedCampaigns,
-        deletedRows: changes.deletedRows,
-        deletedSettings: {...changes.deletedSettings, ...copy.deletedSettings},
-        settings: copy.settings,
-      ),
-    );
+    if (safety == null) {
+      await _database.applyChanges(changes);
+    } else {
+      final copy = await safety.changesToKeep([
+        campaignId,
+      ], SafetyCopyReason.delete);
+      await _database.applyChanges(
+        LocalChanges(
+          clearedCampaigns: changes.clearedCampaigns,
+          deletedRows: changes.deletedRows,
+          deletedSettings: {
+            ...changes.deletedSettings,
+            ...copy.deletedSettings,
+          },
+          settings: copy.settings,
+        ),
+      );
+    }
+    await _purgeClips([campaignId]);
   }
 
   /// Deletes the campaigns [campaignIds] (#786, #810): all of them, or, if
@@ -57,16 +78,23 @@ class CampaignDeleter {
       deletedSettings: {for (final c in all) ...c.deletedSettings},
     );
     final safety = withoutCopy ? null : _safetyCopies;
-    if (safety == null) return _database.applyChanges(changes);
-    final copy = await safety.changesToKeep(ids, SafetyCopyReason.delete);
-    await _database.applyChanges(
-      LocalChanges(
-        clearedCampaigns: changes.clearedCampaigns,
-        deletedRows: changes.deletedRows,
-        deletedSettings: {...changes.deletedSettings, ...copy.deletedSettings},
-        settings: copy.settings,
-      ),
-    );
+    if (safety == null) {
+      await _database.applyChanges(changes);
+    } else {
+      final copy = await safety.changesToKeep(ids, SafetyCopyReason.delete);
+      await _database.applyChanges(
+        LocalChanges(
+          clearedCampaigns: changes.clearedCampaigns,
+          deletedRows: changes.deletedRows,
+          deletedSettings: {
+            ...changes.deletedSettings,
+            ...copy.deletedSettings,
+          },
+          settings: copy.settings,
+        ),
+      );
+    }
+    await _purgeClips(ids);
   }
 
   /// The changes that delete campaign [campaignId].

@@ -40,6 +40,26 @@ abstract interface class SpeechEngine {
   set onError(void Function(String message)? callback);
 }
 
+/// A [SpeechEngine] that has to prepare each piece before its audio begins
+/// (#813): a clip is looked up or requested, checked and decoded first.
+///
+/// [speak] only starts the preparation. Preparation and playback report
+/// separately: [onStarted] once the audio begins, with its length when
+/// known, then [SpeechEngine.onDone] at its end. A failure at either stage
+/// goes to [SpeechEngine.onError]. Nothing is reported for a piece after
+/// [stop] or after the next [speak].
+abstract interface class PreparingSpeechEngine implements SpeechEngine {
+  /// Starts a passage of [pieces], in order, belonging to campaign
+  /// [campaignId] (null for none, such as **Try it**). Its pieces are then
+  /// passed to [speak] one by one.
+  Future<void> beginPassage({
+    required String? campaignId,
+    required List<String> pieces,
+  });
+
+  set onStarted(void Function(Duration? length)? callback);
+}
+
 /// The speed passed to `flutter_tts` for [multiplier] times normal speed
 /// on Android or Windows. Both treat 0.5 as normal; Android doubles the
 /// value, Windows adds 0.5 to it (measured for #769).
