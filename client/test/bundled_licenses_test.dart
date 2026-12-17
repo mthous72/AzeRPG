@@ -93,6 +93,31 @@ void main() {
     expect(text, contains('modified copy'));
   });
 
+  test(
+    'the on-device voice notice names every credit #897 requires (#898)',
+    () {
+      const asset = 'assets/kokoro/NOTICE.txt';
+      expect(bundledLicenses.map((license) => license.asset), contains(asset));
+      final text = File(asset).readAsStringSync();
+      for (final credit in [
+        'Kokoro-82M',
+        'Koniwa',
+        'CC BY 3.0',
+        'SIWIS',
+        'CC BY 4.0',
+        'misaki',
+        'sherpa-onnx',
+        'ONNX Runtime',
+        'Apache License',
+        'MIT License',
+      ]) {
+        expect(text, contains(credit));
+      }
+      // The GPL espeak-ng data is never shipped (#897).
+      expect(text, contains('no espeak-ng'));
+    },
+  );
+
   test('registering adds each license with its text', () async {
     registerBundledLicenses();
 

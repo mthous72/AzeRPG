@@ -49,6 +49,19 @@ The app bundles a modified copy, the list of free providers and their free chat 
 - **Regenerate**: `python tools/providers/refresh_catalog.py --out client/assets/providers/free-providers.json` (needs the network; `--ref REF` picks the source commit, `--cache DIR` keeps the downloads and `--offline` rebuilds from them). The output is sorted, so a refresh shows only what changed.
 - **Size budget**: the JSON file may be at most 300 KiB; it is about 116 KB today. `client/test/provider_catalog_test.dart` enforces the budget and the data's integrity.
 
+## On-device voice
+
+Read-aloud can use an on-device voice, Kokoro (#898, [ADR-023](docs/decisions/ADR-023-on-device-kokoro.md)). It is opt-in: the voice files are downloaded only when the player chooses it. What it is made of:
+
+- **Kokoro-82M** (Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M), the voice model, in the int8 `kokoro-multi-lang-v1_0` build with English files only. Its model card credits two Creative Commons Attribution datasets used in training: **Koniwa `tnc`** (CC BY 3.0) and **SIWIS** (CC BY 4.0).
+- **sherpa-onnx** (Apache-2.0, https://github.com/k2-fsa/sherpa-onnx), the engine, through the `sherpa_onnx` Dart package, version 2.0.4 or later. From 2.0.0 it has no espeak-ng or piper-phonemize code, so no GPL code is linked, and `espeak-ng-data` is not downloaded (#897).
+- **ONNX Runtime** (MIT, https://github.com/microsoft/onnxruntime), the network runtime inside the native libraries.
+- **misaki** word lists (Apache-2.0, https://github.com/hexgrad/misaki), the source of the English pronunciation dictionaries the sherpa-onnx maintainer built. The misaki repository does not say where its entries came from, so only its own license is credited.
+- **Hosting**: the model files are served from the sherpa-onnx maintainer's Hugging Face repository (`csukuangfj/kokoro-int8-multi-lang-v1_0`) at a pinned commit, and each file is checked against a fixed size and SHA-256 before it is used.
+- The pronunciation rules for names and invented words are this project's own.
+
+Flutter does not collect licenses for native libraries or downloaded files, so `client/assets/kokoro/NOTICE.txt` carries the notices and the license texts, shown under **Tools › Credits and licenses**. The `sherpa_onnx` Dart package (Apache-2.0) is collected by Flutter as usual.
+
 ## Android audio player
 
 On Android, read-aloud clips (#813, [ADR-020](docs/decisions/ADR-020-audio-clip-player.md)) play through ExoPlayer from AndroidX Media3 (Apache-2.0, https://github.com/androidx/media), a Gradle dependency of the `just_audio` plugin. Flutter does not collect licenses for Gradle dependencies, so `client/assets/android_player/LICENSE.txt` carries the notice and the license text, shown under **Tools › Credits and licenses**. The Dart packages (`just_audio`, `just_audio_windows`) are MIT and are collected by Flutter as usual.

@@ -3,7 +3,8 @@
 // License, which must travel with the font, the art credits, and the game
 // rules content's attribution (the SRD 5.2.1, CC-BY-4.0, #406) and the free
 // provider catalog's (Awesome Free AI APIs, CC BY 4.0, #443), and the
-// Android audio player's (AndroidX Media3, Apache-2.0, #813). Flutter's
+// Android audio player's (AndroidX Media3, Apache-2.0, #813) and the
+// on-device voice's (Kokoro, sherpa-onnx, ONNX Runtime, #898). Flutter's
 // license page lists them beside the packages it collects itself. See
 // CREDITS.md.
 import 'package:flutter/foundation.dart';
@@ -36,6 +37,12 @@ const bundledLicenses = <BundledLicense>[
   (
     packages: ['AndroidX Media3 (ExoPlayer)'],
     asset: 'assets/android_player/LICENSE.txt',
+  ),
+  // The on-device Kokoro voice (#898): native libraries and downloaded
+  // model files, which Flutter does not collect either.
+  (
+    packages: ['On-device voice (Kokoro, sherpa-onnx, ONNX Runtime)'],
+    asset: 'assets/kokoro/NOTICE.txt',
   ),
 ];
 
