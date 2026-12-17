@@ -1,0 +1,343 @@
+/// Installs, checks and removes the on-device Kokoro voice files (#898).
+// Private fields cannot be named parameters, so the constructor assigns them.
+// ignore_for_file: prefer_initializing_formals
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../legacy_data_migrator.dart';
+import 'kokoro_voice_manifest.dart';
+
+/// Why an install or the start-up check failed. The message is fit to show
+/// the player: no URL, path or response body.
+enum KokoroInstallProblem {
+  network('The download failed. Check the connection and try again.'),
+  badFile('A downloaded file did not match what was expected. Try again.'),
+  noRoom('The voice could not be saved. Check the free space and try again.'),
+  broken('The installed voice is damaged. Install it again.');
+
+  const KokoroInstallProblem(this.message);
+  final String message;
+}
+
+sealed class KokoroVoiceState {
+  const KokoroVoiceState();
+}
+
+/// This device cannot use the voice. [reason] is text for the player.
+class KokoroUnavailable extends KokoroVoiceState {
+  const KokoroUnavailable(this.reason);
+  final String reason;
+}
+
+class KokoroNotInstalled extends KokoroVoiceState {
+  const KokoroNotInstalled();
+}
+
+class KokoroDownloading extends KokoroVoiceState {
+  const KokoroDownloading(this.doneBytes, this.totalBytes);
+  final int doneBytes;
+  final int totalBytes;
+}
+
+class KokoroInstalled extends KokoroVoiceState {
+  const KokoroInstalled();
+}
+
+class KokoroInstallFailed extends KokoroVoiceState {
+  const KokoroInstallFailed(this.problem);
+  final KokoroInstallProblem problem;
+}
+
+/// The app-support folder, or null where there is none (under `flutter
+/// test`, where path_provider would create a real folder).
+Future<String?> kokoroDeviceRoot() async {
+  if (LegacyDataMigrator.underTest(Platform.environment)) return null;
+  final support = await getApplicationSupportDirectory();
+  return support.path;
+}
+
+class KokoroVoiceStore extends ChangeNotifier {
+  KokoroVoiceStore({
+    Future<String?> Function() root = kokoroDeviceRoot,
+    http.Client? client,
+    List<KokoroVoiceFile> files = KokoroVoiceManifest.files,
+    Future<void> Function()? beforeRemove,
+    Future<void> Function()? afterRemove,
+  }) : _root = root,
+       _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _files = files,
+       _beforeRemove = beforeRemove,
+       _afterRemove = afterRemove;
+
+  final Future<String?> Function() _root;
+  final http.Client _client;
+  final bool _ownsClient;
+  final List<KokoroVoiceFile> _files;
+
+  /// Runs before the folder is deleted (frees the engine, which holds the
+  /// files open).
+  final Future<void> Function()? _beforeRemove;
+
+  /// Runs after (switches the provider off Kokoro).
+  final Future<void> Function()? _afterRemove;
+
+  static const markerName = 'installed.json';
+
+  KokoroVoiceState _state = const KokoroNotInstalled();
+  KokoroVoiceState get state => _state;
+
+  bool _cancel = false;
+  bool _busy = false;
+  bool _disposed = false;
+
+  int get _total => _files.fold(0, (sum, f) => sum + f.bytes);
+
+  void _set(KokoroVoiceState next) {
+    _state = next;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Marks the voice unusable here, with [reason] for the player.
+  void markUnavailable(String reason) => _set(KokoroUnavailable(reason));
+
+  /// The folder of the installed voice, or null when it is not installed.
+  Future<String?> installedFolder() async {
+    if (_state is! KokoroInstalled) return null;
+    return _folder();
+  }
+
+  Future<String?> _folder() async {
+    final root = await _root();
+    if (root == null) return null;
+    return p.join(root, 'voices', KokoroVoiceManifest.folderName);
+  }
+
+  /// Reads the disk and sets [state]: installed when the marker is there
+  /// and every file has its size, broken when files are there without
+  /// that, not installed when the folder is empty or missing. The hashes
+  /// were checked at install, so this stays fast.
+  Future<void> refresh() async {
+    if (_busy || _state is KokoroUnavailable) return;
+    final folder = await _folder();
+    if (folder == null || !await Directory(folder).exists()) {
+      _set(const KokoroNotInstalled());
+      return;
+    }
+    final entries = await Directory(folder).list().toList();
+    final leftovers = entries.where(
+      (e) => !p.basename(e.path).endsWith('.part'),
+    );
+    if (leftovers.isEmpty) {
+      _set(const KokoroNotInstalled());
+      return;
+    }
+    _set(
+      await _looksInstalled(folder)
+          ? const KokoroInstalled()
+          : const KokoroInstallFailed(KokoroInstallProblem.broken),
+    );
+  }
+
+  Future<bool> _looksInstalled(String folder) async {
+    try {
+      final marker = File(p.join(folder, markerName));
+      if (!await marker.exists()) return false;
+      final json = jsonDecode(await marker.readAsString());
+      if (json is! Map || json['tag'] != KokoroVoiceManifest.tag) return false;
+      for (final f in _files) {
+        final file = File(p.join(folder, f.name));
+        if (!await file.exists() || await file.length() != f.bytes) {
+          return false;
+        }
+      }
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Downloads every file that is not already there and correct, checks
+  /// each, and writes the marker last.
+  Future<void> install() async {
+    if (_busy || _state is KokoroUnavailable) return;
+    final folder = await _folder();
+    if (folder == null) return;
+    _busy = true;
+    _cancel = false;
+    var done = 0;
+    try {
+      await Directory(folder).create(recursive: true);
+      final marker = File(p.join(folder, markerName));
+      if (await marker.exists()) await marker.delete();
+      _set(KokoroDownloading(0, _total));
+      for (final f in _files) {
+        if (_cancel) throw const _Cancelled();
+        if (await _passes(File(p.join(folder, f.name)), f)) {
+          done += f.bytes;
+          _set(KokoroDownloading(done, _total));
+          continue;
+        }
+        final base = done;
+        await _fetch(
+          f,
+          folder,
+          (n) => _set(KokoroDownloading(base + n, _total)),
+        );
+        done += f.bytes;
+      }
+      await marker.writeAsString(
+        jsonEncode({
+          'tag': KokoroVoiceManifest.tag,
+          'files': {for (final f in _files) f.name: f.sha256},
+        }),
+        flush: true,
+      );
+      _set(const KokoroInstalled());
+    } on _Cancelled {
+      await _clearParts(folder);
+      _set(const KokoroNotInstalled());
+    } on _Bad catch (e) {
+      await _clearParts(folder);
+      _set(KokoroInstallFailed(e.problem));
+    } on FileSystemException {
+      await _clearParts(folder);
+      _set(const KokoroInstallFailed(KokoroInstallProblem.noRoom));
+    } on Object {
+      await _clearParts(folder);
+      _set(const KokoroInstallFailed(KokoroInstallProblem.network));
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// Stops a running install. Nothing half-written stays.
+  void cancelInstall() => _cancel = true;
+
+  Future<bool> _passes(File file, KokoroVoiceFile f) async {
+    try {
+      if (!await file.exists() || await file.length() != f.bytes) return false;
+      final digest = await sha256.bind(file.openRead()).first;
+      return digest.toString() == f.sha256;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _fetch(
+    KokoroVoiceFile f,
+    String folder,
+    void Function(int) onBytes,
+  ) async {
+    final part = File(p.join(folder, '${f.name}.part'));
+    IOSink? sink;
+    try {
+      // Only the manifest's address is asked for. Redirects are followed
+      // (the host serves files from a CDN); the hash is what makes that
+      // safe.
+      final request = http.Request('GET', KokoroVoiceManifest.urlOf(f))
+        ..followRedirects = true
+        ..maxRedirects = 5;
+      final response = await _client.send(request);
+      if (_cancel) throw const _Cancelled();
+      if (response.statusCode != 200) {
+        throw const _Bad(KokoroInstallProblem.network);
+      }
+      sink = part.openWrite();
+      final output = _DigestCatcher();
+      final hash = sha256.startChunkedConversion(output);
+      var got = 0;
+      await for (final chunk in response.stream) {
+        if (_cancel) throw const _Cancelled();
+        got += chunk.length;
+        if (got > f.bytes) throw const _Bad(KokoroInstallProblem.badFile);
+        hash.add(chunk);
+        sink.add(chunk);
+        onBytes(got);
+      }
+      hash.close();
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      if (got != f.bytes || output.digest.toString() != f.sha256) {
+        throw const _Bad(KokoroInstallProblem.badFile);
+      }
+      final target = File(p.join(folder, f.name));
+      if (await target.exists()) await target.delete();
+      await part.rename(target.path);
+    } finally {
+      try {
+        await sink?.close();
+      } on Object {
+        // The write already failed; the .part goes next.
+      }
+      if (await part.exists()) await part.delete();
+    }
+  }
+
+  Future<void> _clearParts(String folder) async {
+    try {
+      final dir = Directory(folder);
+      if (!await dir.exists()) return;
+      await for (final e in dir.list()) {
+        if (e is File && e.path.endsWith('.part')) await e.delete();
+      }
+    } on Object {
+      // A leftover .part is deleted by the next install.
+    }
+  }
+
+  /// Frees the engine, deletes the folder, then lets the caller reset the
+  /// provider.
+  Future<void> remove() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await _beforeRemove?.call();
+      final folder = await _folder();
+      if (folder != null && await Directory(folder).exists()) {
+        await Directory(folder).delete(recursive: true);
+      }
+      _set(const KokoroNotInstalled());
+      await _afterRemove?.call();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _cancel = true;
+    if (_ownsClient) _client.close();
+    super.dispose();
+  }
+}
+
+class _Cancelled implements Exception {
+  const _Cancelled();
+}
+
+class _Bad implements Exception {
+  const _Bad(this.problem);
+  final KokoroInstallProblem problem;
+}
+
+/// Receives the one digest a chunked hash produces.
+class _DigestCatcher implements Sink<Digest> {
+  Digest? _digest;
+  Digest get digest => _digest!;
+  @override
+  void add(Digest data) => _digest = data;
+  @override
+  void close() {}
+}
