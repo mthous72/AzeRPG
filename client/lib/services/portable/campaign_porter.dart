@@ -10,6 +10,7 @@ import '../engine_campaign.dart';
 import '../ids.dart';
 import '../engine_state_store.dart';
 import '../local_database_api.dart';
+import '../local_database_io.dart' show LocalDatabase;
 import '../snapshot_chain.dart';
 import '../settings/explicit_mode_store.dart';
 import 'campaign_bundle.dart';
@@ -185,9 +186,8 @@ class CampaignPorter {
   final String Function() _newId;
   final int _maxBytes;
 
-  /// The local database schema a bundle records. Kept in step with
-  /// LocalDatabase.schemaVersion.
-  static const databaseSchema = 13;
+  /// The local database schema a bundle records.
+  static const databaseSchema = LocalDatabase.schemaVersion;
 
   /// How many snapshots (restore points) an export carries for each
   /// campaign: its latest ones (#552). Each snapshot keeps a whole engine

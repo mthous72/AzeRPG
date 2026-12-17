@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:azerpg_client/services/legacy_data_migrator.dart';
 import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
@@ -21,7 +22,7 @@ void checkIsolatedFolder(
   required String os,
   required Map<String, String> environment,
 }) {
-  final reachable = LocalDatabase.legacySupportFolders(
+  final reachable = LegacyDataMigrator.legacySupportFolders(
     os: os,
     environment: environment,
     supportFolder: folder,
