@@ -134,6 +134,18 @@ What this shows:
 
 The espeak-ng blocker is cleared (see [issue-897-espeak-license.md](issue-897-espeak-license.md)).
 
+## Listening, backgrounding and model choice (Pixel 7 Pro, 2026-12-17)
+
+**Backgrounding.** A long run was started, then the app was sent to the home screen, then the screen was locked, then the app was brought back. One sentence that normally takes 3.4 s took 142 s: the work was frozen while the app was in the background with the screen off. The app was not killed. When it came back, the work resumed at normal speed and the finished sentence was valid, with no text lost. So preparing a reply only makes progress while the app is on screen. A foreground service with a notification might change that. It was not tried.
+
+**Voices in the model that was measured.** `kokoro-int8-multi-lang-v1_1` has 103 voices, but only three are English: `af_maple` (0), `af_sol` (1) and `bf_vale` (2). The rest are Chinese. Every speed figure above used voice 0, `af_maple`. The English voices from the #812 listening (`af_heart`, `af_bella`, `bm_george` and others) belong to v1_0.
+
+**The v1_0 int8 model was much slower.** `kokoro-int8-multi-lang-v1_0` (126 MB, 54 voices including `af_heart`) took 88 s to make 6.4 s of audio on the same phone, a real-time factor of 13.8 to 16, with 18 s to load. The v1_1 model took 1.1 to 1.6. The cause was not found. It was not heat or memory. So the faster v1_1 model is the one to use, and it gives only three English voices. Re-test before choosing a different model.
+
+**Listening.** Six sample clips were made on the phone with `af_maple`, `af_sol` and `bf_vale`, two lines each, and placed in the phone's Download folder under `kokoro-listening`. The result of the listening is recorded on #898.
+
+**Battery drain** is not measured and is left to players.
+
 ## What a device run must measure (still to do)
 
 On the lowest-end phone the project targets, and one mid-range phone:
