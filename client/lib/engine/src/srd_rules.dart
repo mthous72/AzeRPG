@@ -31,6 +31,25 @@ List<int> _ints(Object? value) => (value as List).cast<int>();
 List<Map<String, dynamic>> _maps(Object? value) =>
     (value as List).cast<Map<String, dynamic>>();
 
+List<MulticlassSlotRow> _multiclassSlots(Object? value) {
+  final rows = [
+    for (final r in _maps(value))
+      (
+        casterLevel: r['caster_level'] as int,
+        spellSlots: _ints(r['spell_slots']),
+      ),
+  ];
+  if (rows.length != 20 ||
+      [for (final r in rows) r.casterLevel].join(',') !=
+          List.generate(20, (i) => i + 1).join(',') ||
+      rows.any((r) => r.spellSlots.length != 9)) {
+    throw const FormatException(
+      'the multiclass spell slot table is not 20 rows of 9 counts',
+    );
+  }
+  return rows;
+}
+
 /// A skill: its key (`sleight-of-hand`), name and ability.
 class SrdSkill {
   SrdSkill._(Map<String, dynamic> json)
@@ -130,6 +149,91 @@ class SrdSubclass {
 /// skill when [from] is empty.
 typedef SkillChoices = ({int count, List<String> from});
 
+/// What a character needs to take a level in a class (ADR-021 point 3): a
+/// score of at least [minimum] in [abilities], all of them when [any] is
+/// false, one of them when it is true (Fighter: Strength or Dexterity).
+class SrdMulticlassPrerequisites {
+  SrdMulticlassPrerequisites._(Map<String, dynamic> json)
+    : minimum = json['minimum'] as int,
+      any = json['mode'] == 'any',
+      abilities = _texts(json['abilities']);
+
+  final int minimum;
+  final bool any;
+  final List<String> abilities;
+
+  /// Whether [score] (an ability key to its score) meets the requirement.
+  bool met(int Function(String ability) score) => any
+      ? abilities.any((a) => score(a) >= minimum)
+      : abilities.every((a) => score(a) >= minimum);
+}
+
+/// What a class gives a character who takes it as a later class (ADR-021
+/// point 4): armor (`light`, `medium`, `shield`), weapon (`martial`) and tool
+/// names, tools of the player's choice, and skills to pick. Names and counts
+/// only.
+class SrdMulticlassProficiencies {
+  SrdMulticlassProficiencies._(Map<String, dynamic> json)
+    : armor = _texts(json['armor']),
+      weapons = _texts(json['weapons']),
+      tools = _texts(json['tools']),
+      toolChoices = [
+        for (final c in _maps(json['tool_choices']))
+          (count: c['count'] as int, kind: c['kind'] as String),
+      ],
+      skillChoices = (
+        count: (json['skill_choices'] as Map)['count'] as int,
+        from: _texts((json['skill_choices'] as Map)['from']),
+      );
+
+  final List<String> armor;
+  final List<String> weapons;
+  final List<String> tools;
+  final List<({int count, String kind})> toolChoices;
+
+  /// [count] skills of [SkillChoices.from], or of any skill when it is empty.
+  /// A count of 0 means the class gives no skill.
+  final SkillChoices skillChoices;
+
+  bool get isEmpty =>
+      armor.isEmpty &&
+      weapons.isEmpty &&
+      tools.isEmpty &&
+      toolChoices.isEmpty &&
+      skillChoices.count == 0;
+}
+
+/// A class's multiclassing data (#870).
+class SrdMulticlass {
+  SrdMulticlass._(Map<String, dynamic> json)
+    : prerequisites = SrdMulticlassPrerequisites._(
+        json['prerequisites'] as Map<String, dynamic>,
+      ),
+      proficiencies = SrdMulticlassProficiencies._(
+        json['proficiencies'] as Map<String, dynamic>,
+      ),
+      casterContribution = json['caster_contribution'] as String {
+    if (!const ['full', 'half', 'none'].contains(casterContribution)) {
+      throw FormatException('unknown caster contribution $casterContribution');
+    }
+  }
+
+  final SrdMulticlassPrerequisites prerequisites;
+  final SrdMulticlassProficiencies proficiencies;
+
+  /// How the class's levels count toward the Multiclass Spellcaster level:
+  /// `full` (every level), `half` (half the levels, rounded up) or `none`.
+  /// Warlock is `none`: Pact Magic is a separate pool.
+  final String casterContribution;
+
+  /// This class's contribution to the caster level for [level] levels in it.
+  int casterLevelFor(int level) => switch (casterContribution) {
+    'full' => level,
+    'half' => (level + 1) ~/ 2,
+    _ => 0,
+  };
+}
+
 class SrdClass {
   SrdClass._(Map<String, dynamic> json)
     : key = json['key'] as String,
@@ -151,6 +255,7 @@ class SrdClass {
       spellcasting = json['spellcasting'] == null
           ? null
           : SrdSpellcasting._(json['spellcasting'] as Map<String, dynamic>),
+      multiclass = SrdMulticlass._(json['multiclass'] as Map<String, dynamic>),
       subclass = SrdSubclass._(json['subclass'] as Map<String, dynamic>),
       levels = [for (final l in _maps(json['levels'])) SrdLevel._(l)] {
     if (levels.length != 20 ||
@@ -171,6 +276,7 @@ class SrdClass {
   final String? toolProficiencies;
   final List<SrdEquipmentOption> startingEquipment;
   final SrdSpellcasting? spellcasting;
+  final SrdMulticlass multiclass;
   final SrdSubclass subclass;
   final List<SrdLevel> levels;
 
@@ -327,11 +433,16 @@ class SrdSpell {
   final List<String> classes;
 }
 
+/// The SRD's Multiclass Spellcaster table (ADR-021 point 5): the nine slot
+/// counts for one caster level, 1 to 20.
+typedef MulticlassSlotRow = ({int casterLevel, List<int> spellSlots});
+
 /// The SRD 5.2.1 rules data. Read-only.
 class SrdRules {
   SrdRules._({
     required this.skills,
     required this.classes,
+    required this.multiclassSpellSlots,
     required this.species,
     required this.backgrounds,
     required this.feats,
@@ -360,6 +471,7 @@ class SrdRules {
       return SrdRules._(
         skills: [for (final s in _maps(json['skills'])) SrdSkill._(s)],
         classes: [for (final c in _maps(json['classes'])) SrdClass._(c)],
+        multiclassSpellSlots: _multiclassSlots(json['multiclass_spell_slots']),
         species: [for (final s in _maps(json['species'])) SrdSpecies._(s)],
         backgrounds: [
           for (final b in _maps(json['backgrounds'])) SrdBackground._(b),
@@ -375,6 +487,9 @@ class SrdRules {
 
   final List<SrdSkill> skills;
   final List<SrdClass> classes;
+
+  /// The Multiclass Spellcaster table, one row per caster level 1 to 20.
+  final List<MulticlassSlotRow> multiclassSpellSlots;
   final List<SrdSpecies> species;
   final List<SrdBackground> backgrounds;
   final List<SrdFeat> feats;
@@ -394,6 +509,16 @@ class SrdRules {
   SrdItem? item(String key) => _items[key];
   SrdSpell? spell(String key) => _spells[key];
   SrdSkill? skill(String key) => _skills[key];
+
+  /// The pooled spell slots (nine counts, spell levels 1 to 9) for a
+  /// Multiclass Spellcaster level of [casterLevel], 1 to 20. Warlock's Pact
+  /// Magic is not part of it.
+  List<int> multiclassSlotsFor(int casterLevel) {
+    if (casterLevel < 1 || casterLevel > 20) {
+      throw RangeError.range(casterLevel, 1, 20, 'casterLevel');
+    }
+    return multiclassSpellSlots[casterLevel - 1].spellSlots;
+  }
 
   /// The spells on [classKey]'s list, up to spell level [maxLevel] when it
   /// is given, ordered by level and then name.
