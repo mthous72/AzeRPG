@@ -60,6 +60,15 @@ example `263441530` is 15:30 UTC on 10 December 2026), so builds from `main` and
 `-BuildNumber` to choose one. The version name stays `0.1.0` from `pubspec.yaml`. The step's note
 in the summary table shows the number.
 
+## APK size
+
+`tools/check.ps1 -Release` builds one APK per ABI (`--split-per-abi`) with compressed native
+libraries (`useLegacyPackaging` in `client/android/app/build.gradle.kts`), and leaves out the unused
+`libsherpa-onnx-cxx-api.so`. Measured on 2026-12-17: the universal APK was 150.5 MB; the per-ABI
+APKs are about 24 MB (arm64-v8a 24.3, armeabi-v7a 23.2, x86_64 25.7). The arm64 APK keeps the name
+`azerpg-android-<commit>.apk`; the others add `-armeabi-v7a` or `-x86_64`. Compressed libraries are
+extracted at install, so the app takes about 55 MB on the phone besides the APK.
+
 ## Play and direct installs
 
 Play installs are signed with Google's app signing key; APKs from `check.ps1` with the upload

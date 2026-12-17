@@ -34,7 +34,7 @@ not built:
     tools/windows_installer.iss builds an installer from it with Inno Setup 6. The installer
     is skipped when Inno Setup is not found, unless -RequireInstaller is set.
   - Android: flutter build appbundle --release (for Google Play) and flutter build apk
-    --release (for direct installs), signed with the release key, which must exist (see
+    --release --split-per-abi (for direct installs; the arm64 APK keeps the plain name), signed with the release key, which must exist (see
     docs/operations/android-release.md). Both get a version code that rises with every
     build: the UTC build time as yyDDDHHmm, or -BuildNumber.
   - Linux: flutter build linux --release, inside WSL. Skipped when WSL cannot start, unless
@@ -486,10 +486,16 @@ try {
                     "$aab (build $BuildNumber)"
                 }
                 Invoke-Step 'Android release APK' {
-                    Invoke-Native flutter build apk --release $modeDefine $buildDefine $channelDefine $buildNumberArg
+                    # One APK per ABI (a universal APK was 150 MB, a per-ABI one is about 24 MB). The
+                    # arm64 APK, which nearly every phone needs, keeps the plain name; the others get
+                    # an ABI suffix. The native libraries are compressed (build.gradle.kts).
+                    Invoke-Native flutter build apk --release --split-per-abi $modeDefine $buildDefine $channelDefine $buildNumberArg
                     $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
-                    Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' $apk -Force
-                    "$apk (build $BuildNumber)"
+                    Copy-Item 'build\app\outputs\flutter-apk\app-arm64-v8a-release.apk' $apk -Force
+                    foreach ($abi in 'armeabi-v7a', 'x86_64') {
+                        Copy-Item "build\app\outputs\flutter-apk\app-$abi-release.apk" (Join-Path $artifacts "azerpg-android-$tag-$abi.apk") -Force
+                    }
+                    "$apk (arm64; build $BuildNumber)"
                 }
             }
             finally {
