@@ -4,17 +4,15 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../engine/engine.dart' show ChatMessage;
-import 'campaign_prompt_settings.dart'
-    show defaultMaxOutputTokens, defaultModel, defaultTemperature;
+import 'chat_client.dart';
 import 'inference_provider.dart';
 import 'json_http.dart';
-import 'network_timeouts.dart';
 import 'openrouter_models.dart';
 import 'rate_limits.dart';
-import 'reasoning_forms.dart';
 import 'sse_parser.dart';
 import 'user_messages.dart' show rateLimitMessage;
 
+export 'chat_client.dart';
 export 'inference_provider.dart';
 export 'rate_limits.dart' show LimitKind, ProviderLimits;
 
@@ -71,7 +69,7 @@ class InferenceException implements Exception {
   /// The provider's name, set with [limit] so [withLimits] can reword it.
   final String? providerName;
 
-  /// Whether the provider said a free limit was reached: too many requests,
+  /// Whether the provider said a free limit was reached: too many providerRequests,
   /// or a quota used up (#448).
   bool get isLimit => limit != null;
 
@@ -280,43 +278,17 @@ typedef ProviderKeyReader = Future<String?> Function();
 /// [provider]'s base URL. Body fields and headers that only one provider
 /// understands, such as OpenRouter's `usage` and `X-Title`, are sent only to
 /// that provider.
-class InferenceClient {
+class InferenceClient extends ChatClient {
   InferenceClient({
-    required this.provider,
-    required ProviderKeyReader readKey,
-    http.Client? httpClient,
-    this.model = defaultModel,
-    this.temperature = defaultTemperature,
-    this.maxOutputTokens = defaultMaxOutputTokens,
-    Duration? timeout,
-    LightReasoningRejections? lightReasoningRejections,
-  })  : timeout = timeout ?? NetworkTimeouts.standard.openRouter,
-        lightReasoningRejections =
-            lightReasoningRejections ?? LightReasoningRejections(),
-        _readStoredKey = readKey,
-        _ownsHttpClient = httpClient == null,
-        _httpClient = httpClient ?? http.Client();
-
-  final InferenceProvider provider;
-  final ProviderKeyReader _readStoredKey;
-  final http.Client _httpClient;
-  final bool _ownsHttpClient;
-  final String model;
-  final double temperature;
-  final int maxOutputTokens;
-
-  /// How long to wait for a response, and between two parts of a stream.
-  final Duration timeout;
-
-  /// The models that rejected the light-reasoning fields, shared with every
-  /// client `AppServices` builds (#525); this client's own when none is
-  /// given.
-  final LightReasoningRejections lightReasoningRejections;
-
-  /// Where requests go: [provider]'s API root.
-  String get baseUrl => provider.baseUrl;
-
-  String get _name => provider.name;
+    required super.provider,
+    required super.readKey,
+    super.httpClient,
+    super.model,
+    super.temperature,
+    super.maxOutputTokens,
+    super.timeout,
+    super.lightReasoningRejections,
+  });
 
   /// Checks the stored key with [provider]'s [KeyCheck]: OpenRouter's `/key`,
   /// otherwise an authenticated model list or a one-token request.
@@ -324,14 +296,15 @@ class InferenceClient {
   /// Returns false when the provider rejects the key (401/403). Throws
   /// [InferenceException] when the provider cannot be reached or fails, so
   /// callers can tell a bad key apart from a temporary outage.
+  @override
   Future<bool> testConnection() async {
-    final key = await _readKey();
+    final key = await readKey();
     if (provider.keyCheck == KeyCheck.modelListOrTinyRequest) {
       final listed = await sendChecked(
-        () => _httpClient.get(Uri.parse('$baseUrl/models'),
+        () => httpClient.get(Uri.parse('$baseUrl/models'),
             headers: _headers(key)),
         timeout: timeout,
-        onFailure: _failure,
+        onFailure: errorForFailure,
         accept: (_) => true,
         anyError: true,
       );
@@ -343,15 +316,15 @@ class InferenceClient {
     final response = await sendChecked(
       () => switch (provider.keyCheck) {
         KeyCheck.keyEndpoint =>
-          _httpClient.get(Uri.parse('$baseUrl/key'), headers: _headers(key)),
+          httpClient.get(Uri.parse('$baseUrl/key'), headers: _headers(key)),
         KeyCheck.modelList =>
-          _httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
+          httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
         KeyCheck.tinyRequest ||
         KeyCheck.modelListOrTinyRequest =>
           _tinyRequest(key),
       },
       timeout: timeout,
-      onFailure: _failure,
+      onFailure: errorForFailure,
       accept: (status) => isSuccessStatus(status) || _rejectsKey(status),
       anyError: true,
     );
@@ -362,7 +335,7 @@ class InferenceClient {
     final response = await sendChecked(
       () => _tinyRequest(key),
       timeout: timeout,
-      onFailure: _failure,
+      onFailure: errorForFailure,
       accept: (status) => isSuccessStatus(status) || _rejectsKey(status),
       anyError: true,
     );
@@ -370,7 +343,7 @@ class InferenceClient {
   }
 
   /// A one-token chat request with this client's [model].
-  Future<http.Response> _tinyRequest(String? key) => _httpClient.post(
+  Future<http.Response> _tinyRequest(String? key) => httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
         headers: _headers(key),
         body: jsonEncode({
@@ -390,17 +363,18 @@ class InferenceClient {
   /// [InferenceException.keyMissing] and nothing is sent. Items with no ID
   /// are skipped. A provider with no model list throws
   /// [InferenceException.unsupported].
+  @override
   Future<List<OpenRouterModel>> listModels() async {
     if (!provider.listsModels) {
-      throw InferenceException('$_name does not list its models',
+      throw InferenceException('$name does not list its models',
           code: InferenceException.unsupported);
     }
-    final key = await _readKey();
+    final key = await readKey();
     final models = await requestJson(
       () =>
-          _httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
+          httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
       timeout: timeout,
-      onFailure: _failure,
+      onFailure: errorForFailure,
       anyError: true,
       read: (json) => [
         for (final item in jsonObjectList(jsonObject(json)['data']))
@@ -417,15 +391,16 @@ class InferenceClient {
   /// A reply with no text throws: [truncated] when the provider stopped it
   /// at the output limit, as a reasoning model can by reasoning until the
   /// limit (#735), otherwise "returned no generated content".
+  @override
   Future<String> generate({
     required String systemPrompt,
     required String userMessage,
     String? model,
     int? maxOutputTokens,
   }) async {
-    final key = await _readKey();
+    final key = await readKey();
     final (content, finish) = await requestJson(
-      () => _httpClient.post(
+      () => httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
         headers: _headers(key),
         body: jsonEncode(_chatBody(
@@ -439,7 +414,7 @@ class InferenceClient {
         )),
       ),
       timeout: timeout,
-      onFailure: _failure,
+      onFailure: errorForFailure,
       anyError: true,
       read: (json) => switch (json) {
         {'choices': [{'message': {'content': final String content}}, ...]} => (
@@ -448,13 +423,13 @@ class InferenceClient {
           ),
         {'choices': [{'message': {'refusal': final String refusal}}, ...]}
             when provider.reportsRefusals && refusal.isNotEmpty =>
-          throw _requests.refused(),
+          throw providerRequests.refused(),
         _ => (null, _finishOf(json)),
       },
     );
     if (content == null || content.isEmpty) {
-      if (finish == 'length') throw truncated;
-      throw InferenceException('$_name returned no generated content');
+      if (finish == 'length') throw ChatClient.truncated;
+      throw InferenceException('$name returned no generated content');
     }
     return content;
   }
@@ -465,85 +440,14 @@ class InferenceClient {
         _ => null,
       };
 
-  /// Streams assistant delta content directly from [provider].
+  /// Streams the reply to [messages], as [ChatClient.streamChat].
   ///
   /// The key is loaded when the stream is created and is never included in
   /// the returned events. Cancelling the subscription cancels consumption of
-  /// the underlying HTTP stream.
-  ///
-  /// [model], [temperature] and [maxOutputTokens] override this client's
-  /// defaults for one request, for example with a campaign's model settings.
-  ///
-  /// [onUsage] is called with what the provider reports the request used,
-  /// when it reports it, before the stream ends.
-  Stream<String> streamGenerate({
-    required String systemPrompt,
-    required String userMessage,
-    String? model,
-    double? temperature,
-    int? maxOutputTokens,
-    void Function(InferenceUsage usage)? onUsage,
-  }) =>
-      streamChat(
-        messages: [
-          {'role': 'system', 'content': systemPrompt},
-          {'role': 'user', 'content': userMessage},
-        ],
-        model: model,
-        temperature: temperature,
-        maxOutputTokens: maxOutputTokens,
-        onUsage: onUsage,
-      );
-
-  /// The code of the [InferenceException] a stream ends with when the
-  /// provider stopped the reply at the output token limit.
-  static const truncatedCode = 'provider_truncated';
-
-  /// The code of the [InferenceException] a reply ends with when a paid
-  /// provider's model declined to write it (#508).
-  static const refusedCode = 'provider_refused';
-
-  /// How long a stream is still read after a reply is cut off or refused,
-  /// for the usage a provider sends in a later chunk (#524). The turn
-  /// waits no longer than this for it.
-  static const usageAfterCutOffWait = Duration(seconds: 5);
-
-  /// The code of the [InferenceException] a request ends with when its
-  /// abort trigger completed: the player pressed Stop or left (#526).
-  static const abortedCode = 'provider_aborted';
-
-  /// The error for a request its caller stopped (#526).
-  static const aborted =
-      InferenceException('The request was stopped', code: abortedCode);
-
-  /// The error for a reply cut off at the output token limit.
-  static const truncated = InferenceException(
-      'The reply was cut off at the output token limit',
-      code: truncatedCode);
-
-  /// As [streamGenerate], for a prompt of several [messages], each a
-  /// `role` (`system` or `user`) and its `content`, sent in order.
-  ///
-  /// With [lightReasoning], a model that reasons before it answers is asked
-  /// to reason as little as it can (#481): its reasoning counts toward the
-  /// output limit, and the player never sees it. It is asked in the
-  /// provider's own form ([InferenceProvider.reasoning], #508); a provider
-  /// with none gets the request as before.
-  ///
-  /// [onActivity] is called whenever the provider shows it is still working
-  /// without sending reply text (#520): a reasoning chunk, or a keep-alive
-  /// comment such as OpenRouter's `: OPENROUTER PROCESSING`. The reasoning
-  /// itself is never given out.
-  ///
-  /// A reply is complete with `[DONE]` or a `finish_reason`; a stream that
-  /// ends with neither throws `provider_disconnected` (#523). After a cut-off
-  /// or a refusal the stream is read for up to [usageAfterCutOffWait] more,
-  /// for its usage only, before the error is thrown (#524).
-  ///
-  /// When [abortTrigger] completes, the HTTP request is closed at once,
-  /// whether it is waiting for headers or reading the reply, and the stream
-  /// ends with [aborted] (#526). Cancelling the subscription alone takes
-  /// effect only at the next reply text.
+  /// the underlying HTTP stream. A reply is complete with `[DONE]` or a
+  /// `finish_reason`; some providers send no `[DONE]`, but every one sends a
+  /// finish_reason (#523).
+  @override
   Stream<String> streamChat({
     required List<Map<String, String>> messages,
     String? model,
@@ -554,12 +458,13 @@ class InferenceClient {
     void Function()? onActivity,
     Future<void>? abortTrigger,
   }) async* {
-    final key = await _readKey();
+    final key = await readKey();
     final chosen = model ?? this.model;
-    Future<http.StreamedResponse> request() => _requests.sendWithLightReasoning(
+    Future<http.StreamedResponse> request() =>
+        providerRequests.sendWithLightReasoning(
           model: chosen,
           lightReasoning: lightReasoning,
-          send: (reasoning) => _httpClient.send(
+          send: (reasoning) => httpClient.send(
             http.AbortableRequest(
                 'POST', Uri.parse('$baseUrl/chat/completions'),
                 abortTrigger: abortTrigger)
@@ -583,27 +488,24 @@ class InferenceClient {
     var response = await request();
     bool failed() => response.statusCode < 200 || response.statusCode >= 300;
     if (failed()) {
-      final body = await _requests.errorBody(response);
+      final body = await providerRequests.errorBody(response);
       if (lightReasoning &&
-          _requests.offRefused(chosen, response.statusCode, body)) {
+          providerRequests.offRefused(chosen, response.statusCode, body)) {
         // A model that must reason: asked again for the lowest effort (#705).
         response = await request();
       } else {
-        throw _requests.statusError(response.statusCode,
+        throw providerRequests.statusError(response.statusCode,
             body: body, headers: response.headers);
       }
     }
     if (failed()) {
-      throw _requests.statusError(response.statusCode,
-          body: await _requests.errorBody(response), headers: response.headers);
+      throw providerRequests.statusError(response.statusCode,
+          body: await providerRequests.errorBody(response),
+          headers: response.headers);
     }
 
-    final malformed = InferenceException(
-      '$_name returned malformed streaming data',
-      code: 'provider_malformed_stream',
-    );
-    final disconnected = InferenceException('$_name stream disconnected',
-        code: 'provider_disconnected');
+    final malformed = malformedStream;
+    final disconnected = disconnectedStream;
     // A provider whose every chunk carries the usage so far (#508): only
     // the last is reported, once, so tokens are not counted twice.
     InferenceUsage? runningUsage;
@@ -694,13 +596,7 @@ class InferenceClient {
         if (decoded['error'] != null) {
           // Some providers report a limit inside a stream that began with
           // 200 (#448).
-          if (streamErrorLimitKind(decoded['error']) case final kind?) {
-            throw InferenceException.limitReached(_name, kind,
-                retryAfter: parseRetryAfter(response.headers['retry-after']),
-                paid: provider.paidAccount);
-          }
-          throw InferenceException('$_name returned a provider error',
-              code: 'provider_stream_error');
+          throw streamEventError(decoded['error'], response.headers);
         }
         final choices = decoded['choices'];
         if (choices != null && choices is! List) throw malformed;
@@ -725,28 +621,19 @@ class InferenceClient {
             : null;
         if (finish != null) sawFinish = true;
         if (finish == 'length') {
-          cutOff = truncated;
+          cutOff = ChatClient.truncated;
         } else if (provider.reportsRefusals &&
             (finish == 'content_filter' || _refuses(delta))) {
-          cutOff = _requests.refused();
+          cutOff = providerRequests.refused();
         }
         if (cutOff != null) {
           // Stopping the connection ends the pending read, so a stream that
           // stays open holds the reply no longer than the wait (#524).
-          usageWait = Timer(usageAfterCutOffWait, stopReading);
+          usageWait = Timer(ChatClient.usageAfterCutOffWait, stopReading);
         }
       }
-    } on InferenceException {
-      rethrow;
-    } on http.RequestAbortedException {
-      throw aborted;
-    } on FormatException {
-      throw malformed;
-    } on TimeoutException {
-      throw InferenceException('$_name stopped responding',
-          code: 'provider_timeout');
-    } catch (_) {
-      throw disconnected;
+    } catch (error, trace) {
+      failStream(error, trace);
     } finally {
       usageWait?.cancel();
       // As `await for` does, a stream left early is cancelled; the
@@ -784,11 +671,6 @@ class InferenceClient {
       delta['refusal'] is String &&
       (delta['refusal'] as String).isNotEmpty;
 
-  /// What this client shares with every other API's client: errors,
-  /// error bodies and the light-reasoning retry (#508).
-  late final ProviderRequests _requests = ProviderRequests(provider,
-      timeout: timeout, rejections: lightReasoningRejections);
-
   /// The chat body's model, messages, temperature (when [provider] is sent
   /// one) and output limit (in [provider]'s field), as [generate] and
   /// [streamChat] send them. [messages] are sent as [wireMessages] gives
@@ -825,7 +707,7 @@ class InferenceClient {
       for (final message in messages)
         {
           'role': message['role'] ?? 'user',
-          'content': switch (cachedSplit(message)) {
+          'content': switch (ChatClient.cachedSplit(message)) {
             (final cached, final rest)
                 when marks && message['role'] == 'system' =>
               [
@@ -840,23 +722,6 @@ class InferenceClient {
           },
         },
     ];
-  }
-
-  /// [message]'s content split after its cached prefix (see
-  /// [ChatMessage.cachedPrefixKey]): the prefix, then the rest, which keeps
-  /// the blank line that joins them, so the two together are the content
-  /// as it is. Null when the message has no usable prefix.
-  static (String, String)? cachedSplit(Map<String, String> message) {
-    final content = message['content'] ?? '';
-    final length = int.tryParse(message[ChatMessage.cachedPrefixKey] ?? '');
-    if (length == null || length <= 0 || length > content.length) return null;
-    return (content.substring(0, length), content.substring(length));
-  }
-
-  /// Releases the HTTP client this object created. A client passed in by
-  /// the caller is left open for the caller to close.
-  void close() {
-    if (_ownsHttpClient) _httpClient.close();
   }
 
   /// The body field that asks [provider] for a streamed request's usage.
@@ -878,196 +743,5 @@ class InferenceClient {
         if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
         'Content-Type': 'application/json',
         ...provider.extraHeaders,
-      };
-
-  /// The key to send: null, with nothing read, for a provider that needs
-  /// none (#447).
-  Future<String?> _readKey() async {
-    if (!provider.needsKey) return null;
-    final key = await _readStoredKey();
-    if (key == null || key.isEmpty) {
-      throw InferenceException('$_name key is not configured',
-          code: InferenceException.keyMissing);
-    }
-    return key;
-  }
-
-  /// The error for a request that failed, as [ProviderRequests.failure].
-  InferenceException _failure(FailedRequest failure) =>
-      _requests.failure(failure);
-}
-
-/// The models each provider rejected the light-reasoning fields for, by
-/// provider ID and model (#525). `AppServices` keeps one for the app and
-/// gives it to every client it builds: the model router builds a new
-/// client each turn, so a memory kept by one client was lost the next
-/// turn. It is not saved: after a restart a model is tried once more.
-class LightReasoningRejections {
-  final _rejected = <(String, String)>{};
-
-  /// Whether [model] on [providerId] rejected the fields.
-  bool contains(String providerId, String model) =>
-      _rejected.contains((providerId, model));
-
-  /// Remembers that [model] on [providerId] rejected the fields.
-  void add(String providerId, String model) =>
-      _rejected.add((providerId, model));
-}
-
-/// What every chat client for [provider] shares, whatever API it speaks
-/// (#508): the errors it throws, how it reads an error body, and the
-/// one-time retry without light-reasoning fields. `AnthropicClient` uses it
-/// as [InferenceClient] does.
-class ProviderRequests {
-  ProviderRequests(this.provider,
-      {required this.timeout, LightReasoningRejections? rejections})
-      : _rejections = rejections ?? LightReasoningRejections();
-
-  final InferenceProvider provider;
-
-  /// How long to wait for a response.
-  final Duration timeout;
-
-  String get _name => provider.name;
-
-  /// The models that rejected the light-reasoning fields: they are sent the
-  /// request without them from then on (#508), by every client that shares
-  /// this memory (#525).
-  final LightReasoningRejections _rejections;
-
-  /// The error for a reply [provider] declined to write (#508).
-  InferenceException refused() => InferenceException(
-      '$_name declined to write this reply. Try rewording your action, or '
-      'choose another model.',
-      code: InferenceClient.refusedCode);
-
-  /// Sends a streamed request with [send], given the light-reasoning body
-  /// fields for [model] when [lightReasoning] (empty otherwise).
-  ///
-  /// A provider other than OpenRouter that answers 400 to a request that
-  /// carried those fields is asked once more without them, and [model] is
-  /// remembered so later requests skip them (#508, #525): a model the bundled
-  /// table does not know, or a newer one, still plays. OpenRouter answers
-  /// 400 to a model that must reason when reasoning is turned off: it is
-  /// asked once more for the lowest effort, and [model] is remembered so
-  /// later requests ask for that (#705). Nothing else is retried.
-  Future<http.StreamedResponse> sendWithLightReasoning({
-    required String model,
-    required bool lightReasoning,
-    required Future<http.StreamedResponse> Function(
-            Map<String, Object> reasoning)
-        send,
-  }) async {
-    final rejected = _rejections.contains(provider.id, model);
-    final routed = provider.reasoning == ReasoningControl.openRouter;
-    // OpenRouter is asked to turn reasoning off; a model that refuses is
-    // asked for the lowest effort from then on (#705). Any other provider
-    // that rejects the fields is sent none.
-    final fields = lightReasoning && (routed || !rejected)
-        ? lightReasoningFields(provider.reasoning, model, offRefused: rejected)
-        : const <String, Object>{};
-    final response = await open(() => send(fields));
-    // OpenRouter's 400 is read by the caller, which asks again if it is
-    // about reasoning (see [offRefused]).
-    if (response.statusCode != 400 || fields.isEmpty || routed) {
-      return response;
-    }
-    try {
-      await response.stream.drain<void>();
-    } catch (_) {
-      // The status is what matters.
-    }
-    _rejections.add(provider.id, model);
-    return open(() => send(const {}));
-  }
-
-  /// Whether [body], the answer to a request that turned reasoning off, says
-  /// [model] must reason (#705). OpenRouter only. It is then remembered, so
-  /// the request is sent again, and later ones, with the lowest effort
-  /// (`lightReasoningFields`' `offRefused`). Any other 400, such as a prompt
-  /// too long for the model, is not.
-  bool offRefused(String model, int status, String body) {
-    if (provider.reasoning != ReasoningControl.openRouter ||
-        status != 400 ||
-        _rejections.contains(provider.id, model) ||
-        !body.toLowerCase().contains('reasoning')) {
-      return false;
-    }
-    _rejections.add(provider.id, model);
-    return true;
-  }
-
-  /// Sends a streamed request with [timeout], as an [InferenceException]
-  /// when it gets no response. A request its abort trigger stopped throws
-  /// [InferenceClient.aborted], never a network error (#526).
-  Future<http.StreamedResponse> open(
-      Future<http.StreamedResponse> Function() send) async {
-    try {
-      return await sendWithTimeout(
-        send,
-        timeout: timeout,
-        anyError: true,
-        onFailure: (failure) => this.failure(FailedRequest(switch (failure) {
-          HttpFailure.timeout => RequestFailure.timeout,
-          HttpFailure.unreachable => RequestFailure.unreachable,
-        })),
-      );
-    } on http.RequestAbortedException {
-      throw InferenceClient.aborted;
-    }
-  }
-
-  /// The error for an HTTP error [status]: [InferenceException.forStatus],
-  /// worded for a paid account when [provider] is one.
-  InferenceException statusError(int status,
-          {String body = '', Map<String, String> headers = const {}}) =>
-      InferenceException.forStatus(status, _name,
-          body: body,
-          retryAfter: parseRetryAfter(headers['retry-after']),
-          paid: provider.paidAccount);
-
-  /// The start of an error reply's body, read only to tell a limit apart
-  /// (#448), or a prompt too long for the model's context (#531): for
-  /// [statuses], by default 400, 402, 403, 413 and 429. Any other body is
-  /// drained unread. Never shown or logged.
-  Future<String> errorBody(http.StreamedResponse response,
-      {Set<int> statuses = const {400, 402, 403, 413, 429}}) async {
-    if (!statuses.contains(response.statusCode)) {
-      try {
-        await response.stream.drain<void>();
-      } catch (_) {
-        // The status is what matters.
-      }
-      return '';
-    }
-    try {
-      final bytes = <int>[];
-      await for (final chunk in response.stream.timeout(timeout)) {
-        bytes.addAll(chunk);
-        if (bytes.length >= _errorBodyLimit) break;
-      }
-      return utf8.decode(bytes.take(_errorBodyLimit).toList(),
-          allowMalformed: true);
-    } catch (_) {
-      return '';
-    }
-  }
-
-  static const _errorBodyLimit = 16 * 1024;
-
-  /// The error for a request that failed: [statusError] for an HTTP error
-  /// status, and a fixed message otherwise.
-  InferenceException failure(FailedRequest failure) => switch (failure.reason) {
-        RequestFailure.timeout => InferenceException('$_name request timed out',
-            code: 'provider_timeout'),
-        RequestFailure.unreachable => InferenceException(
-            'Unable to reach $_name',
-            code: 'provider_network'),
-        RequestFailure.status => statusError(failure.statusCode!,
-            body: failure.response?.body ?? '',
-            headers: failure.response?.headers ?? const {}),
-        RequestFailure.malformed => InferenceException(
-            '$_name returned an unreadable reply',
-            code: 'provider_malformed_response'),
       };
 }

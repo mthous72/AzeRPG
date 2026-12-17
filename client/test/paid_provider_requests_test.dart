@@ -8,6 +8,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/custom_providers.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/paid_providers.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -47,7 +48,7 @@ MockClient _recording(
 MockClient _streaming(List<_Sent> sent, List<String> events) =>
     _recording(sent, [() => sseResponse(events)]);
 
-InferenceClient _client(InferenceProvider provider, http.Client httpClient,
+ChatClient _client(InferenceProvider provider, http.Client httpClient,
         {String model = 'test-model'}) =>
     buildInferenceClient(provider,
         readKey: () async => 'test-key', httpClient: httpClient, model: model);
@@ -85,7 +86,7 @@ String _usageChunk(int prompt, int completion, {String? content}) =>
 
 void main() {
   group('invariant: requests to existing providers are unchanged', () {
-    Future<List<_Sent>> streamed(InferenceClient Function(http.Client) build,
+    Future<List<_Sent>> streamed(ChatClient Function(http.Client) build,
         {required bool light}) async {
       final sent = <_Sent>[];
       await build(_streaming(sent, [openRouterDone]))
@@ -94,7 +95,7 @@ void main() {
       return sent;
     }
 
-    Future<_Sent> generated(InferenceClient Function(http.Client) build) async {
+    Future<_Sent> generated(ChatClient Function(http.Client) build) async {
       final sent = <_Sent>[];
       await build(_recording(sent, [
         () => http.StreamedResponse(
@@ -111,7 +112,7 @@ void main() {
     }
 
     test('OpenRouter', () async {
-      InferenceClient build(http.Client http) => OpenRouterClient(
+      ChatClient build(http.Client http) => OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-or-v1-test'), httpClient: http);
       const base = {
         'model': 'anthropic/claude-haiku-5.5',
@@ -152,7 +153,7 @@ void main() {
       final keys = InMemorySecureKeyStore();
       await keys.writeProviderKey('groq', 'gsk-test');
       final groq = testCatalog().provider('groq')!;
-      InferenceClient build(http.Client http) {
+      ChatClient build(http.Client http) {
         final services = AppServices(
             mode: ProviderMode.direct,
             database: MemoryDatabase(),
@@ -191,7 +192,7 @@ void main() {
           baseUrl: 'http://127.0.0.1:11434/v1',
           needsKey: false,
           models: ['llama3']);
-      InferenceClient build(http.Client http) {
+      ChatClient build(http.Client http) {
         final services = AppServices(
             mode: ProviderMode.direct,
             database: MemoryDatabase(),
@@ -336,7 +337,7 @@ void main() {
               .streamChat(messages: _messages, onUsage: reported.add)
               .drain<void>(),
           throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceClient.truncatedCode)));
+              .having((e) => e.code, 'code', ChatClient.truncatedCode)));
       expect(reported.single.completionTokens, 1);
     });
   });
@@ -455,9 +456,8 @@ void main() {
         return services;
       }
 
-      /// One story turn on [model], with the new client the router builds
-      /// for each turn.
-      Future<InferenceClient> turn(AppServices services, String model) async {
+      /// One story turn on [model], with the client the router gets for it.
+      Future<ChatClient> turn(AppServices services, String model) async {
         final task = await services.modelRouter.resolve(
             CampaignModelSettings(provider: 'openai', model: model),
             ModelTask.turns);
@@ -475,12 +475,32 @@ void main() {
         final first = await turn(app, 'gpt-5.4-mini');
         final second = await turn(app, 'gpt-5.4-mini');
 
-        expect(second, isNot(same(first)), reason: 'a new client each turn');
+        expect(second, same(first), reason: 'one client serves every turn');
         expect(sent, hasLength(3));
         expect(_body(sent[0])['reasoning_effort'], 'none');
         expect(_body(sent[1]).containsKey('reasoning_effort'), isFalse);
         expect(_body(sent[2]).containsKey('reasoning_effort'), isFalse,
             reason: 'the next turn remembers the model');
+      });
+
+      test('a client is reused until its setup changes (#576)', () async {
+        final app = await services(rejecting([]));
+        final openai = paidProvider('openai')!;
+
+        final first = app.clientForPaid(openai);
+        expect(app.clientForPaid(openai), same(first));
+        expect(app.clientFor(openai.provider, model: 'gpt-5.4'),
+            isNot(same(first)),
+            reason: 'another default model is another client');
+        expect(
+            app.clientFor(
+                openai.provider.withBaseUrl('https://example.test/v1'),
+                model: openai.defaultModel),
+            isNot(same(first)),
+            reason: 'another base URL is another client');
+
+        app.clearClients();
+        expect(app.clientForPaid(openai), isNot(same(first)));
       });
 
       test('kept per provider and model', () async {
@@ -542,7 +562,7 @@ void main() {
                 .streamChat(messages: _messages)
                 .forEach(text.add),
             throwsA(isA<InferenceException>()
-                .having((e) => e.code, 'code', InferenceClient.refusedCode)
+                .having((e) => e.code, 'code', ChatClient.refusedCode)
                 .having(
                     (e) => e.message,
                     'message',

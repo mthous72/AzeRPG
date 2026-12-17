@@ -49,7 +49,7 @@ class TaskModel {
         _context = context;
 
   /// A client that reads and sends only its provider's key.
-  final InferenceClient client;
+  final ChatClient client;
 
   /// The task's own model, when the task does not use the campaign's
   /// choice. Null: the campaign's model, as the engine reads it, or
@@ -179,7 +179,7 @@ abstract interface class TaskModels {
 class SingleClientModels implements TaskModels {
   const SingleClientModels(this.client);
 
-  final InferenceClient client;
+  final ChatClient client;
 
   TaskModel get _model => TaskModel(client: client, defaultModel: client.model);
 
@@ -291,15 +291,15 @@ class ModelRouter implements TaskModels {
   ModelRouter({
     required SecureKeyStore keyStore,
     required Future<ProviderCatalog> Function() loadCatalog,
-    required InferenceClient openRouter,
-    required Future<InferenceClient> Function(CatalogProvider provider)
+    required ChatClient openRouter,
+    required Future<ChatClient> Function(CatalogProvider provider)
         clientForCatalog,
     required Future<CampaignModelSettings?> Function(String campaignId)
         campaignSettings,
     required Future<CampaignModelSettings?> Function() defaultSettings,
     Future<List<CustomProvider>> Function()? customProviders,
-    InferenceClient Function(CustomProvider provider)? clientForCustom,
-    InferenceClient Function(PaidProvider provider)? clientForPaid,
+    ChatClient Function(CustomProvider provider)? clientForCustom,
+    ChatClient Function(PaidProvider provider)? clientForPaid,
     Future<OpenRouterModelList?> Function()? openRouterModels,
   })  : _keyStore = keyStore,
         _openRouterModels = openRouterModels,
@@ -314,18 +314,17 @@ class ModelRouter implements TaskModels {
 
   final SecureKeyStore _keyStore;
   final Future<ProviderCatalog> Function() _loadCatalog;
-  final InferenceClient _openRouter;
-  final Future<InferenceClient> Function(CatalogProvider provider)
-      _clientForCatalog;
+  final ChatClient _openRouter;
+  final Future<ChatClient> Function(CatalogProvider provider) _clientForCatalog;
   final Future<CampaignModelSettings?> Function(String campaignId)
       _campaignSettings;
   final Future<CampaignModelSettings?> Function() _defaultSettings;
   final Future<List<CustomProvider>> Function() _customProviders;
-  final InferenceClient Function(CustomProvider provider)? _clientForCustom;
+  final ChatClient Function(CustomProvider provider)? _clientForCustom;
 
   /// Builds a built-in paid provider's client (#508). Null: paid providers
   /// are unknown here, as in a router built before them.
-  final InferenceClient Function(PaidProvider provider)? _clientForPaid;
+  final ChatClient Function(PaidProvider provider)? _clientForPaid;
 
   /// OpenRouter's model list as kept on the device, for its models'
   /// context (#531); null, or a null list, when none is kept. Never
@@ -347,7 +346,7 @@ class ModelRouter implements TaskModels {
     return null;
   }
 
-  InferenceClient _customClient(CustomProvider provider) {
+  ChatClient _customClient(CustomProvider provider) {
     final build = _clientForCustom;
     if (build == null) {
       throw InferenceException(
@@ -445,7 +444,7 @@ class ModelRouter implements TaskModels {
     if (await readiness(id) != ProviderReadiness.ready) {
       return state(BackupState.notReady);
     }
-    final InferenceClient client;
+    final ChatClient client;
     final String fallback;
     try {
       (client, fallback) = await _client(id);
@@ -587,7 +586,7 @@ class ModelRouter implements TaskModels {
   }
 
   /// A client for [providerId] and that provider's default model.
-  Future<(InferenceClient, String)> _client(String providerId) async {
+  Future<(ChatClient, String)> _client(String providerId) async {
     if (providerId == openRouterProviderId) {
       return (_openRouter, (await defaultModelOf(providerId))!);
     }

@@ -214,7 +214,7 @@ String? _value(CardField field, Object? raw) {
 /// (#446), with that provider's key.
 class OpenRouterCardRepairer implements CardRepairer {
   /// Every fix through [client] with its default model, as before #446.
-  OpenRouterCardRepairer(InferenceClient client)
+  OpenRouterCardRepairer(ChatClient client)
       : this.routed(SingleClientModels(client));
 
   /// Fixes with [models]' choice for character cards: [campaignId]'s, or

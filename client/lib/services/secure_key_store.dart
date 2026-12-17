@@ -44,7 +44,7 @@ abstract class SecureKeyStore {
   Future<Map<String, String>> readProviderSetup(String providerId);
 
   /// Reads [providerId]'s key, and no other, at request time. This is what
-  /// an [InferenceClient] for that provider is given.
+  /// a [ChatClient] for that provider is given.
   Future<String?> Function() keyReaderFor(String providerId) {
     checkProviderId(providerId);
     return () => readProviderKey(providerId);

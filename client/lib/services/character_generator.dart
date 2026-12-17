@@ -19,7 +19,7 @@ abstract interface class CharacterGenerator {
 class OpenRouterCharacterGenerator implements CharacterGenerator {
   /// Every character through [client] with its default model, as before
   /// #446.
-  OpenRouterCharacterGenerator(InferenceClient client)
+  OpenRouterCharacterGenerator(ChatClient client)
       : this.routed(SingleClientModels(client));
 
   /// Characters with [models]' choice for character cards: [campaignId]'s,

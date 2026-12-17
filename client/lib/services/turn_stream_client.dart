@@ -44,7 +44,7 @@ class TurnStreamClient {
     http.Client? httpClient,
     DiagnosticLogger? logger,
     LocalDatabaseApi? localDatabase,
-    InferenceClient? openRouterClient,
+    ChatClient? openRouterClient,
     TaskModels? models,
     int? offlineSeed,
     Sx5Loader? sx5Loader,

@@ -1,7 +1,7 @@
 /// The description of an OpenAI-compatible inference provider: where it is
 /// and what it supports beyond the chat API (#442, ADR-014).
 ///
-/// One `InferenceClient` (inference_client.dart) serves every provider from
+/// One chat client (`InferenceClient`, inference_client.dart) serves every provider from
 /// its description. OpenRouter is the built-in [InferenceProvider.openRouter];
 /// the bundled catalog (#443) and custom providers (#447) add more.
 library;
@@ -257,6 +257,30 @@ class InferenceProvider {
         paidAccount: paidAccount,
         promptCaching: promptCaching,
       );
+
+  /// Every setting a client built for this provider depends on, as one
+  /// string: two providers with the same key build interchangeable clients
+  /// (#576). Add a field here when the class gets one.
+  String get clientKey => [
+        id,
+        name,
+        baseUrl,
+        keyCheck.name,
+        listsModels,
+        reportsCost,
+        streamUsage.name,
+        for (final MapEntry(:key, :value) in extraHeaders.entries)
+          '$key=$value',
+        needsKey,
+        api.name,
+        outputTokenField.name,
+        sendsTemperature,
+        reasoning.name,
+        reportsRefusals,
+        cumulativeUsage,
+        paidAccount,
+        promptCaching.name,
+      ].join('|');
 
   @override
   String toString() => 'InferenceProvider($id, $baseUrl)';

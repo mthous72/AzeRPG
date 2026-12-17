@@ -206,11 +206,11 @@ class CampaignFillGenerator {
     } on InferenceException catch (error) {
       final failure = _noProvider(error);
       if (failure != null) throw failure;
-      if (error.code == InferenceClient.refusedCode) {
+      if (error.code == ChatClient.refusedCode) {
         throw CampaignFillException(CampaignFillFailureKind.refused,
             _refusedMessage(_providerIn(error.message, ' declined')));
       }
-      if (error.code == InferenceClient.truncatedCode) {
+      if (error.code == ChatClient.truncatedCode) {
         throw const CampaignFillException(
             CampaignFillFailureKind.cutOff, _cutOffMessage);
       }

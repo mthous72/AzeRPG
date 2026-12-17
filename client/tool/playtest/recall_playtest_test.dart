@@ -1000,7 +1000,7 @@ void main() {
       }
     }
     // As AppServices builds them: Anthropic speaks its own API (#508).
-    InferenceClient clientFor(InferenceProvider provider, String model) =>
+    ChatClient clientFor(InferenceProvider provider, String model) =>
         buildInferenceClient(
           provider,
           readKey: keyStore.keyReaderFor(provider.id),
