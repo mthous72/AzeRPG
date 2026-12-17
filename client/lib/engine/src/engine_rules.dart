@@ -11,6 +11,8 @@
 ///   gives disadvantage on Dexterity (Stealth) checks (#571).
 /// - [EngineRules.exhaustionPenalty]: exhaustion takes 2 per level from
 ///   every d20 test (#571).
+/// - [EngineRules.exhaustionRecovery]: a long rest lowers exhaustion by one
+///   level (#878).
 /// - [EngineRules.situationalAdvantage]: the model may say the situation
 ///   gives a check advantage or disadvantage (#571).
 /// - [EngineRules.dcAdjustment]: added to every check's target number, from
@@ -64,6 +66,7 @@ class EngineRules {
     this.autoFailSaves = true,
     this.armorStealthDisadvantage = true,
     this.exhaustionPenalty = true,
+    this.exhaustionRecovery = true,
     this.situationalAdvantage = true,
     this.dcAdjustment = 0,
     this.levelUpBy = LevelUpBy.milestones,
@@ -90,6 +93,7 @@ class EngineRules {
       autoFailSaves: flag(_autoFail),
       armorStealthDisadvantage: flag(_armor),
       exhaustionPenalty: flag(_exhaustion),
+      exhaustionRecovery: flag(_exhaustionRecovery),
       situationalAdvantage: flag(_situation),
       dcAdjustment: dc is num && dc.isFinite
           ? dc.round().clamp(minDcAdjustment, maxDcAdjustment)
@@ -108,6 +112,7 @@ class EngineRules {
   static const _autoFail = 'auto_fail_saves';
   static const _armor = 'armor_stealth_disadvantage';
   static const _exhaustion = 'exhaustion_penalty';
+  static const _exhaustionRecovery = 'exhaustion_recovery';
   static const _situation = 'situational_advantage';
   static const _dcAdjustment = 'dc_adjustment';
   static const _levelUpBy = 'level_up_by';
@@ -127,6 +132,9 @@ class EngineRules {
 
   /// Whether exhaustion takes 2 per level from every check.
   final bool exhaustionPenalty;
+
+  /// Whether finishing a long rest lowers exhaustion by one level (#878).
+  final bool exhaustionRecovery;
 
   /// Whether the model may give a check advantage or disadvantage for the
   /// situation.
@@ -160,6 +168,7 @@ class EngineRules {
     if (!autoFailSaves) _autoFail: false,
     if (!armorStealthDisadvantage) _armor: false,
     if (!exhaustionPenalty) _exhaustion: false,
+    if (!exhaustionRecovery) _exhaustionRecovery: false,
     if (!situationalAdvantage) _situation: false,
     if (dcAdjustment != 0) _dcAdjustment: dcAdjustment,
     if (usesExperience) _levelUpBy: levelUpBy,
@@ -172,6 +181,7 @@ class EngineRules {
     bool? autoFailSaves,
     bool? armorStealthDisadvantage,
     bool? exhaustionPenalty,
+    bool? exhaustionRecovery,
     bool? situationalAdvantage,
     int? dcAdjustment,
     String? levelUpBy,
@@ -183,6 +193,7 @@ class EngineRules {
     armorStealthDisadvantage:
         armorStealthDisadvantage ?? this.armorStealthDisadvantage,
     exhaustionPenalty: exhaustionPenalty ?? this.exhaustionPenalty,
+    exhaustionRecovery: exhaustionRecovery ?? this.exhaustionRecovery,
     situationalAdvantage: situationalAdvantage ?? this.situationalAdvantage,
     dcAdjustment: (dcAdjustment ?? this.dcAdjustment).clamp(
       minDcAdjustment,
@@ -205,6 +216,7 @@ class EngineRules {
       other.autoFailSaves == autoFailSaves &&
       other.armorStealthDisadvantage == armorStealthDisadvantage &&
       other.exhaustionPenalty == exhaustionPenalty &&
+      other.exhaustionRecovery == exhaustionRecovery &&
       other.situationalAdvantage == situationalAdvantage &&
       other.dcAdjustment == dcAdjustment &&
       other.levelUpBy == levelUpBy &&
@@ -217,6 +229,7 @@ class EngineRules {
     autoFailSaves,
     armorStealthDisadvantage,
     exhaustionPenalty,
+    exhaustionRecovery,
     situationalAdvantage,
     dcAdjustment,
     levelUpBy,

@@ -8,6 +8,7 @@ library;
 
 import 'ability_generation.dart';
 import 'check_decision.dart';
+import 'conditions.dart';
 import 'death_saves.dart';
 import 'mechanics.dart';
 import 'models.dart';
@@ -236,12 +237,66 @@ ShortRest shortRest(
   );
 }
 
+/// The Exhaustion level [state]'s conditions give: the highest of its
+/// exhaustion conditions, 0 when it has none.
+int exhaustionLevelOf(MechanicalState state) {
+  var level = 0;
+  for (final text in state.conditions) {
+    final found = parseCondition(text);
+    if (found?.level case final own? when own > level) level = own;
+  }
+  return level;
+}
+
+final _firstNumber = RegExp(r'\d+');
+
+/// [state] with its Exhaustion lowered by one level (SRD 5.2.1: finishing
+/// a long rest removes one level), recorded as the condition removed and
+/// the lowered one added. With several exhaustion conditions the highest
+/// is lowered, the first if they tie. Level 1 is removed; a lower level
+/// keeps the text around its number (`exhaustion 3 from the curse` becomes
+/// `exhaustion 2 from the curse`). The same state when it has none.
+MechanicalState lowerExhaustion(
+  MechanicalState state, {
+  String source = 'engine',
+  String reason = 'long rest',
+  EngineEnv env = const EngineEnv(),
+}) {
+  String? chosen;
+  var level = 0;
+  for (final text in state.conditions) {
+    final found = parseCondition(text);
+    if (found?.level case final own? when own > level) {
+      chosen = text;
+      level = own;
+    }
+  }
+  if (chosen == null) return state;
+  final engine = MechanicalStateEngine(env: env);
+  var after = engine.removeCondition(
+    state,
+    chosen,
+    source: source,
+    reason: reason,
+  );
+  if (level > 1) {
+    final lowered = _firstNumber.hasMatch(chosen)
+        ? chosen.replaceFirst(_firstNumber, '${level - 1}')
+        : 'exhaustion ${level - 1}';
+    after = engine.addCondition(after, lowered, source: source, reason: reason);
+  }
+  return after;
+}
+
 /// [state] after a long rest (SRD 5.2.1): hit points to the maximum, the
 /// healing recorded as `healing`, and every hit die (of every size) and
-/// resource restored, the Pact slots and the pooled spell slots alike.
+/// resource restored, the Pact slots and the pooled spell slots alike, and
+/// one level of Exhaustion removed (see [lowerExhaustion]) unless
+/// [exhaustionRecovery] is off (#878).
 /// Throws a [RestRejection] at 0 hit points or dead.
 MechanicalState longRest(
   MechanicalState state, {
+  bool exhaustionRecovery = true,
   String source = 'engine',
   String reason = 'long rest',
   EngineEnv env = const EngineEnv(),
@@ -257,7 +312,10 @@ MechanicalState longRest(
     after = MechanicalStateEngine(env: env)
         .heal(after, maximum - current, source: source, reason: reason);
   }
-  return after.copyWith({'resources_spent': null, 'hit_dice_spent': null});
+  after = after.copyWith({'resources_spent': null, 'hit_dice_spent': null});
+  return exhaustionRecovery
+      ? lowerExhaustion(after, source: source, reason: reason, env: env)
+      : after;
 }
 
 /// [key] in words: "a level 1 spell slot" for `spell_slots_1`, or the key

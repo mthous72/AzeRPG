@@ -92,6 +92,13 @@ class EngineRulesEditor extends StatelessWidget {
             change: (on) => rules.copyWith(exhaustionPenalty: on),
           ),
           _switch(
+            key: 'engine-rule-exhaustion-recovery',
+            title: 'Long rest lowers exhaustion',
+            subtitle: 'A long rest removes one level of exhaustion.',
+            value: rules.exhaustionRecovery,
+            change: (on) => rules.copyWith(exhaustionRecovery: on),
+          ),
+          _switch(
             key: 'engine-rule-situation',
             title: 'Advantage from the situation',
             subtitle:
