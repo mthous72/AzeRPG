@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'errors.dart';
 import 'models.dart';
 import 'npc_state.dart';
+import 'proposal_applier.dart';
 import 'rules.dart';
 import 'schema.dart';
 import 'turn_output.dart';
@@ -98,13 +99,14 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
   void Function(TurnProposal proposal)? onRejected,
 }) {
   var next = state;
-  final applied = <String>[];
-  for (final proposal in turn.proposedUpdates) {
-    if (proposal.type != npcStateProposal) {
-      onSkipped?.call(proposal);
-      continue;
-    }
-    try {
+  final applied = applyProposals(
+    turn.proposedUpdates,
+    accepts: (proposal) => proposal.type == npcStateProposal,
+    onSkipped: onSkipped,
+    // An update the model was not allowed to make: dropped whole, never
+    // clamped or fixed.
+    onRejected: (proposal, _) => onRejected?.call(proposal),
+    apply: (proposal, _) {
       final npcProposal = NpcStateUpdateProposal.validate({
         'id': proposal.id,
         'updates': proposal.payload,
@@ -114,14 +116,9 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
         'status': NpcProposalStatus.approved,
       }, env);
       next = NpcStateEngine(env: env).apply(next, npcProposal);
-    } on EngineValueError {
-      // An update the model was not allowed to make: dropped whole, never
-      // clamped or fixed.
-      onRejected?.call(proposal);
-      continue;
-    }
-    applied.add(proposal.id);
-  }
+      return true;
+    },
+  );
   return (next, applied);
 }
 

@@ -8,11 +8,11 @@
 library;
 
 import 'death_saves.dart';
-import 'errors.dart';
 import 'experience.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
 import 'models.dart';
+import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'rests.dart';
 import 'schema.dart';
@@ -313,20 +313,19 @@ MechanicalResult applyMechanicalProposals(
 }) {
   final current = Map.of(characters);
   final changed = <String>{};
-  final applied = <String>[];
   final outcomes = <MechanicalOutcome>[];
   final rejected = <RejectedMechanicalProposal>[];
   final missing = <({String target, String condition})>[];
   // The targets the engine woke this turn: removing their unconsciousness
   // again is no contradiction.
   final woken = <String>{};
-  for (final (index, proposal) in turn.proposedUpdates.indexed) {
-    if (proposal.type != mechanicalChangeProposal) continue;
-    if (applied.length >= maxMechanicalChanges) {
-      rejected.add(RejectedMechanicalProposal(proposal, 'too many in a turn'));
-      continue;
-    }
-    try {
+  final applied = applyProposals(
+    turn.proposedUpdates,
+    accepts: (proposal) => proposal.type == mechanicalChangeProposal,
+    cap: maxMechanicalChanges,
+    onRejected: (proposal, rejection) =>
+        rejected.add(RejectedMechanicalProposal(proposal, rejection.problem)),
+    apply: (proposal, index) {
       // XP (#801).
       if (proposal.payload['change'] == experienceGainedChange) {
         final award = _readExperience(proposal, experience);
@@ -334,10 +333,9 @@ MechanicalResult applyMechanicalProposals(
         final after = awardExperience(before.state, award);
         current[MechanicalTarget.player] = before.withState(after);
         changed.add(MechanicalTarget.player);
-        applied.add(proposal.id);
         outcomes.add(MechanicalOutcome(MechanicalTarget.player,
             '${before.name} gains $award XP (${experienceOf(after)} XP).'));
-        continue;
+        return true;
       }
       // Items and gold (#570).
       if (inventoryChangeTypes.contains(proposal.payload['change'])) {
@@ -346,9 +344,8 @@ MechanicalResult applyMechanicalProposals(
         final result = _applyInventory(before, item);
         current[item.target] = before.withState(result.state);
         changed.add(item.target);
-        applied.add(proposal.id);
         outcomes.add(MechanicalOutcome(item.target, result.summary));
-        continue;
+        return true;
       }
       // Resources and rests (#569).
       if (restChangeTypes.contains(proposal.payload['change'])) {
@@ -356,13 +353,11 @@ MechanicalResult applyMechanicalProposals(
         final before = current[rest.target]!;
         final result = _applyRest(before, rest,
             seed: hitDiceSeed(turn.id, index), env: env);
-        if (result != null) {
-          current[rest.target] = before.withState(result.state);
-          changed.add(rest.target);
-          applied.add(proposal.id);
-          outcomes.add(MechanicalOutcome(rest.target, result.summary));
-        }
-        continue;
+        if (result == null) return false;
+        current[rest.target] = before.withState(result.state);
+        changed.add(rest.target);
+        outcomes.add(MechanicalOutcome(rest.target, result.summary));
+        return true;
       }
       final (target, change) = _read(proposal, current);
       final before = current[target]!;
@@ -373,13 +368,13 @@ MechanicalResult applyMechanicalProposals(
           (change.changeType == MechanicalChangeType.healing ||
               (change.changeType == MechanicalChangeType.conditionRemoved &&
                   named == deadCondition))) {
-        throw const _Rejection('the character is dead');
+        throw const ProposalRejection('the character is dead');
       }
       // Only a dying character can be stabilized.
       if (change.changeType == MechanicalChangeType.conditionAdded &&
           named == stableCondition &&
           !isDying(before.state)) {
-        continue;
+        return false;
       }
       // Damage at 0 hit points changes no hit points, but a dying player
       // character fails a death save, and a stable one is dying again.
@@ -387,14 +382,12 @@ MechanicalResult applyMechanicalProposals(
           change.changeType == MechanicalChangeType.damage &&
           before.state.hitPointsCurrent == 0) {
         final after = _damageAtZero(before.state, change, env);
-        if (after != null) {
-          current[target] = before.withState(after);
-          changed.add(target);
-          applied.add(proposal.id);
-          outcomes.add(MechanicalOutcome(
-              target, _describeAtZero(before.name, change, after)));
-        }
-        continue;
+        if (after == null) return false;
+        current[target] = before.withState(after);
+        changed.add(target);
+        outcomes.add(MechanicalOutcome(
+            target, _describeAtZero(before.name, change, after)));
+        return true;
       }
       var after = MechanicalStateEngine(env: env).apply(before.state, change);
       if (named == stableCondition) after = clearDeathSaves(after);
@@ -409,7 +402,7 @@ MechanicalResult applyMechanicalProposals(
                 change.condition!.toLowerCase() == unconsciousCondition)) {
           missing.add((target: target, condition: change.condition!));
         }
-        continue;
+        return false;
       }
       final woke = _wakes(before.state, after);
       after = _atZero(before.state, after, env,
@@ -417,19 +410,11 @@ MechanicalResult applyMechanicalProposals(
       if (woke) woken.add(target);
       current[target] = before.withState(after);
       changed.add(target);
-      applied.add(proposal.id);
       outcomes.add(
           MechanicalOutcome(target, _describe(before, after, change, woke)));
-    } on _Rejection catch (rejection) {
-      rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
-    } on RestRejection catch (rejection) {
-      rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
-    } on InventoryRejection catch (rejection) {
-      rejected.add(RejectedMechanicalProposal(proposal, rejection.problem));
-    } on EngineValueError {
-      rejected.add(RejectedMechanicalProposal(proposal, 'not a valid change'));
-    }
-  }
+      return true;
+    },
+  );
   return MechanicalResult(
     characters: current,
     changed: changed,
@@ -537,12 +522,6 @@ String _describeAtZero(
       'save ($failures ${failures == 1 ? 'failure' : 'failures'}).';
 }
 
-class _Rejection implements Exception {
-  const _Rejection(this.problem);
-
-  final String problem;
-}
-
 const _allowedKeys = {'character', 'change', 'amount', 'condition'};
 
 /// An item or gold change (#570), read from a proposal.
@@ -554,24 +533,25 @@ typedef _InventoryChange = ({
 });
 
 /// The XP an `xp_gained` proposal awards the player character (#801).
-/// Throws a [_Rejection] when the campaign does not level up by experience,
+/// Throws a [ProposalRejection] when the campaign does not level up by experience,
 /// or the proposal names another character or has an amount out of range.
 int _readExperience(TurnProposal proposal, bool experience) {
   if (!experience) {
-    throw const _Rejection('this campaign levels up by milestones, not XP');
+    throw const ProposalRejection(
+        'this campaign levels up by milestones, not XP');
   }
   final payload = proposal.payload;
   if (payload.keys
       .any((key) => !{'character', 'change', 'amount'}.contains(key))) {
-    throw const _Rejection('it has fields a change does not have');
+    throw const ProposalRejection('it has fields a change does not have');
   }
   final named = payload['character'];
   if (named != null && named != MechanicalTarget.player) {
-    throw const _Rejection('only the player character earns XP');
+    throw const ProposalRejection('only the player character earns XP');
   }
   final amount = payload['amount'];
   if (amount is! int || amount < 1 || amount > maxExperienceChange) {
-    throw const _Rejection('its amount is not a whole number in range');
+    throw const ProposalRejection('its amount is not a whole number in range');
   }
   return amount;
 }
@@ -584,27 +564,29 @@ _InventoryChange _readInventory(
       ? {'character', 'change', 'amount'}
       : {'character', 'change', 'item', 'amount'};
   if (payload.keys.any((key) => !allowed.contains(key))) {
-    throw const _Rejection('it has fields a change does not have');
+    throw const ProposalRejection('it has fields a change does not have');
   }
   final named = payload['character'];
   final target = named is String ? _target(characters, named) : null;
   if (target == null) {
-    throw const _Rejection('it names no character of the campaign');
+    throw const ProposalRejection('it names no character of the campaign');
   }
   final amount = payload['amount'];
   if (change == goldChangedChange) {
     if (amount is! int || amount == 0 || amount.abs() > maxGoldChange) {
-      throw const _Rejection('its amount is not a whole number in range');
+      throw const ProposalRejection(
+          'its amount is not a whole number in range');
     }
     return (target: target, change: change, item: null, amount: amount);
   }
   final item = payload['item'];
   if (item is! String || !isItemName(item)) {
-    throw const _Rejection('its item is missing, too long or not an item');
+    throw const ProposalRejection(
+        'its item is missing, too long or not an item');
   }
   if (amount != null &&
       (amount is! int || amount < 1 || amount > maxItemChange)) {
-    throw const _Rejection('its amount is not a whole number in range');
+    throw const ProposalRejection('its amount is not a whole number in range');
   }
   return (
     target: target,
@@ -676,12 +658,12 @@ _RestChange _readRest(
     _ => {'character', 'change'},
   };
   if (payload.keys.any((key) => !allowed.contains(key))) {
-    throw const _Rejection('it has fields a change does not have');
+    throw const ProposalRejection('it has fields a change does not have');
   }
   final named = payload['character'];
   final target = named is String ? _target(characters, named) : null;
   if (target == null) {
-    throw const _Rejection('it names no character of the campaign');
+    throw const ProposalRejection('it names no character of the campaign');
   }
   final reason = pyStrip(proposal.reason).isEmpty
       ? defaultMechanicalReason
@@ -695,17 +677,19 @@ _RestChange _readRest(
       resource =
           name is String ? resourceKey(characters[target]!.state, name) : null;
       if (resource == null) {
-        throw const _Rejection('the character has no such resource');
+        throw const ProposalRejection('the character has no such resource');
       }
       if (amount != null &&
           (amount is! int || amount < 1 || amount > maxResourceChange)) {
-        throw const _Rejection('its amount is not a whole number in range');
+        throw const ProposalRejection(
+            'its amount is not a whole number in range');
       }
       count = amount as int? ?? 1;
     case shortRestChange:
       if (amount != null &&
           (amount is! int || amount < 0 || amount > maxHitDiceSpent)) {
-        throw const _Rejection('its amount is not a whole number in range');
+        throw const ProposalRejection(
+            'its amount is not a whole number in range');
       }
       count = amount as int? ?? 0;
     default:
@@ -800,16 +784,16 @@ bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
     TurnProposal proposal, Map<String, MechanicalCharacter> characters) {
   final payload = proposal.payload;
   if (payload.keys.any((key) => !_allowedKeys.contains(key))) {
-    throw const _Rejection('it has fields a change does not have');
+    throw const ProposalRejection('it has fields a change does not have');
   }
   final named = payload['character'];
   final target = named is String ? _target(characters, named) : null;
   if (target == null) {
-    throw const _Rejection('it names no character of the campaign');
+    throw const ProposalRejection('it names no character of the campaign');
   }
   final type = payload['change'];
   if (type is! String || !MechanicalChangeType.values.contains(type)) {
-    throw const _Rejection('its change is not one the engine knows');
+    throw const ProposalRejection('its change is not one the engine knows');
   }
   final reason = pyStrip(proposal.reason).isEmpty
       ? defaultMechanicalReason
@@ -822,12 +806,14 @@ bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
           amount is! int ||
           amount < 1 ||
           amount > maxHitPointChange) {
-        throw const _Rejection('its amount is not a whole number in range');
+        throw const ProposalRejection(
+            'its amount is not a whole number in range');
       }
       if (state.hitPointsCurrent == null ||
           (type == MechanicalChangeType.healing &&
               state.hitPointsMaximum == null)) {
-        throw const _Rejection('the character has no hit points recorded');
+        throw const ProposalRejection(
+            'the character has no hit points recorded');
       }
       return (
         target,
@@ -840,7 +826,7 @@ bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
           named is! String ||
           pyStrip(named).isEmpty ||
           pyStrip(named).length > maxConditionLength) {
-        throw const _Rejection('its condition is missing or too long');
+        throw const ProposalRejection('its condition is missing or too long');
       }
       final condition = pyStrip(named).toLowerCase();
       // A condition is matched without regard to case, and a stored one

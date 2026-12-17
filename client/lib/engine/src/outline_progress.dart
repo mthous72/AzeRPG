@@ -7,9 +7,9 @@
 library;
 
 import 'beat_transitions.dart';
-import 'errors.dart';
 import 'models.dart';
 import 'outline_position.dart';
+import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'schema.dart';
 
@@ -102,20 +102,18 @@ OutlineAdvance advanceOutline(
 }) {
   var result = OutlineAdvance(outline: outline);
   final rejected = <RejectedBeatProposal>[];
-  for (final proposal in turn.proposedUpdates) {
-    if (proposal.type != beatTransitionProposal) continue;
-    if (result.changed) {
-      rejected.add(RejectedBeatProposal(proposal, 'more than one in a turn'));
-      continue;
-    }
-    try {
+  applyProposals(
+    turn.proposedUpdates,
+    accepts: (proposal) => proposal.type == beatTransitionProposal,
+    cap: 1,
+    overCap: 'more than one in a turn',
+    apply: (proposal, _) {
       result = _apply(outline, proposal, offeredBeatId, env);
-    } on _Rejection catch (rejection) {
-      rejected.add(RejectedBeatProposal(proposal, rejection.problem));
-    } on EngineValueError {
-      rejected.add(RejectedBeatProposal(proposal, 'not a valid change'));
-    }
-  }
+      return true;
+    },
+    onRejected: (proposal, rejection) =>
+        rejected.add(RejectedBeatProposal(proposal, rejection.problem)),
+  );
   return OutlineAdvance(
     outline: result.outline,
     appliedId: result.appliedId,
@@ -125,12 +123,6 @@ OutlineAdvance advanceOutline(
   );
 }
 
-class _Rejection implements Exception {
-  const _Rejection(this.problem);
-
-  final String problem;
-}
-
 OutlineAdvance _apply(
   OutlineDraft outline,
   TurnProposal proposal,
@@ -138,21 +130,21 @@ OutlineAdvance _apply(
   EngineEnv env,
 ) {
   if (offeredBeatId == null) {
-    throw const _Rejection('the turn was not asked for one');
+    throw const ProposalRejection('the turn was not asked for one');
   }
   final position = outlinePosition(outline);
   if (position == null || position.beat.status != BeatStatus.active) {
-    throw const _Rejection('no beat is active');
+    throw const ProposalRejection('no beat is active');
   }
   if (position.beat.id != offeredBeatId) {
-    throw const _Rejection('the active beat changed during the turn');
+    throw const ProposalRejection('the active beat changed during the turn');
   }
   final payload = proposal.payload;
   final status = payload['status'];
   if (payload.length != 1 ||
       status is! String ||
       !proposableBeatStatuses.contains(status)) {
-    throw const _Rejection('its status is not one a turn may set');
+    throw const ProposalRejection('its status is not one a turn may set');
   }
   final reason =
       pyStrip(proposal.reason).isEmpty ? defaultBeatReason : proposal.reason;

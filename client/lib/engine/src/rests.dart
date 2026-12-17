@@ -11,6 +11,7 @@ import 'check_decision.dart';
 import 'death_saves.dart';
 import 'mechanics.dart';
 import 'models.dart';
+import 'proposal_applier.dart';
 import 'py_random.dart';
 import 'py_text.dart';
 import 'schema.dart';
@@ -59,10 +60,8 @@ const maxHitDiceSpent = 20;
 
 /// A resource or rest change the engine refuses; [problem] never holds the
 /// model's own text.
-class RestRejection implements Exception {
-  const RestRejection(this.problem);
-
-  final String problem;
+class RestRejection extends ProposalRejection {
+  const RestRejection(super.problem);
 }
 
 /// The key of [state]'s resources that [named] names: the same key without

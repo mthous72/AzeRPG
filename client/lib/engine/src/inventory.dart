@@ -7,6 +7,7 @@
 library;
 
 import 'models.dart';
+import 'proposal_applier.dart';
 import 'py_text.dart';
 
 /// The `change` of a `mechanical_change` proposal that gives a character an
@@ -45,10 +46,8 @@ const maxItemNameLength = 100;
 
 /// An item or gold change the engine refuses; [problem] never holds the
 /// model's own text.
-class InventoryRejection implements Exception {
-  const InventoryRejection(this.problem);
-
-  final String problem;
+class InventoryRejection extends ProposalRejection {
+  const InventoryRejection(super.problem);
 }
 
 final _gold = RegExp(r'^(\d+) GP$');

@@ -12,6 +12,7 @@ import 'errors.dart';
 import 'locations.dart';
 import 'map_layout.dart';
 import 'models.dart';
+import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'story_map.dart' show StoryPlaceProposal;
@@ -349,10 +350,11 @@ LocationChanges applyLocationProposals(
       if (pendingIds.isNotEmpty && payload['name'] is String) {
         final named = map.find(payload['name'] as String);
         if (named != null && skippedIds.contains(named.id)) {
-          throw const _Rejection('the player skipped that place');
+          throw const ProposalRejection('the player skipped that place');
         }
         if (named != null && pendingIds.contains(named.id)) {
-          throw const _Rejection('the player has not decided about that place');
+          throw const ProposalRejection(
+              'the player has not decided about that place');
         }
       }
       var change =
@@ -382,7 +384,8 @@ LocationChanges applyLocationProposals(
         ]);
       } on LocationMapError catch (error) {
         final codes = {for (final problem in error.problems) problem.code};
-        throw _Rejection('it does not fit the map (${codes.join(', ')})');
+        throw ProposalRejection(
+            'it does not fit the map (${codes.join(', ')})');
       }
       map = next;
       if (asks) {
@@ -406,7 +409,7 @@ LocationChanges applyLocationProposals(
       appliedIds.add(proposal.id);
       dropped.addAll(parts);
       contradictions.addAll(found);
-    } on _Rejection catch (rejection) {
+    } on ProposalRejection catch (rejection) {
       rejected.add(RejectedLocationProposal(proposal, rejection.problem));
       // A proposal that changed nothing was still read in full, so what it
       // got wrong counts.
@@ -732,7 +735,7 @@ StoryMapChanges applyStoryPlaces(
             : StoryPlaceOutcome.known,
         placeId: change.place.id,
       );
-    } on _Rejection catch (rejection) {
+    } on ProposalRejection catch (rejection) {
       if (rejection.keepsParts) {
         dropped.addAll(parts);
         contradictions.addAll(found);
@@ -985,7 +988,7 @@ ImportedPlacesChanges applyImportedPlaces(
             : ImportedPlaceOutcome.merged,
         placeId: change.place.id,
       );
-    } on _Rejection catch (rejection) {
+    } on ProposalRejection catch (rejection) {
       if (rejection.keepsParts) aliasesDropped += droppedAliases(parts);
       if (identical(rejection, _unchanged) && found != null) {
         outcomes[i] =
@@ -1096,7 +1099,7 @@ OutlinePlaces applyOutlinePlaces(
       }
       if (change.created) createdIds.add(change.place.id);
       placeIds[i] = change.place.id;
-    } on _Rejection catch (rejection) {
+    } on ProposalRejection catch (rejection) {
       if (identical(rejection, _unchanged) && matched != null) {
         placeIds[i] = matched.id;
       }
@@ -1328,19 +1331,10 @@ Map<String, dynamic>? _tidyLink(Object? link,
   };
 }
 
-class _Rejection implements Exception {
-  const _Rejection(this.problem, {this.keepsParts = false});
-
-  final String problem;
-
-  /// Whether the parts left out and contradictions found still count.
-  final bool keepsParts;
-}
-
-const _notValid = _Rejection('not a valid change');
+const _notValid = ProposalRejection(notValidChange);
 
 /// A proposal that changes nothing. What it got wrong still counts.
-const _unchanged = _Rejection('it changes nothing', keepsParts: true);
+const _unchanged = ProposalRejection('it changes nothing', keepsParts: true);
 
 bool _any(Location place) => true;
 
@@ -1404,11 +1398,11 @@ _Change _change(
   List<LocationContradiction> contradictions,
 ) {
   if (!payload.keys.every(_proposalFields.contains)) {
-    throw const _Rejection('it has fields a place does not');
+    throw const ProposalRejection('it has fields a place does not');
   }
   final name = payload['name'];
   if (name is! String || pyStrip(name).isEmpty) {
-    throw const _Rejection('it names no place');
+    throw const ProposalRejection('it names no place');
   }
   void drop(String part, String problem) =>
       dropped.add(DroppedLocationPart(proposalId, part, problem));
