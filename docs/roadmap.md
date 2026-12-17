@@ -15,7 +15,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 | M4 — Narrative Rules and Continuity | Done | Narrative checks, NPC state, memories, relationships, journal, timeline, recaps and continuity warnings. | — |
 | M5 — Android Beta | Done, except Google Play (on hold) | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track *(on hold)*; #656 report an AI reply in the app, a Play requirement *(on hold)* |
 | M6 — MVP Release | On hold | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal *(on hold)*; #252 pilot and MVP release gate *(on hold)* |
-| M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, the credits screen, and the play screen in the open book (#746 to #750: book prose, quill composer, marginal notes). Left: chapter breaks and art polish. | #339 storybook play screen epic *(on hold)*; #751 chapter breaks; #363 art polish; #367 full-resolution art sources |
+| M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, the credits screen, and the play screen in the open book (#746 to #750: book prose, quill composer, marginal notes). Left: chapter breaks and art polish. | #339 storybook play screen epic and its children #751 chapter breaks, #363 art polish and #367 full-resolution art sources *(all on hold)* |
 | M8 — Interactive Map | Done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356) and lorebook files (#357), and existing campaigns can build a map (#355). | — |
 | M9 — Simple Mode | Done, one decision left | Import your character card, optionally NPC cards, and play. Everything else sits behind an Advanced features setting, off by default ([ADR-013](decisions/ADR-013-simple-mode.md)). | #439 after the pilot, decide which hidden features come back *(on hold)*; #440 epic *(on hold)* |
 | M10 — Free Inference Providers | Done | Providers beyond OpenRouter: a bundled free-provider catalog, sign-up links, a key per provider, provider and model per task, custom OpenAI-compatible endpoints (Ollama, LM Studio) and a backup provider on rate limits ([ADR-014](decisions/ADR-014-multiple-inference-providers.md)). Built-in paid providers followed ([ADR-015](decisions/ADR-015-built-in-paid-providers.md), #508). | — |
@@ -47,14 +47,13 @@ Work in this order. Each item names what it waits for.
 5. **Cloud voices (#770).** Its `on hold` label was removed on 2026-12-17, but its hold comment still stands: there is no Gemini or ElevenLabs key to test with, and OpenAI's text-to-speech models shut down 2027-01-06. It sits on #813.
 6. **Game master NPC fixes from the 5e playtest:** refuse removing `unconscious` from a dead NPC (#857), then decide what a check does for an NPC at 0 hit points (#858, ADR-018).
 7. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), only if the cheaper steps don't fix predictable NPCs.
-8. **Storybook finish:** chapter breaks (#751), then art polish (#363) and full-resolution art sources (#367).
-9. **More rule systems (#669),** an epic to split into child issues first.
-10. **The `flutter_secure_storage` manual upgrade checks** on Windows and Android (plan above). No open issue tracks them.
+8. **More rule systems (#669),** an epic to split into child issues first.
+9. **The `flutter_secure_storage` manual upgrade checks** on Windows and Android (plan above). No open issue tracks them.
 
 ### On hold
 
 - **The pilot and its follow-ups (#370, #252, #439, #440):** put on hold by the owner on 2026-12-17. The rollback rehearsal (#370) comes first, then the MVP release gate with a pilot user (#252), then the decision on which hidden features return to simple mode (#439, epic #440).
-- **The storybook play screen epic (#339):** on hold since 2026-12-17. Its child issues are done except #751.
+- **The storybook play screen epic (#339) and its open children:** on hold since 2026-12-17. The children left are chapter breaks (#751), art polish (#363) and full-resolution art sources (#367), in that order. The rest of the epic is done.
 - **Google Play (#251, #656):** paused by the owner on 2026-12-10 and 2026-12-13. The code for #251 is merged; the Play Console steps wait. Reporting an AI reply in the app (#656) is a Play requirement.
 
 Detailed work belongs in GitHub Issues and the project board.
