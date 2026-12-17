@@ -207,7 +207,7 @@ void main() {
 
     test('a reply cut off before any story fails the turn', () async {
       await expectLater(play(direct(['{"narr'], cutOff: true), 'ask Edrin'),
-          failsWith(InferenceClient.truncatedCode));
+          failsWith(ChatClient.truncatedCode));
       expect(table('turns'), isEmpty);
     });
   });

@@ -161,8 +161,8 @@ void main() {
         client.streamChat(messages: [
           {'role': 'user', 'content': 'u'}
         ]).forEach(text.add),
-        throwsA(isA<InferenceException>().having(
-            (error) => error.code, 'code', InferenceClient.truncatedCode)));
+        throwsA(isA<InferenceException>()
+            .having((error) => error.code, 'code', ChatClient.truncatedCode)));
     expect(text.join(), 'Edrin begins to speak');
   });
 
@@ -196,12 +196,12 @@ void main() {
     });
 
     for (final (name, provider, finish, code) in [
-      ('a cut-off', _freeProvider, 'length', InferenceClient.truncatedCode),
+      ('a cut-off', _freeProvider, 'length', ChatClient.truncatedCode),
       (
         'a refusal',
         InferenceProvider.openAi,
         'content_filter',
-        InferenceClient.refusedCode
+        ChatClient.refusedCode
       ),
     ]) {
       test('$name still reports the usage that follows it', () async {
@@ -246,8 +246,8 @@ void main() {
           failedAt = async.elapsed;
         });
 
-        async.elapse(InferenceClient.usageAfterCutOffWait -
-            const Duration(milliseconds: 1));
+        async.elapse(
+            ChatClient.usageAfterCutOffWait - const Duration(milliseconds: 1));
         expect(error, isNull);
         async.elapse(const Duration(milliseconds: 1));
         async.flushMicrotasks();
@@ -255,8 +255,8 @@ void main() {
         expect(
             error,
             isA<InferenceException>().having(
-                (error) => error.code, 'code', InferenceClient.truncatedCode));
-        expect(failedAt, InferenceClient.usageAfterCutOffWait);
+                (error) => error.code, 'code', ChatClient.truncatedCode));
+        expect(failedAt, ChatClient.usageAfterCutOffWait);
         expect(text, ['Edrin begins']);
         expect(reported.map((usage) => usage.promptTokens), [120]);
         expect(body.hasListener, isFalse, reason: 'the stream is cancelled');

@@ -37,17 +37,15 @@ enum ProviderKeyStatus {
 
 /// Builds the client that tests [provider]'s key, with its saved setup
 /// values. In the app: [AppServices.clientForCatalog].
-typedef CatalogClientFactory = Future<InferenceClient> Function(
+typedef CatalogClientFactory = Future<ChatClient> Function(
     CatalogProvider provider);
 
 /// Builds a client for a custom provider's description (#447): with
 /// [readKey] for a key typed but not saved yet, else the saved key; [model]
 /// for the one-token key test. In the app:
 /// [AppServices.clientForDescription].
-typedef CustomClientFactory = InferenceClient Function(
-    InferenceProvider provider,
-    {ProviderKeyReader? readKey,
-    String? model});
+typedef CustomClientFactory = ChatClient Function(InferenceProvider provider,
+    {ProviderKeyReader? readKey, String? model});
 
 /// The models a custom provider's server lists, or why they could not be
 /// read.
@@ -64,7 +62,7 @@ class ProvidersController extends ChangeNotifier {
     CustomProviderStore? customStore,
     CustomClientFactory? customClientFor,
     DefaultPromptSettingsStore? defaults,
-    InferenceClient Function(PaidProvider provider)? paidClientFor,
+    ChatClient Function(PaidProvider provider)? paidClientFor,
   })  : _keyStore = keyStore,
         _paidClientFor = paidClientFor,
         _loadCatalog = loadCatalog,
@@ -81,7 +79,7 @@ class ProvidersController extends ChangeNotifier {
 
   /// Builds a built-in paid provider's client (#508). In the app:
   /// [AppServices.clientForPaid].
-  final InferenceClient Function(PaidProvider provider)? _paidClientFor;
+  final ChatClient Function(PaidProvider provider)? _paidClientFor;
 
   /// The default campaign settings, where "Use for stories" is kept (#449).
   final DefaultPromptSettingsStore? _defaults;
@@ -421,14 +419,14 @@ class ProvidersController extends ChangeNotifier {
   Future<bool> _test(
     String id,
     String name,
-    Future<InferenceClient> Function() build, {
+    Future<ChatClient> Function() build, {
     required bool close,
     required String Function() missingSetup,
   }) async {
     _tested[id] = ProviderKeyStatus.testing;
     _messages.remove(id);
     _notify();
-    InferenceClient? client;
+    ChatClient? client;
     try {
       client = await build();
       final accepted = await client.testConnection();

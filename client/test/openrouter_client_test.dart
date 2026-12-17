@@ -63,7 +63,7 @@ void main() {
               '"finish_reason":"length"}]}',
               []).generate(systemPrompt: 's', userMessage: 'u'),
           throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceClient.truncatedCode)));
+              .having((e) => e.code, 'code', ChatClient.truncatedCode)));
     });
 
     test('an empty reply for another reason says no content', () async {
@@ -73,8 +73,7 @@ void main() {
               '"finish_reason":"stop"}]}',
               []).generate(systemPrompt: 's', userMessage: 'u'),
           throwsA(isA<InferenceException>()
-              .having(
-                  (e) => e.code, 'code', isNot(InferenceClient.truncatedCode))
+              .having((e) => e.code, 'code', isNot(ChatClient.truncatedCode))
               .having((e) => e.message, 'message',
                   contains('no generated content'))));
     });

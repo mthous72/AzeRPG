@@ -204,7 +204,7 @@ void main() {
       await expectLater(
           done,
           throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceClient.abortedCode)));
+              .having((e) => e.code, 'code', ChatClient.abortedCode)));
       expect(server.aborted, [0]);
       expect(server.sent.single, isA<http.Abortable>());
     });
@@ -228,7 +228,7 @@ void main() {
       await expectLater(
           done,
           throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceClient.abortedCode)));
+              .having((e) => e.code, 'code', ChatClient.abortedCode)));
       expect(server.aborted, [0]);
     });
 
@@ -260,7 +260,7 @@ void main() {
       await expectLater(
           done,
           throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceClient.abortedCode)));
+              .having((e) => e.code, 'code', ChatClient.abortedCode)));
       expect(server.aborted, [0]);
     });
 

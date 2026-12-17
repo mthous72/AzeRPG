@@ -248,11 +248,10 @@ void main() {
         const InferenceException('x', code: 'provider_disconnected')
             .isTransient,
         isTrue);
-    expect(InferenceClient.truncated.isTransient, isFalse);
-    expect(InferenceClient.aborted.isTransient, isFalse);
+    expect(ChatClient.truncated.isTransient, isFalse);
+    expect(ChatClient.aborted.isTransient, isFalse);
     expect(
-        const InferenceException('x', code: InferenceClient.refusedCode)
-            .isTransient,
+        const InferenceException('x', code: ChatClient.refusedCode).isTransient,
         isFalse);
     expect(
         InferenceException.forStatus(503, 'X',
@@ -403,7 +402,7 @@ void main() {
       (
         'a cut-off',
         _streams([openRouterDelta('', finishReason: 'length'), openRouterDone]),
-        InferenceClient.truncatedCode,
+        ChatClient.truncatedCode,
       ),
     ]) {
       test('$name is not retried', () {
@@ -434,7 +433,7 @@ void main() {
           ..play();
 
         expect(turn.sent, hasLength(1));
-        expect(turn.failure.code, InferenceClient.refusedCode);
+        expect(turn.failure.code, ChatClient.refusedCode);
         expect(turn.models.backupAsked, 0);
       });
     });

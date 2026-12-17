@@ -8,13 +8,13 @@ import 'paid_providers.dart';
 
 /// The chat client for [provider] in the API it speaks (#508): an
 /// [AnthropicClient] for Anthropic's Messages API, otherwise an
-/// [InferenceClient]. [readKey] must return only [provider]'s key.
+/// [ChatClient]. [readKey] must return only [provider]'s key.
 ///
 /// [model] is the client's default model: when null, a built-in paid
 /// provider's default, otherwise the app's. `AppServices.clientFor` and the
 /// recall playtest build clients here. [lightReasoningRejections] is the
 /// app's shared memory (#525); a fresh one when null.
-InferenceClient buildInferenceClient(
+ChatClient buildInferenceClient(
   InferenceProvider provider, {
   required ProviderKeyReader readKey,
   http.Client? httpClient,

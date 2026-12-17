@@ -206,36 +206,58 @@ class AppServices {
   );
 
   /// The models each provider rejected the light-reasoning fields for, kept
-  /// for the app's run and shared by every client built here (#525): the
-  /// model router builds a new client each turn.
+  /// for the app's run and shared by every client built here (#525). It
+  /// stays app-wide, not in each client (#576): a client is rebuilt when its
+  /// provider's setup changes, and a model that rejected the fields still
+  /// does.
   final LightReasoningRejections lightReasoningRejections =
       LightReasoningRejections();
+
+  /// The clients [clientFor] built, reused by every turn (#576).
+  final _clients = <String, ChatClient>{};
 
   /// A chat client for [provider] that reads only [provider]'s key, at
   /// request time, and sends it only to [provider]'s base URL (#444,
   /// ADR-014). OpenRouter gets [openRouterClient]; Anthropic its own
   /// Messages API client (#508). [model] is the client's default model.
-  InferenceClient clientFor(InferenceProvider provider, {String? model}) =>
+  ///
+  /// The client is built once and reused (#576): its key is read at request
+  /// time, so a key saved later is used by the next request. A provider whose
+  /// setup changed (its account ID, base URL or model) is a different
+  /// [InferenceProvider.clientKey], so it gets a new client. [clearClients]
+  /// drops them all.
+  ChatClient clientFor(InferenceProvider provider, {String? model}) =>
       provider.id == InferenceProvider.openRouter.id
           ? openRouterClient
-          : buildInferenceClient(
-              provider,
-              readKey: keyStore.keyReaderFor(provider.id),
-              httpClient: httpClient,
-              model: model,
-              timeout: timeouts.openRouter,
-              lightReasoningRejections: lightReasoningRejections,
-            );
+          : _clients.putIfAbsent(
+              '${provider.clientKey}|$model',
+              () => buildInferenceClient(
+                    provider,
+                    readKey: keyStore.keyReaderFor(provider.id),
+                    httpClient: httpClient,
+                    model: model,
+                    timeout: timeouts.openRouter,
+                    lightReasoningRejections: lightReasoningRejections,
+                  ));
+
+  /// Forgets the clients [clientFor] kept, so the next request builds new
+  /// ones: for a change of setup the clients cannot see (#576).
+  void clearClients() {
+    for (final client in _clients.values) {
+      client.close();
+    }
+    _clients.clear();
+  }
 
   /// [clientFor] the built-in paid [provider] (#508), with its default
   /// story model.
-  InferenceClient clientForPaid(PaidProvider provider) =>
+  ChatClient clientForPaid(PaidProvider provider) =>
       clientFor(provider.provider, model: provider.defaultModel);
 
   /// [clientFor] the catalog's [provider], with the setup values saved next
   /// to its key, such as Cloudflare's account ID. Throws an [ArgumentError]
   /// when one is missing.
-  Future<InferenceClient> clientForCatalog(CatalogProvider provider) async =>
+  Future<ChatClient> clientForCatalog(CatalogProvider provider) async =>
       clientFor(provider.toInferenceProvider(
           setup: provider.setupFields.isEmpty
               ? const {}
@@ -248,14 +270,14 @@ class AppServices {
 
   /// [clientFor] the custom [provider], whose default model is its first
   /// saved one (used by the one-token key test).
-  InferenceClient clientForCustom(CustomProvider provider) =>
+  ChatClient clientForCustom(CustomProvider provider) =>
       clientForDescription(provider.toInferenceProvider(),
           model: provider.defaultModelId);
 
   /// A client for [provider], an unsaved custom provider being set up, with
   /// [readKey] for the key typed so far (#447): its model list is read
   /// before it is saved.
-  InferenceClient clientForDescription(InferenceProvider provider,
+  ChatClient clientForDescription(InferenceProvider provider,
           {ProviderKeyReader? readKey, String? model}) =>
       InferenceClient(
         provider: provider,
@@ -487,6 +509,7 @@ class AppServices {
   /// [advancedFeatures] and [themeChoice], whose only listeners are the home
   /// and the app, gone by now, and stops [speech] if it was made.
   void close() {
+    clearClients();
     if (_ownsHttpClient) httpClient.close();
     _speech?.dispose();
     advancedFeatures.dispose();

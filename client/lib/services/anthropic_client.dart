@@ -17,12 +17,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import 'campaign_prompt_settings.dart'
-    show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'inference_client.dart';
 import 'json_http.dart';
 import 'openrouter_models.dart';
-import 'rate_limits.dart';
 import 'sse_parser.dart';
 
 /// The `anthropic-version` header every request carries: the long-stable
@@ -34,70 +31,20 @@ const anthropicApiVersion = '2023-06-01';
 ///
 /// The key goes only in `x-api-key`, never in an `Authorization` header, and
 /// only to [provider]'s base URL.
-class AnthropicClient extends InferenceClient {
-  factory AnthropicClient({
-    required InferenceProvider provider,
-    required ProviderKeyReader readKey,
-    http.Client? httpClient,
-    String model = defaultModel,
-    double temperature = defaultTemperature,
-    int maxOutputTokens = defaultMaxOutputTokens,
-    Duration? timeout,
-    LightReasoningRejections? lightReasoningRejections,
-  }) =>
-      AnthropicClient._(
-        provider: provider,
-        readKey: readKey,
-        httpClient: httpClient ?? http.Client(),
-        ownsHttpClient: httpClient == null,
-        model: model,
-        temperature: temperature,
-        maxOutputTokens: maxOutputTokens,
-        timeout: timeout,
-        lightReasoningRejections: lightReasoningRejections,
-      );
-
-  AnthropicClient._({
+class AnthropicClient extends ChatClient {
+  AnthropicClient({
     required super.provider,
     required super.readKey,
-    required http.Client super.httpClient,
-    required bool ownsHttpClient,
-    required super.model,
-    required super.temperature,
-    required super.maxOutputTokens,
+    super.httpClient,
+    super.model,
+    super.temperature,
+    super.maxOutputTokens,
     super.timeout,
     super.lightReasoningRejections,
-  })  : _readStoredKey = readKey,
-        _http = httpClient,
-        _ownsHttp = ownsHttpClient;
-
-  final ProviderKeyReader _readStoredKey;
-  final http.Client _http;
-  final bool _ownsHttp;
-
-  late final ProviderRequests _requests = ProviderRequests(provider,
-      timeout: timeout, rejections: lightReasoningRejections);
-
-  @override
-  void close() {
-    if (_ownsHttp) _http.close();
-  }
-
-  /// The stored key: throws [InferenceException.keyMissing], with nothing
-  /// sent, when none is saved.
-  Future<String> _readKey() async {
-    final key = await _readStoredKey();
-    if (key == null || key.isEmpty) {
-      throw InferenceException('$_name key is not configured',
-          code: InferenceException.keyMissing);
-    }
-    return key;
-  }
+  });
 
   /// The most `/models` pages [listModels] reads.
   static const maxModelPages = 5;
-
-  String get _name => provider.name;
 
   Map<String, String> _headers(String? key) => {
         if (key != null && key.isNotEmpty) 'x-api-key': key,
@@ -128,7 +75,7 @@ class AnthropicClient extends InferenceClient {
       final content = message['content'] ?? '';
       if (role == 'system') {
         if (system.isNotEmpty) system.write('\n\n');
-        if (InferenceClient.cachedSplit(message) case (final cached, _)) {
+        if (ChatClient.cachedSplit(message) case (final cached, _)) {
           cachedEnd = system.length + cached.length;
         }
         system.write(content);
@@ -175,12 +122,12 @@ class AnthropicClient extends InferenceClient {
 
   @override
   Future<bool> testConnection() async {
-    final key = await _readKey();
+    final key = await readKey();
     final response = await sendChecked(
-      () => _http.get(Uri.parse('$baseUrl/models?limit=1'),
+      () => httpClient.get(Uri.parse('$baseUrl/models?limit=1'),
           headers: _headers(key)),
       timeout: timeout,
-      onFailure: _failure,
+      onFailure: errorForFailure,
       accept: (status) =>
           isSuccessStatus(status) || status == 401 || status == 403,
       anyError: true,
@@ -190,7 +137,7 @@ class AnthropicClient extends InferenceClient {
 
   @override
   Future<List<OpenRouterModel>> listModels() async {
-    final key = await _readKey();
+    final key = await readKey();
     final models = <OpenRouterModel>[];
     String? after;
     for (var page = 0; page < maxModelPages; page++) {
@@ -199,9 +146,9 @@ class AnthropicClient extends InferenceClient {
         if (after != null) 'after_id': after,
       });
       final (items, more) = await requestJson(
-        () => _http.get(uri, headers: _headers(key)),
+        () => httpClient.get(uri, headers: _headers(key)),
         timeout: timeout,
-        onFailure: _failure,
+        onFailure: errorForFailure,
         anyError: true,
         read: (json) {
           final object = jsonObject(json);
@@ -239,9 +186,9 @@ class AnthropicClient extends InferenceClient {
     String? model,
     int? maxOutputTokens,
   }) async {
-    final key = await _readKey();
+    final key = await readKey();
     final (text, stop) = await requestJson(
-      () => _http.post(
+      () => httpClient.post(
         Uri.parse('$baseUrl/messages'),
         headers: _headers(key),
         body: jsonEncode(_body(
@@ -254,11 +201,13 @@ class AnthropicClient extends InferenceClient {
         )),
       ),
       timeout: timeout,
-      onFailure: _failure,
+      onFailure: errorForFailure,
       anyError: true,
       read: (json) {
         final object = jsonObject(json);
-        if (object['stop_reason'] == 'refusal') throw _requests.refused();
+        if (object['stop_reason'] == 'refusal') {
+          throw providerRequests.refused();
+        }
         return (
           [
             for (final block in jsonObjectList(object['content']))
@@ -271,8 +220,8 @@ class AnthropicClient extends InferenceClient {
     );
     if (text.isEmpty) {
       // Thinking can use the whole output limit before any text (#735).
-      if (stop == 'max_tokens') throw InferenceClient.truncated;
-      throw InferenceException('$_name returned no generated content');
+      if (stop == 'max_tokens') throw ChatClient.truncated;
+      throw InferenceException('$name returned no generated content');
     }
     return text;
   }
@@ -288,17 +237,17 @@ class AnthropicClient extends InferenceClient {
     void Function()? onActivity,
     Future<void>? abortTrigger,
   }) async* {
-    final key = await _readKey();
+    final key = await readKey();
     final chosen = model ?? this.model;
     final body = _body(
       model: chosen,
       messages: messages,
       maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
     );
-    final response = await _requests.sendWithLightReasoning(
+    final response = await providerRequests.sendWithLightReasoning(
       model: chosen,
       lightReasoning: lightReasoning,
-      send: (reasoning) => _http.send(
+      send: (reasoning) => httpClient.send(
         http.AbortableRequest('POST', Uri.parse('$baseUrl/messages'),
             abortTrigger: abortTrigger)
           ..headers.addAll(_headers(key))
@@ -307,14 +256,11 @@ class AnthropicClient extends InferenceClient {
     );
 
     if (!isSuccessStatus(response.statusCode)) {
-      final text = await _requests.errorBody(response);
-      throw _statusError(response.statusCode, text, response.headers);
+      final text = await providerRequests.errorBody(response);
+      throw errorForStatus(response.statusCode, text, response.headers);
     }
 
-    final malformed = InferenceException(
-      '$_name returned malformed streaming data',
-      code: 'provider_malformed_stream',
-    );
+    final malformed = malformedStream;
     var inputTokens = 0;
     var cachedTokens = 0;
     var cacheWriteTokens = 0;
@@ -387,63 +333,36 @@ class AnthropicClient extends InferenceClient {
             }
             switch (stopReason) {
               case 'max_tokens' || 'model_context_window_exceeded':
-                throw InferenceClient.truncated;
+                throw ChatClient.truncated;
               case 'refusal':
-                throw _requests.refused();
+                throw providerRequests.refused();
             }
             return;
           case 'error':
             final error = decoded['error'];
-            if (streamErrorLimitKind(error) case final kind?) {
-              throw InferenceException.limitReached(_name, kind,
-                  retryAfter: parseRetryAfter(response.headers['retry-after']),
-                  paid: provider.paidAccount);
-            }
-            if (error is Map && error['type'] == 'overloaded_error') {
-              throw InferenceException(
-                  '$_name is unavailable. Try again shortly.',
-                  code: 'provider_unavailable');
-            }
-            throw InferenceException('$_name returned a provider error',
-                code: 'provider_stream_error');
+            throw streamEventError(error, response.headers,
+                overloaded:
+                    error is Map && error['type'] == 'overloaded_error');
           default:
           // content_block_start, content_block_stop and newer events.
         }
       }
       // A reply is complete only with message_stop.
-      throw InferenceException('$_name stream disconnected',
-          code: 'provider_disconnected');
-    } on InferenceException {
-      rethrow;
-    } on http.RequestAbortedException {
-      // Stopped by the caller (#526).
-      throw InferenceClient.aborted;
-    } on FormatException {
-      throw malformed;
-    } on TimeoutException {
-      throw InferenceException('$_name stopped responding',
-          code: 'provider_timeout');
-    } catch (_) {
-      throw InferenceException('$_name stream disconnected',
-          code: 'provider_disconnected');
+      throw disconnectedStream;
+    } catch (error, trace) {
+      failStream(error, trace);
     }
   }
 
   /// The error for an HTTP error [status]. A 400 whose [body] says the
   /// credit balance is too low is the out-of-credit error; the body is
   /// never shown or logged.
-  InferenceException _statusError(
+  @override
+  InferenceException errorForStatus(
       int status, String body, Map<String, String> headers) {
     if (status == 400 && body.toLowerCase().contains('credit balance')) {
-      return InferenceException.outOfCredit(_name, httpStatus: status);
+      return InferenceException.outOfCredit(name, httpStatus: status);
     }
-    return _requests.statusError(status, body: body, headers: headers);
+    return super.errorForStatus(status, body, headers);
   }
-
-  InferenceException _failure(FailedRequest failed) =>
-      switch ((failed.reason, failed.response)) {
-        (RequestFailure.status, final response?) =>
-          _statusError(response.statusCode, response.body, response.headers),
-        _ => _requests.failure(failed),
-      };
 }

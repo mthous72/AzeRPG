@@ -114,7 +114,7 @@ class DirectTurnProvider implements TurnProvider {
   /// every campaign plays through [openRouter], as before #446.
   DirectTurnProvider({
     LocalTurnStore? store,
-    InferenceClient? openRouter,
+    ChatClient? openRouter,
     TaskModels? models,
     Sx5Loader? sx5,
     this.narrativeChecks = false,
@@ -323,7 +323,7 @@ class DirectTurnProvider implements TurnProvider {
               } on InferenceException catch (error) {
                 // A cut-off is an answer, not a failed request: the engine
                 // reads it or asks again (see DeviceTurnEngine.decideCheck).
-                if (error.code != InferenceClient.truncatedCode) rethrow;
+                if (error.code != ChatClient.truncatedCode) rethrow;
                 return (text: text.toString(), cutOff: true);
               }
               return (text: text.toString(), cutOff: false);
@@ -332,27 +332,25 @@ class DirectTurnProvider implements TurnProvider {
           trace.model = route.model ?? trace.model;
           break;
         } on InferenceException catch (error) {
-          if (error.code == InferenceClient.abortedCode) throw _aborted(trace);
+          if (error.code == ChatClient.abortedCode) throw _aborted(trace);
           for (final used in takeUsage()) {
             yield used;
           }
           // Nothing of the check is shown, so it may always be resent
           // (#530).
-          if (_transientWait(error, trace) case final wait?) {
-            if (await _waitToRetry(wait, activity, abortTrigger)) {
-              throw _aborted(trace);
-            }
-            continue;
-          }
-          final failure = await _switchOrFail(error,
+          final resend = await _withBackup(error,
+              mayWait: true,
+              narrationStarted: false,
               route: route,
               models: models,
               campaignId: campaignId,
               trace: trace,
               model: asked,
-              narrationStarted: false);
-          if (failure != null) throw failure;
-          yield TurnEvent.stateOutcome(route.notice);
+              activity: activity,
+              abortTrigger: abortTrigger);
+          if (resend == _Resend.onBackup) {
+            yield TurnEvent.stateOutcome(route.notice);
+          }
         }
       }
       for (final used in takeUsage()) {
@@ -428,18 +426,18 @@ class DirectTurnProvider implements TurnProvider {
           // provider flagged.
           throw InferenceException(
               '${route.client.provider.name} declined to write this reply.',
-              code: InferenceClient.refusedCode);
+              code: ChatClient.refusedCode);
         }
         break;
       } on InferenceException catch (error) {
-        if (error.code == InferenceClient.abortedCode) throw _aborted(trace);
+        if (error.code == ChatClient.abortedCode) throw _aborted(trace);
         for (final used in takeUsage()) {
           yield used;
         }
         // Cut off at the output limit after the story began: keep the
         // story, and leave out the state updates that did not arrive whole
         // (#481). Cut off before any story, the turn fails as before.
-        if (error.code == InferenceClient.truncatedCode) {
+        if (error.code == ChatClient.truncatedCode) {
           final rest = narration.finish();
           if (rest.isNotEmpty) yield TurnEvent.narration(rest);
           if (narration.emitted.trim().isNotEmpty) {
@@ -450,24 +448,21 @@ class DirectTurnProvider implements TurnProvider {
         // Text that showed nothing yet, such as the reply's JSON around
         // the narration, is dropped and asked for again (#530).
         final shown = narration.emitted.isNotEmpty;
-        if (!shown) {
-          if (_transientWait(error, trace) case final wait?) {
-            if (await _waitToRetry(wait, activity, abortTrigger)) {
-              throw _aborted(trace);
-            }
-            raw.clear();
-            narration = TurnReplyStream();
-            continue;
-          }
-        }
-        final failure = await _switchOrFail(error,
+        final resend = await _withBackup(error,
+            mayWait: !shown,
+            narrationStarted: error.isTransient ? shown : raw.isNotEmpty,
             route: route,
             models: models,
             campaignId: campaignId,
             trace: trace,
             model: asked,
-            narrationStarted: error.isTransient ? shown : raw.isNotEmpty);
-        if (failure != null) throw failure;
+            activity: activity,
+            abortTrigger: abortTrigger);
+        if (resend == _Resend.afterWait) {
+          raw.clear();
+          narration = TurnReplyStream();
+          continue;
+        }
         // A refused reply that showed text is discarded before the replay
         // (#699).
         if (route.reason == _SwitchReason.refused &&
@@ -746,7 +741,7 @@ class DirectTurnProvider implements TurnProvider {
         activity.mark();
       }
     } on InferenceException catch (error) {
-      if (error.code == InferenceClient.abortedCode) throw _aborted(trace);
+      if (error.code == ChatClient.abortedCode) throw _aborted(trace);
       return null;
     } catch (_) {
       return null;
@@ -872,6 +867,43 @@ class DirectTurnProvider implements TurnProvider {
     return (prompt, fitted);
   }
 
+  /// What a turn does after a request failed with [error] (#576), for the
+  /// check and the story alike: waits and asks for a resend of the same
+  /// request ([_Resend.afterWait], when [mayWait] and the failure may clear,
+  /// see [_transientWait]), switches to the campaign's backup
+  /// ([_Resend.onBackup], see [_switchOrFail]), or throws the error the turn
+  /// fails with. A stop while it waits throws the stopped error.
+  static Future<_Resend> _withBackup(
+    InferenceException error, {
+    required bool mayWait,
+    required bool narrationStarted,
+    required _Route route,
+    required TaskModels models,
+    required String campaignId,
+    required TurnTrace trace,
+    required String? model,
+    required _ActivitySignal activity,
+    required Future<void>? abortTrigger,
+  }) async {
+    if (mayWait) {
+      if (_transientWait(error, trace) case final wait?) {
+        if (await _waitToRetry(wait, activity, abortTrigger)) {
+          throw _aborted(trace);
+        }
+        return _Resend.afterWait;
+      }
+    }
+    final failure = await _switchOrFail(error,
+        route: route,
+        models: models,
+        campaignId: campaignId,
+        trace: trace,
+        model: model,
+        narrationStarted: narrationStarted);
+    if (failure != null) throw failure;
+    return _Resend.onBackup;
+  }
+
   /// What a request of the turn that failed with [error] leads to: null
   /// when the turn has switched to the campaign's backup and the request
   /// is to be sent again, otherwise the error the turn fails with.
@@ -893,14 +925,14 @@ class DirectTurnProvider implements TurnProvider {
     required bool narrationStarted,
   }) async {
     // A refusal has nothing to add to its message (#699).
-    final explained = error.code == InferenceClient.refusedCode
+    final explained = error.code == ChatClient.refusedCode
         ? error
         : await route.task.explain(error, model: model);
     TurnStreamException fail(String message) => TurnStreamException(message,
         requestId: trace.requestId,
         code: error.code,
         httpStatus: error.httpStatus);
-    if (error.code == InferenceClient.refusedCode) {
+    if (error.code == ChatClient.refusedCode) {
       return _switchForRefusal(error,
           explained: explained,
           route: route,
@@ -1141,6 +1173,15 @@ class _ActivitySignal {
   }
 }
 
+/// How a failed request is sent again (see `_withBackup`).
+enum _Resend {
+  /// The same request, after a wait (#530).
+  afterWait,
+
+  /// On the campaign's backup provider and model.
+  onBackup,
+}
+
 /// Why a turn switched to the campaign's backup; its name is the
 /// `backup_reason` turn events record.
 enum _SwitchReason {
@@ -1174,7 +1215,7 @@ class _Route {
   /// once, whatever else it switched for.
   bool refusalSwitched = false;
 
-  InferenceClient get client => task.client;
+  ChatClient get client => task.client;
 
   /// The model every request asks for after the switch; null before it,
   /// when each request asks for the campaign's model.

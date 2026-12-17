@@ -60,7 +60,7 @@ const _safeCuts = {
   'lib/services/card_import/lorebook_reader.dart: colon',
   'lib/services/custom_providers.dart: room',
   'lib/services/ids.dart: 8',
-  'lib/services/inference_client.dart: length',
+  'lib/services/chat_client.dart: length',
   'lib/services/local_database_io.dart: 23',
   'lib/services/openrouter_models.dart: trimmed.length - 1',
   'lib/services/portable/campaign_porter.dart: colon',

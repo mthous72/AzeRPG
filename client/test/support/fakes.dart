@@ -197,12 +197,20 @@ class FakeKeyStore extends SecureKeyStore {
 }
 
 /// An OpenRouter client whose connection test result a test chooses.
-class FakeOpenRouterClient implements InferenceClient {
+class FakeOpenRouterClient extends ChatClient {
   FakeOpenRouterClient({
     this.accepts = true,
     this.unreachable = false,
     this.delay = Duration.zero,
-  });
+  }) : super(
+          provider: InferenceProvider.openRouter
+              .withBaseUrl('https://example.test/api/v1'),
+          readKey: () async => null,
+          model: 'test/model',
+          temperature: 0.7,
+          maxOutputTokens: 2048,
+          timeout: const Duration(seconds: 30),
+        );
 
   final bool accepts;
   final bool unreachable;
@@ -210,29 +218,6 @@ class FakeOpenRouterClient implements InferenceClient {
 
   @override
   void close() {}
-
-  @override
-  InferenceProvider get provider =>
-      InferenceProvider.openRouter.withBaseUrl(baseUrl);
-
-  @override
-  String get baseUrl => 'https://example.test/api/v1';
-
-  @override
-  String get model => 'test/model';
-
-  @override
-  double get temperature => 0.7;
-
-  @override
-  int get maxOutputTokens => 2048;
-
-  @override
-  Duration get timeout => const Duration(seconds: 30);
-
-  @override
-  final LightReasoningRejections lightReasoningRejections =
-      LightReasoningRejections();
 
   @override
   Future<List<OpenRouterModel>> listModels() async => const [];
@@ -245,16 +230,6 @@ class FakeOpenRouterClient implements InferenceClient {
     int? maxOutputTokens,
   }) async =>
       '';
-
-  @override
-  Stream<String> streamGenerate({
-    required String systemPrompt,
-    required String userMessage,
-    String? model,
-    double? temperature,
-    int? maxOutputTokens,
-    void Function(OpenRouterUsage usage)? onUsage,
-  }) async* {}
 
   @override
   Stream<String> streamChat({

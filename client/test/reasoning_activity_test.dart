@@ -101,7 +101,7 @@ List<_Part> _answers(String answer) => [
 /// The conversation itself is covered with a scripted provider below: here
 /// a timed-out turn's cancel would wait on the fake connection.
 class _Play {
-  _Play(this.async, InferenceClient client, {bool checks = false}) {
+  _Play(this.async, ChatClient client, {bool checks = false}) {
     saveCampaignRows(database, _campaignId);
     async.flushMicrotasks();
     provider = DirectTurnProvider(

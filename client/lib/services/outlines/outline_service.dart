@@ -78,7 +78,7 @@ class OutlineService {
   OutlineService({
     required LocalDatabaseApi database,
     required this.mode,
-    InferenceClient? openRouter,
+    ChatClient? openRouter,
     TaskModels? models,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),

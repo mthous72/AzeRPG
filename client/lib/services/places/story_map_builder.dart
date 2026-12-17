@@ -119,7 +119,7 @@ class StoryMapResult {
 class StoryMapBuilder {
   StoryMapBuilder({
     required LocalDatabaseApi database,
-    InferenceClient? openRouter,
+    ChatClient? openRouter,
     TaskModels? models,
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),

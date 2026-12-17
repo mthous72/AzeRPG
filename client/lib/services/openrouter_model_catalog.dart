@@ -10,7 +10,7 @@ import 'openrouter_models.dart';
 /// Offline builds have no catalog: they make no network requests.
 class OpenRouterModelCatalog {
   OpenRouterModelCatalog({
-    required InferenceClient client,
+    required ChatClient client,
     required LocalCacheStore cache,
     DateTime Function() now = DateTime.now,
   })  : _client = client,
@@ -20,7 +20,7 @@ class OpenRouterModelCatalog {
   /// Where the list is kept in the device cache.
   static const cacheKey = 'openrouter_models';
 
-  final InferenceClient _client;
+  final ChatClient _client;
   final LocalCacheStore _cache;
   final DateTime Function() _now;
 

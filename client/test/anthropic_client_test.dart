@@ -268,7 +268,7 @@ void main() {
           ]))
               .streamChat(messages: _prompt, onUsage: usage.add)
               .forEach(text.add),
-          _failsWith(InferenceClient.truncatedCode));
+          _failsWith(ChatClient.truncatedCode));
       expect(text.join(), 'Edrin begins');
       expect(usage, hasLength(1));
     });
@@ -279,7 +279,7 @@ void main() {
             () => sseResponse(anthropicStream(['I'], stopReason: 'refusal'))
           ])).streamChat(messages: _prompt).drain<void>(),
           throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceClient.refusedCode)
+              .having((e) => e.code, 'code', ChatClient.refusedCode)
               .having((e) => e.message, 'message',
                   startsWith('Anthropic declined to write this reply.'))
               .having((e) => e.isLimit, 'isLimit', isFalse)));
@@ -478,7 +478,7 @@ void main() {
             () => _status(200,
                 body: jsonEncode({'content': [], 'stop_reason': 'refusal'}))
           ])).generate(systemPrompt: 's', userMessage: 'u'),
-          _failsWith(InferenceClient.refusedCode));
+          _failsWith(ChatClient.refusedCode));
       await expectLater(
           _client(_recording([], [
             () => _status(200,
@@ -499,7 +499,7 @@ void main() {
                   'stop_reason': 'max_tokens'
                 }))
           ])).generate(systemPrompt: 's', userMessage: 'u'),
-          _failsWith(InferenceClient.truncatedCode));
+          _failsWith(ChatClient.truncatedCode));
     });
 
     test('sends a one-request output limit (#735)', () async {

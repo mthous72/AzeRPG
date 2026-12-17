@@ -416,7 +416,7 @@ void main() {
           summaryEvents().single,
           allOf(
             containsPair('outcome', 'failed'),
-            containsPair('category', InferenceClient.truncatedCode),
+            containsPair('category', ChatClient.truncatedCode),
           ));
 
       summaryReply = () async => _reply(_summary);

@@ -5,7 +5,7 @@
 /// never sees it. Each provider asks for that differently, and each model
 /// accepts different values, so the values here are a small table by model
 /// ID. A model that rejects the value gets the request again once without
-/// it (`InferenceClient`), so an unknown or newer model is still safe.
+/// it (`ChatClient`), so an unknown or newer model is still safe.
 ///
 /// Checked 2026-12-12 against:
 /// - OpenAI: https://developers.openai.com/api/docs/guides/reasoning
