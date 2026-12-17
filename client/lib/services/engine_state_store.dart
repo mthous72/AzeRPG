@@ -269,12 +269,20 @@ class EngineStateStore {
   Future<List<Location>> _allLocations(String campaignId) async {
     final rows =
         await _database.listCampaignItems(EngineTables.locations, campaignId);
-    return [
+    // Places found in one turn share a creation time, so ties keep the order
+    // the rows came back in (the order they were written) instead of falling
+    // to their random IDs, which put them in a different order on each run.
+    final read = [
       for (final row in rows)
         if (LocationRows.read(row) case final location?) location,
-    ]..sort((a, b) {
+    ];
+    final order = {
+      for (final (index, location) in read.indexed) location: index,
+    };
+    return read
+      ..sort((a, b) {
         final byTime = compareTimestamps(a.createdAt, b.createdAt);
-        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+        return byTime != 0 ? byTime : order[a]!.compareTo(order[b]!);
       });
   }
 
