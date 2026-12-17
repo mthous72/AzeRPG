@@ -1058,6 +1058,18 @@ bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
 /// The key of [characters] that [named] names: a [MechanicalTarget] as
 /// it is, or another NPC's name without regard to case or surrounding
 /// spaces. Null when it names none.
+/// The name of the character a refused [rejected] proposal named, or null
+/// when it named none of [characters] (#917). The name is the campaign's
+/// own, never the model's spelling of it.
+String? rejectedCharacterName(
+  Map<String, MechanicalCharacter> characters,
+  RejectedMechanicalProposal rejected,
+) {
+  final named = rejected.proposal.payload['character'];
+  final target = named is String ? _target(characters, named) : null;
+  return target == null ? null : characters[target]?.name;
+}
+
 String? _target(Map<String, MechanicalCharacter> characters, String named) {
   if (characters.containsKey(named)) return named;
   final name = pyStrip(named).toLowerCase();
