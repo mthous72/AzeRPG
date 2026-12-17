@@ -13,6 +13,7 @@
 library;
 
 import 'ability_generation.dart';
+import 'history_cap.dart';
 import 'models.dart';
 import 'schema.dart';
 import 'srd_rules.dart';
@@ -280,7 +281,7 @@ CharacterSheet withOverride(
   }
   return sheet.copyWith({
     'overrides': overrides,
-    'override_history': [
+    'override_history': capRecent([
       ...sheet.json['override_history'] as List,
       SheetOverride.validate({
         'stat': stat,
@@ -290,7 +291,7 @@ CharacterSheet withOverride(
         'reason': reason,
         'created_at': now,
       }).json,
-    ],
+    ], maxOverrideHistory),
   });
 }
 
