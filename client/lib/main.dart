@@ -71,6 +71,8 @@ Future<void> startApp() async {
   // A chosen default opens in its mode at once; otherwise the Simple /
   // Advanced screen comes first (#789).
   final ask = await services.startupMode.applyTo(services.advancedFeatures);
+  // Before any key is read: were saved keys lost in the plugin upgrade?
+  await services.checkKeyStore();
   runApp(AzeRpgApp(services: services, showStartupChoice: ask));
 }
 
@@ -131,6 +133,12 @@ class StartupErrorApp extends StatelessWidget {
     );
   }
 }
+
+/// Shown once at start-up when an upgrade of the secure storage plugin lost
+/// the saved API keys (#842).
+const keyLossMessage =
+    'Your saved API keys could not be carried over by this update. '
+    'Open Providers and paste each key again.';
 
 class AzeRpgApp extends StatefulWidget {
   /// Runs the app with [services]. Without them, it builds the configured
@@ -281,9 +289,14 @@ class _CampaignsPageState extends State<CampaignsPage> {
     unawaited(services.advancedFeatures.load());
     // The daily update check (#776) runs after the first frame, so it never
     // delays start-up.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(services.automaticUpdateCheck.runIfDue()),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(services.automaticUpdateCheck.runIfDue());
+      // Keys lost in a plugin upgrade read as missing; say so here, once,
+      // and point to where they are entered again (#842).
+      if (mounted && services.takeKeyLossNotice()) {
+        context.showMessage(keyLossMessage);
+      }
+    });
   }
 
   void _setAutomaticUpdates(bool on) {

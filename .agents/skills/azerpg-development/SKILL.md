@@ -30,7 +30,8 @@ before acting. Respect any additional instructions in the request.
   conflict materially, ask which plan to use. Check it against current code,
   implement it, run the local gate (`tools/check.ps1`, see Workflow step 5),
   audit the criteria, and open or update a linked draft PR. Report evidence and blockers.
-- `/ship_ticket 694` — Run the complete workflow. Reuse existing work or
+- `/ship_ticket 694` — Name the chat first (Workflow step 0), then run the complete
+  workflow. Reuse existing work or
   develop a plan and implement it in the same run. Run the local gate
   (`tools/check.ps1`), investigate failures, fix relevant problems and rerun it
   on the latest commit. GitHub Actions is disabled for this repository, so CI
@@ -41,6 +42,11 @@ before acting. Respect any additional instructions in the request.
 ## Workflow
 
 0. Mark the issue in progress as soon as work starts (before research, planning, or coding): `gh issue edit <n> --add-label "in progress"`. Skip it for a review-only request. If the issue is labelled `on hold`, stop instead. Remove the label (`gh issue edit <n> --remove-label "in progress"`) when the PR merges, when work is handed back unfinished, or when it is abandoned. A parent issue that stays open after a partial step (for example one half of a two-release upgrade) loses the label too, so the label always means someone is working on it now.
+0. **Name the chat (`/ship_ticket` only, before anything else).** Run
+   `pwsh tools/rename-session.ps1 -Title "AzeRPG #<number> <short issue title>"` so the chat
+   can be found later by its issue. Claude cannot type `/rename`; the script writes the same
+   title line `/rename` does, for the chat named by `CLAUDE_CODE_SESSION_ID`. Skip it if the
+   user already named the chat, or if the script fails (report that in one line and go on).
 1. Inspect the issue, repository instructions, relevant code, tests, and Git status. Identify existing changes and preserve work outside the issue.
 2. Audit whether the issue is one coherent deliverable. If it combines architecture, runtime behavior, platform validation, migration, or UX with separate testable outcomes, decompose it into child issues before coding. Each child issue must have explicit in-scope and out-of-scope criteria, dependencies, and an observable completion test. Revise the parent issue to describe only the remaining deliverable.
 3. Work out the outcome, interfaces, data flow, error handling, security and compatibility implications, and tests. Share material assumptions briefly and proceed with reasonable defaults. Ask only when an essential decision cannot be inferred, or before an action that requires separate authorization.

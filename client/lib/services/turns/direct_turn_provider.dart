@@ -11,6 +11,7 @@ import '../local_recap.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
 import '../settings/explicit_mode_store.dart';
+import '../settings/refusal_flag_store.dart';
 import '../sx5/sx5_loader.dart';
 import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
@@ -121,6 +122,7 @@ class DirectTurnProvider implements TurnProvider {
     this.storySummaries = true,
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
+    this.refusalFlags,
     DiagnosticLogger? logger,
   }) : _models =
            models ??
@@ -148,6 +150,10 @@ class DirectTurnProvider implements TurnProvider {
   /// for its state updates (#694). Without it, the player is told they
   /// were skipped.
   final bool recoverMissingUpdates;
+
+  /// Where a model that refuses an Explicit-mode turn is flagged (#700).
+  /// Null flags nothing.
+  final RefusalFlagStore? refusalFlags;
 
   /// The story summary requests running, by campaign ID.
   final _summarizing = <String, Future<void>>{};
@@ -296,15 +302,24 @@ class DirectTurnProvider implements TurnProvider {
     String? asked;
     // A dying player character's death save (#568), rolled and shown
     // before anything else: it decides whether they can act at all.
-    final deathSave = opening
-        ? null
-        : await engine.deathSave(context: context, turnId: id);
-    if (deathSave != null) yield TurnEvent.stateOutcome(deathSave.summary);
+    // A game master story's dying NPCs each roll one (#847).
+    final deathSaves = opening
+        ? const <DeathSaveRoll>[]
+        : await engine.deathSaves(context: context, turnId: id);
+    for (final roll in deathSaves) {
+      yield TurnEvent.stateOutcome(roll.summary);
+    }
     TurnCheck? check;
     // A character still down after the save cannot act, so has no check.
     if (narrativeChecks &&
         !opening &&
-        (deathSave == null || deathSave.outcome == DeathSaveOutcome.revived)) {
+        // A game master story's other characters can still act while one
+        // is dying (#848).
+        (context.campaign.isGameMaster ||
+            deathSaves.isEmpty ||
+            deathSaves.every(
+              (roll) => roll.outcome == DeathSaveOutcome.revived,
+            ))) {
       // Asked again at most once, on the backup (see [_switchOrFail]).
       while (true) {
         try {
@@ -395,7 +410,8 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       check: check?.result,
       checkAdvantage: check?.advantage ?? CheckAdvantage.none,
-      deathSave: deathSave,
+      checkActor: check?.actor,
+      deathSaves: deathSaves,
       opening: opening,
       openingGreeting: openingParts,
       historyBudget: historyBudget,
@@ -463,6 +479,14 @@ class DirectTurnProvider implements TurnProvider {
         break;
       } on InferenceException catch (error) {
         if (error.code == ChatClient.abortedCode) throw _aborted(trace);
+        // A refused Explicit-mode turn marks the provider and model that
+        // declined it, for a warning later (#700). Never blocks.
+        final refusedModel = asked;
+        if (explicit &&
+            error.code == ChatClient.refusedCode &&
+            refusedModel != null) {
+          await refusalFlags?.flag(route.client.provider.id, refusedModel);
+        }
         for (final used in takeUsage()) {
           yield used;
         }
@@ -565,7 +589,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       beatId: prompt.beatId,
       check: check,
-      deathSave: deathSave,
+      deathSaves: deathSaves,
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null

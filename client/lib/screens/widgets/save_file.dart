@@ -37,7 +37,7 @@ Future<bool> saveFile(
   if (save != null) return save(fileName, bytes);
   // Desktop writes the bytes to the chosen path; Android and iOS write
   // them through the system's document picker.
-  final path = await FilePicker.platform.saveFile(
+  final path = await FilePicker.saveFile(
     dialogTitle: dialogTitle,
     fileName: fileName,
     bytes: bytes,

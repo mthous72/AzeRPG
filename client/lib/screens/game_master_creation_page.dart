@@ -1,9 +1,10 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart' show PlatformFile;
+import '../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show maxCampaignNpcs;
+import '../engine/engine.dart' show PlayStyle, maxCampaignNpcs;
 import '../services/campaigns/campaign_store.dart';
 import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
@@ -18,6 +19,7 @@ import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/messages.dart';
 import 'widgets/picker_dialog.dart';
+import 'widgets/play_style_choice.dart';
 
 /// The fewest NPCs a story the player directs can start with (#781).
 const minGameMasterNpcs = 2;
@@ -95,8 +97,8 @@ class NewCampaignKindPage extends StatelessWidget {
 
 /// Makes a game master story (#781): the player picks at least two NPC
 /// cards, says how the story opens, and starts. There is no character of the
-/// player's own, and no choice of rules or type: it is played as a story
-/// with no dice, as an adventure.
+/// player's own. It plays Story (no dice) or D&D 5e (#784), the choice the
+/// player's campaigns have, and is an adventure or a relationship (#783).
 class GameMasterCreationPage extends StatefulWidget {
   const GameMasterCreationPage({
     required this.campaignStore,
@@ -124,7 +126,7 @@ class GameMasterCreationPage extends StatefulWidget {
   final CardCharacterService? cardCharacters;
 
   /// Picks a card file for an import; the platform's picker by default.
-  final Future<PlatformFile?> Function()? pickFile;
+  final Future<PickedFile?> Function()? pickFile;
 
   @override
   State<GameMasterCreationPage> createState() => _GameMasterCreationPageState();
@@ -141,6 +143,7 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   /// (#783), and which two, by ID. A null ID is the default: the first two
   /// chosen.
   bool _relationship = false;
+  String _playStyle = PlayStyle.narrative;
   String? _firstId;
   String? _secondId;
   bool _saving = false;
@@ -395,6 +398,7 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                 if (npc.id != lead.id) npc.id,
             ],
             relationshipPartnerId: _relationship ? _pairSecond?.id : null,
+            playStyle: _playStyle,
             openingGreeting: byCard && greetings.isNotEmpty
                 ? (greetings.contains(_greeting) ? _greeting : greetings.first)
                 : null,
@@ -593,9 +597,10 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
             ),
           ),
         const SizedBox(height: StorybookSpacing.medium),
-        Text(
-          'Played as a story with no dice.',
-          style: theme.textTheme.bodySmall,
+        PlayStyleChoice(
+          value: _playStyle,
+          enabled: !_saving,
+          onChanged: (style) => setState(() => _playStyle = style),
         ),
         const SizedBox(height: StorybookSpacing.small),
         if (problem != null) Text(problem, key: const Key('gm-problem')),

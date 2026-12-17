@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
@@ -30,7 +30,7 @@ void main() {
   late MemoryDatabase device;
   late MemoryDatabase other;
   final saved = <(String, Uint8List)>[];
-  PlatformFile? picked;
+  PickedFile? picked;
   var saveAccepted = true;
 
   setUp(() async {
@@ -42,8 +42,8 @@ void main() {
     await seedCampaign(device, 'c1');
   });
 
-  PlatformFile fileOf(Uint8List bytes) =>
-      PlatformFile(name: 'marsh.azerpg.json', size: bytes.length, bytes: bytes);
+  PickedFile fileOf(Uint8List bytes) =>
+      PickedFile(name: 'marsh.azerpg.json', size: bytes.length, bytes: bytes);
 
   Future<void> open(
     WidgetTester tester, {

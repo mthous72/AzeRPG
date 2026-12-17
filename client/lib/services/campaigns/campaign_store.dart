@@ -128,7 +128,8 @@ abstract interface class GameMasterStoryStore {
   /// it.
   ///
   /// With a [relationshipPartnerId], one of [additionalNpcIds], the story is
-  /// a relationship between the primary NPC and that NPC (#783). Throws a
+  /// a relationship between the primary NPC and that NPC (#783). It plays
+  /// [playStyle], Story (no dice) or D&D 5e (#784). Throws a
   /// [CampaignApiException] when the story cannot be made.
   Future<CampaignSummary> createGameMasterStory({
     required String title,
@@ -137,6 +138,7 @@ abstract interface class GameMasterStoryStore {
     List<String> additionalNpcIds,
     int? openingGreeting,
     String? relationshipPartnerId,
+    String playStyle,
     Map<String, Map<String, dynamic>> characterCopies,
   });
 }

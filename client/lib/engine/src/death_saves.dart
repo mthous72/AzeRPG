@@ -123,12 +123,22 @@ MechanicalState stabilized(
 
 /// The seed of the death save of turn [turnId]: the same for the same turn,
 /// so a turn tried again rolls the same die, and not the turn's check's.
-int deathSaveSeed(String turnId) => checkSeed('$turnId:death-save');
+///
+/// With a [characterId] (an NPC of a game master story, #847) the seed is the
+/// character's own, so each dying NPC rolls its own die. Without one it is
+/// exactly the player's seed.
+int deathSaveSeed(String turnId, {String? characterId}) => checkSeed(
+  characterId == null
+      ? '$turnId:death-save'
+      : '$turnId:death-save:$characterId',
+);
 
-/// One death save, rolled by the engine for the player character [name].
+/// One death save, rolled by the engine for the character [name] (the player
+/// character, or with a [characterId] an NPC of a game master story).
 class DeathSaveRoll {
   const DeathSaveRoll({
     required this.name,
+    this.characterId,
     required this.die,
     required this.outcome,
     required this.successes,
@@ -137,6 +147,9 @@ class DeathSaveRoll {
   });
 
   final String name;
+
+  /// The ID of the NPC that rolled, or null for the player character.
+  final String? characterId;
 
   /// The d20, 1 to 20.
   final int die;
@@ -192,6 +205,7 @@ class DeathSaveRoll {
 
   /// Kept on the saved turn as an outcome's payload.
   Map<String, dynamic> get json => {
+    'character_id': ?characterId,
     'die': die,
     'outcome': outcome,
     'successes': successes,
@@ -219,6 +233,19 @@ List<String> savedDeathSaves(Object? outcomes) => [
         if (outcome['payload'] case {'summary': final String summary}) summary,
 ];
 
+/// The NPC IDs of the death saves in a saved turn's [outcomes], in the order
+/// of [savedDeathSaves]: null for the player character's (#847).
+List<String?> savedDeathSaveCharacters(Object? outcomes) => [
+  if (outcomes is List)
+    for (final outcome in outcomes)
+      if (outcome is Map && outcome['kind'] == deathSaveOutcomeKind)
+        if (outcome['payload'] case {'summary': String _})
+          switch (outcome['payload']) {
+            {'character_id': final String id} when id.isNotEmpty => id,
+            _ => null,
+          },
+];
+
 String _count(int count, String one, String many) =>
     '$count ${count == 1 ? one : many}';
 
@@ -228,6 +255,7 @@ DeathSaveRoll? rollDeathSave(
   String name,
   MechanicalState state, {
   required int seed,
+  String? characterId,
   EngineEnv env = const EngineEnv(),
 }) {
   if (!isDying(state)) return null;
@@ -284,6 +312,7 @@ DeathSaveRoll? rollDeathSave(
   }
   return DeathSaveRoll(
     name: name,
+    characterId: characterId,
     die: die,
     outcome: outcome,
     successes: successes,

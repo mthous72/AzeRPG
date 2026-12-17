@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/local_database.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +63,7 @@ void main() {
   group('character setup screen', () {
     late LocalDatabase database;
 
-    Future<void> pumpSetup(WidgetTester tester, PlatformFile file) async {
+    Future<void> pumpSetup(WidgetTester tester, PickedFile file) async {
       database = (await tester.runAsync(LocalDatabase.open))!;
       await tester.pumpWidget(
         MaterialApp(
@@ -84,7 +84,7 @@ void main() {
       final png = cardPng('Mara');
       await pumpSetup(
         tester,
-        PlatformFile(name: 'mara.png', size: png.length, bytes: png),
+        PickedFile(name: 'mara.png', size: png.length, bytes: png),
       );
 
       expect(find.widgetWithText(TextField, 'Mara'), findsOneWidget);
@@ -105,7 +105,7 @@ void main() {
       final png = (PngBuilder()..tEXt('chara', 'not base64 !!!')).build();
       await pumpSetup(
         tester,
-        PlatformFile(name: 'bad.png', size: png.length, bytes: png),
+        PickedFile(name: 'bad.png', size: png.length, bytes: png),
       );
 
       expect(
@@ -138,7 +138,7 @@ void main() {
     testWidgets('rejects oversized files before reading them', (tester) async {
       await pumpSetup(
         tester,
-        PlatformFile(
+        PickedFile(
           name: 'huge.png',
           size: 21 * 1024 * 1024,
           bytes: Uint8List(1),
@@ -159,15 +159,15 @@ void main() {
     late MemoryDatabase memory;
     SavedCharacter? attached;
 
-    PlatformFile fixture(String name) {
+    PickedFile fixture(String name) {
       final bytes = File('../fixtures/character_cards/$name').readAsBytesSync();
-      return PlatformFile(name: name, size: bytes.length, bytes: bytes);
+      return PickedFile(name: name, size: bytes.length, bytes: bytes);
     }
 
     /// Opens the setup page (Advanced) for an NPC and imports [file].
     Future<void> importCard(
       WidgetTester tester,
-      PlatformFile file, {
+      PickedFile file, {
       LorebookSuggester? suggester,
     }) async {
       tester.view
@@ -373,7 +373,7 @@ void main() {
       final bytes = utf8.encode(jsonEncode(charaCardV2(data: {'role': 'npc'})));
       await importCard(
         tester,
-        PlatformFile(name: 'mara.json', size: bytes.length, bytes: bytes),
+        PickedFile(name: 'mara.json', size: bytes.length, bytes: bytes),
         suggester: _FakeSuggester(choices: const {}),
       );
 

@@ -10,6 +10,7 @@ import 'inference_client.dart';
 import 'model_router.dart';
 import 'provider_mode.dart';
 import 'settings/explicit_mode_store.dart';
+import 'settings/refusal_flag_store.dart';
 import 'sx5/sx5_loader.dart';
 import 'turns/direct_turn_provider.dart';
 import 'turns/local_turn_store.dart';
@@ -50,6 +51,7 @@ class TurnStreamClient {
     Sx5Loader? sx5Loader,
     bool narrativeChecks = false,
     bool explicitModeAllowed = explicitModeBuild,
+    RefusalFlagStore? refusalFlags,
     NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
          switch (mode) {
@@ -67,6 +69,7 @@ class TurnStreamClient {
                  ),
              narrativeChecks: narrativeChecks,
              explicitModeAllowed: explicitModeAllowed,
+             refusalFlags: refusalFlags,
              logger: logger,
            ),
            ProviderMode.offline => OfflineTurnProvider(
@@ -227,6 +230,7 @@ class TurnStreamClient {
         'mechanical_applied': trace.mechanicalApplied,
         'mechanical_rejected': trace.mechanicalRejected,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
+        'check_actor_unknown': trace.checkActorUnknown,
         'check_cut_off': trace.checkCutOff,
         'check_retried': trace.checkRetried,
         'duration_ms': stopwatch.elapsedMilliseconds,

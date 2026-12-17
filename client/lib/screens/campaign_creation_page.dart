@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart' show PlatformFile;
+import '../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
@@ -128,7 +129,7 @@ class CampaignCreationPage extends StatefulWidget {
   /// Picks a card file for each import with Advanced features off; the
   /// platform's file picker by default. Passed to each
   /// [CharacterSetupPage], for tests.
-  final Future<PlatformFile?> Function()? pickFile;
+  final Future<PickedFile?> Function()? pickFile;
 
   /// Passed to each [CharacterSetupPage]; null ticks no lorebook places
   /// (#356), as in offline mode.

@@ -20,7 +20,7 @@ import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/read_aloud_settings_store.dart';
 import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/settings/theme_choice_store.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -441,7 +441,7 @@ void main() {
 
   group('Tools', () {
     final saved = <(String, Uint8List)>[];
-    PlatformFile? picked;
+    PickedFile? picked;
 
     setUp(() {
       saved.clear();
@@ -520,7 +520,7 @@ void main() {
       final laptop = MemoryDatabase();
       await tester.pumpWidget(const SizedBox());
       await pumpApp(tester, laptop);
-      picked = PlatformFile(name: name, size: bytes.length, bytes: bytes);
+      picked = PickedFile(name: name, size: bytes.length, bytes: bytes);
 
       await openTools(tester);
       await tester.tap(find.text('Restore from backup'));
@@ -547,7 +547,7 @@ void main() {
       final laptop = MemoryDatabase();
       await pumpApp(tester, laptop);
       final bytes = Uint8List.fromList(utf8.encode('not json'));
-      picked = PlatformFile(name: 'x.json', size: bytes.length, bytes: bytes);
+      picked = PickedFile(name: 'x.json', size: bytes.length, bytes: bytes);
 
       await openTools(tester);
       await tester.tap(find.text('Restore from backup'));

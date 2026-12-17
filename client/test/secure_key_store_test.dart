@@ -88,12 +88,58 @@ void main() {
     });
   });
 
-  test('the Android options migrate 9.x data and keep a backup', () {
-    final options = appAndroidOptions.toMap();
-
-    expect(options['migrateOnAlgorithmChange'], 'true');
-    expect(options['migrateWithBackup'], 'true');
+  test('the Android options are the 11.x defaults, no 9.x migration flags', () {
     expect(identical(appSecureStorage.aOptions, appAndroidOptions), isTrue);
+    expect(appAndroidOptions.toMap(), AndroidOptions.defaultOptions.toMap());
+  });
+
+  // checkUpgradeStatus (11.1+) is asked once at startup (#842). Fakes only.
+  group('checkLostData', () {
+    SecureStorageUpgradeStatus status(SecureStorageUpgradeState state) =>
+        SecureStorageUpgradeStatus(
+          state: state,
+          reason: SecureStorageUpgradeReason.removedCipher,
+          entryCount: 2,
+        );
+
+    test('is false when nothing is at risk', () async {
+      final storage = MemoryStorage()
+        ..upgradeStatus = status(SecureStorageUpgradeState.ok);
+      expect(
+        await FlutterSecureKeyStore(storage: storage).checkLostData(),
+        isFalse,
+      );
+    });
+
+    test('is false on a platform that cannot check', () async {
+      final store = FlutterSecureKeyStore(storage: MemoryStorage());
+      expect(await store.checkLostData(), isFalse);
+    });
+
+    for (final state in [
+      SecureStorageUpgradeState.legacyDataUnreadable,
+      SecureStorageUpgradeState.legacyDataDiscarded,
+    ]) {
+      test('is true for ${state.name}', () async {
+        final storage = MemoryStorage()..upgradeStatus = status(state);
+        expect(
+          await FlutterSecureKeyStore(storage: storage).checkLostData(),
+          isTrue,
+        );
+      });
+    }
+
+    test('a failing check is no loss and does not throw', () async {
+      final storage = MemoryStorage()..upgradeError = StateError('boom');
+      expect(
+        await FlutterSecureKeyStore(storage: storage).checkLostData(),
+        isFalse,
+      );
+    });
+
+    test('the in-memory stores report no loss', () async {
+      expect(await InMemorySecureKeyStore().checkLostData(), isFalse);
+    });
   });
 
   // After a keystore wipe or an unreadable store, every read path says

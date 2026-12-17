@@ -305,12 +305,16 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     RuleCheckResult? check,
     CheckAdvantage checkAdvantage = CheckAdvantage.none,
+    String? checkActor,
     DeathSaveRoll? deathSave,
+    List<DeathSaveRoll> deathSaves = const [],
     bool opening = false,
     OpeningContext? openingGreeting,
     int historyBudget = historyTokenBudget,
   }) => _readable(trace, () async {
     final campaign = context.campaign;
+    // The single [deathSave] is the one-element list (#847).
+    final saves = [?deathSave, ...deathSaves];
     final position = outlinePosition(
       await _store.engineState.approvedOutline(campaign.id),
     );
@@ -359,27 +363,41 @@ class DeviceTurnEngine {
         narrationStyle: true,
         // A campaign with no primary NPC (#432) keeps its mechanics; one
         // whose named NPC is gone fails in loadCampaignContext.
+        // A game master story (#784) has no player: under the rules its
+        // layer lists the NPCs alone, by name, and has no XP.
         mechanics:
             narrative ||
-                user == null ||
+                (user == null && !campaign.isGameMaster) ||
                 (campaign.primaryNpcId != null && npc == null)
             ? ''
             : mechanicsInstructions(
-                // As the turn's death save left them (#568).
-                player: switch (deathSave) {
-                  final roll? => (await _mechanicalCharacter(
-                    context,
-                    user,
-                  )).withState(roll.state),
-                  null => await _mechanicalCharacter(context, user),
-                },
+                // As the turn's death save left them (#568, #847).
+                player: user == null
+                    ? null
+                    : switch (saves
+                          .where((roll) => roll.characterId == null)
+                          .firstOrNull) {
+                        final roll? => (await _mechanicalCharacter(
+                          context,
+                          user,
+                        )).withState(roll.state),
+                        null => await _mechanicalCharacter(context, user),
+                      },
                 npc: npc == null
                     ? null
-                    : await _mechanicalCharacter(context, npc),
-                experience: context.engineRules.usesExperience,
+                    : _savedState(
+                        await _mechanicalCharacter(context, npc),
+                        saves,
+                        npc.id,
+                      ),
+                experience: user != null && context.engineRules.usesExperience,
                 others: [
                   for (final other in cast)
-                    await _mechanicalCharacter(context, other.character),
+                    _savedState(
+                      await _mechanicalCharacter(context, other.character),
+                      saves,
+                      other.character.id,
+                    ),
                 ],
               ),
         campaignFacts: true,
@@ -504,12 +522,16 @@ class DeviceTurnEngine {
       // the check is not the player's to state (#527).
       // A death save (#568) comes first: it decides whether the
       // character can act at all.
-      checkResult: deathSave == null && check == null
+      checkResult: saves.isEmpty && check == null
           ? null
           : [
-              if (deathSave != null) '[death save]\n${deathSave.instruction}',
+              for (final roll in saves) '[death save]\n${roll.instruction}',
               if (check != null)
-                checkResultInstruction(check, advantage: checkAdvantage),
+                checkResultInstruction(
+                  check,
+                  advantage: checkAdvantage,
+                  actor: checkActor,
+                ),
             ].join('\n\n'),
     );
     final beat = position?.beat;
@@ -562,15 +584,25 @@ class DeviceTurnEngine {
     // A Narrative campaign rolls nothing, and asks nothing.
     if (context.narrative) return null;
     final campaign = context.campaign;
+    // A game master story's check belongs to a named character of its cast
+    // (#848); with none there is nobody to roll for.
+    final gameMaster = campaign.isGameMaster;
+    final cast = [
+      ?context.npc,
+      for (final other in context.cast) other.character,
+    ];
+    if (gameMaster && cast.isEmpty) return null;
     // The check is decided without what could not be read.
     final read = await _orNull(
       () async => (
         outlinePosition(await _store.engineState.approvedOutline(campaign.id)),
-        await _checkStats(context, campaign.userCharacterId),
+        gameMaster
+            ? CheckStats.none
+            : await _checkStats(context, campaign.userCharacterId),
       ),
     );
     final position = read?.$1;
-    final stats = read?.$2 ?? CheckStats.none;
+    var stats = read?.$2 ?? CheckStats.none;
     final scene = position?.scene;
     final beat = position?.beat;
     final settings = effectiveModelSettings(campaign, defaults: defaults);
@@ -587,6 +619,8 @@ class DeviceTurnEngine {
       lastNarration: existing.isEmpty ? '' : _text(existing.last['narration']),
       houseRules: houseRulesText(context.houseRules),
       rules: rules,
+      gameMaster: gameMaster,
+      cast: [for (final character in cast) character.name],
     );
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
@@ -598,7 +632,13 @@ class DeviceTurnEngine {
         ),
       );
       if (reply.cutOff) trace.checkCutOff = true;
-      return (parseCheckDecision(reply.text), reply.cutOff);
+      return (
+        parseCheckDecision(
+          reply.text,
+          cast: gameMaster ? [for (final c in cast) c.name] : null,
+        ),
+        reply.cutOff,
+      );
     }
 
     var (reply, cutOff) = await ask(checkDecisionOutputTokens);
@@ -610,6 +650,23 @@ class DeviceTurnEngine {
     trace.checkDecisionUnreadable = !reply.readable;
     final decision = reply.decision;
     if (decision == null) return null;
+    String? actor;
+    if (gameMaster) {
+      // Rolling for the wrong character is worse than no roll: a missing or
+      // unknown name asks for no check (#848).
+      final named = decision.character?.trim().toLowerCase();
+      final npc = named == null
+          ? null
+          : cast.where((c) => c.name.trim().toLowerCase() == named).firstOrNull;
+      if (npc == null) {
+        trace.checkActorUnknown = true;
+        return null;
+      }
+      actor = npc.name;
+      // An NPC with no sheet or state rolls with scores of 10.
+      stats =
+          await _orNull(() => _checkStats(context, npc.id)) ?? CheckStats.none;
+    }
     final request = checkRequest(
       decision,
       stats: stats,
@@ -622,6 +679,7 @@ class DeviceTurnEngine {
       request,
       NarrativeCheckEngine(env: env).resolve(request),
       advantage: checkAdvantageOf(decision, stats: stats, rules: rules),
+      actor: actor,
     );
   }
 
@@ -689,8 +747,10 @@ class DeviceTurnEngine {
     String? beatId,
     TurnCheck? check,
     DeathSaveRoll? deathSave,
+    List<DeathSaveRoll> deathSaves = const [],
     String? opening,
   }) async {
+    final saves = [?deathSave, ...deathSaves];
     final campaign = context.campaign;
     // Read loosely, as the reply was streamed (#407), and traced before
     // anything can fail.
@@ -752,9 +812,7 @@ class DeviceTurnEngine {
     // they are, unused, and warns of none.
     final narrative = context.narrative;
     final continuity = narrative ? null : await _continuity(context);
-    final mechanics = narrative
-        ? null
-        : await _mechanics(turn, context, deathSave);
+    final mechanics = narrative ? null : await _mechanics(turn, context, saves);
     final warnings = continuityWarnings(
       turn,
       player: continuity,
@@ -777,15 +835,21 @@ class DeviceTurnEngine {
           // shows it as it was shown in play.
           if (outcome.kind == ruleCheckOutcomeKind &&
               check != null &&
-              !check.advantage.isEmpty)
+              (!check.advantage.isEmpty || check.actor != null))
             {
               ...outcome.json,
-              'payload': {...outcome.payload, ...check.advantage.json},
+              'payload': {
+                ...outcome.payload,
+                ...check.advantage.json,
+                // Whose check it was, in a game master story (#848).
+                'actor': ?check.actor,
+              },
             }
           else
             outcome.json,
       for (final warning in shownWarnings) warning.outcome(env: env).json,
-      if (deathSave != null && !narrative) deathSave.turnOutcome(env: env).json,
+      if (!narrative)
+        for (final roll in saves) roll.turnOutcome(env: env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -1109,17 +1173,18 @@ class DeviceTurnEngine {
   }
 
   /// What [turn]'s mechanical proposals do to the campaign's two
-  /// characters, or null when it has none and no [deathSave].
+  /// characters, or null when it has none and no [deathSaves].
   ///
-  /// With the turn's [deathSave] (#568), the player character starts from
-  /// the state it left them in, and their row is saved even when no
-  /// proposal changes it.
+  /// With the turn's death saves (#568), each character that rolled starts
+  /// from the state it left them in, and their row is saved even when no
+  /// proposal changes it. A game master story (#847) has no player: its
+  /// NPCs are keyed by name and follow the dying rules (`npcsDie`).
   Future<MechanicalResult?> _mechanics(
     Turn turn,
     TurnContext context,
-    DeathSaveRoll? deathSave,
+    List<DeathSaveRoll> deathSaves,
   ) async {
-    if (deathSave == null &&
+    if (deathSaves.isEmpty &&
         !turn.proposedUpdates.any(
           (proposal) => proposal.type == mechanicalChangeProposal,
         )) {
@@ -1127,19 +1192,41 @@ class DeviceTurnEngine {
     }
     final user = context.user;
     final npc = context.npc;
+    final gameMaster = context.campaign.isGameMaster;
     // A campaign with no primary NPC (#432) has no "npc" target; one whose
     // named NPC is gone, or cannot be read, changes nothing.
-    if (user == null ||
+    if ((user == null && !gameMaster) ||
         (context.campaign.primaryNpcId != null && npc == null)) {
       return null;
     }
-    final player = await _mechanicalCharacter(context, user);
-    final result = applyMechanicalProposals(
-      turn,
-      {
-        MechanicalTarget.player: deathSave == null
+    final Map<String, MechanicalCharacter> characters;
+    final saved = <String>{};
+    if (gameMaster) {
+      Future<MechanicalCharacter> read(Character character) async {
+        final loaded = await _mechanicalCharacter(context, character);
+        final roll = deathSaves
+            .where((roll) => roll.characterId == character.id)
+            .firstOrNull;
+        if (roll == null) return loaded;
+        saved.add(character.name);
+        return loaded.withState(roll.state);
+      }
+
+      characters = {
+        if (npc != null) npc.name: await read(npc),
+        for (final other in context.cast)
+          other.character.name: await read(other.character),
+      };
+    } else {
+      final player = await _mechanicalCharacter(context, user!);
+      final roll = deathSaves
+          .where((roll) => roll.characterId == null)
+          .firstOrNull;
+      if (roll != null) saved.add(MechanicalTarget.player);
+      characters = {
+        MechanicalTarget.player: roll == null
             ? player
-            : player.withState(deathSave.state),
+            : player.withState(roll.state),
         if (npc != null)
           MechanicalTarget.npc: await _mechanicalCharacter(context, npc),
         for (final other in context.cast)
@@ -1147,14 +1234,19 @@ class DeviceTurnEngine {
             context,
             other.character,
           ),
-      },
+      };
+    }
+    final result = applyMechanicalProposals(
+      turn,
+      characters,
       env: env,
-      experience: context.engineRules.usesExperience,
+      experience: !gameMaster && context.engineRules.usesExperience,
+      npcsDie: gameMaster,
     );
-    if (deathSave == null) return result;
+    if (saved.isEmpty) return result;
     return MechanicalResult(
       characters: result.characters,
-      changed: {...result.changed, MechanicalTarget.player},
+      changed: {...result.changed, ...saved},
       appliedIds: result.appliedIds,
       outcomes: result.outcomes,
       rejected: result.rejected,
@@ -1167,6 +1259,50 @@ class DeviceTurnEngine {
   /// is played with D&D 5e's rules and the character is dying. Seeded by
   /// [turnId] (`deathSaveSeed`), so a turn tried again rolls the same die.
   /// A character that cannot be read rolls none.
+  ///
+  /// [deathSaves] is the list form (#847): the same single roll for a player
+  /// campaign, one per dying NPC for a game master story played with the
+  /// rules, in cast order (the primary NPC first), each seeded by its own
+  /// character ID; none for a narrative game master story.
+  Future<List<DeathSaveRoll>> deathSaves({
+    required TurnContext context,
+    required String turnId,
+  }) async {
+    if (context.narrative) return const [];
+    if (!context.campaign.isGameMaster) {
+      return [?await deathSave(context: context, turnId: turnId)];
+    }
+    final rolls = <DeathSaveRoll>[];
+    final dying = [?context.npc, for (final c in context.cast) c.character];
+    for (final character in dying) {
+      final roll = await _orNull(() async {
+        final loaded = await _mechanicalCharacter(context, character);
+        return rollDeathSave(
+          loaded.name,
+          loaded.state,
+          seed: deathSaveSeed(turnId, characterId: character.id),
+          characterId: character.id,
+          env: env,
+        );
+      });
+      if (roll != null) rolls.add(roll);
+    }
+    return rolls;
+  }
+
+  /// [character] as [saves] left it: a game master story's NPC that rolled a
+  /// death save this turn (#847) is listed in the state the roll gave it.
+  /// A player story's saves name no NPC, so it is [character] as it is.
+  MechanicalCharacter _savedState(
+    MechanicalCharacter character,
+    List<DeathSaveRoll> saves,
+    String id,
+  ) => switch (saves.where((roll) => roll.characterId == id).firstOrNull) {
+    final roll? => character.withState(roll.state),
+    null => character,
+  };
+
+  /// The player character's death save (see [deathSaves]).
   Future<DeathSaveRoll?> deathSave({
     required TurnContext context,
     required String turnId,
@@ -1303,7 +1439,8 @@ class DeviceTurnEngine {
   /// The hit points and conditions of [campaignId]'s characters worth
   /// showing the player: a line for each character below their maximum hit
   /// points or with a condition. Empty when there is nothing to show or the
-  /// stored state cannot be read.
+  /// stored state cannot be read. A game master story (#784) shows its NPCs'
+  /// lines, as it has no player character.
   ///
   /// A relationship campaign's first line says how the primary NPC feels
   /// about the player character and how the last turn moved it (see
@@ -1684,6 +1821,7 @@ class TurnCheck {
     this.request,
     this.result, {
     this.advantage = CheckAdvantage.none,
+    this.actor,
   });
 
   final NarrativeCheckRequest request;
@@ -1692,8 +1830,13 @@ class TurnCheck {
   /// What gave the check advantage, disadvantage or a penalty (#571).
   final CheckAdvantage advantage;
 
+  /// The name of the character the check was rolled for, in a game master
+  /// story (#848); null for a player's check.
+  final String? actor;
+
   /// The result as the player is shown it.
-  String get summary => describeCheck(result, advantage: advantage);
+  String get summary =>
+      describeCheck(result, advantage: advantage, actor: actor);
 }
 
 /// A turn's prompt, and the active beat it asked the model about.

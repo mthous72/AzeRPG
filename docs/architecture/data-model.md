@@ -25,7 +25,7 @@ between devices with its engine state.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 14. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 15. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -189,9 +189,12 @@ Schemas are versioned so imported cards and saved campaigns can be migrated safe
 A campaign row may carry `story_kind` (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)):
 `player`, or `game_master`. A row without the key is a player story, which is every campaign made
 before schema 13. A player story has a `user_character_id`; a game master story has none (the key is
-absent), plays the Story (no dice) style (`play_style: narrative`) and is an adventure. The engine's
-`Campaign.user_character_id` is therefore optional on the device, and `story_kind` is a device-only
-field. The schema 13 upgrade changes no rows.
+absent) and plays either style: Story (no dice, `play_style: narrative`) or, from schema 15 (#784),
+D&D 5e (`play_style: rules`), where its NPCs roll checks and have hit points, conditions and death saves in
+their `mechanical_states` rows (see ADR-018). The engine's `Campaign.user_character_id` is therefore
+optional on the device, and `story_kind` is a device-only field. The schema 13 and 15 upgrades change no
+rows; schema 15 only makes an older build refuse a database that may hold a rules game master story.
+A rules game master story is exported as bundle format 12, as any game master story is.
 
 ## NPC memories as campaign facts
 

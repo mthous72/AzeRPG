@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
@@ -243,6 +244,126 @@ void main() {
             reason: 'turn $i',
           );
         }
+      },
+    );
+  });
+
+  group('a game master story played with the rules (#784)', () {
+    late List<String> replies;
+
+    setUp(() async {
+      replies = [];
+      await saveCampaignRows(
+        database,
+        _id,
+        campaign: {
+          'story_kind': 'game_master',
+          'play_style': 'rules',
+          'additional_npc_ids': ['npc-mara'],
+          // Mara is dying: 0 hit points.
+        },
+      );
+      await database.put('characters', 'npc-mara', {
+        'id': 'npc-mara',
+        'name': 'Mara',
+        'role': 'npc',
+        'description': 'The smuggler.',
+      });
+      final row = (await database.get('campaigns', _id))!
+        ..remove('user_character_id');
+      await database.put('campaigns', _id, row);
+    });
+
+    /// Plays one turn; each request is answered by the next of [replies].
+    Future<void> turn(String direction, {bool checks = true}) async {
+      final provider = DirectTurnProvider(
+        store: store,
+        sx5: Sx5Loader(sourceUrl: ''),
+        narrativeChecks: checks,
+        openRouter: OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-test'),
+          httpClient: MockClient.streaming((request, body) async {
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[requests.length - 1]),
+              openRouterDone,
+            ]);
+          }),
+        ),
+      );
+      await play(provider, direction, turnId: 'turn-1');
+    }
+
+    test('lists the cast by name in the engine layer', () async {
+      replies = ['{"check": null}', _reply('The harbor wakes.')];
+      await turn('Edrin hands over the key.');
+      final prompt = _promptOf(requests.last);
+      expect(prompt, contains('Current state, kept by the engine:'));
+      expect(prompt, contains('- Edrin (an NPC):'));
+      expect(prompt, contains('- Mara (an NPC):'));
+      expect(
+        prompt,
+        contains('"character": "<the name of a character above>"'),
+      );
+    });
+
+    test('has no player character and no XP', () async {
+      replies = ['{"check": null}', _reply('The harbor wakes.')];
+      await turn('Edrin hands over the key.');
+      final prompt = _promptOf(requests.last);
+      expect(prompt, isNot(contains('player character')));
+      expect(prompt, isNot(contains('xp_gained')));
+      expect(prompt, isNot(contains('Experience:')));
+      expect(prompt, isNot(contains('"character": "player"')));
+    });
+
+    test('says a character at 0 hit points is dying', () async {
+      final engine = EngineStateStore(database);
+      await engine.saveMechanicalState(
+        _id,
+        'npc-mara',
+        MechanicalState.validate({
+          'hit_points_current': 0,
+          'hit_points_maximum': 9,
+          'conditions': ['unconscious'],
+          'death_save_successes': 0,
+          'death_save_failures': 0,
+        }),
+      );
+      replies = ['{"check": null}', _reply('Mara lies still.')];
+      await turn('Edrin kneels by Mara.');
+      final prompt = _promptOf(requests.last);
+      expect(prompt, contains('A character at 0 hit points is dying'));
+      expect(prompt, isNot(contains('The player character at 0 hit points')));
+    });
+
+    test('the checks decision has the cast and the game master text', () async {
+      replies = ['{"check": null}', _reply('The harbor wakes.')];
+      await turn('Mara tries to pick the lock.');
+      expect(requests, hasLength(2));
+      final decision = _promptOf(requests.first);
+      expect(decision, contains(checkDecisionInstructionsGameMaster));
+      expect(decision, contains('Characters: Edrin, Mara'));
+      expect(decision, contains('Direction: Mara tries to pick the lock.'));
+      expect(decision, isNot(contains(checkDecisionInstructions)));
+    });
+
+    test(
+      'a narrative game master story has no layer and no decision',
+      () async {
+        await database.put('campaigns', _id, {
+          ...(await database.get('campaigns', _id))!,
+          'play_style': 'narrative',
+        });
+        replies = [_reply('The harbor wakes.')];
+        await turn('Edrin hands over the key.');
+        expect(requests, hasLength(1));
+        final prompt = _promptOf(requests.single);
+        expect(prompt, isNot(contains('Current state, kept by the engine:')));
+        expect(prompt, isNot(contains('mechanical_change')));
       },
     );
   });

@@ -8,7 +8,7 @@ import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +23,7 @@ LocalCampaignStore _storeOn(MemoryDatabase db) => LocalCampaignStore(
   database: db,
 );
 
-PlatformFile _card(String name, {List<String> alternates = const []}) {
+PickedFile _card(String name, {List<String> alternates = const []}) {
   final bytes = utf8.encode(
     jsonEncode(
       charaCardV2(
@@ -35,7 +35,7 @@ PlatformFile _card(String name, {List<String> alternates = const []}) {
       ),
     ),
   );
-  return PlatformFile(
+  return PickedFile(
     name: '${name.toLowerCase().trim()}.json',
     size: bytes.length,
     bytes: bytes,
@@ -45,7 +45,7 @@ PlatformFile _card(String name, {List<String> alternates = const []}) {
 void main() {
   late MemoryDatabase database;
   late LocalCampaignStore store;
-  late List<PlatformFile> files;
+  late List<PickedFile> files;
   CampaignSummary? created;
 
   setUp(() {
@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> addNpc(WidgetTester tester, PlatformFile file) async {
+  Future<void> addNpc(WidgetTester tester, PickedFile file) async {
     files.add(file);
     await tapKey(tester, const Key('gm-add-npc'));
     final use = find.text('Use this character');
@@ -159,16 +159,58 @@ void main() {
   });
 
   group('Direct a story', () {
-    testWidgets('has no character of your own and no rules choices', (
+    testWidgets('has no character of your own, and a play style (#784)', (
       tester,
     ) async {
       await open(tester);
       expect(find.text('Your character'), findsNothing);
       expect(find.text('Add an NPC'), findsOneWidget);
-      expect(find.text('Played as a story with no dice.'), findsOneWidget);
+      // Story (no dice) is the default; D&D 5e is the other choice.
+      expect(find.byKey(const Key('play-style-choice')), findsOneWidget);
+      expect(find.text('Story (no dice)'), findsOneWidget);
+      expect(find.text('D&D 5e'), findsOneWidget);
+      expect(find.textContaining('The story alone decides'), findsOneWidget);
       expect(find.text('Rules'), findsNothing);
-      expect(find.textContaining('D&D'), findsNothing);
       expect(find.textContaining('Relationship'), findsNothing);
+    });
+
+    testWidgets('plays D&D 5e when that is chosen (#784)', (tester) async {
+      await open(tester);
+      await addNpc(tester, _card('Brann'));
+      await addNpc(tester, _card('Cora'));
+      await tapKey(tester, const Key('play-style-choice'));
+      await tester.tap(find.text('D&D 5e'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Dice checks'), findsOneWidget);
+      final row = await start(tester);
+      expect(row['play_style'], 'rules');
+      expect(row['story_kind'], 'game_master');
+    });
+
+    testWidgets('a relationship story can play D&D 5e too (#784)', (
+      tester,
+    ) async {
+      await open(tester);
+      await addNpc(tester, _card('Brann'));
+      await addNpc(tester, _card('Cora'));
+      await tapKey(tester, const Key('gm-relationship'));
+      await tester.tap(find.text('D&D 5e'));
+      await tester.pumpAndSettle();
+      final row = await start(tester);
+      expect(row['campaign_type'], 'relationship');
+      expect(row['play_style'], 'rules');
+    });
+
+    testWidgets('the play style choice is labelled for a screen reader', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await open(tester);
+      expect(
+        tester.getSemantics(find.byKey(const Key('play-style-choice'))).label,
+        allOf(contains('Play style'), contains('The story alone decides')),
+      );
+      handle.dispose();
     });
 
     testWidgets('needs two NPCs, and says why', (tester) async {
@@ -418,6 +460,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('gm-start')), findsOneWidget);
       expect(find.byKey(const Key('gm-problem')), findsOneWidget);
+      // The play style choice fits too, as in the player flow (#784).
+      expect(find.byKey(const Key('play-style-choice')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

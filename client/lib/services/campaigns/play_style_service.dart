@@ -20,7 +20,8 @@ class PlayStyleException implements Exception {
 ///
 /// Changing the style keeps everything the campaign has stored: hit points,
 /// conditions and checks already rolled are only hidden and unused while
-/// the campaign is Narrative.
+/// the campaign is Narrative. A game master story takes either style too
+/// (#784): under D&D 5e its NPCs roll checks and have hit points.
 class PlayStyleService {
   PlayStyleService(this._database);
 
