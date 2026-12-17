@@ -237,6 +237,7 @@ class AppServices {
         source: _speechServerSource,
         cache: clipCache,
         player: JustAudioClipPlayer(),
+        freshPreviews: true,
       );
 
   final _cloudEngines = <CloudVoiceProvider, ClipSpeechEngine>{};

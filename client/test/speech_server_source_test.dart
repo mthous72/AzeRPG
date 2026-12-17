@@ -493,6 +493,60 @@ void main() {
     );
   });
 
+  group('a Try it preview', () {
+    test('asks the server again instead of replaying a cached clip', () async {
+      final cache = ClipCache(
+        root: () async => 'root',
+        files: MemoryClipFiles(),
+      );
+      var down = false;
+      final engine = ClipSpeechEngine(
+        source: source((_) => down ? http.Response('x', 500) : wav()),
+        cache: cache,
+        player: FakeClipPlayer(),
+        freshPreviews: true,
+      );
+      final errors = <String>[];
+      engine.onError = errors.add;
+      await engine.beginPassage(campaignId: null, pieces: ['Hello.']);
+      await engine.speak('Hello.');
+      await pumpEventQueue();
+      expect(errors, isEmpty);
+      expect(cache.digests, hasLength(1));
+
+      down = true;
+      final before = requests.length;
+      await engine.beginPassage(campaignId: null, pieces: ['Hello.']);
+      await engine.speak('Hello.');
+      await pumpEventQueue();
+      expect(requests.length, before + 1, reason: 'the server was asked');
+      expect(errors, hasLength(1));
+      expect(cache.digests, isEmpty, reason: 'a failed preview leaves nothing');
+    });
+
+    test('a campaign passage still plays from the cache', () async {
+      final cache = ClipCache(
+        root: () async => 'root',
+        files: MemoryClipFiles(),
+      );
+      final engine = ClipSpeechEngine(
+        source: source((_) => wav()),
+        cache: cache,
+        player: FakeClipPlayer(),
+        freshPreviews: true,
+      );
+      engine.onError = (_) {};
+      await engine.beginPassage(campaignId: 'c1', pieces: ['Hello.']);
+      await engine.speak('Hello.');
+      await pumpEventQueue();
+      final before = requests.length;
+      await engine.beginPassage(campaignId: 'c1', pieces: ['Hello.']);
+      await engine.speak('Hello.');
+      await pumpEventQueue();
+      expect(requests.length, before, reason: 'no new request');
+    });
+  });
+
   group('discovery', () {
     test('Kokoro lists voices as objects and Orpheus as strings', () async {
       key = _key;
