@@ -91,7 +91,7 @@ class AdvantageSource {
 }
 
 /// The advantage and disadvantage of one check, with their sources, the
-/// penalties the character's state adds to it, and the campaign's engine
+/// labelled modifiers (#879), the penalties the character's state adds to it, and the campaign's engine
 /// rules that changed it (#670).
 class CheckAdvantage {
   const CheckAdvantage([
@@ -100,6 +100,7 @@ class CheckAdvantage {
     this.houseRules = const [],
     this.autoFail,
     this.effects = const [],
+    this.adjustments = const [],
   ]);
 
   /// Nothing gives the check advantage or disadvantage.
@@ -114,6 +115,7 @@ class CheckAdvantage {
     final rules = payload['house_rules'];
     final autoFail = payload['auto_fail'];
     final effects = payload['condition_effects'];
+    final adjustments = payload['modifier_sources'];
     return CheckAdvantage(
       [
         if (sources is List)
@@ -163,6 +165,20 @@ class CheckAdvantage {
                 pyStrip(effect).length <= _maxHouseRuleLength)
               pyStrip(effect),
       ],
+      [
+        if (adjustments is List)
+          for (final adjustment in adjustments)
+            if (adjustment is Map &&
+                adjustment['reason'] is String &&
+                pyStrip(adjustment['reason'] as String).isNotEmpty &&
+                adjustment['amount'] is int &&
+                adjustment['amount'] != 0 &&
+                (adjustment['amount'] as int).abs() <= 100)
+              CheckPenalty(
+                pyStrip(adjustment['reason'] as String),
+                adjustment['amount'] as int,
+              ),
+      ],
     );
   }
 
@@ -188,6 +204,12 @@ class CheckAdvantage {
   /// `incapacitated (from paralyzed)`; shown, never stored as conditions.
   final List<String> effects;
 
+  /// What the character's own numbers add to the check beyond its ability
+  /// modifier and proficiency bonus (#879), each with its source, such as
+  /// `sheet override +2`. Together with [penalties] they are everything the
+  /// check's other modifier holds; empty when it holds nothing.
+  final List<CheckPenalty> adjustments;
+
   /// Whether nothing gives the check advantage, disadvantage or a penalty,
   /// it is not failed automatically, the conditions imply nothing, and no
   /// engine rule changed it.
@@ -196,11 +218,16 @@ class CheckAdvantage {
       penalties.isEmpty &&
       houseRules.isEmpty &&
       autoFail == null &&
-      effects.isEmpty;
+      effects.isEmpty &&
+      adjustments.isEmpty;
 
   /// What [penalties] add up to.
   int get penaltyTotal =>
       penalties.fold(0, (total, penalty) => total + penalty.amount);
+
+  /// What [adjustments] add up to.
+  int get adjustmentTotal =>
+      adjustments.fold(0, (total, adjustment) => total + adjustment.amount);
 
   List<String> _reasons(String state) => [
     for (final source in sources)
@@ -238,6 +265,11 @@ class CheckAdvantage {
     if (houseRules.isNotEmpty) 'house_rules': houseRules,
     'auto_fail': ?autoFail,
     if (effects.isNotEmpty) 'condition_effects': effects,
+    if (adjustments.isNotEmpty)
+      'modifier_sources': [
+        for (final adjustment in adjustments)
+          {'reason': adjustment.reason, 'amount': adjustment.amount},
+      ],
   };
 
   /// The conditions' effects for the player and the model, such as
@@ -285,6 +317,7 @@ CheckAdvantage checkAdvantage({
   String requested = AdvantageState.normal,
   CheckStats stats = CheckStats.none,
   EngineRules rules = EngineRules.standard,
+  CheckPenalty? adjustment,
 }) {
   final save = kind == CheckKind.savingThrow;
   final sources = <AdvantageSource>[];
@@ -362,6 +395,7 @@ CheckAdvantage checkAdvantage({
     List.unmodifiable(changed),
     autoFail,
     conditionEffects(stats.conditions).descriptions,
+    [if (adjustment != null && adjustment.amount != 0) adjustment],
   );
 }
 
