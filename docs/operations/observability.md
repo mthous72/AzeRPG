@@ -60,6 +60,12 @@ One per turn, in both provider modes, logged when the turn ends.
 | `check_retried` | `true` when that cut-off reply could not be read, so the question was asked once more with a larger output limit (#517). When the retry cannot be read either, `check_decision_unreadable` is `true` and the turn is played without a check. |
 | `mechanical_applied` | How many hit point and condition changes the engine applied. Always 0 in offline mode. |
 | `mechanical_rejected` | How many hit point and condition proposals the engine refused. The turn is saved all the same. |
+| `mechanical_rejection_reasons` | Why mechanical proposals were refused, each as the change type and the engine's fixed words, joined with `; `, such as `item_lost: the character does not have it`. A change type the engine does not know is `other`. Never the model's text, a name, an item or a number (#916). |
+| `npc_rejection_reasons` | Why NPC state proposals were refused, the same way. An NPC update the engine cannot read as a valid change is `not a valid change`. |
+| `fact_rejection_reasons` | Why memory, relationship and world fact proposals were refused, the same way, such as `it is already recorded`. |
+| `npc_intent_drawn` | How many NPCs the NPC action draw was made for this turn (#835). 0 when the option is off. |
+| `npc_intent_ms` | How long the intent call took, in milliseconds. |
+| `npc_intent_failed` | `true` when the draw was on but the call failed or could not be read twice, so the turn went without one. |
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (a card's greeting as written: offline mode, and direct mode before #477), `rewritten` (a card's greeting rewritten by the model, direct mode, #477), `generated` (written by the model with no greeting, direct mode) or `template` (offline mode). Kept on replay. |

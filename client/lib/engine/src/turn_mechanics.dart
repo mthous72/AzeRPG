@@ -290,6 +290,20 @@ class RejectedMechanicalProposal {
   final String problem;
 }
 
+/// The change type of a refused [rejected] proposal, for logs (#916): one of
+/// the types the engine knows, else `other`. The model's own word is never
+/// returned.
+String mechanicalChangeWord(RejectedMechanicalProposal rejected) {
+  final change = rejected.proposal.payload['change'];
+  final known = {
+    ...MechanicalChangeType.values,
+    ...inventoryChangeTypes,
+    ...restChangeTypes,
+    experienceGainedChange,
+  };
+  return change is String && known.contains(change) ? change : 'other';
+}
+
 /// One change a turn made, in words the player is shown.
 class MechanicalOutcome {
   const MechanicalOutcome(this.target, this.summary);

@@ -96,7 +96,7 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
   NpcState state, {
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
-  void Function(TurnProposal proposal)? onRejected,
+  void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
 }) {
   var next = state;
   final applied = applyProposals(
@@ -105,7 +105,7 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
     onSkipped: onSkipped,
     // An update the model was not allowed to make: dropped whole, never
     // clamped or fixed.
-    onRejected: (proposal, _) => onRejected?.call(proposal),
+    onRejected: (proposal, rejection) => onRejected?.call(proposal, rejection),
     apply: (proposal, _) {
       final npcProposal = NpcStateUpdateProposal.validate({
         'id': proposal.id,
@@ -147,7 +147,7 @@ AppliedTurn applyTurn(
   List<NarrativeCheckRequest> ruleChecks = const [],
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
-  void Function(TurnProposal proposal)? onRejected,
+  void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
 }) {
   final npcId = campaign.primaryNpcId;
   if (npcId == null) {
