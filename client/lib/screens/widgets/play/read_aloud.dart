@@ -9,6 +9,7 @@ import '../../../services/speech/speech_service.dart';
 import '../../../theme/storybook_theme.dart';
 import '../link_opener.dart';
 import 'cloud_voice_confirm.dart';
+import 'speech_server_form.dart';
 
 /// The passage key [SpeechService] reads a narration under (#769): its
 /// place in the conversation and its text, as messages have no ID.
@@ -154,7 +155,16 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   String? _cloudVoicesError;
   bool _disposed = false;
 
+  /// Whether the speech server form is open: the player tapped Speech
+  /// server and has not finished saving it (#815).
+  bool _serverFormOpen = false;
+
   bool get _cloudSupported => _speech.cloud != null;
+
+  /// Whether the provider control is offered at all.
+  bool get _providerOffered => _cloudSupported || _speech.serverOffered;
+
+  bool get _serverShown => _serverFormOpen || _settings.serverSelected;
 
   @override
   void initState() {
@@ -237,6 +247,7 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   /// Applies the player's choice of voice provider (#770): Device at once,
   /// a cloud provider only with a key and a confirmation.
   Future<void> _choose(CloudVoiceProvider? provider) async {
+    setState(() => _serverFormOpen = false);
     if (provider == null) {
       setState(() => _needsKey = null);
       await _settings.setProvider(null).catchError((Object _) {});
@@ -265,7 +276,26 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
     await _loadCloudVoices();
   }
 
+  /// Chooses the speech server (#815): at once when its profile is saved
+  /// and confirmed, otherwise the form opens to finish it.
+  Future<void> _chooseServer() async {
+    setState(() {
+      _needsKey = null;
+      _serverFormOpen = true;
+    });
+    final saved = _settings.speechServer;
+    if (saved != null &&
+        saved.isComplete &&
+        _settings.isServerConfirmed(saved)) {
+      await _settings.selectServer().catchError((Object _) {});
+    }
+  }
+
   String get _intro {
+    if (_settings.serverReady) {
+      return 'Narration is sent to ${_settings.speechServer!.address.speechUri} '
+          'to be read in its voice. The story provider\'s key is not used.';
+    }
     final provider = _cloudInUse;
     return provider == null
         ? 'Narration is read by your device\'s voices. '
@@ -289,16 +319,29 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
           showSelectedIcon: false,
           segments: [
             const ButtonSegment(value: 'device', label: Text('Device')),
-            for (final provider in CloudVoiceProvider.values)
-              ButtonSegment(
-                value: provider.id,
-                label: Text(provider.displayName),
+            if (_cloudSupported)
+              for (final provider in CloudVoiceProvider.values)
+                ButtonSegment(
+                  value: provider.id,
+                  label: Text(provider.displayName),
+                ),
+            if (_speech.serverOffered)
+              const ButtonSegment(
+                value: 'server',
+                label: Text('Speech server'),
               ),
           ],
-          selected: {chosen?.id ?? 'device'},
-          onSelectionChanged: (selection) =>
-              unawaited(_choose(CloudVoiceProvider.byId(selection.single))),
+          selected: {_serverShown ? 'server' : chosen?.id ?? 'device'},
+          onSelectionChanged: (selection) => unawaited(
+            selection.single == 'server'
+                ? _chooseServer()
+                : _choose(CloudVoiceProvider.byId(selection.single)),
+          ),
         ),
+        if (_serverShown) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          SpeechServerForm(speech: _speech, settings: _settings),
+        ],
         if (note != null) ...[
           const SizedBox(height: StorybookSpacing.small),
           Text(
@@ -345,6 +388,12 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   }
 
   Widget _voiceControl(BuildContext context) {
+    if (_serverShown) {
+      return const Text(
+        'The voice is set in the speech server profile.',
+        key: Key('read-aloud-server-voice'),
+      );
+    }
     final provider = _cloudInUse;
     if (provider == null) {
       final language = Localizations.localeOf(context).languageCode;
@@ -354,6 +403,13 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
         _settings.voice,
       );
       final saved = voices.contains(_settings.voice) ? _settings.voice : null;
+      if (!_speech.available) {
+        return const Text(
+          'No voice is installed on this device. Choose Speech server to '
+          'read with your own server.',
+          key: Key('read-aloud-no-device-voice'),
+        );
+      }
       return DropdownButton<SpeechVoice?>(
         key: const Key('read-aloud-voice'),
         isExpanded: true,
@@ -433,7 +489,7 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
             children: [
               Text(_intro, key: const Key('read-aloud-intro')),
               const SizedBox(height: StorybookSpacing.medium),
-              if (_cloudSupported) _providerControl(context),
+              if (_providerOffered) _providerControl(context),
               Text('Voice', style: Theme.of(context).textTheme.titleSmall),
               _voiceControl(context),
               const SizedBox(height: StorybookSpacing.medium),
@@ -475,12 +531,13 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
                   key: const Key('read-aloud-problem'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-                TextButton(
-                  key: const Key('read-aloud-use-device'),
-                  onPressed: () =>
-                      unawaited(_speech.useDeviceVoice(tryProblem)),
-                  child: const Text('Use device voice'),
-                ),
+                if (_speech.available)
+                  TextButton(
+                    key: const Key('read-aloud-use-device'),
+                    onPressed: () =>
+                        unawaited(_speech.useDeviceVoice(tryProblem)),
+                    child: const Text('Use device voice'),
+                  ),
               ],
             ],
           ),
@@ -488,9 +545,13 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
         actions: [
           TextButton.icon(
             key: const Key('read-aloud-try'),
-            onPressed: () => unawaited(
-              trying ? _speech.stop() : _speech.preview(ReadAloudDialog.sample),
-            ),
+            onPressed: !trying && !_speech.canRead
+                ? null
+                : () => unawaited(
+                    trying
+                        ? _speech.stop()
+                        : _speech.preview(ReadAloudDialog.sample),
+                  ),
             icon: Icon(trying ? Icons.stop : Icons.play_arrow),
             label: Text(trying ? 'Stop' : 'Try it'),
           ),

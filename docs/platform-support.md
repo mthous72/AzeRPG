@@ -845,11 +845,62 @@ Narration can be read in a cloud voice from Gemini or ElevenLabs, with a key the
 - **Cost.** One request per piece (at most 3,500 characters), no retry, a 60 second limit. Gemini
   Flash TTS prices double on 2027-01-01.
 
+#### Your own speech server (#815)
+
+Narration can be read by a speech server you run, such as Kokoro-FastAPI or Orpheus-FastAPI, or
+any server that answers the OpenAI-style `POST <address>/audio/speech`. The profile is kept apart
+from the story provider: its own address, key, model and voice. Plan:
+[issue-815](plans/issue-815-speech-server.md).
+
+- **Set up.** In Read-aloud settings, choose **Speech server** and fill in:
+  - **Server address**, the base address, usually ending in `/v1`. The app adds `/audio/speech`
+    once. The form shows the exact address the text is sent to.
+  - **Key (optional)**, saved in secure storage as its own entry (`speech-server`), sent only as
+    `Authorization: Bearer` to that address. Leave it empty if the server needs none. The story
+    provider's key is never sent here.
+  - **Model** and **Voice**, typed by hand. **Find voices** and **Find models** can fill them in,
+    but only after you save and confirm the address. They never mark the profile as working; if
+    they fail, typing still works.
+- **Consent.** Saving asks once which address gets the text. It asks again for another host, port,
+  scheme or path. **Try it** counts as sending. The app cannot know who runs an address or whether
+  it keeps the text, so it says so, also for `localhost`. Until you confirm, **Read new replies
+  aloud** and **Try it** send nothing and read with the device voice (or not at all if there is
+  none).
+- **What is sent.** One request per sentence, in order, with `model`, `input`, `voice` and
+  `response_format: "wav"`. The reply must be WAV; the bytes are checked before they are kept or
+  played. Speed is applied by the player. Clips are cached like cloud clips, so a replay makes no
+  request. A gap between sentences is expected.
+- **Failures.** Each of these shows a message, leaves nothing in the cache and ends the passage: a
+  bad address, HTTP 401 or 403, 404 or 405, 400, 429 or 5xx, HTTP 200 with a JSON error, empty or
+  invalid audio, no connection, no answer in time. Nothing logs the key, the response or the story
+  text. With a device voice, **Use device voice** reads that passage once.
+- **No device voice.** The settings show anyway, and the speech server can read by itself. An
+  unreachable server never hides an installed device voice.
+- **Not in exports or backups:** the profile (`read_aloud_speech_server`), the choice
+  (`read_aloud_provider = server`), its confirmation and the key.
+
+Addresses, by platform:
+
+- **Windows.** The server on the same PC is `http://127.0.0.1:<port>/v1`, for example Kokoro-FastAPI
+  `http://127.0.0.1:8880/v1` and Orpheus-FastAPI `http://127.0.0.1:5005/v1` (the ports and voices
+  of the #812 trial: Kokoro voice `af_heart`, Orpheus voice `tara`). Bind the server to
+  `127.0.0.1`, not `0.0.0.0`: neither server has a key by default. Orpheus can take over three
+  minutes for its first clip and ignores `model`, `speed` and a bad voice name.
+- **Android.** **Not supported yet.** `localhost` and `127.0.0.1` on a phone are the phone, not
+  your PC. A server on your computer needs its LAN address, for example `http://192.168.1.20:8880/v1`,
+  and the server has to listen on it. Android may refuse plain `http`; the app does not change the
+  manifest, and ADR-014 found that Dart's HTTP client does not follow Android's cleartext rule, but
+  that is untested with a speech server on a phone. Use `https`, and a key, for anything beyond your
+  own machine. Android support is claimed only after a phone has played from a reachable,
+  authenticated private address.
+- **Which servers work.** Only servers that have been tried are named in the release notes, with
+  their version. Others may work; none is claimed.
+
 #### Returned audio clips (groundwork)
 
 A clip player and a disk cache are in place for voices that return audio rather than speaking
 on the device (#813, [ADR-020](decisions/ADR-020-audio-clip-player.md)). Cloud voices (#770,
-above) make clips; a custom speech provider (#815) will. Device voices are unchanged.
+above) and the speech server (#815, above) make clips. Device voices are unchanged.
 
 - **Player:** `just_audio`, using ExoPlayer on Android and the Windows media player through
   `just_audio_windows` (`client/lib/services/speech/clip_player.dart`). Clips are always played

@@ -647,9 +647,10 @@ class _ConversationPageState extends State<ConversationPage> {
   /// settings are given (#769).
   SpeechService? get _speech => widget.readAloud == null ? null : widget.speech;
 
-  /// [_speech] once the device is known to have a voice.
+  /// [_speech] once something can read: a device voice, or the speech
+  /// server (#815).
   SpeechService? get _availableSpeech =>
-      (_speech?.available ?? false) ? _speech : null;
+      (_speech?.canRead ?? false) ? _speech : null;
 
   /// The cloud voice failure already shown (#770).
   int _shownProblem = 0;
@@ -1194,7 +1195,9 @@ class _ConversationPageState extends State<ConversationPage> {
       Icons.refresh,
       unlessBusy(controller.reload),
     );
-    final speech = _availableSpeech;
+    // The settings show with no device voice, so a speech server can be set
+    // up (#815).
+    final speech = _speech;
     // Only settings, so a turn playing is fine (#769).
     final readAloud = speech == null
         ? null

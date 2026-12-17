@@ -6,6 +6,8 @@ import '../settings/read_aloud_settings_store.dart';
 import 'cloud_voice_access.dart';
 import 'cloud_voice_provider.dart';
 import 'speech_engine.dart';
+import 'speech_server_access.dart';
+import 'speech_server_clip_source.dart';
 import 'speech_text.dart';
 
 /// Reads narration aloud in a device voice (#769): one passage at a time,
@@ -28,16 +30,26 @@ import 'speech_text.dart';
 /// the cloud engine of the chosen provider. A cloud provider that has no
 /// key or no confirmation reads with the device engine. A cloud failure ends
 /// the passage and is kept as [problem], which offers [useDeviceVoice].
+///
+/// The player's own speech server (#815) works the same way, with three
+/// differences: it is used only when [SpeechServerAccess.canUse] (chosen,
+/// complete and confirmed), so Read new replies aloud never sends text to
+/// an unconfirmed server; its passages are cut into sentences, one request
+/// each; and a machine with no device voice can still read with it.
 class SpeechService extends ChangeNotifier {
   SpeechService({
     required this._engine,
     required this._settings,
     this.cloud,
     this.cloudEngineFor,
+    this.server,
+    this.serverEngine,
+    this.serverSource,
     this._supported = true,
     Duration Function(String text, double speed)? timeoutFor,
     this.staleDone = const Duration(milliseconds: 250),
     this.prepareTimeout = const Duration(minutes: 2),
+    this.serverPrepareTimeout = const Duration(minutes: 5),
   }) : _timeoutFor = timeoutFor ?? safetyTimeout {
     _wire(_engine);
     _autoRead = _settings.autoRead;
@@ -51,6 +63,20 @@ class SpeechService extends ChangeNotifier {
   /// How long a [PreparingSpeechEngine] may take to begin a piece's audio
   /// before the passage fails (#813).
   final Duration prepareTimeout;
+
+  /// How long the speech server may take to begin a sentence's audio
+  /// (#815): Orpheus took 218 seconds for its first clip (#812).
+  final Duration serverPrepareTimeout;
+
+  /// Whether the speech server may be used (#815); null where it is not
+  /// offered.
+  final SpeechServerAccess? server;
+
+  /// The engine of the speech server. The same engine each time.
+  final PreparingSpeechEngine Function()? serverEngine;
+
+  /// The speech server's source, for listing its voices and models.
+  final SpeechServerClipSource? serverSource;
 
   /// Whether a cloud voice may be used (#770); null for device voices only.
   final CloudVoiceAccess? cloud;
@@ -88,6 +114,7 @@ class SpeechService extends ChangeNotifier {
   bool _disposed = false;
   bool _wasAuto = false;
   bool _autoRead = false;
+  bool _serverUsable = false;
   final Stopwatch _sinceSpeak = Stopwatch();
 
   /// With a [PreparingSpeechEngine]: whether the current piece's audio has
@@ -97,6 +124,9 @@ class SpeechService extends ChangeNotifier {
   /// The engine reading the current passage, once chosen.
   SpeechEngine? _active;
   CloudVoiceProvider? _activeCloud;
+
+  /// Whether the passage is read by the speech server.
+  bool _activeServer = false;
   final _wired = Set<SpeechEngine>.identity();
   String _narration = '';
   String? _campaignId;
@@ -164,6 +194,22 @@ class SpeechService extends ChangeNotifier {
   /// engine with at least one voice.
   bool get available => _available;
 
+  /// Whether something can read a passage now: a device voice, or the
+  /// speech server (#815). The settings do not wait for this.
+  bool get canRead => _available || (server?.canUse ?? false);
+
+  /// Whether the speech server is offered on this device.
+  bool get serverOffered => server != null && serverEngine != null;
+
+  /// The voices the speech server lists (#815). Throws a [SpeechFailure]
+  /// when it cannot be asked. Sends no story text.
+  Future<List<SpeechVoice>> serverVoices() async =>
+      serverSource?.voices() ?? const [];
+
+  /// The models the speech server lists (#815).
+  Future<List<String>> serverModels() async =>
+      serverSource?.models() ?? const [];
+
   /// The engine's voices, as [ensureReady] found them.
   List<SpeechVoice> get voices => _voices;
 
@@ -205,14 +251,24 @@ class SpeechService extends ChangeNotifier {
     String? campaignId,
     bool forceDevice = false,
   }) async {
-    if (!await ensureReady() || _disposed) return;
-    final pieces = speechChunks(speechText(narration));
+    final deviceReady = await ensureReady();
+    if (_disposed) return;
+    // The speech server needs no device voice (#815).
+    final serverWanted =
+        !forceDevice &&
+        server != null &&
+        serverEngine != null &&
+        _settings.serverSelected;
+    if (!deviceReady && !(serverWanted && (server?.canUse ?? false))) return;
+    final text = speechText(narration);
+    var pieces = speechChunks(text);
     if (pieces.isEmpty) return;
     await _halt();
     final generation = ++_generation;
     // Nothing an engine reports counts until this passage's engine is chosen.
     _active = null;
     _activeCloud = null;
+    _activeServer = false;
     _playingKey = key;
     _wasAuto = auto;
     _pieces = pieces;
@@ -221,12 +277,24 @@ class SpeechService extends ChangeNotifier {
     _campaignId = campaignId;
     _problem = null;
     notifyListeners();
-    var engine = _engine;
+    SpeechEngine? engine;
     CloudVoiceProvider? provider;
+    var useServer = false;
+    // Only a confirmed server is used; otherwise the device voice reads, or
+    // nothing does, and nothing is sent (#815).
+    if (serverWanted && (server?.canUse ?? false)) {
+      engine = serverEngine!();
+      useServer = true;
+      pieces = speechSentences(text);
+    }
     final chosen = _settings.provider;
     final access = cloud;
     final make = cloudEngineFor;
-    if (!forceDevice && chosen != null && access != null && make != null) {
+    if (!useServer &&
+        !forceDevice &&
+        chosen != null &&
+        access != null &&
+        make != null) {
       var allowed = false;
       try {
         allowed = await access.canUse(chosen);
@@ -239,12 +307,26 @@ class SpeechService extends ChangeNotifier {
         provider = chosen;
       }
     }
+    if (engine == null) {
+      if (!deviceReady) {
+        _finish();
+        return;
+      }
+      engine = _engine;
+    }
+    _pieces = pieces;
     _wire(engine);
     _active = engine;
     _activeCloud = provider;
+    _activeServer = useServer;
     try {
+      // The speech server's voice is in its profile.
       await engine.setVoice(
-        provider == null ? _voiceToUse() : _cloudVoiceToUse(provider),
+        useServer
+            ? null
+            : provider == null
+            ? _voiceToUse()
+            : _cloudVoiceToUse(provider),
       );
       await engine.setSpeed(_settings.speed);
     } catch (error) {
@@ -291,7 +373,7 @@ class SpeechService extends ChangeNotifier {
       // piece that never starts fails the passage rather than being skipped.
       _started = false;
       notifyListeners();
-      _timer = Timer(prepareTimeout, () {
+      _timer = Timer(_activeServer ? serverPrepareTimeout : prepareTimeout, () {
         if (generation != _generation) return;
         unawaited(_active?.stop().catchError((Object _) {}));
         _pieceFailed(
@@ -357,7 +439,7 @@ class SpeechService extends ChangeNotifier {
     final key = _playingKey;
     if (key == null) return;
     debugPrint('read aloud failed: $message');
-    if (_activeCloud != null) {
+    if (_activeCloud != null || _activeServer) {
       _problem = (
         id: ++_problemId,
         message: shown ?? message,
@@ -409,6 +491,13 @@ class SpeechService extends ChangeNotifier {
     final was = _autoRead;
     _autoRead = _settings.autoRead;
     if (was && !_autoRead && _playingKey != null) unawaited(stop());
+    // Whether the speech server can read decides if the play screen offers
+    // read-aloud when no device voice exists (#815).
+    final canUse = server?.canUse ?? false;
+    if (canUse != _serverUsable) {
+      _serverUsable = canUse;
+      if (!_disposed) notifyListeners();
+    }
   }
 
   /// Whether the passage being read was started by Read new replies aloud.
