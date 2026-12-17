@@ -43,6 +43,11 @@ abstract class SecureKeyStore {
   /// [providerId]'s setup values; empty when none are saved.
   Future<Map<String, String>> readProviderSetup(String providerId);
 
+  /// Whether saved keys were lost in a plugin upgrade, so the player must
+  /// paste them again (#842). Read-only; call it once at startup, before the
+  /// first key is read. Never throws. The default is no loss.
+  Future<bool> checkLostData() async => false;
+
   /// Reads [providerId]'s key, and no other, at request time. This is what
   /// a [ChatClient] for that provider is given.
   Future<String?> Function() keyReaderFor(String providerId) {
@@ -107,20 +112,15 @@ extension OpenRouterKeyPresence on SecureKeyStore {
 
 /// The Android options for every [FlutterSecureStorage] the app creates.
 ///
-/// flutter_secure_storage 10.x writes with stronger ciphers than 9.x and
-/// migrates data saved by 9.x on first access. Both migration flags are set
-/// here rather than left to the package defaults, so a later default change
-/// cannot drop them. [migrateWithBackup] keeps the old data until the
-/// migration finishes, so a crash part-way does not lose a key. Remove both
-/// in step B (11.x), which drops the old ciphers (#842).
+/// flutter_secure_storage 11.x dropped the old ciphers and the migration of
+/// 9.x data, so there are no migration flags any more: a key saved by 9.x
+/// had to pass through 10.x (#842, step A) to survive. [FlutterSecureKeyStore.
+/// checkLostData] reports a direct jump that lost keys.
 ///
-/// `resetOnError` stays at the 10.x default (true): an unrecoverable
-/// keystore error wipes storage, and the key reads as missing, so the player
-/// is asked to paste it again.
-const appAndroidOptions = AndroidOptions(
-  migrateOnAlgorithmChange: true,
-  migrateWithBackup: true,
-);
+/// `resetOnError` stays at the default (true): an unrecoverable keystore
+/// error wipes storage, and the key reads as missing, so the player is asked
+/// to paste it again.
+const appAndroidOptions = AndroidOptions();
 
 /// The platform secure storage the app uses, with [appAndroidOptions].
 const appSecureStorage = FlutterSecureStorage(aOptions: appAndroidOptions);
@@ -143,6 +143,21 @@ class FlutterSecureKeyStore extends SecureKeyStore {
     : _storage = storage ?? appSecureStorage;
 
   final FlutterSecureStorage _storage;
+
+  /// Asks the plugin (11.1+, Android only) whether data saved by an older
+  /// version survived. A failed check counts as no loss: reads that fail
+  /// already show the key-missing state.
+  @override
+  Future<bool> checkLostData() async {
+    try {
+      final status = await _storage.checkUpgradeStatus(
+        aOptions: appAndroidOptions,
+      );
+      return status.hasDataLoss;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Where [providerId]'s key is stored.
   static String keyName(String providerId) {
