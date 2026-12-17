@@ -66,6 +66,7 @@ export 'src/sheet_derivation.dart';
 export 'src/sheet_summary.dart';
 export 'src/srd_rules.dart';
 export 'src/stall.dart';
+export 'src/starting_prompts.dart';
 export 'src/story_details.dart';
 export 'src/story_map.dart';
 export 'src/speaker_tags.dart';

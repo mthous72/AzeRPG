@@ -9,7 +9,10 @@
 library;
 
 /// The narration rules. [userName] is the player character's name.
-String narrationStyleContract(String userName) =>
+///
+/// With [npcRules] (#834), it also says when characters answer and what the
+/// narration leaves out; the A/B playtest turns them off for its baseline.
+String narrationStyleContract(String userName, {bool npcRules = true}) =>
     'Write the narration as the story\'s narrator. Each reply answers the player\'s latest action.\n'
     '- Start with what happens as a result. Do not restate or paraphrase what the player wrote.\n'
     '- Write in the third person and call the player character $userName, even when the player writes "I".\n'
@@ -21,7 +24,20 @@ String narrationStyleContract(String userName) =>
     '- Never end with a question to the player, a list of options or a summary of what $userName could do. '
     'A character may ask $userName something, but do not end every reply that way, and never as a choice between options. '
     'End on a concrete moment: a line of dialogue, an action, a change in the scene.\n'
-    '- Keep each reply to one to three short paragraphs. Do not repeat details already described.';
+    '- Keep each reply to one to three short paragraphs. Do not repeat details already described.'
+    '${npcRules ? '\n${npcBehaviourRules(userName)}' : ''}';
+
+/// Rules for how other characters behave and what the narration leaves out
+/// (#834). [userName] is the player character's name.
+String npcBehaviourRules(String userName) =>
+    '- Being spoken to does not oblige anyone to answer. A question can go unanswered, '
+    'and a confession, accusation or affectionate gesture needs no immediate reply.\n'
+    '- Characters keep doing what they were doing until something truly interrupts them. '
+    'A grievance survives a change of subject, and a request stays a request until someone accepts it.\n'
+    '- Do not add a sentence that explains an act, points out a joke or scores the exchange. '
+    'If the last sentence is only commentary, cut it.\n'
+    '- Avoid stock bodily tags, ritual eye movements and automatic hesitation.\n'
+    '- Do not name a character in the narration until $userName has learned the name.';
 
 /// How to read the player's action (#745): text between asterisks is
 /// something the player character does or thinks, and text between
@@ -59,7 +75,14 @@ const gameMasterNarrationContract =
     '- Keep the world moving. Every reply moves the story on: something changes, is revealed or is decided.\n'
     '- Never end with a question, a list of options or a summary of what could happen next. '
     'End on a concrete moment: a line of dialogue, an action, a change in the scene.\n'
-    '- Keep each reply to one to three short paragraphs. Do not repeat details already described.';
+    '- Keep each reply to one to three short paragraphs. Do not repeat details already described.\n'
+    '- Being spoken to does not oblige anyone to answer. A question can go unanswered, '
+    'and a confession, accusation or affectionate gesture needs no immediate reply.\n'
+    '- Characters keep doing what they were doing until something truly interrupts them. '
+    'A grievance survives a change of subject, and a request stays a request until someone accepts it.\n'
+    '- Do not add a sentence that explains an act, points out a joke or scores the exchange. '
+    'If the last sentence is only commentary, cut it.\n'
+    '- Avoid stock bodily tags, ritual eye movements and automatic hesitation.';
 
 /// How to read the game master's direction (#780): the whole input is an
 /// instruction for the story, never something a character says.

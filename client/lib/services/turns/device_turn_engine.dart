@@ -47,7 +47,14 @@ class DeviceTurnEngine {
     this._store, {
     this.env = const EngineEnv(),
     this.explicitModeAllowed = explicitModeBuild,
+    this.npcRules = true,
+    this.dealPrompts = startingPromptsDefault,
   });
+
+  /// The NPC behaviour rules in the narration style, and the starting
+  /// points dealt each turn (#834).
+  final bool npcRules;
+  final bool dealPrompts;
 
   /// The campaign is not in the local database.
   static const campaignNotFound = 'campaign_not_found';
@@ -312,6 +319,7 @@ class DeviceTurnEngine {
     bool opening = false,
     OpeningContext? openingGreeting,
     int historyBudget = historyTokenBudget,
+    String? turnId,
   }) => _readable(trace, () async {
     final campaign = context.campaign;
     // The single [deathSave] is the one-element list (#847).
@@ -362,6 +370,10 @@ class DeviceTurnEngine {
         beat: position?.beat,
         beatProgress: true,
         narrationStyle: true,
+        npcRules: npcRules,
+        startingPrompts: dealPrompts && turnId != null
+            ? dealStartingPrompts(turnId)
+            : const [],
         speakerCast: context.speakerCast,
         // A campaign with no primary NPC (#432) keeps its mechanics; one
         // whose named NPC is gone fails in loadCampaignContext.

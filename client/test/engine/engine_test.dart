@@ -455,6 +455,39 @@ void main() {
       );
     });
 
+    test('starting prompts go in the turn text and leave the fixed prefix '
+        'alone (#834)', () {
+      ContextAssembly load(List<String> dealt) => loadCampaignContext(
+        campaign: campaign(),
+        user: character(userId, 'Mara', CharacterRole.user),
+        npc: character(npcId, 'Edrin', CharacterRole.npc),
+        sx5Instructions: 'SX-5 text',
+        narrationStyle: true,
+        startingPrompts: dealt,
+      ).assembly;
+
+      final a = load(dealStartingPrompts('turn-a'));
+      final b = load(dealStartingPrompts('turn-b'));
+      final none = load(const []);
+      expect(a.fixedText, none.fixedText);
+      expect(b.fixedText, none.fixedText);
+      expect(a.turnText, isNot(b.turnText));
+      for (final item in dealStartingPrompts('turn-a')) {
+        expect(a.turnText, contains(item));
+        expect(a.fixedText, isNot(contains(item)));
+      }
+      expect(none.turnText, isNot(contains('Starting points')));
+    });
+
+    test('the NPC behaviour rules can be left out (#834)', () {
+      final on = narrationStyleContract('Mara');
+      final off = narrationStyleContract('Mara', npcRules: false);
+      expect(on, startsWith(off));
+      expect(on, contains('does not oblige anyone to answer'));
+      expect(on, contains('until Mara has learned the name'));
+      expect(off, isNot(contains('oblige')));
+    });
+
     test('the narration style names the player character in third person', () {
       final text = narrationStyleContract('Mara');
       expect(
