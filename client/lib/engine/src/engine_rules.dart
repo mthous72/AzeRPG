@@ -4,6 +4,9 @@
 ///
 /// - [EngineRules.conditionDisadvantage]: poisoned and frightened give
 ///   disadvantage on ability checks (#571).
+/// - [EngineRules.autoFailSaves]: paralyzed, petrified, stunned and
+///   unconscious characters automatically fail Strength and Dexterity saving
+///   throws (#877).
 /// - [EngineRules.armorStealthDisadvantage]: worn armor whose rules say so
 ///   gives disadvantage on Dexterity (Stealth) checks (#571).
 /// - [EngineRules.exhaustionPenalty]: exhaustion takes 2 per level from
@@ -58,6 +61,7 @@ abstract final class NewPlaces {
 class EngineRules {
   const EngineRules({
     this.conditionDisadvantage = true,
+    this.autoFailSaves = true,
     this.armorStealthDisadvantage = true,
     this.exhaustionPenalty = true,
     this.situationalAdvantage = true,
@@ -83,6 +87,7 @@ class EngineRules {
     final dc = json[_dcAdjustment];
     return EngineRules(
       conditionDisadvantage: flag(_conditions),
+      autoFailSaves: flag(_autoFail),
       armorStealthDisadvantage: flag(_armor),
       exhaustionPenalty: flag(_exhaustion),
       situationalAdvantage: flag(_situation),
@@ -100,6 +105,7 @@ class EngineRules {
   }
 
   static const _conditions = 'condition_disadvantage';
+  static const _autoFail = 'auto_fail_saves';
   static const _armor = 'armor_stealth_disadvantage';
   static const _exhaustion = 'exhaustion_penalty';
   static const _situation = 'situational_advantage';
@@ -110,6 +116,10 @@ class EngineRules {
 
   /// Whether poisoned and frightened give disadvantage on ability checks.
   final bool conditionDisadvantage;
+
+  /// Whether paralyzed, petrified, stunned and unconscious characters
+  /// automatically fail Strength and Dexterity saving throws (#877).
+  final bool autoFailSaves;
 
   /// Whether armor with stealth disadvantage gives it on Dexterity
   /// (Stealth) checks.
@@ -147,6 +157,7 @@ class EngineRules {
   /// The rules that differ from [standard], by key; empty for [standard].
   Map<String, dynamic> toJson() => {
     if (!conditionDisadvantage) _conditions: false,
+    if (!autoFailSaves) _autoFail: false,
     if (!armorStealthDisadvantage) _armor: false,
     if (!exhaustionPenalty) _exhaustion: false,
     if (!situationalAdvantage) _situation: false,
@@ -158,6 +169,7 @@ class EngineRules {
 
   EngineRules copyWith({
     bool? conditionDisadvantage,
+    bool? autoFailSaves,
     bool? armorStealthDisadvantage,
     bool? exhaustionPenalty,
     bool? situationalAdvantage,
@@ -167,6 +179,7 @@ class EngineRules {
     bool? ignoreMulticlassPrerequisites,
   }) => EngineRules(
     conditionDisadvantage: conditionDisadvantage ?? this.conditionDisadvantage,
+    autoFailSaves: autoFailSaves ?? this.autoFailSaves,
     armorStealthDisadvantage:
         armorStealthDisadvantage ?? this.armorStealthDisadvantage,
     exhaustionPenalty: exhaustionPenalty ?? this.exhaustionPenalty,
@@ -189,6 +202,7 @@ class EngineRules {
   bool operator ==(Object other) =>
       other is EngineRules &&
       other.conditionDisadvantage == conditionDisadvantage &&
+      other.autoFailSaves == autoFailSaves &&
       other.armorStealthDisadvantage == armorStealthDisadvantage &&
       other.exhaustionPenalty == exhaustionPenalty &&
       other.situationalAdvantage == situationalAdvantage &&
@@ -200,6 +214,7 @@ class EngineRules {
   @override
   int get hashCode => Object.hash(
     conditionDisadvantage,
+    autoFailSaves,
     armorStealthDisadvantage,
     exhaustionPenalty,
     situationalAdvantage,

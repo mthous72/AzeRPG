@@ -158,3 +158,50 @@ ParsedCondition? parseCondition(String text) {
   }
   return ParsedCondition(rule, pyStrip(trimmed.substring(end)), level);
 }
+
+/// What a set of conditions does beyond their names (#877): the conditions
+/// they include and the Speed 0 they cause, each with the condition that
+/// gives it. The engine shows these; it never adds them to the stored list.
+class ConditionEffects {
+  const ConditionEffects(this.implied, this.speedZeroFrom);
+
+  /// No effects.
+  static const none = ConditionEffects([], null);
+
+  /// Each condition implied by a stored one that the character does not
+  /// also have stored, once, with the key of the condition that implies it.
+  final List<({String key, String from})> implied;
+
+  /// The key of the first stored condition that makes the Speed 0; null when
+  /// none does.
+  final String? speedZeroFrom;
+
+  /// Whether there is nothing to show.
+  bool get isEmpty => implied.isEmpty && speedZeroFrom == null;
+
+  /// Each effect in words, such as `incapacitated (from paralyzed)` and
+  /// `speed 0 (from paralyzed)`.
+  List<String> get descriptions => [
+    for (final effect in implied) '${effect.key} (from ${effect.from})',
+    if (speedZeroFrom case final from?) 'speed 0 (from $from)',
+  ];
+}
+
+/// The effects of [stored] conditions, as free text (see [parseCondition]).
+/// A condition the table does not know has none.
+ConditionEffects conditionEffects(Iterable<String> stored) {
+  final parsed = [for (final text in stored) ?parseCondition(text)];
+  final have = {for (final found in parsed) found.key};
+  final implied = <({String key, String from})>[];
+  String? speedZeroFrom;
+  for (final found in parsed) {
+    for (final key in found.rule.implies) {
+      if (have.contains(key) || implied.any((item) => item.key == key)) {
+        continue;
+      }
+      implied.add((key: key, from: found.key));
+    }
+    if (found.rule.speedZero) speedZeroFrom ??= found.key;
+  }
+  return ConditionEffects(List.unmodifiable(implied), speedZeroFrom);
+}

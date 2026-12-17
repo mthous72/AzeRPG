@@ -67,6 +67,15 @@ class EngineRulesEditor extends StatelessWidget {
             change: (on) => rules.copyWith(conditionDisadvantage: on),
           ),
           _switch(
+            key: 'engine-rule-auto-fail',
+            title: 'Conditions fail saves',
+            subtitle:
+                'Paralyzed, petrified, stunned or unconscious: Strength '
+                'and Dexterity saves fail without a roll.',
+            value: rules.autoFailSaves,
+            change: (on) => rules.copyWith(autoFailSaves: on),
+          ),
+          _switch(
             key: 'engine-rule-armor',
             title: 'Armor hinders Stealth',
             subtitle:

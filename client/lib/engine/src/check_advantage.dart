@@ -98,6 +98,8 @@ class CheckAdvantage {
     this.sources = const [],
     this.penalties = const [],
     this.houseRules = const [],
+    this.autoFail,
+    this.effects = const [],
   ]);
 
   /// Nothing gives the check advantage or disadvantage.
@@ -110,6 +112,8 @@ class CheckAdvantage {
     final sources = payload['advantage_sources'];
     final penalties = payload['penalties'];
     final rules = payload['house_rules'];
+    final autoFail = payload['auto_fail'];
+    final effects = payload['condition_effects'];
     return CheckAdvantage(
       [
         if (sources is List)
@@ -146,6 +150,19 @@ class CheckAdvantage {
                 pyStrip(rule).length <= _maxHouseRuleLength)
               pyStrip(rule),
       ],
+      autoFail is String &&
+              pyStrip(autoFail).isNotEmpty &&
+              pyStrip(autoFail).length <= _maxHouseRuleLength * 2
+          ? pyStrip(autoFail)
+          : null,
+      [
+        if (effects is List)
+          for (final effect in effects.take(_maxHouseRules))
+            if (effect is String &&
+                pyStrip(effect).isNotEmpty &&
+                pyStrip(effect).length <= _maxHouseRuleLength)
+              pyStrip(effect),
+      ],
     );
   }
 
@@ -162,10 +179,24 @@ class CheckAdvantage {
   /// armor disadvantage` or `DC +2`. Empty when none did.
   final List<String> houseRules;
 
+  /// Why the check fails without a roll (#877), such as `paralyzed:
+  /// automatically fails Strength and Dexterity saves`; null when it is
+  /// rolled.
+  final String? autoFail;
+
+  /// What the character's conditions do beyond their names (#877), such as
+  /// `incapacitated (from paralyzed)`; shown, never stored as conditions.
+  final List<String> effects;
+
   /// Whether nothing gives the check advantage, disadvantage or a penalty,
-  /// and no engine rule changed it.
+  /// it is not failed automatically, the conditions imply nothing, and no
+  /// engine rule changed it.
   bool get isEmpty =>
-      sources.isEmpty && penalties.isEmpty && houseRules.isEmpty;
+      sources.isEmpty &&
+      penalties.isEmpty &&
+      houseRules.isEmpty &&
+      autoFail == null &&
+      effects.isEmpty;
 
   /// What [penalties] add up to.
   int get penaltyTotal =>
@@ -205,7 +236,14 @@ class CheckAdvantage {
           {'reason': penalty.reason, 'amount': penalty.amount},
       ],
     if (houseRules.isNotEmpty) 'house_rules': houseRules,
+    'auto_fail': ?autoFail,
+    if (effects.isNotEmpty) 'condition_effects': effects,
   };
+
+  /// The conditions' effects for the player and the model, such as
+  /// `Effects: incapacitated (from paralyzed).`; null when there are none.
+  String? get effectsDescription =>
+      effects.isEmpty ? null : 'Effects: ${effects.join(', ')}.';
 
   /// The engine rules that changed the check, for the player, such as
   /// `House rule: no armor disadvantage.`; null when none did.
@@ -242,6 +280,7 @@ class CheckAdvantage {
 /// named. A change to the target number always is.
 CheckAdvantage checkAdvantage({
   required String kind,
+  String? ability,
   String? skill,
   String requested = AdvantageState.normal,
   CheckStats stats = CheckStats.none,
@@ -252,6 +291,8 @@ CheckAdvantage checkAdvantage({
   final changed = <String>[];
   var exhaustion = 0;
   var conditionsIgnored = false;
+  String? autoFail;
+  var autoFailIgnored = false;
   void disadvantage(String reason) {
     if (sources.any((source) => source.reason == reason)) return;
     sources.add(AdvantageSource(AdvantageState.disadvantage, reason));
@@ -260,6 +301,15 @@ CheckAdvantage checkAdvantage({
   for (final condition in stats.conditions) {
     final parsed = parseCondition(condition);
     if (parsed == null) continue;
+    if (save && parsed.rule.autoFailSaves.contains(ability?.toLowerCase())) {
+      if (rules.autoFailSaves) {
+        autoFail ??=
+            '${parsed.key}: automatically fails '
+            '${parsed.rule.autoFailSaves.map(_capital).join(' and ')} saves';
+      } else {
+        autoFailIgnored = true;
+      }
+    }
     if (parsed.rule.disadvantageOnChecks) {
       if (save) continue;
       if (rules.conditionDisadvantage) {
@@ -272,6 +322,7 @@ CheckAdvantage checkAdvantage({
     }
   }
   if (conditionsIgnored) changed.add(noConditionDisadvantageRule);
+  if (autoFailIgnored) changed.add(noAutoFailSavesRule);
   final armor = stats.stealthArmor;
   if (kind == CheckKind.skill &&
       skill != null &&
@@ -299,14 +350,26 @@ CheckAdvantage checkAdvantage({
   if (rules.dcAdjustment != 0) {
     changed.add(dcAdjustmentRule(rules.dcAdjustment));
   }
-  return CheckAdvantage(List.unmodifiable(sources), [
-    if (exhaustion > 0)
-      CheckPenalty(
-        'exhaustion $exhaustion',
-        -exhaustionPenaltyPerLevel * exhaustion,
-      ),
-  ], List.unmodifiable(changed));
+  return CheckAdvantage(
+    List.unmodifiable(sources),
+    [
+      if (exhaustion > 0)
+        CheckPenalty(
+          'exhaustion $exhaustion',
+          -exhaustionPenaltyPerLevel * exhaustion,
+        ),
+    ],
+    List.unmodifiable(changed),
+    autoFail,
+    conditionEffects(stats.conditions).descriptions,
+  );
 }
+
+String _capital(String text) => text[0].toUpperCase() + text.substring(1);
+
+/// How a check names the engine rule that let a save succeed that its
+/// conditions would have failed (#877).
+const noAutoFailSavesRule = 'no automatic save failures';
 
 /// How a check names the engine rule that took away its disadvantage from
 /// conditions (#670).

@@ -699,10 +699,16 @@ class DeviceTurnEngine {
       env: env,
     );
     trace.checkRolled = true;
+    final effects = checkAdvantageOf(decision, stats: stats, rules: rules);
+    final engine = NarrativeCheckEngine(env: env);
     return TurnCheck(
       request,
-      NarrativeCheckEngine(env: env).resolve(request),
-      advantage: checkAdvantageOf(decision, stats: stats, rules: rules),
+      switch (effects.autoFail) {
+        // A condition fails the save: no roll (#877).
+        final reason? => engine.autoFail(request, reason),
+        null => engine.resolve(request),
+      },
+      advantage: effects,
       actor: actor,
     );
   }
@@ -1275,6 +1281,7 @@ class DeviceTurnEngine {
       outcomes: result.outcomes,
       rejected: result.rejected,
       missingConditions: result.missingConditions,
+      unknownConditions: result.unknownConditions,
     );
   }
 
