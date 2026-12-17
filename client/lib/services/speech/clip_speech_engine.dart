@@ -1,0 +1,269 @@
+/// Read-aloud in returned audio clips (#813): a [SpeechEngine] that gets a
+/// clip for each piece from a [ClipSource], keeps it in a [ClipCache] and
+/// plays it with an [AudioClipPlayer].
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'clip_cache.dart';
+import 'clip_player.dart';
+import 'speech_engine.dart';
+import 'wav_clip.dart';
+
+/// What a [ClipSource] speaks with. Its [revision] changes whenever
+/// anything in the profile that changes the sound does, so older clips are
+/// misses. Never holds a secret.
+@immutable
+class ClipProfile {
+  const ClipProfile({
+    required this.id,
+    required this.revision,
+    required this.model,
+    required this.voice,
+    this.settings = const {},
+  });
+
+  final String id;
+  final int revision;
+  final String model;
+
+  /// The voice used when the player has chosen none.
+  final String voice;
+
+  /// Synthesis settings, as JSON values.
+  final Map<String, Object?> settings;
+}
+
+/// One clip to make: the [text], in [voice], at [speed] times normal.
+typedef ClipRequest = ({
+  String text,
+  String voice,
+  double speed,
+  ClipFormat format,
+});
+
+/// Makes clips: a speech provider (#815) or cloud voices (#770). Tests use
+/// fixture WAVs.
+abstract interface class ClipSource {
+  ClipProfile get profile;
+
+  /// The format of the clips [synthesize] returns.
+  ClipFormat get format;
+
+  /// The voices offered. Empty when there are none.
+  Future<List<SpeechVoice>> voices();
+
+  /// The clip's bytes. Throws when there are none.
+  Future<Uint8List> synthesize(ClipRequest request);
+}
+
+/// [PreparingSpeechEngine] on returned clips (#813).
+///
+/// For each piece: the cached clip, or else a new one from [ClipSource],
+/// checked with [validateClip] and cached; then it is decoded and played.
+/// A clip that cannot be kept in the cache is played from its bytes, so a
+/// full or broken cache does not stop speech. A clip that fails to decode
+/// is removed from the cache and the passage fails: nothing is skipped.
+class ClipSpeechEngine implements PreparingSpeechEngine {
+  ClipSpeechEngine({
+    required this._source,
+    required this._cache,
+    required this._player,
+  }) {
+    _player.onCompleted = _clipCompleted;
+    _player.onError = _clipFailed;
+  }
+
+  final ClipSource _source;
+  final ClipCache _cache;
+  final AudioClipPlayer _player;
+
+  VoidCallback? _onDone;
+  void Function(String message)? _onError;
+  void Function(Duration? length)? _onStarted;
+
+  SpeechVoice? _voice;
+  double _speed = 1.0;
+  String? _campaignId;
+  List<String> _pieces = const [];
+  List<String> _passageClips = const [];
+  int _nextPiece = 0;
+
+  /// Raised by every [speak] and [stop]; work for an older value is
+  /// dropped.
+  int _session = 0;
+
+  /// The clip being played for the current session, once it plays.
+  int? _clip;
+  String? _pinned;
+
+  @override
+  set onDone(VoidCallback? callback) => _onDone = callback;
+
+  @override
+  set onError(void Function(String message)? callback) => _onError = callback;
+
+  @override
+  set onStarted(void Function(Duration? length)? callback) =>
+      _onStarted = callback;
+
+  @override
+  Future<bool> init() async => true;
+
+  @override
+  Future<List<SpeechVoice>> voices() => _source.voices();
+
+  @override
+  Future<void> setVoice(SpeechVoice? voice) async => _voice = voice;
+
+  @override
+  Future<void> setSpeed(double multiplier) async => _speed = multiplier;
+
+  ClipKey _keyFor(String text) {
+    final profile = _source.profile;
+    return ClipKey(
+      campaignId: _campaignId,
+      text: text,
+      profileId: profile.id,
+      profileRevision: profile.revision,
+      model: profile.model,
+      voice: _voice?.name ?? profile.voice,
+      settings: {...profile.settings, 'speed': _speed},
+      format: _source.format,
+    );
+  }
+
+  @override
+  Future<void> beginPassage({
+    required String? campaignId,
+    required List<String> pieces,
+  }) async {
+    _campaignId = campaignId;
+    _pieces = [for (final piece in pieces) normalizeSpokenText(piece)];
+    _nextPiece = 0;
+    final keys = [for (final piece in pieces) _keyFor(piece).digest];
+    _passageClips = keys;
+    // The passage as a whole, with the same scope as its clips.
+    final passage = _keyFor(_pieces.join('\n')).digest;
+    final known = await _cache.manifest(passage);
+    if (known != null && known.length == keys.length) {
+      _passageClips = known;
+    } else {
+      await _cache.putManifest(campaignId, passage, keys);
+    }
+  }
+
+  @override
+  Future<void> speak(String text) async {
+    final session = ++_session;
+    _release();
+    final key = _keyFor(text);
+    // The passage's own clip for this piece, from its manifest.
+    var digest = key.digest;
+    final spoken = normalizeSpokenText(text);
+    for (var i = _nextPiece; i < _pieces.length; i++) {
+      if (_pieces[i] == spoken) {
+        digest = _passageClips[i];
+        _nextPiece = i + 1;
+        break;
+      }
+    }
+    unawaited(_prepare(session, key, digest));
+  }
+
+  bool _current(int session) => session == _session;
+
+  Future<void> _prepare(int session, ClipKey key, String digest) async {
+    String? cachedAs;
+    try {
+      final cached = await _cache.lookupDigest(digest);
+      if (!_current(session)) return;
+      PreparedClip prepared;
+      Duration length;
+      if (cached != null) {
+        cachedAs = digest;
+        _pin(digest);
+        prepared = await _player.prepareFile(cached.path);
+        length = cached.duration;
+      } else {
+        final bytes = await _source.synthesize((
+          text: key.text,
+          voice: key.voice,
+          speed: _speed,
+          format: _source.format,
+        ));
+        final clip = validateClip(bytes, _source.format);
+        final kept = await _cache.put(key, clip);
+        if (!_current(session)) return;
+        if (kept != null) {
+          cachedAs = key.digest;
+          _pin(key.digest);
+          prepared = await _player.prepareFile(kept.path);
+        } else {
+          prepared = await _player.prepareBytes(clip.bytes, clip.format);
+        }
+        length = clip.duration;
+      }
+      if (!_current(session)) return;
+      _clip = prepared.clip;
+      await _player.play();
+      if (!_current(session)) return;
+      _onStarted?.call(length);
+    } catch (error) {
+      if (error is ClipPlaybackException && cachedAs != null) {
+        // A clip that does not decode is not played again from the cache.
+        unawaited(_cache.removeDigest(cachedAs));
+      }
+      if (!_current(session)) return;
+      _end();
+      _onError?.call('$error');
+    }
+  }
+
+  void _pin(String digest) {
+    _release();
+    _cache.pin(digest);
+    _pinned = digest;
+  }
+
+  void _release() {
+    final pinned = _pinned;
+    _pinned = null;
+    if (pinned != null) _cache.unpin(pinned);
+  }
+
+  void _end() {
+    _session++;
+    _clip = null;
+    _release();
+  }
+
+  void _clipCompleted(int clip) {
+    if (clip != _clip) return;
+    _end();
+    _onDone?.call();
+  }
+
+  void _clipFailed(int clip, String message) {
+    if (clip != _clip) return;
+    _end();
+    _onError?.call(message);
+  }
+
+  @override
+  Future<void> stop() async {
+    _end();
+    await _player.stop();
+  }
+
+  /// Releases the player.
+  Future<void> dispose() async {
+    _end();
+    _onDone = null;
+    _onError = null;
+    _onStarted = null;
+    await _player.dispose();
+  }
+}

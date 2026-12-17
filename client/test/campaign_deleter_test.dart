@@ -4,11 +4,15 @@
 import 'package:azerpg_client/services/campaign_setting_keys.dart';
 import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
 import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/speech/clip_cache.dart';
+import 'package:azerpg_client/services/speech/wav_clip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign, seedEngineState;
 import 'support/app_storage.dart';
+import 'support/fake_clips.dart';
 import 'support/memory_database.dart';
+import 'support/wav_fixtures.dart';
 
 const _campaignTables = ['turns', 'snapshots', 'recaps', ...EngineTables.all];
 
@@ -117,6 +121,51 @@ void main() {
           await expectIntact('c1');
         });
       }
+
+      group('spoken clips (#813)', () {
+        late ClipCache cache;
+        ClipKey key(String campaign) => ClipKey(
+          campaignId: campaign,
+          text: 'Hello.',
+          profileId: 'kokoro',
+          profileRevision: 1,
+          model: 'm',
+          voice: 'v',
+          settings: const {},
+          format: ClipFormat.wav,
+        );
+        final clip = validateClip(kokoroWav(), ClipFormat.wav);
+
+        setUp(() async {
+          cache = ClipCache(root: () async => 'root', files: MemoryClipFiles());
+          deleter = CampaignDeleter(database, clipCache: cache);
+          await cache.put(key('c1'), clip);
+          await cache.put(key('c2'), clip);
+          await seed('c3');
+          await cache.put(key('c3'), clip);
+        });
+
+        test('deleting a campaign purges its clips only', () async {
+          await deleter.delete('c1');
+          expect(await cache.lookup(key('c1')), isNull);
+          expect(await cache.lookup(key('c2')), isNotNull);
+        });
+
+        test('deleting several purges each one\'s clips', () async {
+          await deleter.deleteAll(['c1', 'c3']);
+          expect(await cache.lookup(key('c1')), isNull);
+          expect(await cache.lookup(key('c3')), isNull);
+          expect(await cache.lookup(key('c2')), isNotNull);
+        });
+
+        if (name == 'test double') {
+          test('a failed delete keeps the clips', () async {
+            (database as MemoryDatabase).failNextChanges = true;
+            await expectLater(deleter.delete('c1'), throwsA(anything));
+            expect(await cache.lookup(key('c1')), isNotNull);
+          });
+        }
+      });
 
       test('deleted settings are removed before settings are saved', () async {
         await database.applyChanges(

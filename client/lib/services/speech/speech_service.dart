@@ -15,6 +15,12 @@ import 'speech_text.dart';
 /// the passage), or a safety timeout well past how long the piece should
 /// take. [stop] resets the state at once, and anything the engine reports
 /// for a stopped passage is ignored.
+///
+/// A [PreparingSpeechEngine] (returned clips, #813) prepares each piece
+/// before its audio begins, so its timing differs: preparation has its own
+/// limit, [prepareTimeout], whose end fails the passage instead of moving
+/// on, and the safety timeout starts only once the engine reports that the
+/// audio began, from the clip's length when it is known ([clipTimeout]).
 class SpeechService extends ChangeNotifier {
   SpeechService({
     required this._engine,
@@ -22,9 +28,13 @@ class SpeechService extends ChangeNotifier {
     this._supported = true,
     Duration Function(String text, double speed)? timeoutFor,
     this.staleDone = const Duration(milliseconds: 250),
+    this.prepareTimeout = const Duration(minutes: 2),
   }) : _timeoutFor = timeoutFor ?? safetyTimeout {
     _engine.onDone = _pieceDone;
     _engine.onError = _pieceFailed;
+    if (_engine case final PreparingSpeechEngine preparing) {
+      preparing.onStarted = _pieceStarted;
+    }
     _autoRead = _settings.autoRead;
     _settings.addListener(_settingsChanged);
   }
@@ -32,6 +42,10 @@ class SpeechService extends ChangeNotifier {
   /// A reported end this soon after a piece started belongs to a piece
   /// stopped before it: Windows can report an end late (#769).
   final Duration staleDone;
+
+  /// How long a [PreparingSpeechEngine] may take to begin a piece's audio
+  /// before the passage fails (#813).
+  final Duration prepareTimeout;
 
   final SpeechEngine _engine;
   final ReadAloudSettingsStore _settings;
@@ -46,6 +60,11 @@ class SpeechService extends ChangeNotifier {
     return Duration(milliseconds: (seconds * 2000).round() + 5000);
   }
 
+  /// How long a clip of [length] may play before it is treated as finished
+  /// (#813): one and a half times its length, plus five seconds.
+  static Duration clipTimeout(Duration length) =>
+      length * 1.5 + const Duration(seconds: 5);
+
   Future<bool>? _ready;
   bool _available = false;
   List<SpeechVoice> _voices = const [];
@@ -58,6 +77,12 @@ class SpeechService extends ChangeNotifier {
   bool _wasAuto = false;
   bool _autoRead = false;
   final Stopwatch _sinceSpeak = Stopwatch();
+
+  /// With a [PreparingSpeechEngine]: whether the current piece's audio has
+  /// begun.
+  bool _started = false;
+
+  bool get _preparing => _engine is PreparingSpeechEngine;
 
   /// Whether the device can read aloud. False until [ensureReady] finds an
   /// engine with at least one voice.
@@ -89,14 +114,20 @@ class SpeechService extends ChangeNotifier {
 
   /// Reads [narration] aloud as the passage [key], stopping any other. Does
   /// nothing when read-aloud is unavailable or the text has no words.
-  Future<void> play(String key, String narration) =>
-      _play(key, narration, auto: false);
+  /// [campaignId] scopes the clips of a [PreparingSpeechEngine] (#813).
+  Future<void> play(String key, String narration, {String? campaignId}) =>
+      _play(key, narration, auto: false, campaignId: campaignId);
 
   /// Reads a new reply because **Read new replies aloud** is on.
-  Future<void> playAuto(String key, String narration) =>
-      _play(key, narration, auto: true);
+  Future<void> playAuto(String key, String narration, {String? campaignId}) =>
+      _play(key, narration, auto: true, campaignId: campaignId);
 
-  Future<void> _play(String key, String narration, {required bool auto}) async {
+  Future<void> _play(
+    String key,
+    String narration, {
+    required bool auto,
+    String? campaignId,
+  }) async {
     if (!await ensureReady() || _disposed) return;
     final pieces = speechChunks(speechText(narration));
     if (pieces.isEmpty) return;
@@ -114,6 +145,14 @@ class SpeechService extends ChangeNotifier {
       debugPrint('read aloud settings not applied: $error');
     }
     if (generation != _generation) return;
+    if (_engine case final PreparingSpeechEngine preparing) {
+      try {
+        await preparing.beginPassage(campaignId: campaignId, pieces: pieces);
+      } catch (error) {
+        debugPrint('read aloud passage not prepared: $error');
+      }
+      if (generation != _generation) return;
+    }
     await _speakNext(generation);
   }
 
@@ -132,12 +171,18 @@ class SpeechService extends ChangeNotifier {
     }
     final piece = _pieces[_next++];
     _timer?.cancel();
-    _timer = Timer(_timeoutFor(piece, _settings.speed), () {
-      if (generation != _generation) return;
-      debugPrint('read aloud: no end reported, moving on');
-      unawaited(_engine.stop().catchError((Object _) {}));
-      unawaited(_speakNext(generation));
-    });
+    if (_preparing) {
+      // The safety timeout starts when the audio does (_pieceStarted); a
+      // piece that never starts fails the passage rather than being skipped.
+      _started = false;
+      _timer = Timer(prepareTimeout, () {
+        if (generation != _generation) return;
+        unawaited(_engine.stop().catchError((Object _) {}));
+        _pieceFailed('the clip was not ready in time');
+      });
+    } else {
+      _startSafetyTimer(generation, _timeoutFor(piece, _settings.speed));
+    }
     _sinceSpeak
       ..reset()
       ..start();
@@ -148,8 +193,38 @@ class SpeechService extends ChangeNotifier {
     }
   }
 
+  void _startSafetyTimer(int generation, Duration timeout) {
+    _timer?.cancel();
+    _timer = Timer(timeout, () {
+      if (generation != _generation) return;
+      debugPrint('read aloud: no end reported, moving on');
+      unawaited(_engine.stop().catchError((Object _) {}));
+      unawaited(_speakNext(generation));
+    });
+  }
+
+  void _pieceStarted(Duration? length) {
+    if (_playingKey == null || _started) return;
+    _started = true;
+    final piece = _pieces.isEmpty ? '' : _pieces[_next - 1];
+    _startSafetyTimer(
+      _generation,
+      length == null
+          ? _timeoutFor(piece, _settings.speed)
+          : clipTimeout(length),
+    );
+  }
+
   void _pieceDone() {
-    if (_playingKey == null || _sinceSpeak.elapsed < staleDone) return;
+    if (_playingKey == null) return;
+    if (_preparing) {
+      // The engine drops ends of stopped clips; an end before the audio
+      // began is not this piece's.
+      if (!_started) return;
+      _started = false;
+    } else if (_sinceSpeak.elapsed < staleDone) {
+      return;
+    }
     unawaited(_speakNext(_generation));
   }
 
@@ -164,6 +239,7 @@ class SpeechService extends ChangeNotifier {
     _timer?.cancel();
     _timer = null;
     _pieces = const [];
+    _started = false;
     if (_playingKey == null) return;
     _playingKey = null;
     if (!_disposed) notifyListeners();
@@ -212,6 +288,9 @@ class SpeechService extends ChangeNotifier {
     }
     _engine.onDone = null;
     _engine.onError = null;
+    if (_engine case final PreparingSpeechEngine preparing) {
+      preparing.onStarted = null;
+    }
     super.dispose();
   }
 }

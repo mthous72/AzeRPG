@@ -56,6 +56,7 @@ import 'settings/director_mode_store.dart';
 import 'settings/explicit_mode_store.dart';
 import 'settings/favorite_characters_store.dart';
 import 'settings/read_aloud_settings_store.dart';
+import 'speech/clip_cache.dart';
 import 'speech/speech_engine.dart';
 import 'speech/speech_service.dart';
 import 'settings/story_text_size_store.dart';
@@ -496,7 +497,12 @@ class AppServices {
   late final CampaignDeleter campaignDeleter = CampaignDeleter(
     database,
     safetyCopies: safetyCopies,
+    clipCache: clipCache,
   );
+
+  /// Spoken clips kept on this device (#813), outside the database, so no
+  /// export or backup carries them. Opened on first use.
+  late final ClipCache clipCache = ClipCache.forDevice();
 
   /// Duplicates campaigns and branches them from a snapshot (#563).
   late final CampaignDuplicator campaignDuplicator = CampaignDuplicator(
