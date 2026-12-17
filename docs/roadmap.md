@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-17 (main 0e374cd). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-17 (main 531a630). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
 
@@ -29,8 +29,8 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 
 - **Play without game rules, and relationship roleplay:** a narrative play style with no dice or rules text (#286), characters without statistics (#287), a relationship campaign type (#288), relationship status in play and the journal (#289), and structured content limits, with romance only between adult characters (#290).
 - **Long-campaign memory (epic #476, merged 2026-12-12):** facts named in play go into the prompt first and stay a few turns, pinned facts, a model-written story summary of older turns, lorebook entries as lore facts, and recall tests that check planted details 30+ turns later.
-- **D&D 5e for stories you direct (#784):** a game master story can play the rules style; its NPCs roll checks and have hit points, conditions and death saves ([ADR-018](decisions/ADR-018-game-master-stories.md)).
-- **Read aloud with the device's voices (#769),** and a daily check for newer releases with a link to the download (#773).
+- **D&D 5e for stories you direct (#784):** a game master story can play the rules style; its NPCs roll checks and have hit points, conditions and death saves ([ADR-018](decisions/ADR-018-game-master-stories.md)). Two fixes from its playtest: no condition is removed from a dead character (#857), and an NPC who is down cannot make a check (#858).
+- **Read aloud with the device's voices (#769), and a player for returned audio clips with a cache (#813),** and a daily check for newer releases with a link to the download (#773).
 - **Places, selection and cards:** ask before a turn adds a place to the map (#788), select and delete several characters, campaigns or places at once (#786), favorite characters (#787), choose Simple or Advanced at start-up (#789), XP or milestone levelling (#801), and several characters pulled from one card (#785).
 - **NPC memories are campaign facts (#600, #839):** one memory system instead of two. The code-health refactors that went with it: one loader for load, error and retry (#833), and split large files (#837, #838).
 - **Refusing models:** a refused turn can replay on an NSFW fallback provider (#699), and models that refuse Explicit mode turns are flagged (#700).
@@ -40,15 +40,17 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 
 Work in this order. Each item names what it waits for.
 
-1. **Audio clip player and cache (#813),** in progress in PR #860. Read-aloud through a speech server builds on it.
-2. **Two research issues, which can run now and in parallel:** compare self-hosted speech endpoints (#812) and decide how to attribute dialogue to speakers (#814).
-3. **Read aloud through your own speech server (#815),** after #813 and #812. Then **long replies without skipped text (#816),** after #813 and #815.
-4. **Separate narrator and NPC voices (#772),** after the #814 decision. Local audio also needs #813 and #815.
-5. **Cloud voices (#770).** Its `on hold` label was removed on 2026-12-17, but its hold comment still stands: there is no Gemini or ElevenLabs key to test with, and OpenAI's text-to-speech models shut down 2027-01-06. It sits on #813.
-6. **Game master NPC fixes from the 5e playtest:** refuse removing `unconscious` from a dead NPC (#857), then decide what a check does for an NPC at 0 hit points (#858, ADR-018).
-7. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), only if the cheaper steps don't fix predictable NPCs.
-8. **More rule systems (#669),** an epic to split into child issues first.
-9. **The `flutter_secure_storage` manual upgrade checks** on Windows and Android (plan above). No open issue tracks them.
+1. **Two research issues, which can run now and in parallel:** compare self-hosted speech endpoints (#812) and decide how to attribute dialogue to speakers (#814).
+2. **Read aloud through your own speech server (#815),** after #812 (the clip player, #813, is done). Then **long replies without skipped text (#816),** after #815.
+3. **Separate narrator and NPC voices (#772),** after the #814 decision and #815.
+4. **Cloud voices (#770).** Its `on hold` label was removed on 2026-12-17, but its hold comment still stands: there is no Gemini or ElevenLabs key to test with, and OpenAI's text-to-speech models shut down 2027-01-06. It sits on #813, which is done.
+5. **Three rules-engine epics,** filed 2026-12-17. They do not depend on each other, so take them in any order; inside each, in this order:
+   - **Conditions as rules data (#867):** a conditions table and one condition parser that changes no behaviour (#876); then auto-failed saves, implied conditions and a warning for unknown names (#877), a long rest that lowers exhaustion by one level (#878), and every modifier of a check listed with its source (#879).
+   - **Multiclass characters on the 5e sheet (#866):** the decision, ADR-021 (#869); then the rules data (#870) and the sheet model with derived statistics (#871); then rests with mixed hit dice and Pact Magic (#872), adding a class and choosing the class at level-up (#873) and the prompt naming every class (#874), in parallel; then compatibility, golden cases and docs (#875).
+   - **The engine offers the legal options and the model picks (#868):** the audit of what the model may propose and what the engine rejects (#880) comes first. Its follow-ups are filed after it, and a closed list of condition names waits for the conditions table (#876).
+6. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), only if the cheaper steps don't fix predictable NPCs.
+7. **More rule systems (#669),** an epic to split into child issues first.
+8. **The `flutter_secure_storage` manual upgrade checks** on Windows and Android (plan above). No open issue tracks them.
 
 ### On hold
 
