@@ -102,6 +102,38 @@ What this shows:
 
 The limits above still apply: this is an emulator on a busy host.
 
+## Real-phone results (Pixel 7 Pro)
+
+Run on 2026-12-17 for the speed check listed on #898. Same scratch app and the same `kokoro-int8-multi-lang-v1_1` model as the emulator run, same four English sentences, voice 0, in a Dart isolate. Debug build for arm64 (inference is native, so this matters little). The app was uninstalled afterward.
+
+| | |
+|---|---|
+| Phone | Google Pixel 7 Pro, 12 GB RAM (11.7 GB reported), Android 17, arm64, 8 cores. A fast flagship: a best case for phones |
+| Load time | 2.4 to 2.7 s |
+| Memory | About 230 MB before load, 580 to 600 MB after load, peak 745 to 751 MB |
+| Speed by thread count (real-time factor, four sentences) | 1 thread 1.34, **2 threads 1.09**, 4 threads 1.11, 8 threads 1.54 |
+| Speed over 10 minutes at 2 threads | 122 sentences made. In the last 34 the factor averaged 1.47 (range 1.36 to 1.73), against 1.04 to 1.15 in the first few runs |
+| Battery temperature | 27.3 °C at the start, 32.1 °C after 10 minutes (the battery sensor, not the chip) |
+| Battery level | Rose from 85 to 87 percent, because the USB cable was charging it. Drain was not measured |
+
+What this shows:
+
+- **Even a flagship phone is slower than real time.** Making a second of audio takes about 1.1 s when the phone is cool, and about 1.4 to 1.5 s after a few minutes of continuous work. The slowdown came with rising temperature, so it is probably the phone slowing itself down to stay cool. That cause was not confirmed.
+- **Reading a reply aloud would pause.** A 60 s passage would take about 65 s to make at best and 85 to 90 s after sustained use. Making sentences ahead of playback does not fix this, because the voice cannot keep up with itself over a long passage. A phone slower than a Pixel 7 Pro will be slower still.
+- **More threads do not help.** Two threads is best. Eight threads is slower, probably because work lands on the phone's small cores.
+- **Memory is fine on a big phone.** The peak is about 750 MB, which fits the 4 GB floor.
+- **Not measured:** a 4 GB or mid-range phone (the case that matters), battery drain, backgrounding, cancel, and the sound of the audio (nobody has listened).
+
+## Updated go or no-go
+
+**The real-phone result argues against on-device Kokoro as a default.** It can only work as "make the whole reply, then play it", with a wait up front, or for short replies. Before any build work (#898), choose one:
+
+1. Accept the wait: show "preparing voice" while the reply is made, then play. Use only on phones with 4 GB or more.
+2. Try a smaller, faster on-device voice and repeat this test.
+3. Drop on-device voices and rely on device voices, cloud voices (#770) and the speech-server profile (#815).
+
+The espeak-ng blocker is cleared (see [issue-897-espeak-license.md](issue-897-espeak-license.md)).
+
 ## What a device run must measure (still to do)
 
 On the lowest-end phone the project targets, and one mid-range phone:
