@@ -1,0 +1,81 @@
+# Kokoro on the device for read-aloud (#886)
+
+Spike for issue #886. It changes no AzeRPG code. Date: 2026-12-17.
+
+**Status: desk research only. No measurement on a phone has been made, so there is no go or no-go yet.** No Android device or emulator was available in this session (`adb` is not installed). Everything below comes from web pages read on 2026-12-17 and from this repo. Items marked UNVERIFIED were not confirmed.
+
+## Short answer
+
+- Kokoro on the device looks feasible on paper. The `sherpa_onnx` Flutter package is Apache-2.0, supports Android (arm64, arm32, x64, x86) and Windows, and documents Kokoro.
+- The size is the open risk. The published Kokoro `model.onnx` files are 310 MB (v1_0) and 330 MB (v0_19). Loading a model that size on a low-RAM phone is a real risk. An int8 build is listed but its size was not found.
+- The licensing is the bigger risk. espeak-ng is GPL-3 or later, and the Kokoro model archives ship an `espeak-ng-data/` directory. This must be settled before any code is written.
+- The only speed figure found is slower than real time on a Raspberry Pi 4. There is no Android figure. Speed and RAM need a device.
+
+## What was found
+
+| Question | Finding | Source |
+|---|---|---|
+| Package and license | `sherpa_onnx` 2.0.4 on pub.dev, Apache-2.0 | https://pub.dev/packages/sherpa_onnx |
+| Platforms | Android (x64, x86, arm64, arm32), Windows, iOS (arm64), macOS, Linux, Web | same |
+| Kokoro support | Documented for sherpa-onnx | https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html |
+| `kokoro-multi-lang-v1_0` files | `model.onnx` 310 MB, `voices.bin` 26 MB, three lexicons (5.6, 6.0 and 2.3 MB), three small `.fst` files, `dict/` and `espeak-ng-data/` (sizes not given) | same |
+| `kokoro-en-v0_19` files | `model.onnx` 330 MB, `voices.bin` 5.5 MB, `espeak-ng-data/` | same |
+| v1_1 and int8 | `kokoro-multi-lang-v1_1` and `kokoro-int8-multi-lang-v1_1` are listed. No sizes given. UNVERIFIED | same |
+| Speed | Raspberry Pi 4, v1_0: real-time factor 7.6 on one thread, 3.19 on four. v0_19: 6.6 and 2.77. Slower than real time. No Android figure | same |
+| Kokoro license | Weights are Apache-2.0. v1.0 training data includes two CC BY datasets (Koniwa tnc, SIWIS), so attribution may be needed. Per-voice terms not read (UNVERIFIED) | https://huggingface.co/hexgrad/Kokoro-82M |
+| espeak-ng license | GPL-3 or later. The repo also has Apache, BSD-2 and UCD license files. Which one covers `espeak-ng-data` was not stated | https://github.com/espeak-ng/espeak-ng |
+| Android crashes | None found for Kokoro in sherpa-onnx. A third-party wrapper's page lists out-of-memory with large models | https://www.mintlify.com/xdcobra/react-native-sherpa-onnx/advanced/troubleshooting (not official) |
+
+## Not confirmed
+
+- The API class names for Kokoro in the Dart package, and whether synthesis can run in a Dart isolate. The package uses FFI, so an isolate is plausible, but it was not read in the source.
+- Whether the sherpa-onnx native libraries compile espeak-ng in, and under what terms they distribute it.
+- Whether the lexicon-based path in the multi-lang models avoids espeak-ng entirely.
+- File sizes of the v1_1 and int8 models (check the GitHub release assets).
+- Per-voice licenses (`VOICES.md` on the Hugging Face card).
+
+## The GPL question
+
+The app is not open source today, and the espeak-ng license is GPL-3 or later. Shipping that code or its data in the app could bring copyleft obligations. This is a reading of the license, not legal advice. Options to check, in order of preference:
+
+1. Use a Kokoro front end that does not need espeak-ng (the lexicon path), and confirm no GPL code or data ships.
+2. Run the phonemizer as a separate program, if the platform allows it. Android does not make that easy.
+3. Get the license reviewed before shipping.
+
+If none of these is acceptable, on-device Kokoro is a no-go regardless of speed.
+
+## Fit with the app
+
+Verified in the repo:
+
+- `ClipSource` in `client/lib/services/speech/clip_speech_engine.dart` is the seam: `profile`, `format`, `voices()` and `synthesize(ClipRequest)` returning bytes.
+- `ClipFormat` only knows WAV (`client/lib/services/speech/wav_clip.dart`), and `validateClip` checks it. A local source would wrap the float samples in a WAV header.
+- `flutter_tts` is the existing device-voice engine and the natural fallback below a RAM floor.
+- `pubspec.yaml` already has `just_audio` for playback.
+- Cloud voices (`cloud_voice_provider.dart`) and #815 are the other `ClipSource`s.
+
+## What a device run must measure (still to do)
+
+On the lowest-end phone the project targets, and one mid-range phone:
+
+- [ ] Time to the first sentence, cold and warm
+- [ ] Generation time per second of audio
+- [ ] Peak RAM, with the int8 model if it exists, and with the 310 MB model
+- [ ] Battery and heat over about 10 minutes of reading
+- [ ] Behavior when the app is backgrounded or the system trims memory
+- [ ] Whether cancel frees the work at once
+- [ ] The APK and download size
+
+A Windows run on this machine would be only a CPU proxy and does not answer the Android questions.
+
+## Go or no-go
+
+Not decided. It needs the device numbers and a settled espeak-ng answer. A go also needs:
+
+- a RAM floor, below which the app uses device voices
+- a download-on-demand design (the model must not go in the base APK)
+- additions to `CREDITS.md` for Kokoro, the voices and any phonemizer data
+
+## Related
+
+#769 (read aloud), #770 (cloud voices), #812 (self-hosted speech research), #815 (player-configured speech server).
