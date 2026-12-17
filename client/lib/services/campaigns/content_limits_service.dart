@@ -1,4 +1,5 @@
 import '../../engine/engine.dart' show ContentLimits;
+import 'campaign_row_repository.dart';
 import '../engine_campaign.dart';
 import '../local_database.dart';
 import '../settings/explicit_mode_store.dart';
@@ -20,10 +21,13 @@ class ContentLimitsException implements Exception {
 /// this device (see [ContentLimits]). A change applies from the next turn
 /// and the next outline.
 class ContentLimitsService {
-  ContentLimitsService(this._database,
-      {this.explicitModeAllowed = explicitModeBuild});
+  ContentLimitsService(
+    this._database, {
+    this.explicitModeAllowed = explicitModeBuild,
+  });
 
   final LocalDatabaseApi _database;
+  late final _rows = CampaignRowRepository(_database);
 
   /// Whether this build offers Explicit mode (#676). Without it, limits
   /// with Explicit mode on load as the defaults the campaign plays with.
@@ -36,21 +40,21 @@ class ContentLimitsService {
 
   /// [campaignId]'s content limits, or null when it has none stored: then
   /// only the always-on adults-only rule applies.
-  Future<ContentLimits?> load(String campaignId) async =>
-      campaignContentLimits(await _database.get('campaigns', campaignId),
-          explicitModeAllowed: explicitModeAllowed);
+  Future<ContentLimits?> load(String campaignId) async => campaignContentLimits(
+        await _rows.get(campaignId),
+        explicitModeAllowed: explicitModeAllowed,
+      );
 
   /// Stores [limits] as [campaignId]'s content limits.
   Future<void> set(String campaignId, ContentLimits limits) async {
-    final campaign = await _database.get('campaigns', campaignId);
-    if (campaign == null) {
-      throw const ContentLimitsException(
-        'This campaign is not on this device.',
-      );
-    }
-    await _database.put('campaigns', campaignId, {
-      ...campaign,
-      contentLimitsKey: ContentLimits.fromJson(limits.toJson()).toJson(),
-    });
+    await _rows.update(
+      campaignId,
+      (campaign) => {
+        ...campaign,
+        contentLimitsKey: ContentLimits.fromJson(limits.toJson()).toJson(),
+      },
+      notFound: () =>
+          const ContentLimitsException('This campaign is not on this device.'),
+    );
   }
 }

@@ -1,4 +1,5 @@
 import '../../engine/engine.dart' show EngineRules, PlayStyle;
+import 'campaign_row_repository.dart';
 import '../engine_campaign.dart';
 import '../local_database.dart';
 
@@ -36,47 +37,48 @@ class HouseRulesService {
   HouseRulesService(this._database);
 
   final LocalDatabaseApi _database;
+  late final _rows = CampaignRowRepository(_database);
 
   /// [campaignId]'s house rules; empty when it has none.
   Future<String> load(String campaignId) async =>
-      campaignHouseRules(await _database.get('campaigns', campaignId));
+      campaignHouseRules(await _rows.get(campaignId));
 
   /// [campaignId]'s house rules, and its engine rules when it is played
   /// with D&D 5e rules.
   Future<CampaignHouseRules> loadAll(String campaignId) async {
-    final campaign = await _database.get('campaigns', campaignId);
+    final campaign = await _rows.get(campaignId);
     return CampaignHouseRules(
-        campaignHouseRules(campaign),
-        campaignPlayStyle(campaign) == PlayStyle.rules
-            ? campaignEngineRules(campaign)
-            : null);
+      campaignHouseRules(campaign),
+      campaignPlayStyle(campaign) == PlayStyle.rules
+          ? campaignEngineRules(campaign)
+          : null,
+    );
   }
 
   /// [campaignId]'s engine rules; the standard ones when it has none.
   Future<EngineRules> loadEngineRules(String campaignId) async =>
-      campaignEngineRules(await _database.get('campaigns', campaignId));
+      campaignEngineRules(await _rows.get(campaignId));
 
   /// Stores [rules], cleaned, as [campaignId]'s house rules; empty removes
   /// them.
   Future<void> set(String campaignId, String rules) async {
-    final campaign = await _campaign(campaignId);
-    await _database.put(
-        'campaigns', campaignId, campaignWithHouseRules(campaign, rules));
+    await _rows.update(
+      campaignId,
+      (campaign) => campaignWithHouseRules(campaign, rules),
+      notFound: _notFound,
+    );
   }
 
   /// Stores [rules] as [campaignId]'s engine rules; the standard ones
   /// remove them.
   Future<void> setEngineRules(String campaignId, EngineRules rules) async {
-    final campaign = await _campaign(campaignId);
-    await _database.put(
-        'campaigns', campaignId, campaignWithEngineRules(campaign, rules));
+    await _rows.update(
+      campaignId,
+      (campaign) => campaignWithEngineRules(campaign, rules),
+      notFound: _notFound,
+    );
   }
 
-  Future<Map<String, dynamic>> _campaign(String campaignId) async {
-    final campaign = await _database.get('campaigns', campaignId);
-    if (campaign == null) {
-      throw const HouseRulesException('This campaign is not on this device.');
-    }
-    return campaign;
-  }
+  static Object _notFound() =>
+      const HouseRulesException('This campaign is not on this device.');
 }
