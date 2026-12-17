@@ -97,6 +97,22 @@ class AppServices {
   /// Where each provider's key is kept (#444).
   final SecureKeyStore keyStore;
 
+  bool _keyLossNoticeDue = false;
+
+  /// Asks the key store, once at startup and before any key is read, whether
+  /// saved keys were lost in a plugin upgrade (#842). A loss is announced by
+  /// the home page through [takeKeyLossNotice].
+  Future<void> checkKeyStore() async {
+    _keyLossNoticeDue = await keyStore.checkLostData();
+  }
+
+  /// Whether the key-loss notice is still to be shown; true once only.
+  bool takeKeyLossNotice() {
+    final due = _keyLossNoticeDue;
+    _keyLossNoticeDue = false;
+    return due;
+  }
+
   /// How long every service waits for the network.
   final NetworkTimeouts timeouts;
 

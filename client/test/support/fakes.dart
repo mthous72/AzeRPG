@@ -88,6 +88,27 @@ class MemoryCampaignRepository implements CampaignRepository {
 /// Secure storage kept in memory, for pages that cache data in it.
 class MemoryStorage extends FlutterSecureStorage {
   final Map<String, String> values = {};
+
+  /// What [checkUpgradeStatus] reports; the real plugin is never asked.
+  SecureStorageUpgradeStatus upgradeStatus =
+      SecureStorageUpgradeStatus.unsupported;
+
+  /// Set to make [checkUpgradeStatus] fail.
+  Object? upgradeError;
+
+  @override
+  Future<SecureStorageUpgradeStatus> checkUpgradeStatus({
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (upgradeError != null) throw upgradeError!;
+    return upgradeStatus;
+  }
+
   @override
   Future<String?> read({
     required String key,
