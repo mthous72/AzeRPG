@@ -4,6 +4,7 @@ library;
 import 'dart:math';
 
 import 'errors.dart';
+import 'history_cap.dart';
 import 'models.dart';
 import 'py_text.dart';
 import 'schema.dart';
@@ -215,7 +216,10 @@ class MechanicalStateEngine {
     }, env);
     return state.copyWith({
       ...updates,
-      'audit_history': [...state.json['audit_history'] as List, entry.json],
+      'audit_history': capRecent([
+        ...state.json['audit_history'] as List,
+        entry.json,
+      ], maxAuditHistory),
     });
   }
 }

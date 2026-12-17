@@ -1,4 +1,5 @@
 import '../../engine/engine.dart' show PlayStyle;
+import 'campaign_row_repository.dart';
 import '../engine_campaign.dart';
 import '../local_database.dart';
 
@@ -24,28 +25,27 @@ class PlayStyleService {
   PlayStyleService(this._database);
 
   final LocalDatabaseApi _database;
+  late final _rows = CampaignRowRepository(_database);
 
   /// [campaignId]'s play style; D&D 5e (`rules`) for a campaign that has none stored.
   Future<String> load(String campaignId) async =>
-      campaignPlayStyle(await _database.get('campaigns', campaignId));
+      campaignPlayStyle(await _rows.get(campaignId));
 
   /// Whether [campaignId] is a game master story (#782): the player directs
   /// it and has no character.
   Future<bool> isGameMaster(String campaignId) async =>
-      isGameMasterStory(await _database.get('campaigns', campaignId) ?? {});
+      isGameMasterStory(await _rows.get(campaignId) ?? {});
 
   /// Plays [campaignId] in [style] from its next turn on.
   Future<void> set(String campaignId, String style) async {
     if (!PlayStyle.values.contains(style)) {
       throw const PlayStyleException('That is not a play style.');
     }
-    final campaign = await _database.get('campaigns', campaignId);
-    if (campaign == null) {
-      throw const PlayStyleException('This campaign is not on this device.');
-    }
-    await _database.put('campaigns', campaignId, {
-      ...campaign,
-      playStyleKey: style,
-    });
+    await _rows.update(
+      campaignId,
+      (campaign) => {...campaign, playStyleKey: style},
+      notFound: () =>
+          const PlayStyleException('This campaign is not on this device.'),
+    );
   }
 }

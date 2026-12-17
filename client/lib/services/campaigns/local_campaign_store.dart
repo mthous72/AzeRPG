@@ -24,6 +24,7 @@ import '../settings/director_mode_store.dart';
 import '../places/card_places_copier.dart';
 import '../settings/default_prompt_settings_store.dart';
 import 'campaign_cards.dart' show campaignCardCopy, characterCopiesKey;
+import 'campaign_row_repository.dart';
 import 'campaign_store.dart';
 
 /// Campaigns, characters and snapshots kept in the local database, for the
@@ -140,16 +141,21 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     if (trimmed.isEmpty) {
       throw const CampaignApiException('A campaign needs a title.');
     }
-    final row = switch (_database) {
-      final database? => await database.get('campaigns', campaignId),
-      null =>
-        (await _campaigns.list())
-            .where((row) => row['id'] == campaignId)
-            .lastOrNull,
-    };
-    if (row == null) {
-      throw const CampaignApiException('This campaign is not on this device.');
+    const notOnDevice = CampaignApiException(
+      'This campaign is not on this device.',
+    );
+    if (_database case final database?) {
+      await CampaignRowRepository(database).update(
+        campaignId,
+        (row) => {...row, 'title': trimmed},
+        notFound: () => notOnDevice,
+      );
+      return;
     }
+    final row = (await _campaigns.list())
+        .where((row) => row['id'] == campaignId)
+        .lastOrNull;
+    if (row == null) throw notOnDevice;
     await _campaigns.save({...row, 'title': trimmed});
   }
 

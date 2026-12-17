@@ -1,4 +1,5 @@
 import '../campaign_prompt_settings.dart';
+import 'campaign_row_repository.dart';
 import '../context_fit.dart';
 import '../crash/turn_events.dart';
 import '../diagnostic_logger.dart';
@@ -30,13 +31,14 @@ class CampaignModelSettingsService {
   });
 
   final LocalDatabaseApi _database;
+  late final _rows = CampaignRowRepository(_database);
   final DiagnosticLogger _logger;
 
   /// [campaignId]'s stored model settings; null fields use the default.
   /// Values the engine would ignore (see [enginePromptSettings]) read as
   /// null, so this is what the campaign's turns use.
   Future<CampaignModelSettings> load(String campaignId) async {
-    final row = await _database.get('campaigns', campaignId);
+    final row = await _rows.get(campaignId);
     return _effective(row?['prompt_settings']);
   }
 
@@ -44,7 +46,7 @@ class CampaignModelSettingsService {
   /// take in a turn's prompt, estimated (#531): 0 when the campaign or a
   /// card is not on this device.
   Future<int> cardTokens(String campaignId) async {
-    final row = await _database.get('campaigns', campaignId);
+    final row = await _rows.get(campaignId);
     if (row == null) return 0;
     final cards = CampaignCards(_database);
     return cardTokensOf([
@@ -59,27 +61,31 @@ class CampaignModelSettingsService {
   /// stored ones. Throws a [CampaignModelSettingsException] when the
   /// campaign is not on this device.
   Future<bool> set(String campaignId, CampaignModelSettings settings) async {
-    final row = await _database.get('campaigns', campaignId);
-    if (row == null) {
-      throw const CampaignModelSettingsException(
+    CampaignModelSettings? previous;
+    final written = await _rows.update(
+      campaignId,
+      (row) {
+        previous = _effective(row['prompt_settings']);
+        if (_same(previous!, settings)) return null;
+        final stored = row['prompt_settings'] is Map
+            ? jsonMap(row['prompt_settings'])
+            : const CampaignPromptSettings().toJson();
+        return {
+          ...row,
+          'prompt_settings': {...stored, 'model_settings': settings.toJson()},
+        };
+      },
+      notFound: () => const CampaignModelSettingsException(
         'This campaign is not on this device.',
-      );
-    }
-    final previous = _effective(row['prompt_settings']);
-    if (_same(previous, settings)) return false;
-    final stored = row['prompt_settings'] is Map
-        ? jsonMap(row['prompt_settings'])
-        : const CampaignPromptSettings().toJson();
-    await _database.put('campaigns', campaignId, {
-      ...row,
-      'prompt_settings': {...stored, 'model_settings': settings.toJson()},
-    });
+      ),
+    );
+    if (written == null) return false;
     // No campaign ID: the log never names a campaign.
     _logger.event(campaignModelChangedEvent, {
       'model': _modelName(settings),
-      'previous_model': _modelName(previous),
+      'previous_model': _modelName(previous!),
       'provider': settings.provider,
-      'previous_provider': previous.provider,
+      'previous_provider': previous!.provider,
       'backup_provider': settings.backup?.provider,
       'nsfw_fallback_provider': settings.nsfwFallback?.provider,
       'temperature': settings.temperature ?? defaultTemperature,

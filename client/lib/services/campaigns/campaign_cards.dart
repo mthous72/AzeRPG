@@ -13,6 +13,7 @@ import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../places/card_places_copier.dart';
 import 'campaign_cast_service.dart' show CastException;
+import 'campaign_row_repository.dart';
 import 'campaign_store.dart';
 
 /// The campaign row key holding the campaign's own copies of its
@@ -46,6 +47,7 @@ class CampaignCards {
        _cardPlaces = CardPlacesCopier(_database, logger: logger, env: env);
 
   final LocalDatabaseApi _database;
+  late final _rows = CampaignRowRepository(_database);
   final EngineEnv _env;
   final CardPlacesCopier _cardPlaces;
 
@@ -57,7 +59,7 @@ class CampaignCards {
     Object? characterId,
   ) async {
     if (characterId is! String) return null;
-    return cardIn(await _database.get('campaigns', campaignId), characterId);
+    return cardIn(await _rows.get(campaignId), characterId);
   }
 
   /// As [card], with the campaign row already read (null: no copies).
@@ -127,100 +129,94 @@ class CampaignCards {
     Map<String, dynamic> character, {
     required String expectedRole,
   }) async {
-    final campaign = await _campaign(
-      campaignId,
-      (message) => CampaignApiException(message),
-    );
-    final slot = _slotRole(campaign, characterId);
-    if (slot == null) {
-      throw const CampaignApiException(
-        'This character is not in this campaign.',
-      );
-    }
-    if (character['role'] != expectedRole || expectedRole != slot) {
-      throw const CampaignApiException(
-        'Character role does not match the selected slot',
-      );
-    }
-    final name = character['name'];
-    if (name is! String || isUnnamedCharacter(name)) {
-      throw const CampaignApiException('Character name is required');
-    }
-    final wanted = name.trim().toLowerCase();
-    for (final other in _memberIds(campaign)) {
-      if (other == characterId) continue;
-      final otherName = jsonText((await cardIn(campaign, other))?['name']);
-      if (otherName.trim().toLowerCase() == wanted) {
-        final shown = name.trim();
-        throw CampaignApiException(
-          'Another character in this campaign is already called $shown. '
-          'Rename one so the story can tell them apart.',
-        );
-      }
-    }
-    final copy = <String, dynamic>{...character, 'id': characterId};
-    // A current above the maximum would make the copy's sheet unreadable.
-    if (copy['mechanical'] case final Map mechanical
-        when mechanical['hit_points_current'] is int &&
-            mechanical['hit_points_maximum'] is int &&
-            (mechanical['hit_points_current'] as int) >
-                (mechanical['hit_points_maximum'] as int)) {
-      copy['mechanical'] = {
-        ...Map<String, dynamic>.from(mechanical),
-        'hit_points_current': mechanical['hit_points_maximum'],
-      };
-    }
+    late Map<String, dynamic> copy;
     final rows = <LocalRow>[];
-    if (campaignPlayStyle(campaign) != PlayStyle.narrative) {
-      final story = await _story(campaignId, characterId);
-      final mechanical = copy['mechanical'];
-      final wantedHp = mechanical is Map
-          ? mechanical['hit_points_current']
-          : null;
-      if (story != null &&
-          wantedHp is int &&
-          wantedHp != story.hitPointsCurrent) {
-        // The story's current hit points stand in for the copy's until
-        // they are set below, so a value above a lowered maximum does not
-        // make the copy's sheet values unreadable.
-        final sheet = Map<dynamic, dynamic>.from(mechanical as Map)
-          ..remove('hit_points_current');
-        final state = campaignMechanicalState(
-          card: _state(sheet),
-          story: story,
-          env: _env,
-        );
-        final maximum = state.hitPointsMaximum;
-        final clamped = wantedHp < 0
-            ? 0
-            : (maximum != null && wantedHp > maximum ? maximum : wantedHp);
-        rows.add(
-          EngineStateStore.mechanicalStateRow(
-            campaignId,
-            characterId,
-            state.copyWith({'hit_points_current': clamped}),
-          ),
-        );
-      }
-    }
-    final copies = campaign[characterCopiesKey];
-    await _database.applyChanges(
-      LocalChanges(
-        rows: [
-          (
-            table: 'campaigns',
-            id: campaignId,
-            payload: {
-              ...campaign,
-              characterCopiesKey: {
-                if (copies is Map) ...Map<String, dynamic>.from(copies),
-                characterId: copy,
-              },
-            },
-          ),
-          ...rows,
-        ],
-      ),
+    await _rows.update(
+      campaignId,
+      (campaign) async {
+        final slot = _slotRole(campaign, characterId);
+        if (slot == null) {
+          throw const CampaignApiException(
+            'This character is not in this campaign.',
+          );
+        }
+        if (character['role'] != expectedRole || expectedRole != slot) {
+          throw const CampaignApiException(
+            'Character role does not match the selected slot',
+          );
+        }
+        final name = character['name'];
+        if (name is! String || isUnnamedCharacter(name)) {
+          throw const CampaignApiException('Character name is required');
+        }
+        final wanted = name.trim().toLowerCase();
+        for (final other in _memberIds(campaign)) {
+          if (other == characterId) continue;
+          final otherName = jsonText((await cardIn(campaign, other))?['name']);
+          if (otherName.trim().toLowerCase() == wanted) {
+            final shown = name.trim();
+            throw CampaignApiException(
+              'Another character in this campaign is already called $shown. '
+              'Rename one so the story can tell them apart.',
+            );
+          }
+        }
+        copy = <String, dynamic>{...character, 'id': characterId};
+        // A current above the maximum would make the copy's sheet unreadable.
+        if (copy['mechanical'] case final Map mechanical
+            when mechanical['hit_points_current'] is int &&
+                mechanical['hit_points_maximum'] is int &&
+                (mechanical['hit_points_current'] as int) >
+                    (mechanical['hit_points_maximum'] as int)) {
+          copy['mechanical'] = {
+            ...Map<String, dynamic>.from(mechanical),
+            'hit_points_current': mechanical['hit_points_maximum'],
+          };
+        }
+        if (campaignPlayStyle(campaign) != PlayStyle.narrative) {
+          final story = await _story(campaignId, characterId);
+          final mechanical = copy['mechanical'];
+          final wantedHp = mechanical is Map
+              ? mechanical['hit_points_current']
+              : null;
+          if (story != null &&
+              wantedHp is int &&
+              wantedHp != story.hitPointsCurrent) {
+            // The story's current hit points stand in for the copy's until
+            // they are set below, so a value above a lowered maximum does not
+            // make the copy's sheet values unreadable.
+            final sheet = Map<dynamic, dynamic>.from(mechanical as Map)
+              ..remove('hit_points_current');
+            final state = campaignMechanicalState(
+              card: _state(sheet),
+              story: story,
+              env: _env,
+            );
+            final maximum = state.hitPointsMaximum;
+            final clamped = wantedHp < 0
+                ? 0
+                : (maximum != null && wantedHp > maximum ? maximum : wantedHp);
+            rows.add(
+              EngineStateStore.mechanicalStateRow(
+                campaignId,
+                characterId,
+                state.copyWith({'hit_points_current': clamped}),
+              ),
+            );
+          }
+        }
+        final copies = campaign[characterCopiesKey];
+        return {
+          ...campaign,
+          characterCopiesKey: {
+            if (copies is Map) ...Map<String, dynamic>.from(copies),
+            characterId: copy,
+          },
+        };
+      },
+      notFound: () =>
+          const CampaignApiException('This campaign is not on this device.'),
+      alsoWrite: (_) => rows,
     );
     return SavedCharacter(copy);
   }
@@ -246,7 +242,7 @@ class CampaignCards {
     String campaignId,
     Exception Function(String message) error,
   ) async =>
-      await _database.get('campaigns', campaignId) ??
+      await _rows.get(campaignId) ??
       (throw error('This campaign is not on this device.'));
 
   /// The role of [characterId]'s slot in [campaign] (`user` or `npc`), or

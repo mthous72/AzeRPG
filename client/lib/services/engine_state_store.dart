@@ -296,9 +296,16 @@ class EngineStateStore {
       EngineTables.locations,
       campaignId,
     );
-    return [for (final row in rows) ?LocationRows.read(row)]..sort((a, b) {
+    // Places found in one turn share a creation time, so ties keep the order
+    // the rows came back in (the order they were written) instead of falling
+    // to their random IDs, which put them in a different order on each run.
+    final read = [for (final row in rows) ?LocationRows.read(row)];
+    final order = {
+      for (final (index, location) in read.indexed) location: index,
+    };
+    return read..sort((a, b) {
       final byTime = compareTimestamps(a.createdAt, b.createdAt);
-      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      return byTime != 0 ? byTime : order[a]!.compareTo(order[b]!);
     });
   }
 
