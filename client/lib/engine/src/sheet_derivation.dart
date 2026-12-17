@@ -25,8 +25,18 @@
 ///   bonus (proficiency + casting modifier) for casters;
 /// - overrides: the player's value replaces the derived one, which is kept.
 ///
+/// Multiclassing (#871, ADR-021): a sheet holds one or more classes. The
+/// proficiency bonus comes from the total level; saving throws from the
+/// starting class only; proficiencies from the starting class plus each later
+/// class's "As a Multiclass Character" list; hit points take the die's
+/// maximum only for the starting class's first level; armor class is the
+/// highest way the classes give; spell slots are the class's own table for
+/// one slot-casting class, the Multiclass Spellcaster table for two or more,
+/// and Pact Magic is a separate pool; the spell save DC, attack bonus and
+/// spell counts are worked out per casting class.
+///
 /// Not modelled (the player overrides the values these change):
-/// multiclassing; feats beyond the background's origin feat by name; Epic
+/// feats beyond the background's origin feat by name; Epic
 /// Boons, Fighting Styles, Metamagic, Eldritch Invocations, Weapon Mastery
 /// and Expertise; Jack of All Trades; speed bonuses (Fast Movement,
 /// Unarmored Movement, Wood Elf); species lineages; weapon attacks and
@@ -39,6 +49,16 @@ import 'character_sheet.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'srd_rules.dart';
+
+/// One casting class's spellcasting numbers (ADR-021 point 6).
+typedef ClassCasting = ({
+  String classKey,
+  String ability,
+  int saveDc,
+  int attackBonus,
+  int cantrips,
+  int preparedSpells,
+});
 
 /// A sheet's numbers. Overridden values are in the typed fields; [derived]
 /// keeps every overridable value before its override.
@@ -58,6 +78,11 @@ class SheetStats {
     required this.spellSaveDc,
     required this.spellAttackBonus,
     required this.spellSlots,
+    this.pactSlots = const [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    this.hitDiceBySize = const {},
+    this.armorClassSource = 'armor',
+    this.casting = const [],
+    this.casterLevel = 0,
     required this.proficiencies,
     required this.inventory,
     required this.features,
@@ -89,8 +114,31 @@ class SheetStats {
   final int? spellSaveDc;
   final int? spellAttackBonus;
 
-  /// Nine counts: slots of spell levels 1 to 9.
+  /// Nine counts: slots of spell levels 1 to 9. A one-class Warlock's Pact
+  /// Magic slots are here, as before multiclassing.
   final List<int> spellSlots;
+
+  /// Nine counts: Pact Magic slots in a sheet with two or more classes, a
+  /// pool apart from [spellSlots] (ADR-021 point 5). All zero otherwise.
+  final List<int> pactSlots;
+
+  /// Hit dice by die size: `{10: 5, 6: 2}`. A sheet's [hitDice] string is
+  /// these, largest die first.
+  final Map<int, int> hitDiceBySize;
+
+  /// Which way of working out armor class was used: `armor`, `unarmored`,
+  /// `barbarian-unarmored-defense`, `monk-unarmored-defense` or
+  /// `draconic-sorcery` (ADR-021 point 8).
+  final String armorClassSource;
+
+  /// The spellcasting numbers of each casting class, in sheet order. The
+  /// first one's save DC and attack bonus are [spellSaveDc] and
+  /// [spellAttackBonus].
+  final List<ClassCasting> casting;
+
+  /// The Multiclass Spellcaster level, or 0 when fewer than two classes
+  /// cast with the ordinary slot table.
+  final int casterLevel;
   final List<String> proficiencies;
 
   /// `Name`, `Name (x20)`, then `<n> GP`; equipped items first.
@@ -99,8 +147,9 @@ class SheetStats {
   /// Species traits and the origin feat.
   final List<String> features;
 
-  /// Class and subclass features up to the sheet's level, by level.
-  final List<({int level, String name})> levelFeatures;
+  /// Class and subclass features of every class up to that class's level,
+  /// in sheet order, [classKey] naming the class.
+  final List<({String classKey, int level, String name})> levelFeatures;
 
   /// Every overridable value before any override, by stat path
   /// (`armor_class`, `saving_throws.dexterity`, `skills.stealth`, ...).
@@ -119,26 +168,51 @@ int hitPointsFor(int hitDie, int level, int con) {
   return total;
 }
 
+/// Hit points for [classes] (hit die and level, the starting class first)
+/// with Constitution modifier [con]: the starting class's level 1 takes the
+/// die's maximum, every other level of every class die / 2 + 1, each level
+/// plus [con] and at least 1 (ADR-021 point 2).
+int hitPointsForClasses(List<({int hitDie, int level})> classes, int con) {
+  var total = 0;
+  for (final (index, c) in classes.indexed) {
+    for (var n = 1; n <= c.level; n++) {
+      final roll = index == 0 && n == 1 ? c.hitDie : c.hitDie ~/ 2 + 1;
+      total += roll + con < 1 ? 1 : roll + con;
+    }
+  }
+  return total;
+}
+
 /// [sheet]'s numbers under [rules]. Throws an [InvalidInputError] when the
 /// sheet names a class, species or background the rules do not have.
 SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
-  final cls = rules.classNamed(sheet.classKey);
   final species = rules.speciesNamed(sheet.species);
   final background = rules.backgroundNamed(sheet.background);
-  if (cls == null || species == null || background == null) {
+  final entries = sheet.classes;
+  final taken = <({SrdClass cls, String? subclass, int level})>[];
+  for (final entry in entries) {
+    final cls = rules.classNamed(entry.classKey);
+    if (cls != null) {
+      taken.add((cls: cls, subclass: entry.subclass, level: entry.level));
+    }
+  }
+  if (taken.length != entries.length || species == null || background == null) {
     throw const InvalidInputError(
       'the character sheet names a class, species or background the SRD '
       'rules do not have',
     );
   }
-  final row = cls.level(sheet.level);
+  final multi = taken.length > 1;
+  final start = taken.first.cls;
+  final totalLevel = sheet.level;
   final scores = finalScores(sheet);
   final mods = {
     for (final ability in abilityKeys)
       ability: abilityModifier(scores[ability]!),
   };
-  final prof = row.proficiencyBonus;
-  final draconic = sheet.subclass == 'draconic-sorcery' && sheet.level >= 3;
+  // Every class shares the proficiency bonus table; it is read at the total
+  // level (ADR-021 point 1).
+  final prof = start.level(totalLevel).proficiencyBonus;
 
   final derived = <String, int>{};
   final overrides = sheet.overrides;
@@ -147,7 +221,10 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     return overrides[stat] ?? value;
   }
 
-  final saveProficient = sheet.savingThrowProficiencies.toSet();
+  // Saving throws: the starting class only once there is a second class.
+  final saveProficient = multi
+      ? start.savingThrows.toSet()
+      : sheet.savingThrowProficiencies.toSet();
   final savingThrows = {
     for (final ability in abilityKeys)
       ability: pick(
@@ -164,23 +241,86 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
       ),
   };
 
-  var hp = hitPointsFor(cls.hitDie, sheet.level, mods['constitution']!);
-  if (species.key == 'dwarf') hp += sheet.level;
-  if (draconic) hp += sheet.level;
+  var hp = hitPointsForClasses([
+    for (final c in taken) (hitDie: c.cls.hitDie, level: c.level),
+  ], mods['constitution']!);
+  if (species.key == 'dwarf') hp += totalLevel;
+  for (final c in taken) {
+    // Draconic Resilience counts Sorcerer levels only.
+    if (c.cls.key == 'sorcerer' &&
+        c.subclass == 'draconic-sorcery' &&
+        c.level >= 3) {
+      hp += c.level;
+    }
+  }
+  final hitDiceBySize = <int, int>{};
+  for (final c in taken) {
+    hitDiceBySize[c.cls.hitDie] = (hitDiceBySize[c.cls.hitDie] ?? 0) + c.level;
+  }
+  final sizes = hitDiceBySize.keys.toList()..sort((a, b) => b.compareTo(a));
+  final hitDice = [for (final d in sizes) '${hitDiceBySize[d]}d$d'].join('+');
 
   final hitPointsMaximum = pick('hit_points_maximum', hp);
-  final armorClass = pick('armor_class', _armorClass(sheet, rules, cls, mods));
+  final ac = _armorClass(sheet, rules, taken, mods);
+  final armorClass = pick('armor_class', ac.value);
   final speed = pick('speed', species.speed);
 
-  int? spellSaveDc;
-  int? spellAttackBonus;
-  final casting = cls.spellcasting;
-  if (casting != null) {
-    final castingMod = mods[casting.ability]!;
-    spellSaveDc = pick('spell_save_dc', 8 + prof + castingMod);
-    spellAttackBonus = pick('spell_attack_bonus', prof + castingMod);
+  // Spellcasting, per casting class (ADR-021 point 6). The first one's save
+  // DC and attack bonus are the sheet's.
+  final casting = <ClassCasting>[];
+  for (final c in taken) {
+    final spellcasting = c.cls.spellcasting;
+    if (spellcasting == null) continue;
+    final castingMod = mods[spellcasting.ability]!;
+    final row = c.cls.level(c.level);
+    final first = casting.isEmpty;
+    casting.add((
+      classKey: c.cls.key,
+      ability: spellcasting.ability,
+      saveDc: first
+          ? pick('spell_save_dc', 8 + prof + castingMod)
+          : 8 + prof + castingMod,
+      attackBonus: first
+          ? pick('spell_attack_bonus', prof + castingMod)
+          : prof + castingMod,
+      cantrips: row.cantrips,
+      preparedSpells: row.preparedSpells,
+    ));
+  }
+  final int? spellSaveDc = casting.isEmpty ? null : casting.first.saveDc;
+  final int? spellAttackBonus = casting.isEmpty
+      ? null
+      : casting.first.attackBonus;
+
+  // Spell slots (ADR-021 point 5). A one-class sheet is its class's own row,
+  // as before multiclassing, Warlock's Pact slots included.
+  var spellSlots = List<int>.filled(9, 0);
+  var pactSlots = List<int>.filled(9, 0);
+  var casterLevel = 0;
+  if (!multi) {
+    spellSlots = List.of(taken.first.cls.level(taken.first.level).spellSlots);
+  } else {
+    final slotCasters = [
+      for (final c in taken)
+        if (c.cls.spellcasting != null && c.cls.spellcasting!.kind != 'pact') c,
+    ];
+    if (slotCasters.length == 1) {
+      final c = slotCasters.first;
+      spellSlots = List.of(c.cls.level(c.level).spellSlots);
+    } else if (slotCasters.length > 1) {
+      casterLevel = [
+        for (final c in slotCasters) c.cls.multiclass.casterLevelFor(c.level),
+      ].fold(0, (a, b) => a + b).clamp(1, 20);
+      spellSlots = List.of(rules.multiclassSlotsFor(casterLevel));
+    }
+    for (final c in taken) {
+      if (c.cls.spellcasting?.kind == 'pact') {
+        pactSlots = List.of(c.cls.level(c.level).spellSlots);
+      }
+    }
   }
 
+  // Proficiencies: the starting class's, then what each later class gives.
   final proficiencies = <String>[];
   void addProficiency(String? text) {
     final value = text?.trim() ?? '';
@@ -190,9 +330,28 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     proficiencies.add(value);
   }
 
-  addProficiency(cls.weaponProficiencies);
-  addProficiency(cls.armorTraining);
-  addProficiency(cls.toolProficiencies);
+  bool covered(String word) =>
+      proficiencies.any((p) => p.toLowerCase().contains(word));
+
+  addProficiency(start.weaponProficiencies);
+  addProficiency(start.armorTraining);
+  addProficiency(start.toolProficiencies);
+  for (final c in taken.skip(1)) {
+    final gain = c.cls.multiclass.proficiencies;
+    for (final weapon in gain.weapons) {
+      if (!covered(weapon.toLowerCase())) {
+        addProficiency('${_title(weapon)} weapons');
+      }
+    }
+    for (final armor in gain.armor) {
+      if (!covered(armor.toLowerCase())) {
+        addProficiency(
+          armor == 'shield' ? 'Shields' : '${_title(armor)} armor',
+        );
+      }
+    }
+    gain.tools.forEach(addProficiency);
+  }
   addProficiency(background.tool);
   sheet.otherProficiencies.forEach(addProficiency);
 
@@ -207,15 +366,18 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
   ];
 
   final levelFeatures = [
-    for (var n = 1; n <= sheet.level; n++) ...[
-      for (final name in cls.level(n).features) (level: n, name: name),
-      for (final f in cls.subclass.features)
-        if (f.level == n && sheet.subclass == cls.subclass.key) f,
-    ],
+    for (final c in taken)
+      for (var n = 1; n <= c.level; n++) ...[
+        for (final name in c.cls.level(n).features)
+          (classKey: c.cls.key, level: n, name: name),
+        for (final f in c.cls.subclass.features)
+          if (f.level == n && c.subclass == c.cls.subclass.key)
+            (classKey: c.cls.key, level: f.level, name: f.name),
+      ],
   ];
 
   return SheetStats(
-    level: sheet.level,
+    level: totalLevel,
     abilityScores: AbilityScores.validate(scores),
     modifiers: mods,
     proficiencyBonus: prof,
@@ -223,12 +385,17 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     skills: skills,
     armorClass: armorClass,
     hitPointsMaximum: hitPointsMaximum,
-    hitDice: '${sheet.level}d${cls.hitDie}',
+    hitDice: hitDice,
     speed: speed,
     initiative: mods['dexterity']!,
     spellSaveDc: spellSaveDc,
     spellAttackBonus: spellAttackBonus,
-    spellSlots: List.unmodifiable(row.spellSlots),
+    spellSlots: List.unmodifiable(spellSlots),
+    pactSlots: List.unmodifiable(pactSlots),
+    hitDiceBySize: Map.unmodifiable(hitDiceBySize),
+    armorClassSource: ac.source,
+    casting: List.unmodifiable(casting),
+    casterLevel: casterLevel,
     proficiencies: proficiencies,
     inventory: inventory,
     features: [...species.traits, 'Origin feat: ${background.feat}'],
@@ -237,10 +404,17 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
   );
 }
 
-int _armorClass(
+String _title(String key) =>
+    key.isEmpty ? key : '${key[0].toUpperCase()}${key.substring(1)}';
+
+/// The highest way of working out armor class the classes give, and which
+/// it was (ADR-021 point 8). Worn armor is one way; without it, each class's
+/// Unarmored Defense that applies is another and the highest is used. A
+/// shield is added to any way that allows it.
+({int value, String source}) _armorClass(
   CharacterSheet sheet,
   SrdRules rules,
-  SrdClass cls,
+  List<({SrdClass cls, String? subclass, int level})> taken,
   Map<String, int> mods,
 ) {
   SrdArmor? armor;
@@ -256,29 +430,56 @@ int _armorClass(
     }
   }
   final dex = mods['dexterity']!;
-  int ac;
+  final shieldBonus = shield?.base ?? 0;
   if (armor != null) {
     final cap = armor.dexCap;
-    ac =
-        armor.base +
-        (armor.addDex ? (cap != null && dex > cap ? cap : dex) : 0);
-  } else {
-    ac = 10 + dex;
-    if (cls.key == 'barbarian') {
-      ac += mods['constitution']!;
-    } else if (cls.key == 'monk' && shield == null) {
-      ac += mods['wisdom']!;
-    } else if (sheet.subclass == 'draconic-sorcery' && sheet.level >= 3) {
-      ac += mods['charisma']!;
+    return (
+      value:
+          armor.base +
+          (armor.addDex ? (cap != null && dex > cap ? cap : dex) : 0) +
+          shieldBonus,
+      source: 'armor',
+    );
+  }
+  final ways = <({int value, String source})>[];
+  for (final c in taken) {
+    if (c.cls.key == 'barbarian') {
+      ways.add((
+        value: 10 + dex + mods['constitution']!,
+        source: 'barbarian-unarmored-defense',
+      ));
+    } else if (c.cls.key == 'monk' && shield == null) {
+      ways.add((
+        value: 10 + dex + mods['wisdom']!,
+        source: 'monk-unarmored-defense',
+      ));
+    } else if (c.cls.key == 'sorcerer' &&
+        c.subclass == 'draconic-sorcery' &&
+        c.level >= 3) {
+      ways.add((
+        value: 10 + dex + mods['charisma']!,
+        source: 'draconic-sorcery',
+      ));
     }
   }
-  if (shield != null) ac += shield.base;
-  return ac;
+  var best = (value: 10 + dex, source: 'unarmored');
+  if (ways.isNotEmpty) {
+    best = ways.reduce((a, b) => b.value > a.value ? b : a);
+  }
+  return (value: best.value + shieldBonus, source: best.source);
 }
 
 /// The prefix of the resource keys that hold spell slots, one per level:
 /// `spell_slots_1` to `spell_slots_9`.
 const spellSlotResourcePrefix = 'spell_slots_';
+
+/// The prefix of the resource keys that hold Pact Magic slots in a sheet
+/// with two or more classes (ADR-021 point 5): `pact_slots_<n>`.
+const pactSlotResourcePrefix = 'pact_slots_';
+
+/// The prefix of the resource keys that hold hit dice by size when a sheet
+/// has more than one size: `hit_dice_d10` (ADR-021 point 7).
+const hitDiceResourcePrefix = 'hit_dice_d';
 
 /// A card's new `mechanical` state from [stats], starting from [existing]
 /// (which may be empty). Conditions, languages, the audit history, other
@@ -289,13 +490,23 @@ Map<String, dynamic> sheetMechanical(
   SheetStats stats,
   Map<String, dynamic> existing,
 ) {
+  final multiSize = stats.hitDiceBySize.length > 1;
+  bool derivedKey(String key) =>
+      key.startsWith(spellSlotResourcePrefix) ||
+      key.startsWith(pactSlotResourcePrefix) ||
+      key.startsWith(hitDiceResourcePrefix);
   final resources = <String, dynamic>{
     for (final entry in ((existing['resources'] as Map?) ?? const {}).entries)
-      if (!(entry.key as String).startsWith(spellSlotResourcePrefix))
-        entry.key as String: entry.value,
+      if (!derivedKey(entry.key as String)) entry.key as String: entry.value,
     for (var i = 0; i < stats.spellSlots.length; i++)
       if (stats.spellSlots[i] > 0)
         '$spellSlotResourcePrefix${i + 1}': stats.spellSlots[i],
+    for (var i = 0; i < stats.pactSlots.length; i++)
+      if (stats.pactSlots[i] > 0)
+        '$pactSlotResourcePrefix${i + 1}': stats.pactSlots[i],
+    if (multiSize)
+      for (final entry in stats.hitDiceBySize.entries)
+        '$hitDiceResourcePrefix${entry.key}': entry.value,
   };
   final current = existing['hit_points_current'];
   final maximum = stats.hitPointsMaximum < 0 ? 0 : stats.hitPointsMaximum;
@@ -310,6 +521,7 @@ Map<String, dynamic> sheetMechanical(
         ? current
         : maximum,
     'hit_dice': stats.hitDice,
+    if (multiSize) 'hit_dice_spent': null,
     'speed': stats.speed < 0 ? 0 : stats.speed,
     'saving_throws': stats.savingThrows,
     'skills': stats.skills,
