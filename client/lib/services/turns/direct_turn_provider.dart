@@ -11,6 +11,7 @@ import '../local_recap.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
 import '../settings/explicit_mode_store.dart';
+import '../settings/refusal_flag_store.dart';
 import '../sx5/sx5_loader.dart';
 import 'campaign_opening.dart';
 import 'device_turn_engine.dart';
@@ -121,6 +122,7 @@ class DirectTurnProvider implements TurnProvider {
     this.storySummaries = true,
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
+    this.refusalFlags,
     DiagnosticLogger? logger,
   }) : _models =
            models ??
@@ -148,6 +150,10 @@ class DirectTurnProvider implements TurnProvider {
   /// for its state updates (#694). Without it, the player is told they
   /// were skipped.
   final bool recoverMissingUpdates;
+
+  /// Where a model that refuses an Explicit-mode turn is flagged (#700).
+  /// Null flags nothing.
+  final RefusalFlagStore? refusalFlags;
 
   /// The story summary requests running, by campaign ID.
   final _summarizing = <String, Future<void>>{};
@@ -473,6 +479,14 @@ class DirectTurnProvider implements TurnProvider {
         break;
       } on InferenceException catch (error) {
         if (error.code == ChatClient.abortedCode) throw _aborted(trace);
+        // A refused Explicit-mode turn marks the provider and model that
+        // declined it, for a warning later (#700). Never blocks.
+        final refusedModel = asked;
+        if (explicit &&
+            error.code == ChatClient.refusedCode &&
+            refusedModel != null) {
+          await refusalFlags?.flag(route.client.provider.id, refusedModel);
+        }
         for (final used in takeUsage()) {
           yield used;
         }

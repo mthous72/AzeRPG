@@ -745,12 +745,18 @@ class _ConversationPageState extends State<ConversationPage> {
     } catch (_) {
       return;
     }
+    // The story model, for the warning when it refused Explicit mode
+    // before (#700). No warning when it cannot be read.
+    final router = widget.providers;
+    final storyModel = await router?.storyModelOf(widget.campaignId);
     if (!mounted) return;
     final chosen = await showDialog<ContentLimits>(
       context: context,
       builder: (context) => ContentLimitsDialog(
         current: current ?? const ContentLimits(),
         explicitMode: service.explicitMode,
+        refusals: router?.refusalFlags,
+        storyModel: storyModel,
       ),
     );
     if (chosen == null || chosen == current || !mounted) return;

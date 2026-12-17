@@ -56,6 +56,7 @@ import 'settings/director_mode_store.dart';
 import 'settings/explicit_mode_store.dart';
 import 'settings/favorite_characters_store.dart';
 import 'settings/read_aloud_settings_store.dart';
+import 'settings/refusal_flag_store.dart';
 import 'speech/speech_engine.dart';
 import 'speech/speech_service.dart';
 import 'settings/story_text_size_store.dart';
@@ -342,7 +343,11 @@ class AppServices {
     // Each model's context, for fitting a turn's prompt (#531): the kept
     // list only, never fetched for a turn.
     openRouterModels: () async => modelCatalog?.cached(),
+    refusalFlags: refusalFlags,
   );
+
+  /// The models that refused an Explicit-mode turn on this device (#700).
+  late final RefusalFlagStore refusalFlags = RefusalFlagStore(database);
 
   /// [modelRouter] in direct mode; null in offline mode, which asks no
   /// model.
@@ -528,6 +533,7 @@ class AppServices {
     openRouterClient: mode == ProviderMode.direct ? openRouterClient : null,
     models: directModels,
     explicitModeAllowed: explicitModeAvailable,
+    refusalFlags: refusalFlags,
     timeouts: timeouts,
     logger: DiagnosticLogger(sink: turnEvents.sink),
   );

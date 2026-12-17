@@ -10,6 +10,7 @@ import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/settings/refusal_flag_store.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
@@ -138,6 +139,7 @@ class _Turn {
       narrativeChecks: false,
       storySummaries: false,
       explicitModeAllowed: true,
+      refusalFlags: flags,
     );
   }
 
@@ -146,6 +148,7 @@ class _Turn {
   final sent = <({String host, Map<String, dynamic> body})>[];
   final records = <DiagnosticRecord>[];
   late final _Models models;
+  late final flags = RefusalFlagStore(database);
   late final DirectTurnProvider provider;
   final events = <TurnEvent>[];
   Object? error;
@@ -337,6 +340,75 @@ void main() {
       expect(turn.restarts, 0);
       expect(turn.shown, contains('let you through'));
       expect(turn.models.fallbackAsked, 0);
+    });
+  });
+
+  group('flagging a model that refused (#700)', () {
+    test('a refusal in Explicit mode flags the provider and model', () {
+      fakeAsync((async) {
+        final turn = _Turn(
+          async,
+          replies: [_answers(_refusalProse)],
+          fallback: [_answers(_story)],
+        )..play();
+
+        expect(turn.error, isNull);
+        final flagged = turn.flags.flagged;
+        expect(flagged.single.provider, 'openrouter');
+        expect(turn.database.settings[RefusalFlagStore.key], {
+          'openrouter': [flagged.single.model],
+        });
+      });
+    });
+
+    test('a fallback that declines too is flagged as well', () {
+      fakeAsync((async) {
+        final turn = _Turn(
+          async,
+          replies: [_answers(_refusalProse)],
+          fallback: [_answers(_refusalProse)],
+        )..play();
+
+        expect(turn.failure.message, contains('declined this turn too'));
+        expect(turn.flags.flagged.map((flag) => flag.provider).toSet(), {
+          'openrouter',
+          'spicy',
+        });
+      });
+    });
+
+    test('a failed turn with no fallback is still flagged, and warned', () {
+      fakeAsync((async) {
+        final turn = _Turn(async, replies: [_answers(_refusalProse)])..play();
+
+        expect(turn.failure.message, contains('declined this turn'));
+        expect(turn.flags.flagged, hasLength(1));
+      });
+    });
+
+    test('a refusal outside Explicit mode flags nothing', () {
+      fakeAsync((async) {
+        final turn = _Turn(
+          async,
+          explicit: false,
+          provider: InferenceProvider.openAi,
+          replies: [_filtered('{"narration": "Edrin looks up')],
+          fallback: [_answers(_story)],
+        )..play();
+
+        expect(turn.error, isNull);
+        expect(turn.flags.flagged, isEmpty);
+        expect(turn.database.settings, isNot(contains(RefusalFlagStore.key)));
+      });
+    });
+
+    test('a turn that is not refused flags nothing', () {
+      fakeAsync((async) {
+        final turn = _Turn(async, replies: [_answers(_story)])..play();
+
+        expect(turn.error, isNull);
+        expect(turn.flags.flagged, isEmpty);
+      });
     });
   });
 }

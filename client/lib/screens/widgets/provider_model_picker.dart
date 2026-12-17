@@ -10,6 +10,7 @@ import '../../theme/storybook_theme.dart';
 import 'messages.dart';
 import 'model_picker.dart';
 import 'picker_dialog.dart';
+import 'refusal_flag_notice.dart';
 
 /// A provider and one of its models (#446): the provider, from those with a
 /// saved key, then its model. OpenRouter's models are chosen from its
@@ -69,12 +70,15 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
   void initState() {
     super.initState();
     widget.provider.addListener(_changed);
+    // The model text decides which model the refusal warning is about.
+    widget.model.addListener(_changed);
     unawaited(_load());
   }
 
   @override
   void dispose() {
     widget.provider.removeListener(_changed);
+    widget.model.removeListener(_changed);
     super.dispose();
   }
 
@@ -118,6 +122,19 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
     if (id == widget.provider.value) return;
     widget.model.text = '';
     widget.provider.value = id;
+  }
+
+  /// The refused-Explicit warning for [model] of [provider] (#700); a blank
+  /// model is OpenRouter's default.
+  Widget _flagNotice(String provider, String model) {
+    final store = widget.router.refusalFlags;
+    return store == null
+        ? const SizedBox.shrink()
+        : RefusalFlagNotice(
+            store: store,
+            provider: provider,
+            model: model.isEmpty ? defaultModel : model,
+          );
   }
 
   @override
@@ -175,7 +192,7 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
         const SizedBox(height: StorybookSpacing.small),
         if (chosen == null)
           const SizedBox.shrink()
-        else if (chosen == openRouterProviderId)
+        else if (chosen == openRouterProviderId) ...[
           if (widget.openRouterModels case final models?)
             ModelPickerField(
               key: ValueKey('${widget.fieldKey}-openrouter'),
@@ -190,8 +207,9 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
                 labelText: 'OpenRouter model',
                 hintText: 'Default ($defaultModel)',
               ),
-            )
-        else
+            ),
+          _flagNotice(chosen, widget.model.text.trim()),
+        ] else
           _CatalogModelField(
             key: ValueKey('${widget.fieldKey}-$chosen'),
             router: widget.router,
@@ -318,6 +336,13 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
                 : 'Showing the free models AzeRPG knows. $error',
             style: theme.textTheme.bodySmall,
           ),
+        if (widget.router.refusalFlags case final store?)
+          if (model?.id ?? (chosenId.isEmpty ? null : chosenId) case final id?)
+            RefusalFlagNotice(
+              store: store,
+              provider: widget.providerId,
+              model: id,
+            ),
         const SizedBox(height: StorybookSpacing.small),
         OutlinedButton.icon(
           key: Key('${widget.fieldKey}-choose-model'),
