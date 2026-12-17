@@ -158,6 +158,14 @@ String _deathSaves(MechanicalState state) {
       '${failures == 1 ? 'failure' : 'failures'})';
 }
 
+/// [deathSaveInstruction] for a game master story (#846), which has no
+/// player character: any character at 0 hit points is dying. Used only
+/// there, so the player text above stays as it is.
+const gameMasterDeathSaveInstruction =
+    'A character at 0 hit points is dying: the engine rolls their death saves each turn, and the result is final; never roll or narrate one yourself. '
+    'When someone stabilizes a dying character, such as with a DC 10 Medicine check, a healer\'s kit or spare the dying, add a "condition_added" proposal with the condition "stable" for them. '
+    'A character who is "dead" stays dead: never propose healing for them.';
+
 /// Added to [mechanicsInstructions] when a character is at 0 hit points
 /// (#568): how the engine keeps dying, stable and dead.
 const deathSaveInstruction =
@@ -170,12 +178,18 @@ const deathSaveInstruction =
 /// campaign's other NPCs, whom a proposal names by name. [npc] is the
 /// primary NPC, or null for a campaign that has none (#432): its line and
 /// its "npc" target are left out.
+///
+/// A [player] of null is a game master story (#846): the characters are the
+/// NPCs alone, each named by its name, and the text never says "player".
 String mechanicsInstructions({
-  required MechanicalCharacter player,
+  required MechanicalCharacter? player,
   required MechanicalCharacter? npc,
   List<MechanicalCharacter> others = const [],
   bool experience = false,
 }) {
+  if (player == null) {
+    return _gameMasterMechanicsInstructions([?npc, ...others]);
+  }
   final listed = 1 + (npc == null ? 0 : 1) + others.length;
   final targets = switch ((npc != null, others.isNotEmpty)) {
     (true, false) => '"player" or "npc"',
@@ -196,6 +210,21 @@ String mechanicsInstructions({
       '${[player, ?npc, ...others].any((character) => character._spends) ? '\n$restInstruction' : ''}'
       '${[player, ?npc, ...others].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
       '${experience ? '\n${experienceInstruction(player)}' : ''}';
+}
+
+/// [mechanicsInstructions] for a game master story (#846): [cast] are its
+/// NPCs, the primary NPC first, each addressed by name. There is no XP.
+String _gameMasterMechanicsInstructions(List<MechanicalCharacter> cast) {
+  return 'Current state, kept by the engine:\n'
+      '${[for (final character in cast) '- ${character.name} (an NPC): ${character._line}\n'].join()}'
+      'When this turn\'s narration hurts, heals or changes the condition of ${cast.length == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
+      '{"type": "mechanical_change", "updates": {"character": "<the name of a character above>", "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
+      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
+      'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is dying.\n'
+      'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
+      '${cast.any((character) => character._atZeroHitPoints) ? '\n$gameMasterDeathSaveInstruction' : ''}'
+      '${cast.any((character) => character._spends) ? '\n$restInstruction' : ''}'
+      '${cast.any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}';
 }
 
 /// Added to [mechanicsInstructions] for a campaign that levels up by
@@ -291,12 +320,20 @@ class MechanicalResult {
 /// A proposal that changes nothing, such as adding a condition the
 /// character already has, is neither applied nor rejected. Proposals of
 /// other types are ignored.
+///
+/// [characters] may have no [MechanicalTarget.player] (a game master story,
+/// #846): an `xp_gained` proposal is then rejected. With [npcsDie] every
+/// character follows the player's dying rules (see [dyingTargets]); without
+/// it only the player does, and an NPC at 0 hit points is unconscious until
+/// healed.
 MechanicalResult applyMechanicalProposals(
   Turn turn,
   Map<String, MechanicalCharacter> characters, {
   EngineEnv env = const EngineEnv(),
   bool experience = false,
+  bool npcsDie = false,
 }) {
+  final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
   final changed = <String>{};
   final outcomes = <MechanicalOutcome>[];
@@ -315,7 +352,10 @@ MechanicalResult applyMechanicalProposals(
       // XP (#801).
       if (proposal.payload['change'] == experienceGainedChange) {
         final award = _readExperience(proposal, experience);
-        final before = current[MechanicalTarget.player]!;
+        final before = current[MechanicalTarget.player];
+        if (before == null) {
+          throw const ProposalRejection('the story has no player character');
+        }
         final after = awardExperience(before.state, award);
         current[MechanicalTarget.player] = before.withState(after);
         changed.add(MechanicalTarget.player);
@@ -355,7 +395,7 @@ MechanicalResult applyMechanicalProposals(
       }
       final (target, change) = _read(proposal, current);
       final before = current[target]!;
-      final player = target == MechanicalTarget.player;
+      final player = dying.contains(target);
       final named = change.condition?.toLowerCase();
       // The dead stay dead (#568): Undo is the way back.
       if (isDead(before.state) &&
@@ -427,6 +467,19 @@ MechanicalResult applyMechanicalProposals(
     missingConditions: missing,
   );
 }
+
+/// The keys of [characters] that fall dying at 0 hit points, take death
+/// save failures for damage there and die of massive damage (#568): the
+/// player always, and every character when [npcsDie] (#846).
+Set<String> dyingTargets(
+  Map<String, MechanicalCharacter> characters, {
+  required bool npcsDie,
+}) => npcsDie
+    ? characters.keys.toSet()
+    : {
+        if (characters.containsKey(MechanicalTarget.player))
+          MechanicalTarget.player,
+      };
 
 /// The stored spelling of [unconsciousCondition] in [state], or null when
 /// the character is not unconscious.
