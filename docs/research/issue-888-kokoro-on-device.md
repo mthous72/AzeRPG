@@ -80,6 +80,26 @@ What this shows:
 
 Limits of this run: one emulator, one host, one machine load, four sentences, English only, no listening, no 2 GB run, no battery or heat, no background test, no cancel test.
 
+### 2 GB run
+
+The same app and model, on the same AVD started with 2 GB (`-memory 2048`; the system reported 1.97 GB, about 0.88 GB available before the first run). Two runs, one after the other:
+
+| | Run 1 (just after boot) | Run 2 (right after run 1) |
+|---|---|---|
+| Load | 21.6 s | 6.5 s |
+| Memory after load / peak | 314 MB / 389 MB | 533 MB / 617 MB |
+| Generation | Sentence 1: 39.7 s for 3.28 s of audio (real-time factor 12.1). Then 3.7 and 2.8 | 2.7 to 3.2 on all four sentences |
+| Finished | **No.** The log stops after the third sentence, with no "done" line | Yes |
+
+What this shows:
+
+- **It can run in 2 GB, but not reliably.** In run 1 the app's memory fell from 314 MB to 187 MB during the first sentence, so the system was taking the model's pages back. That is why the load took three times longer and the first sentence took 40 s. Run 1 then stopped before it finished. I did not capture why, so a kill by the system is likely but not confirmed.
+- **Run 2 completed** once the system had settled, at a real-time factor near 3 and a peak of 617 MB.
+- **Speed at 2 GB is worse than at 3 GB** (2.7 to 3.2, against 1.7 to 2.9), and slower than real time throughout.
+- **Rule for the app:** below about 3 GB of total RAM, do not offer on-device Kokoro by default. Use the device voices.
+
+The limits above still apply: this is an emulator on a busy host.
+
 ## What a device run must measure (still to do)
 
 On the lowest-end phone the project targets, and one mid-range phone:
