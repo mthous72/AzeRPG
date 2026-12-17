@@ -399,6 +399,92 @@ void main() {
       }
     });
 
+    // The checks the turn showed, apart from death saves and damage.
+    List<String> checksOf(List<String> shown) => [
+      for (final text in shown)
+        if (text.contains(' check: ')) text,
+    ];
+
+    MechanicalState atZero(List<String> conditions) =>
+        MechanicalState.validate({
+          'hit_points_current': 0,
+          'hit_points_maximum': 9,
+          'conditions': conditions,
+        });
+
+    test('a down NPC is not offered, and a check naming one rolls nothing '
+        '(#858)', () async {
+      for (final conditions in [
+        ['unconscious'],
+        ['unconscious', 'stable'],
+        ['unconscious', 'dead'],
+      ]) {
+        database = MemoryDatabase();
+        state = EngineStateStore(database);
+        requests = [];
+        await story();
+        await state.saveMechanicalState(campaignId, teoId, atZero(conditions));
+        final provider = direct([ask(character: 'Teo'), narrated()]);
+
+        final (shown, trace) = await play(provider, 'turn-2', 'Teo picks it');
+
+        expect(checksOf(shown), isEmpty, reason: '$conditions');
+        expect(trace.checkRolled, isFalse);
+        expect(trace.checkActorDown, isTrue);
+        expect(trace.checkActorUnknown, isFalse);
+        final decision = messageText(
+          (requests[0]['messages'] as List).last as Object,
+        );
+        expect(system(0), contains('A character who is down'));
+        expect(
+          [
+            for (final m in requests[0]['messages'] as List)
+              messageText(m as Object),
+          ].where((text) => text.startsWith('Characters:')),
+          ['Characters: Edrin, Mara'],
+          reason: decision,
+        );
+        expect(system(1), isNot(contains('[rules result]')));
+      }
+    });
+
+    test('a living NPC is still checked beside a down one (#858)', () async {
+      await story();
+      await state.saveMechanicalState(
+        campaignId,
+        maraId,
+        atZero(['unconscious']),
+      );
+      await state.saveMechanicalState(campaignId, teoId, teoState);
+      final provider = direct([ask(character: 'Teo'), narrated()]);
+
+      final (shown, trace) = await play(provider, 'turn-2', 'Teo picks it');
+
+      expect(trace.checkRolled, isTrue);
+      expect(trace.checkActorDown, isFalse);
+      expect(checksOf(shown).single, contains('Teo'));
+    });
+
+    test('when every NPC is down no decision is asked for (#858)', () async {
+      await story();
+      for (final id in [edrinId, maraId, teoId]) {
+        await state.saveMechanicalState(
+          campaignId,
+          id,
+          atZero(['unconscious']),
+        );
+      }
+      final provider = direct([narrated(), narrated(), narrated()]);
+
+      final (shown, trace) = await play(provider, 'turn-2', 'Anyone');
+
+      expect(checksOf(shown), isEmpty);
+      expect(trace.checkRolled, isFalse);
+      expect([
+        for (var i = 0; i < requests.length; i++) system(i),
+      ], everyElement(isNot(contains('rules referee'))));
+    });
+
     test('a decision of no check rolls nothing and is not a miss', () async {
       await story();
       final provider = direct(['{"check": null}', narrated()]);

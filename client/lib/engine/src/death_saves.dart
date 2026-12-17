@@ -66,6 +66,13 @@ bool isDying(MechanicalState state) =>
 /// Whether [state] is dead.
 bool isDead(MechanicalState state) => hasCondition(state, deadCondition);
 
+/// Whether [state] is down: dead, dying, stable or otherwise at 0 hit points
+/// or unconscious. A character who is down cannot act (#858).
+bool isDown(MechanicalState state) =>
+    isDead(state) ||
+    state.hitPointsCurrent == 0 ||
+    hasCondition(state, unconsciousCondition);
+
 /// [state] with its saves started at none, as a character falls to 0.
 MechanicalState startDeathSaves(MechanicalState state) =>
     state.copyWith({'death_save_successes': 0, 'death_save_failures': 0});

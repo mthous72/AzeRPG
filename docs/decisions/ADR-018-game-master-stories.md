@@ -136,6 +136,12 @@ either play style; its prompts are as they were, byte for byte.
   engine rolls with that NPC's sheet and state (`CheckStats`; an NPC with no sheet rolls as every
   score 10), with the same seed as a player's check. A direction such as "Teo tries to pick the
   lock" is what the decision reads, with the cast names and its own instructions.
+- **A down NPC cannot make a check (#858).** An NPC who is down, meaning dead, dying, stable, at 0
+  hit points or unconscious (`isDown`), is left out of the `Characters:` line and the instructions
+  say not to name one. A check naming one anyway rolls nothing and the turn goes on
+  (`TurnTrace.checkActorDown`, `check_actor_down` in the trace report). When every NPC of the cast is
+  down no decision is asked for. The NPC still rolls death saves and takes damage as above; only
+  acting is refused. A player story is unchanged.
 - **Shown to the game master.** The roll text starts with the NPC's name (`describeCheck(actor:)`),
   and is the same margin note as a player's check. The saved `rule_check` outcome has a device-only
   `actor` key in its payload. `NarrativeCheckRequest` and `RuleCheckResult` are not changed.
