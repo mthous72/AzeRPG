@@ -1,0 +1,11 @@
+{
+  "kael":    {"name": "Kael", "aliases": [], "player": true},
+  "mara":    {"name": "Mara", "aliases": ["Captain Voss", "the captain"]},
+  "ren":     {"name": "Ren", "aliases": ["the scout"]},
+  "ilse":    {"name": "Ilse", "aliases": ["Sister Ilse", "the cleric"]},
+  "teo":     {"name": "Teo", "aliases": ["Teodor", "the rogue"]},
+  "brann":   {"name": "Brann", "aliases": ["Old Brann", "the smith"]},
+  "orsa":    {"name": "Lady Orsa", "aliases": ["Orsa", "the duchess"]},
+  "hale":    {"name": "Warden Hale", "aliases": ["Hale", "the Warden"]},
+  "hale_jr": {"name": "Young Hale", "aliases": []}
+}
