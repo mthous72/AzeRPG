@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "ruleset": "srd-5.2.1",
+  "class": "wizard",
+  "subclass": "evoker",
+  "level": 3,
+  "species": "elf",
+  "species_detail": "",
+  "background": "sage",
+  "ability_method": "standard_array",
+  "base_scores": {
+    "strength": 8,
+    "dexterity": 13,
+    "constitution": 14,
+    "intelligence": 15,
+    "wisdom": 12,
+    "charisma": 10
+  },
+  "rolled_sets": [],
+  "background_bonuses": {
+    "intelligence": 2,
+    "wisdom": 1
+  },
+  "improvements": {},
+  "skill_proficiencies": [
+    "arcana",
+    "history",
+    "investigation",
+    "medicine",
+    "perception"
+  ],
+  "saving_throw_proficiencies": [
+    "intelligence",
+    "wisdom"
+  ],
+  "class_equipment": null,
+  "background_equipment": null,
+  "equipment": [],
+  "gold": 0,
+  "spells": [
+    {
+      "spell": "fire-bolt",
+      "prepared": true
+    },
+    {
+      "spell": "magic-missile",
+      "prepared": true
+    }
+  ],
+  "other_proficiencies": [],
+  "overrides": {},
+  "override_history": []
+}

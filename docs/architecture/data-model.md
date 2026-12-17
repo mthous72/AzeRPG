@@ -226,7 +226,7 @@ A rules-campaign character may have a fifth edition character sheet built from t
 [ADR-012](../decisions/ADR-012-srd-character-sheets.md)). The `characters` payload keeps it at
 `extensions.character_sheet`, a device-only `CharacterSheet`
 (`client/lib/engine/src/character_sheet.dart`): `ruleset` (`srd-5.2.1`), `class`, `subclass` (from
-level 3), `level`, `species`, `species_detail`, `background`, `ability_method`, `base_scores`,
+level 3), `level` (or, for a multiclass sheet, `classes` instead of those three, see below), `species`, `species_detail`, `background`, `ability_method`, `base_scores`,
 `rolled_sets`, `background_bonuses`, `improvements`, `skill_proficiencies`,
 `saving_throw_proficiencies`, the chosen equipment options, `equipment` (item key, name, quantity,
 equipped), `gold`, `spells`, `other_proficiencies`, and the player's `overrides` with their
@@ -237,6 +237,20 @@ bonus, armor class, hit points, hit dice, speed, saving throws, skills, proficie
 `spell_slots_<n>` resources), so code that knows nothing of sheets reads an ordinary character. No
 table or schema version changed: a sheet travels inside the character payload, and a sheet that does
 not validate is kept as data and ignored.
+
+A sheet with two or more classes (#866, [ADR-021](../decisions/ADR-021-multiclass-sheets.md)) has
+`schema_version` 2 and `classes`, an ordered list of `{class, subclass, level}` whose first entry is the
+starting class, instead of `class`, `subclass` and `level`; it may also have `last_levelled_class`, the
+class the player levelled last. The total level is the sum, 1 to 20. A sheet with one class is
+stored in the one-class form above, with `schema_version` 1, so it is byte for byte what earlier
+builds wrote and read. The derived values in `mechanical` change in three ways, all inside fields and
+keys that already exist: with two or more die sizes `hit_dice` is `3d10+2d6` and the dice are counted
+as `hit_dice_d<size>` in `resources` and `resources_spent`; the ordinary spell slots are
+`spell_slots_<n>` from the pooled caster level; and a Warlock's Pact Magic slots are `pact_slots_<n>`
+(a one-class Warlock keeps `spell_slots_<n>`). An earlier build keeps a multiclass sheet as data,
+because it has no `class` or `level` to read, and plays the numbers last written to the card. Bundles
+carry the sheet inside the character, so no bundle format changed. An imported card's own
+`extensions` are kept under `extensions.extensions`, so they are never read as a sheet.
 
 ## Places and lore kept with a character
 
