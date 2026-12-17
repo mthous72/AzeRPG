@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
+import '../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show Location, LocationDiscovery, NewPlaces;
@@ -49,7 +50,7 @@ class PlacesPage extends StatefulWidget {
 
   /// Picks the lorebook file; the platform's file picker when null. Tests
   /// pass a fake.
-  final Future<PlatformFile?> Function()? pickFile;
+  final Future<PickedFile?> Function()? pickFile;
 
   /// Whether the **New places** setting and the suggested places are shown:
   /// only with Advanced features on, since Simple mode adds places by
@@ -450,14 +451,9 @@ class _PlacesPageState extends State<PlacesPage>
     });
   }
 
-  Future<PlatformFile?> _pickFile() async {
+  Future<PickedFile?> _pickFile() async {
     if (widget.pickFile case final pick?) return pick();
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['json'],
-      withData: true,
-    );
-    return result?.files.single;
+    return pickFileWithData(allowedExtensions: ['json']);
   }
 
   /// Imports a lorebook file (#357): the player picks it, sets each entry

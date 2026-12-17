@@ -1,4 +1,5 @@
-import 'package:file_picker/file_picker.dart';
+import '../../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/portable/campaign_bundle.dart';
@@ -11,7 +12,7 @@ import 'save_file.dart';
 
 /// Chooses a file to import or restore; the platform file picker by
 /// default.
-typedef PickBundle = Future<PlatformFile?> Function();
+typedef PickBundle = Future<PickedFile?> Function();
 
 /// What a restore tells the player last, every time (#560): keys are never
 /// in a backup.
@@ -168,8 +169,7 @@ Future<bool> restoreFromBackup(
   }
 }
 
-Future<PlatformFile?> _pickFile() async {
+Future<PickedFile?> _pickFile() async {
   // Any file type: Android does not filter by a custom extension.
-  final result = await FilePicker.platform.pickFiles(withData: true);
-  return result?.files.single;
+  return pickFileWithData();
 }

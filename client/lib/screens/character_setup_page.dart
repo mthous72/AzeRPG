@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
+import '../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show MechanicalState, SrdRules, formatTimestamp;
@@ -73,7 +74,7 @@ class CharacterSetupPage extends StatefulWidget {
   });
   final CampaignStore campaignStore;
   final CharacterRole role;
-  final Future<PlatformFile?> Function()? pickFile;
+  final Future<PickedFile?> Function()? pickFile;
 
   /// The saved character to edit, or null for a new one.
   final Map<String, dynamic>? initial;
@@ -345,14 +346,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     super.dispose();
   }
 
-  Future<PlatformFile?> _pickFile() async {
+  Future<PickedFile?> _pickFile() async {
     if (widget.pickFile case final pick?) return pick();
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
+    return pickFileWithData(
       allowedExtensions: ['json', 'md', 'markdown', 'png'],
-      withData: true,
     );
-    return result?.files.single;
   }
 
   Future<void> _import() async {
@@ -552,7 +550,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// it cannot be used (import-only mode, #433). Cancelling the [first] pick
   /// leaves the page; cancelling a later one keeps what is shown.
   Future<void> _chooseCard({bool first = false}) async {
-    final PlatformFile? file;
+    final PickedFile? file;
     try {
       file = await _pickFile();
     } catch (_) {

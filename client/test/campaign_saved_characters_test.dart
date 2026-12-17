@@ -10,7 +10,7 @@ import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,7 +33,7 @@ void main() {
   late LocalCampaignStore store;
   CampaignSummary? created;
   var picks = 0;
-  late List<PlatformFile> files;
+  late List<PickedFile> files;
 
   setUp(() {
     files = [];
@@ -181,7 +181,7 @@ void main() {
       await open(tester);
       final bytes = utf8.encode(jsonEncode(charaCardV2(name: 'Mara')));
       files.add(
-        PlatformFile(name: 'mara.json', size: bytes.length, bytes: bytes),
+        PickedFile(name: 'mara.json', size: bytes.length, bytes: bytes),
       );
       await tapKey(tester, 'simple-character');
       await tap(tester, find.text('Use this character'));

@@ -28,7 +28,7 @@ import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
-import 'package:file_picker/file_picker.dart' show PlatformFile;
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,9 +122,9 @@ CampaignCastService service(MemoryDatabase database) => CampaignCastService(
 );
 
 /// A JSON character card named [name], as the file picker returns it.
-PlatformFile cardFile(String name) {
+PickedFile cardFile(String name) {
   final bytes = utf8.encode(jsonEncode(charaCardV2(name: name)));
-  return PlatformFile(
+  return PickedFile(
     name: '${name.toLowerCase().trim()}.json',
     size: bytes.length,
     bytes: bytes,
@@ -1417,7 +1417,7 @@ void main() {
               cast: service(database),
               advancedFeatures: false,
               // The picker stays open, so the step stays on screen.
-              pickFile: () => Completer<PlatformFile?>().future,
+              pickFile: () => Completer<PickedFile?>().future,
             ),
           ),
         );
@@ -1439,7 +1439,7 @@ void main() {
   });
 
   group('simple mode (#436)', () {
-    late List<PlatformFile> files;
+    late List<PickedFile> files;
 
     setUp(() => files = []);
 

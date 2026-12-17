@@ -13,7 +13,7 @@ import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/turns/offline_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -86,13 +86,13 @@ class _RecordingStore extends LocalCampaignStore {
   }
 }
 
-PlatformFile card(String name) {
+PickedFile card(String name) {
   final bytes = utf8.encode(
     jsonEncode(
       charaCardV2(name: name, data: {'first_mes': '{{char}} greets {{user}}.'}),
     ),
   );
-  return PlatformFile(
+  return PickedFile(
     name: '${name.toLowerCase().trim()}.json',
     size: bytes.length,
     bytes: bytes,
@@ -102,7 +102,7 @@ PlatformFile card(String name) {
 void main() {
   late MemoryDatabase database;
   late _RecordingStore store;
-  late List<PlatformFile> files;
+  late List<PickedFile> files;
   CampaignSummary? created;
 
   setUp(() {

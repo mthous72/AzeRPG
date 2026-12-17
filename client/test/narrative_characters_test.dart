@@ -9,7 +9,7 @@ import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:azerpg_client/services/characters/character_import_service.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -302,7 +302,7 @@ void main() {
             campaignStore: store,
             role: CharacterRole.npc,
             narrative: narrative,
-            pickFile: () async => PlatformFile(
+            pickFile: () async => PickedFile(
               name: 'mara.json',
               size: 2,
               bytes: Uint8List.fromList(utf8.encode('{}')),

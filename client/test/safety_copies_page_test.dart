@@ -10,7 +10,7 @@ import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/portable/safety_copies.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,13 +68,13 @@ void main() {
   });
 
   /// A file from another device whose "Marsh Lights" has 3 turns.
-  Future<PlatformFile> otherDevicesFile(WidgetTester tester) async {
+  Future<PickedFile> otherDevicesFile(WidgetTester tester) async {
     final bytes = (await tester.runAsync(() async {
       final other = MemoryDatabase();
       await seedCampaign(other, 'c1', turns: 3, prefix: 'phone');
       return CampaignPorter(other).export(['c1']);
     }))!;
-    return PlatformFile(
+    return PickedFile(
       name: 'marsh.azerpg.json',
       size: bytes.length,
       bytes: bytes,
@@ -92,7 +92,7 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     bool safety = true,
-    PlatformFile? picked,
+    PickedFile? picked,
   }) async {
     await tester.pumpWidget(
       MaterialApp(

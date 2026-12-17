@@ -7,7 +7,7 @@ import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
@@ -398,7 +398,7 @@ void main() {
                       builder: (_) => CharacterSetupPage(
                         campaignStore: api,
                         role: slot,
-                        pickFile: () async => PlatformFile(
+                        pickFile: () async => PickedFile(
                           name: 'mara.json',
                           size: 2,
                           bytes: Uint8List.fromList(utf8.encode('{}')),
@@ -502,7 +502,7 @@ void main() {
             campaignStore: FakeCharacterStore(card: _cardJson(role: 'user')),
             role: CharacterRole.npc,
             roleLabel: 'NPC',
-            pickFile: () async => PlatformFile(
+            pickFile: () async => PickedFile(
               name: 'mara.json',
               size: 2,
               bytes: Uint8List.fromList(utf8.encode('{}')),
@@ -782,7 +782,7 @@ void main() {
                         campaignStore: api,
                         role: CharacterRole.npc,
                         repairer: repairer,
-                        pickFile: () async => PlatformFile(
+                        pickFile: () async => PickedFile(
                           name: 'mara.json',
                           size: 2,
                           bytes: Uint8List.fromList(utf8.encode('{}')),

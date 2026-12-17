@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
+import '../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../services/campaigns/campaign_deleter.dart';
@@ -69,7 +70,7 @@ class ResumeCampaignPage extends StatefulWidget {
   final SafetyCopies? safetyCopies;
 
   /// Chooses a file to import; the platform file picker by default.
-  final Future<PlatformFile?> Function()? pickBundle;
+  final Future<PickedFile?> Function()? pickBundle;
 
   /// Saves an export and a story export from this page (#548); the
   /// platform save dialog by default. The play screen saves with the
@@ -151,11 +152,10 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
         if (message != null && mounted) _show(message);
       });
 
-  Future<PlatformFile?> _pick() async {
+  Future<PickedFile?> _pick() async {
     if (widget.pickBundle case final pick?) return pick();
     // Any file type: Android does not filter by a custom extension.
-    final result = await FilePicker.platform.pickFiles(withData: true);
-    return result?.files.single;
+    return pickFileWithData();
   }
 
   Future<void> _export(List<CampaignSummary> campaigns) async {

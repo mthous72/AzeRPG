@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart' show PlatformFile;
+import '../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show maxCampaignNpcs;
@@ -124,7 +125,7 @@ class GameMasterCreationPage extends StatefulWidget {
   final CardCharacterService? cardCharacters;
 
   /// Picks a card file for an import; the platform's picker by default.
-  final Future<PlatformFile?> Function()? pickFile;
+  final Future<PickedFile?> Function()? pickFile;
 
   @override
   State<GameMasterCreationPage> createState() => _GameMasterCreationPageState();

@@ -11,7 +11,7 @@ import 'package:azerpg_client/services/characters/relationship_suggester.dart';
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/model_router.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,7 +73,7 @@ class _Models implements TaskModels {
   Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
 }
 
-PlatformFile _file(String name, {String? scenario}) {
+PickedFile _file(String name, {String? scenario}) {
   final bytes = utf8.encode(
     jsonEncode(
       charaCardV2(
@@ -82,7 +82,7 @@ PlatformFile _file(String name, {String? scenario}) {
       ),
     ),
   );
-  return PlatformFile(
+  return PickedFile(
     name: '${name.toLowerCase()}.json',
     size: bytes.length,
     bytes: bytes,
@@ -96,7 +96,7 @@ const _spouse =
 void main() {
   late MemoryDatabase database;
   late LocalCampaignStore store;
-  late List<PlatformFile> files;
+  late List<PickedFile> files;
   late _Client client;
   CampaignSummary? created;
 
@@ -143,11 +143,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> importCard(
-    WidgetTester tester,
-    Key key,
-    PlatformFile file,
-  ) async {
+  Future<void> importCard(WidgetTester tester, Key key, PickedFile file) async {
     files.add(file);
     await tapKey(tester, key);
     final use = find.text('Use this character');

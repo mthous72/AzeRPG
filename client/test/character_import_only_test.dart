@@ -11,7 +11,7 @@ import 'package:azerpg_client/screens/widgets/lorebook_review_dialog.dart';
 import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:azerpg_client/services/characters/lorebook_suggester.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,27 +33,27 @@ void main() {
             ..tEXt('chara', charaPayload(charaCardV2(name: name))))
           .build();
 
-  PlatformFile pngFile(String name) {
+  PickedFile pngFile(String name) {
     final png = cardPng(name);
-    return PlatformFile(
+    return PickedFile(
       name: '${name.toLowerCase()}.png',
       size: png.length,
       bytes: png,
     );
   }
 
-  PlatformFile jsonFile(String name) {
+  PickedFile jsonFile(String name) {
     final bytes = utf8.encode(jsonEncode(charaCardV2(name: name)));
-    return PlatformFile(
+    return PickedFile(
       name: '${name.toLowerCase()}.json',
       size: bytes.length,
       bytes: bytes,
     );
   }
 
-  PlatformFile fixture(String name) {
+  PickedFile fixture(String name) {
     final bytes = File('../fixtures/character_cards/$name').readAsBytesSync();
-    return PlatformFile(name: name, size: bytes.length, bytes: bytes);
+    return PickedFile(name: name, size: bytes.length, bytes: bytes);
   }
 
   group('problemWith', () {
@@ -162,7 +162,7 @@ void main() {
     /// picks with [files] in turn (null, or none left, is a cancelled pick).
     Future<void> pumpImportOnly(
       WidgetTester tester, {
-      required List<PlatformFile?> files,
+      required List<PickedFile?> files,
       bool narrative = false,
       CampaignStore? store,
       Map<String, dynamic>? initial,
@@ -401,7 +401,7 @@ void main() {
         await pumpImportOnly(
           tester,
           files: [
-            PlatformFile(
+            PickedFile(
               name: 'huge.png',
               size: 21 * 1024 * 1024,
               bytes: Uint8List(1),
@@ -426,7 +426,7 @@ void main() {
         final png = (PngBuilder()..tEXt('chara', 'not base64 !!!')).build();
         await pumpImportOnly(
           tester,
-          files: [PlatformFile(name: 'bad.png', size: png.length, bytes: png)],
+          files: [PickedFile(name: 'bad.png', size: png.length, bytes: png)],
         );
         expectProblem(
           'This file cannot be read as a character card.',
@@ -447,7 +447,7 @@ void main() {
         await pumpImportOnly(
           tester,
           files: [
-            PlatformFile(name: 'binary.json', size: bytes.length, bytes: bytes),
+            PickedFile(name: 'binary.json', size: bytes.length, bytes: bytes),
           ],
         );
         expectProblem('This file cannot be read as a character card.');
@@ -456,7 +456,7 @@ void main() {
       testWidgets('a file with no bytes', (tester) async {
         await pumpImportOnly(
           tester,
-          files: [PlatformFile(name: 'empty.json', size: 10)],
+          files: [PickedFile(name: 'empty.json', size: 10)],
         );
         expectProblem('This file cannot be read as a character card.');
       });
@@ -598,7 +598,7 @@ void main() {
         final bytes = File(
           '../fixtures/character_cards/json_chara_v2_lorebook.json',
         ).readAsBytesSync();
-        final file = PlatformFile(
+        final file = PickedFile(
           name: 'json_chara_v2_lorebook.json',
           size: bytes.length,
           bytes: bytes,
