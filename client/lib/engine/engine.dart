@@ -21,6 +21,7 @@ export 'src/refusal_check.dart';
 export 'src/check_advantage.dart';
 export 'src/check_decision.dart';
 export 'src/check_stats.dart';
+export 'src/conditions.dart';
 export 'src/context.dart';
 export 'src/continuity.dart';
 export 'src/death_saves.dart';

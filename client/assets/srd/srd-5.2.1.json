@@ -6696,6 +6696,179 @@
    "weapon_proficiencies": "Simple weapons"
   }
  ],
+ "conditions": [
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": true,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "blinded",
+   "name": "Blinded",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "charmed",
+   "name": "Charmed",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "deafened",
+   "name": "Deafened",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": true,
+   "implies": [],
+   "key": "exhaustion",
+   "name": "Exhaustion",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": true,
+   "has_levels": false,
+   "implies": [],
+   "key": "frightened",
+   "name": "Frightened",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "grappled",
+   "name": "Grappled",
+   "speed_zero": true
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "incapacitated",
+   "name": "Incapacitated",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "invisible",
+   "name": "Invisible",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [
+    "strength",
+    "dexterity"
+   ],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [
+    "incapacitated"
+   ],
+   "key": "paralyzed",
+   "name": "Paralyzed",
+   "speed_zero": true
+  },
+  {
+   "auto_fail_saves": [
+    "strength",
+    "dexterity"
+   ],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [
+    "incapacitated"
+   ],
+   "key": "petrified",
+   "name": "Petrified",
+   "speed_zero": true
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": true,
+   "has_levels": false,
+   "implies": [],
+   "key": "poisoned",
+   "name": "Poisoned",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": true,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "prone",
+   "name": "Prone",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [],
+   "disadvantage_on_attacks_only": true,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [],
+   "key": "restrained",
+   "name": "Restrained",
+   "speed_zero": true
+  },
+  {
+   "auto_fail_saves": [
+    "strength",
+    "dexterity"
+   ],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [
+    "incapacitated"
+   ],
+   "key": "stunned",
+   "name": "Stunned",
+   "speed_zero": false
+  },
+  {
+   "auto_fail_saves": [
+    "strength",
+    "dexterity"
+   ],
+   "disadvantage_on_attacks_only": false,
+   "disadvantage_on_checks": false,
+   "has_levels": false,
+   "implies": [
+    "incapacitated",
+    "prone"
+   ],
+   "key": "unconscious",
+   "name": "Unconscious",
+   "speed_zero": true
+  }
+ ],
  "feats": [
   {
    "category": "general",
