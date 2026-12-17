@@ -2,7 +2,7 @@
 // story played with the rules, every dying NPC rolls a death save at the
 // start of the turn, each with its own seeded die. Player stories, narrative
 // game master stories and opening turns are unchanged. Tests build the story
-// rows directly, so they bypass the refusal of D&D 5e game master stories.
+// rows directly.
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';

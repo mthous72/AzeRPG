@@ -76,6 +76,7 @@ abstract final class LocalDatabaseSchema {
     LocalDatabaseMigration(12, _noRowChanges),
     LocalDatabaseMigration(13, _noRowChanges),
     LocalDatabaseMigration(14, _npcMemoriesAsFacts),
+    LocalDatabaseMigration(15, _noRowChanges),
   ];
 
   /// Version 2 adds snapshots and the schema table.
@@ -98,7 +99,8 @@ abstract final class LocalDatabaseSchema {
   /// A step that changes no row. Version 9 keeps lore on campaign facts
   /// (#474), 11 a dying character's death saves (#568), 12 what the story
   /// spent of a character's resources and hit dice (#569) and 13 lets a
-  /// campaign be a game master story with no player character (#779). The
+  /// campaign be a game master story with no player character (#779) and 15
+  /// lets that story play the D&D 5e rules style (#784). The
   /// bump only makes an older build refuse the database rather than strip
   /// or fail on what it cannot read.
   static Future<void> _noRowChanges(Database db) async {}

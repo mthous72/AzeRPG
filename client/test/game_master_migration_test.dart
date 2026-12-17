@@ -54,4 +54,60 @@ void main() {
       expect(await check.getVersion(), LocalDatabase.schemaVersion);
     },
   );
+
+  test(
+    'a schema 14 database upgrades with its game master story unchanged (#784)',
+    () async {
+      expect(LocalDatabase.schemaVersion, greaterThanOrEqualTo(15));
+      final first = await LocalDatabase.open();
+      await first.put('campaigns', 'g1', {
+        'id': 'g1',
+        'title': 'Marsh Lights',
+        'premise': 'Lights over the marsh.',
+        'story_kind': 'game_master',
+        'play_style': 'narrative',
+      });
+      await first.close();
+
+      final file = path.join(
+        (await getApplicationSupportDirectory()).path,
+        'azerpg.sqlite3',
+      );
+      final raw = await databaseFactoryFfi.openDatabase(file);
+      await raw.setVersion(14);
+      await raw.close();
+
+      final upgraded = await LocalDatabase.open();
+      addTearDown(upgraded.close);
+      final row = (await upgraded.get('campaigns', 'g1'))!;
+      expect(row['title'], 'Marsh Lights');
+      expect(row['play_style'], 'narrative');
+      expect(isGameMasterStory(row), isTrue);
+      // A story may now play the rules style.
+      await upgraded.put('campaigns', 'g1', {...row, 'play_style': 'rules'});
+      expect(
+        storyKindProblem((await upgraded.get('campaigns', 'g1'))!),
+        isNull,
+      );
+
+      final check = await databaseFactoryFfi.openDatabase(file);
+      addTearDown(check.close);
+      expect(await check.getVersion(), LocalDatabase.schemaVersion);
+    },
+  );
+
+  test('a build of schema 14 refuses what this one saves (#784)', () async {
+    // The older build's check is the version: a database one above its own
+    // is a newer one, so a story that plays the rules is never read by it.
+    expect(LocalDatabase.schemaVersion, greaterThan(14));
+    final first = await LocalDatabase.open();
+    await first.close();
+    final file = path.join(
+      (await getApplicationSupportDirectory()).path,
+      'azerpg.sqlite3',
+    );
+    final raw = await databaseFactoryFfi.openDatabase(file);
+    addTearDown(raw.close);
+    expect(await raw.getVersion(), greaterThan(14));
+  });
 }

@@ -2,14 +2,14 @@
 // the rules, the check decision names the NPC who makes the check, the engine
 // rolls with that NPC's numbers, and the roll is shown, told to the model,
 // saved and reloaded with the NPC's name. Player stories are unchanged, byte
-// for byte. Tests build the story rows directly, so they bypass the refusal
-// of D&D 5e game master stories.
+// for byte. Tests build the story rows directly.
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -408,6 +408,43 @@ void main() {
       expect(shown, isEmpty);
       expect(trace.checkActorUnknown, isFalse);
       expect(requests, hasLength(2));
+    });
+
+    test('the status line shows the NPCs who are hurt (#784)', () async {
+      await story();
+      final engine = DeviceTurnEngine(
+        LocalTurnStore(database, recapLabel: 'Recap'),
+      );
+      expect(await engine.status(campaignId), isEmpty);
+      await state.saveMechanicalState(
+        campaignId,
+        maraId,
+        MechanicalState.validate({
+          'hit_points_current': 7,
+          'hit_points_maximum': 12,
+          'conditions': ['poisoned'],
+        }),
+      );
+      await state.saveMechanicalState(campaignId, teoId, teoState);
+      expect(await engine.status(campaignId), [
+        'Mara: 7/12 hit points · poisoned',
+      ]);
+    });
+
+    test('a narrative game master story shows no status line', () async {
+      await story(style: 'narrative');
+      await state.saveMechanicalState(
+        campaignId,
+        maraId,
+        MechanicalState.validate({
+          'hit_points_current': 7,
+          'hit_points_maximum': 12,
+        }),
+      );
+      final engine = DeviceTurnEngine(
+        LocalTurnStore(database, recapLabel: 'Recap'),
+      );
+      expect(await engine.status(campaignId), isEmpty);
     });
 
     test('a narrative game master story asks nothing', () async {
