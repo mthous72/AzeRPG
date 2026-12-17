@@ -41,7 +41,8 @@ const journalNoNarration = 'The player took an action.';
 /// turn was played, or null when it had no outline or the outline was
 /// finished: the entry names that act, scene and beat. [relationshipMilestone]
 /// says the turn was a milestone of a relationship campaign. [beatFinished] says
-/// the turn finished that beat.
+/// the turn finished that beat. A caller that knows only the active beat
+/// gives [beatId] instead of a [position].
 ///
 /// The entry holds only what the player wrote and was shown, cut to the
 /// lengths a journal entry allows. Its time is the turn's.
@@ -50,6 +51,7 @@ JournalEntry turnJournalEntry(
   OutlinePosition? position,
   bool beatFinished = false,
   bool relationshipMilestone = false,
+  String? beatId,
   EngineEnv env = const EngineEnv(),
 }) {
   var narration = pyStrip(turn.narration);
@@ -73,7 +75,7 @@ JournalEntry turnJournalEntry(
     'event_type': eventType,
     'act_id': position?.act.id,
     'scene_id': position?.scene.id,
-    'beat_id': position?.beat.id,
+    'beat_id': position?.beat.id ?? beatId,
     'created_at': turn.createdAt,
   }, env);
 }

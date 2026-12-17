@@ -41,6 +41,7 @@ import 'errors.dart';
 import 'locations.dart' show locationKey;
 import 'models.dart';
 import 'names_in_play.dart';
+import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'timestamp.dart';
@@ -662,39 +663,28 @@ FactChanges applyFactProposals(
 }) {
   final known = [...existing];
   final recorded = <String, CampaignFact>{};
-  final appliedIds = <String>[];
   final rejected = <RejectedFactProposal>[];
-  for (final proposal in turn.proposedUpdates) {
-    if (!factProposalTypes.contains(proposal.type)) continue;
-    if (appliedIds.length >= maxFactsPerTurn) {
-      rejected.add(RejectedFactProposal(
-          proposal, 'more than $maxFactsPerTurn in a turn'));
-      continue;
-    }
-    try {
+  final appliedIds = applyProposals(
+    turn.proposedUpdates,
+    accepts: (proposal) => factProposalTypes.contains(proposal.type),
+    cap: maxFactsPerTurn,
+    overCap: 'more than $maxFactsPerTurn in a turn',
+    apply: (proposal, _) {
       final fact = _fact(turn, proposal, characters, known, env);
       known
         ..removeWhere((other) => other.id == fact.id)
         ..add(fact);
       recorded[fact.id] = fact;
-      appliedIds.add(proposal.id);
-    } on _Rejection catch (rejection) {
-      rejected.add(RejectedFactProposal(proposal, rejection.problem));
-    } on EngineValueError {
-      rejected.add(RejectedFactProposal(proposal, 'not a valid change'));
-    }
-  }
+      return true;
+    },
+    onRejected: (proposal, rejection) =>
+        rejected.add(RejectedFactProposal(proposal, rejection.problem)),
+  );
   return FactChanges(
     recorded: recorded.values.toList(),
     appliedIds: appliedIds,
     rejected: rejected,
   );
-}
-
-class _Rejection implements Exception {
-  const _Rejection(this.problem);
-
-  final String problem;
 }
 
 CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
@@ -719,15 +709,16 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
     _ => const {'statement', 'status', 'visibility', 'pinned'},
   };
   if (!payload.keys.every(allowed.contains)) {
-    throw const _Rejection('it has fields a fact does not');
+    throw const ProposalRejection('it has fields a fact does not');
   }
   if (payload.containsKey('pinned') && payload['pinned'] is! bool) {
-    throw const _Rejection('its "pinned" is not true or false');
+    throw const ProposalRejection('its "pinned" is not true or false');
   }
   final pinWanted = payload['pinned'] == true;
   Character character(String key) {
     final reference = payload[key];
-    if (reference is! String) throw _Rejection('it names no "$key" character');
+    if (reference is! String)
+      throw ProposalRejection('it names no "$key" character');
     final wanted = pyStrip(reference).toLowerCase();
     for (final candidate in characters) {
       if (candidate.id == reference ||
@@ -735,7 +726,7 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
         return candidate;
       }
     }
-    throw _Rejection('its "$key" is not a character of the campaign');
+    throw ProposalRejection('its "$key" is not a character of the campaign');
   }
 
   // Visibility is left to the model's choice, and is director when it
@@ -758,7 +749,7 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
           fact.ownerId == owner.id &&
           fact.record is Memory &&
           _same((fact.record as Memory).content) == same)) {
-        throw const _Rejection('it is already recorded');
+        throw const ProposalRejection('it is already recorded');
       }
       return _pinned(CampaignFact.memory(turn.campaignId, owner.id, memory),
           pinWanted || memory.importance >= pinImportance, null);
@@ -766,10 +757,10 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
       final from = character('from');
       final to = character('to');
       if (from.id == to.id) {
-        throw const _Rejection('a character cannot relate to itself');
+        throw const ProposalRejection('a character cannot relate to itself');
       }
       if (!payload.containsKey('value')) {
-        throw const _Rejection('it has no value');
+        throw const ProposalRejection('it has no value');
       }
       final earlier = [
         for (final fact in known)
@@ -798,7 +789,7 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
       if (known.any((other) =>
           other.record is WorldFact &&
           _same((other.record as WorldFact).statement) == same)) {
-        throw const _Rejection('it is already recorded');
+        throw const ProposalRejection('it is already recorded');
       }
       return _pinned(
           CampaignFact.worldFact(turn.campaignId, fact), pinWanted, null);
