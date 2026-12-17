@@ -372,11 +372,37 @@ NarrativeCheckRequest checkRequest(
   int? seed,
   EngineEnv env = const EngineEnv(),
 }) {
+  final basis = _checkBasis(decision, stats);
+  final effects = checkAdvantageOf(decision, stats: stats, rules: rules);
+  final other = (basis.rest + effects.penaltyTotal).clamp(-100, 100);
+  return NarrativeCheckRequest.validate({
+    'check_kind': decision.kind,
+    'ability': basis.ability,
+    'skill_or_save': decision.skill,
+    'ability_score': stats.score(basis.ability),
+    'dc': checkDc(decision.difficulty, rules),
+    'seed': seed,
+    if (basis.addsProficiency) ...{
+      'proficient': true,
+      'proficiency_bonus': stats.proficiencyBonus,
+    },
+    if (other != 0) 'other_modifier': other,
+    'advantage': effects.state,
+  }, env);
+}
+
+/// What [checkRequest] rolls [decision] with, before the effects of the
+/// character's state.
+({String ability, bool addsProficiency, int rest, String? restSource})
+_checkBasis(CheckDecision decision, CheckStats stats) {
   var ability = decision.ability;
   // The ability [total] already holds the modifier of.
   var totalAbility = ability;
   var proficient = false;
   int? total;
+  // The sheet's name for the stat [total] is, to see if it is overridden.
+  String? stat;
+  String? statName;
   switch (decision.kind) {
     case CheckKind.skill:
       final skill = decision.skill;
@@ -386,6 +412,8 @@ NarrativeCheckRequest checkRequest(
         totalAbility = ability;
         proficient = stats.skillProficiencies.contains(key);
         total = stats.skill(key);
+        stat = 'skills.$key';
+        statName = 'skill';
       }
     case CheckKind.ability:
       final skill = decision.skill;
@@ -396,37 +424,33 @@ NarrativeCheckRequest checkRequest(
         totalAbility = usual;
         proficient = stats.skillProficiencies.contains(key);
         total = stats.skill(key);
+        stat = 'skills.$key';
+        statName = 'skill';
       }
     case CheckKind.savingThrow:
       proficient = stats.savingThrowProficiencies.contains(ability);
       total = stats.save(ability);
+      stat = 'saving_throws.${abilityKey(ability)}';
+      statName = 'save';
   }
-  final effects = checkAdvantageOf(decision, stats: stats, rules: rules);
   final proficiencyBonus = stats.proficiencyBonus;
   final addsProficiency = proficient && proficiencyBonus != null;
-  final score = stats.score(ability);
-  final other =
-      ((total == null
-                  ? 0
-                  : total -
-                        stats.modifier(totalAbility) -
-                        (addsProficiency ? proficiencyBonus : 0)) +
-              effects.penaltyTotal)
-          .clamp(-100, 100);
-  return NarrativeCheckRequest.validate({
-    'check_kind': decision.kind,
-    'ability': ability,
-    'skill_or_save': decision.skill,
-    'ability_score': score,
-    'dc': checkDc(decision.difficulty, rules),
-    'seed': seed,
-    if (addsProficiency) ...{
-      'proficient': true,
-      'proficiency_bonus': proficiencyBonus,
-    },
-    if (other != 0) 'other_modifier': other,
-    'advantage': effects.state,
-  }, env);
+  final rest = total == null
+      ? 0
+      : total -
+            stats.modifier(totalAbility) -
+            (addsProficiency ? proficiencyBonus : 0);
+  return (
+    ability: ability,
+    addsProficiency: addsProficiency,
+    rest: rest,
+    // What the rest of the total is, as the player is shown it (#879).
+    restSource: rest == 0
+        ? null
+        : stats.overrides.contains(stat)
+        ? 'sheet override'
+        : '$statName bonus',
+  );
 }
 
 /// The target number of a check of [difficulty], a key of
@@ -445,14 +469,21 @@ CheckAdvantage checkAdvantageOf(
   CheckDecision decision, {
   CheckStats stats = CheckStats.none,
   EngineRules rules = EngineRules.standard,
-}) => checkAdvantage(
-  kind: decision.kind,
-  ability: decision.ability,
-  skill: decision.skill,
-  requested: decision.advantage,
-  stats: stats,
-  rules: rules,
-);
+}) {
+  final basis = _checkBasis(decision, stats);
+  return checkAdvantage(
+    kind: decision.kind,
+    ability: decision.ability,
+    skill: decision.skill,
+    requested: decision.advantage,
+    stats: stats,
+    rules: rules,
+    adjustment: switch (basis.restSource) {
+      final source? => CheckPenalty(source, basis.rest.clamp(-100, 100)),
+      null => null,
+    },
+  );
+}
 
 /// A seed for the check of turn [turnId]: the same for the same turn, so
 /// trying a failed turn again cannot change the dice.
@@ -502,8 +533,10 @@ String describeCheck(
     if (roll.abilityModifier != 0) 'ability ${_signed(roll.abilityModifier)}',
     if (roll.proficiencyBonus != 0)
       'proficiency ${_signed(roll.proficiencyBonus)}',
-    if (roll.otherModifier - advantage.penaltyTotal case final rest
-        when rest != 0)
+    for (final adjustment in advantage.adjustments)
+      '${adjustment.reason} ${_signed(adjustment.amount)}',
+    if (roll.otherModifier - advantage.penaltyTotal - advantage.adjustmentTotal
+        case final rest when rest != 0)
       'other ${_signed(rest)}',
     for (final penalty in advantage.penalties)
       '${penalty.reason}: ${_signed(penalty.amount)}',

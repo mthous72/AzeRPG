@@ -813,7 +813,7 @@ void main() {
       expect(
         describeCheck(result, advantage: effects),
         'Dexterity (Stealth) check: d20 ${roll.selectedRoll}, ability +2, '
-        'other +3, exhaustion 2: -4 = ${roll.total} against 15. '
+        'skill bonus +3, exhaustion 2: -4 = ${roll.total} against 15. '
         '${roll.success ? 'Success' : 'Failure'}.',
       );
       // With disadvantage too, both are shown.
@@ -1190,7 +1190,8 @@ void main() {
 
       final (events, _) = await play(provider, 'slip past the guard');
 
-      // DEX 14 (+2), proficiency +2, and the rest of the +7 as other.
+      // DEX 14 (+2), proficiency +2, and the rest of the +7 is the sheet's
+      // override of the Stealth total, listed as such (#879).
       final result = rolled(
         seed: checkSeed('turn-1'),
         score: 14,
@@ -1198,7 +1199,17 @@ void main() {
         other: 3,
       );
       expect(result.breakdown.total - result.breakdown.selectedRoll, 7);
-      expect(events.first, TurnEvent.stateOutcome(describeCheck(result)));
+      expect(
+        events.first,
+        TurnEvent.stateOutcome(
+          describeCheck(
+            result,
+            advantage: const CheckAdvantage([], [], [], null, [], [
+              CheckPenalty('sheet override', 3),
+            ]),
+          ),
+        ),
+      );
     });
 
     test('a level-up on the card is used, and the story\'s hit points kept '

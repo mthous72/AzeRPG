@@ -100,6 +100,7 @@ class CheckStats {
     required this.savingThrowProficiencies,
     required this.conditions,
     required this.stealthArmor,
+    this.overrides = const {},
   });
 
   /// No numbers: every score is [defaultAbilityScore] and nothing adds.
@@ -142,7 +143,14 @@ class CheckStats {
         },
         conditions: state.conditions,
         stealthArmor: _stealthArmor(sheet),
+        overrides: {...?sheet?.overrides.keys},
       );
+
+  /// The stats the sheet's player overrides (#879), by the sheet's own
+  /// names, such as `skills.stealth` and `saving_throws.dexterity`: a
+  /// skill or save total that holds one is the player's number, not the
+  /// derived one.
+  final Set<String> overrides;
 
   /// The character's scores, or null when none are recorded.
   final AbilityScores? abilityScores;

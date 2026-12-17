@@ -310,7 +310,15 @@ void main() {
         const turnId = 'turn-2';
         const direction = 'Teo tries to pick the lock';
         final expected = rolled(ask(), turnId, CheckStats.of(teoState));
-        final text = describeCheck(expected.result, actor: 'Teo');
+        final text = describeCheck(
+          expected.result,
+          advantage: checkAdvantageOf(
+            parseCheckDecision(ask(), cast: cast).decision!,
+            stats: CheckStats.of(teoState),
+          ),
+          actor: 'Teo',
+        );
+        expect(text, contains('skill bonus +2'));
         final provider = direct([ask(), narrated()]);
 
         final (shown, trace) = await play(provider, turnId, direction);
